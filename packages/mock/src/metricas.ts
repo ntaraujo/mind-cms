@@ -342,8 +342,8 @@ const noFiltro = (
 ) =>
   registro.empresaId === empresaId &&
   (filtro.jornadaId === null || registro.jornadaId === filtro.jornadaId) &&
-  registro.data >= filtro.inicio &&
-  registro.data <= filtro.fim;
+  Date.parse(registro.data) >= Date.parse(filtro.inicio) &&
+  Date.parse(registro.data) <= Date.parse(filtro.fim);
 
 export const calcularDashboardMock = (
   empresaId: string,
@@ -459,7 +459,9 @@ export const calcularDashboardMock = (
       if (b.iniciaram !== a.iniciaram) {
         return b.iniciaram - a.iniciaram;
       }
-      return a.aulaId.localeCompare(b.aulaId);
+      return (
+        a.aulaId.localeCompare(b.aulaId) || a.cursoId.localeCompare(b.cursoId)
+      );
     });
 
   const inscritosPorEvento = new Map<string, Set<string>>();
