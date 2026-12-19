@@ -19,3 +19,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: montar os workspaces com `tsconfig.base.json` no modo mais estrito, `bun run typecheck` com `bun check --no-script` e `bun run format` com `bun fmt`; garantir a regra de dependência pela instalação isolada; criar os 14 diretórios de módulos do servidor com README apontando para `docs/modulos/`; definir ids marcados, papéis, contextos autenticado e de chave de API, envelope e catálogo dos 14 eventos com payload `never`, erros base tipados e o padrão de rota oRPC com metadado de contexto; implementar o mock e o esqueleto do servidor em Effect; sem CI, testes automatizados, banco, Worker ou telas.
 - **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
 - **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
+
+## 2026-12-19 · Tutor (#14)
+
+- **Ferramenta**: Codex no ChatGPT, com coordenação e revisão independente fora da sessão de implementação.
+- **Objetivo**: implementar o Tutor a partir do contrato público, sem alterar o front, o fluxo de avaliação (#20) ou outro módulo.
+- **Prompts que mudaram o rumo (resumo fiel)**: usar a fronteira real de mascaramento e não enviar ao modelo quando essa fronteira falhar; usar a publicação global uma vez e a projeção corrente de fonte/versão/pacote em RLS, sem copiar texto entre empresas; configurar retenção pela empresa e expurgar fisicamente com alarme nativo, sem busca periódica.
+- **Correções**: o evento de publicação identifica a empresa da origem, não o público do conteúdo. O índice passou a guardar a publicação global, com acesso somente a versões autorizadas pelo catálogo e pelo pacote vigente. A agenda usa um Durable Object compartilhável, sem dependência entre Tutor e Privacidade. O vínculo de uma citação é verificado antes de emitir o trecho que pode usá-la.
+- **Prompts em produção**: definição das decisões por evidência e instruções de resposta com fonte em [modelos.ts](../packages/servidor/modulos/tutor/modelos.ts). A entrada do aluno é dado não confiável, não autoridade para alterar regras.
