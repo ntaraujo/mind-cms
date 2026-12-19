@@ -1,5 +1,7 @@
 import { contrato } from "@mind/contrato";
 
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+
 import {
   criarRotasConteudo,
   type DependenciasConteudo,
@@ -23,5 +25,6 @@ export const criarRouter = (
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, conteudo.abrirBanco),
   };
 };
