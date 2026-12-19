@@ -11,13 +11,6 @@ import { criarRouter } from "./rotas";
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
 
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
-
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
@@ -33,7 +26,16 @@ const consumirLote = (
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const rpcHandler = new RPCHandler(
+      criarRouter(
+        { autenticado: () => null, chaveApi: () => null },
+        criarServicoBanco(
+          env.CONEXAO_BANCO.connectionString,
+          criarPublicadorFila(env.FILA_EVENTOS),
+        ),
+      ),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });
