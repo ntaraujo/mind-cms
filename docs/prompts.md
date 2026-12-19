@@ -31,7 +31,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 ## 2026-12-19 · App do aluno contra o mock (#2)
 
-- **Ferramenta**: Claude Code (Claude Opus 5.5), numa sessão por voz e texto com o coordenador.
+- **Ferramenta**: Claude Code, numa sessão por voz e texto com o coordenador.
 - **Objetivo**: construir o front de verdade do aluno, que vai ser iterado até a entrega, e não um mockup: login, Início, Catálogo, Jornada, Curso, Aula e Meu progresso, contra o mock.
 - **Prompt do coordenador (resumo fiel)**: ler issues, docs e pacotes antes de escrever código; usar componentes do shadcn/ui instalados pela CLI, nunca feitos à mão; renderizar cada tela em 375 e 1280 px e revisar até ficar certo; nada na superfície do app pode falar em demonstração ou dados fictícios.
 - **Revisão independente no meio do caminho (resumo fiel)**: o mock tinha um catálogo próprio em paralelo ao conteúdo da #5; o contrato não seguia o formato de rota da #4; faltavam reflexão escrita, matrícula, selo compartilhável, live ligada no card, ordem por prioridade e "esqueci a senha"; as barras coral e verde não passavam de 3:1.
