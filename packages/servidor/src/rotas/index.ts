@@ -2,6 +2,7 @@ import type { ContextoAutenticado } from "@mind/contrato";
 import {
   criarBordaIdentidade,
   rotasIdentidade,
+  type ResolverExclusaoTitular,
 } from "../../modulos/identidade/rotas";
 
 import type { PublicadorEventos } from "../eventos/publicador";
@@ -9,11 +10,12 @@ import type { PublicadorEventos } from "../eventos/publicador";
 export const criarRouter = (
   borda: ReturnType<typeof criarBordaIdentidade>,
   publicador: PublicadorEventos,
+  resolverExclusao: ResolverExclusaoTitular,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
     permitido: boolean,
   ) => Promise<void>,
 ) => ({
-  identidade: rotasIdentidade(borda, publicador, autorizar),
+  identidade: rotasIdentidade(borda, publicador, resolverExclusao, autorizar),
 });

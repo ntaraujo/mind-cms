@@ -84,15 +84,9 @@ export const criarMock = (
         },
       ),
       removerTitular: autenticada(rotas.removerTitular).handler(
-        ({ input, context, errors }) => {
-          if (!context.papeis.includes("plataforma"))
-            throw errors.SEM_PERMISSAO();
-          for (const [email, conta] of porEmail) {
-            if (conta.contexto.usuarioId === input.usuarioId)
-              porEmail.delete(email);
-          }
-          if (sessao?.contexto.usuarioId === input.usuarioId) sessao = null;
-          return null;
+        ({ errors }) => {
+          // A composição deste mock não tem pedidos autorizados por Privacidade.
+          throw errors.SEM_PERMISSAO();
         },
       ),
       entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {

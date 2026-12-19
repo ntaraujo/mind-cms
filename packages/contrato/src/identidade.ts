@@ -5,7 +5,7 @@ import {
   contextoChaveApiSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { usuarioIdSchema } from "./ids";
+import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
 import { rotaAutenticada, rotaChaveApi, rotaPublica } from "./rota";
 
 export const senhaMinima = 8;
@@ -50,7 +50,9 @@ export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 const modoAlunoSchema = z.strictObject({ ativo: z.boolean() });
 export const removerTitularContrato = rotaAutenticada((base) =>
-  base.input(z.strictObject({ usuarioId: usuarioIdSchema })).output(z.null()),
+  base
+    .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
+    .output(z.null()),
 );
 
 export const identidadeContrato = {
