@@ -1,0 +1,1293 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b9f85590-b7b8-49e7-a084-34d27e35d803",
+  "prevIds": [
+    "d94f1e28-c4b9-444c-9701-c96765a7f3a8"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_avaliacoes"
+      ],
+      "writes": [
+        "s|tbl|public.tutor_avaliacoes",
+        "n|tbl|public.tutor_avaliacoes",
+        "e|tbl|public.tutor_avaliacoes",
+        "n|rel|public.tutor_avaliacoes",
+        "n|type|public.tutor_avaliacoes",
+        "n|rel|public.tutor_avaliacoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|tbl|public.tutor_conversas",
+        "n|tbl|public.tutor_conversas",
+        "e|tbl|public.tutor_conversas",
+        "n|rel|public.tutor_conversas",
+        "n|type|public.tutor_conversas",
+        "n|rel|public.tutor_conversas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_publicacoes"
+      ],
+      "writes": [
+        "s|tbl|public.tutor_publicacoes",
+        "n|tbl|public.tutor_publicacoes",
+        "e|tbl|public.tutor_publicacoes",
+        "n|rel|public.tutor_publicacoes",
+        "n|type|public.tutor_publicacoes",
+        "n|rel|public.tutor_publicacoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_respostas"
+      ],
+      "writes": [
+        "s|tbl|public.tutor_respostas",
+        "n|tbl|public.tutor_respostas",
+        "e|tbl|public.tutor_respostas",
+        "n|rel|public.tutor_respostas",
+        "n|type|public.tutor_respostas",
+        "n|rel|public.tutor_respostas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|tbl|public.tutor_trechos",
+        "n|tbl|public.tutor_trechos",
+        "e|tbl|public.tutor_trechos",
+        "n|rel|public.tutor_trechos",
+        "n|type|public.tutor_trechos",
+        "n|rel|public.tutor_trechos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tutor_conversas",
+        "tutor_conversas_retencao"
+      ],
+      "writes": [
+        "s|idx|public.tutor_conversas_retencao",
+        "n|idx|public.tutor_conversas_retencao",
+        "e|idx|public.tutor_conversas_retencao",
+        "n|rel|public.tutor_conversas_retencao"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|col|public.tutor_conversas.empresa_id",
+        "n|col|public.tutor_conversas.usuario_id",
+        "n|col|public.tutor_conversas.expira_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tutor_respostas",
+        "tutor_respostas_conversa"
+      ],
+      "writes": [
+        "s|idx|public.tutor_respostas_conversa",
+        "n|idx|public.tutor_respostas_conversa",
+        "e|idx|public.tutor_respostas_conversa",
+        "n|rel|public.tutor_respostas_conversa"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_respostas",
+        "n|sch|public",
+        "n|col|public.tutor_respostas.empresa_id",
+        "n|col|public.tutor_respostas.usuario_id",
+        "n|col|public.tutor_respostas.conversa_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tutor_trechos",
+        "tutor_trechos_vetor"
+      ],
+      "writes": [
+        "s|idx|public.tutor_trechos_vetor",
+        "n|idx|public.tutor_trechos_vetor",
+        "e|idx|public.tutor_trechos_vetor",
+        "n|rel|public.tutor_trechos_vetor"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|col|public.tutor_trechos.vetor"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_avaliacoes"
+      ],
+      "writes": [
+        "s|fk|public.tutor_avaliacoes.tutor_avaliacoes_resposta_fk",
+        "n|fk|public.tutor_avaliacoes.tutor_avaliacoes_resposta_fk",
+        "e|fk|public.tutor_avaliacoes.tutor_avaliacoes_resposta_fk",
+        "n|con|public.tutor_avaliacoes.tutor_avaliacoes_resposta_fk"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_avaliacoes",
+        "n|sch|public",
+        "n|tbl|public.tutor_respostas",
+        "n|sch|public",
+        "n|col|public.tutor_avaliacoes.empresa_id",
+        "n|col|public.tutor_avaliacoes.usuario_id",
+        "n|col|public.tutor_avaliacoes.resposta_id",
+        "n|col|public.tutor_respostas.empresa_id",
+        "n|col|public.tutor_respostas.usuario_id",
+        "n|col|public.tutor_respostas.id",
+        "e|uniqueness|public.tutor_respostas.empresa_id.id.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_respostas"
+      ],
+      "writes": [
+        "s|fk|public.tutor_respostas.tutor_respostas_conversa_fk",
+        "n|fk|public.tutor_respostas.tutor_respostas_conversa_fk",
+        "e|fk|public.tutor_respostas.tutor_respostas_conversa_fk",
+        "n|con|public.tutor_respostas.tutor_respostas_conversa_fk"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_respostas",
+        "n|sch|public",
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|col|public.tutor_respostas.empresa_id",
+        "n|col|public.tutor_respostas.usuario_id",
+        "n|col|public.tutor_respostas.conversa_id",
+        "n|col|public.tutor_conversas.empresa_id",
+        "n|col|public.tutor_conversas.usuario_id",
+        "n|col|public.tutor_conversas.id",
+        "e|uniqueness|public.tutor_conversas.empresa_id.id.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "n|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "e|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "n|con|public.tutor_trechos.tutor_trechos_publicacao_fk"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|col|public.tutor_trechos.empresa_id",
+        "n|col|public.tutor_trechos.tipo",
+        "n|col|public.tutor_trechos.fonte_id",
+        "n|col|public.tutor_publicacoes.empresa_id",
+        "n|col|public.tutor_publicacoes.tipo",
+        "n|col|public.tutor_publicacoes.fonte_id",
+        "e|uniqueness|public.tutor_publicacoes.empresa_id.fonte_id.tipo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_avaliacoes"
+      ],
+      "writes": [
+        "s|pol|public.tutor_avaliacoes.tutor_avaliacoes_resposta_visivel",
+        "n|pol|public.tutor_avaliacoes.tutor_avaliacoes_resposta_visivel",
+        "e|pol|public.tutor_avaliacoes.tutor_avaliacoes_resposta_visivel"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_avaliacoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_avaliacoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_conversas.tutor_conversas_leitura",
+        "n|pol|public.tutor_conversas.tutor_conversas_leitura",
+        "e|pol|public.tutor_conversas.tutor_conversas_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_conversas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_conversas.tutor_conversas_criacao",
+        "n|pol|public.tutor_conversas.tutor_conversas_criacao",
+        "e|pol|public.tutor_conversas.tutor_conversas_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_conversas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_conversas.tutor_conversas_exclusao",
+        "n|pol|public.tutor_conversas.tutor_conversas_exclusao",
+        "e|pol|public.tutor_conversas.tutor_conversas_exclusao"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_conversas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_publicacoes"
+      ],
+      "writes": [
+        "s|pol|public.tutor_publicacoes.tutor_publicacoes_indexador",
+        "n|pol|public.tutor_publicacoes.tutor_publicacoes_indexador",
+        "e|pol|public.tutor_publicacoes.tutor_publicacoes_indexador"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_publicacoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_respostas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_respostas.tutor_respostas_conversa_vigente",
+        "n|pol|public.tutor_respostas.tutor_respostas_conversa_vigente",
+        "e|pol|public.tutor_respostas.tutor_respostas_conversa_vigente"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_respostas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_respostas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|pol|public.tutor_trechos.tutor_trechos_autorizados",
+        "n|pol|public.tutor_trechos.tutor_trechos_autorizados",
+        "e|pol|public.tutor_trechos.tutor_trechos_autorizados"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_trechos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|pol|public.tutor_trechos.tutor_trechos_indexador",
+        "n|pol|public.tutor_trechos.tutor_trechos_indexador",
+        "e|pol|public.tutor_trechos.tutor_trechos_indexador"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_trechos"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tutor_avaliacoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tutor_conversas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tutor_publicacoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tutor_respostas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tutor_trechos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "resposta_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "avaliacao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "criada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "fonte_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "publicada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "conversa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "pergunta",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "trechos",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "desfecho",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "respondida_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "fonte_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "ordem",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "fonte",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "vetor",
+        "type": "vector(1024)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_retencao",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "expira_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "tutor_respostas_conversa",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "conversa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tutor_trechos_vetor",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "vetor",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "vector_cosine_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "hnsw",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "tutor_avaliacoes_resposta_fk",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "resposta_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tutor_respostas",
+        "columnsTo": [
+          "empresa_id",
+          "usuario_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "tutor_respostas_conversa_fk",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "conversa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tutor_conversas",
+        "columnsTo": [
+          "empresa_id",
+          "usuario_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tutor_trechos_publicacao_fk",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "tipo",
+          "fonte_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tutor_publicacoes",
+        "columnsTo": [
+          "empresa_id",
+          "tipo",
+          "fonte_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "tutor_avaliacoes_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "resposta_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "tutor_publicacoes_pkey",
+        "columns": [
+          "empresa_id",
+          "tipo",
+          "fonte_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "tutor_respostas_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tutor_trechos_pkey",
+        "columns": [
+          "empresa_id",
+          "tipo",
+          "fonte_id",
+          "ordem"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_avaliacoes",
+        "name": "tutor_avaliacoes_resposta_visivel",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_avaliacoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_avaliacoes\".\"usuario_id\" = current_setting('app.usuario_id', true) and exists (\n      select 1 from \"tutor_respostas\"\n      where \"tutor_respostas\".\"empresa_id\" = \"tutor_avaliacoes\".\"empresa_id\"\n        and \"tutor_respostas\".\"usuario_id\" = \"tutor_avaliacoes\".\"usuario_id\"\n        and \"tutor_respostas\".\"id\" = \"tutor_avaliacoes\".\"resposta_id\"\n    )",
+        "withCheck": "\"tutor_avaliacoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_avaliacoes\".\"usuario_id\" = current_setting('app.usuario_id', true) and exists (\n      select 1 from \"tutor_respostas\"\n      where \"tutor_respostas\".\"empresa_id\" = \"tutor_avaliacoes\".\"empresa_id\"\n        and \"tutor_respostas\".\"usuario_id\" = \"tutor_avaliacoes\".\"usuario_id\"\n        and \"tutor_respostas\".\"id\" = \"tutor_avaliacoes\".\"resposta_id\"\n    )",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_conversas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_conversas\".\"usuario_id\" = current_setting('app.usuario_id', true) and \"tutor_conversas\".\"expira_em\" > now()",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_criacao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"tutor_conversas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_conversas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_exclusao",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_conversas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_conversas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "tutor_publicacoes_indexador",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_publicacoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'",
+        "withCheck": "\"tutor_publicacoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_respostas",
+        "name": "tutor_respostas_conversa_vigente",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_respostas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_respostas\".\"usuario_id\" = current_setting('app.usuario_id', true) and exists (\n      select 1 from \"tutor_conversas\"\n      where \"tutor_conversas\".\"empresa_id\" = \"tutor_respostas\".\"empresa_id\"\n        and \"tutor_conversas\".\"usuario_id\" = \"tutor_respostas\".\"usuario_id\"\n        and \"tutor_conversas\".\"id\" = \"tutor_respostas\".\"conversa_id\"\n    )",
+        "withCheck": "\"tutor_respostas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"tutor_respostas\".\"usuario_id\" = current_setting('app.usuario_id', true) and exists (\n      select 1 from \"tutor_conversas\"\n      where \"tutor_conversas\".\"empresa_id\" = \"tutor_respostas\".\"empresa_id\"\n        and \"tutor_conversas\".\"usuario_id\" = \"tutor_respostas\".\"usuario_id\"\n        and \"tutor_conversas\".\"id\" = \"tutor_respostas\".\"conversa_id\"\n    )",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tutor_trechos_autorizados",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_trechos\".\"empresa_id\" = current_setting('app.empresa_id', true) and (\n        (\"tutor_trechos\".\"tipo\" = 'documento' and \"tutor_trechos\".\"curso_id\" is null) or\n        (\"tutor_trechos\".\"tipo\" = 'aula' and\n         nullif(current_setting('app.tutor_cursos_autorizados', true), '')::jsonb ? \"tutor_trechos\".\"curso_id\")\n      )",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "tutor_trechos_indexador",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_trechos\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'",
+        "withCheck": "\"tutor_trechos\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

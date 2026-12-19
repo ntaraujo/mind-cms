@@ -34,11 +34,7 @@ const inscricaoAoVivo = z.strictObject({
   jornadaId: jornadaIdSchema,
   usuarioId: usuarioIdSchema,
 });
-const respostaTutor = z.strictObject({
-  tema: z.string().min(1),
-  teveFonte: z.boolean(),
-  latenciaMs: z.int().nonnegative(),
-});
+import { tutorRespondidoPayloadSchema } from "./tutor";
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -176,7 +172,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
       versaoId: versaoConteudoIdSchema,
     }),
   }),
-  eventoComPayload("tutor.respondido", respostaTutor),
+  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),

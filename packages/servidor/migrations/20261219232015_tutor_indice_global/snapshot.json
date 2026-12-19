@@ -1,0 +1,301 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2b24185a-fdcb-4ac5-a27b-0148f5886ad9",
+  "prevIds": [
+    "fdb93fef-a753-4a15-abda-ee323f30b6e9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tutor_publicacoes",
+        "versao_id"
+      ],
+      "writes": [
+        "s|col|public.tutor_publicacoes.versao_id",
+        "n|col|public.tutor_publicacoes.versao_id",
+        "e|col|public.tutor_publicacoes.versao_id"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tutor_trechos",
+        "versao_id"
+      ],
+      "writes": [
+        "s|col|public.tutor_trechos.versao_id",
+        "n|col|public.tutor_trechos.versao_id",
+        "e|col|public.tutor_trechos.versao_id"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tutor_publicacoes",
+        "empresa_id"
+      ],
+      "writes": [
+        "s|col|public.tutor_publicacoes.empresa_id",
+        "n|col|public.tutor_publicacoes.empresa_id",
+        "e|col|public.tutor_publicacoes.empresa_id"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tutor_trechos",
+        "empresa_id"
+      ],
+      "writes": [
+        "s|col|public.tutor_trechos.empresa_id",
+        "n|col|public.tutor_trechos.empresa_id",
+        "e|col|public.tutor_trechos.empresa_id"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_publicacoes"
+      ],
+      "writes": [
+        "s|pk|public.tutor_publicacoes"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|col|public.tutor_publicacoes.tipo",
+        "n|col|public.tutor_publicacoes.fonte_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.tutor_publicacoes.empresa_id.fonte_id.tipo"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|pk|public.tutor_trechos"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|col|public.tutor_trechos.tipo",
+        "n|col|public.tutor_trechos.fonte_id",
+        "n|col|public.tutor_trechos.ordem"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.tutor_trechos.empresa_id.fonte_id.ordem.tipo"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "n|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "e|fk|public.tutor_trechos.tutor_trechos_publicacao_fk",
+        "n|con|public.tutor_trechos.tutor_trechos_publicacao_fk"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|col|public.tutor_trechos.tipo",
+        "n|col|public.tutor_trechos.fonte_id",
+        "n|col|public.tutor_publicacoes.tipo",
+        "n|col|public.tutor_publicacoes.fonte_id",
+        "e|uniqueness|public.tutor_publicacoes.fonte_id.tipo"
+      ],
+      "sqlHash": "c89a73aa59647e7d"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_publicacoes"
+      ],
+      "writes": [
+        "s|pol|public.tutor_publicacoes.tutor_publicacoes_indexador"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "78a195bf673eb991"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|pol|public.tutor_trechos.tutor_trechos_autorizados"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "770dc6883baedcdd"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_trechos"
+      ],
+      "writes": [
+        "s|pol|public.tutor_trechos.tutor_trechos_indexador"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_trechos",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "96920f5c6de579e0"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_publicacoes",
+        "name": "versao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_trechos",
+        "name": "versao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tutor_publicacoes\",\"empresa_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tutor_trechos\",\"empresa_id\"]"
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"tutor_trechos\",\"tutor_trechos_publicacao_fk\"]",
+      "set": {
+        "columns": [
+          "tipo",
+          "fonte_id"
+        ],
+        "columnsTo": [
+          "tipo",
+          "fonte_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"tutor_publicacoes\",\"tutor_publicacoes_pkey\"]",
+      "set": {
+        "columns": [
+          "tipo",
+          "fonte_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"tutor_trechos\",\"tutor_trechos_pkey\"]",
+      "set": {
+        "columns": [
+          "tipo",
+          "fonte_id",
+          "ordem"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"tutor_publicacoes\",\"tutor_publicacoes_indexador\"]",
+      "set": {
+        "using": "current_setting('app.usuario_id', true) = 'sistema'\n    and \"tutor_publicacoes\".\"tipo\" = current_setting('app.tutor_indexar_tipo', true)\n    and \"tutor_publicacoes\".\"fonte_id\" = current_setting('app.tutor_indexar_fonte', true)",
+        "withCheck": "current_setting('app.usuario_id', true) = 'sistema'\n    and \"tutor_publicacoes\".\"tipo\" = current_setting('app.tutor_indexar_tipo', true)\n    and \"tutor_publicacoes\".\"fonte_id\" = current_setting('app.tutor_indexar_fonte', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"tutor_trechos\",\"tutor_trechos_autorizados\"]",
+      "set": {
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and\n        nullif(current_setting('app.usuario_id', true), '') is not null and\n        (\n          (\"tutor_trechos\".\"tipo\" = 'documento' and \"tutor_trechos\".\"curso_id\" is null and\n           nullif(current_setting('app.tutor_documentos_autorizados', true), '')::jsonb ->> \"tutor_trechos\".\"fonte_id\" = \"tutor_trechos\".\"versao_id\")\n          or\n          (\"tutor_trechos\".\"tipo\" = 'aula' and \"tutor_trechos\".\"curso_id\" is not null and\n           nullif(current_setting('app.tutor_aulas_autorizadas', true), '')::jsonb -> \"tutor_trechos\".\"fonte_id\"\n             = jsonb_build_array(\"tutor_trechos\".\"versao_id\", \"tutor_trechos\".\"curso_id\"))\n        )"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"tutor_trechos\",\"tutor_trechos_indexador\"]",
+      "set": {
+        "using": "current_setting('app.usuario_id', true) = 'sistema'\n    and \"tutor_trechos\".\"tipo\" = current_setting('app.tutor_indexar_tipo', true)\n    and \"tutor_trechos\".\"fonte_id\" = current_setting('app.tutor_indexar_fonte', true)",
+        "withCheck": "current_setting('app.usuario_id', true) = 'sistema'\n    and \"tutor_trechos\".\"tipo\" = current_setting('app.tutor_indexar_tipo', true)\n    and \"tutor_trechos\".\"fonte_id\" = current_setting('app.tutor_indexar_fonte', true)"
+      }
+    }
+  ]
+}

@@ -70,6 +70,11 @@ export const Worker = Cloudflare.Worker("Servidor", {
     SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
     AGENDA: Cloudflare.DurableObject<AgendaMind>("AgendaMind"),
+    IA_TUTOR: Cloudflare.Workers.AI("IA_TUTOR"),
+    LIMITE_TUTOR: Cloudflare.Workers.RateLimit("LIMITE_TUTOR", {
+      namespaceId: 14,
+      simple: { limit: 10, period: 60 },
+    }),
   },
 });
 

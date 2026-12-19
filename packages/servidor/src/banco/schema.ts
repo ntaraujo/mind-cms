@@ -25,6 +25,7 @@ export {
 export * from "../../modulos/metricas/schema";
 export * from "../../modulos/progresso/banco";
 export * from "../../modulos/privacidade/schema";
+export * from "../../modulos/tutor/schema";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",

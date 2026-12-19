@@ -7,6 +7,7 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import { criarRotasTutor } from "../../modulos/tutor/rotas";
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarServicoProgresso } from "../../modulos/progresso/servico";
@@ -68,5 +69,18 @@ export const criarRouterComProgresso = (
     criarDefinidores(composicao[0].resolver),
     banco,
     criarServicoProgresso(dependencias),
+  ),
+});
+
+export const criarRouterComTutor = (
+  composicao: Parameters<typeof criarRouter>,
+  env: Parameters<typeof criarRotasTutor>[1],
+  fronteiras: Parameters<typeof criarRotasTutor>[2],
+) => ({
+  ...criarRouter(...composicao),
+  tutor: criarRotasTutor(
+    criarDefinidores(composicao[0].resolver),
+    env,
+    fronteiras,
   ),
 });

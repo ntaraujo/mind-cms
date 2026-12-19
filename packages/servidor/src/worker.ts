@@ -11,7 +11,10 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
-import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
+import {
+  PacoteConteudoIndisponivel,
+  type ResolverPacoteConteudo,
+} from "../modulos/conteudo/leitura";
 import { obterPacoteContratado } from "../modulos/empresas/operacoes";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import {
@@ -19,9 +22,10 @@ import {
   ServicoBanco,
   type BancoComContexto,
 } from "./banco/servico";
-import { registrarRecebimentos } from "./eventos/consumidor";
+import { consumirEventos, registrarRecebimento } from "./eventos/consumidor";
+import { comporTutor } from "./composicao-tutor";
 import { criarPublicadorFila } from "./eventos/fila";
-import { criarRouter } from "./rotas";
+import { criarRouterComTutor } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
@@ -57,21 +61,44 @@ const criarBancoWorker = (env: WorkerEnv) =>
     criarPublicadorFila(env.FILA_EVENTOS),
   );
 
+const resolverPacote: ResolverPacoteConteudo = (tx) =>
+  obterPacoteContratado(tx).pipe(
+    Effect.catchTag("EmpresaNaoEncontrada", (cause) =>
+      Effect.fail(new PacoteConteudoIndisponivel({ cause })),
+    ),
+  );
+
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
     const banco = yield* criarBancoWorker(env);
-    yield* registrarRecebimentos(
+    const { consumirPublicacao } = comporTutor(
+      env,
+      criarBancoWorker(env),
+      resolverPacote,
+    );
+    yield* consumirEventos(
       mensagens.map((mensagem) => mensagem.body),
-      (transacao, evento) =>
-        evento.tipo === "privacidade.marcador_expurgo_agendado"
-          ? agendarExpurgoPrivacidade(env, evento)
-          : Effect.gen(function* () {
-              yield* consumirEventoPrivacidade(transacao, evento);
-              yield* projetarEvento(transacao.consultas, evento);
-            }),
+      (evento) =>
+        Effect.gen(function* () {
+          if (
+            evento.tipo === "aula.publicada" ||
+            evento.tipo === "documento_apoio.publicado"
+          ) {
+            yield* consumirPublicacao(evento);
+            return;
+          }
+          yield* registrarRecebimento(evento, (transacao, eventoRecebido) =>
+            eventoRecebido.tipo === "privacidade.marcador_expurgo_agendado"
+              ? agendarExpurgoPrivacidade(env, eventoRecebido)
+              : Effect.gen(function* () {
+                  yield* consumirEventoPrivacidade(transacao, eventoRecebido);
+                  yield* projetarEvento(transacao.consultas, eventoRecebido);
+                }),
+          );
+        }),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -101,61 +128,60 @@ export default {
         ),
       );
     const rpcHandler = new RPCHandler(
-      criarRouter(
-        borda,
-        publicador,
-        async (contexto, recurso, permitido) => {
-          if (permitido) return;
-          await Effect.runPromise(
-            Effect.scoped(
-              Effect.gen(function* () {
-                const banco = yield* criarServicoBanco(
-                  env.CONEXAO_BANCO.connectionString,
-                  publicador,
-                );
-                yield* banco.executar(contexto, (tx) =>
-                  tx.registrarEvento({
-                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                    tipo: "auditoria.registro_solicitado",
-                    versao: 1,
-                    empresa: contexto.empresaId,
-                    ocorridoEm: new Date().toISOString(),
-                    payload: {
-                      usuarioId: contexto.usuarioId,
-                      acao: "acesso_negado",
-                      recurso,
-                    },
-                  }),
-                );
-              }),
-            ),
-          );
-          throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-        },
-        {
-          abrirBanco: criarServicoBanco(
-            env.CONEXAO_BANCO.connectionString,
-            publicador,
-          ),
-          resolverPacote: (tx) =>
-            obterPacoteContratado(tx).pipe(
-              Effect.catchTag("EmpresaNaoEncontrada", (cause) =>
-                Effect.fail(new PacoteConteudoIndisponivel({ cause })),
+      criarRouterComTutor(
+        [
+          borda,
+          publicador,
+          async (contexto, recurso, permitido) => {
+            if (permitido) return;
+            await Effect.runPromise(
+              Effect.scoped(
+                Effect.gen(function* () {
+                  const banco = yield* criarServicoBanco(
+                    env.CONEXAO_BANCO.connectionString,
+                    publicador,
+                  );
+                  yield* banco.executar(contexto, (tx) =>
+                    tx.registrarEvento({
+                      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                      tipo: "auditoria.registro_solicitado",
+                      versao: 1,
+                      empresa: contexto.empresaId,
+                      ocorridoEm: new Date().toISOString(),
+                      payload: {
+                        usuarioId: contexto.usuarioId,
+                        acao: "acesso_negado",
+                        recurso,
+                      },
+                    }),
+                  );
+                }),
               ),
+            );
+            throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+          },
+          {
+            abrirBanco: criarServicoBanco(
+              env.CONEXAO_BANCO.connectionString,
+              publicador,
             ),
-        },
-        executar,
-        (operacao) =>
-          Effect.runPromise(
-            Effect.scoped(
-              criarBancoWorker(env).pipe(
-                Effect.flatMap((banco) =>
-                  operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            resolverPacote,
+          },
+          executar,
+          (operacao) =>
+            Effect.runPromise(
+              Effect.scoped(
+                criarBancoWorker(env).pipe(
+                  Effect.flatMap((banco) =>
+                    operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                  ),
                 ),
               ),
             ),
-          ),
-        env.PRAZOS_TITULAR,
+          env.PRAZOS_TITULAR,
+        ],
+        env,
+        comporTutor(env, criarBancoWorker(env), resolverPacote).fronteiras,
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

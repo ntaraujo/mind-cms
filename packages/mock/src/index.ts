@@ -1,3 +1,4 @@
+import { criarRotasTutorMock, type FronteirasTutorMock } from "./tutor";
 import { createRouterClient } from "@orpc/server";
 import {
   chaveApiIdSchema,
@@ -251,5 +252,18 @@ export const criarMockComProgresso = (
       criarDefinidores(resolver),
       criarEstadoProgressoMock(integracao),
     ),
+  };
+};
+
+export type { FronteirasTutorMock } from "./tutor";
+
+export const criarMockComTutor = (
+  composicao: Parameters<typeof criarComposicaoMock>,
+  fronteiras: FronteirasTutorMock,
+) => {
+  const { router, resolver } = criarComposicaoMock(...composicao);
+  return {
+    ...router,
+    tutor: criarRotasTutorMock(criarDefinidores(resolver), fronteiras),
   };
 };
