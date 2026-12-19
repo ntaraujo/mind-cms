@@ -32,3 +32,5 @@ export type EventoDominioId = z.infer<typeof eventoDominioIdSchema>;
 
 export const arquivoMidiaIdSchema = z.string().min(1).brand<"ArquivoMidiaId">();
 export type ArquivoMidiaId = z.infer<typeof arquivoMidiaIdSchema>;
+export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
+export type MatriculaId = z.infer<typeof matriculaIdSchema>;

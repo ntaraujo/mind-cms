@@ -4,6 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
+import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
@@ -29,17 +30,21 @@ const criarPublicadorFila = (
     }),
 });
 
+const criarBancoWorker = (env: WorkerEnv) =>
+  criarServicoBanco(
+    env.CONEXAO_BANCO.connectionString,
+    criarPublicadorFila(env.FILA_EVENTOS),
+  );
+
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const banco = yield* criarServicoBanco(
-      env.CONEXAO_BANCO.connectionString,
-      criarPublicadorFila(env.FILA_EVENTOS),
-    );
+    const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
+      ({ consultas }, evento) => projetarEvento(consultas, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -49,10 +54,7 @@ export default {
       criarRouter(
         { autenticado: () => null, chaveApi: () => null },
         {
-          banco: criarServicoBanco(
-            env.CONEXAO_BANCO.connectionString,
-            criarPublicadorFila(env.FILA_EVENTOS),
-          ),
+          banco: criarBancoWorker(env),
           qr: coordenadorQrDaSessao(env.QR_SESSAO),
         },
       ),
