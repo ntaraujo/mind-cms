@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { payloadMidiaEnviadaSchema } from "./midia";
 import {
   empresaCriadaPayloadSchema,
   pacoteAlteradoPayloadSchema,
@@ -120,6 +121,11 @@ const certificadoEmitido = eventoEstrito("certificado.emitido", {
   certificadoId: certificadoIdSchema,
 });
 
+const eventoMidiaEnviada = envelopeEventoBase.extend({
+  tipo: z.literal("midia.enviada"),
+  payload: payloadMidiaEnviadaSchema,
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   eventoUsuario("usuario.criado"),
@@ -184,6 +190,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("pacote.alterado"),
     payload: pacoteAlteradoPayloadSchema,
   }),
+  eventoMidiaEnviada,
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;

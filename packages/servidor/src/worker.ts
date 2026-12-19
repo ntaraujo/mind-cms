@@ -1,9 +1,11 @@
+import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
+import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 import {
   errosBase,
   eventoDominioIdSchema,
   type EventoDominio,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Effect, Redacted } from "effect";
 import { ORPCError } from "@orpc/server";
 import { criarOperacoesIdentidade } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
@@ -104,7 +106,17 @@ const consumirLote = (
 
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    const { origin } = new URL(request.url);
+    const url = new URL(request.url);
+    const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
+    if (url.pathname === caminhoLeituraMidia) {
+      if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
+        return new Response(null, { status: 404 });
+      }
+      return Effect.runPromise(
+        entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
+      );
+    }
+    const { origin } = url;
     if (
       request.headers.has("origin") &&
       request.headers.get("origin") !== origin
@@ -179,6 +191,15 @@ export default {
               ),
             ),
           env.PRAZOS_TITULAR,
+          {
+            abrirBanco: criarBancoWorker(env),
+            armazenamento: criarArmazenamentoR2(
+              env.MIDIA,
+              env.MIDIA_UPLOAD,
+              env.MIDIA_ORIGEM,
+              segredo,
+            ),
+          },
         ],
         env,
         comporTutor(env, criarBancoWorker(env), resolverPacote).fronteiras,

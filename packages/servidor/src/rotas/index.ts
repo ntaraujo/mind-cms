@@ -1,3 +1,7 @@
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
 import { createRouterClient } from "@orpc/server";
 import { verificarPedidoExclusao } from "../../modulos/privacidade/pedidos";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
@@ -34,6 +38,7 @@ export const criarRouter = (
   executar: BancoComContexto["executar"],
   executarPrivacidade: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  midia: DependenciasMidia,
 ) => {
   const identidade = rotasIdentidade(
     borda,
@@ -55,6 +60,7 @@ export const criarRouter = (
     metricas: { dashboard: criarRotaDashboard(autenticada, executar) },
     ...criarRotasConteudo(autenticada, conteudo),
     identidade,
+    midia: criarRotasMidia(autenticada, midia),
   };
 };
 

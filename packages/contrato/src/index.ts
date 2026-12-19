@@ -7,6 +7,7 @@ import { identidadeContrato } from "./identidade";
 import { tutorContrato } from "./tutor";
 import { privacidadeContrato } from "./privacidade";
 import { empresasContrato } from "./empresas";
+import { midiaContrato } from "./midia";
 
 import { metricasContrato } from "./metricas";
 
@@ -24,6 +25,7 @@ export * from "./identidade";
 export * from "./metricas";
 
 export * from "./progresso";
+export * from "./midia";
 export * from "./rota";
 export * from "./tutor";
 export * from "./tutor-modelos";
@@ -46,6 +48,7 @@ export const contrato = {
   privacidade: privacidadeContrato,
   empresas: empresasContrato,
   tutor: tutorContrato,
+  midia: midiaContrato,
 };
 
 export type Contrato = typeof contrato;

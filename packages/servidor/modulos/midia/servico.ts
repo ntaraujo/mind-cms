@@ -1,0 +1,180 @@
+import {
+  arquivoMidiaIdSchema,
+  eventoDominioIdSchema,
+  type ArquivoMidiaId,
+  type ConfirmarUploadEntrada,
+  type ContextoAutenticado,
+  type EmpresaId,
+  type EventoDominio,
+  type PedirUrlLeituraEntrada,
+  type PedirUrlLeituraSaida,
+  type PedirUrlUploadEntrada,
+  type PedirUrlUploadSaida,
+  type RegistroArquivoMidia,
+  type TipoMidia,
+} from "@mind/contrato";
+import { eq } from "drizzle-orm";
+import { Data, Effect } from "effect";
+
+import type { BancoComContexto } from "../../src/banco/servico";
+import { arquivosMidia } from "./schema";
+
+export class MidiaNaoEncontrada extends Data.TaggedError(
+  "MidiaNaoEncontrada",
+) {}
+export class MidiaJaConfirmada extends Data.TaggedError("MidiaJaConfirmada") {}
+export class MetadadosMidiaInvalidos extends Data.TaggedError(
+  "MetadadosMidiaInvalidos",
+) {}
+export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
+  readonly causa: unknown;
+}> {}
+export class FalhaLinkMidia extends Data.TaggedError("FalhaLinkMidia")<{
+  readonly causa: unknown;
+}> {}
+
+export interface MidiaLeitura {
+  readonly chaveR2: string;
+  readonly tipo: TipoMidia;
+  readonly etag: string;
+  readonly tamanhoBytes: number;
+}
+
+export interface ArmazenamentoMidia {
+  readonly inspecionar: (chaveR2: string) => Effect.Effect<
+    {
+      readonly tamanho: number;
+      readonly etag: string;
+      readonly contentType: string | undefined;
+    } | null,
+    FalhaR2
+  >;
+  readonly assinarUpload: (
+    chaveR2: string,
+    cabecalhos: PedirUrlUploadSaida["cabecalhosUpload"],
+    validadeSegundos: number,
+  ) => Effect.Effect<
+    { readonly urlUpload: string; readonly expiraEm: string },
+    FalhaLinkMidia
+  >;
+  readonly assinarLeitura: (
+    arquivo: MidiaLeitura,
+    validadeSegundos: number,
+  ) => Effect.Effect<PedirUrlLeituraSaida, FalhaLinkMidia>;
+}
+
+const chaveDoArquivo = (empresa: EmpresaId, id: ArquivoMidiaId, nome: string) =>
+  `midia/e-${encodeURIComponent(empresa)}/a-${encodeURIComponent(id)}/n-${encodeURIComponent(nome)}`;
+
+const validadeUploadSegundos = 900;
+
+export const pedirUpload = (
+  armazenamento: ArmazenamentoMidia,
+  contexto: ContextoAutenticado,
+  entrada: PedirUrlUploadEntrada,
+) =>
+  Effect.gen(function* () {
+    const arquivoId = arquivoMidiaIdSchema.parse(crypto.randomUUID());
+    const cabecalhosUpload: PedirUrlUploadSaida["cabecalhosUpload"] = {
+      "content-type": entrada.contentType,
+      "if-none-match": "*",
+    };
+    const link = yield* armazenamento.assinarUpload(
+      chaveDoArquivo(contexto.empresaId, arquivoId, entrada.nomeArquivo),
+      cabecalhosUpload,
+      validadeUploadSegundos,
+    );
+    return {
+      arquivoId,
+      cabecalhosUpload,
+      ...link,
+    } satisfies PedirUrlUploadSaida;
+  });
+
+export const confirmarEnvio = (
+  banco: BancoComContexto,
+  armazenamento: ArmazenamentoMidia,
+  contexto: ContextoAutenticado,
+  entrada: ConfirmarUploadEntrada,
+) =>
+  Effect.gen(function* () {
+    const chaveR2 = chaveDoArquivo(
+      contexto.empresaId,
+      entrada.arquivoId,
+      entrada.nomeArquivo,
+    );
+    const objeto = yield* armazenamento.inspecionar(chaveR2);
+    if (objeto === null) {
+      return yield* new MidiaNaoEncontrada();
+    }
+    if (
+      objeto.tamanho !== entrada.tamanhoBytes ||
+      (entrada.tipo === "video" &&
+        objeto.contentType?.split(";")[0]?.trim().toLowerCase() !== "video/mp4")
+    ) {
+      return yield* new MetadadosMidiaInvalidos();
+    }
+    const registro: RegistroArquivoMidia = {
+      id: entrada.arquivoId,
+      chaveR2,
+      tipo: entrada.tipo,
+      tamanhoBytes: objeto.tamanho,
+      duracaoSegundos: entrada.duracaoSegundos,
+      empresaId: contexto.empresaId,
+      criadoEm: new Date().toISOString(),
+    };
+    return yield* banco.executar(contexto, (tx) =>
+      Effect.gen(function* () {
+        const [inserido] = yield* tx.consultas
+          .insert(arquivosMidia)
+          .values({ ...registro, etag: objeto.etag })
+          .onConflictDoNothing()
+          .returning({ id: arquivosMidia.id });
+        if (inserido === undefined) {
+          return yield* new MidiaJaConfirmada();
+        }
+        const evento: EventoDominio = {
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "midia.enviada",
+          empresa: registro.empresaId,
+          versao: 1,
+          ocorridoEm: registro.criadoEm,
+          payload: {
+            arquivoId: registro.id,
+            tipo: registro.tipo,
+            tamanhoBytes: registro.tamanhoBytes,
+            duracaoSegundos: registro.duracaoSegundos,
+          },
+        };
+        yield* tx.registrarEvento(evento);
+        return registro;
+      }),
+    );
+  });
+
+export const pedirLeitura = (
+  banco: BancoComContexto,
+  armazenamento: ArmazenamentoMidia,
+  contexto: ContextoAutenticado,
+  entrada: PedirUrlLeituraEntrada,
+) =>
+  Effect.gen(function* () {
+    const [arquivo] = yield* banco.executar(contexto, (tx) =>
+      tx.consultas
+        .select({
+          chaveR2: arquivosMidia.chaveR2,
+          etag: arquivosMidia.etag,
+          tipo: arquivosMidia.tipo,
+          tamanhoBytes: arquivosMidia.tamanhoBytes,
+        })
+        .from(arquivosMidia)
+        .where(eq(arquivosMidia.id, entrada.arquivoId)),
+    );
+    if (arquivo === undefined) {
+      return yield* new MidiaNaoEncontrada();
+    }
+    return yield* armazenamento.assinarLeitura(
+      arquivo,
+      entrada.validadeSegundos,
+    );
+  });

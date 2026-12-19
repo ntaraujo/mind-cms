@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+import { empresaIdSchema } from "./ids";
+import { rotaAutenticada } from "./rota";
+
+export const tipoMidiaSchema = z.enum([
+  "video",
+  "imagem",
+  "anexo",
+  "transcricao",
+]);
+export type TipoMidia = z.infer<typeof tipoMidiaSchema>;
+
+export const arquivoMidiaIdSchema = z.string().min(1).brand<"ArquivoMidiaId">();
+export type ArquivoMidiaId = z.infer<typeof arquivoMidiaIdSchema>;
+
+export const nomeArquivoSchema = z.string().min(1);
+export type NomeArquivo = z.infer<typeof nomeArquivoSchema>;
+
+export const contentTypeSchema = z.string().min(1);
+export type ContentType = z.infer<typeof contentTypeSchema>;
+
+export const tamanhoBytesSchema = z.int().nonnegative();
+export type TamanhoBytes = z.infer<typeof tamanhoBytesSchema>;
+
+export const duracaoSegundosSchema = z.int32().nonnegative().nullable();
+export type DuracaoSegundos = z.infer<typeof duracaoSegundosSchema>;
+
+export const validadeSegundosSchema = z.int().min(1).max(604800);
+export type ValidadeSegundos = z.infer<typeof validadeSegundosSchema>;
+
+export const pedirUrlUploadEntradaSchema = z.strictObject({
+  nomeArquivo: nomeArquivoSchema,
+  contentType: contentTypeSchema,
+});
+export type PedirUrlUploadEntrada = z.infer<typeof pedirUrlUploadEntradaSchema>;
+
+export const pedirUrlUploadSaidaSchema = z.strictObject({
+  arquivoId: arquivoMidiaIdSchema,
+  urlUpload: z.url(),
+  cabecalhosUpload: z.strictObject({
+    "content-type": contentTypeSchema,
+    "if-none-match": z.literal("*"),
+  }),
+  expiraEm: z.iso.datetime(),
+});
+export type PedirUrlUploadSaida = z.infer<typeof pedirUrlUploadSaidaSchema>;
+
+export const confirmarUploadEntradaSchema = z.strictObject({
+  arquivoId: arquivoMidiaIdSchema,
+  nomeArquivo: nomeArquivoSchema,
+  tipo: tipoMidiaSchema,
+  tamanhoBytes: tamanhoBytesSchema,
+  duracaoSegundos: duracaoSegundosSchema,
+});
+export type ConfirmarUploadEntrada = z.infer<
+  typeof confirmarUploadEntradaSchema
+>;
+
+export const registroArquivoMidiaSchema = z.strictObject({
+  id: arquivoMidiaIdSchema,
+  chaveR2: z.string().min(1),
+  tipo: tipoMidiaSchema,
+  tamanhoBytes: tamanhoBytesSchema,
+  duracaoSegundos: duracaoSegundosSchema,
+  empresaId: empresaIdSchema,
+  criadoEm: z.iso.datetime(),
+});
+export type RegistroArquivoMidia = z.infer<typeof registroArquivoMidiaSchema>;
+
+export const pedirUrlLeituraEntradaSchema = z.strictObject({
+  arquivoId: arquivoMidiaIdSchema,
+  validadeSegundos: validadeSegundosSchema,
+});
+export type PedirUrlLeituraEntrada = z.infer<
+  typeof pedirUrlLeituraEntradaSchema
+>;
+
+export const pedirUrlLeituraSaidaSchema = z.strictObject({
+  urlLeitura: z.url(),
+  expiraEm: z.iso.datetime(),
+});
+export type PedirUrlLeituraSaida = z.infer<typeof pedirUrlLeituraSaidaSchema>;
+
+export const payloadMidiaEnviadaSchema = z.strictObject({
+  arquivoId: arquivoMidiaIdSchema,
+  tipo: tipoMidiaSchema,
+  tamanhoBytes: tamanhoBytesSchema,
+  duracaoSegundos: duracaoSegundosSchema,
+});
+export type PayloadMidiaEnviada = z.infer<typeof payloadMidiaEnviadaSchema>;
+
+export const midiaContrato = {
+  pedirUrlUpload: rotaAutenticada((base) =>
+    base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
+  ),
+  confirmarUpload: rotaAutenticada((base) =>
+    base.input(confirmarUploadEntradaSchema).output(registroArquivoMidiaSchema),
+  ),
+  pedirUrlLeitura: rotaAutenticada((base) =>
+    base.input(pedirUrlLeituraEntradaSchema).output(pedirUrlLeituraSaidaSchema),
+  ),
+};

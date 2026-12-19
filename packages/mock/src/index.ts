@@ -1,3 +1,4 @@
+import { criarMidiaMock } from "./midia";
 import { criarRotasTutorMock, type FronteirasTutorMock } from "./tutor";
 import { createRouterClient } from "@orpc/server";
 import {
@@ -234,6 +235,7 @@ const criarComposicaoMock = (
       ),
     },
     empresas: empresas.router,
+    midia: criarMidiaMock(criarDefinidores(resolver)),
   };
   return { router, resolver };
 };
