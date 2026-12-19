@@ -9,6 +9,7 @@ import { criarOperacoesIdentidade } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
 import { projetarEvento } from "../modulos/metricas/projecoes";
@@ -18,26 +19,36 @@ import {
   type BancoComContexto,
 } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
-import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
+import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
+export { AgendaMind } from "./agendamentos/composicao";
 
-const criarPublicadorFila = (
-  fila: WorkerEnv["FILA_EVENTOS"],
-): PublicadorEventos => ({
-  publicarTopico: (tipo, eventos) =>
-    Effect.tryPromise({
-      try: () => fila.sendBatch(eventos.map((evento) => ({ body: evento }))),
-      catch: (causa) =>
-        new ErroPublicacao({
-          tipo,
-          causa: new Error("Falha ao publicar evento na fila", {
-            cause: causa,
-          }),
-        }),
-    }),
-});
+const agendarExpurgoPrivacidade = (
+  env: WorkerEnv,
+  evento: Extract<
+    EventoDominio,
+    { tipo: "privacidade.marcador_expurgo_agendado" }
+  >,
+) =>
+  Effect.tryPromise({
+    try: () => {
+      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
+      const tarefa = env.AGENDA.getByName(evento.id);
+      return tarefa.agendar({
+        executarEm: expurgarEm,
+        acao: {
+          tipo: "privacidade.expurgar_marcador",
+          empresaId: evento.empresa,
+          usuarioId,
+          removidoEm,
+        },
+      });
+    },
+    catch: (cause) =>
+      new Error("Falha ao agendar expurgo do marcador", { cause }),
+  }).pipe(Effect.timeout("30 seconds"));
 
 const criarBancoWorker = (env: WorkerEnv) =>
   criarServicoBanco(
@@ -53,7 +64,13 @@ const consumirLote = (
     const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      ({ consultas }, evento) => projetarEvento(consultas, evento),
+      (transacao, evento) =>
+        evento.tipo === "privacidade.marcador_expurgo_agendado"
+          ? agendarExpurgoPrivacidade(env, evento)
+          : Effect.gen(function* () {
+              yield* consumirEventoPrivacidade(transacao, evento);
+              yield* projetarEvento(transacao.consultas, evento);
+            }),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -123,6 +140,17 @@ export default {
           resolverPacote: () => Effect.fail(new PacoteConteudoIndisponivel()),
         },
         executar,
+        (operacao) =>
+          Effect.runPromise(
+            Effect.scoped(
+              criarBancoWorker(env).pipe(
+                Effect.flatMap((banco) =>
+                  operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                ),
+              ),
+            ),
+          ),
+        env.PRAZOS_TITULAR,
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

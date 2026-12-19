@@ -16,6 +16,7 @@ import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 import { criarMockConteudo } from "./conteudo";
 import { calcularDashboardMock } from "./metricas";
+import { criarMockPrivacidade } from "./privacidade";
 
 const empresaDoDashboard = (
   context: ContextoAutenticado,
@@ -91,6 +92,7 @@ const criarComposicaoMock = (
   const rotas = contrato.identidade;
   const router = {
     ...criarMockConteudo(autenticada),
+    privacidade: criarMockPrivacidade(resolver),
     identidade: {
       cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
         async ({ input, context, errors }) => {

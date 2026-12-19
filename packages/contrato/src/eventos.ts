@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { registroAuditoriaSolicitadoPayloadSchema } from "./auditoria";
 
 import {
   aulaIdSchema,
@@ -17,6 +16,14 @@ import {
 } from "./ids";
 
 import { presencaRegistradaPayloadSchema } from "./progresso";
+
+import {
+  exclusaoUsuarioPayloadSchema,
+  expurgoMarcadorPayloadSchema,
+  pedidoTitularAtendidoPayloadSchema,
+  pedidoTitularCriadoPayloadSchema,
+  registroAuditoriaSolicitadoPayloadSchema,
+} from "./privacidade";
 
 const inscricaoAoVivo = z.strictObject({
   eventoId: eventoAoVivoIdSchema,
@@ -56,11 +63,7 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
   payload: z.strictObject({}),
 });
 
-const eventoUsuario = <
-  const Tipo extends "usuario.criado" | "usuario.removido",
->(
-  tipo: Tipo,
-) =>
+const eventoUsuario = <const Tipo extends "usuario.criado">(tipo: Tipo) =>
   envelopeEventoBase.extend({
     tipo: z.literal(tipo),
     payload: z.strictObject({ usuarioId: usuarioIdSchema }),
@@ -120,7 +123,19 @@ const certificadoEmitido = eventoEstrito("certificado.emitido", {
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   eventoUsuario("usuario.criado"),
-  eventoUsuario("usuario.removido"),
+  evento("titular.pedido_criado").extend({
+    payload: pedidoTitularCriadoPayloadSchema,
+  }),
+  evento("titular.pedido_atendido").extend({
+    payload: pedidoTitularAtendidoPayloadSchema,
+  }),
+  evento("usuario.removido").extend({ payload: exclusaoUsuarioPayloadSchema }),
+  evento("privacidade.exclusao_solicitada").extend({
+    payload: exclusaoUsuarioPayloadSchema,
+  }),
+  evento("privacidade.marcador_expurgo_agendado").extend({
+    payload: expurgoMarcadorPayloadSchema,
+  }),
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,
   }),

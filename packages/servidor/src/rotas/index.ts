@@ -4,6 +4,7 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarServicoProgresso } from "../../modulos/progresso/servico";
 import type { DependenciasProgresso } from "../../modulos/progresso/dependencias";
@@ -27,7 +28,14 @@ export const criarRouter = (
   ) => Promise<void>,
   conteudo: DependenciasConteudo,
   executar: BancoComContexto["executar"],
+  executarPrivacidade: Parameters<typeof criarRotasPrivacidade>[1],
+  prazos: Parameters<typeof criarRotasPrivacidade>[2],
 ) => ({
+  privacidade: criarRotasPrivacidade(
+    borda.resolver,
+    executarPrivacidade,
+    prazos,
+  ),
   metricas: {
     dashboard: criarRotaDashboard(
       criarDefinidores(borda.resolver).autenticada,

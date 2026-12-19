@@ -4,11 +4,13 @@ import {
   conteudoVersoesContrato,
 } from "./conteudo-gestao";
 import { identidadeContrato } from "./identidade";
+import { privacidadeContrato } from "./privacidade";
+
 import { metricasContrato } from "./metricas";
 
 import { progressoContrato } from "./progresso";
 
-export * from "./auditoria";
+export * from "./agendamento";
 export * from "./conteudo";
 export * from "./conteudo-gestao";
 export * from "./eventos-ao-vivo";
@@ -21,6 +23,10 @@ export * from "./metricas";
 
 export * from "./progresso";
 export * from "./rota";
+export * from "./privacidade";
+export * from "./mascaramento-privacidade";
+export * from "./prazos-privacidade";
+export * from "./explicacao-privacidade";
 
 export const contrato = {
   identidade: identidadeContrato,
@@ -31,6 +37,8 @@ export const contrato = {
   metricas: metricasContrato,
 
   progresso: progressoContrato,
+
+  privacidade: privacidadeContrato,
 };
 
 export type Contrato = typeof contrato;

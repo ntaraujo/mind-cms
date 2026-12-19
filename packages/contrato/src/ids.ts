@@ -53,3 +53,27 @@ export type ReflexaoId = z.infer<typeof reflexaoIdSchema>;
 
 export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
 export type MatriculaId = z.infer<typeof matriculaIdSchema>;
+
+export const consentimentoIdSchema = z
+  .string()
+  .min(1)
+  .brand<"ConsentimentoId">();
+export type ConsentimentoId = z.infer<typeof consentimentoIdSchema>;
+
+export const pedidoTitularIdSchema = z
+  .string()
+  .min(1)
+  .brand<"PedidoTitularId">();
+export type PedidoTitularId = z.infer<typeof pedidoTitularIdSchema>;
+
+export const prazoPedidoTitularIdSchema = z
+  .string()
+  .min(1)
+  .brand<"PrazoPedidoTitularId">();
+export type PrazoPedidoTitularId = z.infer<typeof prazoPedidoTitularIdSchema>;
+
+export const registroAuditoriaIdSchema = z
+  .string()
+  .min(1)
+  .brand<"RegistroAuditoriaId">();
+export type RegistroAuditoriaId = z.infer<typeof registroAuditoriaIdSchema>;
