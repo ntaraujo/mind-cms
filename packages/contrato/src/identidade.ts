@@ -5,6 +5,7 @@ import {
   contextoChaveApiSchema,
   type ContextoAutenticado,
 } from "./contexto";
+import { usuarioIdSchema } from "./ids";
 import { rotaAutenticada, rotaChaveApi, rotaPublica } from "./rota";
 
 export const senhaMinima = 8;
@@ -24,6 +25,12 @@ export const trocaSenhaSchema = z.strictObject({
 });
 export type TrocaSenha = z.infer<typeof trocaSenhaSchema>;
 
+export const cadastroAlunoSchema = credenciaisSchema.extend({
+  nome: z.string().min(1),
+  senha: trocaSenhaSchema.shape.novaSenha,
+});
+export type CadastroAluno = z.infer<typeof cadastroAlunoSchema>;
+
 export const chaveApiIdSchema = z.string().min(1).brand<"ChaveApiId">();
 export type ChaveApiId = z.infer<typeof chaveApiIdSchema>;
 export const escoposChaveSchema = contextoChaveApiSchema.shape.escopos;
@@ -42,6 +49,11 @@ export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 const modoAlunoSchema = z.strictObject({ ativo: z.boolean() });
 export const identidadeContrato = {
+  cadastrarAluno: rotaAutenticada((base) =>
+    base
+      .input(cadastroAlunoSchema)
+      .output(z.strictObject({ usuarioId: usuarioIdSchema })),
+  ),
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),

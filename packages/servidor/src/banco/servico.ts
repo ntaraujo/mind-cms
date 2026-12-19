@@ -1,13 +1,14 @@
 import type { EmpresaId, EventoDominio, UsuarioId } from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Effect, Ref, Result } from "effect";
+import { Context, Effect, Ref } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
 import { sql } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import {
-  FalhaPublicacaoEventos,
+  publicarEventosPosCommit,
+  type FalhaPublicacaoEventos,
   type PublicadorEventos,
 } from "../eventos/publicador";
 import { eventosRecebidos, eventosSaida } from "./schema";
@@ -54,33 +55,6 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
       readonly valor: A;
       readonly eventos: ReadonlyArray<EventoDominio>;
     };
-
-    const publicarEventos = (eventos: ReadonlyArray<EventoDominio>) =>
-      Effect.gen(function* () {
-        if (eventos.length === 0) {
-          return;
-        }
-        const porTipo = new Map<EventoDominio["tipo"], Array<EventoDominio>>();
-        for (const evento of eventos) {
-          const atuais = porTipo.get(evento.tipo);
-          if (atuais === undefined) {
-            porTipo.set(evento.tipo, [evento]);
-          } else {
-            atuais.push(evento);
-          }
-        }
-        const resultados = yield* Effect.forEach(
-          [...porTipo.entries()],
-          ([tipo, eventosDoTipo]) =>
-            publicador.publicarTopico(tipo, eventosDoTipo).pipe(Effect.result),
-        );
-        const causas = resultados.flatMap((resultado) =>
-          Result.isFailure(resultado) ? [resultado.failure] : [],
-        );
-        if (causas.length > 0) {
-          return yield* Effect.fail(new FalhaPublicacaoEventos({ causas }));
-        }
-      });
 
     const executarNivel = <A, E, R>(
       tx: TransacaoPg,
@@ -144,7 +118,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         const resultado = yield* db.transaction((tx) =>
           executarNivel(tx, contexto, corpo),
         );
-        yield* publicarEventos(resultado.eventos);
+        yield* publicarEventosPosCommit(publicador, resultado.eventos);
         return resultado.valor;
       });
 

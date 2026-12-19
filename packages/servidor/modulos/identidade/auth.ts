@@ -13,6 +13,10 @@ import {
 import { eq, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
+  eventoDominioIdSchema,
+  usuarioIdSchema,
+  type CadastroAluno,
+  type EventoDominio,
   contextoChaveApiSchema,
   chaveApiIdSchema,
   escoposChaveSchema,
@@ -29,6 +33,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Data, Effect } from "effect";
 import { Pool } from "pg";
 
+import { eventosSaida } from "../../src/banco/schema";
 import type { WorkerEnv } from "../../../../alchemy.run";
 import {
   chaveIdentidade,
@@ -227,7 +232,7 @@ export const criarOperacoesIdentidade = (
       }
       return resolverSessao(tx, sessao);
     });
-  const contextoDasChaves = async (
+  const contextoDaEmpresa = async (
     tx: TransacaoIdentidade,
     contexto: ContextoAutenticado,
   ) => {
@@ -238,6 +243,45 @@ export const criarOperacoesIdentidade = (
   };
   return {
     sessaoAtual,
+    cadastrarAluno: (contexto: ContextoAutenticado, entrada: CadastroAluno) =>
+      executar(async (tx, auth) => {
+        await contextoDaEmpresa(tx, contexto);
+        // A rota já autorizou o admin. A API interna não aceita cabeçalhos
+        // de usuário nem campos de cargo fornecidos pelo chamador.
+        const { user } = await auth.api.createUser({
+          body: {
+            email: entrada.email,
+            name: entrada.nome,
+            password: entrada.senha,
+          },
+        });
+        const usuarioId = usuarioIdSchema.parse(user.id);
+        const agora = new Date();
+        await tx.insert(membroIdentidade).values({
+          id: crypto.randomUUID(),
+          organizationId: contexto.empresaId,
+          userId: usuarioId,
+          role: "aluno",
+          createdAt: agora,
+        });
+        const evento = {
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "usuario.criado",
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: agora.toISOString(),
+          payload: { usuarioId },
+        } satisfies EventoDominio;
+        await tx.insert(eventosSaida).values({
+          id: evento.id,
+          tipo: evento.tipo,
+          versao: evento.versao,
+          empresaId: evento.empresa,
+          ocorridoEm: evento.ocorridoEm,
+          payload: evento.payload,
+        });
+        return { usuarioId, evento };
+      }),
     verificarChave: (chave: string) =>
       executar(async (tx, auth): Promise<ContextoChaveApi | null> => {
         const hash = await defaultKeyHasher(chave);
@@ -268,7 +312,7 @@ export const criarOperacoesIdentidade = (
       }),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
       executar(async (tx, auth): Promise<ChaveApiCriada> => {
-        await contextoDasChaves(tx, contexto);
+        await contextoDaEmpresa(tx, contexto);
         const criada = await auth.api.createApiKey({
           body: {
             organizationId: contexto.empresaId,
@@ -286,7 +330,7 @@ export const criarOperacoesIdentidade = (
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
       executar(async (tx, auth): Promise<ChaveApi[]> => {
-        await contextoDasChaves(tx, contexto);
+        await contextoDaEmpresa(tx, contexto);
         const listagem = await auth.api.listApiKeys({
           headers,
           query: { organizationId: contexto.empresaId },
@@ -303,7 +347,7 @@ export const criarOperacoesIdentidade = (
       }),
     revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
       executar(async (tx, auth) => {
-        await contextoDasChaves(tx, contexto);
+        await contextoDaEmpresa(tx, contexto);
         await auth.api.deleteApiKey({ headers, body: { keyId: id } });
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>

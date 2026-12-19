@@ -1,6 +1,7 @@
 import {
   chaveApiIdSchema,
   contrato,
+  usuarioIdSchema,
   type ChaveApiCriada,
   type ChaveApiId,
   type ContextoAutenticado,
@@ -64,6 +65,24 @@ export const criarMock = (
   const rotas = contrato.identidade;
   return {
     identidade: {
+      cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
+        async ({ input, context, errors }) => {
+          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          const email = input.email.toLowerCase();
+          if (porEmail.has(email)) throw errors.CONFLITO();
+          const usuarioId = usuarioIdSchema.parse(crypto.randomUUID());
+          porEmail.set(email, {
+            email,
+            contexto: {
+              usuarioId,
+              empresaId: context.empresaId,
+              papeis: ["aluno"],
+            },
+            senhaHash: await hashSenha(input.senha),
+          });
+          return { usuarioId };
+        },
+      ),
       entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {
         const conta = porEmail.get(input.email.toLowerCase());
         if (

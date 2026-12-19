@@ -1,7 +1,12 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import { contrato, errosBase, type ContextoAutenticado } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { APIError } from "better-auth";
 import { Effect } from "effect";
+
+import {
+  publicarEventosPosCommit,
+  type PublicadorEventos,
+} from "../../src/eventos/publicador";
 
 import {
   criarDefinidores,
@@ -21,23 +26,31 @@ export const executarIdentidade = <A>(
           if (causa instanceof APIError) {
             switch (causa.statusCode) {
               case 400:
+                if (
+                  causa.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+                ) {
+                  throw new ORPCError("CONFLITO", {
+                    ...errosBase.CONFLITO,
+                    cause: erro,
+                  });
+                }
                 throw new ORPCError("ENTRADA_INVALIDA", {
-                  status: 400,
+                  ...errosBase.ENTRADA_INVALIDA,
                   cause: erro,
                 });
               case 401:
                 throw new ORPCError("NAO_AUTENTICADO", {
-                  status: 401,
+                  ...errosBase.NAO_AUTENTICADO,
                   cause: erro,
                 });
               case 403:
                 throw new ORPCError("SEM_PERMISSAO", {
-                  status: 403,
+                  ...errosBase.SEM_PERMISSAO,
                   cause: erro,
                 });
               case 404:
                 throw new ORPCError("NAO_ENCONTRADO", {
-                  status: 404,
+                  ...errosBase.NAO_ENCONTRADO,
                   cause: erro,
                 });
               case 409:
@@ -88,6 +101,7 @@ export const criarBordaIdentidade = (
 
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
+  publicador: PublicadorEventos,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
@@ -107,6 +121,18 @@ export const rotasIdentidade = (
   const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
     autorizar(contexto, recurso, contexto.papeis.includes("admin"));
   return {
+    cadastrarAluno: autenticada(procedimento.cadastrarAluno).handler(
+      async ({ context, input }) => {
+        await papelAdmin(context, "identidade.cadastrarAluno");
+        const cadastro = await executarIdentidade(
+          operacoes.cadastrarAluno(context, input),
+        );
+        await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [cadastro.evento]),
+        );
+        return { usuarioId: cadastro.usuarioId };
+      },
+    ),
     entrar: publica(procedimento.entrar).handler(async ({ input }) => {
       const login = await executarIdentidade(
         operacoes.entrar({ email: input.email, password: input.senha }),

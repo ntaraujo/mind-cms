@@ -4,13 +4,16 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import type { PublicadorEventos } from "../eventos/publicador";
+
 export const criarRouter = (
   borda: ReturnType<typeof criarBordaIdentidade>,
+  publicador: PublicadorEventos,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
     permitido: boolean,
   ) => Promise<void>,
 ) => ({
-  identidade: rotasIdentidade(borda, autorizar),
+  identidade: rotasIdentidade(borda, publicador, autorizar),
 });

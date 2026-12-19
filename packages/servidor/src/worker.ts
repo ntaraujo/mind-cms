@@ -1,4 +1,8 @@
-import type { EventoDominio } from "@mind/contrato";
+import {
+  errosBase,
+  eventoDominioIdSchema,
+  type EventoDominio,
+} from "@mind/contrato";
 import { Effect } from "effect";
 import { ORPCError } from "@orpc/server";
 import { criarOperacoesIdentidade } from "../modulos/identidade/auth";
@@ -61,9 +65,35 @@ export default {
       request.headers,
     );
     const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
+    const publicador = criarPublicadorFila(env.FILA_EVENTOS);
     const rpcHandler = new RPCHandler(
-      criarRouter(borda, async (_contexto, _recurso, permitido) => {
-        if (!permitido) throw new ORPCError("SEM_PERMISSAO", { status: 403 });
+      criarRouter(borda, publicador, async (contexto, recurso, permitido) => {
+        if (permitido) return;
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const banco = yield* criarServicoBanco(
+                env.CONEXAO_BANCO.connectionString,
+                publicador,
+              );
+              yield* banco.executar(contexto, (tx) =>
+                tx.registrarEvento({
+                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                  tipo: "auditoria.registro_solicitado",
+                  versao: 1,
+                  empresa: contexto.empresaId,
+                  ocorridoEm: new Date().toISOString(),
+                  payload: {
+                    usuarioId: contexto.usuarioId,
+                    acao: "acesso_negado",
+                    recurso,
+                  },
+                }),
+              );
+            }),
+          ),
+        );
+        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
       }),
     );
     const { matched, response } = await rpcHandler.handle(request, {
