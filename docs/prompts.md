@@ -28,3 +28,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correções feitas no caminho**: completadas fontes que faltavam em uma aula de riscos psicossociais e ajustada uma citação de atenção; conferência automática de consistência confirmou 3 jornadas, 9 cursos, 4 módulos por curso, 72 aulas com as quatro seções e 4 documentos de apoio.
 - **Revisão independente do PR #18**: removido o campo extra `modulo_titulo` do frontmatter das 72 aulas; alinhadas todas as citações do corpo às listas de Fontes das aulas e dos documentos de apoio (incluindo Duke no glossário e a NR-17 em riscos psicossociais); completada a ordem alfabética dos verbetes do glossário.
 - **Saída**: `packages/seed/conteudo/aulas/` (72 arquivos) e `packages/seed/conteudo/documentos/` (4 arquivos).
+
+## 2026-12-19 · App do aluno contra o mock (#2)
+
+- **Ferramenta**: Claude Code (Claude Opus 5.5), numa sessão por voz e texto com o coordenador.
+- **Objetivo**: construir o front de verdade do aluno, que vai ser iterado até a entrega, e não um mockup: login, Início, Catálogo, Jornada, Curso, Aula e Meu progresso, contra o mock.
+- **Prompt do coordenador (resumo fiel)**: ler issues, docs e pacotes antes de escrever código; usar componentes do shadcn/ui instalados pela CLI, nunca feitos à mão; renderizar cada tela em 375 e 1280 px e revisar até ficar certo; nada na superfície do app pode falar em demonstração ou dados fictícios.
+- **Revisão independente no meio do caminho (resumo fiel)**: o mock tinha um catálogo próprio em paralelo ao conteúdo da #5; o contrato não seguia o formato de rota da #4; faltavam reflexão escrita, matrícula, selo compartilhável, live ligada no card, ordem por prioridade e "esqueci a senha"; as barras coral e verde não passavam de 3:1.
+- **Correções feitas no caminho**: o mock passou a ler o conteúdo da #5 (com os metadados de cursos e jornadas que faltavam) e o branch passou a partir da #4 com a main juntada; os blocos da aula seguem a ordem gravada, com id próprio e texto rico; os arquivos da Satoshi e os vídeos gerados não entram no repositório; mover o mock para um servidor HTTP e religar o SSR ficou para decisão do coordenador.
+- **Saída**: rotas de conteúdo, progresso e recomendação no `contrato`; mock com matrícula, eventos do Progresso e origem de cada item do Início; app em `packages/ui`.
