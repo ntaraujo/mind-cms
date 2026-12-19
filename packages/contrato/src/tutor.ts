@@ -145,7 +145,7 @@ export const tutorContrato = {
   apagarConversa: rotaAutenticada((rota) =>
     rota
       .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
-      .output(z.void()),
+      .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
   ),
   historico: rotaAutenticada((rota) =>
     rota.input(z.undefined()).output(z.array(conversaTutorSchema).readonly()),

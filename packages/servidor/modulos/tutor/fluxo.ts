@@ -42,7 +42,7 @@ class ModeloSemFonteTutor extends Data.TaggedError("ModeloSemFonteTutor")<{
   readonly causa: Error;
 }> {}
 
-interface Fronteiras {
+export interface Fronteiras {
   readonly mascarar: (
     contexto: ContextoAutenticado,
     texto: string,
