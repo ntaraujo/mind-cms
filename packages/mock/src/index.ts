@@ -1,3 +1,4 @@
+import { criarMockEmpresas } from "./empresas";
 import { contrato } from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
@@ -21,6 +22,7 @@ export const criarMock = (
         }),
       ),
     },
+    empresas: criarMockEmpresas(autenticada),
     midia: criarMidiaMock(definidores, autorizarCatalogo),
   };
 };

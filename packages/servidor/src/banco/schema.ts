@@ -57,3 +57,9 @@ export const eventosRecebidos = pgTable.withRLS(
     }),
   ],
 );
+
+export {
+  empresas,
+  pacotesContratados,
+  politicasRetencao,
+} from "../../modulos/empresas/schema";
