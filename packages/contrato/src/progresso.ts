@@ -2,284 +2,219 @@ import { z } from "zod";
 
 import {
   aulaIdSchema,
+  certificadoIdSchema,
   cursoIdSchema,
   jornadaIdSchema,
   usuarioIdSchema,
+  reflexaoIdSchema,
 } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rotaAutenticada, rotaPublica } from "./rota";
 
-export const matriculaIdSchema = z
-  .string()
-  .min(1)
-  .brand<"MatriculaId">();
+export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
 export type MatriculaId = z.infer<typeof matriculaIdSchema>;
 
-export const certificadoIdSchema = z
-  .string()
-  .min(1)
-  .brand<"CertificadoId">();
-export type CertificadoId = z.infer<typeof certificadoIdSchema>;
-
-export const reflexaoIdSchema = z.string().min(1).brand<"ReflexaoId">();
-export type ReflexaoId = z.infer<typeof reflexaoIdSchema>;
-
-export const situacaoMatriculaSchema = z.enum(["ativa", "concluida"]);
-export type SituacaoMatricula = z.infer<typeof situacaoMatriculaSchema>;
-
-export const situacaoProgressoAulaSchema = z.enum([
+export const situacaoAulaSchema = z.enum([
+  "nao_iniciada",
   "em_andamento",
   "concluida",
 ]);
-export type SituacaoProgressoAula = z.infer<
-  typeof situacaoProgressoAulaSchema
->;
+export type SituacaoAula = z.infer<typeof situacaoAulaSchema>;
 
-export const tipoCertificadoSchema = z.enum(["curso", "jornada"]);
-export type TipoCertificado = z.infer<typeof tipoCertificadoSchema>;
+const fracaoSchema = z.number().min(0).max(1);
 
-const dataHoraSchema = z.iso.datetime();
-
-export const matriculaSchema = z.strictObject({
-  id: matriculaIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-  situacao: situacaoMatriculaSchema,
-  criadaEm: dataHoraSchema,
-  concluidaEm: dataHoraSchema.nullable(),
-});
-export type Matricula = z.infer<typeof matriculaSchema>;
-
-export const progressoAulaSchema = z.strictObject({
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
-  situacao: situacaoProgressoAulaSchema,
-  posicaoAtualSegundos: z.int().nonnegative(),
-  tempoAssistidoSegundos: z.int().nonnegative(),
-  duracaoTotalSegundos: z.int().positive().nullable(),
-  iniciadaEm: dataHoraSchema,
-  concluidaEm: dataHoraSchema.nullable(),
-});
-export type ProgressoAula = z.infer<typeof progressoAulaSchema>;
-
-export const conclusaoSchema = z.discriminatedUnion("tipo", [
+/**
+ * Aula de texto conclui pela ação do aluno. Aula de vídeo conclui sozinha
+ * quando a parte assistida (trechos únicos) alcança `fracaoParaConcluir`.
+ * Aula ao vivo conclui pela presença registrada no evento.
+ */
+export const progressoAulaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({
-    tipo: z.literal("aula"),
-    alvoId: aulaIdSchema,
-    concluidaEm: dataHoraSchema,
+    tipo: z.literal("texto"),
+    aulaId: aulaIdSchema,
+    situacao: situacaoAulaSchema,
   }),
   z.strictObject({
-    tipo: z.literal("curso"),
-    alvoId: cursoIdSchema,
-    concluidaEm: dataHoraSchema,
+    tipo: z.literal("video"),
+    aulaId: aulaIdSchema,
+    situacao: situacaoAulaSchema,
+    posicaoSegundos: z.number().nonnegative(),
+    fracaoAssistida: fracaoSchema,
+    fracaoParaConcluir: fracaoSchema,
   }),
   z.strictObject({
-    tipo: z.literal("jornada"),
-    alvoId: jornadaIdSchema,
-    concluidaEm: dataHoraSchema,
+    tipo: z.literal("ao_vivo"),
+    aulaId: aulaIdSchema,
+    situacao: situacaoAulaSchema,
   }),
 ]);
-export type Conclusao = z.infer<typeof conclusaoSchema>;
-
-export const reflexaoSchema = z.strictObject({
-  id: reflexaoIdSchema,
-  aulaId: aulaIdSchema,
-  textoMascarado: z.string(),
-  enviadaEm: dataHoraSchema,
-});
-export type Reflexao = z.infer<typeof reflexaoSchema>;
-
-export const metaSemanalSchema = z.strictObject({
-  metaAulasPorSemana: z.int().positive(),
-  atualizadaEm: dataHoraSchema,
-});
-export type MetaSemanal = z.infer<typeof metaSemanalSchema>;
+export type ProgressoAula = z.infer<typeof progressoAulaSchema>;
 
 export const certificadoSchema = z.discriminatedUnion("tipo", [
   z.strictObject({
-    id: certificadoIdSchema,
     tipo: z.literal("curso"),
-    alvoId: cursoIdSchema,
+    id: certificadoIdSchema,
+    cursoId: cursoIdSchema,
+    emitidoEm: z.iso.datetime(),
     codigoSelo: z.string().min(1),
-    linkSelo: z.string().min(1),
-    emitidoEm: dataHoraSchema,
   }),
   z.strictObject({
-    id: certificadoIdSchema,
     tipo: z.literal("jornada"),
-    alvoId: jornadaIdSchema,
+    id: certificadoIdSchema,
+    jornadaId: jornadaIdSchema,
+    emitidoEm: z.iso.datetime(),
     codigoSelo: z.string().min(1),
-    linkSelo: z.string().min(1),
-    emitidoEm: dataHoraSchema,
   }),
 ]);
 export type Certificado = z.infer<typeof certificadoSchema>;
 
-export const matricularEntradaSchema = z.strictObject({
+/** O que o link compartilhável do selo mostra para quem não tem conta. */
+export const seloPublicoSchema = z.strictObject({
+  codigoSelo: z.string().min(1),
+  tipo: z.enum(["curso", "jornada"]),
+  titulo: z.string().min(1),
+  pessoa: z.string().min(1),
+  emitidoEm: z.iso.datetime(),
+});
+export type SeloPublico = z.infer<typeof seloPublicoSchema>;
+
+export const matriculaSchema = z.strictObject({
+  cursoId: cursoIdSchema,
+  matriculadoEm: z.iso.datetime(),
+});
+export type Matricula = z.infer<typeof matriculaSchema>;
+
+export const progressoCursoSchema = z.strictObject({
   cursoId: cursoIdSchema,
   jornadaId: jornadaIdSchema,
+  /** `null` enquanto o aluno não se matriculou. */
+  matricula: matriculaSchema.nullable(),
+  aulas: z.array(progressoAulaSchema).readonly(),
+  aulasConcluidas: z.int().nonnegative(),
+  totalAulas: z.int().positive(),
+  ultimaAtividadeEm: z.iso.datetime().nullable(),
 });
-export type MatricularEntrada = z.infer<typeof matricularEntradaSchema>;
+export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
 
-export const matricularSaidaSchema = z.strictObject({
-  matricula: matriculaSchema,
+/** Meta semanal escolhida pelo aluno. Faltar um dia não zera nada. */
+export const metaSemanalSchema = z.strictObject({
+  aulasPorSemana: z.int().min(1).max(20),
+  origem: z.enum(["padrao", "aluno"]),
+  semana: z.strictObject({
+    inicio: z.iso.date(),
+    dias: z
+      .array(
+        z.strictObject({
+          data: z.iso.date(),
+          aulasConcluidas: z.int().nonnegative(),
+        }),
+      )
+      .length(7)
+      .readonly(),
+    aulasConcluidas: z.int().nonnegative(),
+  }),
 });
+export type MetaSemanal = z.infer<typeof metaSemanalSchema>;
 
-export const registrarAvancoVideoEntradaSchema = z
-  .strictObject({
-    aulaId: aulaIdSchema,
-    cursoId: cursoIdSchema,
-    posicaoAtualSegundos: z.int().nonnegative(),
-    tempoAssistidoSegundos: z.int().nonnegative(),
-    duracaoTotalSegundos: z.int().positive(),
-  })
-  .refine(
-    (entrada) =>
-      entrada.tempoAssistidoSegundos <= entrada.duracaoTotalSegundos,
-    { message: "Tempo assistido maior que a duração do vídeo" },
-  );
-export type RegistrarAvancoVideoEntrada = z.infer<
-  typeof registrarAvancoVideoEntradaSchema
->;
-
-export const registrarAvancoVideoSaidaSchema = z.strictObject({
-  progresso: progressoAulaSchema,
-  aulaConcluidaAgora: z.boolean(),
-});
-
-export const marcarAulaTextoConcluidaEntradaSchema = z.strictObject({
+/** Reflexão privada: a empresa nunca lê o texto. */
+export const reflexaoSchema = z.strictObject({
+  id: reflexaoIdSchema,
   aulaId: aulaIdSchema,
   cursoId: cursoIdSchema,
-});
-export type MarcarAulaTextoConcluidaEntrada = z.infer<
-  typeof marcarAulaTextoConcluidaEntradaSchema
->;
-
-export const marcarAulaTextoConcluidaSaidaSchema = z.strictObject({
-  progresso: progressoAulaSchema,
-});
-
-export const enviarReflexaoEntradaSchema = z.strictObject({
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
+  pergunta: z.string().min(1),
   texto: z.string().min(1),
+  enviadaEm: z.iso.datetime(),
 });
-export type EnviarReflexaoEntrada = z.infer<
-  typeof enviarReflexaoEntradaSchema
->;
+export type Reflexao = z.infer<typeof reflexaoSchema>;
 
-export const enviarReflexaoSaidaSchema = z.strictObject({
-  reflexao: reflexaoSchema,
-});
-
-export const lerMeuProgressoSaidaSchema = z.strictObject({
-  matriculas: z.array(matriculaSchema),
-  aulas: z.array(progressoAulaSchema),
-  conclusoes: z.array(conclusaoSchema),
-  reflexoes: z.array(reflexaoSchema),
-  metaSemanal: metaSemanalSchema.nullable(),
-});
-
-export const lerCertificadosSaidaSchema = z.strictObject({
-  certificados: z.array(certificadoSchema),
-});
-
-export const definirMetaSemanalEntradaSchema = z.strictObject({
-  metaAulasPorSemana: z.int().positive(),
-});
-export type DefinirMetaSemanalEntrada = z.infer<
-  typeof definirMetaSemanalEntradaSchema
->;
-
-export const definirMetaSemanalSaidaSchema = z.strictObject({
+export const meuProgressoSchema = z.strictObject({
+  totais: z.strictObject({
+    aulasConcluidas: z.int().nonnegative(),
+    cursosConcluidos: z.int().nonnegative(),
+    minutosEstudados: z.int().nonnegative(),
+  }),
   metaSemanal: metaSemanalSchema,
+  cursos: z.array(progressoCursoSchema).readonly(),
+  certificados: z.array(certificadoSchema).readonly(),
+  reflexoes: z.array(reflexaoSchema).readonly(),
 });
+export type MeuProgresso = z.infer<typeof meuProgressoSchema>;
+
+/** Resposta de toda ação sobre uma aula: o novo estado e o que ela emitiu. */
+export const resultadoAcaoProgressoSchema = z.strictObject({
+  progresso: progressoAulaSchema,
+  certificadosEmitidos: z.array(certificadoSchema).readonly(),
+});
+export type ResultadoAcaoProgresso = z.infer<
+  typeof resultadoAcaoProgressoSchema
+>;
+
+export const trechoAssistidoSchema = z
+  .strictObject({
+    inicioSegundos: z.number().nonnegative(),
+    fimSegundos: z.number().nonnegative(),
+  })
+  .refine((trecho) => trecho.fimSegundos > trecho.inicioSegundos, {
+    message: "O fim do trecho vem depois do início",
+  });
+export type TrechoAssistido = z.infer<typeof trechoAssistidoSchema>;
+
+const entradaAula = z.strictObject({ aulaId: aulaIdSchema });
 
 export const progressoContrato = {
   matricular: rotaAutenticada((base) =>
     base
-      .input(matricularEntradaSchema)
-      .output(matricularSaidaSchema),
+      .input(z.strictObject({ cursoId: cursoIdSchema }))
+      .output(progressoCursoSchema),
+  ),
+  meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  doCurso: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ cursoId: cursoIdSchema }))
+      .output(progressoCursoSchema),
+  ),
+  daAula: rotaAutenticada((base) =>
+    base.input(entradaAula).output(progressoAulaSchema),
+  ),
+  concluirAulaTexto: rotaAutenticada((base) =>
+    base.input(entradaAula).output(resultadoAcaoProgressoSchema),
   ),
   registrarAvancoVideo: rotaAutenticada((base) =>
     base
-      .input(registrarAvancoVideoEntradaSchema)
-      .output(registrarAvancoVideoSaidaSchema),
-  ),
-  marcarAulaTextoConcluida: rotaAutenticada((base) =>
-    base
-      .input(marcarAulaTextoConcluidaEntradaSchema)
-      .output(marcarAulaTextoConcluidaSaidaSchema),
+      .input(
+        z.strictObject({
+          aulaId: aulaIdSchema,
+          posicaoSegundos: z.number().nonnegative(),
+          trechos: z.array(trechoAssistidoSchema).readonly(),
+        }),
+      )
+      .output(resultadoAcaoProgressoSchema),
   ),
   enviarReflexao: rotaAutenticada((base) =>
-    base.input(enviarReflexaoEntradaSchema).output(enviarReflexaoSaidaSchema),
-  ),
-  lerMeuProgresso: rotaAutenticada((base) =>
-    base.output(lerMeuProgressoSaidaSchema),
-  ),
-  lerCertificados: rotaAutenticada((base) =>
-    base.output(lerCertificadosSaidaSchema),
+    base
+      .input(
+        z.strictObject({
+          aulaId: aulaIdSchema,
+          texto: z.string().trim().min(1).max(4000),
+        }),
+      )
+      .output(reflexaoSchema),
   ),
   definirMetaSemanal: rotaAutenticada((base) =>
     base
-      .input(definirMetaSemanalEntradaSchema)
-      .output(definirMetaSemanalSaidaSchema),
+      .input(z.strictObject({ aulasPorSemana: z.int().min(1).max(20) }))
+      .output(metaSemanalSchema),
+  ),
+  lerCertificados: rotaAutenticada((base) =>
+    base.output(
+      z.strictObject({ certificados: z.array(certificadoSchema).readonly() }),
+    ),
+  ),
+  selo: rotaPublica((base) =>
+    base
+      .input(z.strictObject({ codigoSelo: z.string().min(1) }))
+      .output(seloPublicoSchema),
   ),
 };
-
-export const matriculaCriadaPayloadSchema = z.strictObject({
-  matriculaId: matriculaIdSchema,
-  usuarioId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-});
-
-export const aulaIniciadaPayloadSchema = z.strictObject({
-  matriculaId: matriculaIdSchema,
-  usuarioId: usuarioIdSchema,
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
-});
-
-export const aulaConcluidaPayloadSchema = z.strictObject({
-  matriculaId: matriculaIdSchema,
-  usuarioId: usuarioIdSchema,
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
-});
-
-export const cursoConcluidoPayloadSchema = z.strictObject({
-  matriculaId: matriculaIdSchema,
-  usuarioId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-});
-
-export const trilhaConcluidaPayloadSchema = z.strictObject({
-  usuarioId: usuarioIdSchema,
-  jornadaId: jornadaIdSchema,
-});
-
-export const reflexaoEnviadaPayloadSchema = z.strictObject({
-  reflexaoId: reflexaoIdSchema,
-  usuarioId: usuarioIdSchema,
-  aulaId: aulaIdSchema,
-});
-
-export const certificadoEmitidoPayloadSchema = z.discriminatedUnion("tipo", [
-  z.strictObject({
-    certificadoId: certificadoIdSchema,
-    usuarioId: usuarioIdSchema,
-    tipo: z.literal("curso"),
-    alvoId: cursoIdSchema,
-    codigoSelo: z.string().min(1),
-  }),
-  z.strictObject({
-    certificadoId: certificadoIdSchema,
-    usuarioId: usuarioIdSchema,
-    tipo: z.literal("jornada"),
-    alvoId: jornadaIdSchema,
-    codigoSelo: z.string().min(1),
-  }),
-]);
 
 export const presencaRegistradaPayloadSchema = z.strictObject({
   usuarioId: usuarioIdSchema,

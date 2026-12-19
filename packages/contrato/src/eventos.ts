@@ -1,16 +1,17 @@
 import { z } from "zod";
 
-import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import {
-  aulaConcluidaPayloadSchema,
-  aulaIniciadaPayloadSchema,
-  certificadoEmitidoPayloadSchema,
-  cursoConcluidoPayloadSchema,
-  matriculaCriadaPayloadSchema,
-  presencaRegistradaPayloadSchema,
-  reflexaoEnviadaPayloadSchema,
-  trilhaConcluidaPayloadSchema,
-} from "./progresso";
+  aulaIdSchema,
+  certificadoIdSchema,
+  cursoIdSchema,
+  empresaIdSchema,
+  eventoDominioIdSchema,
+  jornadaIdSchema,
+  reflexaoIdSchema,
+  usuarioIdSchema,
+} from "./ids";
+
+import { presencaRegistradaPayloadSchema } from "./progresso";
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -19,35 +20,83 @@ const envelopeEventoBase = z.strictObject({
   ocorridoEm: z.iso.datetime(),
 });
 
-const evento = <const Tipo extends string, T extends z.ZodType>(
+const evento = <const Tipo extends string>(tipo: Tipo) =>
+  envelopeEventoBase.extend({
+    tipo: z.literal(tipo),
+    payload: z.never(),
+  });
+
+const eventoSistemaExemplo = envelopeEventoBase.extend({
+  tipo: z.literal("sistema.exemplo"),
+  payload: z.strictObject({}),
+});
+
+const eventoComPayload = <
+  const Tipo extends string,
+  const Payload extends z.core.$ZodLooseShape,
+>(
   tipo: Tipo,
-  payload: T,
+  payload: Payload,
 ) =>
   envelopeEventoBase.extend({
     tipo: z.literal(tipo),
-    payload,
+    payload: z.strictObject(payload),
   });
 
-const eventoSistemaExemplo = evento("sistema.exemplo", z.strictObject({}));
+/** Eventos do Progresso. A reflexão nunca leva o texto do aluno. */
+const matriculaCriada = eventoComPayload("matricula.criada", {
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaIniciada = eventoComPayload("aula.iniciada", {
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaConcluida = eventoComPayload("aula.concluida", {
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const cursoConcluido = eventoComPayload("curso.concluido", {
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const trilhaConcluida = eventoComPayload("trilha.concluida", {
+  usuarioId: usuarioIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const reflexaoEnviada = eventoComPayload("reflexao.enviada", {
+  usuarioId: usuarioIdSchema,
+  reflexaoId: reflexaoIdSchema,
+  aulaId: aulaIdSchema,
+});
+const certificadoEmitido = eventoComPayload("certificado.emitido", {
+  usuarioId: usuarioIdSchema,
+  certificadoId: certificadoIdSchema,
+});
 
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
-  evento("aula.publicada", z.never()),
-  evento("matricula.criada", matriculaCriadaPayloadSchema),
-  evento("aula.iniciada", aulaIniciadaPayloadSchema),
-  evento("aula.concluida", aulaConcluidaPayloadSchema),
-  evento("curso.concluido", cursoConcluidoPayloadSchema),
-  evento("trilha.concluida", trilhaConcluidaPayloadSchema),
-  evento("reflexao.enviada", reflexaoEnviadaPayloadSchema),
-  evento("certificado.emitido", certificadoEmitidoPayloadSchema),
-  evento("presenca.registrada", presencaRegistradaPayloadSchema),
-  evento("evento.agendado", z.never()),
-  evento("gravacao.anexada", z.never()),
-  evento("documento_apoio.publicado", z.never()),
-  evento("tutor.respondido", z.never()),
-  evento("checkin.respondido", z.never()),
-  evento("sinal.recebido", z.never()),
-  evento("prioridade.definida", z.never()),
+  evento("aula.publicada"),
+  matriculaCriada,
+  aulaIniciada,
+  aulaConcluida,
+  cursoConcluido,
+  trilhaConcluida,
+  reflexaoEnviada,
+  certificadoEmitido,
+  envelopeEventoBase.extend({
+    tipo: z.literal("presenca.registrada"),
+    payload: presencaRegistradaPayloadSchema,
+  }),
+  evento("evento.agendado"),
+  evento("gravacao.anexada"),
+  evento("documento_apoio.publicado"),
+  evento("tutor.respondido"),
+  evento("checkin.respondido"),
+  evento("sinal.recebido"),
+  evento("prioridade.definida"),
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;

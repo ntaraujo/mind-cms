@@ -1,15 +1,13 @@
 import type {
   AulaId,
   CertificadoId,
-  Conclusao,
   CursoId,
   EmpresaId,
   JornadaId,
   MatriculaId,
-  ProgressoAula,
+  SituacaoAula,
   ReflexaoId,
-  SituacaoMatricula,
-  TipoCertificado,
+  Certificado,
   UsuarioId,
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
@@ -29,11 +27,9 @@ import { papelAplicacao } from "../../src/banco/role";
 const porEmpresa = (empresaId: AnyPgColumn) =>
   sql`${empresaId} = current_setting('app.empresa_id', true)`;
 
-const colunaEmpresa = () =>
-  text("empresa_id").notNull().$type<EmpresaId>();
+const colunaEmpresa = () => text("empresa_id").notNull().$type<EmpresaId>();
 
-const colunaUsuario = () =>
-  text("usuario_id").notNull().$type<UsuarioId>();
+const colunaUsuario = () => text("usuario_id").notNull().$type<UsuarioId>();
 
 const colunaData = (nome: string) =>
   timestamp(nome, { withTimezone: true, mode: "string" });
@@ -46,7 +42,7 @@ export const matriculas = pgTable.withRLS(
     usuarioId: colunaUsuario(),
     cursoId: text("curso_id").notNull().$type<CursoId>(),
     jornadaId: text("jornada_id").notNull().$type<JornadaId>(),
-    situacao: text("situacao").notNull().$type<SituacaoMatricula>(),
+    situacao: text("situacao").notNull().$type<"ativa" | "concluida">(),
     criadaEm: colunaData("criada_em").notNull(),
     concluidaEm: colunaData("concluida_em"),
   },
@@ -85,7 +81,9 @@ export const progressoAulas = pgTable.withRLS(
       .references(() => matriculas.id),
     aulaId: text("aula_id").notNull().$type<AulaId>(),
     cursoId: text("curso_id").notNull().$type<CursoId>(),
-    situacao: text("situacao").notNull().$type<ProgressoAula["situacao"]>(),
+    situacao: text("situacao")
+      .notNull()
+      .$type<Exclude<SituacaoAula, "nao_iniciada">>(),
     posicaoAtualSegundos: integer("posicao_atual_segundos").notNull(),
     tempoAssistidoSegundos: integer("tempo_assistido_segundos").notNull(),
     duracaoTotalSegundos: integer("duracao_total_segundos"),
@@ -118,7 +116,7 @@ export const conclusoes = pgTable.withRLS(
     id: text("id").primaryKey(),
     empresaId: colunaEmpresa(),
     usuarioId: colunaUsuario(),
-    tipo: text("tipo").notNull().$type<Conclusao["tipo"]>(),
+    tipo: text("tipo").notNull().$type<"aula" | Certificado["tipo"]>(),
     alvoId: text("alvo_id").notNull(),
     concluidaEm: colunaData("concluida_em").notNull(),
   },
@@ -148,7 +146,7 @@ export const certificados = pgTable.withRLS(
     id: text("id").primaryKey().$type<CertificadoId>(),
     empresaId: colunaEmpresa(),
     usuarioId: colunaUsuario(),
-    tipo: text("tipo").notNull().$type<TipoCertificado>(),
+    tipo: text("tipo").notNull().$type<Certificado["tipo"]>(),
     alvoId: text("alvo_id").notNull(),
     codigoSelo: text("codigo_selo").notNull(),
     emitidoEm: colunaData("emitido_em").notNull(),
