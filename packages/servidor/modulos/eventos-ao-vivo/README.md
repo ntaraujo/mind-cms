@@ -1,1 +1,22 @@
 Módulo documentado em [docs/modulos/eventos-ao-vivo.md](../../../../docs/modulos/eventos-ao-vivo.md).
+
+## Composição
+
+- A agenda e o detalhe têm contexto de empresa; as ações de aluno e plataforma exigem os respectivos papéis. O detalhe não revela o link do serviço de vídeo; o aluno o recebe no comando que registra presença.
+- `criarRotasAoVivo` recebe os definidores autenticados da aplicação e o serviço de banco. No branch isolado sobre #4 o Worker ainda nega contextos não resolvidos; na integração use o resolvedor de sessão e chave da #6, sem cabeçalho de identidade alternativo.
+- O webhook de vídeo usa a rota do contrato com chave escopada em `eventos:presenca`. O provedor deve associar cada entrada à sessão e ao ID do aluno na empresa da chave. A operação registra a duração informada sem duplicar a presença já criada pelo link ou pelo QR; não há adaptador específico de provedor neste módulo.
+- O ingresso fornece `codigoQr` para a superfície cliente codificar e ler. A equipe emite o QR da sala por uma rota distinta; o objeto `QR_SESSAO` é nomeado por empresa e sessão. O token gira em janelas de três minutos, capadas pelo fim da sessão. Não há laço de renovação no servidor: o comando de emissão retorna o token vigente e sua expiração. O alarme apenas apaga a coordenação ao encerrar; não publica presença.
+- A gravação guarda o ID opaco da Mídia, não URL pública, bytes ou transcrição. Mídia detém resolução e controle de acesso ao arquivo; Conteúdo recebe o anexo para produzir a aula de vídeo. A rota não cria conteúdo e não acessa tabelas de outro módulo.
+
+## Fatos pós-commit
+
+| Fato                   | Payload                                                             |
+| ---------------------- | ------------------------------------------------------------------- |
+| `evento.agendado`      | `id, jornadaId, titulo, inicio, duracaoMinutos, modalidade, local`  |
+| `inscricao.confirmada` | `eventoId, jornadaId, usuarioId`                                    |
+| `presenca.registrada`  | `eventoId, jornadaId, usuarioId, aulaId, cursoId`                   |
+| `gravacao.anexada`     | `sessaoId, eventoId, jornadaId, cursoId, aulaId, titulo, arquivoId` |
+
+O envelope informa a empresa; o serviço de banco grava a saída na transação do fato e publica depois da confirmação. Cada inscrição/presença tem chave única por empresa e titular. O segundo credenciamento preserva a hora original; anexar novamente o mesmo arquivo não gera outro fato. Na integração do catálogo, Progresso e Métricas importam da fonte do contrato deste módulo, sem redeclarar os payloads.
+
+As tabelas têm RLS obrigatória e referências compostas pela empresa. Na integração de migrations, gere novamente a sequência a partir do schema combinado; não reaproveite snapshots irmãos como se fossem uma sequência. O ID canônico de Mídia fica em `contrato/src/ids.ts`; a #12 reexporta a mesma definição na integração.

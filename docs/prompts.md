@@ -19,3 +19,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: montar os workspaces com `tsconfig.base.json` no modo mais estrito, `bun run typecheck` com `bun check --no-script` e `bun run format` com `bun fmt`; garantir a regra de dependência pela instalação isolada; criar os 14 diretórios de módulos do servidor com README apontando para `docs/modulos/`; definir ids marcados, papéis, contextos autenticado e de chave de API, envelope e catálogo dos 14 eventos com payload `never`, erros base tipados e o padrão de rota oRPC com metadado de contexto; implementar o mock e o esqueleto do servidor em Effect; sem CI, testes automatizados, banco, Worker ou telas.
 - **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
 - **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
+
+## 2026-12-19 · Eventos ao vivo (#21)
+
+- **Ferramenta**: OpenAI Codex.
+- **Objetivo**: cumprir a #21 sobre o servidor base da #4, sem tela, CI ou testes automatizados.
+- **Prompt (resumo fiel)**: implementar agenda, inscrições, ingressos, credenciamento, presença híbrida e gravação no contrato, no servidor e no mock; publicar os fatos na mesma transação e só entregar depois do commit; preservar as formas esperadas por Progresso, Métricas e Conteúdo; testar o fluxo real local.
+- **Saída**: módulo com RLS no Postgres, coordenação de QR por sessão no Durable Object, webhook com chave de API escopada e demonstração fictícia no mock.
