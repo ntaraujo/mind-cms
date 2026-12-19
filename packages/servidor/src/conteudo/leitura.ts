@@ -13,7 +13,7 @@ import type {
   VersaoConteudoId,
 } from "@mind/contrato";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../banco/servico";
 import { exigirLinha } from "./gestao";
@@ -30,6 +30,10 @@ export interface EscopoCatalogo {
   readonly jornadas: readonly JornadaId[];
   readonly cursos: readonly CursoId[];
 }
+
+export class PacoteConteudoIndisponivel extends Data.TaggedError(
+  "PacoteConteudoIndisponivel",
+)<{}> {}
 
 /** O escopo vem do dono do pacote, não da entrada de uma rota de Conteúdo. */
 export type ResolverPacoteConteudo = (
@@ -100,7 +104,8 @@ export const leitura = (tx: TransacaoComContexto) => {
       .where(condicao)
       .orderBy(
         asc(jornadasConteudo.id),
-        asc(cursosPublicados.dados),
+        asc(sql`${cursosPublicados.dados}->>'titulo'`),
+        asc(cursosPublicados.id),
         asc(modulosConteudo.posicao),
         asc(aulasConteudo.posicao),
       );

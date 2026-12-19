@@ -1,3 +1,8 @@
+import { conteudoContrato } from "./conteudo";
+import {
+  conteudoGestaoContrato,
+  conteudoVersoesContrato,
+} from "./conteudo-gestao";
 import { identidadeContrato } from "./identidade";
 
 export * from "./conteudo";
@@ -11,6 +16,9 @@ export * from "./identidade";
 export * from "./rota";
 
 export const contrato = {
+  conteudo: conteudoContrato,
+  conteudoGestao: conteudoGestaoContrato,
+  conteudoVersoes: conteudoVersoesContrato,
   identidade: identidadeContrato,
 };
 

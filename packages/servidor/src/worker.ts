@@ -4,18 +4,12 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
+import { PacoteConteudoIndisponivel } from "./conteudo/leitura";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
-
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
 
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
@@ -48,7 +42,20 @@ const consumirLote = (
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const rpcHandler = new RPCHandler(
+      criarRouter(
+        { autenticado: () => null, chaveApi: () => null },
+        {
+          abrirBanco: criarServicoBanco(
+            env.CONEXAO_BANCO.connectionString,
+            criarPublicadorFila(env.FILA_EVENTOS),
+          ),
+          // A composição ainda não tem Empresas. Nenhum acesso é concedido sem pacote.
+          resolverPacote: () => Effect.fail(new PacoteConteudoIndisponivel()),
+        },
+      ),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });

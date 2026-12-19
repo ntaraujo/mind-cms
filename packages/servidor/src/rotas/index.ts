@@ -1,11 +1,19 @@
 import { contrato } from "@mind/contrato";
 
+import {
+  criarRotasConteudo,
+  type DependenciasConteudo,
+} from "../conteudo/rotas";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
+export const criarRouter = (
+  resolver: ResolvedorContextos,
+  conteudo: DependenciasConteudo,
+) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
+    ...criarRotasConteudo(autenticada, conteudo),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
