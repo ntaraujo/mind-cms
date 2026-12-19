@@ -18,3 +18,4 @@ export {
   resolverLimiteVideoPadrao,
 } from "../modulos/progresso/servico";
 export type { DependenciasProgresso } from "../modulos/progresso/dependencias";
+export { consumirEventosComProgresso } from "./eventos/composicao-progresso";
