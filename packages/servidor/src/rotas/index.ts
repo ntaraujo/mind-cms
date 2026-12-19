@@ -1,12 +1,17 @@
 import { contrato } from "@mind/contrato";
+import { Effect } from "effect";
 
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarServicoProgresso } from "../../modulos/progresso/servico";
 import type { DependenciasProgresso } from "../../modulos/progresso/dependencias";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
+export const criarRouter = (
+  resolver: ResolvedorContextos,
+  abrirBanco: Effect.Effect<BancoComContexto>,
+) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
@@ -19,6 +24,7 @@ export const criarRouter = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, abrirBanco),
   };
 };
 
@@ -28,7 +34,7 @@ export const criarRouterComProgresso = (
   banco: BancoComContexto,
   dependencias: DependenciasProgresso,
 ) => ({
-  ...criarRouter(resolver),
+  ...criarRouter(resolver, Effect.succeed(banco)),
   progresso: criarRotasProgresso(
     criarDefinidores(resolver),
     banco,
