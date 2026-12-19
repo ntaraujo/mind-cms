@@ -12,16 +12,18 @@ import {
   pedirLeitura,
   pedirUpload,
   type ArmazenamentoMidia,
+  type AutorizarCatalogo,
 } from "./servico";
 
 export interface DependenciasMidia {
   readonly abrirBanco: ReturnType<typeof criarServicoBanco>;
   readonly armazenamento: ArmazenamentoMidia;
+  readonly autorizarCatalogo: AutorizarCatalogo;
 }
 
 export const criarRotasMidia = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
-  { abrirBanco, armazenamento }: DependenciasMidia,
+  { abrirBanco, armazenamento, autorizarCatalogo }: DependenciasMidia,
 ) => ({
   pedirUrlUpload: autenticada(contrato.midia.pedirUrlUpload).handler(
     ({ context, input, errors }) => {
@@ -76,7 +78,13 @@ export const criarRotasMidia = (
         Effect.scoped(
           abrirBanco.pipe(
             Effect.flatMap((banco) =>
-              pedirLeitura(banco, armazenamento, context, input),
+              pedirLeitura(
+                banco,
+                armazenamento,
+                context,
+                input,
+                autorizarCatalogo,
+              ),
             ),
             Effect.mapError((cause) =>
               cause instanceof MidiaNaoEncontrada

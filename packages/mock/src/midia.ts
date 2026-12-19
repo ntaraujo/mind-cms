@@ -3,6 +3,7 @@ import {
   contrato,
   type ArquivoMidiaId,
   type EmpresaId,
+  type ContextoAutenticado,
   type RegistroArquivoMidia,
 } from "@mind/contrato";
 
@@ -12,7 +13,7 @@ interface UploadPendente {
   readonly arquivoId: ArquivoMidiaId;
   readonly nomeArquivo: string;
   readonly contentType: string;
-  readonly empresaId: EmpresaId;
+  readonly empresaId: EmpresaId | null;
   readonly chaveR2: string;
 }
 
@@ -20,8 +21,8 @@ const catalogosFicticios: ReadonlyArray<{
   readonly sufixo: string;
   readonly registro: Omit<
     RegistroArquivoMidia,
-    "id" | "empresaId" | "criadoEm"
-  >;
+    "id" | "empresaId" | "criadoEm" | "escopo"
+  > & { readonly chaveR2: string };
 }> = [
   {
     sufixo: "video-decisao-sob-pressao",
@@ -93,11 +94,22 @@ const montarUrlAssinada = (
   return url.toString();
 };
 
-export const criarMidiaMock = ({ autenticada }: Definidores) => {
-  const registros = new Map<string, RegistroArquivoMidia>();
+export type AutorizarCatalogoMock = (
+  contexto: ContextoAutenticado,
+  arquivoId: ArquivoMidiaId,
+) => boolean | Promise<boolean>;
+
+export const criarMidiaMock = (
+  { autenticada }: Definidores,
+  autorizarCatalogo: AutorizarCatalogoMock = () => false,
+) => {
+  const registros = new Map<
+    string,
+    RegistroArquivoMidia & { chaveR2: string }
+  >();
   const uploadsPendentes = new Map<string, UploadPendente>();
 
-  const registroFicticio = (id: ArquivoMidiaId, empresaId: EmpresaId) => {
+  const registroFicticio = (id: ArquivoMidiaId) => {
     const item = catalogosFicticios.find(({ sufixo }) => sufixo === id);
     if (item === undefined) {
       return undefined;
@@ -105,9 +117,10 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
     return {
       ...item.registro,
       id,
-      empresaId,
+      escopo: "catalogo",
+      empresaId: null,
       criadoEm: "2026-12-19T12:00:00.000Z",
-    } satisfies RegistroArquivoMidia;
+    } satisfies RegistroArquivoMidia & { chaveR2: string };
   };
 
   return {
@@ -117,7 +130,9 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
           throw errors.SEM_PERMISSAO();
         }
         const arquivoId = arquivoMidiaIdSchema.parse(crypto.randomUUID());
-        const chaveR2 = `midia/${context.empresaId}/${arquivoId}/${input.nomeArquivo}`;
+        const empresaId =
+          input.escopo === "catalogo" ? null : context.empresaId;
+        const chaveR2 = `midia/${empresaId ?? "catalogo"}/${arquivoId}/${input.nomeArquivo}`;
         const validadeSegundos = 900;
         const expiraEm = new Date(
           Date.now() + validadeSegundos * 1000,
@@ -126,7 +141,7 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
           arquivoId,
           nomeArquivo: input.nomeArquivo,
           contentType: input.contentType,
-          empresaId: context.empresaId,
+          empresaId,
           chaveR2,
         });
         return {
@@ -152,13 +167,15 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
           throw errors.SEM_PERMISSAO();
         }
         const confirmado = registros.get(input.arquivoId);
-        if (confirmado?.empresaId === context.empresaId) {
+        const empresaId =
+          input.escopo === "catalogo" ? null : context.empresaId;
+        if (confirmado?.empresaId === empresaId) {
           throw errors.CONFLITO();
         }
         const pendente = uploadsPendentes.get(input.arquivoId);
         if (
           pendente === undefined ||
-          pendente.empresaId !== context.empresaId ||
+          pendente.empresaId !== empresaId ||
           pendente.nomeArquivo !== input.nomeArquivo
         ) {
           throw errors.NAO_ENCONTRADO();
@@ -172,30 +189,33 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
         }
         const registro: RegistroArquivoMidia = {
           id: input.arquivoId,
-          chaveR2: pendente.chaveR2,
+          ...(input.escopo === "catalogo"
+            ? { escopo: "catalogo", empresaId: null }
+            : { escopo: "privada", empresaId: context.empresaId }),
           tipo: input.tipo,
           tamanhoBytes: input.tamanhoBytes,
           duracaoSegundos: input.duracaoSegundos,
-          empresaId: context.empresaId,
           criadoEm: new Date().toISOString(),
         };
-        registros.set(registro.id, registro);
+        registros.set(registro.id, { ...registro, chaveR2: pendente.chaveR2 });
         uploadsPendentes.delete(input.arquivoId);
         return registro;
       },
     ),
 
     pedirUrlLeitura: autenticada(contrato.midia.pedirUrlLeitura).handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         if (context.papeis.length === 0) {
           throw errors.SEM_PERMISSAO();
         }
         const registro =
-          registros.get(input.arquivoId) ??
-          registroFicticio(input.arquivoId, context.empresaId);
+          registros.get(input.arquivoId) ?? registroFicticio(input.arquivoId);
         if (
           registro === undefined ||
-          registro.empresaId !== context.empresaId
+          (registro.escopo === "privada"
+            ? registro.empresaId !== context.empresaId
+            : !context.papeis.includes("plataforma") &&
+              !(await autorizarCatalogo(context, input.arquivoId)))
         ) {
           throw errors.NAO_ENCONTRADO();
         }

@@ -2,9 +2,12 @@ import { contrato } from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
-import { criarMidiaMock } from "./midia";
+import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 
-export const criarMock = (resolver: ResolvedorContextos) => {
+export const criarMock = (
+  resolver: ResolvedorContextos,
+  autorizarCatalogo?: AutorizarCatalogoMock,
+) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
 
@@ -18,6 +21,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
-    midia: criarMidiaMock(definidores),
+    midia: criarMidiaMock(definidores, autorizarCatalogo),
   };
 };
