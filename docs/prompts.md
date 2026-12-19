@@ -26,3 +26,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: continuar o branch público da issue #13 sobre a #4, implementar as consultas SQL e ligar projeções, cache, mock e rota ao contrato, sem adicionar infraestrutura.
 - **Prompt (resumo fiel)**: reutilizar o mecanismo transacional e os eventos da #4; alinhar os payloads com o dono do fato, aplicar RLS em cada tabela e validar o fluxo manualmente no Postgres local isolado. Respeitar a regra de grupos de cinco pessoas para empresas, preservando as fórmulas e sem publicar números fictícios.
 - **Correções feitas no caminho**: o recebimento e a projeção ficaram na mesma transação, e uma entrega repetida não invalida cache; o resultado agrega eventos também por jornada e separa a visibilidade de empresa e plataforma. A publicação autenticada integrada depende da composição com a #6.
+
+## 2026-12-19 · Progresso (#11)
+
+- **Ferramenta**: Codex (ChatGPT Work).
+- **Objetivo**: continuar a branch de Progresso sobre o Servidor Base, sem alterar catálogo, telas ou a branch de infraestrutura.
+- **Prompt (resumo fiel)**: partir do WIP de contrato/schema já publicado; seguir a issue e o estado final; entregar matrícula, progresso real por aula, conclusão de curso/jornada, certificados com selo, meta semanal, reflexões privadas e consumo de presença, em Postgres e no mock. Rodar o typecheck integral a cada commit e fazer verificação manual pelo fluxo real, sem CI ou testes automatizados.
+- **Correções de rumo**: preservamos as rotas públicas já usadas pelo app do aluno e substituímos a duração declarada pelo cliente por trechos únicos da duração publicada. Com Métricas, explicitamos a ordem da aula na ocasião do fato e o vínculo com matrícula e jornada; o mock já existente da #2 precisará receber a mesma mudança quando as branches forem integradas. Sem catálogo, identidade e privacidade reais na base isolada, a composição recebe portas obrigatórias em vez de dados/usuários simulados no servidor.

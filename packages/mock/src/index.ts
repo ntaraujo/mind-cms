@@ -7,6 +7,11 @@ import {
   type ContextoAutenticado,
 } from "@mind/contrato";
 
+import {
+  criarEstadoProgressoMock,
+  criarRotasProgressoMock,
+  type IntegracaoProgressoMock,
+} from "./progresso";
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 import { criarMockConteudo } from "./conteudo";
@@ -47,7 +52,7 @@ const hashSenha = async (senha: string) => {
 const podeVerComoAluno = (contexto: ContextoAutenticado) =>
   contexto.papeis.includes("admin") || contexto.papeis.includes("plataforma");
 
-export const criarMock = (
+const criarComposicaoMock = (
   inicial: ResolvedorContextos,
   contas: readonly ContaMock[],
   lerChaveApi: () => string | null,
@@ -84,7 +89,7 @@ export const criarMock = (
   };
   const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
   const rotas = contrato.identidade;
-  return {
+  const router = {
     ...criarMockConteudo(autenticada),
     identidade: {
       cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
@@ -202,5 +207,23 @@ export const criarMock = (
         },
       ),
     },
+  };
+  return { router, resolver };
+};
+
+export const criarMock = (...args: Parameters<typeof criarComposicaoMock>) =>
+  criarComposicaoMock(...args).router;
+
+export const criarMockComProgresso = (
+  composicao: Parameters<typeof criarComposicaoMock>,
+  integracao: IntegracaoProgressoMock,
+) => {
+  const { router, resolver } = criarComposicaoMock(...composicao);
+  return {
+    ...router,
+    progresso: criarRotasProgressoMock(
+      criarDefinidores(resolver),
+      criarEstadoProgressoMock(integracao),
+    ),
   };
 };

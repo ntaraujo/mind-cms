@@ -3,6 +3,7 @@ import { registroAuditoriaSolicitadoPayloadSchema } from "./auditoria";
 
 import {
   aulaIdSchema,
+  certificadoIdSchema,
   cursoIdSchema,
   documentoApoioIdSchema,
   empresaIdSchema,
@@ -10,28 +11,17 @@ import {
   eventoDominioIdSchema,
   jornadaIdSchema,
   matriculaIdSchema,
+  reflexaoIdSchema,
   usuarioIdSchema,
   versaoConteudoIdSchema,
 } from "./ids";
 
-const vinculoProgresso = z.strictObject({
-  matriculaId: matriculaIdSchema,
-  usuarioId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-});
-const aulaProgresso = vinculoProgresso.extend({
-  aulaId: aulaIdSchema,
-  ordemAula: z.int().positive(),
-});
+import { presencaRegistradaPayloadSchema } from "./progresso";
+
 const inscricaoAoVivo = z.strictObject({
   eventoId: eventoAoVivoIdSchema,
   jornadaId: jornadaIdSchema,
   usuarioId: usuarioIdSchema,
-});
-const presencaAoVivo = inscricaoAoVivo.extend({
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
 });
 const respostaTutor = z.strictObject({
   tema: z.string().min(1),
@@ -76,6 +66,57 @@ const eventoUsuario = <
     payload: z.strictObject({ usuarioId: usuarioIdSchema }),
   });
 
+const eventoEstrito = <
+  const Tipo extends string,
+  const Payload extends z.core.$ZodLooseShape,
+>(
+  tipo: Tipo,
+  payload: Payload,
+) => eventoComPayload(tipo, z.strictObject(payload));
+
+/** Eventos do Progresso. A reflexão nunca leva o texto do aluno. */
+const matriculaCriada = eventoEstrito("matricula.criada", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaIniciada = eventoEstrito("aula.iniciada", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  ordemAula: z.int().positive(),
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaConcluida = eventoEstrito("aula.concluida", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  ordemAula: z.int().positive(),
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const cursoConcluido = eventoEstrito("curso.concluido", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const trilhaConcluida = eventoEstrito("trilha.concluida", {
+  usuarioId: usuarioIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const reflexaoEnviada = eventoEstrito("reflexao.enviada", {
+  usuarioId: usuarioIdSchema,
+  reflexaoId: reflexaoIdSchema,
+  aulaId: aulaIdSchema,
+});
+const certificadoEmitido = eventoEstrito("certificado.emitido", {
+  usuarioId: usuarioIdSchema,
+  certificadoId: certificadoIdSchema,
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   eventoUsuario("usuario.criado"),
@@ -95,13 +136,17 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("curso.publicado"),
     payload: z.strictObject({ cursoId: cursoIdSchema }),
   }),
-  eventoComPayload("matricula.criada", vinculoProgresso),
-  eventoComPayload("aula.iniciada", aulaProgresso),
-  eventoComPayload("aula.concluida", aulaProgresso),
-  eventoComPayload("curso.concluido", vinculoProgresso),
-  evento("trilha.concluida"),
-  evento("reflexao.enviada"),
-  eventoComPayload("presenca.registrada", presencaAoVivo),
+  matriculaCriada,
+  aulaIniciada,
+  aulaConcluida,
+  cursoConcluido,
+  trilhaConcluida,
+  reflexaoEnviada,
+  certificadoEmitido,
+  envelopeEventoBase.extend({
+    tipo: z.literal("presenca.registrada"),
+    payload: presencaRegistradaPayloadSchema,
+  }),
   eventoComPayload("inscricao.confirmada", inscricaoAoVivo),
   evento("evento.agendado"),
   evento("gravacao.anexada"),

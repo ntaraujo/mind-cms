@@ -18,35 +18,49 @@ export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
-export const registrarRecebimentos = <E, R>(
+export const consumirEventos = <A, E, R>(
   corpos: ReadonlyArray<unknown>,
-  consumir: (
-    transacao: TransacaoComContexto,
-    evento: EventoDominio,
-  ) => Effect.Effect<void, E, R>,
+  processar: (evento: EventoDominio) => Effect.Effect<A, E, R>,
 ) =>
-  Effect.gen(function* () {
-    const banco = yield* ServicoBanco;
-    yield* Effect.forEach(corpos, (corpo) =>
+  Effect.forEach(
+    corpos,
+    (corpo) =>
       Effect.gen(function* () {
         const resultado = eventoDominioSchema.safeParse(corpo);
         if (!resultado.success) {
-          return yield* Effect.fail(
-            new EventoInvalido({ causa: resultado.error }),
-          );
+          return yield* new EventoInvalido({ causa: resultado.error });
         }
-        const evento = resultado.data;
-        const contexto: ContextoBanco = {
-          empresaId: evento.empresa,
-          usuarioId: usuarioSistema,
-        };
-        yield* banco.executar(contexto, (transacao) =>
-          Effect.gen(function* () {
-            if (yield* transacao.registrarRecebimento(evento)) {
-              yield* consumir(transacao, evento);
-            }
-          }),
-        );
+        yield* processar(resultado.data);
+      }),
+    { discard: true },
+  );
+
+export const registrarRecebimento = <E, R>(
+  evento: EventoDominio,
+  consumir: ConsumidorTransacional<E, R>,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    const contexto: ContextoBanco = {
+      empresaId: evento.empresa,
+      usuarioId: usuarioSistema,
+    };
+    yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        if (yield* transacao.registrarRecebimento(evento)) {
+          yield* consumir(transacao, evento);
+        }
       }),
     );
   });
+
+export type ConsumidorTransacional<E, R> = (
+  transacao: TransacaoComContexto,
+  evento: EventoDominio,
+) => Effect.Effect<void, E, R>;
+
+export const registrarRecebimentos = <E, R>(
+  corpos: ReadonlyArray<unknown>,
+  consumir: ConsumidorTransacional<E, R>,
+) =>
+  consumirEventos(corpos, (evento) => registrarRecebimento(evento, consumir));

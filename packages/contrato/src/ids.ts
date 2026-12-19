@@ -45,5 +45,11 @@ export const documentoApoioIdSchema = z
   .brand<"DocumentoApoioId">();
 export type DocumentoApoioId = z.infer<typeof documentoApoioIdSchema>;
 
+export const certificadoIdSchema = z.string().min(1).brand<"CertificadoId">();
+export type CertificadoId = z.infer<typeof certificadoIdSchema>;
+
+export const reflexaoIdSchema = z.string().min(1).brand<"ReflexaoId">();
+export type ReflexaoId = z.infer<typeof reflexaoIdSchema>;
+
 export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
 export type MatriculaId = z.infer<typeof matriculaIdSchema>;

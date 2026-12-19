@@ -4,6 +4,9 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import { criarRotasProgresso } from "../../modulos/progresso/rotas";
+import { criarServicoProgresso } from "../../modulos/progresso/servico";
+import type { DependenciasProgresso } from "../../modulos/progresso/dependencias";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import {
@@ -33,4 +36,18 @@ export const criarRouter = (
   },
   ...criarRotasConteudo(criarDefinidores(borda.resolver).autenticada, conteudo),
   identidade: rotasIdentidade(borda, publicador, autorizar),
+});
+
+/** Composição real: exige as portas públicas e a configuração de Progresso. */
+export const criarRouterComProgresso = (
+  composicao: Parameters<typeof criarRouter>,
+  banco: BancoComContexto,
+  dependencias: DependenciasProgresso,
+) => ({
+  ...criarRouter(...composicao),
+  progresso: criarRotasProgresso(
+    criarDefinidores(composicao[0].resolver),
+    banco,
+    criarServicoProgresso(dependencias),
+  ),
 });
