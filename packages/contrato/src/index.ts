@@ -1,5 +1,6 @@
 import { identidadeContrato } from "./identidade";
 import { metricasContrato } from "./metricas";
+import { empresasContrato } from "./empresas";
 
 export * from "./contexto";
 export * from "./erros";
@@ -8,10 +9,12 @@ export * from "./ids";
 export * from "./identidade";
 export * from "./metricas";
 export * from "./rota";
+export * from "./empresas";
 
 export const contrato = {
   identidade: identidadeContrato,
   metricas: metricasContrato,
+  empresas: empresasContrato,
 };
 
 export type Contrato = typeof contrato;

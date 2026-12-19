@@ -4,11 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
-import {
-  criarServicoBanco,
-  ServicoBanco,
-  type BancoComContexto,
-} from "./banco/servico";
+import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
@@ -51,14 +47,11 @@ const consumirLote = (
 
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    const executar: BancoComContexto["executar"] = (contexto, corpo) =>
-      Effect.scoped(
-        criarBancoWorker(env).pipe(
-          Effect.flatMap((banco) => banco.executar(contexto, corpo)),
-        ),
-      );
     const rpcHandler = new RPCHandler(
-      criarRouter({ autenticado: () => null, chaveApi: () => null }, executar),
+      criarRouter(
+        { autenticado: () => null, chaveApi: () => null },
+        criarBancoWorker(env),
+      ),
     );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
