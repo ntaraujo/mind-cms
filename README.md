@@ -33,6 +33,7 @@ bun run typecheck
 | [`docs/conteudo.md`](docs/conteudo.md) | Catálogo fictício, vídeos, documentos do tutor, história do seed |
 | [`docs/avaliacao-tutor.md`](docs/avaliacao-tutor.md) | Como a qualidade do tutor é provada |
 | [`docs/fases.md`](docs/fases.md) | Fases, dependências e o que roda em paralelo |
+| [`docs/paralelismo.md`](docs/paralelismo.md) | Worktrees, Postgres e node_modules compartilhados, revisão e merge delegados |
 | [`docs/decisoes.md`](docs/decisoes.md) | Escolhas e alternativas descartadas |
 | [`docs/proximos-passos.md`](docs/proximos-passos.md) | Fora do escopo agora |
 | [`AGENTS.md`](AGENTS.md), [`docs/orquestracao.md`](docs/orquestracao.md), [`docs/revisao.md`](docs/revisao.md) | Regras e fluxo dos agentes |
