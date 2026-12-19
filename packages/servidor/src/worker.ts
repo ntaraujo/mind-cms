@@ -3,19 +3,17 @@ import { Effect } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
-import { criarServicoBanco, ServicoBanco } from "./banco/servico";
+import { projetarEvento } from "../modulos/metricas/projecoes";
+import {
+  criarServicoBanco,
+  ServicoBanco,
+  type BancoComContexto,
+} from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
-
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
 
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
@@ -33,22 +31,35 @@ const criarPublicadorFila = (
     }),
 });
 
+const criarBancoWorker = (env: WorkerEnv) =>
+  criarServicoBanco(
+    env.CONEXAO_BANCO.connectionString,
+    criarPublicadorFila(env.FILA_EVENTOS),
+  );
+
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const banco = yield* criarServicoBanco(
-      env.CONEXAO_BANCO.connectionString,
-      criarPublicadorFila(env.FILA_EVENTOS),
-    );
+    const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
+      ({ consultas }, evento) => projetarEvento(consultas, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+      Effect.scoped(
+        criarBancoWorker(env).pipe(
+          Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+        ),
+      );
+    const rpcHandler = new RPCHandler(
+      criarRouter({ autenticado: () => null, chaveApi: () => null }, executar),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });
