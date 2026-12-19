@@ -19,13 +19,20 @@ export interface ContextoBanco {
   readonly usuarioId: UsuarioId;
 }
 
+type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
+type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
+
 export interface TransacaoComContexto {
+  readonly consultas: Pick<
+    TransacaoPg,
+    "select" | "insert" | "update" | "delete" | "execute"
+  >;
   readonly registrarEvento: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
   readonly registrarRecebimento: (
     evento: EventoDominio,
-  ) => Effect.Effect<void, ErroBanco>;
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly transacaoAninhada: <A, E, R>(
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | ErroBanco, R>;
@@ -49,7 +56,6 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
       client: { prepare: false },
     });
 
-    type TransacaoPg = Parameters<Parameters<typeof db.transaction>[0]>[0];
     type ResultadoNivel<A> = {
       readonly valor: A;
       readonly eventos: ReadonlyArray<EventoDominio>;
@@ -95,6 +101,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
 
         const transacao: TransacaoComContexto = {
+          consultas: tx,
           registrarEvento: (evento) =>
             Effect.gen(function* () {
               yield* tx.insert(eventosSaida).values({
@@ -109,14 +116,16 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
             }),
           registrarRecebimento: (evento) =>
             Effect.gen(function* () {
-              yield* tx
+              const inseridos = yield* tx
                 .insert(eventosRecebidos)
                 .values({
                   id: evento.id,
                   tipo: evento.tipo,
                   empresaId: evento.empresa,
                 })
-                .onConflictDoNothing();
+                .onConflictDoNothing()
+                .returning({ id: eventosRecebidos.id });
+              return inseridos.length === 1;
             }),
           transacaoAninhada: (corpoFilho) =>
             Effect.gen(function* () {
