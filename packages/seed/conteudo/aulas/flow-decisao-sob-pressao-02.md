@@ -24,7 +24,7 @@ Uma forma simples de separar urgência real de sensação de urgência é aplica
 
 Quando a consequência de esperar é baixa e a decisão é reversível, você ganha tempo para pensar melhor. Quando a consequência é alta, vale interromper o que estava fazendo e tratar o assunto com prioridade. O objetivo não é ignorar pedidos, e sim dar a cada pedido a velocidade que ele merece.
 
-Herbert Simon, citado por Schwartz (2004), já dizia que atenção é um recurso escasso. Quem tenta responder a tudo ao mesmo tempo acaba escolhendo pior em cada frente. Definir critérios evita que o volume de estímulos decida por você.
+Schwartz (2004) lembra que a atenção é um recurso escasso e que escolher uma coisa significa abrir mão de outra. Quem tenta responder a tudo ao mesmo tempo acaba escolhendo pior em cada frente. Definir critérios evita que o volume de estímulos decida por você.
 
 ## Aplique isso
 

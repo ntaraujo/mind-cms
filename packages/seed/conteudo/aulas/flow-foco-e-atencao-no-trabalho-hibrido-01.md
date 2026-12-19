@@ -16,7 +16,7 @@ A atenção funciona como um filtro: de tudo o que chega pelos olhos, ouvidos e 
 
 Gloria Mark (2023) pesquisa interrupções e atenção há décadas e mostra que o trabalho contemporâneo é marcado por fragmentos curtos: uma notificação, uma olhada no celular, uma resposta rápida, e a tarefa principal fica para depois. O resultado não é apenas menos produtividade. Também aumenta o cansaço, porque o cérebro gasta energia toda vez que precisa retomar o fio do raciocínio.
 
-A ciência da atenção também mostra que a mente vagueia com frequência. Killingsworth e Gilbert (2010) encontraram, em um estudo com milhares de pessoas, que uma mente divagando está associada a relatos de menor felicidade no momento. Isso não significa que devemos viver concentrados o tempo todo; significa que escolher onde colocar a atenção tem efeito sobre o que fazemos e sobre como nos sentimos.
+A atenção também pode ser treinada. Amishi Jha e colegas (2007) observaram que práticas de treinamento da atenção modificam aspectos da capacidade de concentração. Isso não significa que todos precisam meditar; significa que escolher onde colocar a atenção e criar condições para sustentá-la tem efeito sobre o que fazemos e sobre como nos sentimos.
 
 Além disso, a atenção é seletiva: aquilo que você procura influencia o que enxerga. Se o seu dia começa com uma fila de mensagens não lidas, é provável que o cérebro trate cada uma como prioridade. Se começa com uma pergunta clara sobre o que importa, a mesma enxerga menos ruído e mais direção.
 
@@ -36,5 +36,5 @@ Qual tarefa desta semana merece a sua melhor atenção? O que costuma entrar no 
 
 - MARK, G. **Attention Span: A Groundbreaking Way to Restore Balance, Happiness and Productivity**. Toronto: Hanover Square Press, 2023.
 - LEROY, S. Why Is It So Hard to Do My Work? The Challenge of Attention Residue When Switching Between Work Tasks. **Organizational Behavior and Human Decision Processes**, v. 109, n. 2, 2009.
-- KILLINGSWORTH, M. A.; GILBERT, D. T. A Wandering Mind Is an Unhappy Mind. **Science**, v. 330, n. 6006, 2010.
+- JHA, A. P.; KROMPINGER, J.; BAIME, M. J. Mindfulness Training Modifies Subsystems of Attention. **Cognitive, Affective, & Behavioral Neuroscience**, v. 7, n. 2, 2007.
 - ROGERS, R. D.; MONSELL, S. Costs of a Predictable Switch Between Simple Cognitive Tasks. **Journal of Experimental Psychology: General**, v. 124, n. 2, 1995.

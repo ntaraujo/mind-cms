@@ -43,3 +43,5 @@ Qual dessas quatro dimensões está mais desequilibrada na sua rotina? O que dep
 - KARASEK, R.; THEORELL, T. **Healthy Work: Stress, Productivity, and the Reconstruction of Working Life**. New York: Basic Books, 1990.
 - SIEGRIST, J. Adverse Health Effects of High-Effort/Low-Reward Conditions. **Journal of Occupational Health Psychology**, v. 1, n. 1, 1996.
 - MARMOT, M. **The Status Syndrome: How Social Standing Affects Our Health and Longevity**. New York: Times Books, 2004.
+- ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
+- ISO. **ISO 45003:2021**. Geneva: ISO, 2021.
