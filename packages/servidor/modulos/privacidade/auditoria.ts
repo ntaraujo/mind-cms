@@ -31,7 +31,6 @@ export const gravarAuditoria = (
       transacao,
       contexto,
       ocorridoEm,
-      new Date(),
     );
     yield* transacao.consultas.insert(registrosAuditoria).values({
       ...entrada,

@@ -62,13 +62,11 @@ export const vincularAtorAuditoria = (
   transacao: TransacaoComContexto,
   contexto: ContextoBanco,
   ocorridoEm: Date,
-  agora: Date,
 ): Effect.Effect<UsuarioId | null, ErroBanco> =>
   Effect.gen(function* () {
-    if (agora.getTime() - ocorridoEm.getTime() >= janelaExclusaoMs) return null;
-    return (yield* existeMarcador(transacao, contexto))
-      ? null
-      : contexto.usuarioId;
+    const removido = yield* existeMarcador(transacao, contexto);
+    const foraDaJanela = Date.now() - ocorridoEm.getTime() >= janelaExclusaoMs;
+    return removido || foraDaJanela ? null : contexto.usuarioId;
   });
 
 export const excluirTitular = (
