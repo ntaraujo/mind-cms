@@ -1,0 +1,46 @@
+# Decisões
+
+Registro das escolhas e das alternativas descartadas. Agentes não reabrem uma decisão daqui por conta própria: proponha numa issue e espere o coordenador.
+
+Formato: decisão · por quê · alternativas descartadas.
+
+## Infraestrutura
+
+- **Cloudflare (Workers, Durable Objects, Queues, R2, Workers AI)**: custo zero, tudo perto do usuário, uma infraestrutura só. Descartado: hospedagem dividida em vários serviços gratuitos.
+- **Worker é a porta; Durable Object só onde precisa de ponto único** (tempo real, QR de presença, hash de senha). Durable Object atende uma requisição por vez num lugar só; servir o app por ele viraria fila única.
+- **Queues para eventos e webhooks**: nova tentativa e fila de mortas prontas. Descartado: fila própria em Durable Object.
+- **Rate limit nativo do Worker para o tutor**. Descartado: um Durable Object por aluno só para contar.
+- **Postgres (Neon) via Hyperdrive, não D1**: RLS para isolar empresas no banco, pgvector na mesma transação, folga de escrita para eventos. D1 não tem RLS e exigiria índice vetorial separado.
+- **R2 para mídia**: compatível com S3, sem custo de saída, aceita leitura por faixa. Descartado: mídia no banco; streaming adaptativo pago.
+- **Durable Object guarda só estado de coordenação recriável**. Nada que o dashboard ou a LGPD precisem consultar fica fora do Postgres.
+
+## Segurança e dados
+
+- **Better Auth para identidade; autorização no domínio (Effect) e no banco (RLS)**. O Better Auth não aplica RLS; a ponte é nossa (`SET LOCAL` por transação).
+- **Um banco com isolamento por empresa**, não banco por empresa: suficiente para o case, desenho permite evoluir.
+- **Filtro de dados pessoais no navegador e regras fixas no servidor**. Descartado: filtro só no servidor (o dado sairia do aparelho); filtro só no navegador (servidor confiaria no cliente).
+
+## IA
+
+- **Workers AI como provedor padrão do tutor**: cota gratuita, dados ficam na mesma infraestrutura. Provedor atrás de serviço configurável.
+- **Modelo de decisão (Clef-flash) escolhe o contexto**, com validação rígida de manter ou fechar por candidato. Validar consumo de cota no início.
+- **Recusa por regra no código** quando nada foi mantido, não por pedido no prompt.
+- **Descartado: login com ChatGPT usando o plano do usuário**: só vale para assinantes pagos, o app pode precisar ser aceito pela OpenAI, e o dado da empresa passaria pela conta pessoal do aluno.
+- **Descartado: modelos gratuitos de agregadores**: vários rodam em provedores que podem treinar com os prompts, sem alternativa de servidor, e somem em meses.
+- **Descartado: IA embutida no navegador para gerar respostas**: só funciona em parte dos navegadores de computador, não no celular.
+- **Descartado: harness de agente durável para o tutor**: o tutor é pergunta e resposta; Effect e XState já cuidam do estado.
+- **Avaliação do tutor no desenvolvimento**, não no produto; o produto só lê o relatório.
+
+## Produto
+
+- **Meta semanal escolhida pelo aluno, sem sequência diária nem ranking**: coerente com o tema de bem-estar.
+- **Recomendação por regras explícitas como dado**; IA só justifica e classifica texto aberto em lista fechada.
+- **Bem-estar interno é cliente substituível da API**: a plataforma é a intervenção que outros sistemas medem.
+- **Evento ao vivo é tipo de aula**: presença vira progresso, gravação vira aula.
+- **Origem sempre registrada, exibição decidida à parte**: o aluno não vê quem mandou, mas pode pedir explicação (direito do titular).
+
+## Processo
+
+- **Só typecheck como verificação automática de código**; sem testes unitários ou de ponta a ponta. Teste é manual, pelo fluxo real.
+- **Estado final antes das fases**.
+- **Revisão independente obrigatória** em todo PR.
