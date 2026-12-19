@@ -1,5 +1,10 @@
 import { contrato } from "@mind/contrato";
 
+import {
+  criarEstadoProgressoMock,
+  criarRotasProgressoMock,
+  type IntegracaoProgressoMock,
+} from "./progresso";
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 
@@ -18,3 +23,14 @@ export const criarMock = (resolver: ResolvedorContextos) => {
     },
   };
 };
+
+export const criarMockComProgresso = (
+  resolver: ResolvedorContextos,
+  integracao: IntegracaoProgressoMock,
+) => ({
+  ...criarMock(resolver),
+  progresso: criarRotasProgressoMock(
+    criarDefinidores(resolver),
+    criarEstadoProgressoMock(integracao),
+  ),
+});
