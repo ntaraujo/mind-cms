@@ -3,17 +3,11 @@
   "version": "9",
   "dialect": "postgres",
   "id": "1aa13ca2-3d81-4ef9-b530-45b8a1c5500b",
-  "prevIds": [
-    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
-  ],
+  "prevIds": ["b1851efa-fc91-4061-bf77-8fe1f46553a2"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "sobrescritas_configuracao"
-      ],
+      "statementTarget": ["table", "public", "sobrescritas_configuracao"],
       "writes": [
         "s|tbl|public.sobrescritas_configuracao",
         "n|tbl|public.sobrescritas_configuracao",
@@ -22,9 +16,7 @@
         "n|type|public.sobrescritas_configuracao",
         "n|rel|public.sobrescritas_configuracao_alvo_unico"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_index",
@@ -49,11 +41,7 @@
     },
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "sobrescritas_configuracao"
-      ],
+      "statementTarget": ["table", "public", "sobrescritas_configuracao"],
       "writes": [
         "s|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_leitura",
         "n|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_leitura",
@@ -68,11 +56,7 @@
     },
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "sobrescritas_configuracao"
-      ],
+      "statementTarget": ["table", "public", "sobrescritas_configuracao"],
       "writes": [
         "s|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_alteracao",
         "n|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_alteracao",
@@ -226,12 +210,7 @@
         "table": "sobrescritas_configuracao",
         "name": "sobrescritas_configuracao_alvo_unico",
         "nameExplicit": true,
-        "columns": [
-          "chave",
-          "camada",
-          "empresa_id",
-          "alvo_id"
-        ],
+        "columns": ["chave", "camada", "empresa_id", "alvo_id"],
         "nullsNotDistinct": true,
         "entityType": "uniques"
       }
@@ -244,9 +223,7 @@
         "name": "sobrescritas_configuracao_leitura",
         "as": "PERMISSIVE",
         "for": "SELECT",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or (\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null and nullif(current_setting('app.empresa_id', true), '') is not null)",
         "withCheck": null,
         "entityType": "policies"
@@ -260,9 +237,7 @@
         "name": "sobrescritas_configuracao_alteracao",
         "as": "PERMISSIVE",
         "for": "ALL",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or (\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null and nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.configuracao_global', true) = 'sim')",
         "withCheck": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or (\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null and nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.configuracao_global', true) = 'sim')",
         "entityType": "policies"

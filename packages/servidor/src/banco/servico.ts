@@ -16,7 +16,7 @@ export type ErroBanco = EffectDrizzleQueryError | SqlError;
 
 export interface ContextoBanco {
   readonly empresaId: EmpresaId;
-  readonly usuarioId: UsuarioId;
+  readonly usuarioId: UsuarioId | null;
 }
 
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
@@ -95,7 +95,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
     ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
       Effect.gen(function* () {
         yield* tx.execute(
-          sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+          sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', coalesce(${contexto.usuarioId}::text, ''), true)`,
         );
 
         const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
