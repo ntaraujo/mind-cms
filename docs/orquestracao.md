@@ -100,4 +100,4 @@ Agentes mais braçais recebem issues práticas e bem delimitadas; issues de dese
 
 ## Fases
 
-As fases são decididas depois do estado final, num documento próprio, como consequência dele. Cada fase é um alvo para um conjunto de agentes; quando a fase, ou uma parte dela, fica pronta, ela chega por PR e passa pela revisão.
+As fases são decididas depois do estado final, num documento próprio, como consequência dele. Cada fase é um alvo para um conjunto de agentes; quando a fase, ou uma parte dela, fica pronta, ela chega por PR e passa pela revisão. As fases, dependências e lanes paralelas ficam em [`fases.md`](fases.md).
