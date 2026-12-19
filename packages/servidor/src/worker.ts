@@ -2,6 +2,7 @@ import type { EventoDominio } from "@mind/contrato";
 import { Effect } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
@@ -44,6 +45,7 @@ const consumirLote = (
     );
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
+      consumirEventoPrivacidade,
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
