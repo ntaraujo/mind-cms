@@ -77,6 +77,7 @@ export const pedidosTitular = pgTable.withRLS(
     }).notNull(),
     atendidoEm: timestamp("atendido_em", { withTimezone: true, mode: "date" }),
     atendidoPor: text("atendido_por").$type<UsuarioId>(),
+    aprovadoPor: text("aprovado_por").$type<UsuarioId>(),
     remocaoConfirmadaEm: timestamp("remocao_confirmada_em", {
       withTimezone: true,
       mode: "date",

@@ -103,7 +103,11 @@ export const excluirTitular = (
       );
     yield* transacao.consultas
       .update(pedidosTitular)
-      .set({ usuarioId: null, remocaoConfirmadaEm: removidoEm })
+      .set({
+        usuarioId: null,
+        remocaoConfirmadaEm: removidoEm,
+        aprovadoPor: null,
+      })
       .where(
         and(
           eq(pedidosTitular.usuarioId, usuarioId),
@@ -114,6 +118,10 @@ export const excluirTitular = (
       .update(pedidosTitular)
       .set({ atendidoPor: null })
       .where(eq(pedidosTitular.atendidoPor, usuarioId));
+    yield* transacao.consultas
+      .update(pedidosTitular)
+      .set({ aprovadoPor: null })
+      .where(eq(pedidosTitular.aprovadoPor, usuarioId));
     yield* transacao.consultas
       .update(registrosAuditoria)
       .set({ usuarioId: null })

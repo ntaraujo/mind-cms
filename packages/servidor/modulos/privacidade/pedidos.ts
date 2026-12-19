@@ -8,6 +8,8 @@ import {
   type PedidoTitular,
   type PrazosTitular,
   type RemoverTitularCliente,
+  type ResolucaoExclusaoTitular,
+  type PedidoTitularId,
 } from "@mind/contrato";
 import { eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -34,6 +36,7 @@ export class FalhaRemocaoTitular extends Data.TaggedError(
 type LinhaPedido = typeof pedidosTitular.$inferSelect;
 const paraContrato = ({
   remocaoConfirmadaEm: _remocaoConfirmadaEm,
+  aprovadoPor: _aprovadoPor,
   ...linha
 }: LinhaPedido): PedidoTitular => ({
   ...linha,
@@ -60,6 +63,7 @@ export const criarPedidoTitular = (
       atendidoEm: null,
       atendidoPor: null,
       remocaoConfirmadaEm: null,
+      aprovadoPor: null,
     } satisfies typeof pedidosTitular.$inferSelect;
     const saida = paraContrato(pedido);
     const banco = yield* ServicoBanco;
@@ -114,7 +118,8 @@ const concluirAtendimento = (
     const novo = {
       estado: "atendido",
       atendidoEm: agora,
-      atendidoPor: contexto.usuarioId,
+      atendidoPor: atual.tipo === "exclusao" ? null : contexto.usuarioId,
+      aprovadoPor: null,
       ...(atual.tipo === "exclusao" && atual.remocaoConfirmadaEm === null
         ? { usuarioId: null, remocaoConfirmadaEm: agora }
         : {}),
@@ -140,6 +145,50 @@ const concluirAtendimento = (
     return saida;
   });
 
+export const verificarPedidoExclusao = (
+  contexto: ContextoAutenticado,
+  pedidoId: PedidoTitularId,
+) =>
+  Effect.gen(function* () {
+    const recurso = "privacidade.verificarPedidoExclusao";
+    yield* exigirPlataforma(contexto, recurso);
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        yield* gravarAuditoria(
+          transacao,
+          contexto,
+          { acao: "leitura_sensivel", recurso },
+          new Date(),
+          "rota_privacidade",
+        );
+        const [pedido] = yield* transacao.consultas
+          .select({
+            tipo: pedidosTitular.tipo,
+            usuarioId: pedidosTitular.usuarioId,
+            aprovadoPor: pedidosTitular.aprovadoPor,
+          })
+          .from(pedidosTitular)
+          .where(eq(pedidosTitular.id, pedidoId));
+        if (pedido === undefined || pedido.tipo !== "exclusao") {
+          return { estado: "invalido" } satisfies ResolucaoExclusaoTitular;
+        }
+        if (pedido.usuarioId === null) {
+          return {
+            estado: "ja_confirmado",
+          } satisfies ResolucaoExclusaoTitular;
+        }
+        if (pedido.aprovadoPor !== contexto.usuarioId) {
+          return { estado: "invalido" } satisfies ResolucaoExclusaoTitular;
+        }
+        return {
+          estado: "autorizado",
+          usuarioId: pedido.usuarioId,
+        } satisfies ResolucaoExclusaoTitular;
+      }),
+    );
+  });
+
 export const atenderPedidoTitular = (
   contexto: ContextoAutenticado,
   entrada: AtenderPedidoTitularEntrada,
@@ -163,7 +212,11 @@ export const atenderPedidoTitular = (
         if (atual.tipo !== "exclusao" || atual.usuarioId === null) {
           return yield* concluirAtendimento(transacao, contexto, atual);
         }
-        return { remover: atual.usuarioId };
+        yield* transacao.consultas
+          .update(pedidosTitular)
+          .set({ aprovadoPor: contexto.usuarioId })
+          .where(eq(pedidosTitular.id, atual.id));
+        return { pedidoParaRemover: atual.id };
       }),
     );
     if (
@@ -172,10 +225,10 @@ export const atenderPedidoTitular = (
     ) {
       return yield* decisao;
     }
-    if (!("remover" in decisao)) return decisao;
+    if (!("pedidoParaRemover" in decisao)) return decisao;
 
     yield* Effect.tryPromise({
-      try: () => removerTitular({ usuarioId: decisao.remover }),
+      try: () => removerTitular({ pedidoId: decisao.pedidoParaRemover }),
       catch: (causa) => new FalhaRemocaoTitular({ causa }),
     });
     return yield* banco.executar(contexto, (transacao) =>

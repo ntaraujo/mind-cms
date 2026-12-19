@@ -138,7 +138,7 @@ export const criarMockPrivacidade = (
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
         if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
-          await removerTitular({ usuarioId: pedido.usuarioId }).catch(
+          await removerTitular({ pedidoId: pedido.id }).catch(
             (cause: unknown) => {
               throw errors.FALHA_REMOCAO_TITULAR({ cause });
             },
@@ -152,7 +152,7 @@ export const criarMockPrivacidade = (
           usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
           estado: "atendido",
           atendidoEm: new Date().toISOString(),
-          atendidoPor: context.usuarioId,
+          atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
         } satisfies PedidoTitular;
         pedidos.set(novo.id, novo);
         return novo;
