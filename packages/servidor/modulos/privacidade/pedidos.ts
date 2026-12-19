@@ -7,11 +7,15 @@ import {
   type CriarPedidoTitularEntrada,
   type PedidoTitular,
   type PrazosTitular,
+  type RemoverTitularCliente,
 } from "@mind/contrato";
 import { eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
-import { ServicoBanco } from "../../src/banco/servico";
+import {
+  ServicoBanco,
+  type TransacaoComContexto,
+} from "../../src/banco/servico";
 import { exigirPlataforma, gravarAuditoria } from "./auditoria";
 import { exigirTitularNaoRemovido } from "./exclusao";
 import { pedidosTitular } from "./schema";
@@ -21,9 +25,17 @@ export class PedidoNaoEncontrado extends Data.TaggedError(
 ) {}
 export class PedidoJaAtendido extends Data.TaggedError("PedidoJaAtendido") {}
 
-const paraContrato = (
-  linha: typeof pedidosTitular.$inferSelect,
-): PedidoTitular => ({
+export class FalhaRemocaoTitular extends Data.TaggedError(
+  "FalhaRemocaoTitular",
+)<{
+  readonly causa: unknown;
+}> {}
+
+type LinhaPedido = typeof pedidosTitular.$inferSelect;
+const paraContrato = ({
+  remocaoConfirmadaEm: _remocaoConfirmadaEm,
+  ...linha
+}: LinhaPedido): PedidoTitular => ({
   ...linha,
   criadoEm: linha.criadoEm.toISOString(),
   prazoEm: linha.prazoEm.toISOString(),
@@ -47,6 +59,7 @@ export const criarPedidoTitular = (
       prazoEm: somarDiasPrazoTitular(criadoEm, prazos[entrada.tipo]),
       atendidoEm: null,
       atendidoPor: null,
+      remocaoConfirmadaEm: null,
     } satisfies typeof pedidosTitular.$inferSelect;
     const saida = paraContrato(pedido);
     const banco = yield* ServicoBanco;
@@ -72,68 +85,104 @@ export const criarPedidoTitular = (
     return saida;
   });
 
+const pedidoParaAtender = (
+  transacao: TransacaoComContexto,
+  entrada: AtenderPedidoTitularEntrada,
+) =>
+  Effect.gen(function* () {
+    const [atual] = yield* transacao.consultas
+      .select()
+      .from(pedidosTitular)
+      .where(eq(pedidosTitular.id, entrada.pedidoId))
+      .for("update");
+    if (atual === undefined) return new PedidoNaoEncontrado();
+    if (atual.estado === "atendido") return new PedidoJaAtendido();
+    return atual;
+  });
+
+const erroAtendimento = (
+  valor: LinhaPedido | PedidoNaoEncontrado | PedidoJaAtendido,
+) => valor instanceof PedidoNaoEncontrado || valor instanceof PedidoJaAtendido;
+
+const concluirAtendimento = (
+  transacao: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+  atual: LinhaPedido,
+) =>
+  Effect.gen(function* () {
+    const agora = new Date();
+    const novo = {
+      estado: "atendido",
+      atendidoEm: agora,
+      atendidoPor: contexto.usuarioId,
+      ...(atual.tipo === "exclusao" && atual.remocaoConfirmadaEm === null
+        ? { usuarioId: null, remocaoConfirmadaEm: agora }
+        : {}),
+    } satisfies Partial<typeof pedidosTitular.$inferInsert>;
+    const saida = paraContrato({ ...atual, ...novo });
+    yield* transacao.consultas
+      .update(pedidosTitular)
+      .set(novo)
+      .where(eq(pedidosTitular.id, atual.id));
+    yield* transacao.registrarEvento({
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      tipo: "titular.pedido_atendido",
+      versao: 1,
+      empresa: atual.empresaId,
+      ocorridoEm: agora.toISOString(),
+      payload: {
+        pedidoId: atual.id,
+        usuarioId: saida.usuarioId,
+        tipo: atual.tipo,
+        atendidoEm: agora.toISOString(),
+      },
+    });
+    return saida;
+  });
+
 export const atenderPedidoTitular = (
   contexto: ContextoAutenticado,
   entrada: AtenderPedidoTitularEntrada,
+  removerTitular: RemoverTitularCliente,
 ) =>
   Effect.gen(function* () {
     const recurso = "privacidade.atenderPedidoTitular";
     yield* exigirPlataforma(contexto, recurso);
     const banco = yield* ServicoBanco;
-    const resultado = yield* banco.executar(contexto, (transacao) =>
+    const decisao = yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        const agora = new Date();
         yield* gravarAuditoria(
           transacao,
           contexto,
           { acao: "leitura_sensivel", recurso },
-          agora,
+          new Date(),
           "rota_privacidade",
         );
-        const [atual] = yield* transacao.consultas
-          .select()
-          .from(pedidosTitular)
-          .where(eq(pedidosTitular.id, entrada.pedidoId))
-          .for("update");
-        if (atual === undefined) {
-          return new PedidoNaoEncontrado();
+        const atual = yield* pedidoParaAtender(transacao, entrada);
+        if (erroAtendimento(atual)) return atual;
+        if (atual.tipo !== "exclusao" || atual.usuarioId === null) {
+          return yield* concluirAtendimento(transacao, contexto, atual);
         }
-
-        if (atual.estado === "atendido") {
-          return new PedidoJaAtendido();
-        }
-
-        const novo = {
-          estado: "atendido",
-          atendidoEm: agora,
-          atendidoPor: contexto.usuarioId,
-        } satisfies Partial<typeof pedidosTitular.$inferInsert>;
-        const saida = paraContrato({ ...atual, ...novo });
-        yield* transacao.consultas
-          .update(pedidosTitular)
-          .set(novo)
-          .where(eq(pedidosTitular.id, atual.id));
-        yield* transacao.registrarEvento({
-          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-          tipo: "titular.pedido_atendido",
-          versao: 1,
-          empresa: atual.empresaId,
-          ocorridoEm: agora.toISOString(),
-          payload: {
-            pedidoId: atual.id,
-            usuarioId: atual.usuarioId,
-            tipo: atual.tipo,
-            atendidoEm: agora.toISOString(),
-          },
-        });
-        return saida;
+        return { remover: atual.usuarioId };
       }),
     );
     if (
-      resultado instanceof PedidoNaoEncontrado ||
-      resultado instanceof PedidoJaAtendido
+      decisao instanceof PedidoNaoEncontrado ||
+      decisao instanceof PedidoJaAtendido
     ) {
-      return yield* resultado;
+      return yield* decisao;
     }
-    return resultado;
+    if (!("remover" in decisao)) return decisao;
+
+    yield* Effect.tryPromise({
+      try: () => removerTitular({ usuarioId: decisao.remover }),
+      catch: (causa) => new FalhaRemocaoTitular({ causa }),
+    });
+    return yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        const atual = yield* pedidoParaAtender(transacao, entrada);
+        if (erroAtendimento(atual)) return yield* atual;
+        return yield* concluirAtendimento(transacao, contexto, atual);
+      }),
+    );
   });

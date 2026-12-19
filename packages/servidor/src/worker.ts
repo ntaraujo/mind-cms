@@ -78,6 +78,12 @@ export default {
             ),
           ),
         env.PRAZOS_TITULAR,
+        () =>
+          Promise.reject(
+            new Error(
+              "O contrato de remoção de Identidade ainda não está integrado neste Worker",
+            ),
+          ),
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

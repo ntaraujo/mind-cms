@@ -7,11 +7,17 @@ export const criarRouter = (
   resolver: ResolvedorContextos,
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
 ) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
-    privacidade: criarRotasPrivacidade(resolver, executar, prazos),
+    privacidade: criarRotasPrivacidade(
+      resolver,
+      executar,
+      prazos,
+      removerTitular,
+    ),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({

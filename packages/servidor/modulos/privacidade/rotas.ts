@@ -2,6 +2,7 @@ import {
   contrato,
   descreverOrigemVisivel,
   type PrazosTitular,
+  type RemoverTitularCliente,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -21,6 +22,7 @@ export const criarRotasPrivacidade = (
   resolver: ResolvedorContextos,
   executar: ExecutarPrivacidade,
   prazos: PrazosTitular,
+  removerTitular: RemoverTitularCliente,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
@@ -54,7 +56,7 @@ export const criarRotasPrivacidade = (
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
       ({ context, input, errors }) =>
         executar(
-          atenderPedidoTitular(context, input).pipe(
+          atenderPedidoTitular(context, input, removerTitular).pipe(
             Effect.catchTags({
               AcessoNegado: (cause) =>
                 Effect.fail(errors.SEM_PERMISSAO({ cause })),
@@ -62,6 +64,8 @@ export const criarRotasPrivacidade = (
                 Effect.fail(errors.NAO_ENCONTRADO({ cause })),
               PedidoJaAtendido: (cause) =>
                 Effect.fail(errors.CONFLITO({ cause })),
+              FalhaRemocaoTitular: (cause) =>
+                Effect.fail(errors.FALHA_REMOCAO_TITULAR({ cause })),
             }),
           ),
         ),

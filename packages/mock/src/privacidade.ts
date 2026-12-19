@@ -15,6 +15,7 @@ import {
   type ContextoAutenticado,
   type PedidoTitular,
   type RegistroAuditoria,
+  type RemoverTitularCliente,
 } from "@mind/contrato";
 
 import { implement } from "@orpc/server";
@@ -56,7 +57,10 @@ const auditoriaDemo: RegistroAuditoria = {
   ocorridoEm: dataDemo,
 };
 
-export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
+export const criarMockPrivacidade = (
+  resolver: ResolvedorContextos,
+  removerTitular: RemoverTitularCliente,
+) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
     if (contexto === null) throw errors.NAO_AUTENTICADO();
@@ -121,7 +125,7 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
       },
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         const recurso = "privacidade.atenderPedidoTitular";
         if (!context.papeis.includes("plataforma")) {
           auditar(context, "acesso_negado", recurso);
@@ -133,8 +137,19 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
           throw errors.NAO_ENCONTRADO();
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
+        if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
+          await removerTitular({ usuarioId: pedido.usuarioId }).catch(
+            (cause: unknown) => {
+              throw errors.FALHA_REMOCAO_TITULAR({ cause });
+            },
+          );
+        }
+        const atual = pedidos.get(input.pedidoId);
+        if (atual === undefined) throw errors.NAO_ENCONTRADO();
+        if (atual.estado === "atendido") throw errors.CONFLITO();
         const novo = {
-          ...pedido,
+          ...atual,
+          usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
           estado: "atendido",
           atendidoEm: new Date().toISOString(),
           atendidoPor: context.usuarioId,

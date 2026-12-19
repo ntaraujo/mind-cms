@@ -75,7 +75,7 @@ export type EstadoPedidoTitular = z.infer<typeof estadoPedidoTitularSchema>;
 export const pedidoTitularSchema = z.strictObject({
   id: pedidoTitularIdSchema,
   empresaId: empresaIdSchema,
-  usuarioId: usuarioIdSchema,
+  usuarioId: usuarioIdSchema.nullable(),
   tipo: tipoPedidoTitularSchema,
   estado: estadoPedidoTitularSchema,
   criadoEm: z.iso.datetime(),
@@ -111,7 +111,7 @@ export type PedidoTitularCriadoPayload = z.infer<
 
 export const pedidoTitularAtendidoPayloadSchema = z.strictObject({
   pedidoId: pedidoTitularIdSchema,
-  usuarioId: usuarioIdSchema,
+  usuarioId: usuarioIdSchema.nullable(),
   tipo: tipoPedidoTitularSchema,
   atendidoEm: z.iso.datetime(),
 });
@@ -211,7 +211,15 @@ export const privacidadeContrato = {
     base.input(criarPedidoTitularEntradaSchema).output(pedidoTitularSchema),
   ),
   atenderPedidoTitular: rotaAutenticada((base) =>
-    base.input(atenderPedidoTitularEntradaSchema).output(pedidoTitularSchema),
+    base
+      .input(atenderPedidoTitularEntradaSchema)
+      .output(pedidoTitularSchema)
+      .errors({
+        FALHA_REMOCAO_TITULAR: {
+          status: 503,
+          message: "A remoção da conta ainda não foi confirmada",
+        },
+      }),
   ),
   lerAuditoria: rotaAutenticada((base) => base.output(lerAuditoriaSaidaSchema)),
   explicarItem: rotaAutenticada((base) =>
