@@ -9,7 +9,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
   const { autenticada } = definidores;
 
   return {
-    midia: criarMidiaMock(definidores),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
@@ -19,5 +18,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    midia: criarMidiaMock(definidores),
   };
 };

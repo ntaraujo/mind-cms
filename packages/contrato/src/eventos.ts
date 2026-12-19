@@ -28,7 +28,6 @@ const eventoMidiaEnviada = envelopeEventoBase.extend({
 
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
-  eventoMidiaEnviada,
   evento("aula.publicada"),
   evento("matricula.criada"),
   evento("aula.iniciada"),
@@ -43,6 +42,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
+  eventoMidiaEnviada,
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;

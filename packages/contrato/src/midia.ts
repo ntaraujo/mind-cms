@@ -38,6 +38,10 @@ export type PedirUrlUploadEntrada = z.infer<typeof pedirUrlUploadEntradaSchema>;
 export const pedirUrlUploadSaidaSchema = z.strictObject({
   arquivoId: arquivoMidiaIdSchema,
   urlUpload: z.url(),
+  cabecalhosUpload: z.strictObject({
+    "content-type": contentTypeSchema,
+    "if-none-match": z.literal("*"),
+  }),
   expiraEm: z.iso.datetime(),
 });
 export type PedirUrlUploadSaida = z.infer<typeof pedirUrlUploadSaidaSchema>;
