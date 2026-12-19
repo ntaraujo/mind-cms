@@ -117,6 +117,18 @@ const buscarECompor = (
     const fronteiras = yield* FronteirasTutor;
     yield* marcar("busca");
     const autorizadas = yield* fronteiras.fontesAutorizadas(contexto);
+    if (
+      Object.keys(autorizadas.versoesAulaPorId).length === 0 &&
+      Object.keys(autorizadas.versoesDocumentoPorId).length === 0
+    ) {
+      yield* publicar({
+        tipo: "etapa",
+        fase: "busca",
+        mensagem: "Não há fontes publicadas liberadas para você.",
+      });
+      return yield* emitirRespostaFixa(publicar, "sem_base", recusa);
+    }
+
     yield* publicar({
       tipo: "etapa",
       fase: "busca",

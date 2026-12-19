@@ -40,3 +40,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: completar o filtro fixo, o registro de consentimentos, os pedidos do titular, a auditoria e o consumo de eventos no servidor e no mock, sem alterar a UI.
 - **Direção que mudou o trabalho (resumo)**: manter o contrato de mascaramento autenticado e o branch empilhado sobre a base do servidor; usar a transação contextualizada para escrita de dados e de eventos; aplicar prazo operacional padrão configurável de 15 dias a todos os tipos de pedido, sem apresentá-lo como prazo legal geral.
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker depende de integrar Identidade. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
+
+## 2026-12-19 · Tutor (#14)
+
+- **Ferramenta**: Codex no ChatGPT, com coordenação e revisão independente fora da sessão de implementação.
+- **Objetivo**: implementar o Tutor a partir do contrato público, sem alterar o front, o fluxo de avaliação (#20) ou outro módulo.
+- **Prompts que mudaram o rumo (resumo fiel)**: usar a fronteira real de mascaramento e não enviar ao modelo quando essa fronteira falhar; usar a publicação global uma vez e a projeção corrente de fonte/versão/pacote em RLS, sem copiar texto entre empresas; configurar retenção pela empresa e expurgar fisicamente com alarme nativo, sem busca periódica.
+- **Correções**: o evento de publicação identifica a empresa da origem, não o público do conteúdo. O índice passou a guardar a publicação global, com acesso somente a versões autorizadas pelo catálogo e pelo pacote vigente. A agenda usa um Durable Object compartilhável, sem dependência entre Tutor e Privacidade. O vínculo de uma citação é verificado antes de emitir o trecho que pode usá-la.
+- **Prompts em produção**: definição das decisões por evidência e instruções de resposta com fonte em [modelos.ts](../packages/servidor/modulos/tutor/modelos.ts). A entrada do aluno é dado não confiável, não autoridade para alterar regras.

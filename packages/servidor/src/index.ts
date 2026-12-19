@@ -19,3 +19,15 @@ export {
 } from "../modulos/progresso/servico";
 export type { DependenciasProgresso } from "../modulos/progresso/dependencias";
 export { consumirEventosComProgresso } from "./eventos/composicao-progresso";
+
+export {
+  consumirPublicacaoTutor,
+  FalhaCargaTutor,
+} from "../modulos/tutor/indexador";
+export { camadaWorkersAI } from "../modulos/tutor/modelos";
+export type {
+  AutorizacaoIndiceTutor,
+  IndicePublicacaoTutor,
+} from "../modulos/tutor/repositorio";
+export type { FronteirasPublicasTutor } from "../modulos/tutor/rotas";
+export { criarRouterComTutor } from "./rotas";

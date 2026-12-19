@@ -1,1 +1,22 @@
-Módulo documentado em [docs/modulos/tutor.md](../../../../docs/modulos/tutor.md).
+# Tutor
+
+O comportamento normativo está em [docs/modulos/tutor.md](../../../../docs/modulos/tutor.md).
+
+## Pontos de composição
+
+- **criarRouterComTutor** monta as rotas reais com autenticação do servidor e portas obrigatórias de mascaramento, autorização de fontes e retenção. O Worker da base #4 sozinho ainda não fornece essas portas. Não substituir por valores padrão nem aceitar a lista de fontes do navegador.
+- A composição usa a capacidade **fontesAutorizadas** de Conteúdo (#10), com pacote vigente de Empresas (#7), e transforma seu **FontesPublicadas** no mapa de autorizações da transação de busca. Uma aula precisa ter a mesma fonte, versão e curso; um documento precisa estar explicitamente autorizado pelo catálogo com a versão exata. A empresa da origem do evento não dá acesso ao conteúdo.
+- O consumidor de fila deve encaminhar **aula.publicada** e **documento_apoio.publicado** a **consumirPublicacaoTutor**. Não registrar o evento no consumidor genérico antes do Tutor: o recibo idempotente e a substituição dos trechos pertencem à mesma transação. Use a capacidade de leitura da versão exata de Conteúdo. Não baixe legendas de URL arbitrária: vídeo depende da leitura de mídia/transcrição autorizada.
+- **AgendaMind** é uma composição do agendador durável genérico. Queues só adia uma mensagem em até [24 horas](https://developers.cloudflare.com/queues/platform/limits/); um alarme por conversa guarda apenas a chave e a data, acorda no vencimento e apaga a conversa exata com respostas e avaliações em cascata. O agendamento bem-sucedido precede a primeira gravação. Se a gravação reverter, o alarme apaga zero linhas. Nenhuma varredura é agendada.
+
+## Cota do Workers AI
+
+Estimativa por pergunta, não uma medição: 250 tokens de embedding, 2.000 de reranking, 2.500 de decisão, 1.500 de entrada e 400 de saída de geração dão cerca de **85,8 neurônios**. Uma recusa após decisão na mesma carga fica perto de **9,5 neurônios**; crise e recusa sem fontes autorizadas não chamam IA. Com 10.000 neurônios/dia compartilhados, a carga de exemplo equivale a aproximadamente **116 respostas/dia** se nenhum outro trabalho usar a conta. O consumo real varia com a entrada e precisa ser medido no Worker com Workers AI real. [Preços oficiais](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+## Conferência manual em desenvolvimento
+
+- Banco isolado da #14 recriado por migrations: pgvector 0.8.0, HNSW cosseno e ENABLE + FORCE RLS em todas as tabelas do Tutor. O Alchemy iniciou o Worker local com os bindings nativos de agenda, IA e limite.
+- Alarme nativo em Miniflare e PG descartável: um registro fictício com vencimento artificial de 9 segundos e um controle de 1 dia, no mesmo titular, deram contagem física **2/2/2 → 1/1/1** de conversas, respostas e avaliações. O histórico voltou com um item e os dois eventos não carregaram texto ou ID de usuário. Isso não acelera nem prova a duração de um dia no produto.
+- Composição descartável com Empresas e Conteúdo reais, publicação do editor e fila locais, e um vetor fictício só para a conferência: uma entrega indexou e a repetida foi ignorada. A visibilidade Norte/Sul mudou de **1/0** para **0/1** após alterar o pacote, sem reindexar. Excluir a aula mudou a visibilidade para **0/0** mesmo com uma cópia física no índice.
+- Na mesma composição, o endpoint oRPC emitiu SSE com o filtro real de Privacidade: o contador registrou um CPF fictício, que não apareceu no histórico armazenado. Sem fontes liberadas, a pergunta foi concluída como recusa. A crise foi concluída com CVV 188 e sem etapa de busca. A sessão de conferência era fictícia, não um login Better Auth.
+- Nenhum atalho, credencial, fixture ou rota temporária foi incluído no código entregue. Ainda são necessárias a composição definitiva de sessão/privacidade/fontes e a verificação com Workers AI real, incluindo fonte clicável, manipulação de prompt e consumo medido.
