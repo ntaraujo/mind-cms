@@ -25,7 +25,8 @@ Regras para rodar vários implementadores ao mesmo tempo sem duplicar recursos e
 ## Revisão e merge delegados
 
 - Todo PR recebe um **revisor independente** em sessão nova, com contexto limpo: recebe só `AGENTS.md`, `docs/revisao.md`, a issue e o diff. O implementador nunca revisa o próprio PR.
-- O revisor publica o parecer no PR e devolve a lista de problemas, ou aprova.
+- O PR é aberto antes de chamar o revisor. O revisor publica o parecer como comentário no PR no GitHub, identificado como **"Revisão independente — <plataforma/modelo>"**, e devolve a lista de problemas, ou aprova.
+- O coordenador decide o que fazer com cada apontamento: aceita, pede esclarecimento ou recusa no PR o que estiver fora do escopo. A revisão orienta a decisão; a palavra final sobre escopo é do coordenador.
 - Aprovado o PR, um subagente **integrador** (também de contexto limpo) faz o merge, roda `bun run typecheck` fechado na `main` atualizada e registra o commit resultante. Conflito de merge volta para o implementador do PR mais novo; o integrador não reescreve lógica.
 - O coordenador acompanha pela fila de issues/PRs e não precisa ler código.
 

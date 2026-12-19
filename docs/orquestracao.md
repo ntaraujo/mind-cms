@@ -29,6 +29,8 @@ Coordenador humano
 - O revisor nunca é o próprio implementador nem um fork dele; é um subagente novo, aberto pelo orquestrador, que recebe só os arquivos de regra, a issue e o diff.
 - Defeito encontrado: o revisor descreve; o orquestrador pergunta ao implementador a causa e a correção que propõe, confere com as leis, autoriza, e a correção volta para nova revisão.
 - O orquestrador não lê código para decidir; cobra explicações e confere contra as leis. Quem lê o código é o revisor.
+- O PR é aberto antes de acionar o revisor. Todo parecer fica comentado no PR no GitHub, identificado como **"Revisão independente — <plataforma/modelo>"**.
+- O orquestrador confere se cada apontamento do revisor faz sentido e está no escopo; pode aceitar, pedir esclarecimento ou recusar com justificativa registrada no PR. Revisão fora do escopo não vira tarefa.
 
 **Modo distribuído** (plataformas diferentes trabalhando pelo GitHub, sem orquestrador comum): o ciclo por issue e PR descrito abaixo, com o revisor acionado pelo coordenador em outra plataforma.
 
