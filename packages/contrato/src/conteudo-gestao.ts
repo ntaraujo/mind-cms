@@ -127,9 +127,13 @@ export const conteudoGestaoContrato = {
   excluirDocumento: rota(documentoId, semRetorno),
 };
 
+export const versaoAulaPublicadaRefSchema = aulaId.extend(versaoId.shape);
+export const versaoDocumentoPublicadoRefSchema = documentoId.extend(
+  versaoId.shape,
+);
 export const conteudoVersoesContrato = {
-  aula: rota(aulaId.extend(versaoId.shape), aulaPublicadaSchema),
-  documento: rota(documentoId.extend(versaoId.shape), documentoApoioSchema),
+  aula: rota(versaoAulaPublicadaRefSchema, aulaPublicadaSchema),
+  documento: rota(versaoDocumentoPublicadoRefSchema, documentoApoioSchema),
 };
 
 export type DadosJornada = z.infer<typeof dadosJornadaSchema>;
@@ -142,3 +146,23 @@ export type ModuloEditor = z.infer<typeof moduloEditor>;
 export type AulaEditor = z.infer<typeof aulaEditor>;
 export type DocumentoEditor = z.infer<typeof documentoEditor>;
 export type DocumentoApoio = z.infer<typeof documentoApoioSchema>;
+
+export const aulaPublicadaParaIndiceSchema = z.strictObject({
+  aula: aulaPublicadaSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema.nullable(),
+});
+export const fontesPublicadasSchema = z.strictObject({
+  aulas: z.array(versaoAulaPublicadaRefSchema.extend(cursoId.shape)).readonly(),
+  documentos: z.array(versaoDocumentoPublicadoRefSchema).readonly(),
+});
+export type VersaoAulaPublicadaRef = z.infer<
+  typeof versaoAulaPublicadaRefSchema
+>;
+export type VersaoDocumentoPublicadoRef = z.infer<
+  typeof versaoDocumentoPublicadoRefSchema
+>;
+export type AulaPublicadaParaIndice = z.infer<
+  typeof aulaPublicadaParaIndiceSchema
+>;
+export type FontesPublicadas = z.infer<typeof fontesPublicadasSchema>;
