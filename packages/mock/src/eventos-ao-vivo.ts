@@ -1,6 +1,7 @@
 import {
   codigoQrSchema,
   contrato,
+  escopoPresencaVideo,
   eventoAoVivoIdSchema,
   sessaoIdSchema,
   type ContextoAutenticado,
@@ -260,7 +261,7 @@ export const criarMockAoVivo = ({
     ),
     webhookVideo: comChaveApi(a.webhookVideo).handler(
       ({ context, errors, input }) => {
-        if (!context.escopos.includes("eventos:presenca"))
+        if (!context.escopos.includes(escopoPresencaVideo))
           throw errors.SEM_PERMISSAO();
         if (sessao(context.empresaId, input.sessaoId, errors).link === null)
           throw errors.CONFLITO();

@@ -1,5 +1,6 @@
 import {
   codigoQrSchema,
+  escopoPresencaVideo,
   eventoAoVivoIdSchema,
   eventoDominioIdSchema,
   sessaoIdSchema,
@@ -59,7 +60,6 @@ export interface CoordenadorQrSala {
     codigo: CodigoQr,
   ) => Effect.Effect<number, AoVivoConflito | AoVivoFalhaCoordenacao>;
 }
-export const escopoPresencaVideo = "eventos:presenca";
 
 type Repo = ReturnType<typeof repositorioAoVivo>;
 type Sessao = typeof sessoesAoVivo.$inferSelect;

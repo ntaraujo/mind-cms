@@ -84,9 +84,13 @@ export const sessaoAoVivoSchema = z.strictObject({
 });
 export type SessaoAoVivo = z.infer<typeof sessaoAoVivoSchema>;
 
-export const criarEventoAoVivoSchema = eventoAoVivoResumoSchema.omit({
-  id: true,
-});
+export const criarEventoAoVivoSchema = eventoAoVivoResumoSchema
+  .omit({
+    id: true,
+  })
+  .extend({
+    duracaoMinutos: z.int32().positive(),
+  });
 export type CriarEventoAoVivo = z.infer<typeof criarEventoAoVivoSchema>;
 export const eventoAoVivoDetalheSchema = eventoAoVivoResumoSchema.extend({
   sessoes: z.array(sessaoAoVivoSchema),
@@ -134,6 +138,8 @@ export const presencaAoVivoSchema = porSessao.extend({
   duracaoSegundos: duracaoSegundos.nullable(),
 });
 export type PresencaAoVivo = z.infer<typeof presencaAoVivoSchema>;
+export const escopoPresencaVideo = "eventos:presenca";
+
 export const webhookVideoSchema = porSessao.extend({
   usuarioId: usuarioIdSchema,
   entradaEm: instante,
