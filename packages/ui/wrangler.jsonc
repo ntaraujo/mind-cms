@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // App do aluno: TanStack Start com SSR num Worker (docs/arquitetura.md).
+  "name": "mind-cms",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "workers_dev": true,
+  // Cada versão enviada por um branch ganha um endereço de prévia próprio.
+  "preview_urls": true,
+  "observability": { "enabled": true },
+}
