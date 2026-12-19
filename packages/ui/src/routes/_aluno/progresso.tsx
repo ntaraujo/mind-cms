@@ -372,7 +372,7 @@ function TelaProgresso() {
                 <Card
                   asChild
                   key={certificado.id}
-                  className="items-center gap-4 p-5"
+                  className="flex-row items-center gap-4 p-5 md:p-5"
                 >
                   <li>
                     <span

@@ -179,7 +179,6 @@ export function PlayerAula({
           srcLang="pt-BR"
           label="Português"
           src={video.legendasUrl}
-          default
         />
       </video>
       <figcaption className="flex flex-col gap-2">

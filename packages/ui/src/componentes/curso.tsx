@@ -72,7 +72,7 @@ export function CartaoCurso({
       <article>
         <div
           className={cn(
-            "flex h-24 items-end justify-between p-5",
+            "flex h-24 items-end p-5",
             corDoPilar[jornada.pilar].tom16,
           )}
         >
@@ -81,13 +81,6 @@ export function CartaoCurso({
             nome={jornada.nome}
             tema={jornada.tema}
             className="bg-card"
-          />
-          <span
-            aria-hidden
-            className={cn(
-              "size-10 rounded-redondo",
-              corDoPilar[jornada.pilar].preenchimento,
-            )}
           />
         </div>
         <div className="flex flex-1 flex-col gap-3 p-5">

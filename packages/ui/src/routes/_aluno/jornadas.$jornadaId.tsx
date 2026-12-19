@@ -120,9 +120,10 @@ function TelaJornada() {
             return (
               <Card
                 asChild
+                key={curso.id}
                 className="gap-4 p-5 md:flex-row md:items-center md:gap-6 md:p-6"
               >
-                <li key={curso.id}>
+                <li>
                   <span
                     aria-hidden
                     className={cn(

@@ -171,7 +171,7 @@ function TelaAula() {
       : "Esta aula é concluída automaticamente quando você assistir à maior parte do vídeo.";
 
   return (
-    <article className="flex flex-col gap-10 pt-4 md:pt-6">
+    <article className="flex max-w-3xl flex-col gap-10 pt-4 md:pt-6">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -362,35 +362,16 @@ function TelaAula() {
         </footer>
       </Card>
 
-      {anterior === null && proxima === null ? null : (
-        <nav
-          aria-label="Outras aulas do curso"
-          className="flex flex-col gap-3 md:flex-row md:justify-between"
-        >
-          {anterior === null ? null : (
-            <Link
-              to="/aulas/$aulaId"
-              params={{ aulaId: anterior.id }}
-              className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-card md:max-w-[48%]"
-            >
-              <span className="text-sm text-muted-foreground">
-                Aula anterior
-              </span>
-              <span className="font-bold">{anterior.titulo}</span>
-            </Link>
-          )}
-          {proxima === null ? null : (
-            <Link
-              to="/aulas/$aulaId"
-              params={{ aulaId: proxima.id }}
-              className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-card md:ml-auto md:max-w-[48%] md:text-right"
-            >
-              <span className="text-sm text-muted-foreground">
-                Próxima aula
-              </span>
-              <span className="font-bold">{proxima.titulo}</span>
-            </Link>
-          )}
+      {anterior === null ? null : (
+        <nav aria-label="Aula anterior do curso">
+          <Link
+            to="/aulas/$aulaId"
+            params={{ aulaId: anterior.id }}
+            className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-card"
+          >
+            <span className="text-sm text-muted-foreground">Aula anterior</span>
+            <span className="font-bold">{anterior.titulo}</span>
+          </Link>
         </nav>
       )}
     </article>

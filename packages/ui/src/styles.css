@@ -73,12 +73,15 @@
 
   --text-titulo-1: 2.9375rem;
   --text-titulo-1--line-height: 1.04;
+  --text-titulo-1--font-weight: 900;
   --text-titulo-1--letter-spacing: -0.04em;
   --text-titulo-2: 2.1875rem;
   --text-titulo-2--line-height: 1.08;
+  --text-titulo-2--font-weight: 900;
   --text-titulo-2--letter-spacing: -0.035em;
   --text-titulo-3: 1.3125rem;
   --text-titulo-3--line-height: 1.2;
+  --text-titulo-3--font-weight: 900;
   --text-titulo-3--letter-spacing: -0.025em;
   --text-corpo: 1.0625rem;
   --text-corpo--line-height: 1.6;
