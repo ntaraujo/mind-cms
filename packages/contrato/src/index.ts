@@ -1,7 +1,9 @@
+import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
 import { privacidadeContrato } from "./privacidade";
 
 export * from "./agendamento";
+export * from "./empresas";
 export * from "./contexto";
 export * from "./erros";
 export * from "./eventos";
@@ -14,6 +16,7 @@ export * from "./prazos-privacidade";
 export * from "./explicacao-privacidade";
 
 export const contrato = {
+  empresas: empresasContrato,
   identidade: identidadeContrato,
   privacidade: privacidadeContrato,
 };

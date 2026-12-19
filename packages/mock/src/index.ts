@@ -2,6 +2,7 @@ import { contrato, type RemoverTitularCliente } from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMockEmpresas } from "./empresas";
 import { criarMockPrivacidade } from "./privacidade";
 
 const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
@@ -15,6 +16,7 @@ export const criarMock = (resolver: ResolvedorContextos) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
+    empresas: criarMockEmpresas(autenticada),
     privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(

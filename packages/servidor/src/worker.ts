@@ -85,6 +85,10 @@ export default {
               "O contrato de remoção de Identidade ainda não está integrado neste Worker",
             ),
           ),
+        criarServicoBanco(
+          env.CONEXAO_BANCO.connectionString,
+          criarPublicadorFila(env.FILA_EVENTOS),
+        ),
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {
