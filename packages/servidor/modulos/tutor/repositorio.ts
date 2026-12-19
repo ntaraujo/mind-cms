@@ -154,8 +154,7 @@ export const gravarResposta = (
             const [existente] = yield* consultas
               .select({ id: tutorConversas.id })
               .from(tutorConversas)
-              .where(eq(tutorConversas.id, conversaId))
-              .for("key share");
+              .where(eq(tutorConversas.id, conversaId));
             if (existente === undefined) {
               return yield* Effect.fail(new ConversaTutorNaoEncontrada());
             }

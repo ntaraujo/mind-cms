@@ -82,6 +82,7 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("trecho"),
     trecho: trechoRespostaTutorSchema,
   }),
+  z.strictObject({ tipo: z.literal("notificacao_falhou") }),
   z.strictObject({
     tipo: z.literal("concluida"),
     conversaId: conversaTutorIdSchema,
