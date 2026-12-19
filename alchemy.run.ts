@@ -9,6 +9,7 @@ import {
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "./packages/servidor/src/banco/config-local";
+import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
 
 const origemPostgres = (url: string) => {
@@ -62,6 +63,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
         origin: origemPostgres(Redacted.value(urlBanco)),
       });
     }),
+    PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),

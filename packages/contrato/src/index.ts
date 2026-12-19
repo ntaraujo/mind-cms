@@ -1,4 +1,5 @@
 import { identidadeContrato } from "./identidade";
+import { privacidadeContrato } from "./privacidade";
 
 export * from "./contexto";
 export * from "./erros";
@@ -13,6 +14,7 @@ export * from "./explicacao-privacidade";
 
 export const contrato = {
   identidade: identidadeContrato,
+  privacidade: privacidadeContrato,
 };
 
 export type Contrato = typeof contrato;

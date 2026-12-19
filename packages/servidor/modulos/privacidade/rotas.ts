@@ -1,0 +1,68 @@
+import {
+  contrato,
+  descreverOrigemVisivel,
+  type PrazosTitular,
+} from "@mind/contrato";
+import { Effect } from "effect";
+
+import type { ServicoBanco } from "../../src/banco/servico";
+import { implement } from "@orpc/server";
+import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import { lerAuditoria } from "./auditoria";
+import { registrarConsentimento } from "./consentimentos";
+import { mascararTexto } from "./mascaramento";
+import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
+
+type ExecutarPrivacidade = <A, E>(
+  operacao: Effect.Effect<A, E, ServicoBanco>,
+) => Promise<A>;
+
+export const criarRotasPrivacidade = (
+  resolver: ResolvedorContextos,
+  executar: ExecutarPrivacidade,
+  prazos: PrazosTitular,
+) => {
+  const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
+    const contexto = resolver.autenticado();
+    if (contexto === null) throw errors.NAO_AUTENTICADO();
+    return next({ context: contexto });
+  });
+  return {
+    mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
+      executar(mascararTexto(context, input)),
+    ),
+    registrarConsentimento: rotas.registrarConsentimento.handler(
+      ({ context, input }) => executar(registrarConsentimento(context, input)),
+    ),
+    criarPedidoTitular: rotas.criarPedidoTitular.handler(({ context, input }) =>
+      executar(criarPedidoTitular(context, input, prazos)),
+    ),
+    atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
+      ({ context, input, errors }) =>
+        executar(
+          atenderPedidoTitular(context, input).pipe(
+            Effect.catchTags({
+              AcessoNegado: (cause) =>
+                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+              PedidoNaoEncontrado: (cause) =>
+                Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+              PedidoJaAtendido: (cause) =>
+                Effect.fail(errors.CONFLITO({ cause })),
+            }),
+          ),
+        ),
+    ),
+    lerAuditoria: rotas.lerAuditoria.handler(({ context, errors }) =>
+      executar(
+        lerAuditoria(context).pipe(
+          Effect.catchTag("AcessoNegado", (cause) =>
+            Effect.fail(errors.SEM_PERMISSAO({ cause })),
+          ),
+        ),
+      ),
+    ),
+    explicarItem: rotas.explicarItem.handler(({ input }) =>
+      descreverOrigemVisivel(input),
+    ),
+  };
+};

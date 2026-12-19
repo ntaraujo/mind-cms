@@ -11,13 +11,6 @@ import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
 
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
-
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
 ): PublicadorEventos => ({
@@ -50,7 +43,30 @@ const consumirLote = (
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const rpcHandler = new RPCHandler(
+      criarRouter(
+        {
+          autenticado: () => null,
+          chaveApi: () => null,
+        },
+        (operacao) =>
+          Effect.runPromise(
+            Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* criarServicoBanco(
+                  env.CONEXAO_BANCO.connectionString,
+                  criarPublicadorFila(env.FILA_EVENTOS),
+                );
+                return yield* operacao.pipe(
+                  Effect.provideService(ServicoBanco, banco),
+                );
+              }),
+            ),
+          ),
+        env.PRAZOS_TITULAR,
+      ),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });
