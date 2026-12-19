@@ -8,6 +8,7 @@ export * from "./identidade";
 export * from "./rota";
 export * from "./privacidade";
 export * from "./mascaramento-privacidade";
+export * from "./prazos-privacidade";
 
 export const contrato = {
   identidade: identidadeContrato,
