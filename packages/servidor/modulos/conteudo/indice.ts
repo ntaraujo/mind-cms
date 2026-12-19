@@ -49,7 +49,7 @@ export const criarLeitorConteudoPublicado = (
           Effect.andThen(ler(tx)),
         ),
       );
-    });
+    }).pipe(Effect.scoped);
 
   return {
     aula: ({ aulaId, versaoId }: VersaoAulaPublicadaRef) =>
@@ -102,8 +102,16 @@ export const criarLeitorConteudoPublicado = (
           prepararEscopoConteudo(tx, false, pacote).pipe(
             Effect.andThen(
               tx.consultas
-                .select({ aulaId: aulasConteudo.id, versaoId: versoesAula.id })
+                .select({
+                  aulaId: aulasConteudo.id,
+                  versaoId: versoesAula.id,
+                  cursoId: modulosConteudo.cursoId,
+                })
                 .from(aulasConteudo)
+                .innerJoin(
+                  modulosConteudo,
+                  eq(modulosConteudo.id, aulasConteudo.moduloId),
+                )
                 .innerJoin(
                   versoesAula,
                   and(
@@ -130,6 +138,6 @@ export const criarLeitorConteudoPublicado = (
             ),
         );
         return { aulas, documentos } satisfies FontesPublicadas;
-      }),
+      }).pipe(Effect.scoped),
   };
 };
