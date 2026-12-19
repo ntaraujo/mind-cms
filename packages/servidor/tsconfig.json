@@ -4,5 +4,5 @@
     "composite": true,
     "types": ["bun", "@cloudflare/workers-types"]
   },
-  "include": ["src", "modulos/eventos-ao-vivo", "../../alchemy.run.ts"]
+  "include": ["src", "../../alchemy.run.ts", "modulos"]
 }

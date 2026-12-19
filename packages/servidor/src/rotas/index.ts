@@ -3,6 +3,7 @@ import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
 } from "../../modulos/eventos-ao-vivo/rotas";
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
@@ -24,5 +25,6 @@ export const criarRouter = (
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, aoVivo.banco),
   };
 };
