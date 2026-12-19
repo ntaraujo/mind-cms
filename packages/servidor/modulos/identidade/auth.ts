@@ -22,6 +22,7 @@ import {
   escoposChaveSchema,
   senhaMinima,
   senhaMaxima,
+  nomeChaveApiMaximo,
   type ContextoChaveApi,
   type EntradaChaveApi,
   type ChaveApi,
@@ -116,6 +117,7 @@ const criarBetterAuth = (
       apiKey({
         references: "organization",
         startingCharactersConfig: { shouldStore: false },
+        maximumNameLength: nomeChaveApiMaximo,
         deferUpdates: false,
       }),
     ],

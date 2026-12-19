@@ -10,6 +10,7 @@ import { rotaAutenticada, rotaChaveApi, rotaPublica } from "./rota";
 
 export const senhaMinima = 8;
 export const senhaMaxima = 128;
+export const nomeChaveApiMaximo = 100;
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
 
@@ -35,7 +36,7 @@ export const chaveApiIdSchema = z.string().min(1).brand<"ChaveApiId">();
 export type ChaveApiId = z.infer<typeof chaveApiIdSchema>;
 export const escoposChaveSchema = contextoChaveApiSchema.shape.escopos;
 export const entradaChaveApiSchema = z.strictObject({
-  nome: z.string().min(1).max(100),
+  nome: z.string().min(1).max(nomeChaveApiMaximo),
   escopos: escoposChaveSchema.unwrap().min(1).readonly(),
 });
 export type EntradaChaveApi = z.infer<typeof entradaChaveApiSchema>;
