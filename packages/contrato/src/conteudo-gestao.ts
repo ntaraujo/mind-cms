@@ -109,10 +109,7 @@ export const conteudoGestaoContrato = {
 
   listarAulas: rota(moduloId, z.array(aulaEditor).readonly()),
   criarAula: rota(moduloId.extend({ dados: dadosAulaSchema }), aulaEditor),
-  salvarRascunho: rota(
-    z.strictObject({ dados: aulaPublicadaSchema }),
-    aulaEditor,
-  ),
+  salvarRascunho: rota(aulaId.extend({ dados: dadosAulaSchema }), aulaEditor),
   publicarAula: rota(aulaId, versaoId),
   excluirAula: rota(aulaId, semRetorno),
   reordenarAulas: rota(
