@@ -1,0 +1,144 @@
+import { eventIterator } from "@orpc/contract";
+import { z } from "zod";
+
+import { aulaIdSchema } from "./ids";
+import { rotaAutenticada } from "./rota";
+
+export const conversaTutorIdSchema = z.uuid().brand<"ConversaTutorId">();
+export type ConversaTutorId = z.infer<typeof conversaTutorIdSchema>;
+
+export const respostaTutorIdSchema = z.uuid().brand<"RespostaTutorId">();
+export type RespostaTutorId = z.infer<typeof respostaTutorIdSchema>;
+
+export const avaliacaoTutorSchema = z.enum(["positiva", "negativa"]);
+export type AvaliacaoTutor = z.infer<typeof avaliacaoTutorSchema>;
+
+export const temaTutorSchema = z.enum([
+  "aulas",
+  "documentos_de_apoio",
+  "sem_base",
+  "crise",
+]);
+
+export const tutorRespondidoPayloadSchema = z.strictObject({
+  tema: temaTutorSchema,
+  teveFonte: z.boolean(),
+  latenciaMs: z.int().nonnegative(),
+});
+
+const fonteBase = z.strictObject({
+  titulo: z.string().min(1),
+  trecho: z.string().min(1),
+});
+export const fonteTutorSchema = z.discriminatedUnion("tipo", [
+  fonteBase.extend({
+    tipo: z.literal("aula"),
+    aulaId: aulaIdSchema,
+    href: z.string().startsWith("/aulas/"),
+  }),
+  fonteBase.extend({
+    tipo: z.literal("documento"),
+    documentoId: z.string().min(1),
+    secao: z.string().min(1),
+  }),
+]);
+export type FonteTutor = z.infer<typeof fonteTutorSchema>;
+
+export const trechoRespostaTutorSchema = z.strictObject({
+  texto: z.string().min(1),
+  fontes: z.array(fonteTutorSchema).readonly(),
+});
+export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
+
+export const desfechoTutorSchema = z.enum(["resposta", "sem_base", "crise"]);
+export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
+
+export const faseTutorSchema = z.enum([
+  "mascara",
+  "limite",
+  "crise",
+  "busca",
+  "reranqueamento",
+  "decisao",
+  "resposta",
+  "gravacao",
+]);
+
+export const causaFalhaTutorSchema = z.enum([
+  "limite_de_uso",
+  "privacidade_indisponivel",
+  "conversa_nao_encontrada",
+  "prazo",
+  "servico_indisponivel",
+]);
+
+export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    tipo: z.literal("etapa"),
+    fase: faseTutorSchema,
+    mensagem: z.string().min(1),
+  }),
+  z.strictObject({
+    tipo: z.literal("trecho"),
+    trecho: trechoRespostaTutorSchema,
+  }),
+  z.strictObject({
+    tipo: z.literal("concluida"),
+    conversaId: conversaTutorIdSchema,
+    respostaId: respostaTutorIdSchema,
+    desfecho: desfechoTutorSchema,
+  }),
+  z.strictObject({
+    tipo: z.literal("falhou"),
+    fase: faseTutorSchema,
+    causa: causaFalhaTutorSchema,
+  }),
+]);
+export type MensagemTutor = z.infer<typeof mensagemTutorSchema>;
+
+export const perguntarTutorSchema = z.strictObject({
+  texto: z.string().trim().min(1).max(4_000),
+  aulaId: aulaIdSchema.nullable(),
+  conversaId: conversaTutorIdSchema.nullable(),
+});
+export type PerguntarTutor = z.infer<typeof perguntarTutorSchema>;
+
+const respostaHistoricoSchema = z.strictObject({
+  id: respostaTutorIdSchema,
+  pergunta: z.string(),
+  trechos: z.array(trechoRespostaTutorSchema).readonly(),
+  desfecho: desfechoTutorSchema,
+  respondidaEm: z.iso.datetime(),
+  avaliacao: avaliacaoTutorSchema.nullable(),
+});
+export type RespostaHistoricoTutor = z.infer<typeof respostaHistoricoSchema>;
+
+const conversaTutorSchema = z.strictObject({
+  id: conversaTutorIdSchema,
+  respostas: z.array(respostaHistoricoSchema).readonly(),
+});
+export type ConversaTutor = z.infer<typeof conversaTutorSchema>;
+
+export const tutorContrato = {
+  perguntar: rotaAutenticada((rota) =>
+    rota.input(perguntarTutorSchema).output(eventIterator(mensagemTutorSchema)),
+  ),
+  avaliarResposta: rotaAutenticada((rota) =>
+    rota
+      .input(
+        z.strictObject({
+          respostaId: respostaTutorIdSchema,
+          avaliacao: avaliacaoTutorSchema,
+        }),
+      )
+      .output(z.void()),
+  ),
+  apagarConversa: rotaAutenticada((rota) =>
+    rota
+      .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
+      .output(z.void()),
+  ),
+  historico: rotaAutenticada((rota) =>
+    rota.input(z.undefined()).output(z.array(conversaTutorSchema).readonly()),
+  ),
+};
