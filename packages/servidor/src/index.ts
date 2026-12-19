@@ -11,3 +11,15 @@ export class ServicoContextoChaveApi extends Context.Service<
   ServicoContextoChaveApi,
   ContextoChaveApi
 >()("@mind/servidor/contexto-chave-api") {}
+
+export {
+  consumirPublicacaoTutor,
+  FalhaCargaTutor,
+} from "../modulos/tutor/indexador";
+export { camadaWorkersAI } from "../modulos/tutor/modelos";
+export type {
+  AutorizacaoIndiceTutor,
+  IndicePublicacaoTutor,
+} from "../modulos/tutor/repositorio";
+export type { FronteirasPublicasTutor } from "../modulos/tutor/rotas";
+export { criarRouterComTutor } from "./rotas";

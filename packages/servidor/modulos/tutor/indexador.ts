@@ -52,18 +52,37 @@ export const consumirPublicacaoTutor = (
     Effect.gen(function* () {
       const modelos = yield* ModelosTutor;
       const fontes = (yield* lerVersao).flatMap(fracionar);
-      return yield* Effect.forEach(fontes, (fonte) =>
+      if (fontes.length === 0) {
+        return yield* Effect.fail(
+          new FalhaCargaTutor({
+            causa: new Error(
+              "A versão publicada não forneceu trechos para indexação",
+            ),
+          }),
+        );
+      }
+      const lotes: FonteTutor[][] = [];
+      for (let inicio = 0; inicio < fontes.length; inicio += 16) {
+        lotes.push(fontes.slice(inicio, inicio + 16));
+      }
+      const indexados = yield* Effect.forEach(lotes, (lote) =>
         Effect.gen(function* () {
-          const [vetor] = yield* modelos.embeddings([
-            `${fonte.titulo}\n${fonte.trecho}`,
-          ]);
-          if (vetor === undefined) {
-            return yield* Effect.fail(
-              new FalhaCargaTutor({ causa: new Error("Indexação sem vetor") }),
-            );
-          }
-          return { fonte, vetor };
+          const vetores = yield* modelos.embeddings(
+            lote.map(({ titulo, trecho }) => `${titulo}\n${trecho}`),
+          );
+          return yield* Effect.forEach(lote, (fonte, posicao) => {
+            const vetor = vetores[posicao];
+            if (vetor === undefined) {
+              return Effect.fail(
+                new FalhaCargaTutor({
+                  causa: new Error("A posição do trecho não tem vetor"),
+                }),
+              );
+            }
+            return Effect.succeed({ fonte, vetor });
+          });
         }),
       );
+      return indexados.flat();
     }),
-  );
+  ).pipe(Effect.timeout("100 seconds"));

@@ -26,12 +26,8 @@ export const criarRouter = (resolver: ResolvedorContextos) => {
  */
 export const criarRouterComTutor = (
   resolver: ResolvedorContextos,
-  ...[env, fronteiras]: Parameters<typeof criarRotasTutor> extends [
-    ReturnType<typeof criarDefinidores>,
-    ...infer Dependencias,
-  ]
-    ? Dependencias
-    : never
+  env: Parameters<typeof criarRotasTutor>[1],
+  fronteiras: Parameters<typeof criarRotasTutor>[2],
 ) => ({
   ...criarRouter(resolver),
   tutor: criarRotasTutor(criarDefinidores(resolver), env, fronteiras),
