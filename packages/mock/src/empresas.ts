@@ -15,8 +15,10 @@ export const criarMockEmpresas = (
     id: empresaIdSchema.parse("empresa-lumen"),
     nome: "Lumen Energia",
     pacote: {
-      jornadas: [jornadaIdSchema.parse("flow")],
-      cursos: [cursoIdSchema.parse("produtividade-sustentavel-e-burnout")],
+      jornadas: [jornadaIdSchema.parse("jornada-flow")],
+      cursos: [
+        cursoIdSchema.parse("curso-produtividade-sustentavel-e-burnout"),
+      ],
     },
     retencao: { conversasTutorDias: 30 },
   };
@@ -24,8 +26,8 @@ export const criarMockEmpresas = (
     id: empresaIdSchema.parse("empresa-mirante"),
     nome: "Mirante Logística",
     pacote: {
-      jornadas: [jornadaIdSchema.parse("mastery")],
-      cursos: [cursoIdSchema.parse("riscos-psicossociais-no-trabalho")],
+      jornadas: [jornadaIdSchema.parse("jornada-mastery")],
+      cursos: [cursoIdSchema.parse("curso-riscos-psicossociais-no-trabalho")],
     },
     retencao: { conversasTutorDias: 90 },
   };
