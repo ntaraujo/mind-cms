@@ -61,9 +61,10 @@ Forma de trabalho: o front anda primeiro contra o mock. O back é escrito para c
 ## Eventos
 
 - Um evento nasce na **mesma transação** que gravou o fato, numa tabela de saída (`eventos_saida`), com id único, tipo, versão, empresa e payload tipado pelo contrato.
-- Depois do commit, o mesmo pedido publica o evento na fila (`waitUntil`).
+- A publicação na fila acontece **só depois do commit definitivo**, por um único responsável no Effect (gancho pós-commit). Transação revertida, inclusive aninhada, descarta seus eventos. Uma publicação por tópico por transação; transações concorrentes não se misturam.
+- O que roda depois do commit é só notificação e despertar de estado já persistido. Operação de negócio que pode falhar fica no fluxo tipado. A falha de uma notificação não impede as outras.
 - Consumidores são idempotentes pelo id do evento: processar duas vezes não muda o resultado.
-- Falha de publicação é falha registrada da operação. Não existe varredura periódica da tabela de saída.
+- Toda operação chega a um resultado definitivo (concluída, falhou, cancelada); toda espera tem prazo que produz resultado definitivo. Não existe varredura periódica da tabela de saída.
 - O catálogo de eventos fica no contrato. Cada módulo documenta o que publica e o que consome (ver [`modulos/`](modulos/)).
 
 ## Configuração em camadas
