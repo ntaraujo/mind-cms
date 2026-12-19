@@ -7,7 +7,15 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@alchemy.run/drizzle": "2.0.0-beta.88",
+    "@effect/sql-pg": "4.2.1",
     "@mind/contrato": "workspace:*",
-    "effect": "4.2.1"
+    "@orpc/server": "1.17.3",
+    "drizzle-orm": "1.0.0-rc.5",
+    "effect": "4.2.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }

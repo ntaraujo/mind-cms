@@ -1,0 +1,152 @@
+import type { EmpresaId, EventoDominio, UsuarioId } from "@mind/contrato";
+import * as Drizzle from "@alchemy.run/drizzle/Postgres";
+import { Context, Effect, Ref, Result } from "effect";
+import type { SqlError } from "effect/sql/SqlError";
+import * as Redacted from "effect/Redacted";
+import { sql } from "drizzle-orm";
+import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
+
+import {
+  FalhaPublicacaoEventos,
+  type PublicadorEventos,
+} from "../eventos/publicador";
+import { eventosRecebidos, eventosSaida } from "./schema";
+
+export type ErroBanco = EffectDrizzleQueryError | SqlError;
+
+export interface ContextoBanco {
+  readonly empresaId: EmpresaId;
+  readonly usuarioId: UsuarioId;
+}
+
+export interface TransacaoComContexto {
+  readonly registrarEvento: (
+    evento: EventoDominio,
+  ) => Effect.Effect<void, ErroBanco>;
+  readonly registrarRecebimento: (
+    evento: EventoDominio,
+  ) => Effect.Effect<void, ErroBanco>;
+  readonly transacaoAninhada: <A, E, R>(
+    corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E | ErroBanco, R>;
+}
+
+export interface BancoComContexto {
+  readonly executar: <A, E, R>(
+    contexto: ContextoBanco,
+    corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E | ErroBanco | FalhaPublicacaoEventos, R>;
+}
+
+export class ServicoBanco extends Context.Service<
+  ServicoBanco,
+  BancoComContexto
+>()("@mind/servidor/banco") {}
+
+export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
+  Effect.gen(function* () {
+    const db = yield* Drizzle.Postgres(Effect.succeed(Redacted.make(url)), {
+      client: { prepare: false },
+    });
+
+    type TransacaoPg = Parameters<Parameters<typeof db.transaction>[0]>[0];
+    type ResultadoNivel<A> = {
+      readonly valor: A;
+      readonly eventos: ReadonlyArray<EventoDominio>;
+    };
+
+    const publicarEventos = (eventos: ReadonlyArray<EventoDominio>) =>
+      Effect.gen(function* () {
+        if (eventos.length === 0) {
+          return;
+        }
+        const porTipo = new Map<EventoDominio["tipo"], Array<EventoDominio>>();
+        for (const evento of eventos) {
+          const atuais = porTipo.get(evento.tipo);
+          if (atuais === undefined) {
+            porTipo.set(evento.tipo, [evento]);
+          } else {
+            atuais.push(evento);
+          }
+        }
+        const resultados = yield* Effect.forEach(
+          [...porTipo.entries()],
+          ([tipo, eventosDoTipo]) =>
+            publicador.publicarTopico(tipo, eventosDoTipo).pipe(Effect.result),
+        );
+        const causas = resultados.flatMap((resultado) =>
+          Result.isFailure(resultado) ? [resultado.failure] : [],
+        );
+        if (causas.length > 0) {
+          return yield* Effect.fail(new FalhaPublicacaoEventos({ causas }));
+        }
+      });
+
+    const executarNivel = <A, E, R>(
+      tx: TransacaoPg,
+      contexto: ContextoBanco,
+      corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+    ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
+      Effect.gen(function* () {
+        yield* tx.execute(
+          sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+        );
+
+        const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
+
+        const transacao: TransacaoComContexto = {
+          registrarEvento: (evento) =>
+            Effect.gen(function* () {
+              yield* tx.insert(eventosSaida).values({
+                id: evento.id,
+                tipo: evento.tipo,
+                versao: evento.versao,
+                empresaId: evento.empresa,
+                ocorridoEm: evento.ocorridoEm,
+                payload: evento.payload,
+              });
+              yield* Ref.update(eventos, (atuais) => [...atuais, evento]);
+            }),
+          registrarRecebimento: (evento) =>
+            Effect.gen(function* () {
+              yield* tx
+                .insert(eventosRecebidos)
+                .values({
+                  id: evento.id,
+                  tipo: evento.tipo,
+                  empresaId: evento.empresa,
+                })
+                .onConflictDoNothing();
+            }),
+          transacaoAninhada: (corpoFilho) =>
+            Effect.gen(function* () {
+              const filho = yield* tx.transaction((txFilho) =>
+                executarNivel(txFilho, contexto, corpoFilho),
+              );
+              yield* Ref.update(eventos, (atuais) => [
+                ...atuais,
+                ...filho.eventos,
+              ]);
+              return filho.valor;
+            }),
+        };
+
+        const valor = yield* corpo(transacao);
+        const coletados = yield* Ref.get(eventos);
+        return { valor, eventos: coletados };
+      });
+
+    const executar = <A, E, R>(
+      contexto: ContextoBanco,
+      corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+    ) =>
+      Effect.gen(function* () {
+        const resultado = yield* db.transaction((tx) =>
+          executarNivel(tx, contexto, corpo),
+        );
+        yield* publicarEventos(resultado.eventos);
+        return resultado.valor;
+      });
+
+    return { executar } satisfies BancoComContexto;
+  });

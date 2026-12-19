@@ -15,7 +15,13 @@ const evento = <const Tipo extends string>(tipo: Tipo) =>
     payload: z.never(),
   });
 
+const eventoSistemaExemplo = envelopeEventoBase.extend({
+  tipo: z.literal("sistema.exemplo"),
+  payload: z.strictObject({}),
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
+  eventoSistemaExemplo,
   evento("aula.publicada"),
   evento("matricula.criada"),
   evento("aula.iniciada"),
@@ -33,3 +39,4 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;
+export type ErroEventoInvalido = z.ZodError;
