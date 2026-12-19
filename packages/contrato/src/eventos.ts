@@ -42,9 +42,6 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("privacidade.marcador_expurgo_agendado").extend({
     payload: expurgoMarcadorPayloadSchema,
   }),
-  evento("privacidade.marcador_expirou").extend({
-    payload: expurgoMarcadorPayloadSchema,
-  }),
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,
   }),

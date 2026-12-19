@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { auditarEvento } from "./auditoria";
-import { excluirTitular, expurgarMarcador } from "./exclusao";
+import { excluirTitular } from "./exclusao";
 
 export const consumirEventoPrivacidade = (
   transacao: TransacaoComContexto,
@@ -17,9 +17,6 @@ export const consumirEventoPrivacidade = (
       }
       case "usuario.removido":
         yield* excluirTitular(transacao, evento);
-        return;
-      case "privacidade.marcador_expirou":
-        yield* expurgarMarcador(transacao, evento);
         return;
       default:
         return;

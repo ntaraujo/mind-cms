@@ -6,26 +6,36 @@ import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
-import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
+import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
+export { AgendaMind } from "./agendamentos/composicao";
 
-const criarPublicadorFila = (
-  fila: WorkerEnv["FILA_EVENTOS"],
-): PublicadorEventos => ({
-  publicarTopico: (tipo, eventos) =>
-    Effect.tryPromise({
-      try: () => fila.sendBatch(eventos.map((evento) => ({ body: evento }))),
-      catch: (causa) =>
-        new ErroPublicacao({
-          tipo,
-          causa: new Error("Falha ao publicar evento na fila", {
-            cause: causa,
-          }),
-        }),
-    }),
-});
+const agendarExpurgoPrivacidade = (
+  env: WorkerEnv,
+  evento: Extract<
+    EventoDominio,
+    { tipo: "privacidade.marcador_expurgo_agendado" }
+  >,
+) =>
+  Effect.tryPromise({
+    try: () => {
+      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
+      const tarefa = env.AGENDA.getByName(evento.id);
+      return tarefa.agendar({
+        executarEm: expurgarEm,
+        acao: {
+          tipo: "privacidade.expurgar_marcador",
+          empresaId: evento.empresa,
+          usuarioId,
+          removidoEm,
+        },
+      });
+    },
+    catch: (cause) =>
+      new Error("Falha ao agendar expurgo do marcador", { cause }),
+  }).pipe(Effect.timeout("30 seconds"));
 
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
@@ -38,7 +48,10 @@ const consumirLote = (
     );
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      consumirEventoPrivacidade,
+      (transacao, evento) =>
+        evento.tipo === "privacidade.marcador_expurgo_agendado"
+          ? agendarExpurgoPrivacidade(env, evento)
+          : consumirEventoPrivacidade(transacao, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 

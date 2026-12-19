@@ -153,6 +153,14 @@ export const expurgoMarcadorPayloadSchema = exclusaoUsuarioPayloadSchema.extend(
   },
 );
 
+export const acaoExpurgoMarcadorSchema = expurgoMarcadorPayloadSchema
+  .omit({ expurgarEm: true })
+  .extend({
+    tipo: z.literal("privacidade.expurgar_marcador"),
+    empresaId: empresaIdSchema,
+  });
+export type AcaoExpurgoMarcador = z.infer<typeof acaoExpurgoMarcadorSchema>;
+
 export const registroAuditoriaSchema = z.strictObject({
   id: registroAuditoriaIdSchema,
   empresaId: empresaIdSchema,

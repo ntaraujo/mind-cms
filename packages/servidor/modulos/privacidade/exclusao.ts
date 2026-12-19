@@ -1,5 +1,6 @@
 import {
   eventoDominioIdSchema,
+  type AcaoExpurgoMarcador,
   type EventoDominio,
   type UsuarioId,
 } from "@mind/contrato";
@@ -131,13 +132,14 @@ export const excluirTitular = (
 
 export const expurgarMarcador = (
   transacao: TransacaoComContexto,
-  evento: Extract<EventoDominio, { tipo: "privacidade.marcador_expirou" }>,
+  acao: AcaoExpurgoMarcador,
+  expurgarEm: string,
 ) =>
   Effect.gen(function* () {
-    const { usuarioId, removidoEm, expurgarEm } = evento.payload;
+    const { empresaId, usuarioId, removidoEm } = acao;
     const agora = new Date();
     if (agora < new Date(expurgarEm)) return yield* new ExpurgoAindaNaoVenceu();
-    yield* serializarAtor(transacao, { empresaId: evento.empresa, usuarioId });
+    yield* serializarAtor(transacao, { empresaId, usuarioId });
     yield* transacao.consultas
       .delete(marcadoresExclusao)
       .where(
