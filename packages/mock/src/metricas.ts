@@ -502,9 +502,10 @@ export const calcularDashboardMock = (
     .filter((eventoId) => {
       const inscritos = inscritosPorEvento.get(eventoId);
       const presentes = presentesPorEvento.get(eventoId);
-      return podeExibir(
-        new Set([...(inscritos ?? []), ...(presentes ?? [])]).size,
-      );
+      const pessoas = new Set<string>();
+      inscritos?.forEach((alunoId) => pessoas.add(alunoId));
+      presentes?.forEach((alunoId) => pessoas.add(alunoId));
+      return podeExibir(pessoas.size);
     })
     .sort((a, b) => a.localeCompare(b))
     .map((eventoId) => ({
