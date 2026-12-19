@@ -29,6 +29,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Revisão independente do PR #18**: removido o campo extra `modulo_titulo` do frontmatter das 72 aulas; alinhadas todas as citações do corpo às listas de Fontes das aulas e dos documentos de apoio (incluindo Duke no glossário e a NR-17 em riscos psicossociais); completada a ordem alfabética dos verbetes do glossário.
 - **Saída**: `packages/seed/conteudo/aulas/` (72 arquivos) e `packages/seed/conteudo/documentos/` (4 arquivos).
 
+## 2026-12-19 · Retomada de Métricas (#13)
+
+- **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
+- **Objetivo**: continuar o branch público da issue #13 sobre a #4, implementar as consultas SQL e ligar projeções, cache, mock e rota ao contrato, sem adicionar infraestrutura.
+- **Prompt (resumo fiel)**: reutilizar o mecanismo transacional e os eventos da #4; alinhar os payloads com o dono do fato, aplicar RLS em cada tabela e validar o fluxo manualmente no Postgres local isolado. Respeitar a regra de grupos de cinco pessoas para empresas, preservando as fórmulas e sem publicar números fictícios.
+- **Correções feitas no caminho**: o recebimento e a projeção ficaram na mesma transação, e uma entrega repetida não invalida cache; o resultado agrega eventos também por jornada e separa a visibilidade de empresa e plataforma. A publicação autenticada integrada depende da composição com a #6.
+
 ## 2026-12-19 · Configuração em camadas (#8)
 
 - **Ferramenta**: ChatGPT/Codex.
