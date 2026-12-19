@@ -1,19 +1,19 @@
-import { contrato } from "@mind/contrato";
+import type { ContextoAutenticado } from "@mind/contrato";
+import {
+  criarBordaIdentidade,
+  rotasIdentidade,
+} from "../../modulos/identidade/rotas";
 
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import type { PublicadorEventos } from "../eventos/publicador";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
-  const { autenticada } = criarDefinidores(resolver);
-
-  return {
-    identidade: {
-      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
-        ({ context }) => ({
-          usuarioId: context.usuarioId,
-          empresaId: context.empresaId,
-          papeis: context.papeis,
-        }),
-      ),
-    },
-  };
-};
+export const criarRouter = (
+  borda: ReturnType<typeof criarBordaIdentidade>,
+  publicador: PublicadorEventos,
+  autorizar: (
+    contexto: ContextoAutenticado,
+    recurso: string,
+    permitido: boolean,
+  ) => Promise<void>,
+) => ({
+  identidade: rotasIdentidade(borda, publicador, autorizar),
+});

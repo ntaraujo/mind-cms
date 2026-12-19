@@ -1,5 +1,6 @@
 import { identidadeContrato } from "./identidade";
 
+export * from "./auditoria";
 export * from "./contexto";
 export * from "./erros";
 export * from "./eventos";

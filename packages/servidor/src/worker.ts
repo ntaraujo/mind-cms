@@ -1,5 +1,12 @@
-import type { EventoDominio } from "@mind/contrato";
+import {
+  errosBase,
+  eventoDominioIdSchema,
+  type EventoDominio,
+} from "@mind/contrato";
 import { Effect } from "effect";
+import { ORPCError } from "@orpc/server";
+import { criarOperacoesIdentidade } from "../modulos/identidade/auth";
+import { criarBordaIdentidade } from "../modulos/identidade/rotas";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
@@ -9,13 +16,6 @@ import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
-
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
 
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
@@ -48,12 +48,62 @@ const consumirLote = (
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const { origin } = new URL(request.url);
+    if (
+      request.headers.has("origin") &&
+      request.headers.get("origin") !== origin
+    ) {
+      return new Response(null, { status: 403 });
+    }
+    const cookies: string[] = [];
+    const operacoes = criarOperacoesIdentidade(
+      env.CONEXAO_BANCO.connectionString,
+      origin,
+      env.SEGREDO_IDENTIDADE,
+      env.HASH_SENHA.getByName(crypto.randomUUID()),
+      request.headers,
+    );
+    const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
+    const publicador = criarPublicadorFila(env.FILA_EVENTOS);
+    const rpcHandler = new RPCHandler(
+      criarRouter(borda, publicador, async (contexto, recurso, permitido) => {
+        if (permitido) return;
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const banco = yield* criarServicoBanco(
+                env.CONEXAO_BANCO.connectionString,
+                publicador,
+              );
+              yield* banco.executar(contexto, (tx) =>
+                tx.registrarEvento({
+                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                  tipo: "auditoria.registro_solicitado",
+                  versao: 1,
+                  empresa: contexto.empresaId,
+                  ocorridoEm: new Date().toISOString(),
+                  payload: {
+                    usuarioId: contexto.usuarioId,
+                    acao: "acesso_negado",
+                    recurso,
+                  },
+                }),
+              );
+            }),
+          ),
+        );
+        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+      }),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });
     if (matched) {
-      return response;
+      const headers = new Headers(response.headers);
+      headers.set("cache-control", "no-store");
+      for (const cookie of cookies) headers.append("set-cookie", cookie);
+      return new Response(response.body, { status: response.status, headers });
     }
     return new Response("Not Found", { status: 404 });
   },
