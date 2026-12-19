@@ -2,6 +2,7 @@ import { contrato } from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMockEmpresas } from "./empresas";
 
 export const criarMock = (resolver: ResolvedorContextos) => {
   const { autenticada } = criarDefinidores(resolver);
@@ -16,5 +17,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    empresas: criarMockEmpresas(autenticada),
   };
 };
