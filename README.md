@@ -9,6 +9,15 @@ Este repositório começa pela documentação: o **estado final** é descrito pr
 ```sh
 bun install
 bun run typecheck
+bun run --cwd packages/ui dev   # app do aluno em http://localhost:3000, contra o mock
+```
+
+No modo mock (`VITE_CONTRATO=mock` em `packages/ui/.env.development`), o contrato é atendido dentro da aba, com o conteúdo de `packages/seed/conteudo`: recarregar a página volta ao estado inicial. As contas de acesso não ficam no repositório.
+
+Os vídeos das aulas em vídeo não ficam no repositório. Para gerá-los (precisa de `ffmpeg` e de um arquivo de fonte, que também não é versionado):
+
+```sh
+bun packages/mock/scripts/gerar-videos.ts <fonte.ttf ou .otf> packages/ui/public/midia
 ```
 
 ## Por onde começar
