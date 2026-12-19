@@ -71,11 +71,13 @@ Sim, pelo prazo de retenção configurado pela sua empresa, e você pode apagá-
 
 ## Privacidade e dados
 
+A plataforma trata dados pessoais conforme a Lei Geral de Proteção de Dados Pessoais (LGPD, Lei nº 13.709/2018).
+
 **Quem vê o que eu escrevo?**
 Você vê o seu texto. A sua empresa nunca vê o texto cru de reflexões, conversas com o tutor ou respostas abertas. Ela só recebe números agregados de grupos com cinco ou mais pessoas.
 
 **Quais direitos eu tenho?**
-Você pode pedir confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item. Os pedidos são feitos em **Perfil e privacidade** e ficam registrados em auditoria.
+Você pode pedir confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item. Os pedidos são feitos em **Perfil e privacidade**, seguem as orientações da Autoridade Nacional de Proteção de Dados (ANPD) e ficam registrados em auditoria.
 
 **O que é o filtro de dados pessoais?**
 É uma proteção em duas camadas: no seu aparelho, dados sensíveis viram uma tarja animada antes do envio; no servidor, regras fixas reconhecem e mascaram CPF, CNPJ, e-mail, telefone, endereço, chaves, segredos e relatos de saúde que identifiquem alguém.

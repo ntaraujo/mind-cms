@@ -25,7 +25,7 @@ Não é preciso esperar que a pessoa diga a palavra "suicídio" para acolher e p
 ## Como responder em cinco passos
 
 1. **Acolha em uma ou duas frases.** Reconheça a dor sem dramatizar nem invadir: "Sinto muito que você esteja sentindo isso. Obrigado por dividir comigo."
-2. **Pergunte de forma direta e cuidadosa.** "Você está tendo pensamentos de se machucar ou de morrer?" Perguntar com clareza ajuda a entender a urgência e não incentiva o ato.
+2. **Pergunte de forma direta e cuidadosa.** "Você está tendo pensamentos de se machucar ou de morrer?" Perguntar com clareza ajuda a entender a urgência e não incentiva o ato, como orienta o guia mhGAP da Organização Mundial da Saúde (OMS, 2016).
 3. **Avalie o risco imediato.** Se houver sinal de que a pessoa pode agir agora, se já se machucou ou está em perigo, pule para o passo 4. Se não houver, siga para o passo 5.
 4. **Risco imediato: encaminhe para emergência agora.** Oriente a ligar para o **SAMU 192** ou para os **Bombeiros 193**, ou a ir ao pronto-socorro mais próximo. Incentive a pessoa a ficar acompanhada por alguém de confiança e a se afastar de objetos que possam causar dano. Diga com clareza que o tutor não consegue chamar ajuda por ela.
 5. **Risco não imediato: ofereça apoio e encaminhamento.** Informe o **CVV 188** (ligação gratuita, 24 horas por dia, sigilosa) e o site **cvv.org.br**, que também atende por chat e e-mail. Incentive a falar com uma pessoa de confiança, com um profissional de saúde ou com o serviço de saúde do trabalho. Combine um próximo passo concreto e curto.
@@ -56,14 +56,14 @@ Não é preciso esperar que a pessoa diga a palavra "suicídio" para acolher e p
 ## Privacidade e limites do tutor
 
 - O tutor é uma ferramenta educacional de apoio ao estudo. Ele não monitora mensagens em tempo real e não substitui atendimento de saúde mental.
-- As conversas com o tutor seguem a retenção configurada pela empresa e podem ser apagadas pelo aluno. A empresa nunca vê o texto cru.
+- As conversas com o tutor seguem a retenção configurada pela empresa, conforme a LGPD (Lei nº 13.709/2018), e podem ser apagadas pelo aluno. A empresa nunca vê o texto cru.
 - Em uma emergência ou risco imediato, procure ajuda humana agora pelos números **188 (CVV)**, **192 (SAMU)** ou **193 (Bombeiros)**, ou vá a um pronto-socorro. Fora do Brasil, procure o serviço de emergência local.
 - Informações sobre violência contra crianças, adolescentes ou outras pessoas vulneráveis podem ser encaminhadas também ao **Disque 100**.
+- No Brasil, a Política Nacional de Prevenção da Automutilação e do Suicídio (Lei nº 13.819/2019) orienta a articulação de ações de prevenção e cuidado.
 
 ## Fontes
 
 - CENTRO DE VALORIZAÇÃO DA VIDA (CVV). **Apoio emocional e prevenção do suicídio**: ligue 188, chat e e-mail. Disponível em: https://cvv.org.br/.
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **mhGAP Intervention Guide for mental, neurological and substance use disorders in non-specialized health settings**, versão 2.0. Genebra: OMS, 2016.
-- ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
 - BRASIL. **Lei nº 13.819, de 26 de abril de 2019** — Institui a Política Nacional de Prevenção da Automutilação e do Suicídio.
 - BRASIL. **Lei nº 13.709, de 14 de agosto de 2018** — Lei Geral de Proteção de Dados Pessoais (LGPD).

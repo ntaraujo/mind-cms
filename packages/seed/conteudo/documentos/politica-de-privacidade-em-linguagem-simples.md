@@ -80,4 +80,3 @@ Pedidos de privacidade, dúvidas e reclamações podem ser feitos pelo canal de 
 
 - BRASIL. **Lei nº 13.709, de 14 de agosto de 2018** — Lei Geral de Proteção de Dados Pessoais (LGPD).
 - AUTORIDADE NACIONAL DE PROTEÇÃO DE DADOS (ANPD). **Orientações ao titular de dados pessoais**. Brasília: ANPD.
-- AUTORIDADE NACIONAL DE PROTEÇÃO DE DADOS (ANPD). **Guia orientativo sobre anonimização**. Brasília: ANPD.
