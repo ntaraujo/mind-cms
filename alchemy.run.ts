@@ -9,6 +9,7 @@ import {
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "./packages/servidor/src/banco/config-local";
+import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sala";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
 
 const origemPostgres = (url: string) => {
@@ -64,6 +65,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
     }),
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
+    QR_SESSAO: Cloudflare.DurableObject<QrSessao>("QrSessao"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
   },
 });

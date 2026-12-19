@@ -2,6 +2,7 @@ import type { EventoDominio } from "@mind/contrato";
 import { Effect } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
@@ -10,12 +11,7 @@ import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
 
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
+export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
@@ -48,7 +44,19 @@ const consumirLote = (
   });
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const rpcHandler = new RPCHandler(
+      criarRouter(
+        { autenticado: () => null, chaveApi: () => null },
+        {
+          banco: criarServicoBanco(
+            env.CONEXAO_BANCO.connectionString,
+            criarPublicadorFila(env.FILA_EVENTOS),
+          ),
+          qr: coordenadorQrDaSessao(env.QR_SESSAO),
+        },
+      ),
+    );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
     });
