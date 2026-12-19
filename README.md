@@ -20,6 +20,7 @@ Este repositório começa pela documentação: o **estado final** é descrito pr
 | [`docs/estado-final.md`](docs/estado-final.md) | O alvo: pessoas, módulos, quem fala com quem, funcionalidades, seed |
 | [`docs/modulos/`](docs/modulos/) | Um documento por módulo: responsabilidade, dados, eventos, contrato |
 | [`docs/telas.md`](docs/telas.md) | Todas as telas e os módulos que as alimentam |
+| [`docs/design.md`](docs/design.md) | Linguagem visual: tokens, contraste, princípios, skills de design |
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Princípios, contrato, eventos, isolamento, configuração em camadas |
 | [`docs/stack.md`](docs/stack.md) | Cada tecnologia e o motivo; limites gratuitos |
 | [`docs/conteudo.md`](docs/conteudo.md) | Catálogo fictício, vídeos, documentos do tutor, história do seed |

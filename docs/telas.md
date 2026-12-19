@@ -2,7 +2,7 @@
 
 Mapa de telas do estado final. Cada tela cita os módulos que a alimentam. O protótipo visual inicial é só referência de organização; a fonte da verdade é este documento.
 
-Regras de toda tela: funciona no celular primeiro, acessível (contraste, foco visível, alvos de toque de 44 px, legendas nos vídeos), e quando um dado vem de outro módulo a tela fala com o contrato, nunca com o módulo direto.
+Linguagem visual, tokens e contraste: [`design.md`](design.md). Regras de toda tela: funciona no celular primeiro, acessível (contraste, foco visível, alvos de toque de 44 px, legendas nos vídeos), e quando um dado vem de outro módulo a tela fala com o contrato, nunca com o módulo direto.
 
 ## Aluno
 

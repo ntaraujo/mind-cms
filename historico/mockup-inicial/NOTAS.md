@@ -29,4 +29,12 @@ Protótipo HTML clicável feito no começo do planejamento, **antes** de o estad
 - **Telas que não existem**: Documentos de apoio do tutor, Eventos e sessões, Credenciamento por QR.
 
 ### Visual
-- A identidade visual é provisória (nome "Trilhas", cores próprias). Não copia a marca da Mind e não deve copiar.
+O visual do mockup é genérico e deve ser refeito com [`docs/design.md`](../../docs/design.md):
+- Fonte Plus Jakarta Sans → **Satoshi**, títulos em peso 900 com espaçamento negativo.
+- Barra superior azul-petróleo escura → cabeçalho claro de 72 px sobre `cinza-50`.
+- Cores das jornadas trocadas: Focus está azul e Mastery roxo. O certo é Flow coral, Focus roxo, Mastery verde.
+- Cartões com borda e cantos de 16 px → cartões sem borda, separados pelo fundo, cantos de 24 px.
+- Botões com cantos de 10 px → pílulas; principal em `dark`.
+- Miniaturas em degradê → fundos chapados com tom de 8% a 16% da cor da jornada.
+- Texto secundário em cinza claro sem checar contraste → seguir a tabela de contraste.
+- Nome provisório "Trilhas" e logotipo quadrado podem ficar; não usar o logotipo da Mind.

@@ -39,6 +39,11 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Evento ao vivo é tipo de aula**: presença vira progresso, gravação vira aula.
 - **Origem sempre registrada, exibição decidida à parte**: o aluno não vê quem mandou, mas pode pedir explicação (direito do titular).
 
+## Design
+
+- **Linguagem visual pública da Mind** (Satoshi, coral, roxo e verde como cores dos pilares, cartões de 24 px, botões em pílula), sem logotipo nem nome da marca como identidade. Descartado: identidade visual própria genérica, que não conversa com o cliente.
+- **Cor da jornada é semântica**: Flow coral, Focus roxo, Mastery verde, em toda a interface.
+
 ## Processo
 
 - **Só typecheck como verificação automática de código**; sem testes unitários ou de ponta a ponta. Teste é manual, pelo fluxo real.
