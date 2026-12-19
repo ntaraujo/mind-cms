@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
+import {
+  exclusaoUsuarioPayloadSchema,
+  pedidoTitularAtendidoPayloadSchema,
+  pedidoTitularCriadoPayloadSchema,
+  registroAuditoriaSolicitadoPayloadSchema,
+} from "./privacidade";
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -22,6 +28,19 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
 
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
+  evento("titular.pedido_criado").extend({
+    payload: pedidoTitularCriadoPayloadSchema,
+  }),
+  evento("titular.pedido_atendido").extend({
+    payload: pedidoTitularAtendidoPayloadSchema,
+  }),
+  evento("usuario.removido").extend({ payload: exclusaoUsuarioPayloadSchema }),
+  evento("privacidade.exclusao_solicitada").extend({
+    payload: exclusaoUsuarioPayloadSchema,
+  }),
+  evento("auditoria.registro_solicitado").extend({
+    payload: registroAuditoriaSolicitadoPayloadSchema,
+  }),
   evento("aula.publicada"),
   evento("matricula.criada"),
   evento("aula.iniciada"),
