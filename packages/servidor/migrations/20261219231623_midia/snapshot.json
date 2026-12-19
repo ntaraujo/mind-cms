@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "347cb05d-322e-478d-8270-19261a2b4a49",
+  "id": "be1ed350-5b84-49d1-9893-1739f2d5e58f",
   "prevIds": [
     "b1851efa-fc91-4061-bf77-8fe1f46553a2"
   ],
@@ -111,7 +111,23 @@
         "schema": "public",
         "table": "arquivos_midia",
         "name": "tamanho_bytes",
-        "type": "integer",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "etag",
+        "type": "text",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,

@@ -11,6 +11,7 @@ import type { Definidores } from "./contexto";
 interface UploadPendente {
   readonly arquivoId: ArquivoMidiaId;
   readonly nomeArquivo: string;
+  readonly contentType: string;
   readonly empresaId: EmpresaId;
   readonly chaveR2: string;
 }
@@ -124,6 +125,7 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
         uploadsPendentes.set(arquivoId, {
           arquivoId,
           nomeArquivo: input.nomeArquivo,
+          contentType: input.contentType,
           empresaId: context.empresaId,
           chaveR2,
         });
@@ -160,6 +162,13 @@ export const criarMidiaMock = ({ autenticada }: Definidores) => {
           pendente.nomeArquivo !== input.nomeArquivo
         ) {
           throw errors.NAO_ENCONTRADO();
+        }
+        if (
+          input.tipo === "video" &&
+          pendente.contentType.split(";")[0]?.trim().toLowerCase() !==
+            "video/mp4"
+        ) {
+          throw errors.ENTRADA_INVALIDA();
         }
         const registro: RegistroArquivoMidia = {
           id: input.arquivoId,

@@ -23,7 +23,7 @@ export type ContentType = z.infer<typeof contentTypeSchema>;
 export const tamanhoBytesSchema = z.int().nonnegative();
 export type TamanhoBytes = z.infer<typeof tamanhoBytesSchema>;
 
-export const duracaoSegundosSchema = z.int().nonnegative().nullable();
+export const duracaoSegundosSchema = z.int32().nonnegative().nullable();
 export type DuracaoSegundos = z.infer<typeof duracaoSegundosSchema>;
 
 export const validadeSegundosSchema = z.int().min(1).max(604800);

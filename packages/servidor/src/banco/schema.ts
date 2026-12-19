@@ -1,10 +1,4 @@
-import type {
-  ArquivoMidiaId,
-  EmpresaId,
-  EventoDominio,
-  EventoDominioId,
-  TipoMidia,
-} from "@mind/contrato";
+import type { EmpresaId, EventoDominio, EventoDominioId } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import {
   integer,
@@ -33,32 +27,6 @@ export const eventosSaida = pgTable.withRLS(
   },
   (tabela) => [
     pgPolicy("eventos_saida_por_empresa", {
-      for: "all",
-      to: papelAplicacao,
-      using: sql`${tabela.empresaId} = current_setting('app.empresa_id', true)`,
-      withCheck: sql`${tabela.empresaId} = current_setting('app.empresa_id', true)`,
-    }),
-  ],
-);
-
-export const arquivosMidia = pgTable.withRLS(
-  "arquivos_midia",
-  {
-    id: text("id").primaryKey().$type<ArquivoMidiaId>(),
-    chaveR2: text("chave_r2").notNull().unique(),
-    tipo: text("tipo").notNull().$type<TipoMidia>(),
-    tamanhoBytes: integer("tamanho_bytes").notNull(),
-    duracaoSegundos: integer("duracao_segundos"),
-    empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
-    criadoEm: timestamp("criado_em", {
-      withTimezone: true,
-      mode: "string",
-    })
-      .notNull()
-      .defaultNow(),
-  },
-  (tabela) => [
-    pgPolicy("arquivos_midia_por_empresa", {
       for: "all",
       to: papelAplicacao,
       using: sql`${tabela.empresaId} = current_setting('app.empresa_id', true)`,

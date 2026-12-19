@@ -4,5 +4,5 @@
     "composite": true,
     "types": ["bun", "@cloudflare/workers-types"]
   },
-  "include": ["src", "../../alchemy.run.ts"]
+  "include": ["src", "modulos/midia", "../../alchemy.run.ts"]
 }
