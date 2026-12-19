@@ -7,6 +7,7 @@ import {
   empresaIdSchema,
   eventoDominioIdSchema,
   jornadaIdSchema,
+  matriculaIdSchema,
   reflexaoIdSchema,
   usuarioIdSchema,
 } from "./ids";
@@ -45,20 +46,30 @@ const eventoComPayload = <
 
 /** Eventos do Progresso. A reflexão nunca leva o texto do aluno. */
 const matriculaCriada = eventoComPayload("matricula.criada", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
   usuarioId: usuarioIdSchema,
   cursoId: cursoIdSchema,
 });
 const aulaIniciada = eventoComPayload("aula.iniciada", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  ordemAula: z.int().positive(),
   usuarioId: usuarioIdSchema,
   aulaId: aulaIdSchema,
   cursoId: cursoIdSchema,
 });
 const aulaConcluida = eventoComPayload("aula.concluida", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
+  ordemAula: z.int().positive(),
   usuarioId: usuarioIdSchema,
   aulaId: aulaIdSchema,
   cursoId: cursoIdSchema,
 });
 const cursoConcluido = eventoComPayload("curso.concluido", {
+  matriculaId: matriculaIdSchema,
+  jornadaId: jornadaIdSchema,
   usuarioId: usuarioIdSchema,
   cursoId: cursoIdSchema,
 });

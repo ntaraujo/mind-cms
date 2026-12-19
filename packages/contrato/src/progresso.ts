@@ -4,14 +4,12 @@ import {
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
+  eventoAoVivoIdSchema,
   jornadaIdSchema,
   usuarioIdSchema,
   reflexaoIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
-
-export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
-export type MatriculaId = z.infer<typeof matriculaIdSchema>;
 
 export const situacaoAulaSchema = z.enum([
   "nao_iniciada",
@@ -217,6 +215,8 @@ export const progressoContrato = {
 };
 
 export const presencaRegistradaPayloadSchema = z.strictObject({
+  eventoId: eventoAoVivoIdSchema,
+  jornadaId: jornadaIdSchema,
   usuarioId: usuarioIdSchema,
   aulaId: aulaIdSchema,
   cursoId: cursoIdSchema,
