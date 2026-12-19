@@ -10,12 +10,12 @@ import {
 } from "@mind/contrato";
 
 /**
- * História de demonstração do mock. Tudo é fictício. As datas são relativas
- * ao momento em que o mock sobe, para o Início e a meta semanal sempre
- * mostrarem algo atual.
+ * Empresas, pessoas e o histórico com que o mock sobe. As datas são relativas
+ * ao momento em que ele sobe, para o Início e a meta semanal mostrarem a
+ * semana corrente.
  */
 
-export interface EmpresaDemo {
+export interface EmpresaMock {
   readonly id: EmpresaId;
   readonly nome: string;
   /** Slugs dos cursos contratados. O aluno só vê estes. */
@@ -47,7 +47,7 @@ export type Objetivo =
   | "fortalecer-o-time"
   | "dar-e-receber-feedback";
 
-export interface AtividadeDemo {
+export interface AtividadeMock {
   readonly cursoSlug: string;
   /** Posição da aula no curso, começando em zero. */
   readonly aula: number;
@@ -56,18 +56,19 @@ export interface AtividadeDemo {
   readonly fracaoVideo: number | null;
 }
 
-export interface UsuarioDemo {
+export interface UsuarioMock {
   readonly id: UsuarioId;
   readonly empresaId: EmpresaId;
   readonly nome: string;
   readonly email: string;
-  readonly senha: string;
+  /** SHA-256 de `email:senha`, em hexadecimal. A senha não fica no repositório. */
+  readonly senhaHash: string;
   readonly papeis: readonly Papel[];
   readonly cargo: string;
   readonly lidera: boolean;
   readonly objetivos: readonly Objetivo[];
   readonly metaSemanal: number | null;
-  readonly atividades: readonly AtividadeDemo[];
+  readonly atividades: readonly AtividadeMock[];
   readonly reflexoes: readonly {
     readonly cursoSlug: string;
     readonly aula: number;
@@ -91,7 +92,7 @@ const todosOsCursos = [
 const lumen = empresaIdSchema.parse("empresa-lumen");
 const ponte = empresaIdSchema.parse("empresa-ponte");
 
-export const empresasDemo: readonly EmpresaDemo[] = [
+export const empresasMock: readonly EmpresaMock[] = [
   {
     id: lumen,
     nome: "Lumen Energia",
@@ -144,13 +145,14 @@ export const empresasDemo: readonly EmpresaDemo[] = [
   },
 ];
 
-export const usuariosDemo: readonly UsuarioDemo[] = [
+export const usuariosMock: readonly UsuarioMock[] = [
   {
     id: usuarioIdSchema.parse("usuario-marina"),
     empresaId: lumen,
     nome: "Marina Duarte",
-    email: "marina@lumen.exemplo",
-    senha: "demo1234",
+    email: "marina.duarte@lumenenergia.com.br",
+    senhaHash:
+      "fd319e1557e0175643509bfbe174863563115778f26687f4d2c81a685fe3378c",
     papeis: ["aluno"],
     cargo: "Coordenadora de operações",
     lidera: true,
@@ -276,8 +278,9 @@ export const usuariosDemo: readonly UsuarioDemo[] = [
     id: usuarioIdSchema.parse("usuario-rafael"),
     empresaId: ponte,
     nome: "Rafael Lima",
-    email: "rafael@ponte.exemplo",
-    senha: "demo1234",
+    email: "rafael.lima@ponteseguros.com.br",
+    senhaHash:
+      "9c48bc1428b657043d12738bfa7a9dd02bfe8a90c6d395165c8b25eb1286651b",
     papeis: ["aluno"],
     cargo: "Analista de sinistros",
     lidera: false,

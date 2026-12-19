@@ -18,9 +18,9 @@ import {
 } from "./dados/catalogo";
 import {
   regrasRecomendacao,
-  usuariosDemo,
-  type UsuarioDemo,
-} from "./dados/demonstracao";
+  usuariosMock,
+  type UsuarioMock,
+} from "./dados/contas";
 import { EstadoProgresso } from "./estado";
 
 /**
@@ -56,13 +56,22 @@ const proximaOcorrencia = (
   return data;
 };
 
+/** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
+const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
+  const bytes = new TextEncoder().encode(`${email}:${senha}`);
+  const resumo = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(resumo, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+};
+
 export const criarRoteadorMock = () => {
   const catalogo = montarCatalogo();
-  const estado = new EstadoProgresso(catalogo, usuariosDemo);
+  const estado = new EstadoProgresso(catalogo, usuariosMock);
   const sessoes = new Map<string, UsuarioId>();
   const os = implement(contrato).$context<ContextoMock>();
 
-  const sessaoDe = (usuario: UsuarioDemo): SessaoAtual => ({
+  const sessaoDe = (usuario: UsuarioMock): SessaoAtual => ({
     contexto: {
       usuarioId: usuario.id,
       empresaId: usuario.empresaId,
@@ -74,7 +83,7 @@ export const criarRoteadorMock = () => {
   });
 
   /** A borda: sem sessão válida, a rota autenticada não roda. */
-  const usuarioDaSessao = (context: ContextoMock): UsuarioDemo | null => {
+  const usuarioDaSessao = (context: ContextoMock): UsuarioMock | null => {
     const token = context.cookie.ler();
     if (token === null) return null;
     const usuarioId = sessoes.get(token);
@@ -94,18 +103,18 @@ export const criarRoteadorMock = () => {
     return jornada;
   };
 
-  const cursosVisiveis = (usuario: UsuarioDemo) =>
+  const cursosVisiveis = (usuario: UsuarioMock) =>
     estado.cursosDaEmpresa(usuario.empresaId);
 
   const cursoVisivel = (
-    usuario: UsuarioDemo,
+    usuario: UsuarioMock,
     cursoId: string,
   ): CursoCatalogo | null =>
     cursosVisiveis(usuario).find((curso) => curso.resumo.id === cursoId) ??
     null;
 
   const aulaVisivel = (
-    usuario: UsuarioDemo,
+    usuario: UsuarioMock,
     aulaId: AulaId,
   ): AulaCatalogo | null => {
     const aula = catalogo.aulas.get(aulaId);
@@ -113,7 +122,7 @@ export const criarRoteadorMock = () => {
     return cursoVisivel(usuario, aula.cursoId) === null ? null : aula;
   };
 
-  const agruparPorJornada = (usuario: UsuarioDemo): JornadaComCursos[] =>
+  const agruparPorJornada = (usuario: UsuarioMock): JornadaComCursos[] =>
     catalogo.jornadas.map((jornada) => ({
       jornada,
       cursos: cursosVisiveis(usuario)
@@ -121,12 +130,12 @@ export const criarRoteadorMock = () => {
         .map((curso): CursoResumo => curso.resumo),
     }));
 
-  const concluido = (usuario: UsuarioDemo, curso: CursoCatalogo) => {
+  const concluido = (usuario: UsuarioMock, curso: CursoCatalogo) => {
     const progresso = estado.progressoCurso(usuario.id, curso);
     return progresso.aulasConcluidas === progresso.totalAulas;
   };
 
-  const inicio = (usuario: UsuarioDemo, agora: Date): InicioAluno => {
+  const inicio = (usuario: UsuarioMock, agora: Date): InicioAluno => {
     const empresa = estado.empresa(usuario.empresaId);
     const visiveis = cursosVisiveis(usuario);
     const registros = estado.registros(usuario.id);
@@ -285,22 +294,24 @@ export const criarRoteadorMock = () => {
 
   return os.router({
     identidade: {
-      entrar: os.identidade.entrar.handler(({ input, context, errors }) => {
-        const usuario = usuariosDemo.find(
-          (item) =>
-            item.email === input.email.toLowerCase() &&
-            item.senha === input.senha,
-        );
-        if (usuario === undefined) {
-          throw errors.NAO_AUTENTICADO({
-            message: "E-mail ou senha incorretos",
-          });
-        }
-        const token = crypto.randomUUID();
-        sessoes.set(token, usuario.id);
-        context.cookie.gravar(token);
-        return sessaoDe(usuario);
-      }),
+      entrar: os.identidade.entrar.handler(
+        async ({ input, context, errors }) => {
+          const email = input.email.trim().toLowerCase();
+          const hash = await resumoDaSenha(email, input.senha);
+          const usuario = usuariosMock.find(
+            (item) => item.email === email && item.senhaHash === hash,
+          );
+          if (usuario === undefined) {
+            throw errors.NAO_AUTENTICADO({
+              message: "E-mail ou senha incorretos",
+            });
+          }
+          const token = crypto.randomUUID();
+          sessoes.set(token, usuario.id);
+          context.cookie.gravar(token);
+          return sessaoDe(usuario);
+        },
+      ),
       sair: os.identidade.sair.handler(({ context }) => {
         const token = context.cookie.ler();
         if (token !== null) sessoes.delete(token);

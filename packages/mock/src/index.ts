@@ -5,4 +5,3 @@ export {
   type CookieSessao,
   type RoteadorMock,
 } from "./roteador";
-export { usuariosDemo } from "./dados/demonstracao";

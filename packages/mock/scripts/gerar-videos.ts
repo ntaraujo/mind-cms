@@ -1,5 +1,5 @@
 /**
- * Gera os vídeos fictícios das aulas de vídeo: um slide por fala do roteiro,
+ * Gera os vídeos das aulas em vídeo: um slide por fala do roteiro,
  * com a legenda (WebVTT) no mesmo tempo. Uso:
  *
  *   bun packages/mock/scripts/gerar-videos.ts <fonte.ttf> <pasta de saída>

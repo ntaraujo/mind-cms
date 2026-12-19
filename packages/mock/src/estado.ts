@@ -19,10 +19,10 @@ import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
-  empresasDemo,
-  type EmpresaDemo,
-  type UsuarioDemo,
-} from "./dados/demonstracao";
+  empresasMock,
+  type EmpresaMock,
+  type UsuarioMock,
+} from "./dados/contas";
 
 interface RegistroAula {
   situacao: SituacaoAula;
@@ -34,8 +34,8 @@ interface RegistroAula {
 }
 
 interface DadosAluno {
-  readonly usuario: UsuarioDemo;
-  readonly empresa: EmpresaDemo;
+  readonly usuario: UsuarioMock;
+  readonly empresa: EmpresaMock;
   readonly aulas: Map<AulaId, RegistroAula>;
   readonly certificados: Certificado[];
   readonly reflexoes: Reflexao[];
@@ -93,7 +93,7 @@ export class EstadoProgresso {
   readonly #alunos = new Map<UsuarioId, DadosAluno>();
   #sequencia = 0;
 
-  constructor(catalogo: Catalogo, usuarios: readonly UsuarioDemo[]) {
+  constructor(catalogo: Catalogo, usuarios: readonly UsuarioMock[]) {
     this.#catalogo = catalogo;
     for (const usuario of usuarios) this.#semear(usuario);
   }
@@ -106,7 +106,7 @@ export class EstadoProgresso {
     );
   }
 
-  empresa(empresaId: EmpresaId): EmpresaDemo {
+  empresa(empresaId: EmpresaId): EmpresaMock {
     return this.#empresa(empresaId);
   }
 
@@ -256,8 +256,8 @@ export class EstadoProgresso {
     return this.aluno(usuarioId).aulas;
   }
 
-  #empresa(empresaId: EmpresaId): EmpresaDemo {
-    const empresa = empresasDemo.find((item) => item.id === empresaId);
+  #empresa(empresaId: EmpresaId): EmpresaMock {
+    const empresa = empresasMock.find((item) => item.id === empresaId);
     if (empresa === undefined) {
       throw new Error(`Empresa ${empresaId} não existe no mock`);
     }
@@ -328,8 +328,8 @@ export class EstadoProgresso {
     return `TRL-${agora.getFullYear()}-${sufixo}`;
   }
 
-  /** A história de demonstração passa pelas mesmas ações do aluno. */
-  #semear(usuario: UsuarioDemo): void {
+  /** O histórico inicial passa pelas mesmas ações do aluno. */
+  #semear(usuario: UsuarioMock): void {
     const empresa = this.#empresa(usuario.empresaId);
     const aluno: DadosAluno = {
       usuario,

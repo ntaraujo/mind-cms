@@ -5,10 +5,8 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { implementacao } from "../contrato/cliente";
 import { chamar } from "../contrato/erros";
 import { cn } from "@/lib/utils";
-import { Card } from "@/componentes/ui/card";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
 const caminhoInterno = (valor: unknown): string | null =>
@@ -26,18 +24,6 @@ export const Route = createFileRoute("/entrar")({
   beforeLoad: async ({ context }) => {
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
     if (resultado.ok) throw redirect({ to: "/inicio" });
-  },
-  loader: async () => {
-    if (implementacao !== "mock") return { contasDemo: [] };
-    const { usuariosDemo } = await import("@mind/mock");
-    return {
-      contasDemo: usuariosDemo.map((usuario) => ({
-        nome: usuario.nome,
-        cargo: usuario.cargo,
-        email: usuario.email,
-        senha: usuario.senha,
-      })),
-    };
   },
   head: () => ({ meta: [{ title: "Entrar · Trilhas" }] }),
   component: TelaEntrar,
@@ -65,7 +51,6 @@ const jornadas = [
 ] as const;
 
 function TelaEntrar() {
-  const { contasDemo } = Route.useLoaderData();
   const { voltarPara } = Route.useSearch();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
@@ -222,41 +207,6 @@ function TelaEntrar() {
               {enviando ? "Entrando" : "Entrar"}
             </Button>
           </form>
-
-          {contasDemo.length > 0 ? (
-            <Card asChild className="gap-3 p-5">
-              <div>
-                <div>
-                  <p className="text-sm font-bold">Contas de demonstração</p>
-                  <p className="text-sm text-muted-foreground">
-                    Dados fictícios. Toque para preencher o formulário.
-                  </p>
-                </div>
-                <ul className="flex flex-col gap-2">
-                  {contasDemo.map((conta) => (
-                    <li key={conta.email}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmail(conta.email);
-                          setSenha(conta.senha);
-                          setErro(null);
-                        }}
-                        className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-quadro bg-cinza-50 px-4 py-2 text-left transition-colors hover:bg-cinza-100"
-                      >
-                        <span className="text-sm font-bold">
-                          {conta.nome} · {conta.cargo}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {conta.email}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
-          ) : null}
         </div>
       </section>
     </main>

@@ -6,7 +6,7 @@ import { criarRoteadorMock, type CookieSessao } from "./roteador";
 
 /**
  * O mock rodando dentro do navegador: o "servidor" e o "cookie" ficam na
- * memória da aba. Recarregar a página recomeça a história de demonstração.
+ * memória da aba. Recarregar a página volta ao estado inicial.
  */
 export const criarClienteMockNoNavegador = (): ClienteContrato => {
   let token: string | null = null;

@@ -8,209 +8,209 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AlunoRouteImport } from './routes/_aluno'
-import { Route as EntrarRouteImport } from './routes/entrar'
-import { Route as AlunoCatalogoRouteImport } from './routes/_aluno/catalogo'
-import { Route as AlunoInicioRouteImport } from './routes/_aluno/inicio'
-import { Route as AlunoProgressoRouteImport } from './routes/_aluno/progresso'
-import { Route as AlunoAulasAulaIdRouteImport } from './routes/_aluno/aulas.$aulaId'
-import { Route as AlunoCursosCursoIdRouteImport } from './routes/_aluno/cursos.$cursoId'
-import { Route as AlunoJornadasJornadaIdRouteImport } from './routes/_aluno/jornadas.$jornadaId'
+import { Route as rootRouteImport } from "./routes/__root";
+import { Route as IndexRouteImport } from "./routes/index";
+import { Route as AlunoRouteImport } from "./routes/_aluno";
+import { Route as EntrarRouteImport } from "./routes/entrar";
+import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
+import { Route as AlunoInicioRouteImport } from "./routes/_aluno/inicio";
+import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
+import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aulaId";
+import { Route as AlunoCursosCursoIdRouteImport } from "./routes/_aluno/cursos.$cursoId";
+import { Route as AlunoJornadasJornadaIdRouteImport } from "./routes/_aluno/jornadas.$jornadaId";
 
 const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AlunoRoute = AlunoRouteImport.update({
-  id: '/_aluno',
+  id: "/_aluno",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const EntrarRoute = EntrarRouteImport.update({
-  id: '/entrar',
-  path: '/entrar',
+  id: "/entrar",
+  path: "/entrar",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AlunoCatalogoRoute = AlunoCatalogoRouteImport.update({
-  id: '/catalogo',
-  path: '/catalogo',
+  id: "/catalogo",
+  path: "/catalogo",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 const AlunoInicioRoute = AlunoInicioRouteImport.update({
-  id: '/inicio',
-  path: '/inicio',
+  id: "/inicio",
+  path: "/inicio",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 const AlunoProgressoRoute = AlunoProgressoRouteImport.update({
-  id: '/progresso',
-  path: '/progresso',
+  id: "/progresso",
+  path: "/progresso",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 const AlunoAulasAulaIdRoute = AlunoAulasAulaIdRouteImport.update({
-  id: '/aulas/$aulaId',
-  path: '/aulas/$aulaId',
+  id: "/aulas/$aulaId",
+  path: "/aulas/$aulaId",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 const AlunoCursosCursoIdRoute = AlunoCursosCursoIdRouteImport.update({
-  id: '/cursos/$cursoId',
-  path: '/cursos/$cursoId',
+  id: "/cursos/$cursoId",
+  path: "/cursos/$cursoId",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 const AlunoJornadasJornadaIdRoute = AlunoJornadasJornadaIdRouteImport.update({
-  id: '/jornadas/$jornadaId',
-  path: '/jornadas/$jornadaId',
+  id: "/jornadas/$jornadaId",
+  path: "/jornadas/$jornadaId",
   getParentRoute: () => AlunoRoute,
-} as any)
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/entrar': typeof EntrarRoute
-  '/catalogo': typeof AlunoCatalogoRoute
-  '/inicio': typeof AlunoInicioRoute
-  '/progresso': typeof AlunoProgressoRoute
-  '/aulas/$aulaId': typeof AlunoAulasAulaIdRoute
-  '/cursos/$cursoId': typeof AlunoCursosCursoIdRoute
-  '/jornadas/$jornadaId': typeof AlunoJornadasJornadaIdRoute
+  "/": typeof IndexRoute;
+  "/entrar": typeof EntrarRoute;
+  "/catalogo": typeof AlunoCatalogoRoute;
+  "/inicio": typeof AlunoInicioRoute;
+  "/progresso": typeof AlunoProgressoRoute;
+  "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
+  "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
+  "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/entrar': typeof EntrarRoute
-  '/catalogo': typeof AlunoCatalogoRoute
-  '/inicio': typeof AlunoInicioRoute
-  '/progresso': typeof AlunoProgressoRoute
-  '/aulas/$aulaId': typeof AlunoAulasAulaIdRoute
-  '/cursos/$cursoId': typeof AlunoCursosCursoIdRoute
-  '/jornadas/$jornadaId': typeof AlunoJornadasJornadaIdRoute
+  "/": typeof IndexRoute;
+  "/entrar": typeof EntrarRoute;
+  "/catalogo": typeof AlunoCatalogoRoute;
+  "/inicio": typeof AlunoInicioRoute;
+  "/progresso": typeof AlunoProgressoRoute;
+  "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
+  "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
+  "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/_aluno': typeof AlunoRouteWithChildren
-  '/entrar': typeof EntrarRoute
-  '/_aluno/catalogo': typeof AlunoCatalogoRoute
-  '/_aluno/inicio': typeof AlunoInicioRoute
-  '/_aluno/progresso': typeof AlunoProgressoRoute
-  '/_aluno/aulas/$aulaId': typeof AlunoAulasAulaIdRoute
-  '/_aluno/cursos/$cursoId': typeof AlunoCursosCursoIdRoute
-  '/_aluno/jornadas/$jornadaId': typeof AlunoJornadasJornadaIdRoute
+  __root__: typeof rootRouteImport;
+  "/": typeof IndexRoute;
+  "/_aluno": typeof AlunoRouteWithChildren;
+  "/entrar": typeof EntrarRoute;
+  "/_aluno/catalogo": typeof AlunoCatalogoRoute;
+  "/_aluno/inicio": typeof AlunoInicioRoute;
+  "/_aluno/progresso": typeof AlunoProgressoRoute;
+  "/_aluno/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
+  "/_aluno/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
+  "/_aluno/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
+  fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    | '/'
-    | '/entrar'
-    | '/catalogo'
-    | '/inicio'
-    | '/progresso'
-    | '/aulas/$aulaId'
-    | '/cursos/$cursoId'
-    | '/jornadas/$jornadaId'
-  fileRoutesByTo: FileRoutesByTo
+    | "/"
+    | "/entrar"
+    | "/catalogo"
+    | "/inicio"
+    | "/progresso"
+    | "/aulas/$aulaId"
+    | "/cursos/$cursoId"
+    | "/jornadas/$jornadaId";
+  fileRoutesByTo: FileRoutesByTo;
   to:
-    | '/'
-    | '/entrar'
-    | '/catalogo'
-    | '/inicio'
-    | '/progresso'
-    | '/aulas/$aulaId'
-    | '/cursos/$cursoId'
-    | '/jornadas/$jornadaId'
+    | "/"
+    | "/entrar"
+    | "/catalogo"
+    | "/inicio"
+    | "/progresso"
+    | "/aulas/$aulaId"
+    | "/cursos/$cursoId"
+    | "/jornadas/$jornadaId";
   id:
-    | '__root__'
-    | '/'
-    | '/_aluno'
-    | '/entrar'
-    | '/_aluno/catalogo'
-    | '/_aluno/inicio'
-    | '/_aluno/progresso'
-    | '/_aluno/aulas/$aulaId'
-    | '/_aluno/cursos/$cursoId'
-    | '/_aluno/jornadas/$jornadaId'
-  fileRoutesById: FileRoutesById
+    | "__root__"
+    | "/"
+    | "/_aluno"
+    | "/entrar"
+    | "/_aluno/catalogo"
+    | "/_aluno/inicio"
+    | "/_aluno/progresso"
+    | "/_aluno/aulas/$aulaId"
+    | "/_aluno/cursos/$cursoId"
+    | "/_aluno/jornadas/$jornadaId";
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AlunoRoute: typeof AlunoRouteWithChildren
-  EntrarRoute: typeof EntrarRoute
+  IndexRoute: typeof IndexRoute;
+  AlunoRoute: typeof AlunoRouteWithChildren;
+  EntrarRoute: typeof EntrarRoute;
 }
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_aluno': {
-      id: '/_aluno'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AlunoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/entrar': {
-      id: '/entrar'
-      path: '/entrar'
-      fullPath: '/entrar'
-      preLoaderRoute: typeof EntrarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_aluno/catalogo': {
-      id: '/_aluno/catalogo'
-      path: '/catalogo'
-      fullPath: '/catalogo'
-      preLoaderRoute: typeof AlunoCatalogoRouteImport
-      parentRoute: typeof AlunoRoute
-    }
-    '/_aluno/inicio': {
-      id: '/_aluno/inicio'
-      path: '/inicio'
-      fullPath: '/inicio'
-      preLoaderRoute: typeof AlunoInicioRouteImport
-      parentRoute: typeof AlunoRoute
-    }
-    '/_aluno/progresso': {
-      id: '/_aluno/progresso'
-      path: '/progresso'
-      fullPath: '/progresso'
-      preLoaderRoute: typeof AlunoProgressoRouteImport
-      parentRoute: typeof AlunoRoute
-    }
-    '/_aluno/aulas/$aulaId': {
-      id: '/_aluno/aulas/$aulaId'
-      path: '/aulas/$aulaId'
-      fullPath: '/aulas/$aulaId'
-      preLoaderRoute: typeof AlunoAulasAulaIdRouteImport
-      parentRoute: typeof AlunoRoute
-    }
-    '/_aluno/cursos/$cursoId': {
-      id: '/_aluno/cursos/$cursoId'
-      path: '/cursos/$cursoId'
-      fullPath: '/cursos/$cursoId'
-      preLoaderRoute: typeof AlunoCursosCursoIdRouteImport
-      parentRoute: typeof AlunoRoute
-    }
-    '/_aluno/jornadas/$jornadaId': {
-      id: '/_aluno/jornadas/$jornadaId'
-      path: '/jornadas/$jornadaId'
-      fullPath: '/jornadas/$jornadaId'
-      preLoaderRoute: typeof AlunoJornadasJornadaIdRouteImport
-      parentRoute: typeof AlunoRoute
-    }
+    "/": {
+      id: "/";
+      path: "/";
+      fullPath: "/";
+      preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/_aluno": {
+      id: "/_aluno";
+      path: "";
+      fullPath: "/";
+      preLoaderRoute: typeof AlunoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/entrar": {
+      id: "/entrar";
+      path: "/entrar";
+      fullPath: "/entrar";
+      preLoaderRoute: typeof EntrarRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/_aluno/catalogo": {
+      id: "/_aluno/catalogo";
+      path: "/catalogo";
+      fullPath: "/catalogo";
+      preLoaderRoute: typeof AlunoCatalogoRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/inicio": {
+      id: "/_aluno/inicio";
+      path: "/inicio";
+      fullPath: "/inicio";
+      preLoaderRoute: typeof AlunoInicioRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/progresso": {
+      id: "/_aluno/progresso";
+      path: "/progresso";
+      fullPath: "/progresso";
+      preLoaderRoute: typeof AlunoProgressoRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/aulas/$aulaId": {
+      id: "/_aluno/aulas/$aulaId";
+      path: "/aulas/$aulaId";
+      fullPath: "/aulas/$aulaId";
+      preLoaderRoute: typeof AlunoAulasAulaIdRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/cursos/$cursoId": {
+      id: "/_aluno/cursos/$cursoId";
+      path: "/cursos/$cursoId";
+      fullPath: "/cursos/$cursoId";
+      preLoaderRoute: typeof AlunoCursosCursoIdRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/jornadas/$jornadaId": {
+      id: "/_aluno/jornadas/$jornadaId";
+      path: "/jornadas/$jornadaId";
+      fullPath: "/jornadas/$jornadaId";
+      preLoaderRoute: typeof AlunoJornadasJornadaIdRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
   }
 }
 
 interface AlunoRouteChildren {
-  AlunoCatalogoRoute: typeof AlunoCatalogoRoute
-  AlunoInicioRoute: typeof AlunoInicioRoute
-  AlunoProgressoRoute: typeof AlunoProgressoRoute
-  AlunoAulasAulaIdRoute: typeof AlunoAulasAulaIdRoute
-  AlunoCursosCursoIdRoute: typeof AlunoCursosCursoIdRoute
-  AlunoJornadasJornadaIdRoute: typeof AlunoJornadasJornadaIdRoute
+  AlunoCatalogoRoute: typeof AlunoCatalogoRoute;
+  AlunoInicioRoute: typeof AlunoInicioRoute;
+  AlunoProgressoRoute: typeof AlunoProgressoRoute;
+  AlunoAulasAulaIdRoute: typeof AlunoAulasAulaIdRoute;
+  AlunoCursosCursoIdRoute: typeof AlunoCursosCursoIdRoute;
+  AlunoJornadasJornadaIdRoute: typeof AlunoJornadasJornadaIdRoute;
 }
 
 const AlunoRouteChildren: AlunoRouteChildren = {
@@ -220,25 +220,25 @@ const AlunoRouteChildren: AlunoRouteChildren = {
   AlunoAulasAulaIdRoute: AlunoAulasAulaIdRoute,
   AlunoCursosCursoIdRoute: AlunoCursosCursoIdRoute,
   AlunoJornadasJornadaIdRoute: AlunoJornadasJornadaIdRoute,
-}
+};
 
-const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren)
+const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunoRoute: AlunoRouteWithChildren,
   EntrarRoute: EntrarRoute,
-}
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();
 
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
+import type { getRouter } from "./router.tsx";
+import type { startInstance } from "./start.ts";
+declare module "@tanstack/react-start" {
   interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+    ssr: true;
+    router: Awaited<ReturnType<typeof getRouter>>;
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
   }
 }

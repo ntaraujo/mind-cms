@@ -1,7 +1,7 @@
 import type { BlocoAula, Pilar } from "@mind/contrato";
 
 /**
- * Forma em que o conteúdo fictício é escrito. O mock deriva dela os ids, as
+ * Forma em que o conteúdo do catálogo é escrito. O mock deriva dela os ids, as
  * durações e as saídas do contrato; nada aqui cruza fronteira.
  */
 interface AulaSementeBase {
