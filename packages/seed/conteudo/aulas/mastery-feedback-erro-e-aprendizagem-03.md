@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 2
-modulo_titulo: Receber feedback
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -46,4 +45,3 @@ Qual tipo de gatilho costuma dificultar que você ouça: verdade, relação ou i
 - STONE, D.; HEEN, S. **Thanks for the Feedback: The Science and Art of Receiving Feedback Well**. New York: Viking, 2014.
 - DWECK, C. S. **Mindset: The New Psychology of Success**. New York: Random House, 2006.
 - ARGYRIS, C. Teaching Smart People How to Learn. **Harvard Business Review**, v. 69, n. 3, 1991.
-- SCHEIN, E. H. **Humble Inquiry**. San Francisco: Berrett-Koehler, 2013.

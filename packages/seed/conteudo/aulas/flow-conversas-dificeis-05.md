@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 3
-modulo_titulo: Lidar com emoções e reações
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min

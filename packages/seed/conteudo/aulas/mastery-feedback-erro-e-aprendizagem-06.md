@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 3
-modulo_titulo: Erro e aprendizagem
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -45,6 +44,5 @@ Qual ritual de aprendizagem existe no seu time e qual falta? O que você poderia
 ## Fontes
 
 - EDMONDSON, A. C. **Right Kind of Wrong**. New York: Atria Books, 2023.
-- EDMONDSON, A. C. Strategies for Learning from Failure. **Harvard Business Review**, v. 89, n. 4, 2011.
 - CATMULL, E.; WALLACE, A. **Creativity, Inc.: Overcoming the Unseen Forces That Stand in the Way of True Inspiration**. New York: Random House, 2014.
 - ARGYRIS, C. Teaching Smart People How to Learn. **Harvard Business Review**, v. 69, n. 3, 1991.

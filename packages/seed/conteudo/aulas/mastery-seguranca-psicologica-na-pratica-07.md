@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 4
-modulo_titulo: Medir, cuidar e sustentar
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -45,6 +44,4 @@ Que sinais do seu time mostram que as pessoas estão falando ou se calando? O qu
 ## Fontes
 
 - EDMONDSON, A. C. Psychological Safety and Learning Behavior in Work Teams. **Administrative Science Quarterly**, v. 44, n. 2, 1999.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
 - KAHN, W. A. Psychological Conditions of Personal Engagement and Disengagement at Work. **Academy of Management Journal**, v. 33, n. 4, 1990.
-- CLARK, T. R. **The 4 Stages of Psychological Safety**. Oakland: Berrett-Koehler, 2020.

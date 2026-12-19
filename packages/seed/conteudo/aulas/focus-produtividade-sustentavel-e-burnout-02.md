@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 1
-modulo_titulo: Produtividade sem esgotamento
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min
@@ -42,5 +41,3 @@ Qual demanda está consumindo mais energia do que o resultado justifica? Que rec
 
 - DEMEROUTI, E.; BAKKER, A. B.; NACHREINER, F.; SCHAUFELI, W. B. The Job Demands-Resources Model of Burnout. **Journal of Applied Psychology**, v. 86, n. 3, 2001.
 - BAKKER, A. B.; DEMEROUTI, E. The Job Demands-Resources Model: State of the Art. **Journal of Managerial Psychology**, v. 22, n. 3, 2007.
-- MASLACH, C.; SCHAUFELI, W. B.; LEITER, M. P. Job Burnout. **Annual Review of Psychology**, v. 52, 2001.
-- ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.

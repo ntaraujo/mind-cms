@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 3
-modulo_titulo: Identificar e conversar sobre riscos
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -14,7 +13,7 @@ duracao_estimada: 7 min
 
 Riscos psicossociais raramente aparecem como um único caso isolado. Eles deixam rastros coletivos: aumento de rotatividade, afastamentos por adoecimento mental, queda de participação em reuniões, aumento de erros, reclamações recorrentes, silêncio de quem costumava falar. Quando a organização só olha indicadores individuais — "fulano está desmotivado" — perde o padrão que aponta para o desenho do trabalho.
 
-A Organização Mundial da Saúde (2022) recomenda avaliar riscos psicossociais de forma sistemática, com participação das pessoas expostas e com indicadores que combinem dados quantitativos e qualitativos. Alguns sinais para observar com cuidado:
+A Organização Mundial da Saúde (2022) recomenda avaliar riscos psicossociais de forma sistemática, com participação das pessoas expostas e com indicadores que combinem dados quantitativos e qualitativos. A ISO 45003:2021 propõe um processo participativo de identificação de perigos e avaliação de riscos; Maslach e colegas (2001) ajudam a lembrar que o desgaste aparece em exaustão, distanciamento e queda de eficácia, e Pfeffer (2018) reúne evidências de que práticas de gestão injustas deixam marcas mensuráveis na saúde e na rotatividade. Alguns sinais para observar com cuidado:
 
 - **Rotatividade alta em uma área específica**, especialmente quando as pessoas saem pouco tempo depois de entrar.
 - **Aumento de faltas e afastamentos** por transtornos mentais ou queixas de esgotamento.

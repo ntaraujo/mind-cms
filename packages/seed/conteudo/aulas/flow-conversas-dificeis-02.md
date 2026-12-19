@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 1
-modulo_titulo: Preparar a conversa
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Em qual conversa você mais confunde a sua história com os fatos? O que mudaria
 - STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
 - FISHER, R.; URY, W.; PATTON, B. **Getting to Yes: Negotiating Agreement Without Giving In**. 3. ed. New York: Penguin, 2011.
 - URY, W. **Getting Past No: Negotiating Your Way from Confrontation to Cooperation**. New York: Bantam Books, 1991.
-- PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.

@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 3
-modulo_titulo: Reconhecer e prevenir o burnout
 ordem: 5
 tipo: texto
 duracao_estimada: 8 min
@@ -44,6 +43,5 @@ O que você tem chamado de falta de força de vontade que pode ser cansaço acum
 ## Fontes
 
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **Burn-out an "occupational phenomenon": International Classification of Diseases**. Genebra: OMS, 2019.
-- MASLACH, C.; JACKSON, S. E. The Measurement of Experienced Burnout. **Journal of Occupational Behaviour**, v. 2, n. 2, 1981.
 - MASLACH, C.; SCHAUFELI, W. B.; LEITER, M. P. Job Burnout. **Annual Review of Psychology**, v. 52, 2001.
 - CENTRO DE VALORIZAÇÃO DA VIDA (CVV). **Apoio emocional e prevenção do suicídio**: ligue 188. Disponível em: https://cvv.org.br/.

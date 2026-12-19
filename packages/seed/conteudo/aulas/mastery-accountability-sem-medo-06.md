@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 3
-modulo_titulo: Conversas de responsabilização
 ordem: 6
 tipo: texto
 duracao_estimada: 6 min
@@ -47,5 +46,3 @@ O que você precisa de alguém que falhou com você para voltar a confiar? Como 
 
 - BROWN, B. **Dare to Lead: Brave Work. Tough Conversations. Whole Hearts**. New York: Random House, 2018.
 - URY, W. **Getting Past No**. New York: Bantam Books, 1991.
-- STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.

@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 4
-modulo_titulo: Significado, valores e decisões de carreira
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min

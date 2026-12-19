@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 3
-modulo_titulo: Conversas de responsabilização
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min

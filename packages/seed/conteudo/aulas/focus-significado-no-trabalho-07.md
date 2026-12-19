@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 4
-modulo_titulo: Significado, valores e decisões de carreira
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -43,4 +42,3 @@ Quais valores estão em conflito na sua decisão atual? O que você colocaria em
 
 - SCHWARTZ, S. H. Universals in the Content and Structure of Values: Theoretical Advances and Empirical Tests in 20 Countries. **Advances in Experimental Social Psychology**, v. 25, 1992.
 - WRZESNIEWSKI, A.; MCCAULEY, C.; ROZIN, P.; SCHWARTZ, B. Jobs, Careers, and Callings: People's Relations to Their Work. **Journal of Research in Personality**, v. 31, n. 1, 1997.
-- RYAN, R. M.; DECI, E. L. Self-Determination Theory and the Facilitation of Intrinsic Motivation, Social Development, and Well-Being. **American Psychologist**, v. 55, n. 1, 2000.

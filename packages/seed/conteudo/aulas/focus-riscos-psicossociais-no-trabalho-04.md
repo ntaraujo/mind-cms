@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 2
-modulo_titulo: Fatores de desenho do trabalho
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Qual dessas dimensões está mais frágil no ambiente em que você trabalha? Que
 - SIEGRIST, J. Adverse Health Effects of High-Effort/Low-Reward Conditions. **Journal of Occupational Health Psychology**, v. 1, n. 1, 1996.
 - PFEFFER, J. **Dying for a Paycheck: How Modern Management Harms Employee Health and Company Performance—and What We Can Do About It**. New York: HarperBusiness, 2018.
 - ISO. **ISO 45003:2021**. Geneva: ISO, 2021.
-- ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.

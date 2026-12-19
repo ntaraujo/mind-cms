@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 1
-modulo_titulo: Como a atenção funciona
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min
@@ -35,6 +34,4 @@ Qual tarefa desta semana merece a sua melhor atenção? O que costuma entrar no 
 ## Fontes
 
 - MARK, G. **Attention Span: A Groundbreaking Way to Restore Balance, Happiness and Productivity**. Toronto: Hanover Square Press, 2023.
-- LEROY, S. Why Is It So Hard to Do My Work? The Challenge of Attention Residue When Switching Between Work Tasks. **Organizational Behavior and Human Decision Processes**, v. 109, n. 2, 2009.
 - JHA, A. P.; KROMPINGER, J.; BAIME, M. J. Mindfulness Training Modifies Subsystems of Attention. **Cognitive, Affective, & Behavioral Neuroscience**, v. 7, n. 2, 2007.
-- ROGERS, R. D.; MONSELL, S. Costs of a Predictable Switch Between Simple Cognitive Tasks. **Journal of Experimental Psychology: General**, v. 124, n. 2, 1995.

@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 4
-modulo_titulo: Decidir, registrar e revisar
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -39,5 +38,4 @@ Qual decisão recente você já não lembra exatamente por que tomou? O que muda
 ## Fontes
 
 - DUKE, A. **Thinking in Bets: Making Smarter Decisions When You Don't Have All the Facts**. New York: Portfolio, 2018.
-- DUKE, A. **How to Decide: Simple Tools for Making Better Choices**. New York: Portfolio, 2020.
 - KAHNEMAN, D. **Thinking, Fast and Slow**. New York: Farrar, Straus and Giroux, 2011.

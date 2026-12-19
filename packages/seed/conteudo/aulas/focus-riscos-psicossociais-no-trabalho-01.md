@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 1
-modulo_titulo: O que são riscos psicossociais
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min
@@ -46,5 +45,4 @@ Qual problema de saúde ou cansaço você costuma atribuir à sua personalidade 
 
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
 - ISO. **ISO 45003:2021 — Occupational health and safety management: Psychological health and safety at work — Guidelines for managing psychosocial risks**. Geneva: ISO, 2021.
-- AGÊNCIA EUROPEIA PARA A SEGURANÇA E SAÚDE NO TRABALHO (EU-OSHA); EUROFOUND. **Psychosocial risks in Europe: Prevalence and strategies for prevention**. Luxemburgo: Serviço de Publicações da União Europeia, 2014.
-- CENTERS FOR DISEASE CONTROL AND PREVENTION; NATIONAL INSTITUTE FOR OCCUPATIONAL SAFETY AND HEALTH (NIOSH). **Stress at Work**. DHHS (NIOSH) Publication No. 99–101, 1999.
+- BRASIL. Ministério do Trabalho e Emprego. **Norma Regulamentadora nº 17 (NR-17) — Ergonomia**. Brasília: MTE.

@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 4
-modulo_titulo: Sustentar accountability com segurança
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -45,4 +44,3 @@ Quem no seu time trabalha bem e raramente recebe crédito? Que tipo de reconheci
 - AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.
 - RYAN, R. M.; DECI, E. L. Self-Determination Theory and the Facilitation of Intrinsic Motivation, Social Development, and Well-Being. **American Psychologist**, v. 55, n. 1, 2000.
 - SCOTT, K. **Radical Candor**. New York: St. Martin's Press, 2017.
-- BROWN, B. **Dare to Lead**. New York: Random House, 2018.

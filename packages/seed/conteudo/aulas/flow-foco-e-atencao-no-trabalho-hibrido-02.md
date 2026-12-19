@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 1
-modulo_titulo: Como a atenção funciona
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min

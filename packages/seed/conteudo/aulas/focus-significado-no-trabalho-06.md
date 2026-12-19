@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 3
-modulo_titulo: Significado em tarefas áridas e em equipe
 ordem: 6
 tipo: texto
 duracao_estimada: 6 min
@@ -43,5 +42,3 @@ Você sabe dizer quem se beneficia com o seu trabalho mais importante? Como voc�
 
 - HACKMAN, J. R.; OLDHAM, G. R. Motivation Through the Design of Work: Test of a Theory. **Organizational Behavior and Human Performance**, v. 16, n. 2, 1976.
 - GRANT, A. M. The Significance of Task Significance: Job Performance Effects, Relational Mechanisms, and Boundary Conditions. **Journal of Applied Psychology**, v. 93, n. 1, 2008.
-- AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.
-- WRZESNIEWSKI, A.; DUTTON, J. E. Crafting a Job: Revisioning Employees as Active Crafters of Their Work. **Academy of Management Review**, v. 26, n. 2, 2001.

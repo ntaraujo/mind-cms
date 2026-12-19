@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 2
-modulo_titulo: Métodos para decidir com clareza
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -47,4 +46,3 @@ Qual pergunta você tem se feito sobre essa decisão que aumenta a tensão em ve
 - HEATH, C.; HEATH, D. **Decisive: How to Make Better Choices in Life and Work**. New York: Crown Business, 2013.
 - DUKE, A. **How to Decide: Simple Tools for Making Better Choices**. New York: Portfolio, 2020.
 - KLEIN, G. **Sources of Power: How People Make Decisions**. Cambridge: MIT Press, 1998.
-- KAHNEMAN, D. **Thinking, Fast and Slow**. New York: Farrar, Straus and Giroux, 2011.

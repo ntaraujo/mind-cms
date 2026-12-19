@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 4
-modulo_titulo: Fechar e manter o combinado
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min

@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 1
-modulo_titulo: Reconhecer a pressão e seus efeitos
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min
@@ -43,4 +42,3 @@ Quanta urgência você está carregando que nasceu da falta de planejamento de o
 
 - MARK, G.; GUDITH, D.; KLOCKE, U. The Cost of Interrupted Work: More Speed and Stress. In: **Proceedings of the SIGCHI Conference on Human Factors in Computing Systems (CHI '08)**. New York: ACM, 2008.
 - SCHWARTZ, B. **The Paradox of Choice: Why More Is Less**. New York: Ecco, 2004.
-- HEATH, C.; HEATH, D. **Decisive: How to Make Better Choices in Life and Work**. New York: Crown Business, 2013.

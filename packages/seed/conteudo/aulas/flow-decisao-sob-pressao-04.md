@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 2
-modulo_titulo: Métodos para decidir com clareza
 ordem: 4
 tipo: texto
 duracao_estimada: 6 min

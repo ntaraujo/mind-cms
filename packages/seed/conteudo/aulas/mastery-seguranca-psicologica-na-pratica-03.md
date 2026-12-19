@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 2
-modulo_titulo: Comportamentos que constroem segurança
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min

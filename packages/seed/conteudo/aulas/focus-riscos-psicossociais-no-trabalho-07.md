@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 4
-modulo_titulo: Prevenir e cuidar
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -46,4 +45,3 @@ Qual "solução" de bem-estar a sua organização costuma oferecer para problema
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
 - ISO. **ISO 45003:2021**. Geneva: ISO, 2021.
 - KARASEK, R.; THEORELL, T. **Healthy Work**. New York: Basic Books, 1990.
-- AGÊNCIA EUROPEIA PARA A SEGURANÇA E SAÚDE NO TRABALHO (EU-OSHA); EUROFOUND. **Psychosocial risks in Europe: Prevalence and strategies for prevention**. Luxemburgo: Serviço de Publicações da União Europeia, 2014.

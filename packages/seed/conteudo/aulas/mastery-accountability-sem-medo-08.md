@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 4
-modulo_titulo: Sustentar accountability com segurança
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -49,4 +48,3 @@ Como seu time equilibra cobrança e cuidado hoje? Qual das duas dimensões preci
 - EDMONDSON, A. C. **The Fearless Organization: Creating Psychological Safety in the Workplace for Learning, Innovation, and Growth**. Hoboken: Wiley, 2018.
 - LENCIONI, P. **The Five Dysfunctions of a Team**. San Francisco: Jossey-Bass, 2002.
 - BROWN, B. **Dare to Lead**. New York: Random House, 2018.
-- AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.

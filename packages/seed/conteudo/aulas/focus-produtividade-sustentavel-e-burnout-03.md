@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 2
-modulo_titulo: Energia, ritmo e recuperação
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -49,4 +48,3 @@ Você planeja o dia pelo relógio ou pela sua energia? Que tarefa você tem colo
 - LOEHR, J.; SCHWARTZ, T. **The Power of Full Engagement**. New York: Free Press, 2003.
 - SCHWARTZ, T.; MCCARTHY, C. Manage Your Energy, Not Your Time. **Harvard Business Review**, v. 85, n. 10, 2007.
 - AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.
-- SONNENTAG, S.; FRITZ, C. Recovery from Job Stress: The Stressor-Detachment Model as an Integrative Framework. **Journal of Organizational Behavior**, v. 36, n. S1, 2015.

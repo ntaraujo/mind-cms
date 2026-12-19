@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 3
-modulo_titulo: Comunicação que protege a atenção do time
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -47,6 +46,4 @@ Qual expectativa sobre disponibilidade costuma deixar você ansioso? O que você
 ## Fontes
 
 - EDMONDSON, A. C.; MORTENSEN, M. What Psychological Safety Looks Like in a Hybrid Workplace. **Harvard Business Review**, 2021.
-- NEELEY, T. **Remote Work Revolution: Succeeding from Anywhere**. New York: Harper Business, 2021.
 - SONNENTAG, S.; FRITZ, C. Recovery from Job Stress: The Stressor-Detachment Model as an Integrative Framework. **Journal of Organizational Behavior**, v. 36, n. S1, 2015.
-- BLOOM, N.; LIANG, J.; ROBERTS, J.; YING, Z. J. Does Working from Home Work? Evidence from a Chinese Experiment. **Quarterly Journal of Economics**, v. 130, n. 1, 2015.

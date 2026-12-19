@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 1
-modulo_titulo: Preparar a conversa
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

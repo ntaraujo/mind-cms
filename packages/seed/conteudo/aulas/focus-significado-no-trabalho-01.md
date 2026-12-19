@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 1
-modulo_titulo: De onde vem o significado
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

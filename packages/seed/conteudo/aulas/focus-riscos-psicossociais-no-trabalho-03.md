@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 2
-modulo_titulo: Fatores de desenho do trabalho
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Onde a falta de clareza ou o ritmo imposto está gerando retrabalho no seu dia? 
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
 - ISO. **ISO 45003:2021**. Geneva: ISO, 2021.
 - KARASEK, R.; THEORELL, T. **Healthy Work**. New York: Basic Books, 1990.
-- MASLACH, C.; SCHAUFELI, W. B.; LEITER, M. P. Job Burnout. **Annual Review of Psychology**, v. 52, 2001.

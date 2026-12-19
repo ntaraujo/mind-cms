@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 1
-modulo_titulo: Feedback que ajuda
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

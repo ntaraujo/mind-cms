@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 4
-modulo_titulo: Cultura de aprendizagem
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -47,6 +46,5 @@ O que o seu time faz com um erro quando ele aparece? Qual dos comportamentos aci
 ## Fontes
 
 - EDMONDSON, A. C. Psychological Safety and Learning Behavior in Work Teams. **Administrative Science Quarterly**, v. 44, n. 2, 1999.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
 - BROWN, B. **Dare to Lead**. New York: Random House, 2018.
 - CATMULL, E.; WALLACE, A. **Creativity, Inc.** New York: Random House, 2014.

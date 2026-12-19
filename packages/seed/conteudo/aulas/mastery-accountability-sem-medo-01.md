@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 1
-modulo_titulo: Accountability não é punição
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

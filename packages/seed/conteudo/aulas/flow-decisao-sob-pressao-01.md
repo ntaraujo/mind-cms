@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 1
-modulo_titulo: Reconhecer a pressão e seus efeitos
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

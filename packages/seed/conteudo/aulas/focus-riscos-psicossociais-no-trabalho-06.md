@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 3
-modulo_titulo: Identificar e conversar sobre riscos
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Como você costuma falar sobre problemas no trabalho: em termos de fatos e condi
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
 - ISO. **ISO 45003:2021**. Geneva: ISO, 2021.
 - EDMONDSON, A. C. **The Fearless Organization: Creating Psychological Safety in the Workplace for Learning, Innovation, and Growth**. Hoboken: Wiley, 2018.
-- PFEFFER, J. **Dying for a Paycheck**. New York: HarperBusiness, 2018.

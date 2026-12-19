@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 4
-modulo_titulo: Medir, cuidar e sustentar
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -44,6 +43,4 @@ Qual dos dois lados seu time mais precisa equilibrar: falta de exigência ou fal
 ## Fontes
 
 - EDMONDSON, A. C. **The Fearless Organization: Creating Psychological Safety in the Workplace for Learning, Innovation, and Growth**. Hoboken: Wiley, 2018.
-- EDMONDSON, A. C. Psychological Safety and Learning Behavior in Work Teams. **Administrative Science Quarterly**, v. 44, n. 2, 1999.
 - EDMONDSON, A. C. **Right Kind of Wrong: The Science of Failing Well**. New York: Atria Books, 2023.
-- KAHN, W. A. Psychological Conditions of Personal Engagement and Disengagement at Work. **Academy of Management Journal**, v. 33, n. 4, 1990.

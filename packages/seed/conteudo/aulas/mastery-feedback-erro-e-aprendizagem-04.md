@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 2
-modulo_titulo: Receber feedback
 ordem: 4
 tipo: texto
 duracao_estimada: 6 min
@@ -47,4 +46,3 @@ Você tende a transformar um erro pontual em "eu não sirvo para isso"? Como ser
 - DWECK, C. S. **Mindset: The New Psychology of Success**. New York: Random House, 2006.
 - STONE, D.; HEEN, S. **Thanks for the Feedback**. New York: Viking, 2014.
 - BROWN, B. **Dare to Lead**. New York: Random House, 2018.
-- ARGYRIS, C. Teaching Smart People How to Learn. **Harvard Business Review**, v. 69, n. 3, 1991.

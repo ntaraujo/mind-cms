@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 4
-modulo_titulo: Práticas sustentáveis para a semana
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min

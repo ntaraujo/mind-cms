@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 2
-modulo_titulo: Energia, ritmo e recuperação
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -44,4 +43,3 @@ Qual tipo de descanso você está deixando de ter porque o trabalho continua inv
 
 - SONNENTAG, S. Work, Recovery Activities, and Individual Well-Being: A Diary Study. **Journal of Occupational Health Psychology**, v. 6, n. 3, 2001.
 - SONNENTAG, S.; FRITZ, C. Recovery from Job Stress: The Stressor-Detachment Model as an Integrative Framework. **Journal of Organizational Behavior**, v. 36, n. S1, 2015.
-- MARK, G. **Attention Span**. Toronto: Hanover Square Press, 2023.

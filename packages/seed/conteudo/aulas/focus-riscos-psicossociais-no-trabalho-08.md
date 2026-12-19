@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Riscos psicossociais no trabalho
 modulo: 4
-modulo_titulo: Prevenir e cuidar
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -47,6 +46,4 @@ Qual é o limite do seu papel quando alguém do time está em sofrimento? O que 
 ## Fontes
 
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
-- MASLACH, C.; SCHAUFELI, W. B.; LEITER, M. P. Job Burnout. **Annual Review of Psychology**, v. 52, 2001.
 - CENTRO DE VALORIZAÇÃO DA VIDA (CVV). **Apoio emocional e prevenção do suicídio**: ligue 188. Disponível em: https://cvv.org.br/.
-- BRASIL. **Lei nº 13.819, de 26 de abril de 2019** — Institui a Política Nacional de Prevenção da Automutilação e do Suicídio.

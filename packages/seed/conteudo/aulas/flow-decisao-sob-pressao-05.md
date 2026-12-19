@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 3
-modulo_titulo: Vieses e armadilhas mentais
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -44,4 +43,3 @@ Em qual tipo de decisão você mais confia na primeira impressão? O que já per
 - KAHNEMAN, D. **Thinking, Fast and Slow**. New York: Farrar, Straus and Giroux, 2011.
 - GIGERENZER, G. **Gut Feelings: The Intelligence of the Unconscious**. New York: Viking, 2007.
 - HEATH, C.; HEATH, D. **Decisive: How to Make Better Choices in Life and Work**. New York: Crown Business, 2013.
-- DUKE, A. **Thinking in Bets: Making Smarter Decisions When You Don't Have All the Facts**. New York: Portfolio, 2018.

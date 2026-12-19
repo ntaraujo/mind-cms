@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 2
-modulo_titulo: Comportamentos que constroem segurança
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -46,4 +45,3 @@ Como você costuma reagir quando alguém discorda de você em público ou traz u
 - EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
 - BROWN, B. **Dare to Lead**. New York: Random House, 2018.
 - LENCIONI, P. **The Five Dysfunctions of a Team**. San Francisco: Jossey-Bass, 2002.
-- SCHEIN, E. H. **Humble Inquiry**. San Francisco: Berrett-Koehler, 2013.

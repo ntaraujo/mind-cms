@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 4
-modulo_titulo: Cultura de aprendizagem
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min

@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 4
-modulo_titulo: Práticas sustentáveis para a semana
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -46,4 +45,3 @@ Qual pedido você tem aceitado automaticamente e como poderia responder com uma 
 - MCKEOWN, G. **Essentialism: The Disciplined Pursuit of Less**. New York: Crown Business, 2014.
 - HANSEN, M. T. **Great at Work**. New York: Simon & Schuster, 2018.
 - FISHER, R.; URY, W.; PATTON, B. **Getting to Yes: Negotiating Agreement Without Giving In**. 3. ed. New York: Penguin, 2011.
-- AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.

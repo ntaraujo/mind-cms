@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 2
-modulo_titulo: Conduzir a conversa
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Qual crítica você costuma fazer de forma vaga ou generalizante? Como ficaria s
 - ROSENBERG, M. B. **Nonviolent Communication: A Language of Life**. 2. ed. Encinitas: PuddleDancer Press, 2003.
 - STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
 - FISHER, R.; URY, W.; PATTON, B. **Getting to Yes**. 3. ed. New York: Penguin, 2011.
-- PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.

@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 4
-modulo_titulo: Fechar e manter o combinado
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -41,4 +40,3 @@ Em qual conversa recente você ficou esperando o outro pedir desculpas? O que vo
 - BROWN, B. **Dare to Lead: Brave Work. Tough Conversations. Whole Hearts**. New York: Random House, 2018.
 - URY, W. **Getting Past No: Negotiating Your Way from Confrontation to Cooperation**. New York: Bantam Books, 1991.
 - STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
-- STONE, D.; HEEN, S. **Thanks for the Feedback**. New York: Viking, 2014.

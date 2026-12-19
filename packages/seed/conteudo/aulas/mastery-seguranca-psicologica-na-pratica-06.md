@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 3
-modulo_titulo: Segurança psicológica em contextos diversos e híbridos
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -46,4 +45,3 @@ Quem no seu time híbrido corre mais risco de ficar de fora das conversas import
 - EDMONDSON, A. C.; MORTENSEN, M. What Psychological Safety Looks Like in a Hybrid Workplace. **Harvard Business Review**, 2021.
 - NEELEY, T. **Remote Work Revolution: Succeeding from Anywhere**. New York: Harper Business, 2021.
 - BLOOM, N.; LIANG, J.; ROBERTS, J.; YING, Z. J. Does Working from Home Work? Evidence from a Chinese Experiment. **Quarterly Journal of Economics**, v. 130, n. 1, 2015.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.

@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 2
-modulo_titulo: Conduzir a conversa
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -48,4 +47,3 @@ Qual pergunta você costuma fazer para defender sua opinião e como poderia tran
 
 - SCHEIN, E. H. **Humble Inquiry: The Gentle Art of Asking Instead of Telling**. San Francisco: Berrett-Koehler, 2013.
 - STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
-- PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.

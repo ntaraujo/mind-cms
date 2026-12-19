@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 4
-modulo_titulo: Recuperar a atenção e sustentar o foco
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -44,5 +43,3 @@ O que suas falhas de foco têm tentado dizer sobre o seu ritmo e suas condiçõe
 
 - MARK, G. **Attention Span**. Toronto: Hanover Square Press, 2023.
 - BAKKER, A. B.; DEMEROUTI, E. The Job Demands-Resources Model: State of the Art. **Journal of Managerial Psychology**, v. 22, n. 3, 2007.
-- SONNENTAG, S.; FRITZ, C. Recovery from Job Stress: The Stressor-Detachment Model as an Integrative Framework. **Journal of Organizational Behavior**, v. 36, n. S1, 2015.
-- MARK, G.; GUDITH, D.; KLOCKE, U. The Cost of Interrupted Work: More Speed and Stress. In: **Proceedings of CHI 2008**. New York: ACM, 2008.

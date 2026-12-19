@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 2
-modulo_titulo: Combinados que funcionam
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -48,5 +47,3 @@ Onde a falta de definição de "pronto" ou de quem decide tem gerado retrabalho?
 
 - PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.
 - EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
-- LENCIONI, P. **The Five Dysfunctions of a Team**. San Francisco: Jossey-Bass, 2002.
-- FISHER, R.; URY, W.; PATTON, B. **Getting to Yes**. 3. ed. New York: Penguin, 2011.

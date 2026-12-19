@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 3
-modulo_titulo: Comunicação que protege a atenção do time
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -47,5 +46,3 @@ Qual reunião da sua semana poderia virar uma mensagem bem escrita? O que você 
 
 - NEELEY, T. **Remote Work Revolution: Succeeding from Anywhere**. New York: Harper Business, 2021.
 - EDMONDSON, A. C.; MORTENSEN, M. What Psychological Safety Looks Like in a Hybrid Workplace. **Harvard Business Review**, 2021.
-- BLOOM, N.; LIANG, J.; ROBERTS, J.; YING, Z. J. Does Working from Home Work? Evidence from a Chinese Experiment. **Quarterly Journal of Economics**, v. 130, n. 1, 2015.
-- NEWPORT, C. **Deep Work**. New York: Grand Central Publishing, 2016.

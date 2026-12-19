@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 3
-modulo_titulo: Erro e aprendizagem
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -40,4 +39,3 @@ Como o seu time costuma tratar um erro? Que diferença faria separar erro inteli
 - EDMONDSON, A. C. Strategies for Learning from Failure. **Harvard Business Review**, v. 89, n. 4, 2011.
 - EDMONDSON, A. C. **Right Kind of Wrong: The Science of Failing Well**. New York: Atria Books, 2023.
 - ARGYRIS, C. Teaching Smart People How to Learn. **Harvard Business Review**, v. 69, n. 3, 1991.
-- DWECK, C. S. **Mindset**. New York: Random House, 2006.

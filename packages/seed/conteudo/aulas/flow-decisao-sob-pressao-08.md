@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 4
-modulo_titulo: Decidir, registrar e revisar
 ordem: 8
 tipo: texto
 duracao_estimada: 6 min
@@ -39,5 +38,3 @@ Qual decisão você tem adiado porque quer ter certeza absoluta? O que você gan
 
 - HEATH, C.; HEATH, D. **Decisive: How to Make Better Choices in Life and Work**. New York: Crown Business, 2013.
 - SCHWARTZ, B. **The Paradox of Choice: Why More Is Less**. New York: Ecco, 2004.
-- DUKE, A. **How to Decide: Simple Tools for Making Better Choices**. New York: Portfolio, 2020.
-- KAHNEMAN, D. **Thinking, Fast and Slow**. New York: Farrar, Straus and Giroux, 2011.

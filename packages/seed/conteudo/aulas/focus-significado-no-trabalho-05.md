@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 3
-modulo_titulo: Significado em tarefas áridas e em equipe
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -44,4 +43,3 @@ Qual tarefa árida você mais evita? Que sentido ou melhoria você ainda não te
 - WRZESNIEWSKI, A.; MCCAULEY, C.; ROZIN, P.; SCHWARTZ, B. Jobs, Careers, and Callings: People's Relations to Their Work. **Journal of Research in Personality**, v. 31, n. 1, 1997.
 - WEICK, K. E. Small Wins: Redefining the Scale of Social Problems. **American Psychologist**, v. 39, n. 1, 1984.
 - AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.
-- WRZESNIEWSKI, A.; DUTTON, J. E. Crafting a Job: Revisioning Employees as Active Crafters of Their Work. **Academy of Management Review**, v. 26, n. 2, 2001.

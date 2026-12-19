@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Decisão sob pressão
 modulo: 3
-modulo_titulo: Vieses e armadilhas mentais
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min

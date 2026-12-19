@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 2
-modulo_titulo: Trabalho que combina com você
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min

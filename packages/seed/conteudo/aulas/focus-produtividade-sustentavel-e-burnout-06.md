@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Produtividade sustentável e burnout
 modulo: 3
-modulo_titulo: Reconhecer e prevenir o burnout
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -47,5 +46,4 @@ Quais sinais de sobrecarga você tem minimizado? Com quem e como você poderia f
 
 - MASLACH, C.; SCHAUFELI, W. B.; LEITER, M. P. Job Burnout. **Annual Review of Psychology**, v. 52, 2001.
 - ORGANIZAÇÃO MUNDIAL DA SAÚDE (OMS). **WHO Guidelines on Mental Health at Work**. Genebra: OMS, 2022.
-- PFEFFER, J. **Dying for a Paycheck**. New York: HarperBusiness, 2018.
 - CENTRO DE VALORIZAÇÃO DA VIDA (CVV). **Apoio emocional e prevenção do suicídio**: ligue 188. Disponível em: https://cvv.org.br/.

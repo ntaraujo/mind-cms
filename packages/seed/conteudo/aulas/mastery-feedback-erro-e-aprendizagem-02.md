@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Feedback, erro e aprendizagem
 modulo: 1
-modulo_titulo: Feedback que ajuda
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min
@@ -45,4 +44,3 @@ Qual feedback você está adiando e qual dos três passos precisa ser mais claro
 - STONE, D.; HEEN, S. **Thanks for the Feedback**. New York: Viking, 2014.
 - SCOTT, K. **Radical Candor**. New York: St. Martin's Press, 2017.
 - PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.
-- BROWN, B. **Dare to Lead**. New York: Random House, 2018.

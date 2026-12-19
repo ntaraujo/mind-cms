@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 4
-modulo_titulo: Recuperar a atenção e sustentar o foco
 ordem: 7
 tipo: vídeo
 duracao_estimada: 5 min
@@ -38,6 +37,5 @@ Que tipo de pausa você costuma fazer e que tipo realmente repõe sua energia? O
 ## Fontes
 
 - SONNENTAG, S. Work, Recovery Activities, and Individual Well-Being: A Diary Study. **Journal of Occupational Health Psychology**, v. 6, n. 3, 2001.
-- SONNENTAG, S.; FRITZ, C. Recovery from Job Stress: The Stressor-Detachment Model as an Integrative Framework. **Journal of Organizational Behavior**, v. 36, n. S1, 2015.
 - KAPLAN, S. The Restorative Benefits of Nature: Toward an Integrative Framework. **Journal of Environmental Psychology**, v. 15, n. 3, 1995.
 - MARK, G. **Attention Span**. Toronto: Hanover Square Press, 2023.

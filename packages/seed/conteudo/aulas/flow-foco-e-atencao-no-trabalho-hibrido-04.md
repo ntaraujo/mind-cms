@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 2
-modulo_titulo: Construir blocos de foco no híbrido
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -44,5 +43,3 @@ Que tarefa você adia porque nunca encontra um período suficientemente longo pa
 
 - NEWPORT, C. **Deep Work: Rules for Focused Success in a Distracted World**. New York: Grand Central Publishing, 2016.
 - CSIKSZENTMIHALYI, M. **Flow: The Psychology of Optimal Experience**. New York: Harper & Row, 1990.
-- MARK, G. **Attention Span**. Toronto: Hanover Square Press, 2023.
-- LEROY, S. Why Is It So Hard to Do My Work? The Challenge of Attention Residue When Switching Between Work Tasks. **Organizational Behavior and Human Decision Processes**, v. 109, n. 2, 2009.

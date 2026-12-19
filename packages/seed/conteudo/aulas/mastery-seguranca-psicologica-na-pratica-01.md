@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 1
-modulo_titulo: O conceito
 ordem: 1
 tipo: vídeo
 duracao_estimada: 5 min

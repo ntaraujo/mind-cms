@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Foco e atenção no trabalho híbrido
 modulo: 2
-modulo_titulo: Construir blocos de foco no híbrido
 ordem: 3
 tipo: texto
 duracao_estimada: 7 min
@@ -47,4 +46,3 @@ Quais pistas já existem no seu ambiente hoje? Quais você poderia criar para se
 - GOLLWITZER, P. M. Implementation Intentions: Strong Effects of Simple Plans. **American Psychologist**, v. 54, n. 7, 1999.
 - NEELEY, T. **Remote Work Revolution: Succeeding from Anywhere**. New York: Harper Business, 2021.
 - BLOOM, N.; LIANG, J.; ROBERTS, J.; YING, Z. J. Does Working from Home Work? Evidence from a Chinese Experiment. **Quarterly Journal of Economics**, v. 130, n. 1, 2015.
-- MARK, G. **Attention Span**. Toronto: Hanover Square Press, 2023.

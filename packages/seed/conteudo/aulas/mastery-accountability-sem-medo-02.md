@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 1
-modulo_titulo: Accountability não é punição
 ordem: 2
 tipo: texto
 duracao_estimada: 7 min
@@ -44,4 +43,3 @@ Qual combinado recente falhou por falta de clareza e como isso impactou o time? 
 
 - LENCIONI, P. **The Five Dysfunctions of a Team**. San Francisco: Jossey-Bass, 2002.
 - SCOTT, K. **Radical Candor**. New York: St. Martin's Press, 2017.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.

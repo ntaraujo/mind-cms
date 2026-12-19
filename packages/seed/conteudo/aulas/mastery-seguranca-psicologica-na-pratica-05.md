@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Segurança psicológica na prática
 modulo: 3
-modulo_titulo: Segurança psicológica em contextos diversos e híbridos
 ordem: 5
 tipo: texto
 duracao_estimada: 7 min
@@ -45,5 +44,3 @@ Quem no seu time tem mais risco de falar e menos espaço para isso? O que você 
 
 - EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
 - CLARK, T. R. **The 4 Stages of Psychological Safety**. Oakland: Berrett-Koehler, 2020.
-- BROWN, B. **Dare to Lead**. New York: Random House, 2018.
-- COYLE, D. **The Culture Code: The Secrets of Highly Successful Groups**. New York: Bantam, 2018.

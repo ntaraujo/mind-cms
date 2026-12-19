@@ -2,7 +2,6 @@
 jornada: Focus
 curso: Significado no trabalho
 modulo: 2
-modulo_titulo: Trabalho que combina com você
 ordem: 4
 tipo: texto
 duracao_estimada: 7 min
@@ -42,4 +41,3 @@ Em qual parte do seu trabalho você tem mais margem de ajuste do que imagina? Qu
 
 - WRZESNIEWSKI, A.; DUTTON, J. E. Crafting a Job: Revisioning Employees as Active Crafters of Their Work. **Academy of Management Review**, v. 26, n. 2, 2001.
 - BERG, J. M.; WRZESNIEWSKI, A.; DUTTON, J. E. Perceiving and Responding to Challenges in Job Crafting at Different Ranks: When Proactivity Requires Adaptivity. **Journal of Organizational Behavior**, v. 31, n. 2–3, 2010.
-- RYAN, R. M.; DECI, E. L. Self-Determination Theory and the Facilitation of Intrinsic Motivation, Social Development, and Well-Being. **American Psychologist**, v. 55, n. 1, 2000.

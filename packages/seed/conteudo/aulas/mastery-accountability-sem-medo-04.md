@@ -2,7 +2,6 @@
 jornada: Mastery
 curso: Accountability sem medo
 modulo: 2
-modulo_titulo: Combinados que funcionam
 ordem: 4
 tipo: texto
 duracao_estimada: 6 min
@@ -49,4 +48,3 @@ Qual erro recorrente poderia ser evitado com uma checklist simples? Que acordo d
 - GAWANDE, A. **The Checklist Manifesto: How to Get Things Right**. New York: Metropolitan Books, 2009.
 - PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.
 - LENCIONI, P. **The Five Dysfunctions of a Team**. San Francisco: Jossey-Bass, 2002.
-- EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.

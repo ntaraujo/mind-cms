@@ -2,7 +2,6 @@
 jornada: Flow
 curso: Conversas difíceis
 modulo: 3
-modulo_titulo: Lidar com emoções e reações
 ordem: 6
 tipo: texto
 duracao_estimada: 7 min
@@ -26,7 +25,7 @@ Perguntas que ajudam:
 
 Evite começar a resposta com "mas". Mesmo quando precisa discordar, você pode reconhecer a parte válida e dizer o que vê de outro jeito: "Entendo que o prazo pareceu rígido. Eu tinha entendido que era firme porque o cliente já tinha adiado duas vezes. Vamos revisar esse combinado?"
 
-A escuta não obriga você a aceitar tudo. Ela aumenta a chance de a outra pessoa também ouvir você.
+A escuta não obriga você a aceitar tudo. Stone, Patton e Heen (2010) lembram que é possível reconhecer o que a outra pessoa viveu e, ao mesmo tempo, apresentar a sua própria leitura dos fatos. Ela aumenta a chance de a outra pessoa também ouvir você.
 
 ## Aplique isso
 
@@ -47,5 +46,3 @@ Qual tipo de gatilho costuma disparar sua defesa: verdade, relação ou identida
 
 - STONE, D.; HEEN, S. **Thanks for the Feedback: The Science and Art of Receiving Feedback Well**. New York: Viking, 2014.
 - STONE, D.; PATTON, B.; HEEN, S. **Difficult Conversations**. Revised ed. New York: Penguin, 2010.
-- PATTERSON, K.; GRENNY, J.; MCMILLAN, R.; SWITZLER, A. **Crucial Conversations**. 2. ed. New York: McGraw-Hill, 2011.
-- SCHEIN, E. H. **Humble Inquiry**. San Francisco: Berrett-Koehler, 2013.
