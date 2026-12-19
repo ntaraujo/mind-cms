@@ -42,7 +42,7 @@ const cnpjValido = (valor: string) => {
 };
 
 const regexEmail =
-  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.-])/g;
+  /(?<![\p{L}\p{M}\p{N}._%+\x27-])[\p{L}\p{M}\p{N}._%+\x27-]+@(?:[\p{L}\p{M}\p{N}-]+\.)+[\p{L}\p{M}]{2,}(?![\p{L}\p{M}\p{N}-]|\.[\p{L}\p{M}\p{N}-])/gu;
 const regexCnpj =
   /(?<![A-Za-z0-9])[A-Za-z0-9]{2}\.?[A-Za-z0-9]{3}\.?[A-Za-z0-9]{3}\/?[A-Za-z0-9]{4}-?\d{2}(?![A-Za-z0-9])/g;
 const regexCpf = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g;
@@ -50,7 +50,8 @@ const regexTelefone =
   /(?<![0-9A-Za-z])(?:\+?55[\s.-]?)?(?:\([1-9][0-9]\)|[1-9][0-9])[\s.-]?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4}(?![0-9A-Za-z])/g;
 
 const regexChaves = [
-  /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
+  /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\r?\n[\t A-Za-z0-9+/=]+)+\r?\n-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
+  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b['"]?[ \t]*[:=][ \t]*(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]|\\[^\r\n])+'|[A-Za-z0-9._~+/=-]{8,})/gi,
   /(?<![A-Za-z0-9_-])(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g,
   /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{16,}/g,
   /(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{20,}/g,
@@ -59,7 +60,6 @@ const regexChaves = [
   /(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/g,
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{10,}/gi,
-  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{8,}["']?/gi,
   /(?<![0-9A-Fa-f])[0-9A-Fa-f]{32,}(?![0-9A-Fa-f])/g,
 ];
 
