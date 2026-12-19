@@ -9,7 +9,8 @@ As fases são consequência do estado final. Cada uma é um alvo para um conjunt
 - **Uma lane de UI por vez.** O app do aluno e o painel admin vivem no mesmo `packages/ui` e no mesmo contrato; telas de uma mesma lane entram em sequência. O back de cada módulo anda em paralelo com a UI que consome o contrato pelo mock.
 - **Servidor base primeiro.** Os módulos do back dependem da issue #4 (Worker, Alchemy, contexto de empresa por tipo, RLS, transação com contexto, eventos pós-commit, hash em Durable Object). Até ela entrar, o trabalho de back fica no contrato/mock e o conteúdo autoral pode adiantar.
 - **Seed completo por último.** O seed de demonstração que grava no banco depende dos schemas dos módulos que ele popula. O conteúdo autoral (issue #5) é independente e pode começar antes.
-- **Revisão independente em todo PR**, com revisor de contexto limpo, antes do merge. O merge é do coordenador.
+- **Revisão independente em todo PR**, com revisor de contexto limpo, antes do merge. O merge é do coordenador ou de um subagente integrador de contexto limpo.
+- **Recursos compartilhados:** um só cluster Postgres local (porta 55432) e o cache global do Bun com hardlinks para o `node_modules`. Detalhes em [`paralelismo.md`](paralelismo.md).
 
 ## Fase 0 — Espinha (concluída)
 
@@ -45,13 +46,13 @@ Podem rodar em paralelo entre si quando #4 estiver na `main`. Cada uma cria seu 
 
 Os módulos extras são independentes e escutam os eventos do catálogo; podem ser abertos assim que #4 estiver na `main`.
 
-| Lane | Módulo / issue a abrir | Depende de | Entrega |
+| Lane | Módulo / issue | Depende de | Entrega |
 |---|---|---|---|
-| Eventos ao vivo | `modulo:eventos-ao-vivo` | #4, Progresso (#11) para presença | Lives e presencial, inscrição, ingresso com QR, credenciamento, gravação |
-| Recomendação | `modulo:recomendacao` | #4, Configuração (#8), eventos de Progresso (#11) | Obrigatórios com prazo, prioridades, recomendação por regras como dado e "por que estou vendo isso?" |
-| Bem-estar | `modulo:bem-estar` | #4, Privacidade (#9), Progresso (#11) | Check-ins antes/depois, agregados com 5+ respondentes, sinais para Recomendação |
-| Notificações | `modulo:notificacoes` | #4, Recomendação, PWA do front | Push no celular, lembretes, ações rápidas |
-| Integrações | `modulo:integracoes` | #4, Identidade (#6), Métricas/eventos | Webhooks assinados com fila e nova tentativa, API pública por chave com escopo, sinais de entrada |
+| Eventos ao vivo | #21 (`modulo:eventos-ao-vivo`) | #4, Progresso (#11) para presença | Lives e presencial, inscrição, ingresso com QR, credenciamento, gravação |
+| Recomendação | #22 (`modulo:recomendacao`) | #4, Configuração (#8), eventos de Progresso (#11) | Obrigatórios com prazo, prioridades, recomendação por regras como dado e "por que estou vendo isso?" |
+| Bem-estar | #23 (`modulo:bem-estar`) | #4, Privacidade (#9), Progresso (#11) | Check-ins antes/depois, agregados com 5+ respondentes, sinais para Recomendação |
+| Notificações | #24 (`modulo:notificacoes`) | #4, Recomendação, PWA do front | Push no celular, lembretes, ações rápidas |
+| Integrações | #25 (`modulo:integracoes`) | #4, Identidade (#6), Métricas/eventos | Webhooks assinados com fila e nova tentativa, API pública por chave com escopo, sinais de entrada |
 | Front aluno complementar | #15 (`ui`) | #2 | Tutor em streaming com mensagens de etapa e tarja, evento/ingresso, perfil e privacidade (direitos LGPD), notificações |
 | Front admin | #16 (`ui`) | #2 (mesma lane sequencial) | Dashboard com métricas SQL, alunos, atribuições, bem-estar agregado, integrações, ver como aluno |
 | Front plataforma | #17 (`ui`) | #2 (mesma lane sequencial) | Cursos e jornadas, editor de curso e aula em blocos (Tiptap/BlockNote), documentos de apoio, eventos, credenciamento, empresas, qualidade do tutor, segurança e LGPD |
@@ -60,11 +61,10 @@ Os módulos extras são independentes e escutam os eventos do catálogo; podem s
 
 | Lane | Entrega |
 |---|---|
-| Seed completo | História de demonstração de `docs/conteudo.md` gravando direto no banco, embeddings uma vez, duas empresas, ~30 alunos, evento passado/futuro, check-ins, contas demo |
-| Avaliação do tutor | Casos em `avaliacao/casos/`, comando local `bun run avaliar-tutor`, relatório versionado e tela de leitura do último relatório |
-| Deploy final | Worker no plano gratuito com Hyperdrive/Neon, R2, Queues, Durable Objects e Workers AI; PWA no celular; link público e credenciais demo só por e-mail |
-| Documentação | README com stack, modelo do banco, definições SQL, arquitetura, prompts do tutor e prompts de desenvolvimento; limpar pendências de `docs/prompts.md` |
-| QA manual | Fluxo real de ponta a ponta como aluno, admin e plataforma, com prints em 375 px e 1280 px, testando ordens fora do comum (refazer, voltar, executar depois do sucessor) |
+| Casos da avaliação (#19) | Casos versionados em `avaliacao/casos/` por categoria; pode começar já, sem código |
+| Avaliação do tutor (#20) | Comando local `bun run avaliar-tutor`, relatório versionado e tela de leitura do último relatório; depende de #14 e #19 |
+| Seed completo (#26) | História de demonstração de `docs/conteudo.md` gravando direto no banco, embeddings uma vez, duas empresas, ~30 alunos, evento passado/futuro, check-ins, contas demo |
+| Fechamento (#27) | Deploy final no plano gratuito, README com stack/arquitetura/banco/definições SQL/prompts, credenciais demo só por e-mail e QA manual com prints |
 
 ## Ordem de merge
 

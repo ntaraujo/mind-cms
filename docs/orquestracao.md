@@ -32,7 +32,7 @@ Coordenador humano
 
 **Modo distribuído** (plataformas diferentes trabalhando pelo GitHub, sem orquestrador comum): o ciclo por issue e PR descrito abaixo, com o revisor acionado pelo coordenador em outra plataforma.
 
-Nos dois modos: um PR por issue, revisão aprovada antes do merge, merge feito pelo coordenador.
+Nos dois modos: um PR por issue, revisão aprovada antes do merge, merge feito pelo coordenador ou por um subagente integrador de contexto limpo. Regras operacionais de paralelismo em [`paralelismo.md`](paralelismo.md).
 
 ## Fonte da verdade
 
