@@ -9,6 +9,7 @@ import {
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMockConteudo } from "./conteudo";
 
 interface ContaMock {
   readonly email: string;
@@ -64,6 +65,7 @@ export const criarMock = (
   const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
   const rotas = contrato.identidade;
   return {
+    ...criarMockConteudo(autenticada),
     identidade: {
       cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
         async ({ input, context, errors }) => {

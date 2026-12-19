@@ -4,6 +4,12 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import {
+  criarRotasConteudo,
+  type DependenciasConteudo,
+} from "../../modulos/conteudo/rotas";
+import { criarDefinidores } from "./contexto";
+
 import type { PublicadorEventos } from "../eventos/publicador";
 
 export const criarRouter = (
@@ -14,6 +20,8 @@ export const criarRouter = (
     recurso: string,
     permitido: boolean,
   ) => Promise<void>,
+  conteudo: DependenciasConteudo,
 ) => ({
+  ...criarRotasConteudo(criarDefinidores(borda.resolver).autenticada, conteudo),
   identidade: rotasIdentidade(borda, publicador, autorizar),
 });

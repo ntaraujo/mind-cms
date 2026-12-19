@@ -11,6 +11,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
+import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
@@ -67,34 +68,46 @@ export default {
     const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
     const publicador = criarPublicadorFila(env.FILA_EVENTOS);
     const rpcHandler = new RPCHandler(
-      criarRouter(borda, publicador, async (contexto, recurso, permitido) => {
-        if (permitido) return;
-        await Effect.runPromise(
-          Effect.scoped(
-            Effect.gen(function* () {
-              const banco = yield* criarServicoBanco(
-                env.CONEXAO_BANCO.connectionString,
-                publicador,
-              );
-              yield* banco.executar(contexto, (tx) =>
-                tx.registrarEvento({
-                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                  tipo: "auditoria.registro_solicitado",
-                  versao: 1,
-                  empresa: contexto.empresaId,
-                  ocorridoEm: new Date().toISOString(),
-                  payload: {
-                    usuarioId: contexto.usuarioId,
-                    acao: "acesso_negado",
-                    recurso,
-                  },
-                }),
-              );
-            }),
+      criarRouter(
+        borda,
+        publicador,
+        async (contexto, recurso, permitido) => {
+          if (permitido) return;
+          await Effect.runPromise(
+            Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* criarServicoBanco(
+                  env.CONEXAO_BANCO.connectionString,
+                  publicador,
+                );
+                yield* banco.executar(contexto, (tx) =>
+                  tx.registrarEvento({
+                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                    tipo: "auditoria.registro_solicitado",
+                    versao: 1,
+                    empresa: contexto.empresaId,
+                    ocorridoEm: new Date().toISOString(),
+                    payload: {
+                      usuarioId: contexto.usuarioId,
+                      acao: "acesso_negado",
+                      recurso,
+                    },
+                  }),
+                );
+              }),
+            ),
+          );
+          throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+        },
+        {
+          abrirBanco: criarServicoBanco(
+            env.CONEXAO_BANCO.connectionString,
+            publicador,
           ),
-        );
-        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-      }),
+          // Sem Empresas nesta onda, nenhuma sessão recebe pacote de conteúdo.
+          resolverPacote: () => Effect.fail(new PacoteConteudoIndisponivel()),
+        },
+      ),
     );
     const { matched, response } = await rpcHandler.handle(request, {
       prefix: "/rpc",
