@@ -17,7 +17,7 @@ bun run typecheck
 |---|---|
 | Avaliador | Este README → [`docs/contexto-mind.md`](docs/contexto-mind.md) → [`docs/estado-final.md`](docs/estado-final.md) → [`docs/arquitetura.md`](docs/arquitetura.md) → [`docs/prompts.md`](docs/prompts.md) |
 | Agente de IA (qualquer plataforma) | [`AGENTS.md`](AGENTS.md) inteiro → a issue que recebeu → as seções do estado final que ela cita |
-| Coordenador | [`docs/orquestracao.md`](docs/orquestracao.md) → [`docs/revisao.md`](docs/revisao.md) |
+| Coordenador | [`docs/orquestracao.md`](docs/orquestracao.md) → [`docs/fases.md`](docs/fases.md) → [`docs/revisao.md`](docs/revisao.md) |
 
 ## Mapa da documentação
 
@@ -32,6 +32,8 @@ bun run typecheck
 | [`docs/stack.md`](docs/stack.md) | Cada tecnologia e o motivo; limites gratuitos |
 | [`docs/conteudo.md`](docs/conteudo.md) | Catálogo fictício, vídeos, documentos do tutor, história do seed |
 | [`docs/avaliacao-tutor.md`](docs/avaliacao-tutor.md) | Como a qualidade do tutor é provada |
+| [`docs/fases.md`](docs/fases.md) | Fases, dependências e o que roda em paralelo |
+| [`docs/paralelismo.md`](docs/paralelismo.md) | Worktrees, Postgres e node_modules compartilhados, revisão e merge delegados |
 | [`docs/decisoes.md`](docs/decisoes.md) | Escolhas e alternativas descartadas |
 | [`docs/proximos-passos.md`](docs/proximos-passos.md) | Fora do escopo agora |
 | [`AGENTS.md`](AGENTS.md), [`docs/orquestracao.md`](docs/orquestracao.md), [`docs/revisao.md`](docs/revisao.md) | Regras e fluxo dos agentes |
@@ -57,7 +59,7 @@ TanStack Start + React + shadcn no front · contrato oRPC tipado · Effect e XSt
 
 ## Estado
 
-Documentação do estado final concluída; as fases de implementação serão definidas a partir dela. Andamento nas issues. Links da plataforma no ar e contas de demonstração são enviados por e-mail, nunca escritos aqui.
+Documentação do estado final concluída; fases, dependências e trabalho em paralelo em [`docs/fases.md`](docs/fases.md). Andamento nas issues. Links da plataforma no ar e contas de demonstração são enviados por e-mail, nunca escritos aqui.
 
 ## Dados
 
