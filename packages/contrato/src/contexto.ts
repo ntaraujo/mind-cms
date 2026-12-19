@@ -14,6 +14,6 @@ export type ContextoAutenticado = z.infer<typeof contextoAutenticadoSchema>;
 
 export const contextoChaveApiSchema = z.strictObject({
   empresaId: empresaIdSchema,
-  escopos: z.array(z.string()).readonly(),
+  escopos: z.array(z.string().min(1)).readonly(),
 });
 export type ContextoChaveApi = z.infer<typeof contextoChaveApiSchema>;

@@ -1,6 +1,6 @@
-import { apiKey } from "@better-auth/api-key";
+import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { betterAuth } from "better-auth";
+import { APIError, betterAuth } from "better-auth";
 import { admin, organization } from "better-auth/plugins";
 import {
   adminAc as papelPlataforma,
@@ -13,6 +13,16 @@ import {
 import { eq, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
+  contextoChaveApiSchema,
+  chaveApiIdSchema,
+  escoposChaveSchema,
+  senhaMinima,
+  senhaMaxima,
+  type ContextoChaveApi,
+  type EntradaChaveApi,
+  type ChaveApi,
+  type ChaveApiCriada,
+  type ChaveApiId,
   type ContextoAutenticado,
 } from "@mind/contrato";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -34,9 +44,6 @@ export type HashSenhaRemoto = Pick<
   ReturnType<WorkerEnv["HASH_SENHA"]["getByName"]>,
   "gerarHash" | "verificarHash"
 >;
-
-export const senhaMinima = 8;
-export const senhaMaxima = 128;
 
 const criarBetterAuth = (
   tx: TransacaoIdentidade,
@@ -133,6 +140,7 @@ type SessaoValidada = {
   readonly contexto: ContextoAutenticado;
   readonly verComoAluno: boolean;
   readonly sessaoId: string;
+  readonly podeVerComoAluno: boolean;
 };
 
 const liberarCredenciais = (tx: TransacaoIdentidade) =>
@@ -140,7 +148,13 @@ const liberarCredenciais = (tx: TransacaoIdentidade) =>
 
 const resolverSessao = async (
   tx: TransacaoIdentidade,
-  sessao: SessaoBetterAuth,
+  sessao: {
+    readonly user: Pick<SessaoBetterAuth["user"], "id" | "banned" | "role">;
+    readonly session: Pick<
+      SessaoBetterAuth["session"],
+      "id" | "activeOrganizationId" | "verComoAluno"
+    >;
+  },
 ): Promise<SessaoValidada | null> => {
   if (sessao.user.banned === true) {
     return null;
@@ -178,6 +192,7 @@ const resolverSessao = async (
           : [vinculo.papel],
     }),
     verComoAluno,
+    podeVerComoAluno: plataforma || vinculo.papel === "admin",
     sessaoId: sessao.session.id,
   };
 };
@@ -207,8 +222,75 @@ export const criarOperacoesIdentidade = (
       }
       return resolverSessao(tx, sessao);
     });
+  const contextoDasChaves = async (
+    tx: TransacaoIdentidade,
+    contexto: ContextoAutenticado,
+  ) => {
+    await liberarCredenciais(tx);
+    await tx.execute(
+      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+    );
+  };
   return {
     sessaoAtual,
+    verificarChave: (chave: string) =>
+      executar(async (tx, auth): Promise<ContextoChaveApi | null> => {
+        const hash = await defaultKeyHasher(chave);
+        await tx.execute(
+          sql`select set_config('app.identidade_chave_hash', ${hash}, true)`,
+        );
+        const resposta = await auth.api.verifyApiKey({ body: { key: chave } });
+        if (!resposta.valid || resposta.key === null) {
+          if (resposta.error?.code === "INVALID_API_KEY") {
+            throw new ErroIdentidade({ causa: resposta.error });
+          }
+          return null;
+        }
+        return contextoChaveApiSchema.parse({
+          empresaId: resposta.key.referenceId,
+          escopos: resposta.key.permissions?.["mind"],
+        });
+      }),
+    criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
+      executar(async (tx, auth): Promise<ChaveApiCriada> => {
+        await contextoDasChaves(tx, contexto);
+        const criada = await auth.api.createApiKey({
+          body: {
+            organizationId: contexto.empresaId,
+            userId: contexto.usuarioId,
+            name: entrada.nome,
+            permissions: { mind: [...entrada.escopos] },
+          },
+        });
+        return {
+          id: chaveApiIdSchema.parse(criada.id),
+          nome: entrada.nome,
+          escopos: entrada.escopos,
+          chave: criada.key,
+        };
+      }),
+    listarChaves: (contexto: ContextoAutenticado) =>
+      executar(async (tx, auth): Promise<ChaveApi[]> => {
+        await contextoDasChaves(tx, contexto);
+        const listagem = await auth.api.listApiKeys({
+          headers,
+          query: { organizationId: contexto.empresaId },
+        });
+        return listagem.apiKeys.map((chave) => {
+          if (chave.name === null)
+            throw new Error("Chave de API persistida sem nome");
+          return {
+            id: chaveApiIdSchema.parse(chave.id),
+            nome: chave.name,
+            escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
+          };
+        });
+      }),
+    revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
+      executar(async (tx, auth) => {
+        await contextoDasChaves(tx, contexto);
+        await auth.api.deleteApiKey({ headers, body: { keyId: id } });
+      }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
       executar(async (tx, auth) => {
         await liberarCredenciais(tx);
@@ -217,7 +299,31 @@ export const criarOperacoesIdentidade = (
           body,
           returnHeaders: true,
         });
-        return resposta.headers.getSetCookie();
+        const [sessao] = await tx
+          .select({
+            id: sessaoIdentidade.id,
+            activeOrganizationId: sessaoIdentidade.activeOrganizationId,
+            verComoAluno: sessaoIdentidade.verComoAluno,
+          })
+          .from(sessaoIdentidade)
+          .where(eq(sessaoIdentidade.token, resposta.response.token))
+          .limit(1);
+        if (sessao === undefined) {
+          throw new Error("Sessão criada pelo Better Auth não encontrada");
+        }
+        const resolvida = await resolverSessao(tx, {
+          user: resposta.response.user,
+          session: sessao,
+        });
+        if (resolvida === null) {
+          throw APIError.fromStatus("FORBIDDEN", {
+            message: "Usuário sem acesso a uma empresa",
+          });
+        }
+        return {
+          cookies: resposta.headers.getSetCookie(),
+          sessao: resolvida.contexto,
+        };
       }),
     sair: () =>
       executar(async (tx, auth) => {

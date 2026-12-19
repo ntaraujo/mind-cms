@@ -6,8 +6,10 @@ import type {
 import { implement } from "@orpc/server";
 
 export interface ResolvedorContextos {
-  readonly autenticado: () => ContextoAutenticado | null;
-  readonly chaveApi: () => ContextoChaveApi | null;
+  readonly autenticado: () =>
+    ContextoAutenticado | null | Promise<ContextoAutenticado | null>;
+  readonly chaveApi: () =>
+    ContextoChaveApi | null | Promise<ContextoChaveApi | null>;
 }
 
 export const criarDefinidores = (resolver: ResolvedorContextos) => ({
@@ -17,8 +19,8 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
   autenticada: <T extends RotaImplementavel<"autenticado">>(rota: T) =>
     implement(rota)
       .$context<Record<never, never>>()
-      .use(({ errors, next }) => {
-        const contexto = resolver.autenticado();
+      .use(async ({ errors, next }) => {
+        const contexto = await resolver.autenticado();
         if (contexto === null) {
           throw errors.NAO_AUTENTICADO();
         }
@@ -28,8 +30,8 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
   comChaveApi: <T extends RotaImplementavel<"chave-api">>(rota: T) =>
     implement(rota)
       .$context<Record<never, never>>()
-      .use(({ errors, next }) => {
-        const contexto = resolver.chaveApi();
+      .use(async ({ errors, next }) => {
+        const contexto = await resolver.chaveApi();
         if (contexto === null) {
           throw errors.NAO_AUTENTICADO();
         }

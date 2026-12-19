@@ -64,6 +64,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
     }),
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
+    SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
   },
 });
