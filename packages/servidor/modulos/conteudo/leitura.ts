@@ -2,7 +2,7 @@ import type {
   AulaComContexto,
   AulaId,
   AulaPublicada,
-  ContextoAutenticado,
+  PacoteContratado,
   CursoDetalhe,
   CursoId,
   DocumentoApoioId,
@@ -26,24 +26,19 @@ import {
   versoesDocumento,
 } from "./schema";
 
-export interface EscopoCatalogo {
-  readonly jornadas: readonly JornadaId[];
-  readonly cursos: readonly CursoId[];
-}
-
 export class PacoteConteudoIndisponivel extends Data.TaggedError(
   "PacoteConteudoIndisponivel",
-)<{}> {}
+)<{ readonly cause: Error }> {}
 
-/** O escopo vem do dono do pacote, não da entrada de uma rota de Conteúdo. */
+/** A composição lê o pacote do dono na mesma transação do catálogo. */
 export type ResolverPacoteConteudo = (
-  contexto: ContextoAutenticado,
-) => Effect.Effect<EscopoCatalogo, Error>;
+  tx: TransacaoComContexto,
+) => Effect.Effect<PacoteContratado, Error>;
 
 export const prepararEscopoConteudo = (
   tx: TransacaoComContexto,
   plataforma: boolean,
-  escopo: EscopoCatalogo,
+  escopo: PacoteContratado,
 ) =>
   tx.consultas.execute(sql`
   select set_config('app.conteudo_plataforma', ${String(plataforma)}, true),

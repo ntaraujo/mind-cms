@@ -5,6 +5,7 @@ import {
 } from "./conteudo-gestao";
 import { identidadeContrato } from "./identidade";
 import { privacidadeContrato } from "./privacidade";
+import { empresasContrato } from "./empresas";
 
 import { metricasContrato } from "./metricas";
 
@@ -23,6 +24,7 @@ export * from "./metricas";
 
 export * from "./progresso";
 export * from "./rota";
+export * from "./empresas";
 export * from "./privacidade";
 export * from "./mascaramento-privacidade";
 export * from "./prazos-privacidade";
@@ -39,6 +41,7 @@ export const contrato = {
   progresso: progressoContrato,
 
   privacidade: privacidadeContrato,
+  empresas: empresasContrato,
 };
 
 export type Contrato = typeof contrato;

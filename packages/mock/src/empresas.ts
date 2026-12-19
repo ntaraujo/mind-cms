@@ -1,0 +1,79 @@
+import {
+  contrato,
+  cursoIdSchema,
+  empresaIdSchema,
+  jornadaIdSchema,
+  type Empresa,
+} from "@mind/contrato";
+
+import type { criarDefinidores } from "./contexto";
+
+export const criarMockEmpresas = (
+  autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
+) => {
+  const lumen: Empresa = {
+    id: empresaIdSchema.parse("empresa-lumen"),
+    nome: "Lumen Energia",
+    pacote: {
+      jornadas: [jornadaIdSchema.parse("jornada-flow")],
+      cursos: [
+        cursoIdSchema.parse("curso-produtividade-sustentavel-e-burnout"),
+      ],
+    },
+    retencao: { conversasTutorDias: 30 },
+  };
+  const ponte: Empresa = {
+    id: empresaIdSchema.parse("empresa-ponte"),
+    nome: "Ponte Seguros",
+    pacote: {
+      jornadas: [jornadaIdSchema.parse("jornada-mastery")],
+      cursos: [cursoIdSchema.parse("curso-riscos-psicossociais-no-trabalho")],
+    },
+    retencao: { conversasTutorDias: 90 },
+  };
+  const empresas = new Map([
+    [lumen.id, lumen],
+    [ponte.id, ponte],
+  ]);
+  const rotas = contrato.empresas;
+
+  const router = {
+    listar: autenticada(rotas.listar).handler(({ context, errors }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      return [...empresas.values()].sort(
+        (a, b) => a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id),
+      );
+    }),
+    criar: autenticada(rotas.criar).handler(({ context, errors, input }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      const empresa = {
+        id: empresaIdSchema.parse(crypto.randomUUID()),
+        ...input,
+      };
+      empresas.set(empresa.id, empresa);
+      return empresa;
+    }),
+    alterarPacote: autenticada(rotas.alterarPacote).handler(
+      ({ context, errors, input }) => {
+        if (!context.papeis.includes("plataforma"))
+          throw errors.SEM_PERMISSAO();
+        const empresa = empresas.get(input.empresaId);
+        if (empresa === undefined) throw errors.NAO_ENCONTRADO();
+        empresas.set(input.empresaId, { ...empresa, pacote: input.pacote });
+        return input.pacote;
+      },
+    ),
+    propria: autenticada(rotas.propria).handler(({ context, errors }) => {
+      if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+      const empresa = empresas.get(context.empresaId);
+      if (empresa === undefined) throw errors.NAO_ENCONTRADO();
+      return empresa;
+    }),
+  };
+
+  return {
+    router,
+    resolverPacote: (empresaId: Empresa["id"]) =>
+      empresas.get(empresaId)?.pacote,
+  };
+};

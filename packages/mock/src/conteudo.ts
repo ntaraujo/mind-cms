@@ -1,6 +1,10 @@
+import { ORPCError } from "@orpc/server";
 import {
   aulaIdSchema,
   contrato,
+  errosBase,
+  type PacoteContratado,
+  type EmpresaId,
   cursoIdSchema,
   documentoApoioIdSchema,
   jornadaIdSchema,
@@ -89,6 +93,7 @@ const reordenar = <I, T extends { id: I; posicao: number }>(
 
 export const criarMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
+  resolverPacote: (empresaId: EmpresaId) => PacoteContratado | undefined,
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes } = criarCatalogoDemo();
   const documentos = new Map<DocumentoEditor["id"], DocumentoEditor>();
@@ -117,20 +122,18 @@ export const criarMockConteudo = (
     for (const modulo of modulosDoCurso(id)) apagarModulo(modulo.id, errors);
   };
 
-  const pacotePonte = new Set([
-    "curso-decisao-sob-pressao",
-    "curso-foco-e-atencao-no-trabalho-hibrido",
-    "curso-produtividade-sustentavel-e-burnout",
-    "curso-seguranca-psicologica-na-pratica",
-    "curso-feedback-erro-e-aprendizagem",
-    "curso-accountability-sem-medo",
-  ]);
-  const temPacote = (ctx: ContextoAutenticado, id: CursoId) =>
-    ctx.empresaId === "empresa-lumen" ||
-    (ctx.empresaId === "empresa-ponte" && pacotePonte.has(id));
   const publicado = (ctx: ContextoAutenticado, registro: CursoEditor) => {
+    const pacote = resolverPacote(ctx.empresaId);
+    if (pacote === undefined) {
+      throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+    }
     const dados = registro.publicado;
-    if (dados === null || !temPacote(ctx, registro.id)) return undefined;
+    if (dados === null) return undefined;
+    if (
+      !pacote.cursos.includes(registro.id) &&
+      !pacote.jornadas.includes(dados.jornadaId)
+    )
+      return undefined;
     const jornada = jornadas.get(dados.jornadaId);
     if (jornada === undefined) return undefined;
     const filhos = modulosDoCurso(registro.id).flatMap((m) => {

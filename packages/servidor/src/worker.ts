@@ -12,6 +12,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
+import { obterPacoteContratado } from "../modulos/empresas/operacoes";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import {
   criarServicoBanco,
@@ -136,8 +137,12 @@ export default {
             env.CONEXAO_BANCO.connectionString,
             publicador,
           ),
-          // Sem Empresas nesta onda, nenhuma sessão recebe pacote de conteúdo.
-          resolverPacote: () => Effect.fail(new PacoteConteudoIndisponivel()),
+          resolverPacote: (tx) =>
+            obterPacoteContratado(tx).pipe(
+              Effect.catchTag("EmpresaNaoEncontrada", (cause) =>
+                Effect.fail(new PacoteConteudoIndisponivel({ cause })),
+              ),
+            ),
         },
         executar,
         (operacao) =>

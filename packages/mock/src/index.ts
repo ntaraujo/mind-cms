@@ -17,6 +17,7 @@ import { criarDefinidores } from "./contexto";
 import { criarMockConteudo } from "./conteudo";
 import { calcularDashboardMock } from "./metricas";
 import { criarMockPrivacidade } from "./privacidade";
+import { criarMockEmpresas } from "./empresas";
 
 const empresaDoDashboard = (
   context: ContextoAutenticado,
@@ -90,8 +91,9 @@ const criarComposicaoMock = (
   };
   const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
   const rotas = contrato.identidade;
+  const empresas = criarMockEmpresas(autenticada);
   const router = {
-    ...criarMockConteudo(autenticada),
+    ...criarMockConteudo(autenticada, empresas.resolverPacote),
     privacidade: criarMockPrivacidade(resolver),
     identidade: {
       cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
@@ -221,6 +223,7 @@ const criarComposicaoMock = (
         },
       ),
     },
+    empresas: empresas.router,
   };
   return { router, resolver };
 };

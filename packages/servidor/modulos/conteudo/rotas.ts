@@ -14,6 +14,7 @@ import {
 } from "./gestao";
 import {
   leitura,
+  PacoteConteudoIndisponivel,
   prepararEscopoConteudo,
   type ResolverPacoteConteudo,
 } from "./leitura";
@@ -50,19 +51,22 @@ export const criarRotasConteudo = (
           ) {
             return yield* Effect.fail(new SemPermissaoConteudo());
           }
-          const escopo = plataforma
-            ? { jornadas: [], cursos: [] }
-            : yield* resolverPacote(context);
           const banco = yield* abrirBanco;
           return yield* banco.executar(context, (tx) =>
-            prepararEscopoConteudo(tx, plataforma, escopo).pipe(
-              Effect.andThen(corpo(tx)),
-            ),
+            Effect.gen(function* () {
+              const escopo = plataforma
+                ? { jornadas: [], cursos: [] }
+                : yield* resolverPacote(tx);
+              yield* prepararEscopoConteudo(tx, plataforma, escopo);
+              return yield* corpo(tx);
+            }),
           );
         }),
       ).pipe(
         Effect.catchIf(
-          (erro) => erro instanceof SemPermissaoConteudo,
+          (erro) =>
+            erro instanceof SemPermissaoConteudo ||
+            erro instanceof PacoteConteudoIndisponivel,
           (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
         ),
         Effect.catchIf(

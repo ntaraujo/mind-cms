@@ -1,0 +1,694 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c5699c00-9538-4c3e-acbf-e0ca965fc317",
+  "prevIds": [
+    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas"
+      ],
+      "writes": [
+        "s|tbl|public.empresas",
+        "n|tbl|public.empresas",
+        "e|tbl|public.empresas",
+        "n|rel|public.empresas",
+        "n|type|public.empresas",
+        "n|rel|public.empresas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|tbl|public.empresas_pacotes_contratados",
+        "n|tbl|public.empresas_pacotes_contratados",
+        "e|tbl|public.empresas_pacotes_contratados",
+        "n|rel|public.empresas_pacotes_contratados",
+        "n|type|public.empresas_pacotes_contratados",
+        "n|rel|public.empresas_pacotes_contratados_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|tbl|public.empresas_politicas_retencao",
+        "n|tbl|public.empresas_politicas_retencao",
+        "e|tbl|public.empresas_politicas_retencao",
+        "n|rel|public.empresas_politicas_retencao",
+        "n|type|public.empresas_politicas_retencao",
+        "n|rel|public.empresas_politicas_retencao_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|fk|public.empresas_pacotes_contratados.empresas_pacotes_contratados_s4JotcY9lWrO_fkey",
+        "n|fk|public.empresas_pacotes_contratados.empresas_pacotes_contratados_s4JotcY9lWrO_fkey",
+        "e|fk|public.empresas_pacotes_contratados.empresas_pacotes_contratados_s4JotcY9lWrO_fkey",
+        "n|con|public.empresas_pacotes_contratados.empresas_pacotes_contratados_s4JotcY9lWrO_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_pacotes_contratados",
+        "n|sch|public",
+        "n|tbl|public.empresas",
+        "n|sch|public",
+        "n|col|public.empresas_pacotes_contratados.empresa_id",
+        "n|col|public.empresas.empresa_id",
+        "e|uniqueness|public.empresas.empresa_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|fk|public.empresas_politicas_retencao.empresas_politicas_retencao_empresa_id_empresas_empresa_id_fkey",
+        "n|fk|public.empresas_politicas_retencao.empresas_politicas_retencao_empresa_id_empresas_empresa_id_fkey",
+        "e|fk|public.empresas_politicas_retencao.empresas_politicas_retencao_empresa_id_empresas_empresa_id_fkey",
+        "n|con|public.empresas_politicas_retencao.empresas_politicas_retencao_empresa_id_empresas_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_politicas_retencao",
+        "n|sch|public",
+        "n|tbl|public.empresas",
+        "n|sch|public",
+        "n|col|public.empresas_politicas_retencao.empresa_id",
+        "n|col|public.empresas.empresa_id",
+        "e|uniqueness|public.empresas.empresa_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas"
+      ],
+      "writes": [
+        "s|pol|public.empresas.empresas_leitura",
+        "n|pol|public.empresas.empresas_leitura",
+        "e|pol|public.empresas.empresas_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.empresas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas"
+      ],
+      "writes": [
+        "s|pol|public.empresas.empresas_leitura_plataforma",
+        "n|pol|public.empresas.empresas_leitura_plataforma",
+        "e|pol|public.empresas.empresas_leitura_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.empresas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas"
+      ],
+      "writes": [
+        "s|pol|public.empresas.empresas_criacao",
+        "n|pol|public.empresas.empresas_criacao",
+        "e|pol|public.empresas.empresas_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.empresas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura",
+        "n|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura",
+        "e|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_pacotes_contratados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_pacotes_contratados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura_plataforma",
+        "n|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura_plataforma",
+        "e|pol|public.empresas_pacotes_contratados.empresas_pacotes_leitura_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_pacotes_contratados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_pacotes_contratados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|pol|public.empresas_pacotes_contratados.empresas_pacotes_criacao",
+        "n|pol|public.empresas_pacotes_contratados.empresas_pacotes_criacao",
+        "e|pol|public.empresas_pacotes_contratados.empresas_pacotes_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_pacotes_contratados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_pacotes_contratados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_pacotes_contratados"
+      ],
+      "writes": [
+        "s|pol|public.empresas_pacotes_contratados.empresas_pacotes_atualizacao",
+        "n|pol|public.empresas_pacotes_contratados.empresas_pacotes_atualizacao",
+        "e|pol|public.empresas_pacotes_contratados.empresas_pacotes_atualizacao"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_pacotes_contratados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_pacotes_contratados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|pol|public.empresas_politicas_retencao.empresas_retencao_leitura",
+        "n|pol|public.empresas_politicas_retencao.empresas_retencao_leitura",
+        "e|pol|public.empresas_politicas_retencao.empresas_retencao_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_politicas_retencao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_politicas_retencao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|pol|public.empresas_politicas_retencao.empresas_retencao_leitura_plataforma",
+        "n|pol|public.empresas_politicas_retencao.empresas_retencao_leitura_plataforma",
+        "e|pol|public.empresas_politicas_retencao.empresas_retencao_leitura_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_politicas_retencao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_politicas_retencao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|pol|public.empresas_politicas_retencao.empresas_retencao_criacao",
+        "n|pol|public.empresas_politicas_retencao.empresas_retencao_criacao",
+        "e|pol|public.empresas_politicas_retencao.empresas_retencao_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_politicas_retencao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_politicas_retencao"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "empresas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "empresas_pacotes_contratados",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "empresas_politicas_retencao",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "nome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "jornadas",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "cursos",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "conversas_tutor_dias",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_contratados_s4JotcY9lWrO_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "empresas",
+        "columnsTo": [
+          "empresa_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_politicas_retencao_empresa_id_empresas_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "empresas",
+        "columnsTo": [
+          "empresa_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "empresas_pkey",
+        "columns": [
+          "empresa_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_contratados_pkey",
+        "columns": [
+          "empresa_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_politicas_retencao_pkey",
+        "columns": [
+          "empresa_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_retencao_prazo_positivo",
+        "value": "\"conversas_tutor_dias\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "empresas_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "empresas_leitura_plataforma",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.empresas_plataforma', true) = 'true'",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas",
+        "name": "empresas_criacao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"empresas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresas_pacotes_contratados\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_leitura_plataforma",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.empresas_plataforma', true) = 'true'",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_criacao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"empresas_pacotes_contratados\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_pacotes_contratados",
+        "name": "empresas_pacotes_atualizacao",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresas_pacotes_contratados\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "withCheck": "\"empresas_pacotes_contratados\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_retencao_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresas_politicas_retencao\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_retencao_leitura_plataforma",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.empresas_plataforma', true) = 'true'",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_retencao_criacao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"empresas_politicas_retencao\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

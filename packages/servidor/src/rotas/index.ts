@@ -1,3 +1,4 @@
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import type { ContextoAutenticado } from "@mind/contrato";
 import {
   criarBordaIdentidade,
@@ -31,6 +32,10 @@ export const criarRouter = (
   executarPrivacidade: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
 ) => ({
+  empresas: criarRotasEmpresas(
+    criarDefinidores(borda.resolver).autenticada,
+    conteudo.abrirBanco,
+  ),
   privacidade: criarRotasPrivacidade(
     borda.resolver,
     executarPrivacidade,
