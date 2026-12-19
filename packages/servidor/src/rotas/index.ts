@@ -3,7 +3,7 @@ import { contrato } from "@mind/contrato";
 import {
   criarRotasConteudo,
   type DependenciasConteudo,
-} from "../conteudo/rotas";
+} from "../../modulos/conteudo/rotas";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
 export const criarRouter = (

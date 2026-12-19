@@ -16,10 +16,10 @@ export * from "./identidade";
 export * from "./rota";
 
 export const contrato = {
+  identidade: identidadeContrato,
   conteudo: conteudoContrato,
   conteudoGestao: conteudoGestaoContrato,
   conteudoVersoes: conteudoVersoesContrato,
-  identidade: identidadeContrato,
 };
 
 export type Contrato = typeof contrato;

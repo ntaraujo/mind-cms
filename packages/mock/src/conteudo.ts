@@ -117,12 +117,20 @@ export const criarMockConteudo = (
     for (const modulo of modulosDoCurso(id)) apagarModulo(modulo.id, errors);
   };
 
-  const temPacote = (ctx: ContextoAutenticado, jornadaId: JornadaId) =>
+  const pacotePonte = new Set([
+    "curso-decisao-sob-pressao",
+    "curso-foco-e-atencao-no-trabalho-hibrido",
+    "curso-produtividade-sustentavel-e-burnout",
+    "curso-seguranca-psicologica-na-pratica",
+    "curso-feedback-erro-e-aprendizagem",
+    "curso-accountability-sem-medo",
+  ]);
+  const temPacote = (ctx: ContextoAutenticado, id: CursoId) =>
     ctx.empresaId === "empresa-lumen" ||
-    (ctx.empresaId === "empresa-ponte" && jornadaId === "jornada-flow");
+    (ctx.empresaId === "empresa-ponte" && pacotePonte.has(id));
   const publicado = (ctx: ContextoAutenticado, registro: CursoEditor) => {
     const dados = registro.publicado;
-    if (dados === null || !temPacote(ctx, dados.jornadaId)) return undefined;
+    if (dados === null || !temPacote(ctx, registro.id)) return undefined;
     const jornada = jornadas.get(dados.jornadaId);
     if (jornada === undefined) return undefined;
     const filhos = modulosDoCurso(registro.id).flatMap((m) => {
@@ -156,18 +164,21 @@ export const criarMockConteudo = (
     };
     return { curso, jornada, aulasCurso };
   };
+  const leitor = (context: ContextoAutenticado, errors: ErrosMock) => {
+    if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
+  };
   const catalogo = (ctx: ContextoAutenticado) => {
     const visiveis = new Map<
       JornadaId,
       { jornada: Jornada; cursos: ReturnType<typeof cursoResumo>[] }
     >();
-    const registros = [...cursos.values()].sort((a, b) =>
-      a.rascunho.titulo.localeCompare(b.rascunho.titulo),
-    );
-    for (const registro of registros) {
-      const resultado = publicado(ctx, registro);
-      if (resultado === undefined) continue;
-      const { curso, jornada } = resultado;
+    const registros = [...cursos.values()]
+      .flatMap((registro) => {
+        const resultado = publicado(ctx, registro);
+        return resultado === undefined ? [] : [resultado];
+      })
+      .sort((a, b) => a.curso.titulo.localeCompare(b.curso.titulo));
+    for (const { curso, jornada } of registros) {
       const atual = visiveis.get(jornada.id);
       if (atual === undefined)
         visiveis.set(jornada.id, { jornada, cursos: [cursoResumo(curso)] });
@@ -181,18 +192,21 @@ export const criarMockConteudo = (
   const v = contrato.conteudoVersoes;
   return {
     conteudo: {
-      catalogo: autenticada(a.catalogo).handler(({ context }) =>
-        catalogo(context),
-      ),
-      jornada: autenticada(a.jornada).handler(({ context, input, errors }) =>
-        exigir(
+      catalogo: autenticada(a.catalogo).handler(({ context, errors }) => {
+        leitor(context, errors);
+        return catalogo(context);
+      }),
+      jornada: autenticada(a.jornada).handler(({ context, input, errors }) => {
+        leitor(context, errors);
+        return exigir(
           catalogo(context).jornadas.find(
             ({ jornada }) => jornada.id === input.jornadaId,
           ),
           errors,
-        ),
-      ),
+        );
+      }),
       curso: autenticada(a.curso).handler(({ context, input, errors }) => {
+        leitor(context, errors);
         const { curso, jornada } = exigir(
           publicado(context, exigir(cursos.get(input.cursoId), errors)),
           errors,
@@ -200,6 +214,7 @@ export const criarMockConteudo = (
         return { curso, jornada };
       }),
       aula: autenticada(a.aula).handler(({ context, input, errors }) => {
+        leitor(context, errors);
         const a = exigir(aulas.get(input.aulaId), errors);
         const m = exigir(modulos.get(a.moduloId), errors);
         const { curso, jornada, aulasCurso } = exigir(
@@ -447,6 +462,7 @@ export const criarMockConteudo = (
     },
     conteudoVersoes: {
       aula: autenticada(v.aula).handler(({ context, input, errors }) => {
+        leitor(context, errors);
         const versao = exigir(versoes.get(input.versaoId), errors);
         if (versao.id !== input.aulaId) throw errors.NAO_ENCONTRADO();
         const aula = exigir(aulas.get(versao.id), errors);

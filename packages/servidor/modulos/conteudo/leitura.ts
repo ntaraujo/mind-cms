@@ -15,7 +15,7 @@ import type {
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
-import type { TransacaoComContexto } from "../banco/servico";
+import type { TransacaoComContexto } from "../../src/banco/servico";
 import { exigirLinha } from "./gestao";
 import {
   aulasConteudo,

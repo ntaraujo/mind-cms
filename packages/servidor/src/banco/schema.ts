@@ -57,4 +57,4 @@ export const eventosRecebidos = pgTable.withRLS(
     }),
   ],
 );
-export * from "../conteudo/schema";
+export * from "../../modulos/conteudo/schema";

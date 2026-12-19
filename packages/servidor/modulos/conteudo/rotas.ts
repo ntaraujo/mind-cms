@@ -1,8 +1,11 @@
 import { contrato, type ContextoAutenticado } from "@mind/contrato";
 import { Effect } from "effect";
 
-import type { BancoComContexto, TransacaoComContexto } from "../banco/servico";
-import type { criarDefinidores } from "../rotas/contexto";
+import type {
+  BancoComContexto,
+  TransacaoComContexto,
+} from "../../src/banco/servico";
+import type { criarDefinidores } from "../../src/rotas/contexto";
 import {
   ConteudoNaoEncontrado,
   gestao,
@@ -40,7 +43,11 @@ export const criarRotasConteudo = (
       Effect.scoped(
         Effect.gen(function* () {
           const plataforma = papel === "gestao";
-          if (plataforma && !context.papeis.includes("plataforma")) {
+          if (
+            plataforma
+              ? !context.papeis.includes("plataforma")
+              : context.papeis.length === 0
+          ) {
             return yield* Effect.fail(new SemPermissaoConteudo());
           }
           const escopo = plataforma

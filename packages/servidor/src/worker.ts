@@ -4,7 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
-import { PacoteConteudoIndisponivel } from "./conteudo/leitura";
+import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";

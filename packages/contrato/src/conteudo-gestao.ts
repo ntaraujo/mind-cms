@@ -141,3 +141,4 @@ export type CursoEditor = z.infer<typeof cursoEditor>;
 export type ModuloEditor = z.infer<typeof moduloEditor>;
 export type AulaEditor = z.infer<typeof aulaEditor>;
 export type DocumentoEditor = z.infer<typeof documentoEditor>;
+export type DocumentoApoio = z.infer<typeof documentoApoioSchema>;
