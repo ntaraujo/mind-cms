@@ -85,13 +85,19 @@ export const criarRotasTutor = (
       ({ input, context, errors, signal }) => {
         if (!autorizarAluno(context)) throw errors.SEM_PERMISSAO();
         return Effect.runPromise(
-          avaliarRespostaTutor(context, input.respostaId, input.avaliacao).pipe(
-            Effect.provide(banco),
-            Effect.timeout("20 seconds"),
-            Effect.mapError((causa) =>
-              causa._tag === "RespostaTutorNaoEncontrada"
-                ? errors.NAO_ENCONTRADO({ cause: causa })
-                : erroServidor(causa),
+          Effect.scoped(
+            avaliarRespostaTutor(
+              context,
+              input.respostaId,
+              input.avaliacao,
+            ).pipe(
+              Effect.provide(banco),
+              Effect.timeout("20 seconds"),
+              Effect.mapError((causa) =>
+                causa._tag === "RespostaTutorNaoEncontrada"
+                  ? errors.NAO_ENCONTRADO({ cause: causa })
+                  : erroServidor(causa),
+              ),
             ),
           ),
           { signal },
@@ -102,10 +108,12 @@ export const criarRotasTutor = (
       ({ context, errors, signal }) => {
         if (!autorizarAluno(context)) throw errors.SEM_PERMISSAO();
         return Effect.runPromise(
-          lerHistoricoTutor(context).pipe(
-            Effect.provide(banco),
-            Effect.timeout("20 seconds"),
-            Effect.mapError(erroServidor),
+          Effect.scoped(
+            lerHistoricoTutor(context).pipe(
+              Effect.provide(banco),
+              Effect.timeout("20 seconds"),
+              Effect.mapError(erroServidor),
+            ),
           ),
           { signal },
         );
@@ -115,24 +123,26 @@ export const criarRotasTutor = (
       ({ input, context, errors, signal }) => {
         if (!autorizarAluno(context)) throw errors.SEM_PERMISSAO();
         return Effect.runPromise(
-          apagarConversaTutor(context, input.conversaId).pipe(
-            Effect.provide(banco),
-            Effect.flatMap(() =>
-              cancelarRetencaoTutor(env.AGENDA, {
-                empresaId: context.empresaId,
-                usuarioId: context.usuarioId,
-                conversaId: input.conversaId,
-              }).pipe(
-                Effect.timeout("15 seconds"),
-                Effect.match({
-                  onFailure: () => ({ agenda: "falhou" as const }),
-                  onSuccess: () => ({ agenda: "cancelada" as const }),
-                }),
+          Effect.scoped(
+            apagarConversaTutor(context, input.conversaId).pipe(
+              Effect.provide(banco),
+              Effect.flatMap(() =>
+                cancelarRetencaoTutor(env.AGENDA, {
+                  empresaId: context.empresaId,
+                  usuarioId: context.usuarioId,
+                  conversaId: input.conversaId,
+                }).pipe(
+                  Effect.timeout("15 seconds"),
+                  Effect.match({
+                    onFailure: () => ({ agenda: "falhou" as const }),
+                    onSuccess: () => ({ agenda: "cancelada" as const }),
+                  }),
+                ),
               ),
-            ),
-            Effect.timeout("35 seconds"),
-            Effect.mapError((causa) =>
-              causa instanceof ORPCError ? causa : erroServidor(causa),
+              Effect.timeout("35 seconds"),
+              Effect.mapError((causa) =>
+                causa instanceof ORPCError ? causa : erroServidor(causa),
+              ),
             ),
           ),
           { signal },
