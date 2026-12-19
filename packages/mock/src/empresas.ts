@@ -63,6 +63,19 @@ export const criarMockEmpresas = (
         return input.pacote;
       },
     ),
+    configuracao: autenticada(rotas.configuracao).handler(
+      ({ context, errors }) => {
+        if (
+          !context.papeis.includes("admin") &&
+          !context.papeis.includes("aluno")
+        ) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const empresa = empresas.get(context.empresaId);
+        if (empresa === undefined) throw errors.NAO_ENCONTRADO();
+        return { pacote: empresa.pacote, retencao: empresa.retencao };
+      },
+    ),
     propria: autenticada(rotas.propria).handler(({ context, errors }) => {
       if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
       const empresa = empresas.get(context.empresaId);

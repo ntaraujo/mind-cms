@@ -19,6 +19,7 @@ import {
   habilitarAcessoPlataforma,
   listarEmpresas,
   obterEmpresaPropria,
+  obterConfiguracaoEmpresa,
 } from "./operacoes";
 
 interface ErrosEmpresas {
@@ -94,6 +95,23 @@ export const criarRotasEmpresas = (
         verificar(context, "plataforma", errors);
         return executar(context, input.empresaId, true, errors, (tx) =>
           alterarPacote(tx, input.empresaId, input.pacote),
+        );
+      },
+    ),
+    configuracao: autenticada(rotas.configuracao).handler(
+      ({ context, errors }) => {
+        if (
+          !context.papeis.includes("admin") &&
+          !context.papeis.includes("aluno")
+        ) {
+          throw errors.SEM_PERMISSAO();
+        }
+        return executar(
+          context,
+          context.empresaId,
+          false,
+          errors,
+          obterConfiguracaoEmpresa,
         );
       },
     ),
