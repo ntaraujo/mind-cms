@@ -46,6 +46,7 @@ Formato: decisão · por quê · alternativas descartadas.
 
 ## Processo
 
+- **Sem CI até o fim**: cada agente roda o typecheck integral fechado antes de cada push; o CI é a última coisa a entrar.
 - **Só typecheck como verificação automática de código**; sem testes unitários ou de ponta a ponta. Teste é manual, pelo fluxo real.
 - **Estado final antes das fases**.
 - **Revisão independente obrigatória** em todo PR.

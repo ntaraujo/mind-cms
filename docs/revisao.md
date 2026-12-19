@@ -25,7 +25,7 @@ Resultado: comente no PR **aprovado** ou **devolvido**, com cada problema citand
 - [ ] 2.8 Nenhum import ou leitura entre módulos; nenhum utilitário que acople módulos; tentativas isoladas.
 - [ ] 2.9 Nenhuma rota, tela ou botão de resgate; nenhuma edição de estado ao vivo.
 - [ ] 2.10 Mudança de banco por migration gerada; sem preservação de dado; sem SQL avulso.
-- [ ] 2.11 Nada fora do pedido: checagem de CI, dependência, infraestrutura, tela.
+- [ ] 2.11 Nada fora do pedido: CI ou checagem nele, dependência, infraestrutura, tela.
 - [ ] 2.12 Nenhum segredo exposto; dados fictícios; texto de aluno passa pelo filtro de privacidade.
 
 **Dados e segurança**

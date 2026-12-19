@@ -55,7 +55,7 @@ Restrição do case: **custo zero**, tudo em planos gratuitos. Nada aqui pode ex
 | Item | Uso | Por quê |
 |---|---|---|
 | Modal (crédito gratuito mensal) | Gerar narração dos vídeos de demonstração com modelo de voz aberto | Só na produção do conteúdo do seed, nunca no caminho do aluno |
-| GitHub Actions | Typecheck e avaliação do tutor | Ver [`avaliacao-tutor.md`](avaliacao-tutor.md) |
+| Sem CI por enquanto | Typecheck integral local antes de cada push; avaliação do tutor por comando local | CI é a última coisa do projeto, decidida pelo coordenador |
 
 ## Limites gratuitos que afetam o desenho
 

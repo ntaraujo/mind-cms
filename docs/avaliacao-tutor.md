@@ -17,8 +17,8 @@ A qualidade do tutor é verificada no **desenvolvimento**, não no produto. Não
 ## Como roda
 
 - Casos versionados em `avaliacao/casos/`, um arquivo por categoria.
-- Executada no GitHub Actions quando muda prompt, filtro, regra de decisão ou conteúdo do seed, e manualmente pelo coordenador.
-- O juiz é um modelo mais forte, com chave só do CI, fora do produto.
+- Executada por um comando local (`bun run avaliar-tutor`) quando muda prompt, filtro, regra de decisão ou conteúdo do seed. Automação em CI só quando o coordenador decidir colocar o CI, que é a última etapa do projeto.
+- O juiz é um modelo mais forte, com chave só do ambiente de desenvolvimento, fora do produto.
 - Resultado: relatório versionado em `avaliacao/relatorios/` com nota e justificativa por caso e cobertura por categoria.
 
 ## No produto

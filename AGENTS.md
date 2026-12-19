@@ -103,7 +103,7 @@ Nenhuma delas tem exceção. Quebrar qualquer uma é reprovação automática na
 
 ### 2.11 Nada além do pedido
 
-- Proibido acrescentar: checagem no CI (hash de commit, versão, "frescor"), permissão extra, dependência, infraestrutura paralela (fila, canal de notificação, cache novo), tela, funcionalidade, refatoração do vizinho.
+- Proibido acrescentar: CI ou checagem nele (hash de commit, versão, "frescor"), permissão extra, dependência, infraestrutura paralela (fila, canal de notificação, cache novo), tela, funcionalidade, refatoração do vizinho.
 - Infraestrutura nova só depois de **demonstrar** que o mecanismo existente não resolve, e com decisão registrada.
 - Siga o padrão de infraestrutura do projeto; não contorne um problema montando outro caminho.
 
@@ -118,10 +118,11 @@ Nenhuma delas tem exceção. Quebrar qualquer uma é reprovação automática na
 
 ## 3. Verificação
 
+- **Não há CI.** Não crie GitHub Actions nem qualquer automação de verificação; o CI é a última coisa do projeto e será decidido pelo coordenador.
+- **Antes de cada push, `bun run typecheck` passa fechado no repositório inteiro**, e a formatação do Bun está aplicada. Push com typecheck quebrado é proibido. Informe no PR o comando e o resultado.
 - **Única verificação automática de código: typecheck integral** (e formatação do Bun). Não crie testes unitários, de integração ou de ponta a ponta, nem focados, nem fixtures.
 - **Comportamento se prova manualmente pelo fluxo real**: entre pela tela inicial do produto, com os perfis de demonstração (aluno, admin, plataforma), percorra o caminho completo e capture cada tela. Teste também as ordens fora do comum: refazer, voltar, executar algo depois do seu sucessor.
 - Sem gambiarra no teste: não edite configuração, não injete dado à mão, não pule etapa para "não perder o progresso".
-- Verificações do CI não contam como teste manual.
 
 ---
 
@@ -170,7 +171,7 @@ O estado final só muda por uma issue própria, aprovada pelo coordenador, que a
 
 Cada item abaixo já aconteceu, repetidas vezes, em projetos com esta forma de trabalho. O revisor procura exatamente isto.
 
-- **Checagem inventada no CI.** Verificação de hash de commit, versão ou "frescor" que ninguém pediu.
+- **Checagem inventada no CI.** Criar CI, ou acrescentar a ele verificação de hash de commit, versão ou "frescor" que ninguém pediu.
 - **Migration para salvar o que existe.** Converter os dados atuais em vez de apagar e rodar o seed.
 - **Consertar estado ao vivo.** Editar o banco, o arquivo ou o git de uma execução para "destravar".
 - **Tela ou rota de resgate.** Botão "retomar envio", página de recuperação, endpoint para tirar um item de um estado intermediário.
