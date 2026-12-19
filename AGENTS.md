@@ -118,7 +118,7 @@ Nenhuma delas tem exceção. Quebrar qualquer uma é reprovação automática na
 
 - **Componentes só do shadcn/ui.** Toda tela usa os componentes do shadcn/ui instalados em `packages/ui` pelo `components.json` (`bunx shadcn@latest add <componente>`), sobre Radix, e mantidos em `packages/ui/src/componentes/ui/`. Proibido escrever à mão um componente que imite um do shadcn (botão, campo, cartão, diálogo, menu, barra de progresso, abas etc.). O que o shadcn não tem é composto a partir dos componentes dele.
 - **Tema só com os tokens.** O shadcn é ajustado pelas variáveis semânticas (`background`, `primary`, `muted`…) que apontam para os tokens de [`docs/design.md`](docs/design.md), e pelas variantes no próprio código do componente. Nenhuma cor, fonte ou raio novo.
-- **O app é TanStack Start com SSR, servido por um Worker da Cloudflare** ([`docs/arquitetura.md`](docs/arquitetura.md)). Nunca é exportado nem servido como página estática, SPA ou HTML solto, nem para prévia. Prévia é deploy do mesmo Worker (versão por branch); não existe modo de build alternativo para "facilitar" a hospedagem.
+- **O app é TanStack Start com SSR, servido por um Worker da Cloudflare** ([`docs/arquitetura.md`](docs/arquitetura.md)). Nunca é exportado nem servido como página estática, SPA ou HTML solto, nem para prévia. Não existe modo de build alternativo para "facilitar" a hospedagem, e infraestrutura de deploy só entra pela issue própria, aprovada pelo coordenador.
 
 ---
 
@@ -201,4 +201,4 @@ Cada item abaixo já aconteceu, repetidas vezes, em projetos com esta forma de t
 - **Ambiente misturado.** Subir uma parte com serviço emulado e outra com serviço real, e tratar o erro resultante como bloqueio do fluxo inteiro.
 - **Fazer mais do que o pedido.**
 - **Componente imitando o shadcn.** Botão, cartão ou diálogo escritos à mão "no estilo do shadcn", sem `components.json`.
-- **Front servido como site estático.** Ligar modo SPA ou exportação estática para caber numa hospedagem de prévia, em vez de fazer o deploy do Worker com SSR.
+- **Front servido como site estático.** Ligar modo SPA ou exportação estática para caber numa hospedagem de prévia.
