@@ -9,6 +9,7 @@ import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
 import type { ResolvedorContextos } from "./rotas/contexto";
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
+import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
@@ -47,6 +48,7 @@ export const atenderWorker = async (
   request: Request,
   env: WorkerEnv,
   resolver: ResolvedorContextos,
+  autorizarCatalogo: AutorizarCatalogo = () => Effect.succeed(false),
 ): Promise<Response> => {
   const url = new URL(request.url);
   const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
@@ -64,6 +66,7 @@ export const atenderWorker = async (
         env.CONEXAO_BANCO.connectionString,
         criarPublicadorFila(env.FILA_EVENTOS),
       ),
+      autorizarCatalogo,
       armazenamento: criarArmazenamentoR2(
         env.MIDIA,
         env.MIDIA_UPLOAD,
