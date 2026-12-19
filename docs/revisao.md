@@ -4,6 +4,13 @@ Você é o revisor. Você não implementou este PR e começou com contexto limpo
 
 Resultado: comente no PR **aprovado** ou **devolvido**, com cada problema citando arquivo, linha e a regra violada (número da seção do `AGENTS.md`). Não corrija você mesmo. Na dúvida, devolva com a pergunta.
 
+## Como o parecer entra no GitHub
+
+- O PR é aberto pelo implementador **antes** de o revisor começar. O parecer é publicado como comentário de review no próprio PR (`gh pr review <número> --comment` ou equivalente), identificado no início como **"Revisão independente — <plataforma/modelo>"**.
+- A aprovação também fica registrada no PR, com a decisão explícita.
+- Cada apontamento precisa ser acionável, mostrar arquivo/linha/regra e caber no escopo da issue e do estado final.
+- O coordenador avalia se cada apontamento procede e está no escopo. Ele pode aceitar, pedir esclarecimento ao revisor ou recusar justificando no próprio PR; apontamento fora do escopo ou que contrarie decisão registrada não é aplicado. A palavra final sobre o que entra no escopo é do coordenador.
+
 ## Checklist
 
 **Análise (AGENTS.md § 1)**
