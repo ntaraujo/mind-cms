@@ -8,11 +8,15 @@ import type {
   SituacaoAula,
   ReflexaoId,
   Certificado,
+  SeloPublico,
+  TrechoAssistido,
   UsuarioId,
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import {
+  doublePrecision,
   index,
+  jsonb,
   integer,
   pgPolicy,
   pgTable,
@@ -22,17 +26,22 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
+import type { SituacaoMatricula } from "./maquinas";
+
 import { papelAplicacao } from "../../src/banco/role";
 
 const porEmpresa = (empresaId: AnyPgColumn) =>
   sql`${empresaId} = current_setting('app.empresa_id', true)`;
+
+const porTitular = (empresaId: AnyPgColumn, usuarioId: AnyPgColumn) =>
+  sql`${porEmpresa(empresaId)} and ${usuarioId} = current_setting('app.usuario_id', true)`;
 
 const colunaEmpresa = () => text("empresa_id").notNull().$type<EmpresaId>();
 
 const colunaUsuario = () => text("usuario_id").notNull().$type<UsuarioId>();
 
 const colunaData = (nome: string) =>
-  timestamp(nome, { withTimezone: true, mode: "string" });
+  timestamp(nome, { withTimezone: true, mode: "date" });
 
 export const matriculas = pgTable.withRLS(
   "matriculas",
@@ -42,7 +51,9 @@ export const matriculas = pgTable.withRLS(
     usuarioId: colunaUsuario(),
     cursoId: text("curso_id").notNull().$type<CursoId>(),
     jornadaId: text("jornada_id").notNull().$type<JornadaId>(),
-    situacao: text("situacao").notNull().$type<"ativa" | "concluida">(),
+    situacao: text("situacao")
+      .notNull()
+      .$type<Exclude<SituacaoMatricula, "nao_matriculada">>(),
     criadaEm: colunaData("criada_em").notNull(),
     concluidaEm: colunaData("concluida_em"),
   },
@@ -63,8 +74,8 @@ export const matriculas = pgTable.withRLS(
     pgPolicy("matriculas_por_empresa", {
       for: "all",
       to: papelAplicacao,
-      using: porEmpresa(tabela.empresaId),
-      withCheck: porEmpresa(tabela.empresaId),
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
     }),
   ],
 );
@@ -84,8 +95,13 @@ export const progressoAulas = pgTable.withRLS(
     situacao: text("situacao")
       .notNull()
       .$type<Exclude<SituacaoAula, "nao_iniciada">>(),
-    posicaoAtualSegundos: integer("posicao_atual_segundos").notNull(),
-    tempoAssistidoSegundos: integer("tempo_assistido_segundos").notNull(),
+    posicaoAtualSegundos: doublePrecision("posicao_atual_segundos").notNull(),
+    tempoAssistidoSegundos: doublePrecision(
+      "tempo_assistido_segundos",
+    ).notNull(),
+    trechosAssistidos: jsonb("trechos_assistidos")
+      .$type<readonly TrechoAssistido[]>()
+      .notNull(),
     duracaoTotalSegundos: integer("duracao_total_segundos"),
     iniciadaEm: colunaData("iniciada_em").notNull(),
     concluidaEm: colunaData("concluida_em"),
@@ -104,8 +120,8 @@ export const progressoAulas = pgTable.withRLS(
     pgPolicy("progresso_aulas_por_empresa", {
       for: "all",
       to: papelAplicacao,
-      using: porEmpresa(tabela.empresaId),
-      withCheck: porEmpresa(tabela.empresaId),
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
     }),
   ],
 );
@@ -134,8 +150,8 @@ export const conclusoes = pgTable.withRLS(
     pgPolicy("conclusoes_por_empresa", {
       for: "all",
       to: papelAplicacao,
-      using: porEmpresa(tabela.empresaId),
-      withCheck: porEmpresa(tabela.empresaId),
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
     }),
   ],
 );
@@ -146,8 +162,12 @@ export const certificados = pgTable.withRLS(
     id: text("id").primaryKey().$type<CertificadoId>(),
     empresaId: colunaEmpresa(),
     usuarioId: colunaUsuario(),
-    tipo: text("tipo").notNull().$type<Certificado["tipo"]>(),
-    alvoId: text("alvo_id").notNull(),
+    alvo: jsonb("alvo")
+      .notNull()
+      .$type<
+        | Pick<Extract<Certificado, { tipo: "curso" }>, "tipo" | "cursoId">
+        | Pick<Extract<Certificado, { tipo: "jornada" }>, "tipo" | "jornadaId">
+      >(),
     codigoSelo: text("codigo_selo").notNull(),
     emitidoEm: colunaData("emitido_em").notNull(),
   },
@@ -155,8 +175,8 @@ export const certificados = pgTable.withRLS(
     uniqueIndex("certificados_alvo_unico").on(
       tabela.empresaId,
       tabela.usuarioId,
-      tabela.tipo,
-      tabela.alvoId,
+      sql`(${tabela.alvo}->>'tipo')`,
+      sql`(coalesce(${tabela.alvo}->>'cursoId', ${tabela.alvo}->>'jornadaId'))`,
     ),
     uniqueIndex("certificados_codigo_selo_unico").on(tabela.codigoSelo),
     index("certificados_empresa_usuario_idx").on(
@@ -166,8 +186,8 @@ export const certificados = pgTable.withRLS(
     pgPolicy("certificados_por_empresa", {
       for: "all",
       to: papelAplicacao,
-      using: porEmpresa(tabela.empresaId),
-      withCheck: porEmpresa(tabela.empresaId),
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
     }),
   ],
 );
@@ -189,8 +209,8 @@ export const metasSemanais = pgTable.withRLS(
     pgPolicy("metas_semanais_por_empresa", {
       for: "all",
       to: papelAplicacao,
-      using: porEmpresa(tabela.empresaId),
-      withCheck: porEmpresa(tabela.empresaId),
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
     }),
   ],
 );
@@ -202,6 +222,8 @@ export const reflexoes = pgTable.withRLS(
     empresaId: colunaEmpresa(),
     usuarioId: colunaUsuario(),
     aulaId: text("aula_id").notNull().$type<AulaId>(),
+    cursoId: text("curso_id").notNull().$type<CursoId>(),
+    pergunta: text("pergunta").notNull(),
     textoMascarado: text("texto_mascarado").notNull(),
     enviadaEm: colunaData("enviada_em").notNull(),
   },
@@ -214,8 +236,34 @@ export const reflexoes = pgTable.withRLS(
     pgPolicy("reflexoes_do_proprio_aluno", {
       for: "all",
       to: papelAplicacao,
-      using: sql`${porEmpresa(tabela.empresaId)} and ${tabela.usuarioId} = current_setting('app.usuario_id', true)`,
-      withCheck: sql`${porEmpresa(tabela.empresaId)} and ${tabela.usuarioId} = current_setting('app.usuario_id', true)`,
+      using: porTitular(tabela.empresaId, tabela.usuarioId),
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
+    }),
+  ],
+);
+
+/** Só contém o que o titular divulga ao compartilhar o código imprevisível. */
+export const selosPublicos = pgTable.withRLS(
+  "selos_publicos",
+  {
+    codigoSelo: text("codigo_selo").primaryKey(),
+    empresaId: colunaEmpresa(),
+    usuarioId: colunaUsuario(),
+    tipo: text("tipo").notNull().$type<SeloPublico["tipo"]>(),
+    titulo: text("titulo").notNull(),
+    pessoa: text("pessoa").notNull(),
+    emitidoEm: colunaData("emitido_em").notNull(),
+  },
+  (tabela) => [
+    pgPolicy("selos_publicos_emissao_do_titular", {
+      for: "insert",
+      to: papelAplicacao,
+      withCheck: porTitular(tabela.empresaId, tabela.usuarioId),
+    }),
+    pgPolicy("selos_publicos_consulta_por_codigo", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${tabela.codigoSelo} = current_setting('app.codigo_selo', true)`,
     }),
   ],
 );
