@@ -49,15 +49,17 @@ export const chaveApiCriadaSchema = chaveApiSchema.extend({
 export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 const modoAlunoSchema = z.strictObject({ ativo: z.boolean() });
+export const removerTitularContrato = rotaAutenticada((base) =>
+  base.input(z.strictObject({ usuarioId: usuarioIdSchema })).output(z.null()),
+);
+
 export const identidadeContrato = {
   cadastrarAluno: rotaAutenticada((base) =>
     base
       .input(cadastroAlunoSchema)
       .output(z.strictObject({ usuarioId: usuarioIdSchema })),
   ),
-  removerTitular: rotaAutenticada((base) =>
-    base.input(z.strictObject({ usuarioId: usuarioIdSchema })).output(z.null()),
-  ),
+  removerTitular: removerTitularContrato,
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
