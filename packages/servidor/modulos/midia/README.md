@@ -9,3 +9,5 @@ Módulo documentado em [docs/modulos/midia.md](../../../../docs/modulos/midia.md
 O assinador `@distilled.cloud/aws4signer` é a mesma versão já presente via Alchemy. A referência direta permite assinar `If-None-Match: *` além do tipo de conteúdo no Worker assíncrono existente, para o PUT não sobrescrever um objeto confirmado.
 
 [Captura sanitizada da prova local com duas empresas](evidencias/catalogo-e-privada.png): o trecho foi extraído do terminal de Alchemy/R2/Postgres 17, com perfis fictícios e a decisão do consumidor injetada no servidor. Não é prova de login real, interface ou decisão real do pacote de Conteúdo. O mesmo catálogo foi lido por A e B, a mídia privada de A ficou invisível para B, e a URL da empresa B teve leitura por faixa e expiração verificadas.
+
+[Recorte renderizado do registro de QA no Worker integrado anterior](evidencias/worker-integrado-midia-privada.png), snapshot `9de10b195522c2afccf3ad107f8fbfafbb8971d8`: mídia privada em Alchemy/R2/PostgreSQL locais com sessão real Better Auth, dois contextos de empresa e entrega parcial HTTP 206. É uma prova complementar e não cobre catálogo global, UI, deploy nem a ponta atual do PR.
