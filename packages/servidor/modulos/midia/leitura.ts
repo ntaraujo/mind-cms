@@ -113,6 +113,31 @@ const respostaVazia = (status: number, extras?: Headers) => {
   return new Response(null, { status, headers });
 };
 
+// R2 recebe a faixa em bytes já delimitada pelo tamanho do objeto confirmado.
+const delimitarFaixa = (range: string | null, tamanho: number) => {
+  if (range === null) {
+    return Effect.succeed(null);
+  }
+  const [, primeiro, ultimo] = /^bytes=(\d*)-(\d*)$/i.exec(range) ?? [];
+  if (
+    primeiro === undefined ||
+    ultimo === undefined ||
+    (primeiro === "" && ultimo === "") ||
+    tamanho === 0
+  ) {
+    return Effect.fail(new FaixaMidiaInvalida());
+  }
+  const limite = BigInt(tamanho);
+  const inicio = primeiro === "" ? limite - BigInt(ultimo) : BigInt(primeiro);
+  const fim = primeiro === "" || ultimo === "" ? limite - 1n : BigInt(ultimo);
+  if (fim < inicio || inicio >= limite) {
+    return Effect.fail(new FaixaMidiaInvalida());
+  }
+  return Effect.succeed({
+    inicio: Number(inicio < 0n ? 0n : inicio),
+    fim: Number(fim >= limite ? limite - 1n : fim),
+  });
+};
 const buscarObjeto = (
   bucket: R2Bucket,
   arquivo: MidiaLeitura,
@@ -124,10 +149,7 @@ const buscarObjeto = (
         onlyIf: { etagMatches: arquivo.etag },
         ...(range === null ? {} : { range: new Headers({ range }) }),
       }),
-    catch: (causa) =>
-      causa instanceof Error && causa.message.endsWith("(10039)")
-        ? new FaixaMidiaInvalida()
-        : new FalhaR2({ causa }),
+    catch: (causa) => new FalhaR2({ causa }),
   }).pipe(Effect.timeout("10 seconds"));
 
 const servirArquivo = (
@@ -137,9 +159,15 @@ const servirArquivo = (
   imagens: ImagesBinding,
 ) =>
   Effect.gen(function* () {
-    const faixa =
-      arquivo.tipo === "video" ? request.headers.get("range") : null;
-    const objeto = yield* buscarObjeto(bucket, arquivo, faixa);
+    const faixa = yield* delimitarFaixa(
+      arquivo.tipo === "video" ? request.headers.get("range") : null,
+      arquivo.tamanhoBytes,
+    );
+    const objeto = yield* buscarObjeto(
+      bucket,
+      arquivo,
+      faixa === null ? null : `bytes=${faixa.inicio}-${faixa.fim}`,
+    );
     if (objeto === null || !("body" in objeto)) {
       return respostaVazia(404);
     }
@@ -161,19 +189,24 @@ const servirArquivo = (
     if (arquivo.tipo === "video") {
       headers.set("content-type", "video/mp4");
       headers.set("accept-ranges", "bytes");
-      const intervalo = objeto.range;
-      if (
-        faixa !== null &&
-        intervalo !== undefined &&
-        "offset" in intervalo &&
-        intervalo.offset !== undefined &&
-        intervalo.length !== undefined
-      ) {
+      if (faixa !== null) {
+        const intervalo = objeto.range;
+        const comprimento = faixa.fim - faixa.inicio + 1;
+        if (
+          intervalo === undefined ||
+          !("offset" in intervalo) ||
+          intervalo.offset !== faixa.inicio ||
+          intervalo.length !== comprimento
+        ) {
+          return yield* new FalhaR2({
+            causa: new Error("R2 não retornou a faixa solicitada"),
+          });
+        }
         headers.set(
           "content-range",
-          `bytes ${intervalo.offset}-${intervalo.offset + intervalo.length - 1}/${objeto.size}`,
+          `bytes ${faixa.inicio}-${faixa.fim}/${objeto.size}`,
         );
-        headers.set("content-length", String(intervalo.length));
+        headers.set("content-length", String(comprimento));
         return new Response(objeto.body, { status: 206, headers });
       }
     } else {
