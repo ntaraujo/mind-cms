@@ -70,22 +70,17 @@ const temaEvento = (resposta: RespostaMascarada) => {
     : "documentos_de_apoio";
 };
 
-/** Projeção de autorização preparada pelo catálogo atual, não pelo cliente. */
-export interface FontesAutorizadasTutor {
-  readonly aulas: readonly {
-    readonly aulaId: AulaId;
-    readonly versaoId: string;
-    readonly cursoId: CursoId;
-  }[];
-  readonly documentos: readonly {
-    readonly documentoId: string;
-    readonly versaoId: string;
-  }[];
+/** Forma local das autorizações que as políticas RLS leem da transação. */
+export interface AutorizacaoIndiceTutor {
+  readonly versoesAulaPorId: Readonly<
+    Record<string, readonly [versaoId: string, cursoId: CursoId]>
+  >;
+  readonly versoesDocumentoPorId: Readonly<Record<string, string>>;
 }
 
 export const buscarTrechos = (
   contexto: ContextoAutenticado,
-  fontes: FontesAutorizadasTutor,
+  autorizacao: AutorizacaoIndiceTutor,
   vetor: number[],
   aulaAberta: AulaId | null,
 ) =>
@@ -93,21 +88,9 @@ export const buscarTrechos = (
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, ({ consultas }) =>
       Effect.gen(function* () {
-        const aulas = Object.fromEntries(
-          fontes.aulas.map(({ aulaId, versaoId, cursoId }) => [
-            aulaId,
-            [versaoId, cursoId],
-          ]),
-        );
-        const documentos = Object.fromEntries(
-          fontes.documentos.map(({ documentoId, versaoId }) => [
-            documentoId,
-            versaoId,
-          ]),
-        );
         yield* consultas.execute(sql`select
-          set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(aulas)}, true),
-          set_config('app.tutor_documentos_autorizados', ${JSON.stringify(documentos)}, true)`);
+          set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(autorizacao.versoesAulaPorId)}, true),
+          set_config('app.tutor_documentos_autorizados', ${JSON.stringify(autorizacao.versoesDocumentoPorId)}, true)`);
         const proximos = yield* consultas
           .select({ fonte: tutorTrechos.fonte })
           .from(tutorTrechos)

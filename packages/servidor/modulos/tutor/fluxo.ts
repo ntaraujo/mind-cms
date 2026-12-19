@@ -23,7 +23,7 @@ import {
   buscarTrechos,
   gravarResposta,
   type AgendamentoRetencaoTutor,
-  type FontesAutorizadasTutor,
+  type AutorizacaoIndiceTutor,
 } from "./repositorio";
 
 type Etapa = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
@@ -55,7 +55,7 @@ export interface Fronteiras {
   ) => Effect.Effect<boolean, FalhaFronteiraTutor>;
   readonly fontesAutorizadas: (
     contexto: ContextoAutenticado,
-  ) => Effect.Effect<FontesAutorizadasTutor, FalhaFronteiraTutor>;
+  ) => Effect.Effect<AutorizacaoIndiceTutor, FalhaFronteiraTutor>;
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
