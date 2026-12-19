@@ -61,7 +61,7 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
     evaluate: () => stream,
     onError: (causa) => falha("resposta", causa),
   }).pipe(
-    Stream.decodeText(),
+    (origem) => Stream.decodeText(origem),
     Stream.splitLines,
     Stream.filter((linha) => linha.startsWith("data:")),
     Stream.map((linha) => linha.slice(5).trim()),
@@ -95,11 +95,13 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
         return trecho.data;
       }),
     ),
-    Stream.timeoutOrElse("20 seconds", () =>
-      Stream.fail(
-        falha("resposta", new Error("Prazo do fluxo do modelo esgotado")),
-      ),
-    ),
+    Stream.timeoutOrElse({
+      duration: "20 seconds",
+      orElse: () =>
+        Stream.fail(
+          falha("resposta", new Error("Prazo do fluxo do modelo esgotado")),
+        ),
+    }),
   );
 
 const habilidadeForaDoEscopo = "fora_do_escopo";
