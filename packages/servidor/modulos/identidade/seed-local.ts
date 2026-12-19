@@ -115,6 +115,16 @@ await Effect.runPromise(
         createdAt: agora,
       });
     }
+    await tx.execute(
+      sql`select set_config('app.empresa_id', 'empresa-ponte', true)`,
+    );
+    await tx.insert(membroIdentidade).values({
+      id: crypto.randomUUID(),
+      organizationId: "empresa-ponte",
+      userId: "usuario-marina",
+      role: "aluno",
+      createdAt: new Date(agora.getTime() + 1),
+    });
   }),
 );
 console.log(`Identidades de demonstração carregadas no banco local ${banco}.`);

@@ -133,6 +133,20 @@ export const rotasIdentidade = (
         return { usuarioId: cadastro.usuarioId };
       },
     ),
+    removerTitular: autenticada(procedimento.removerTitular).handler(
+      async ({ context, input }) => {
+        await autorizar(
+          context,
+          "identidade.removerTitular",
+          context.papeis.includes("plataforma"),
+        );
+        const eventos = await executarIdentidade(
+          operacoes.removerTitular(context, input.usuarioId),
+        );
+        await Effect.runPromise(publicarEventosPosCommit(publicador, eventos));
+        return null;
+      },
+    ),
     entrar: publica(procedimento.entrar).handler(async ({ input }) => {
       const login = await executarIdentidade(
         operacoes.entrar({ email: input.email, password: input.senha }),
