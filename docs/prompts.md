@@ -19,3 +19,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: montar os workspaces com `tsconfig.base.json` no modo mais estrito, `bun run typecheck` com `bun check --no-script` e `bun run format` com `bun fmt`; garantir a regra de dependência pela instalação isolada; criar os 14 diretórios de módulos do servidor com README apontando para `docs/modulos/`; definir ids marcados, papéis, contextos autenticado e de chave de API, envelope e catálogo dos 14 eventos com payload `never`, erros base tipados e o padrão de rota oRPC com metadado de contexto; implementar o mock e o esqueleto do servidor em Effect; sem CI, testes automatizados, banco, Worker ou telas.
 - **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
 - **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
+
+## 2026-12-19 · Privacidade (#9)
+
+- **Ferramenta**: Codex (ChatGPT), a partir do contrato preliminar do OpenCode.
+- **Objetivo**: completar o filtro fixo, o registro de consentimentos, os pedidos do titular, a auditoria e o consumo de eventos no servidor e no mock, sem alterar a UI.
+- **Direção que mudou o trabalho (resumo)**: manter o contrato de mascaramento autenticado e o branch empilhado sobre a base do servidor; usar a transação contextualizada para escrita de dados e de eventos; aplicar prazo operacional padrão configurável de 15 dias a todos os tipos de pedido, sem apresentá-lo como prazo legal geral.
+- **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker depende de integrar Identidade; a entrega de auditoria fora de ordem após uma exclusão requer decisão de retenção.
