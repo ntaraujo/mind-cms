@@ -8,6 +8,7 @@ export * from "./ids";
 export * from "./identidade";
 export * from "./rota";
 export * from "./tutor";
+export * from "./tutor-modelos";
 
 export const contrato = {
   identidade: identidadeContrato,
