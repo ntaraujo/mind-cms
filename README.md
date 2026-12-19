@@ -4,6 +4,13 @@ Plataforma de cursos com trilhas para liderança e bem-estar no trabalho, constr
 
 Este repositório começa pela documentação: o **estado final** é descrito primeiro, e as fases de implementação são consequência dele. O código é escrito por um conjunto de agentes de IA coordenados por issues, com revisão independente obrigatória em toda mudança.
 
+## Como rodar
+
+```sh
+bun install
+bun run typecheck
+```
+
 ## Por onde começar
 
 | Você é | Leia, nesta ordem |

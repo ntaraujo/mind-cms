@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const empresaIdSchema = z.string().min(1).brand<"EmpresaId">();
+export type EmpresaId = z.infer<typeof empresaIdSchema>;
+
+export const usuarioIdSchema = z.string().min(1).brand<"UsuarioId">();
+export type UsuarioId = z.infer<typeof usuarioIdSchema>;
+
+export const jornadaIdSchema = z.string().min(1).brand<"JornadaId">();
+export type JornadaId = z.infer<typeof jornadaIdSchema>;
+
+export const cursoIdSchema = z.string().min(1).brand<"CursoId">();
+export type CursoId = z.infer<typeof cursoIdSchema>;
+
+export const moduloIdSchema = z.string().min(1).brand<"ModuloId">();
+export type ModuloId = z.infer<typeof moduloIdSchema>;
+
+export const aulaIdSchema = z.string().min(1).brand<"AulaId">();
+export type AulaId = z.infer<typeof aulaIdSchema>;
+
+export const eventoAoVivoIdSchema = z.string().min(1).brand<"EventoAoVivoId">();
+export type EventoAoVivoId = z.infer<typeof eventoAoVivoIdSchema>;
+
+export const sessaoIdSchema = z.string().min(1).brand<"SessaoId">();
+export type SessaoId = z.infer<typeof sessaoIdSchema>;
+
+export const eventoDominioIdSchema = z
+  .string()
+  .min(1)
+  .brand<"EventoDominioId">();
+export type EventoDominioId = z.infer<typeof eventoDominioIdSchema>;

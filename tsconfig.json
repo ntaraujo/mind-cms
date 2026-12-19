@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [
+    { "path": "packages/contrato" },
+    { "path": "packages/mock" },
+    { "path": "packages/servidor" },
+    { "path": "packages/ui" },
+    { "path": "packages/seed" }
+  ]
+}

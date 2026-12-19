@@ -11,3 +11,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: ler o e-mail e o PDF do case; abrir o site da Mind e os perfis públicos dos executivos; levantar assuntos aproveitáveis; depois revisar tela a tela um protótipo HTML, discutir cada módulo, a stack e as restrições de custo zero e LGPD, e documentar tudo como estado final, sem misturar com fases.
 - **Correções feitas no caminho**: identificação errada da plataforma atual; descrição errada do modelo de decisão (corrigida para manter ou fechar por candidato); busca incompleta de filtros de dados pessoais no navegador (havia opções); mapa de módulos refeito para mostrar quem fala com quem.
 - **Saída**: esta pasta `docs/`.
+
+## 2026-12-19 · Espinha do monorepo e do contrato (#1)
+
+- **Ferramenta**: OpenCode (DeepSeek V4.1 Flash 1214).
+- **Objetivo**: criar o monorepo em Bun com os cinco workspaces, o typecheck integral, a formatação nativa, a espinha do contrato e a rota `identidade.sessaoAtual` no mock em memória.
+- **Prompt (resumo fiel)**: montar os workspaces com `tsconfig.base.json` no modo mais estrito, `bun run typecheck` com `bun check --no-script` e `bun run format` com `bun fmt`; garantir a regra de dependência pela instalação isolada; criar os 14 diretórios de módulos do servidor com README apontando para `docs/modulos/`; definir ids marcados, papéis, contextos autenticado e de chave de API, envelope e catálogo dos 14 eventos com payload `never`, erros base tipados e o padrão de rota oRPC com metadado de contexto; implementar o mock e o esqueleto do servidor em Effect; sem CI, testes automatizados, banco, Worker ou telas.
+- **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
+- **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
