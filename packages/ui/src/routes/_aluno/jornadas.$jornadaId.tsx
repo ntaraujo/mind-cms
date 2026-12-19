@@ -1,0 +1,187 @@
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Award, Check } from "lucide-react";
+
+import { jornadaIdSchema } from "@mind/contrato";
+
+import { MetaCurso, rotuloAvanco } from "../../componentes/curso";
+import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
+import { estiloBotao } from "../../componentes/ui/botao";
+import { chamar } from "../../contrato/erros";
+import { indexarAvanco } from "../../lib/catalogo";
+import { cn } from "../../lib/cn";
+import { formatarDataLonga, plural } from "../../lib/formato";
+
+export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
+  params: {
+    parse: (params) => ({ jornadaId: jornadaIdSchema.parse(params.jornadaId) }),
+    stringify: (params) => ({ jornadaId: params.jornadaId }),
+  },
+  loader: async ({ context: { cliente }, params }) => {
+    const [jornada, progresso] = await Promise.all([
+      chamar(cliente.conteudo.jornada({ jornadaId: params.jornadaId })),
+      cliente.progresso.meu(),
+    ]);
+    if (!jornada.ok && jornada.codigo === "NAO_ENCONTRADO") throw notFound();
+    if (!jornada.ok) throw new Error(jornada.mensagem);
+    return { ...jornada.valor, progresso };
+  },
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title:
+          loaderData === undefined
+            ? "Jornada · Trilhas"
+            : `${loaderData.jornada.nome} · ${loaderData.jornada.tema} · Trilhas`,
+      },
+    ],
+  }),
+  component: TelaJornada,
+});
+
+function TelaJornada() {
+  const { jornada, cursos, progresso } = Route.useLoaderData();
+  const avanco = indexarAvanco(progresso);
+  const cor = corDoPilar[jornada.pilar];
+  const concluidas = cursos.reduce(
+    (soma, curso) => soma + (avanco.get(curso.id)?.concluidas ?? 0),
+    0,
+  );
+  const total = cursos.reduce((soma, curso) => soma + curso.totalAulas, 0);
+  const certificado = progresso.certificados.find(
+    (item) => item.tipo === "jornada" && item.jornadaId === jornada.id,
+  );
+  const cursosConcluidos = cursos.filter((curso) => {
+    const item = avanco.get(curso.id);
+    return item !== undefined && item.concluidas === item.total;
+  }).length;
+
+  return (
+    <div className="flex flex-col gap-10 pt-4 md:pt-6">
+      <nav aria-label="Você está em" className="text-sm">
+        <Link
+          to="/catalogo"
+          className="font-bold underline-offset-4 hover:underline"
+        >
+          Catálogo
+        </Link>
+        <span aria-hidden className="px-2 text-cinza-300">
+          /
+        </span>
+        <span className="text-cinza-300">Jornada {jornada.nome}</span>
+      </nav>
+
+      <header
+        className={cn(
+          "flex flex-col gap-6 rounded-cartao p-6 md:p-10",
+          cor.tom16,
+        )}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-bold uppercase tracking-[0.04em]">
+            Jornada
+          </p>
+          <h1 className="text-titulo-2 md:text-titulo-1">
+            {jornada.nome} · {jornada.tema}
+          </h1>
+          <p className="leitura text-corpo">{jornada.descricao}</p>
+        </div>
+        <div className="flex max-w-xl flex-col gap-2">
+          <BarraProgresso
+            fracao={total === 0 ? 0 : concluidas / total}
+            pilar={jornada.pilar}
+            rotulo={`Progresso na jornada ${jornada.nome}`}
+            className="bg-light"
+          />
+          <p className="text-sm font-bold">
+            {concluidas} de {plural(total, "aula", "aulas")} ·{" "}
+            {cursosConcluidos} de{" "}
+            {plural(cursos.length, "curso concluído", "cursos concluídos")}
+          </p>
+        </div>
+      </header>
+
+      <section aria-labelledby="titulo-cursos" className="flex flex-col gap-4">
+        <h2 id="titulo-cursos" className="text-titulo-3 md:text-[1.5rem]">
+          Cursos, na ordem sugerida
+        </h2>
+        <ol className="flex flex-col gap-3">
+          {cursos.map((curso, indice) => {
+            const item = avanco.get(curso.id) ?? null;
+            const concluido = item !== null && item.concluidas === item.total;
+            const iniciado = item !== null && item.concluidas > 0;
+            return (
+              <li
+                key={curso.id}
+                className="flex flex-col gap-4 rounded-cartao bg-light p-5 md:flex-row md:items-center md:gap-6 md:p-6"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-12 shrink-0 place-items-center rounded-redondo text-lg font-black",
+                    concluido ? "bg-check text-dark" : cor.tom16,
+                  )}
+                >
+                  {concluido ? <Check className="size-6" /> : indice + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <h3 className="text-titulo-3">{curso.titulo}</h3>
+                  <p className="text-cinza-300">{curso.subtitulo}</p>
+                  <MetaCurso curso={curso} />
+                  <div className="flex max-w-md items-center gap-3">
+                    <BarraProgresso
+                      fracao={item === null ? 0 : item.concluidas / item.total}
+                      pilar={jornada.pilar}
+                      rotulo={`Progresso em ${curso.titulo}`}
+                    />
+                    <span className="shrink-0 text-sm font-bold">
+                      {rotuloAvanco(item)}
+                    </span>
+                  </div>
+                </div>
+                <Link
+                  to="/cursos/$cursoId"
+                  params={{ cursoId: curso.id }}
+                  className={estiloBotao({
+                    variante: concluido ? "secundario" : "principal",
+                  })}
+                  aria-label={`${concluido ? "Rever" : iniciado ? "Continuar" : "Começar"} ${curso.titulo}`}
+                >
+                  {concluido ? "Rever" : iniciado ? "Continuar" : "Começar"}
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-cartao bg-light p-6 md:flex-row md:items-center md:gap-6 md:p-8">
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-14 shrink-0 place-items-center rounded-redondo",
+            certificado === undefined ? "bg-cinza-50" : cor.preenchimento,
+          )}
+        >
+          <Award
+            className={cn(
+              "size-7",
+              certificado === undefined
+                ? "text-cinza-300"
+                : cor.textoSobrePreenchimento,
+            )}
+          />
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-titulo-3">
+            Certificado da jornada {jornada.nome}
+          </h2>
+          <p className="text-cinza-300">
+            {certificado === undefined
+              ? `Conclua os ${plural(cursos.length, "curso", "cursos")} desta jornada para receber o certificado com selo digital.`
+              : `Emitido em ${formatarDataLonga(certificado.emitidoEm)}. Selo ${certificado.codigoSelo}.`}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,291 @@
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import {
+  Award,
+  Check,
+  CircleDashed,
+  FileText,
+  PlayCircle,
+  Video,
+} from "lucide-react";
+
+import { cursoIdSchema, type ProgressoAula } from "@mind/contrato";
+
+import { MetaCurso } from "../../componentes/curso";
+import {
+  BarraProgresso,
+  EtiquetaJornada,
+  corDoPilar,
+} from "../../componentes/pilar";
+import { estiloBotao } from "../../componentes/ui/botao";
+import { chamar } from "../../contrato/erros";
+import { cn } from "../../lib/cn";
+import {
+  formatarDataLonga,
+  formatarDuracao,
+  plural,
+  porcentagem,
+} from "../../lib/formato";
+
+export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
+  params: {
+    parse: (params) => ({ cursoId: cursoIdSchema.parse(params.cursoId) }),
+    stringify: (params) => ({ cursoId: params.cursoId }),
+  },
+  loader: async ({ context: { cliente }, params }) => {
+    const curso = await chamar(
+      cliente.conteudo.curso({ cursoId: params.cursoId }),
+    );
+    if (!curso.ok && curso.codigo === "NAO_ENCONTRADO") throw notFound();
+    if (!curso.ok) throw new Error(curso.mensagem);
+    const [progresso, meu] = await Promise.all([
+      cliente.progresso.doCurso({ cursoId: params.cursoId }),
+      cliente.progresso.meu(),
+    ]);
+    return { ...curso.valor, progresso, certificados: meu.certificados };
+  },
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title:
+          loaderData === undefined
+            ? "Curso · Trilhas"
+            : `${loaderData.curso.titulo} · Trilhas`,
+      },
+    ],
+  }),
+  component: TelaCurso,
+});
+
+function IconeSituacao({
+  progresso,
+}: {
+  progresso: ProgressoAula | undefined;
+}) {
+  if (progresso !== undefined && progresso.situacao === "concluida") {
+    return (
+      <span className="grid size-8 shrink-0 place-items-center rounded-redondo bg-check">
+        <Check aria-hidden className="size-4 text-dark" />
+        <span className="sr-only">Concluída</span>
+      </span>
+    );
+  }
+  if (progresso !== undefined && progresso.situacao === "em_andamento") {
+    return (
+      <span className="grid size-8 shrink-0 place-items-center rounded-redondo bg-amarelo">
+        <CircleDashed aria-hidden className="size-4 text-dark" />
+        <span className="sr-only">Em andamento</span>
+      </span>
+    );
+  }
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-redondo border-2 border-cinza-100">
+      <span className="sr-only">Não iniciada</span>
+    </span>
+  );
+}
+
+function TelaCurso() {
+  const { curso, jornada, progresso, certificados } = Route.useLoaderData();
+  const porAula = new Map(progresso.aulas.map((aula) => [aula.aulaId, aula]));
+  const aulas = curso.modulos.flatMap((modulo) => modulo.aulas);
+  const primeira = aulas[0];
+  const proxima = aulas.find(
+    (aula) => porAula.get(aula.id)?.situacao !== "concluida",
+  );
+  const concluido = progresso.aulasConcluidas === progresso.totalAulas;
+  const iniciado = progresso.ultimaAtividadeEm !== null;
+  const certificado = certificados.find(
+    (item) => item.tipo === "curso" && item.cursoId === curso.id,
+  );
+  const cor = corDoPilar[jornada.pilar];
+
+  return (
+    <div className="flex flex-col gap-10 pt-4 md:pt-6">
+      <nav aria-label="Você está em" className="text-sm">
+        <Link
+          to="/jornadas/$jornadaId"
+          params={{ jornadaId: jornada.id }}
+          className="font-bold underline-offset-4 hover:underline"
+        >
+          Jornada {jornada.nome}
+        </Link>
+        <span aria-hidden className="px-2 text-cinza-300">
+          /
+        </span>
+        <span className="text-cinza-300">{curso.titulo}</span>
+      </nav>
+
+      <header className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="flex flex-col gap-4">
+          <EtiquetaJornada
+            pilar={jornada.pilar}
+            nome={jornada.nome}
+            tema={jornada.tema}
+            className="w-fit"
+          />
+          <h1 className="text-titulo-2 md:text-titulo-1">{curso.titulo}</h1>
+          <p className="leitura text-corpo text-cinza-300">{curso.descricao}</p>
+          <MetaCurso curso={curso} />
+        </div>
+        <aside className="flex flex-col gap-4 rounded-cartao bg-light p-6">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-bold">
+              {concluido
+                ? "Curso concluído"
+                : `${progresso.aulasConcluidas} de ${plural(progresso.totalAulas, "aula", "aulas")}`}
+            </p>
+            <BarraProgresso
+              fracao={progresso.aulasConcluidas / progresso.totalAulas}
+              pilar={jornada.pilar}
+              rotulo={`Progresso em ${curso.titulo}`}
+            />
+          </div>
+          {proxima === undefined ? (
+            primeira === undefined ? null : (
+              <Link
+                to="/aulas/$aulaId"
+                params={{ aulaId: primeira.id }}
+                className={estiloBotao({ variante: "secundario" })}
+              >
+                Rever desde o início
+              </Link>
+            )
+          ) : (
+            <Link
+              to="/aulas/$aulaId"
+              params={{ aulaId: proxima.id }}
+              className={estiloBotao()}
+            >
+              <PlayCircle aria-hidden />
+              {iniciado ? "Continuar" : "Começar o curso"}
+            </Link>
+          )}
+          {proxima === undefined ? null : (
+            <p className="text-sm text-cinza-300">
+              {iniciado ? "Próxima aula: " : "Primeira aula: "}
+              <span className="font-bold text-dark">{proxima.titulo}</span>
+            </p>
+          )}
+        </aside>
+      </header>
+
+      <section
+        aria-labelledby="titulo-objetivos"
+        className="flex flex-col gap-4"
+      >
+        <h2 id="titulo-objetivos" className="text-titulo-3 md:text-[1.5rem]">
+          O que você leva deste curso
+        </h2>
+        <ul className="grid gap-3 md:grid-cols-3">
+          {curso.objetivos.map((objetivo) => (
+            <li
+              key={objetivo}
+              className={cn(
+                "flex gap-3 rounded-quadro p-5 font-bold",
+                cor.tom8,
+              )}
+            >
+              <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
+              {objetivo}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="titulo-modulos" className="flex flex-col gap-4">
+        <h2 id="titulo-modulos" className="text-titulo-3 md:text-[1.5rem]">
+          {plural(curso.modulos.length, "módulo", "módulos")}
+        </h2>
+        <ol className="flex flex-col gap-4">
+          {curso.modulos.map((modulo, indice) => {
+            const feitas = modulo.aulas.filter(
+              (aula) => porAula.get(aula.id)?.situacao === "concluida",
+            ).length;
+            return (
+              <li
+                key={modulo.id}
+                className="rounded-cartao bg-light p-5 md:p-6"
+              >
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-titulo-3">
+                    <span className="mr-2 text-cinza-300">
+                      {String(indice + 1).padStart(2, "0")}
+                    </span>
+                    {modulo.titulo}
+                  </h3>
+                  <span className="text-sm font-bold text-cinza-300">
+                    {feitas} de {modulo.aulas.length}
+                  </span>
+                </div>
+                <ul className="flex flex-col">
+                  {modulo.aulas.map((aula) => {
+                    const situacao = porAula.get(aula.id);
+                    return (
+                      <li
+                        key={aula.id}
+                        className="border-t border-cinza-100 first:border-t-0"
+                      >
+                        <Link
+                          to="/aulas/$aulaId"
+                          params={{ aulaId: aula.id }}
+                          className="-mx-3 flex min-h-16 items-center gap-4 rounded-quadro px-3 py-3 transition-colors hover:bg-cinza-50"
+                        >
+                          <IconeSituacao progresso={situacao} />
+                          <span className="min-w-0 flex-1 font-bold">
+                            {aula.titulo}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5 text-sm text-cinza-300">
+                            {aula.formato === "video" ? (
+                              <Video aria-hidden className="size-4" />
+                            ) : (
+                              <FileText aria-hidden className="size-4" />
+                            )}
+                            <span className="sr-only">
+                              {aula.formato === "video" ? "Vídeo" : "Texto"},
+                            </span>
+                            {situacao !== undefined &&
+                            situacao.formato === "video" &&
+                            situacao.situacao === "em_andamento"
+                              ? porcentagem(situacao.fracaoAssistida)
+                              : formatarDuracao(aula.duracaoMinutos)}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-cartao bg-light p-6 md:flex-row md:items-center md:gap-6 md:p-8">
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-14 shrink-0 place-items-center rounded-redondo",
+            certificado === undefined ? "bg-cinza-50" : cor.preenchimento,
+          )}
+        >
+          <Award
+            className={cn(
+              "size-7",
+              certificado === undefined
+                ? "text-cinza-300"
+                : cor.textoSobrePreenchimento,
+            )}
+          />
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-titulo-3">Certificado do curso</h2>
+          <p className="text-cinza-300">
+            {certificado === undefined
+              ? `Conclua as ${progresso.totalAulas} aulas para receber o certificado com selo digital.`
+              : `Emitido em ${formatarDataLonga(certificado.emitidoEm)}. Selo ${certificado.codigoSelo}.`}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

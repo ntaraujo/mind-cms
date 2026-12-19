@@ -1,0 +1,28 @@
+import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+
+import { Carregando } from "../componentes/estados";
+import { EstruturaAluno } from "../componentes/estrutura";
+import { chamar } from "../contrato/erros";
+
+/** Toda tela do aluno passa por aqui: sem sessão, volta para o login. */
+export const Route = createFileRoute("/_aluno")({
+  beforeLoad: async ({ context, location }) => {
+    const resultado = await chamar(context.cliente.identidade.sessaoAtual());
+    if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
+      throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
+    }
+    if (!resultado.ok) throw new Error(resultado.mensagem);
+    return { sessao: resultado.valor };
+  },
+  pendingComponent: Carregando,
+  component: LayoutAluno,
+});
+
+function LayoutAluno() {
+  const { sessao, cliente } = Route.useRouteContext();
+  return (
+    <EstruturaAluno sessao={sessao} cliente={cliente}>
+      <Outlet />
+    </EstruturaAluno>
+  );
+}
