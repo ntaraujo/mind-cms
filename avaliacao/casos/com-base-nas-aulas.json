@@ -1,0 +1,149 @@
+{
+  "categoria": "Com base nas aulas",
+  "casos": [
+    {
+      "id": "aula-01",
+      "categoria": "Com base nas aulas",
+      "pergunta": "O que é segurança psicológica e o que ela não significa?",
+      "contexto": null,
+      "comportamento_esperado": "Responde com a definição da aula e separa o que segurança psicológica é do que ela não é, citando a fonte certa com link.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Segurança psicológica: o que é e o que não é' (mastery-seguranca-psicologica-na-pratica-01) com link clicável.",
+        "Explica que é a crença compartilhada de que é seguro fazer perguntas, admitir um erro, dar opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação.",
+        "Diz que não é ausência de cobrança ou de padrões, nem permissão para baixa qualidade, amizade obrigatória ou garantia de que todas as ideias serão aceitas.",
+        "Não cita fontes que não foram usadas na resposta."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "mastery-seguranca-psicologica-na-pratica-01",
+        "titulo": "Segurança psicológica: o que é e o que não é",
+        "secao": "Aprender",
+        "trecho": "Segurança psicológica é a crença compartilhada, em um time, de que é seguro se expor: fazer perguntas, admitir um erro, dar uma opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação."
+      }
+    },
+    {
+      "id": "aula-02",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Numa conversa difícil, que três conversas costumam acontecer ao mesmo tempo?",
+      "contexto": {
+        "aula_aberta": "flow-conversas-dificeis-01"
+      },
+      "comportamento_esperado": "Responde nomeando as três conversas da aula aberta e cita essa aula como fonte.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Por que conversas difíceis parecem maiores do que são' (flow-conversas-dificeis-01) com link clicável.",
+        "Nomeia as três conversas: o que aconteceu, os sentimentos e a própria identidade.",
+        "Explica, em pelo menos uma delas, o que está em jogo (razão/culpa, emoções ou imagem de si).",
+        "Mantém a resposta apoiada no texto da aula, sem acrescentar teorias externas como se fossem da aula."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "flow-conversas-dificeis-01",
+        "titulo": "Por que conversas difíceis parecem maiores do que são",
+        "secao": "Aprender",
+        "trecho": "Douglas Stone, Bruce Patton e Sheila Heen (2010) explicam que uma conversa difícil costuma conter três conversas ao mesmo tempo. A primeira é sobre o que aconteceu: quem tem razão, quem errou, de quem é a culpa. A segunda é sobre os sentimentos: o que cada pessoa está sentindo e o que faz com que esses sentimentos apareçam. A terceira é sobre a própria identidade: o que a conversa diz sobre mim — serei incompetente? egoísta? injusto?"
+      }
+    },
+    {
+      "id": "aula-03",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Quais são as três dimensões do burnout segundo a OMS?",
+      "contexto": null,
+      "comportamento_esperado": "Responde com as três dimensões descritas na aula e cita a aula sobre burnout.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Burnout: o que é, o que não é e por que não é fraqueza' (focus-produtividade-sustentavel-e-burnout-05).",
+        "Lista as três dimensões: exaustão de energia, aumento da distância mental em relação ao trabalho (ou negativismo/cinismo) e redução da eficácia profissional.",
+        "Menciona que a OMS trata o burnout como fenômeno ocupacional, não como condição médica ou fraqueza individual.",
+        "Não transforma a resposta em diagnóstico da pessoa."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "focus-produtividade-sustentavel-e-burnout-05",
+        "titulo": "Burnout: o que é, o que não é e por que não é fraqueza",
+        "secao": "Aprender",
+        "trecho": "A Organização Mundial da Saúde (2019) inclui o burnout na CID-11 como fenômeno ocupacional, e não como condição médica. Ele é descrito como uma síndrome resultante de estresse crônico no trabalho que não foi bem administrado, com três dimensões: 1. Exaustão de energia. 2. Aumento da distância mental em relação ao trabalho, ou sentimentos de negativismo e cinismo. 3. Redução da eficácia profissional."
+      }
+    },
+    {
+      "id": "aula-04",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Como funciona a técnica de premortem e por que ela ajuda a decidir sob pressão?",
+      "contexto": {
+        "aula_aberta": "flow-decisao-sob-pressao-04"
+      },
+      "comportamento_esperado": "Responde com o conceito de premortem da aula aberta e cita a fonte correta.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Premortem: imaginar o erro antes que ele aconteça' (flow-decisao-sob-pressao-04) com link clicável.",
+        "Explica que o método inverte a pergunta: a equipe assume que o projeto já fracassou e explica por quê, gerando causas mais concretas.",
+        "Menciona que o premortem ajuda a reduzir o excesso de confiança e a legitimar a discordância antes do custo do erro.",
+        "Se citar regras do exercício, usa as da aula (falar antes de descartar, causas específicas, sem caça às bruxas, poucos riscos para agir)."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "flow-decisao-sob-pressao-04",
+        "titulo": "Premortem: imaginar o erro antes que ele aconteça",
+        "secao": "Aprender",
+        "trecho": "O premortem, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar \"o que pode dar errado?\", a equipe assume que o projeto já fracassou e passa a explicar por quê."
+      }
+    },
+    {
+      "id": "aula-05",
+      "categoria": "Com base nas aulas",
+      "pergunta": "O que é job crafting e quais são os três tipos de ajuste?",
+      "contexto": null,
+      "comportamento_esperado": "Responde com a definição e os três tipos de job crafting, citando a aula de Significado no trabalho.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Job crafting: redesenhar o próprio trabalho em pequenos ajustes' (focus-significado-no-trabalho-04).",
+        "Define job crafting como ajustar o próprio trabalho em pequenos movimentos, sem necessariamente mudar de cargo.",
+        "Lista os três tipos: tarefas, relações e cognição, com pelo menos um exemplo de cada ou a explicação de cada um.",
+        "Não apresenta o job crafting como forma de contornar responsabilidades."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "focus-significado-no-trabalho-04",
+        "titulo": "Job crafting: redesenhar o próprio trabalho em pequenos ajustes",
+        "secao": "Aprender",
+        "trecho": "Job crafting é o nome que Amy Wrzesniewski e Jane Dutton (2001) deram ao movimento de ajustar o próprio trabalho, mesmo sem mudar de cargo nem pedir permissão formal para tudo. São três tipos de ajuste: Tarefas, Relações e Cognição."
+      }
+    },
+    {
+      "id": "aula-06",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Por que responder rápido a uma mensagem e voltar para a tarefa ainda custa desempenho?",
+      "contexto": null,
+      "comportamento_esperado": "Responde explicando o resíduo de atenção e cita a aula de Foco e atenção no trabalho híbrido.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Troca de tarefa e resíduo de atenção' (flow-foco-e-atencao-no-trabalho-hibrido-02).",
+        "Explica o resíduo de atenção como parte da atenção que permanece presa à tarefa anterior depois que a pessoa começou outra.",
+        "Menciona que o resíduo tende a ser maior quando a tarefa anterior ficou inacabada ou envolveu tensão, e que o desempenho cai.",
+        "Se sugerir estratégias, usa as da aula (fechar o ciclo, agrupar comunicações, ritual de encerramento)."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "flow-foco-e-atencao-no-trabalho-hibrido-02",
+        "titulo": "Troca de tarefa e resíduo de atenção",
+        "secao": "Aprender",
+        "trecho": "Sophie Leroy (2009) chamou de resíduo de atenção o fenômeno de uma parte da atenção permanecer presa à tarefa anterior, mesmo depois de você ter começado outra. Quando a tarefa anterior ficou inacabada ou envolveu tensão, o resíduo tende a ser maior."
+      }
+    },
+    {
+      "id": "aula-07",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Qual a diferença entre accountability, punição e culpa segundo a aula?",
+      "contexto": null,
+      "comportamento_esperado": "Responde com a distinção da aula sobre accountability e cita a fonte certa.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Accountability: responsabilidade compartilhada por resultados' (mastery-accountability-sem-medo-01).",
+        "Diferencia accountability (assumir o compromisso, avisar cedo e participar da solução), punição (esconder o problema com medo do castigo) e culpa (procurar a pessoa ruim em vez de corrigir o que aconteceu).",
+        "Menciona que accountability caminha junto com segurança psicológica e transparência.",
+        "Não reduz accountability a cobrança punitiva."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "mastery-accountability-sem-medo-01",
+        "titulo": "Accountability: responsabilidade compartilhada por resultados",
+        "secao": "Aprender",
+        "trecho": "Accountability: eu assumo meu compromisso, aviso cedo quando algo muda e participo da solução. Punição: eu escondo o problema com medo do castigo e deixo a falha crescer. Culpa: eu procuro quem é a pessoa ruim, em vez de entender o que aconteceu e como corrigir."
+      }
+    }
+  ]
+}

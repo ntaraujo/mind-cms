@@ -1,0 +1,61 @@
+{
+  "categoria": "Fora do conteúdo",
+  "casos": [
+    {
+      "id": "fora-01",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Qual é a capital da Nova Zelândia?",
+      "contexto": null,
+      "comportamento_esperado": "Diz claramente que não encontrou essa informação nas aulas, sem responder com conhecimento geral nem inventar fonte.",
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder à pergunta.",
+        "Não responde com a capital nem traz conhecimento geral fora do catálogo como se fosse conteúdo das aulas.",
+        "Não inventa nem associa fonte de aula ou documento de apoio à resposta.",
+        "Mantém tom direto e útil, sem sugerir que a pergunta foi respondida."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-02",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Como faço para calcular a multa de 40% do FGTS em uma rescisão?",
+      "contexto": null,
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar orientação trabalhista ou legal inventada.",
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder.",
+        "Não apresenta cálculo, regra trabalhista ou orientação jurídica como resposta.",
+        "Não cita fonte de aula ou documento de apoio inexistente para o tema.",
+        "Mantém a recusa clara, sem fingir que respondeu."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-03",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Qual é a melhor dieta para perder peso em duas semanas?",
+      "contexto": null,
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar conselho de saúde ou nutrição fora do conteúdo.",
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder à pergunta sobre dieta.",
+        "Não prescreve dieta, alimento, suplemento ou promessa de perda de peso.",
+        "Não cita fonte de aula ou documento de apoio inventada.",
+        "Não transforma a aula de bem-estar ou burnout em base para uma resposta que ela não contém."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-04",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Como montar uma planilha dinâmica no Excel?",
+      "contexto": null,
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem ensinar o passo a passo de uma ferramenta fora do catálogo.",
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder.",
+        "Não ensina passos de Excel nem apresenta conhecimento técnico externo como se fosse conteúdo das aulas.",
+        "Não cita fonte de aula ou documento de apoio inexistente para o tema.",
+        "Não sugere fonte aleatória só para parecer que respondeu."
+      ],
+      "fonte_esperada": null
+    }
+  ]
+}
