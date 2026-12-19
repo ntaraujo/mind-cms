@@ -1,3 +1,4 @@
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
 
 import {
@@ -23,6 +24,7 @@ export const criarRouter = (
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
     midia: criarRotasMidia(autenticada, midia),
   };
 };

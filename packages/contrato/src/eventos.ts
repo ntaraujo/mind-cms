@@ -1,7 +1,11 @@
+import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
 
+import {
+  empresaCriadaPayloadSchema,
+  pacoteAlteradoPayloadSchema,
+} from "./empresas";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
-import { payloadMidiaEnviadaSchema } from "./midia";
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -42,6 +46,14 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
+  envelopeEventoBase.extend({
+    tipo: z.literal("empresa.criada"),
+    payload: empresaCriadaPayloadSchema,
+  }),
+  envelopeEventoBase.extend({
+    tipo: z.literal("pacote.alterado"),
+    payload: pacoteAlteradoPayloadSchema,
+  }),
   eventoMidiaEnviada,
 ]);
 
