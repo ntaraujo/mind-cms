@@ -57,6 +57,7 @@ export const auditarEvento = (
 export const exigirPlataforma = (
   contexto: ContextoAutenticado,
   recurso: string,
+  origem: OrigemAuditoria = "rota_privacidade",
 ) =>
   Effect.gen(function* () {
     if (contexto.papeis.includes("plataforma")) return;
@@ -67,7 +68,7 @@ export const exigirPlataforma = (
         contexto,
         { acao: "acesso_negado", recurso },
         new Date(),
-        "rota_privacidade",
+        origem,
       ),
     );
     return yield* new AcessoNegado();

@@ -12,7 +12,6 @@ export * from "./privacidade";
 export * from "./mascaramento-privacidade";
 export * from "./prazos-privacidade";
 export * from "./explicacao-privacidade";
-export * from "./exclusao-titular";
 
 export const contrato = {
   identidade: identidadeContrato,

@@ -151,17 +151,10 @@ export const verificarPedidoExclusao = (
 ) =>
   Effect.gen(function* () {
     const recurso = "privacidade.verificarPedidoExclusao";
-    yield* exigirPlataforma(contexto, recurso);
+    yield* exigirPlataforma(contexto, recurso, "composicao_privacidade");
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        yield* gravarAuditoria(
-          transacao,
-          contexto,
-          { acao: "leitura_sensivel", recurso },
-          new Date(),
-          "rota_privacidade",
-        );
         const [pedido] = yield* transacao.consultas
           .select({
             tipo: pedidosTitular.tipo,
@@ -170,21 +163,28 @@ export const verificarPedidoExclusao = (
           })
           .from(pedidosTitular)
           .where(eq(pedidosTitular.id, pedidoId));
-        if (pedido === undefined || pedido.tipo !== "exclusao") {
-          return { estado: "invalido" } satisfies ResolucaoExclusaoTitular;
-        }
-        if (pedido.usuarioId === null) {
-          return {
-            estado: "ja_confirmado",
-          } satisfies ResolucaoExclusaoTitular;
-        }
-        if (pedido.aprovadoPor !== contexto.usuarioId) {
-          return { estado: "invalido" } satisfies ResolucaoExclusaoTitular;
-        }
-        return {
-          estado: "autorizado",
-          usuarioId: pedido.usuarioId,
-        } satisfies ResolucaoExclusaoTitular;
+        const decisao: ResolucaoExclusaoTitular =
+          pedido === undefined || pedido.tipo !== "exclusao"
+            ? { estado: "invalido" }
+            : pedido.usuarioId === null
+              ? { estado: "ja_confirmado" }
+              : pedido.aprovadoPor !== contexto.usuarioId
+                ? { estado: "invalido" }
+                : { estado: "autorizado", usuarioId: pedido.usuarioId };
+        yield* gravarAuditoria(
+          transacao,
+          contexto,
+          {
+            acao:
+              decisao.estado === "invalido"
+                ? "acesso_negado"
+                : "leitura_sensivel",
+            recurso,
+          },
+          new Date(),
+          "composicao_privacidade",
+        );
+        return decisao;
       }),
     );
   });

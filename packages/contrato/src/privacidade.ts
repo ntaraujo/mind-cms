@@ -9,6 +9,13 @@ import {
 } from "./ids";
 import { rotaAutenticada } from "./rota";
 
+// Capacidade autenticada de composição: não montada no roteador HTTP.
+export {
+  resolucaoExclusaoTitularSchema,
+  type ResolucaoExclusaoTitular,
+  type ResolverExclusaoTitular,
+} from "./exclusao-titular";
+
 export const categoriaDadoPessoalSchema = z.enum([
   "nome",
   "cpf",
@@ -142,6 +149,7 @@ export const exclusaoUsuarioPayloadSchema = z.strictObject({
 
 export const origemAuditoriaSchema = z.enum([
   "rota_privacidade",
+  "composicao_privacidade",
   "evento_dominio",
 ]);
 export type OrigemAuditoria = z.infer<typeof origemAuditoriaSchema>;
