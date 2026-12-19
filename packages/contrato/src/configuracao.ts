@@ -156,3 +156,22 @@ export const configuracaoAlteradaPayloadSchema =
   identificadorSobrescritaSchema.extend({
     acao: z.enum(["gravada", "removida"]),
   });
+
+/** Padrões explícitos: `null` representa ausência de atribuição ou regra. */
+export const padroesConfiguracao = {
+  prioridadeTrilha: { chave: "prioridadeTrilha", valor: null },
+  trilhaObrigatoria: { chave: "trilhaObrigatoria", valor: null },
+  questionarioPerfilInicial: {
+    chave: "questionarioPerfilInicial",
+    valor: null,
+  },
+  regraRecomendacao: { chave: "regraRecomendacao", valor: null },
+  bemEstarLigado: { chave: "bemEstarLigado", valor: false },
+  metaSemanalPadrao: { chave: "metaSemanalPadrao", valor: 2 },
+  limiteConclusaoVideo: { chave: "limiteConclusaoVideo", valor: 0.8 },
+} as const satisfies {
+  readonly [Chave in ChaveConfiguracao]: Extract<
+    ValorConfiguracao,
+    { chave: Chave }
+  >;
+};
