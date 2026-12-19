@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import {
+  empresaCriadaPayloadSchema,
+  pacoteAlteradoPayloadSchema,
+} from "./empresas";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import {
   exclusaoUsuarioPayloadSchema,
@@ -59,6 +63,14 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
+  envelopeEventoBase.extend({
+    tipo: z.literal("empresa.criada"),
+    payload: empresaCriadaPayloadSchema,
+  }),
+  envelopeEventoBase.extend({
+    tipo: z.literal("pacote.alterado"),
+    payload: pacoteAlteradoPayloadSchema,
+  }),
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;
