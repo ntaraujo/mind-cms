@@ -20,7 +20,11 @@ import {
 
 import { indicaCrise, textoDeCrise } from "./crise";
 import { FalhaModeloTutor, ModelosTutor } from "./modelos";
-import { buscarTrechos, gravarResposta } from "./repositorio";
+import {
+  buscarTrechos,
+  gravarResposta,
+  type AgendamentoRetencaoTutor,
+} from "./repositorio";
 
 type Etapa = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
 type CodigoFalha = Extract<MensagemTutor, { tipo: "falhou" }>["causa"];
@@ -55,6 +59,9 @@ interface Fronteiras {
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
+  readonly agendarRetencao: (
+    registro: AgendamentoRetencaoTutor,
+  ) => Effect.Effect<void, FalhaFronteiraTutor>;
 }
 
 export class FronteirasTutor extends Context.Service<
@@ -278,16 +285,22 @@ export const perguntarTutor = (
               publicar,
             );
         yield* marcar("gravacao");
-        const retencaoMs = yield* fronteiras.retencaoMs(contexto);
+        const retencao =
+          entrada.conversaId === null
+            ? {
+                tipo: "nova" as const,
+                retencaoMs: yield* fronteiras.retencaoMs(contexto),
+                agendar: fronteiras.agendarRetencao,
+              }
+            : { tipo: "existente" as const, conversaId: entrada.conversaId };
         const gravada = yield* gravarResposta(
           contexto,
           {
             ...resposta,
-            conversaId: entrada.conversaId,
             pergunta: mascarada.texto,
             latenciaMs: Date.now() - inicio,
           },
-          retencaoMs,
+          retencao,
         );
         if (gravada.resultado.notificacao === "falhou") {
           yield* publicar({ tipo: "notificacao_falhou" });

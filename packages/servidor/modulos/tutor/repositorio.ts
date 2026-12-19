@@ -2,6 +2,7 @@ import {
   conversaTutorIdSchema,
   eventoDominioIdSchema,
   respostaTutorIdSchema,
+  usuarioIdSchema,
   type AulaId,
   type AvaliacaoTutor,
   type ContextoAutenticado,
@@ -14,6 +15,7 @@ import {
   type RespostaHistoricoTutor,
   type RespostaTutorId,
   type TrechoRespostaTutor,
+  type TutorExpiracao,
 } from "@mind/contrato";
 import { and, asc, cosineDistance, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -43,7 +45,6 @@ export interface IndicePublicacaoTutor {
 }
 
 interface RespostaMascarada {
-  readonly conversaId: ConversaTutorId | null;
   readonly pergunta: string;
   readonly trechos: readonly TrechoRespostaTutor[];
   readonly desfecho: DesfechoTutor;
@@ -110,20 +111,45 @@ export const buscarTrechos = (
     );
   });
 
-export const gravarResposta = (
+export type AgendamentoRetencaoTutor = Omit<TutorExpiracao, "tipo"> & {
+  readonly expiraEm: string;
+};
+
+type RetencaoParaGravar<E> =
+  | { readonly tipo: "existente"; readonly conversaId: ConversaTutorId }
+  | {
+      readonly tipo: "nova";
+      readonly retencaoMs: number;
+      readonly agendar: (
+        registro: AgendamentoRetencaoTutor,
+      ) => Effect.Effect<void, E>;
+    };
+
+export const gravarResposta = <E>(
   contexto: ContextoAutenticado,
   resposta: RespostaMascarada,
-  retencaoMs: number,
+  retencao: RetencaoParaGravar<E>,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     const conversaId =
-      resposta.conversaId === null
+      retencao.tipo === "nova"
         ? conversaTutorIdSchema.parse(crypto.randomUUID())
-        : resposta.conversaId;
+        : retencao.conversaId;
     const respostaId = respostaTutorIdSchema.parse(crypto.randomUUID());
     const agora = new Date().toISOString();
-    const expiraEm = new Date(Date.parse(agora) + retencaoMs).toISOString();
+    const expiraEm =
+      retencao.tipo === "nova"
+        ? new Date(Date.parse(agora) + retencao.retencaoMs).toISOString()
+        : null;
+    if (retencao.tipo === "nova" && expiraEm !== null) {
+      yield* retencao.agendar({
+        empresaId: contexto.empresaId,
+        usuarioId: contexto.usuarioId,
+        conversaId,
+        expiraEm,
+      });
+    }
     const evento = {
       id: eventoDominioIdSchema.parse(crypto.randomUUID()),
       empresa: contexto.empresaId,
@@ -143,7 +169,7 @@ export const gravarResposta = (
             empresaId: contexto.empresaId,
             usuarioId: contexto.usuarioId,
           };
-          if (resposta.conversaId === null) {
+          if (expiraEm !== null) {
             yield* consultas.insert(tutorConversas).values({
               ...dono,
               id: conversaId,
@@ -347,6 +373,32 @@ export const indexarPublicacao = <E, R>(
             );
           }
           return { estado: "indexada", trechos: preparada.length } as const;
+        }),
+    );
+  });
+
+const usuarioSistema = usuarioIdSchema.parse("sistema");
+
+export const apagarConversaExpirada = (registro: AgendamentoRetencaoTutor) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    yield* banco.executar(
+      { empresaId: registro.empresaId, usuarioId: usuarioSistema },
+      ({ consultas }) =>
+        Effect.gen(function* () {
+          yield* consultas.execute(sql`select
+          set_config('app.tutor_expirar_usuario', ${registro.usuarioId}, true),
+          set_config('app.tutor_expirar_conversa', ${registro.conversaId}, true),
+          set_config('app.tutor_expirar_prazo', ${registro.expiraEm}, true)`);
+          yield* consultas
+            .delete(tutorConversas)
+            .where(
+              and(
+                eq(tutorConversas.id, registro.conversaId),
+                eq(tutorConversas.usuarioId, registro.usuarioId),
+                eq(tutorConversas.expiraEm, registro.expiraEm),
+              ),
+            );
         }),
     );
   });

@@ -123,6 +123,10 @@ export const tutorConversas = pgTable.withRLS(
   },
   (tabela) => {
     const proprietario = registroDoAluno(tabela);
+    const alvoDoAlarme = sql`${empresaDoContexto(tabela.empresaId)} and ${sistema}
+      and ${tabela.usuarioId} = current_setting('app.tutor_expirar_usuario', true)
+      and ${tabela.id} = current_setting('app.tutor_expirar_conversa', true)
+      and ${tabela.expiraEm} = nullif(current_setting('app.tutor_expirar_prazo', true), '')::timestamptz`;
     return [
       primaryKey({ columns: [tabela.empresaId, tabela.usuarioId, tabela.id] }),
       index("tutor_conversas_retencao").on(
@@ -134,6 +138,16 @@ export const tutorConversas = pgTable.withRLS(
         for: "select",
         to: papelAplicacao,
         using: sql`${proprietario} and ${tabela.expiraEm} > now()`,
+      }),
+      pgPolicy("tutor_conversas_alarme_leitura", {
+        for: "select",
+        to: papelAplicacao,
+        using: alvoDoAlarme,
+      }),
+      pgPolicy("tutor_conversas_alarme_exclusao", {
+        for: "delete",
+        to: papelAplicacao,
+        using: alvoDoAlarme,
       }),
       pgPolicy("tutor_conversas_criacao", {
         for: "insert",

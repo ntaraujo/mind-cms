@@ -1,0 +1,83 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fdb93fef-a753-4a15-abda-ee323f30b6e9",
+  "prevIds": [
+    "6219bb8f-c4f3-43a3-949c-c27d2a728dee"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_conversas.tutor_conversas_alarme_leitura",
+        "n|pol|public.tutor_conversas.tutor_conversas_alarme_leitura",
+        "e|pol|public.tutor_conversas.tutor_conversas_alarme_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_conversas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_conversas"
+      ],
+      "writes": [
+        "s|pol|public.tutor_conversas.tutor_conversas_alarme_exclusao",
+        "n|pol|public.tutor_conversas.tutor_conversas_alarme_exclusao",
+        "e|pol|public.tutor_conversas.tutor_conversas_alarme_exclusao"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_conversas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tutor_conversas"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_alarme_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_conversas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'\n      and \"tutor_conversas\".\"usuario_id\" = current_setting('app.tutor_expirar_usuario', true)\n      and \"tutor_conversas\".\"id\" = current_setting('app.tutor_expirar_conversa', true)\n      and \"tutor_conversas\".\"expira_em\" = nullif(current_setting('app.tutor_expirar_prazo', true), '')::timestamptz",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tutor_conversas",
+        "name": "tutor_conversas_alarme_exclusao",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tutor_conversas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema'\n      and \"tutor_conversas\".\"usuario_id\" = current_setting('app.tutor_expirar_usuario', true)\n      and \"tutor_conversas\".\"id\" = current_setting('app.tutor_expirar_conversa', true)\n      and \"tutor_conversas\".\"expira_em\" = nullif(current_setting('app.tutor_expirar_prazo', true), '')::timestamptz",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

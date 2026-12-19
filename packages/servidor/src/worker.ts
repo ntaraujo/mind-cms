@@ -5,10 +5,11 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
-import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
+import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
 
 export { HashSenha } from "./hash-senha";
+export { AgendaMind } from "./agendamentos/composicao";
 
 const rpcHandler = new RPCHandler(
   criarRouter({
@@ -16,22 +17,6 @@ const rpcHandler = new RPCHandler(
     chaveApi: () => null,
   }),
 );
-
-const criarPublicadorFila = (
-  fila: WorkerEnv["FILA_EVENTOS"],
-): PublicadorEventos => ({
-  publicarTopico: (tipo, eventos) =>
-    Effect.tryPromise({
-      try: () => fila.sendBatch(eventos.map((evento) => ({ body: evento }))),
-      catch: (causa) =>
-        new ErroPublicacao({
-          tipo,
-          causa: new Error("Falha ao publicar evento na fila", {
-            cause: causa,
-          }),
-        }),
-    }),
-});
 
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,

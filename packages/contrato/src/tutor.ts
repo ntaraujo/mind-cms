@@ -1,11 +1,19 @@
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
-import { aulaIdSchema } from "./ids";
+import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
 import { rotaAutenticada } from "./rota";
 
 export const conversaTutorIdSchema = z.uuid().brand<"ConversaTutorId">();
 export type ConversaTutorId = z.infer<typeof conversaTutorIdSchema>;
+
+export const tutorExpiracaoSchema = z.strictObject({
+  tipo: z.literal("tutor.expirar"),
+  empresaId: empresaIdSchema,
+  usuarioId: usuarioIdSchema,
+  conversaId: conversaTutorIdSchema,
+});
+export type TutorExpiracao = z.infer<typeof tutorExpiracaoSchema>;
 
 export const respostaTutorIdSchema = z.uuid().brand<"RespostaTutorId">();
 export type RespostaTutorId = z.infer<typeof respostaTutorIdSchema>;

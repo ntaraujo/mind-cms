@@ -10,6 +10,7 @@ import {
   portaPostgresLocal,
 } from "./packages/servidor/src/banco/config-local";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
+import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
 
 const origemPostgres = (url: string) => {
   const analisada = new URL(url);
@@ -65,6 +66,12 @@ export const Worker = Cloudflare.Worker("Servidor", {
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
+    AGENDA: Cloudflare.DurableObject<AgendaMind>("AgendaMind"),
+    IA_TUTOR: Cloudflare.Workers.AI("IA_TUTOR"),
+    LIMITE_TUTOR: Cloudflare.Workers.RateLimit("LIMITE_TUTOR", {
+      namespaceId: 14,
+      simple: { limit: 10, period: 60 },
+    }),
   },
 });
 
