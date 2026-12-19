@@ -2,21 +2,39 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, Pool } from "pg";
 
-const urlAdmin = "postgres://postgres@localhost:55432/postgres";
-const urlBancoLocal = "postgres://postgres@localhost:55432/mind_cms";
+import {
+  hostPostgresLocal,
+  nomeBancoDaIssue,
+  portaPostgresLocal,
+} from "./config-local";
 
-const admin = new Client({ connectionString: urlAdmin });
+const database = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
+const conexaoAdmin = {
+  host: hostPostgresLocal,
+  port: portaPostgresLocal,
+  user: "postgres",
+  password: "",
+  ssl: false,
+};
+
+const admin = new Client({ ...conexaoAdmin, database: "postgres" });
 await admin.connect();
-await admin.query("DROP DATABASE IF EXISTS mind_cms WITH (FORCE)");
-await admin.query("DROP ROLE IF EXISTS mind_app");
-await admin.query("CREATE DATABASE mind_cms");
-await admin.end();
+try {
+  // O nome tem alfabeto fixo (prefixo + número) e nunca designa o banco integrado.
+  await admin.query(`DROP DATABASE IF EXISTS "${database}"`);
+  await admin.query(`CREATE DATABASE "${database}"`);
+} finally {
+  await admin.end();
+}
 
-const cliente = new Pool({ connectionString: urlBancoLocal });
-const banco = drizzle({ client: cliente });
-await migrate(banco, {
-  migrationsFolder: "packages/servidor/migrations",
-});
-await cliente.end();
+const cliente = new Pool({ ...conexaoAdmin, database });
+try {
+  const banco = drizzle({ client: cliente });
+  await migrate(banco, {
+    migrationsFolder: "packages/servidor/migrations",
+  });
+} finally {
+  await cliente.end();
+}
 
-console.log("Banco local recriado e migrations aplicadas.");
+console.log(`Banco local ${database} recriado e migrations aplicadas.`);

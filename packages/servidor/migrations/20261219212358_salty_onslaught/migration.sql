@@ -1,4 +1,26 @@
-CREATE ROLE "mind_app";--> statement-breakpoint
+DO $$
+BEGIN
+  -- O papel pertence ao cluster, não ao banco recriado por cada issue.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mind_app') THEN
+    BEGIN
+      CREATE ROLE "mind_app" LOGIN;
+    EXCEPTION
+      WHEN duplicate_object OR unique_violation THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mind_app') THEN
+          RAISE;
+        END IF;
+    END;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'mind_app'
+      AND (NOT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+  ) THEN
+    RAISE EXCEPTION 'O papel mind_app existente precisa ser um login sem privilégios administrativos';
+  END IF;
+END;
+$$;--> statement-breakpoint
 CREATE TABLE "eventos_recebidos" (
 	"id" text PRIMARY KEY,
 	"tipo" text NOT NULL,

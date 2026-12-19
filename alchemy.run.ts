@@ -4,6 +4,11 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
+import {
+  hostPostgresLocal,
+  nomeBancoDaIssue,
+  portaPostgresLocal,
+} from "./packages/servidor/src/banco/config-local";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
 
 const origemPostgres = (url: string) => {
@@ -23,14 +28,15 @@ const origemPostgres = (url: string) => {
   };
 };
 
-const origemPostgresLocal = {
+const origemPostgresLocal = (database: string) => ({
   scheme: "postgres" as const,
-  host: "localhost",
-  port: 55432,
-  database: "mind_cms",
+  host: hostPostgresLocal,
+  port: portaPostgresLocal,
+  database,
   user: "mind_app",
-  password: Redacted.make("mind_app"),
-};
+  password: Redacted.make(""),
+  sslmode: "disable" as const,
+});
 
 export const FilaEventos = Cloudflare.Queues.Queue("FilaEventos");
 export const Midia = Cloudflare.R2.Bucket("Midia");
@@ -39,14 +45,21 @@ export const Worker = Cloudflare.Worker("Servidor", {
   main: "./packages/servidor/src/worker.ts",
   compatibility: {
     flags: ["nodejs_compat"],
-    date: "2026-12-19",
+    date: "2026-11-24",
   },
   env: {
     CONEXAO_BANCO: Effect.gen(function* () {
+      if (yield* Alchemy.ALCHEMY_DEV) {
+        const issue = yield* Config.String("MIND_ISSUE");
+        const origem = origemPostgresLocal(nomeBancoDaIssue(issue));
+        return yield* Cloudflare.Hyperdrive.Connection("ConexaoBanco", {
+          origin: origem,
+          dev: origem,
+        });
+      }
       const urlBanco = yield* Config.Redacted("DATABASE_URL_APP");
       return yield* Cloudflare.Hyperdrive.Connection("ConexaoBanco", {
         origin: origemPostgres(Redacted.value(urlBanco)),
-        dev: origemPostgresLocal,
       });
     }),
     FILA_EVENTOS: FilaEventos,
