@@ -27,6 +27,24 @@ Quebrar qualquer uma é reprovação automática na revisão.
 11. **Dados fictícios sempre.** Nenhum dado real de pessoa ou empresa.
 12. **Privacidade é requisito, não detalhe.** Respeite [`docs/modulos/privacidade.md`](docs/modulos/privacidade.md) em tudo que toca texto de aluno.
 
+## 2.1 Como essas leis costumam ser quebradas
+
+Cada item abaixo já aconteceu em projetos com esta mesma forma de trabalho, repetidas vezes. O revisor procura exatamente isto.
+
+- **Checagem inventada no CI.** O agente acrescenta ao CI uma verificação de hash de commit, de versão ou de "frescor" que ninguém pediu. Proibido: o CI roda typecheck e a avaliação do tutor, nada mais.
+- **Migration para salvar o que existe.** Diante de uma mudança de estrutura, o agente escreve migration ou SQL para converter os dados atuais. Proibido: gere a migration pela ferramenta, apague o banco e rode o seed.
+- **Consertar estado ao vivo.** Uma etapa quebrou no meio; o agente edita o banco, o arquivo ou o git daquela execução para "destravar". Proibido: a etapa é refeita do zero pelo fluxo normal. Se o fluxo normal não consegue refazê-la, o defeito está no fluxo e é isso que se corrige.
+- **Tela ou rota de resgate.** O agente cria um botão "retomar envio", uma página de recuperação ou um endpoint só para tirar um item de um estado intermediário. Proibido em qualquer forma: se um estado intermediário pode ficar preso, a máquina de estados está errada.
+- **Polling escondido.** Um `setInterval`, um "verificar de novo em N segundos", uma consulta periódica à tabela de saída, ou uma biblioteca cujo `wait()` é na verdade um laço de consultas. Leia o código da dependência antes de chamar algo de "evento". Proibido.
+- **Validação de desconfiança.** Checar de novo em tempo de execução o que o tipo já garante, ou "por segurança" validar dado interno entre módulos. Proibido: valide só na fronteira de entrada.
+- **Tipo afrouxado para passar.** `as`, `any`, `!`, `@ts-ignore`, tipo alargado ou campo opcional criado só para o erro sumir. Proibido: corrija a forma do dado.
+- **Atalho entre módulos.** Ler tabela de outro módulo "só desta vez", importar função interna de outro módulo, ou mover lógica para um utilitário compartilhado que dois módulos passam a depender. Proibido: evento ou contrato.
+- **Teste no lugar de tipo.** Escrever teste automatizado para provar algo que o tipo deveria garantir. Proibido: fortaleça o tipo e teste manualmente pelo fluxo real.
+- **Teste com gambiarra.** Para "não perder o progresso", o agente edita configuração do ambiente, pula uma etapa ou injeta dado à mão antes do teste manual. Proibido: o teste manual percorre o fluxo como um usuário faria, do começo.
+- **Parar cedo.** O agente declara bloqueio ("falta credencial", "precisa falar com alguém") sem antes reconstruir como o ambiente já funcionou antes no histórico do repositório e das issues. Antes de parar, procure o procedimento que já deu certo.
+- **Pedir o que já tem.** Pedir login ou senha ao coordenador quando as contas de desenvolvimento já estão documentadas no ambiente. Use-as.
+- **Fazer mais do que o pedido.** Refatorar o vizinho, adicionar dependência, mudar visual fora da issue. Proibido: abra outra issue.
+
 ## 3. Como entregar
 
 1. Um branch por issue: `issue-<número>-<resumo-curto>`.

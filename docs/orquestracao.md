@@ -10,7 +10,29 @@ Como o trabalho flui entre o coordenador humano e agentes de várias plataformas
 | Implementador | Um agente | Trabalha numa issue, abre o PR | Não aprova o próprio PR, não sai da issue |
 | Revisor independente | Outro agente | Revisa o PR contra as leis, o estado final e a issue | Não implementa a correção; aponta e devolve |
 
-**Independente** significa: outra sessão, sem o contexto do implementador, de preferência outra plataforma ou outro modelo. Subagente do implementador nunca é revisor.
+**Independente** significa: outra sessão, sem o contexto do implementador, de preferência outra plataforma ou outro modelo.
+
+## Dois modos de trabalho
+
+**Modo orquestrador** (uma plataforma que suporta subagentes, coordenada de perto pelo humano):
+
+```
+Coordenador humano
+  └─ Agente orquestrador (uma sessão principal)
+       ├─ Implementador A ──► ao terminar ──► Revisor A (subagente novo, contexto limpo)
+       ├─ Implementador B ──► ao terminar ──► Revisor B
+       └─ ...
+```
+
+- O orquestrador distribui issues entre implementadores simultâneos, um por issue.
+- Quando um implementador termina, o orquestrador abre um **revisor novo**, sem o contexto do implementador, que lê só `AGENTS.md`, `docs/revisao.md`, a issue e o diff.
+- O revisor nunca é o próprio implementador nem um subagente criado por ele.
+- Defeito encontrado: o revisor descreve; o orquestrador pergunta ao implementador a causa e a correção que propõe, confere com as leis, autoriza, e a correção volta para nova revisão.
+- O orquestrador não lê código para decidir; cobra explicações e confere contra as leis. Quem lê o código é o revisor.
+
+**Modo distribuído** (plataformas diferentes trabalhando pelo GitHub, sem orquestrador comum): o ciclo por issue e PR descrito abaixo, com o revisor acionado pelo coordenador em outra plataforma.
+
+Nos dois modos: um PR por issue, revisão aprovada antes do merge, merge feito pelo coordenador.
 
 ## Fonte da verdade
 

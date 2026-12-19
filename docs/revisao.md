@@ -21,6 +21,7 @@ Resultado: comente no PR **aprovado** ou **devolvido**, com cada problema citand
 - [ ] UI depende só do contrato.
 - [ ] Mudança de banco por migration gerada, sem SQL avulso e sem preservar dado de desenvolvimento.
 - [ ] Nada fora do pedido: dependência, checagem de CI, tela, funcionalidade.
+- [ ] Nenhum dos padrões de [`AGENTS.md` § 2.1](../AGENTS.md#21-como-essas-leis-costumam-ser-quebradas) aparece no diff.
 - [ ] Nenhum segredo no código, no front, em log ou em commit.
 
 **Dados e segurança**
