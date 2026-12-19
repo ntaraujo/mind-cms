@@ -14,24 +14,26 @@ export const criarRotasProgresso = (
 ) => {
   const executar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
     Effect.runPromise(
-      operacao.pipe(
-        Effect.provideService(ServicoBanco, banco),
-        Effect.mapError((causa) => {
-          if (causa instanceof ProgressoNaoEncontrado) {
-            return new ORPCError("NAO_ENCONTRADO", {
-              status: 404,
-              cause: causa,
-            });
-          }
-          if (causa instanceof ConflitoProgresso) {
-            return new ORPCError("CONFLITO", {
-              status: 409,
-              message: causa.motivo,
-              cause: causa,
-            });
-          }
-          return new ORPCError("INTERNAL_SERVER_ERROR", { cause: causa });
-        }),
+      Effect.scoped(
+        operacao.pipe(
+          Effect.provideService(ServicoBanco, banco),
+          Effect.mapError((causa) => {
+            if (causa instanceof ProgressoNaoEncontrado) {
+              return new ORPCError("NAO_ENCONTRADO", {
+                status: 404,
+                cause: causa,
+              });
+            }
+            if (causa instanceof ConflitoProgresso) {
+              return new ORPCError("CONFLITO", {
+                status: 409,
+                message: causa.motivo,
+                cause: causa,
+              });
+            }
+            return new ORPCError("INTERNAL_SERVER_ERROR", { cause: causa });
+          }),
+        ),
       ),
     );
   const aluno = <T extends RotaImplementavel<"autenticado">>(rota: T) =>
