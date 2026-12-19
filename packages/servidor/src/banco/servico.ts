@@ -39,6 +39,12 @@ export interface TransacaoComContexto {
 }
 
 export interface BancoComContexto {
+  /** Única leitura sem sessão: capacidade de selo público, sem escrita ou SQL livre. */
+  readonly lerPorCodigoDeSelo: <A, E, R>(
+    codigoSelo: string,
+    ler: (consulta: Pick<TransacaoPg, "select">) => Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E | ErroBanco, R>;
+
   readonly executar: <A, E, R>(
     contexto: ContextoBanco,
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
@@ -157,5 +163,18 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         return resultado.valor;
       });
 
-    return { executar } satisfies BancoComContexto;
+    const lerPorCodigoDeSelo: BancoComContexto["lerPorCodigoDeSelo"] = (
+      codigoSelo,
+      ler,
+    ) =>
+      db.transaction((tx) =>
+        Effect.gen(function* () {
+          yield* tx.execute(
+            sql`select set_config('app.codigo_selo', ${codigoSelo}, true)`,
+          );
+          return yield* ler({ select: tx.select.bind(tx) });
+        }),
+      );
+
+    return { executar, lerPorCodigoDeSelo } satisfies BancoComContexto;
   });
