@@ -22,9 +22,9 @@ export const criarMockEmpresas = (
     },
     retencao: { conversasTutorDias: 30 },
   };
-  const mirante: Empresa = {
-    id: empresaIdSchema.parse("empresa-mirante"),
-    nome: "Mirante Logística",
+  const ponte: Empresa = {
+    id: empresaIdSchema.parse("empresa-ponte"),
+    nome: "Ponte Seguros",
     pacote: {
       jornadas: [jornadaIdSchema.parse("jornada-mastery")],
       cursos: [cursoIdSchema.parse("curso-riscos-psicossociais-no-trabalho")],
@@ -33,7 +33,7 @@ export const criarMockEmpresas = (
   };
   const empresas = new Map([
     [lumen.id, lumen],
-    [mirante.id, mirante],
+    [ponte.id, ponte],
   ]);
   const rotas = contrato.empresas;
 
