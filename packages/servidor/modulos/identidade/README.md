@@ -25,3 +25,11 @@ Repetir a revogação deve dar 404; usar a chave revogada deve dar 401.
 o modo aluno está ativado, e `rotaChaveApi` resolve a empresa e os
 escopos da própria chave. A rota de domínio que consome um escopo decide
 qual escopo exige. O Worker não expõe o roteador nativo do Better Auth.
+
+A confirmação de exclusão do titular chama `/rpc/identidade/removerTitular`,
+com `{ usuarioId }`, pela sessão efetiva da plataforma. É uma única exclusão
+global: conta, credenciais, sessões e vínculos de todas as empresas perdem
+validade no mesmo commit. O outbox registra um `usuario.removido` por empresa
+afetada, com apenas o ID opaco do titular no payload, para que cada empresa
+receba a cascata no seu contexto. Repetir a execução para o mesmo ID não
+cria outro fato. O seed vincula Marina a duas empresas para a demonstração.
