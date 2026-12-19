@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Dialog, ToggleGroup } from "radix-ui";
-import { Award, BookOpenCheck, Clock, Lock, Target, X } from "lucide-react";
+import { Award, BookOpenCheck, Clock, Lock, Target } from "lucide-react";
 
 import type { MetaSemanal } from "@mind/contrato";
 
@@ -11,16 +10,26 @@ import {
   EtiquetaJornada,
   corDoPilar,
 } from "../../componentes/pilar";
-import { Botao, estiloBotao } from "../../componentes/ui/botao";
+import { Button, buttonVariants } from "@/componentes/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/componentes/ui/dialog";
+import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
 import { chamar } from "../../contrato/erros";
 import { indexarCatalogo } from "../../lib/catalogo";
-import { cn } from "../../lib/cn";
+import { cn } from "@/lib/utils";
 import {
   formatarDataCurta,
   formatarDataLonga,
   formatarDuracao,
   plural,
 } from "../../lib/formato";
+import { Card } from "@/componentes/ui/card";
 
 export const Route = createFileRoute("/_aluno/progresso")({
   loader: async ({ context: { cliente } }) => {
@@ -61,70 +70,52 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
   };
 
   return (
-    <Dialog.Root
+    <Dialog
       open={aberto}
       onOpenChange={(valor) => {
         setAberto(valor);
         if (valor) setEscolha(String(meta.aulasPorSemana));
       }}
     >
-      <Dialog.Trigger
-        className={estiloBotao({ variante: "secundario", tamanho: "compacto" })}
+      <DialogTrigger
+        className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         {meta.origem === "padrao" ? "Escolher minha meta" : "Ajustar meta"}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-cinza-300 opacity-60" />
-        <Dialog.Content className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md animate-revelar flex-col gap-5 rounded-cartao bg-light p-6 shadow-flutuante md:top-1/2 md:bottom-auto md:-translate-y-1/2">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <Dialog.Title className="text-titulo-3">
-                Quantas aulas por semana?
-              </Dialog.Title>
-              <Dialog.Description className="text-sm text-cinza-300">
-                Escolha um ritmo que caiba na sua semana. A meta recomeça toda
-                segunda e faltar um dia não zera nada.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <Botao variante="fantasma" tamanho="icone" aria-label="Fechar">
-                <X aria-hidden />
-              </Botao>
-            </Dialog.Close>
-          </div>
-          <ToggleGroup.Root
-            type="single"
-            aria-label="Aulas por semana"
-            value={escolha}
-            onValueChange={(valor) => {
-              if (valor.length > 0) setEscolha(valor);
-            }}
-            className="grid grid-cols-3 gap-2"
-          >
-            {opcoesMeta.map((opcao) => (
-              <ToggleGroup.Item
-                key={opcao}
-                value={String(opcao)}
-                className="flex h-14 cursor-pointer flex-col items-center justify-center rounded-quadro border border-cinza-100 font-bold transition-colors hover:border-cinza-200 data-[state=on]:border-dark data-[state=on]:bg-dark data-[state=on]:text-light"
-              >
-                <span className="text-lg leading-none font-black">{opcao}</span>
-                <span className="text-xs">
-                  {opcao === 1 ? "aula" : "aulas"}
-                </span>
-              </ToggleGroup.Item>
-            ))}
-          </ToggleGroup.Root>
-          {erro === null ? null : (
-            <p role="alert" className="text-sm font-bold text-coral-escuro">
-              {erro}
-            </p>
-          )}
-          <Botao onClick={salvar} disabled={salvando}>
-            Salvar meta
-          </Botao>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Quantas aulas por semana?</DialogTitle>
+          <DialogDescription>
+            Escolha um ritmo que caiba na sua semana. A meta recomeça toda
+            segunda e faltar um dia não zera nada.
+          </DialogDescription>
+        </DialogHeader>
+        <ToggleGroup
+          type="single"
+          aria-label="Aulas por semana"
+          value={escolha}
+          onValueChange={(valor) => {
+            if (valor.length > 0) setEscolha(valor);
+          }}
+          className="grid grid-cols-3"
+        >
+          {opcoesMeta.map((opcao) => (
+            <ToggleGroupItem key={opcao} value={String(opcao)} variant="quadro">
+              <span className="text-lg leading-none font-black">{opcao}</span>
+              <span className="text-xs">{opcao === 1 ? "aula" : "aulas"}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {erro === null ? null : (
+          <p role="alert" className="text-sm font-bold text-destructive">
+            {erro}
+          </p>
+        )}
+        <Button onClick={salvar} disabled={salvando}>
+          Salvar meta
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -138,15 +129,17 @@ function Numero({
   Icone: typeof Clock;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-cartao bg-light p-5">
-      <Icone aria-hidden className="size-5 text-cinza-300" />
-      <p className="flex flex-col gap-1">
-        <span className="text-[2rem] leading-none font-black tracking-[-0.04em] md:text-numero">
-          {valor}
-        </span>
-        <span className="text-sm font-bold text-cinza-300">{rotulo}</span>
-      </p>
-    </div>
+    <Card asChild className="gap-3 p-5">
+      <div>
+        <Icone aria-hidden className="size-5 text-cinza-300" />
+        <p className="flex flex-col gap-1">
+          <span className="text-[2rem] leading-none font-black tracking-[-0.04em] md:text-numero">
+            {valor}
+          </span>
+          <span className="text-sm font-bold text-cinza-300">{rotulo}</span>
+        </p>
+      </div>
+    </Card>
   );
 }
 
@@ -184,70 +177,69 @@ function TelaProgresso() {
         </p>
       </header>
 
-      <section
-        aria-labelledby="titulo-meta"
-        className="flex flex-col gap-5 rounded-cartao bg-light p-6 md:p-8"
-      >
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="flex flex-col gap-1">
-            <p className="rotulo">Meta semanal</p>
-            <h2 id="titulo-meta" className="text-titulo-3 md:text-[1.75rem]">
-              {meta.semana.aulasConcluidas} de{" "}
-              {plural(meta.aulasPorSemana, "aula", "aulas")} nesta semana
-            </h2>
-            <p className="text-sm text-cinza-300">
-              {meta.origem === "padrao"
-                ? "Esta é uma sugestão inicial. Escolha o ritmo que faz sentido para você."
-                : meta.semana.aulasConcluidas >= meta.aulasPorSemana
-                  ? "Meta da semana cumprida. O que vier agora é bônus."
-                  : "A semana recomeça na segunda. Faltar um dia não zera nada."}
-            </p>
+      <Card asChild className="gap-5 p-6 md:p-8">
+        <section aria-labelledby="titulo-meta">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="flex flex-col gap-1">
+              <p className="rotulo">Meta semanal</p>
+              <h2 id="titulo-meta" className="text-titulo-3 md:text-[1.75rem]">
+                {meta.semana.aulasConcluidas} de{" "}
+                {plural(meta.aulasPorSemana, "aula", "aulas")} nesta semana
+              </h2>
+              <p className="text-sm text-cinza-300">
+                {meta.origem === "padrao"
+                  ? "Esta é uma sugestão inicial. Escolha o ritmo que faz sentido para você."
+                  : meta.semana.aulasConcluidas >= meta.aulasPorSemana
+                    ? "Meta da semana cumprida. O que vier agora é bônus."
+                    : "A semana recomeça na segunda. Faltar um dia não zera nada."}
+              </p>
+            </div>
+            <AjustarMeta meta={meta} />
           </div>
-          <AjustarMeta meta={meta} />
-        </div>
-        <BarraProgresso
-          fracao={meta.semana.aulasConcluidas / meta.aulasPorSemana}
-          pilar="flow"
-          rotulo="Progresso na meta semanal"
-          className="h-3"
-        />
-        <ol
-          className="grid grid-cols-7 gap-2"
-          aria-label="Aulas concluídas por dia"
-        >
-          {meta.semana.dias.map((dia, indice) => (
-            <li key={dia.data} className="flex flex-col items-center gap-2">
-              <span
-                className={cn(
-                  "grid size-10 place-items-center rounded-redondo text-sm font-black md:size-12",
-                  dia.aulasConcluidas > 0
-                    ? "bg-coral text-dark"
-                    : "bg-cinza-50 text-cinza-300",
-                  dia.data === chaveHoje &&
-                    "outline-2 outline-offset-2 outline-dark",
-                )}
-              >
-                {dia.aulasConcluidas > 0 ? dia.aulasConcluidas : ""}
-              </span>
-              <span
-                className={cn(
-                  "text-xs font-bold",
-                  dia.data === chaveHoje ? "text-dark" : "text-cinza-300",
-                )}
-              >
-                {diasDaSemana[indice]}
-              </span>
-              <span className="sr-only">
-                {plural(
-                  dia.aulasConcluidas,
-                  "aula concluída",
-                  "aulas concluídas",
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+          <BarraProgresso
+            fracao={meta.semana.aulasConcluidas / meta.aulasPorSemana}
+            pilar="flow"
+            rotulo="Progresso na meta semanal"
+            className="h-3"
+          />
+          <ol
+            className="grid grid-cols-7 gap-2"
+            aria-label="Aulas concluídas por dia"
+          >
+            {meta.semana.dias.map((dia, indice) => (
+              <li key={dia.data} className="flex flex-col items-center gap-2">
+                <span
+                  className={cn(
+                    "grid size-10 place-items-center rounded-redondo text-sm font-black md:size-12",
+                    dia.aulasConcluidas > 0
+                      ? "bg-coral text-dark"
+                      : "bg-cinza-50 text-cinza-300",
+                    dia.data === chaveHoje &&
+                      "outline-2 outline-offset-2 outline-dark",
+                  )}
+                >
+                  {dia.aulasConcluidas > 0 ? dia.aulasConcluidas : ""}
+                </span>
+                <span
+                  className={cn(
+                    "text-xs font-bold",
+                    dia.data === chaveHoje ? "text-dark" : "text-cinza-300",
+                  )}
+                >
+                  {diasDaSemana[indice]}
+                </span>
+                <span className="sr-only">
+                  {plural(
+                    dia.aulasConcluidas,
+                    "aula concluída",
+                    "aulas concluídas",
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </Card>
 
       <section
         aria-label="Números"
@@ -286,7 +278,7 @@ function TelaProgresso() {
           <EstadoVazio
             titulo="Nenhum curso em andamento"
             acao={
-              <Link to="/catalogo" className={estiloBotao()}>
+              <Link to="/catalogo" className={buttonVariants()}>
                 Escolher um curso
               </Link>
             }
@@ -299,28 +291,31 @@ function TelaProgresso() {
               const { curso, jornada } = tituloCurso(andamento.cursoId);
               return (
                 <li key={andamento.cursoId}>
-                  <Link
-                    to="/cursos/$cursoId"
-                    params={{ cursoId: curso.id }}
-                    className="flex flex-col gap-3 rounded-cartao bg-light p-5 transition-transform duration-200 ease-mind hover:-translate-y-0.5"
+                  <Card
+                    asChild
+                    className="gap-3 p-5 transition-transform duration-200 ease-mind hover:-translate-y-0.5"
                   >
-                    <EtiquetaJornada
-                      pilar={jornada.pilar}
-                      nome={jornada.nome}
-                      tema={jornada.tema}
-                      className="w-fit"
-                    />
-                    <span className="text-titulo-3">{curso.titulo}</span>
-                    <BarraProgresso
-                      fracao={andamento.aulasConcluidas / andamento.totalAulas}
-                      pilar={jornada.pilar}
-                      rotulo={`Progresso em ${curso.titulo}`}
-                    />
-                    <span className="text-sm font-bold">
-                      {andamento.aulasConcluidas} de{" "}
-                      {plural(andamento.totalAulas, "aula", "aulas")}
-                    </span>
-                  </Link>
+                    <Link to="/cursos/$cursoId" params={{ cursoId: curso.id }}>
+                      <EtiquetaJornada
+                        pilar={jornada.pilar}
+                        nome={jornada.nome}
+                        tema={jornada.tema}
+                        className="w-fit"
+                      />
+                      <span className="text-titulo-3">{curso.titulo}</span>
+                      <BarraProgresso
+                        fracao={
+                          andamento.aulasConcluidas / andamento.totalAulas
+                        }
+                        pilar={jornada.pilar}
+                        rotulo={`Progresso em ${curso.titulo}`}
+                      />
+                      <span className="text-sm font-bold">
+                        {andamento.aulasConcluidas} de{" "}
+                        {plural(andamento.totalAulas, "aula", "aulas")}
+                      </span>
+                    </Link>
+                  </Card>
                 </li>
               );
             })}
@@ -357,37 +352,36 @@ function TelaProgresso() {
                   ? tituloCurso(certificado.cursoId).curso.titulo
                   : `Jornada ${jornada.nome} · ${jornada.tema}`;
               return (
-                <li
-                  key={certificado.id}
-                  className="flex items-center gap-4 rounded-cartao bg-light p-5"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-14 shrink-0 place-items-center rounded-redondo",
-                      corDoPilar[jornada.pilar].preenchimento,
-                    )}
-                  >
-                    <Award
+                <Card asChild className="items-center gap-4 p-5">
+                  <li key={certificado.id}>
+                    <span
+                      aria-hidden
                       className={cn(
-                        "size-7",
-                        corDoPilar[jornada.pilar].textoSobrePreenchimento,
+                        "grid size-14 shrink-0 place-items-center rounded-redondo",
+                        corDoPilar[jornada.pilar].preenchimento,
                       )}
-                    />
-                  </span>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="text-sm font-bold text-cinza-300">
-                      {certificado.tipo === "curso"
-                        ? "Certificado de curso"
-                        : "Certificado de jornada"}
-                    </p>
-                    <p className="text-titulo-3">{titulo}</p>
-                    <p className="text-sm text-cinza-300">
-                      {formatarDataLonga(certificado.emitidoEm)} · Selo{" "}
-                      {certificado.codigoSelo}
-                    </p>
-                  </div>
-                </li>
+                    >
+                      <Award
+                        className={cn(
+                          "size-7",
+                          corDoPilar[jornada.pilar].textoSobrePreenchimento,
+                        )}
+                      />
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <p className="text-sm font-bold text-cinza-300">
+                        {certificado.tipo === "curso"
+                          ? "Certificado de curso"
+                          : "Certificado de jornada"}
+                      </p>
+                      <p className="text-titulo-3">{titulo}</p>
+                      <p className="text-sm text-cinza-300">
+                        {formatarDataLonga(certificado.emitidoEm)} · Selo{" "}
+                        {certificado.codigoSelo}
+                      </p>
+                    </div>
+                  </li>
+                </Card>
               );
             })}
           </ul>
@@ -414,28 +408,27 @@ function TelaProgresso() {
             {progresso.reflexoes.map((reflexao) => {
               const { curso, jornada } = tituloCurso(reflexao.cursoId);
               return (
-                <li
-                  key={reflexao.id}
-                  className="flex flex-col gap-3 rounded-cartao bg-light p-5 md:p-6"
-                >
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-2 rounded-redondo",
-                        corDoPilar[jornada.pilar].preenchimento,
-                      )}
-                    />
-                    <span className="font-bold">{curso.titulo}</span>
-                    <span className="text-cinza-300">
-                      {formatarDataCurta(reflexao.enviadaEm)}
-                    </span>
-                  </div>
-                  <p className="font-bold">{reflexao.pergunta}</p>
-                  <p className="leitura text-corpo text-cinza-300">
-                    {reflexao.texto}
-                  </p>
-                </li>
+                <Card asChild className="gap-3 p-5 md:p-6">
+                  <li key={reflexao.id}>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-2 rounded-redondo",
+                          corDoPilar[jornada.pilar].preenchimento,
+                        )}
+                      />
+                      <span className="font-bold">{curso.titulo}</span>
+                      <span className="text-cinza-300">
+                        {formatarDataCurta(reflexao.enviadaEm)}
+                      </span>
+                    </div>
+                    <p className="font-bold">{reflexao.pergunta}</p>
+                    <p className="leitura text-corpo text-cinza-300">
+                      {reflexao.texto}
+                    </p>
+                  </li>
+                </Card>
               );
             })}
           </ol>

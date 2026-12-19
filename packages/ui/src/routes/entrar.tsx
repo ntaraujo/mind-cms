@@ -2,11 +2,13 @@ import { useId, useState, type FormEvent } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 
-import { Botao } from "../componentes/ui/botao";
-import { Entrada, Rotulo } from "../componentes/ui/campo";
+import { Button } from "@/componentes/ui/button";
+import { Input } from "@/componentes/ui/input";
+import { Label } from "@/componentes/ui/label";
 import { implementacao } from "../contrato/cliente";
 import { chamar } from "../contrato/erros";
-import { cn } from "../lib/cn";
+import { cn } from "@/lib/utils";
+import { Card } from "@/componentes/ui/card";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
 const caminhoInterno = (valor: unknown): string | null =>
@@ -153,8 +155,8 @@ function TelaEntrar() {
 
           <form onSubmit={entrar} className="flex flex-col gap-5" noValidate>
             <div className="flex flex-col gap-2">
-              <Rotulo htmlFor="email">E-mail</Rotulo>
-              <Entrada
+              <Label htmlFor="email">E-mail</Label>
+              <Input
                 id="email"
                 type="email"
                 autoComplete="email"
@@ -167,9 +169,9 @@ function TelaEntrar() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Rotulo htmlFor="senha">Senha</Rotulo>
+              <Label htmlFor="senha">Senha</Label>
               <div className="relative">
-                <Entrada
+                <Input
                   id="senha"
                   type={mostrarSenha ? "text" : "password"}
                   autoComplete="current-password"
@@ -180,10 +182,10 @@ function TelaEntrar() {
                   aria-describedby={erro === null ? undefined : idErro}
                   className="pr-14"
                 />
-                <Botao
+                <Button
                   type="button"
-                  variante="fantasma"
-                  tamanho="icone"
+                  variant="ghost"
+                  size="icon"
                   className="absolute top-0.5 right-0.5"
                   aria-label={
                     mostrarSenha ? "Esconder a senha" : "Mostrar a senha"
@@ -192,7 +194,7 @@ function TelaEntrar() {
                   onClick={() => setMostrarSenha((atual) => !atual)}
                 >
                   {mostrarSenha ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                </Botao>
+                </Button>
               </div>
             </div>
             <p
@@ -202,7 +204,7 @@ function TelaEntrar() {
             >
               {erro}
             </p>
-            <Botao
+            <Button
               type="submit"
               disabled={enviando || email.length === 0 || senha.length === 0}
             >
@@ -210,40 +212,42 @@ function TelaEntrar() {
                 <LoaderCircle aria-hidden className="animate-spin" />
               ) : null}
               {enviando ? "Entrando" : "Entrar"}
-            </Botao>
+            </Button>
           </form>
 
           {contasDemo.length > 0 ? (
-            <div className="flex flex-col gap-3 rounded-cartao bg-light p-5">
+            <Card asChild className="gap-3 p-5">
               <div>
-                <p className="text-sm font-bold">Contas de demonstração</p>
-                <p className="text-sm text-cinza-300">
-                  Dados fictícios. Toque para preencher o formulário.
-                </p>
+                <div>
+                  <p className="text-sm font-bold">Contas de demonstração</p>
+                  <p className="text-sm text-cinza-300">
+                    Dados fictícios. Toque para preencher o formulário.
+                  </p>
+                </div>
+                <ul className="flex flex-col gap-2">
+                  {contasDemo.map((conta) => (
+                    <li key={conta.email}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmail(conta.email);
+                          setSenha(conta.senha);
+                          setErro(null);
+                        }}
+                        className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-quadro bg-cinza-50 px-4 py-2 text-left transition-colors hover:bg-cinza-100"
+                      >
+                        <span className="text-sm font-bold">
+                          {conta.nome} · {conta.cargo}
+                        </span>
+                        <span className="text-sm text-cinza-300">
+                          {conta.email}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="flex flex-col gap-2">
-                {contasDemo.map((conta) => (
-                  <li key={conta.email}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail(conta.email);
-                        setSenha(conta.senha);
-                        setErro(null);
-                      }}
-                      className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center rounded-quadro bg-cinza-50 px-4 py-2 text-left transition-colors hover:bg-cinza-100"
-                    >
-                      <span className="text-sm font-bold">
-                        {conta.nome} · {conta.cargo}
-                      </span>
-                      <span className="text-sm text-cinza-300">
-                        {conta.email}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </Card>
           ) : null}
         </div>
       </section>

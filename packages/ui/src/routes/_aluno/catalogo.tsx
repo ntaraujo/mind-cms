@@ -1,15 +1,15 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
-import { ToggleGroup } from "radix-ui";
 
 import { pilarSchema, type Pilar } from "@mind/contrato";
 
 import { CartaoCurso } from "../../componentes/curso";
 import { EstadoVazio } from "../../componentes/estados";
 import { corDoPilar } from "../../componentes/pilar";
-import { Entrada } from "../../componentes/ui/campo";
+import { Input } from "@/componentes/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
 import { indexarAvanco } from "../../lib/catalogo";
-import { cn } from "../../lib/cn";
+import { cn } from "@/lib/utils";
 
 export interface BuscaCatalogo {
   busca?: string;
@@ -85,7 +85,7 @@ function TelaCatalogo() {
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-cinza-300"
           />
-          <Entrada
+          <Input
             id="busca"
             type="search"
             placeholder="Buscar por tema ou título"
@@ -105,7 +105,7 @@ function TelaCatalogo() {
             }}
           />
         </div>
-        <ToggleGroup.Root
+        <ToggleGroup
           type="single"
           aria-label="Filtrar por jornada"
           value={pilar === undefined ? "todas" : pilar}
@@ -121,7 +121,7 @@ function TelaCatalogo() {
               replace: true,
             });
           }}
-          className="flex flex-wrap gap-2"
+          className="flex-wrap"
         >
           {[
             { valor: "todas", rotulo: "Todas", cor: null },
@@ -131,11 +131,7 @@ function TelaCatalogo() {
               cor: corDoPilar[jornada.pilar].preenchimento,
             })),
           ].map((opcao) => (
-            <ToggleGroup.Item
-              key={opcao.valor}
-              value={opcao.valor}
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-pilula border border-cinza-100 bg-light px-5 text-sm font-bold transition-colors hover:border-cinza-200 data-[state=on]:border-dark data-[state=on]:bg-dark data-[state=on]:text-light"
-            >
+            <ToggleGroupItem key={opcao.valor} value={opcao.valor}>
               {opcao.cor === null ? null : (
                 <span
                   aria-hidden
@@ -143,9 +139,9 @@ function TelaCatalogo() {
                 />
               )}
               {opcao.rotulo}
-            </ToggleGroup.Item>
+            </ToggleGroupItem>
           ))}
-        </ToggleGroup.Root>
+        </ToggleGroup>
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">

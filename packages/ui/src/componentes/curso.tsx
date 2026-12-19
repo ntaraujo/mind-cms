@@ -4,9 +4,10 @@ import { Clock, PlayCircle, FileText } from "lucide-react";
 
 import type { CursoResumo, Jornada } from "@mind/contrato";
 
-import { cn } from "../lib/cn";
+import { cn } from "@/lib/utils";
 import { formatarDuracao, plural } from "../lib/formato";
 import { BarraProgresso, EtiquetaJornada, corDoPilar } from "./pilar";
+import { Card } from "@/componentes/ui/card";
 
 export interface AvancoCurso {
   readonly concluidas: number;
@@ -56,54 +57,57 @@ export function CartaoCurso({
 }) {
   const fracao = avanco === null ? 0 : avanco.concluidas / avanco.total;
   return (
-    <article
+    <Card
+      asChild
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-cartao bg-light transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5",
+        "group relative gap-0 overflow-hidden p-0 transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5 md:p-0",
         className,
       )}
     >
-      <div
-        className={cn(
-          "flex h-24 items-end justify-between p-5",
-          corDoPilar[jornada.pilar].tom16,
-        )}
-      >
-        <EtiquetaJornada
-          pilar={jornada.pilar}
-          nome={jornada.nome}
-          tema={jornada.tema}
-          className="bg-light"
-        />
-        <span
-          aria-hidden
+      <article>
+        <div
           className={cn(
-            "size-10 rounded-redondo",
-            corDoPilar[jornada.pilar].preenchimento,
+            "flex h-24 items-end justify-between p-5",
+            corDoPilar[jornada.pilar].tom16,
           )}
-        />
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <h3 className="text-titulo-3">
-          <Link
-            to="/cursos/$cursoId"
-            params={{ cursoId: curso.id }}
-            className="outline-none after:absolute after:inset-0 after:content-['']"
-          >
-            {curso.titulo}
-          </Link>
-        </h3>
-        <p className="text-cinza-300">{curso.subtitulo}</p>
-        <MetaCurso curso={curso} />
-        {children}
-        <div className="mt-auto flex flex-col gap-2 pt-2">
-          <BarraProgresso
-            fracao={fracao}
+        >
+          <EtiquetaJornada
             pilar={jornada.pilar}
-            rotulo={`Progresso em ${curso.titulo}`}
+            nome={jornada.nome}
+            tema={jornada.tema}
+            className="bg-light"
           />
-          <p className="text-sm font-bold">{rotuloAvanco(avanco)}</p>
+          <span
+            aria-hidden
+            className={cn(
+              "size-10 rounded-redondo",
+              corDoPilar[jornada.pilar].preenchimento,
+            )}
+          />
         </div>
-      </div>
-    </article>
+        <div className="flex flex-1 flex-col gap-3 p-5">
+          <h3 className="text-titulo-3">
+            <Link
+              to="/cursos/$cursoId"
+              params={{ cursoId: curso.id }}
+              className="outline-none after:absolute after:inset-0 after:content-['']"
+            >
+              {curso.titulo}
+            </Link>
+          </h3>
+          <p className="text-cinza-300">{curso.subtitulo}</p>
+          <MetaCurso curso={curso} />
+          {children}
+          <div className="mt-auto flex flex-col gap-2 pt-2">
+            <BarraProgresso
+              fracao={fracao}
+              pilar={jornada.pilar}
+              rotulo={`Progresso em ${curso.titulo}`}
+            />
+            <p className="text-sm font-bold">{rotuloAvanco(avanco)}</p>
+          </div>
+        </div>
+      </article>
+    </Card>
   );
 }

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, type ErrorComponentProps } from "@tanstack/react-router";
 
-import { estiloBotao } from "./ui/botao";
+import { buttonVariants } from "@/componentes/ui/button";
+import { Card } from "@/componentes/ui/card";
 
 export function EstadoVazio({
   titulo,
@@ -13,11 +14,13 @@ export function EstadoVazio({
   acao?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-cartao bg-light p-6 md:p-8">
-      <h3 className="text-titulo-3">{titulo}</h3>
-      <div className="leitura text-cinza-300">{children}</div>
-      {acao}
-    </div>
+    <Card asChild className="items-start gap-3 p-6 md:p-8">
+      <div>
+        <h3 className="text-titulo-3">{titulo}</h3>
+        <div className="leitura text-cinza-300">{children}</div>
+        {acao}
+      </div>
+    </Card>
   );
 }
 
@@ -54,10 +57,10 @@ export function TelaErro({ error, reset }: ErrorComponentProps) {
         {error instanceof Error ? error.message : String(error)}
       </pre>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className={estiloBotao()} onClick={reset}>
+        <button type="button" className={buttonVariants()} onClick={reset}>
           Tentar de novo
         </button>
-        <Link to="/inicio" className={estiloBotao({ variante: "secundario" })}>
+        <Link to="/inicio" className={buttonVariants({ variant: "outline" })}>
           Ir para o início
         </Link>
       </div>
@@ -75,7 +78,7 @@ export function TelaNaoEncontrada() {
         O catálogo mostra só os cursos que a sua empresa contratou.
       </p>
       <div>
-        <Link to="/catalogo" className={estiloBotao()}>
+        <Link to="/catalogo" className={buttonVariants()}>
           Ver o catálogo
         </Link>
       </div>

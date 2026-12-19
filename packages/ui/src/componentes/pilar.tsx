@@ -1,6 +1,8 @@
 import type { Pilar } from "@mind/contrato";
 
-import { cn } from "../lib/cn";
+import { Badge } from "@/componentes/ui/badge";
+import { Progress } from "@/componentes/ui/progress";
+import { cn } from "@/lib/utils";
 
 /**
  * A jornada é a cor: Flow coral, Focus roxo, Mastery verde. As classes ficam
@@ -48,12 +50,8 @@ export function EtiquetaJornada({
   className?: string;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-7 items-center gap-2 rounded-pilula px-3 text-[0.8125rem] font-bold text-dark",
-        corDoPilar[pilar].tom16,
-        className,
-      )}
+    <Badge
+      className={cn("text-foreground", corDoPilar[pilar].tom16, className)}
     >
       <span
         aria-hidden
@@ -63,7 +61,7 @@ export function EtiquetaJornada({
         )}
       />
       {nome} · {tema}
-    </span>
+    </Badge>
   );
 }
 
@@ -78,26 +76,12 @@ export function BarraProgresso({
   rotulo: string;
   className?: string;
 }) {
-  const valor = Math.round(Math.min(1, Math.max(0, fracao)) * 100);
   return (
-    <div
-      role="progressbar"
+    <Progress
+      value={Math.round(Math.min(1, Math.max(0, fracao)) * 100)}
       aria-label={rotulo}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={valor}
-      className={cn(
-        "h-2 w-full overflow-hidden rounded-pilula bg-cinza-100",
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          "h-full rounded-pilula transition-[width] duration-[420ms] ease-mind",
-          corDoPilar[pilar].preenchimento,
-        )}
-        style={{ width: `${valor}%` }}
-      />
-    </div>
+      className={className}
+      indicatorClassName={corDoPilar[pilar].preenchimento}
+    />
   );
 }

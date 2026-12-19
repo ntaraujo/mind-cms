@@ -18,13 +18,13 @@ import {
   EtiquetaJornada,
   corDoPilar,
 } from "../../componentes/pilar";
-import { estiloBotao } from "../../componentes/ui/botao";
+import { buttonVariants } from "@/componentes/ui/button";
 import {
   indexarAvanco,
   indexarCatalogo,
   type CursoComJornada,
 } from "../../lib/catalogo";
-import { cn } from "../../lib/cn";
+import { cn } from "@/lib/utils";
 import {
   formatarDiaEHora,
   formatarDuracao,
@@ -32,6 +32,7 @@ import {
   diasAte,
   porcentagem,
 } from "../../lib/formato";
+import { Card } from "@/componentes/ui/card";
 
 export const Route = createFileRoute("/_aluno/inicio")({
   loader: async ({ context: { cliente } }) => {
@@ -199,7 +200,7 @@ function TelaInicio() {
             <Link
               to="/aulas/$aulaId"
               params={{ aulaId: continuar.aula.aula.id }}
-              className={estiloBotao({ variante: "claro" })}
+              className={buttonVariants({ variant: "secondary" })}
             >
               <PlayCircle aria-hidden />
               Continuar aula
@@ -216,52 +217,57 @@ function TelaInicio() {
               (item) => item.jornada.id === evento.jornadaId,
             )?.jornada;
             return (
-              <article className="flex flex-col gap-4 rounded-cartao bg-light p-6 md:flex-row md:items-center md:gap-8">
-                <div
-                  className={cn(
-                    "flex size-20 shrink-0 flex-col items-center justify-center rounded-quadro",
-                    jornada === undefined
-                      ? "bg-cinza-50"
-                      : corDoPilar[jornada.pilar].tom16,
-                  )}
-                >
-                  <span className="text-xs font-bold uppercase">
-                    {new Intl.DateTimeFormat("pt-BR", { month: "short" })
-                      .format(new Date(evento.inicio))
-                      .replace(".", "")}
-                  </span>
-                  <span className="text-[2rem] leading-none font-black">
-                    {new Date(evento.inicio).getDate()}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {jornada === undefined ? null : (
-                    <EtiquetaJornada
-                      pilar={jornada.pilar}
-                      nome={jornada.nome}
-                      tema={jornada.tema}
-                      className="w-fit"
-                    />
-                  )}
-                  <h3 className="text-titulo-3">{evento.titulo}</h3>
-                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-cinza-300">
-                    <span className="inline-flex items-center gap-1.5 first-letter:uppercase">
-                      <CalendarDays aria-hidden className="size-4" />
-                      {formatarDiaEHora(evento.inicio)} ·{" "}
-                      {formatarDuracao(evento.duracaoMinutos)}
+              <Card
+                asChild
+                className="gap-4 p-6 md:flex-row md:items-center md:gap-8"
+              >
+                <article>
+                  <div
+                    className={cn(
+                      "flex size-20 shrink-0 flex-col items-center justify-center rounded-quadro",
+                      jornada === undefined
+                        ? "bg-cinza-50"
+                        : corDoPilar[jornada.pilar].tom16,
+                    )}
+                  >
+                    <span className="text-xs font-bold uppercase">
+                      {new Intl.DateTimeFormat("pt-BR", { month: "short" })
+                        .format(new Date(evento.inicio))
+                        .replace(".", "")}
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin aria-hidden className="size-4" />
-                      {evento.modalidade === "online"
-                        ? "Online"
-                        : evento.modalidade === "presencial"
-                          ? "Presencial"
-                          : "Híbrido"}{" "}
-                      · {evento.local}
+                    <span className="text-[2rem] leading-none font-black">
+                      {new Date(evento.inicio).getDate()}
                     </span>
-                  </p>
-                </div>
-              </article>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {jornada === undefined ? null : (
+                      <EtiquetaJornada
+                        pilar={jornada.pilar}
+                        nome={jornada.nome}
+                        tema={jornada.tema}
+                        className="w-fit"
+                      />
+                    )}
+                    <h3 className="text-titulo-3">{evento.titulo}</h3>
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-cinza-300">
+                      <span className="inline-flex items-center gap-1.5 first-letter:uppercase">
+                        <CalendarDays aria-hidden className="size-4" />
+                        {formatarDiaEHora(evento.inicio)} ·{" "}
+                        {formatarDuracao(evento.duracaoMinutos)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin aria-hidden className="size-4" />
+                        {evento.modalidade === "online"
+                          ? "Online"
+                          : evento.modalidade === "presencial"
+                            ? "Presencial"
+                            : "Híbrido"}{" "}
+                        · {evento.local}
+                      </span>
+                    </p>
+                  </div>
+                </article>
+              </Card>
             );
           })()}
         </Secao>
@@ -283,7 +289,7 @@ function TelaInicio() {
               to="/aulas/$aulaId"
               params={{ aulaId: inicio.lembreteReflexao.aulaId }}
               hash="refletir"
-              className={estiloBotao({ variante: "principal" })}
+              className={buttonVariants({ variant: "default" })}
             >
               Refletir agora
               <ArrowRight aria-hidden />
@@ -299,7 +305,7 @@ function TelaInicio() {
             acao={
               <Link
                 to="/catalogo"
-                className={estiloBotao({ variante: "secundario" })}
+                className={buttonVariants({ variant: "outline" })}
               >
                 Ver o catálogo
               </Link>

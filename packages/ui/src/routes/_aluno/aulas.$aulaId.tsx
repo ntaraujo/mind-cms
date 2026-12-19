@@ -24,11 +24,12 @@ import {
   BlocoTexto,
 } from "../../componentes/blocos";
 import { EtiquetaJornada } from "../../componentes/pilar";
-import { Botao, estiloBotao } from "../../componentes/ui/botao";
+import { Button, buttonVariants } from "@/componentes/ui/button";
 import { PlayerAula } from "../../componentes/video";
 import { chamar } from "../../contrato/erros";
-import { cn } from "../../lib/cn";
+import { cn } from "@/lib/utils";
 import { formatarDuracao } from "../../lib/formato";
+import { Card } from "@/componentes/ui/card";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -256,62 +257,67 @@ function TelaAula() {
         </div>
       ) : null}
 
-      <footer className="flex flex-col gap-4 rounded-cartao bg-light p-5 md:flex-row md:items-center md:justify-between md:p-6">
-        <div className="flex flex-col gap-1">
-          {concluida ? (
-            <p className="inline-flex items-center gap-2 font-bold">
-              <Check aria-hidden className="size-5" />
-              Aula concluída
-            </p>
-          ) : aula.formato === "texto" ? (
-            <p className="font-bold">Terminou a leitura e o exercício?</p>
-          ) : (
-            <p className="font-bold">
-              Esta aula conclui sozinha depois que você assistir à maior parte
-              do vídeo.
-            </p>
-          )}
-          {erro === null ? null : (
-            <p role="alert" className="text-sm font-bold text-coral-escuro">
-              {erro}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {!concluida && aula.formato === "texto" ? (
-            <Botao onClick={concluirTexto} disabled={concluindo}>
-              {concluindo ? (
-                <LoaderCircle aria-hidden className="animate-spin" />
-              ) : (
-                <Check aria-hidden />
-              )}
-              Marcar como concluída
-            </Botao>
-          ) : null}
-          {proxima === null ? (
-            <Link
-              to="/cursos/$cursoId"
-              params={{ cursoId: curso.id }}
-              className={estiloBotao({
-                variante: concluida ? "principal" : "secundario",
-              })}
-            >
-              Voltar ao curso
-            </Link>
-          ) : (
-            <Link
-              to="/aulas/$aulaId"
-              params={{ aulaId: proxima.id }}
-              className={estiloBotao({
-                variante: concluida ? "principal" : "secundario",
-              })}
-            >
-              Próxima aula
-              <ArrowRight aria-hidden />
-            </Link>
-          )}
-        </div>
-      </footer>
+      <Card
+        asChild
+        className="gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6"
+      >
+        <footer>
+          <div className="flex flex-col gap-1">
+            {concluida ? (
+              <p className="inline-flex items-center gap-2 font-bold">
+                <Check aria-hidden className="size-5" />
+                Aula concluída
+              </p>
+            ) : aula.formato === "texto" ? (
+              <p className="font-bold">Terminou a leitura e o exercício?</p>
+            ) : (
+              <p className="font-bold">
+                Esta aula conclui sozinha depois que você assistir à maior parte
+                do vídeo.
+              </p>
+            )}
+            {erro === null ? null : (
+              <p role="alert" className="text-sm font-bold text-coral-escuro">
+                {erro}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {!concluida && aula.formato === "texto" ? (
+              <Button onClick={concluirTexto} disabled={concluindo}>
+                {concluindo ? (
+                  <LoaderCircle aria-hidden className="animate-spin" />
+                ) : (
+                  <Check aria-hidden />
+                )}
+                Marcar como concluída
+              </Button>
+            ) : null}
+            {proxima === null ? (
+              <Link
+                to="/cursos/$cursoId"
+                params={{ cursoId: curso.id }}
+                className={buttonVariants({
+                  variant: concluida ? "default" : "outline",
+                })}
+              >
+                Voltar ao curso
+              </Link>
+            ) : (
+              <Link
+                to="/aulas/$aulaId"
+                params={{ aulaId: proxima.id }}
+                className={buttonVariants({
+                  variant: concluida ? "default" : "outline",
+                })}
+              >
+                Próxima aula
+                <ArrowRight aria-hidden />
+              </Link>
+            )}
+          </div>
+        </footer>
+      </Card>
 
       <nav
         aria-label="Outras aulas do curso"

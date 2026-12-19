@@ -1,11 +1,17 @@
 import type { ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { DropdownMenu } from "radix-ui";
 import { ChartNoAxesColumn, House, LibraryBig, LogOut } from "lucide-react";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/componentes/ui/dropdown-menu";
 import type { ClienteContrato, SessaoAtual } from "@mind/contrato";
 
-import { cn } from "../lib/cn";
+import { cn } from "@/lib/utils";
 
 const itens = [
   { para: "/inicio", rotulo: "Início", Icone: House },
@@ -51,8 +57,8 @@ function MenuDaConta({
     await router.navigate({ to: "/entrar" });
   };
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         className="flex h-11 cursor-pointer items-center gap-3 rounded-pilula pl-1 pr-1 transition-colors hover:bg-cinza-100 md:pr-4"
         aria-label={`Conta de ${sessao.nome}`}
       >
@@ -68,27 +74,20 @@ function MenuDaConta({
             {sessao.empresaNome}
           </span>
         </span>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 min-w-56 rounded-quadro bg-light p-2 shadow-flutuante"
-        >
-          <div className="px-3 py-2">
-            <p className="text-sm font-bold">{sessao.nome}</p>
-            <p className="text-xs text-cinza-300">{sessao.email}</p>
-          </div>
-          <DropdownMenu.Item
-            onSelect={sair}
-            className="flex h-11 cursor-pointer items-center gap-3 rounded-pilula px-3 text-sm font-bold outline-none data-[highlighted]:bg-cinza-50"
-          >
-            <LogOut aria-hidden className="size-4" />
-            Sair
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>
+          <span className="block text-sm font-bold">{sessao.nome}</span>
+          <span className="block text-xs text-muted-foreground">
+            {sessao.email}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuItem onSelect={sair}>
+          <LogOut aria-hidden />
+          Sair
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

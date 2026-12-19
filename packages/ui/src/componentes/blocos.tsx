@@ -1,6 +1,6 @@
 import type { BlocoAula, Pilar } from "@mind/contrato";
 
-import { cn } from "../lib/cn";
+import { cn } from "@/lib/utils";
 import { corDoPilar } from "./pilar";
 
 type Bloco<T extends BlocoAula["tipo"]> = Extract<BlocoAula, { tipo: T }>;

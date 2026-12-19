@@ -32,6 +32,29 @@
   --color-verde-16: #68ee9529;
   --color-check-16: #3fbf6a29;
 
+  /*
+   * Nomes semânticos que os componentes shadcn/ui usam, apontando para os
+   * tokens acima. Nenhum valor novo de cor nasce aqui.
+   */
+  --color-background: var(--color-cinza-50);
+  --color-foreground: var(--color-dark);
+  --color-card: var(--color-light);
+  --color-card-foreground: var(--color-dark);
+  --color-popover: var(--color-light);
+  --color-popover-foreground: var(--color-dark);
+  --color-primary: var(--color-dark);
+  --color-primary-foreground: var(--color-light);
+  --color-secondary: var(--color-light);
+  --color-secondary-foreground: var(--color-dark);
+  --color-muted: var(--color-cinza-100);
+  --color-muted-foreground: var(--color-cinza-300);
+  --color-accent: var(--color-coral);
+  --color-accent-foreground: var(--color-dark);
+  --color-destructive: var(--color-coral-escuro);
+  --color-border: var(--color-cinza-100);
+  --color-input: var(--color-cinza-100);
+  --color-ring: var(--color-dark);
+
   --font-*: initial;
   --font-sans:
     "Satoshi", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
