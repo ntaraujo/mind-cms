@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
+import {
+  aulaIdSchema,
+  certificadoIdSchema,
+  cursoIdSchema,
+  empresaIdSchema,
+  eventoDominioIdSchema,
+  jornadaIdSchema,
+  reflexaoIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -20,14 +29,61 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
   payload: z.strictObject({}),
 });
 
+const eventoComPayload = <
+  const Tipo extends string,
+  const Payload extends z.core.$ZodLooseShape,
+>(
+  tipo: Tipo,
+  payload: Payload,
+) =>
+  envelopeEventoBase.extend({
+    tipo: z.literal(tipo),
+    payload: z.strictObject(payload),
+  });
+
+/** Eventos do Progresso. A reflexão nunca leva o texto do aluno. */
+const matriculaCriada = eventoComPayload("matricula.criada", {
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaIniciada = eventoComPayload("aula.iniciada", {
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const aulaConcluida = eventoComPayload("aula.concluida", {
+  usuarioId: usuarioIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const cursoConcluido = eventoComPayload("curso.concluido", {
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+});
+const trilhaConcluida = eventoComPayload("trilha.concluida", {
+  usuarioId: usuarioIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const reflexaoEnviada = eventoComPayload("reflexao.enviada", {
+  usuarioId: usuarioIdSchema,
+  reflexaoId: reflexaoIdSchema,
+  aulaId: aulaIdSchema,
+});
+const certificadoEmitido = eventoComPayload("certificado.emitido", {
+  usuarioId: usuarioIdSchema,
+  certificadoId: certificadoIdSchema,
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   evento("aula.publicada"),
-  evento("matricula.criada"),
-  evento("aula.iniciada"),
-  evento("aula.concluida"),
-  evento("trilha.concluida"),
-  evento("reflexao.enviada"),
+  matriculaCriada,
+  aulaIniciada,
+  aulaConcluida,
+  cursoConcluido,
+  trilhaConcluida,
+  reflexaoEnviada,
+  certificadoEmitido,
   evento("presenca.registrada"),
   evento("evento.agendado"),
   evento("gravacao.anexada"),
