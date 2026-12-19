@@ -6,6 +6,8 @@ export * from "./eventos";
 export * from "./ids";
 export * from "./identidade";
 export * from "./rota";
+export * from "./privacidade";
+export * from "./mascaramento-privacidade";
 
 export const contrato = {
   identidade: identidadeContrato,
