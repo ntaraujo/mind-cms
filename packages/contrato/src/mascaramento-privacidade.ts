@@ -75,7 +75,8 @@ export const aplicarMascaramento = (entrada: string) => {
   ) => {
     texto = texto.replace(padrao, (trecho: string) => {
       if (!identificadorValido(trecho)) return trecho;
-      contagens.set(categoria, (contagens.get(categoria) ?? 0) + 1);
+      const anteriores = contagens.get(categoria);
+      contagens.set(categoria, anteriores === undefined ? 1 : anteriores + 1);
       return tarja;
     });
   };

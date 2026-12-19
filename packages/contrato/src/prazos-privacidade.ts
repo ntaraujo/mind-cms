@@ -1,3 +1,6 @@
+export const limiteRemocaoTitularMs = 30_000;
+export const chavePrazoTitularDias = "MIND_PRAZO_TITULAR_DIAS";
+
 import { z } from "zod";
 
 import { tipoPedidoTitularSchema } from "./privacidade";

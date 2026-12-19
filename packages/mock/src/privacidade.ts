@@ -10,7 +10,7 @@ import {
   registroAuditoriaIdSchema,
   somarDiasPrazoTitular,
   usuarioIdSchema,
-  type AcaoAuditoria,
+  limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
   type PedidoTitular,
@@ -72,7 +72,7 @@ export const criarMockPrivacidade = (
 
   const auditar = (
     contexto: ContextoAutenticado,
-    acao: AcaoAuditoria,
+    acao: RegistroAuditoria["acao"],
     recurso: string,
   ) => {
     auditoria.push({
@@ -138,11 +138,34 @@ export const criarMockPrivacidade = (
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
         if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
-          await removerTitular({ pedidoId: pedido.id }).catch(
-            (cause: unknown) => {
-              throw errors.FALHA_REMOCAO_TITULAR({ cause });
-            },
-          );
+          let temporizador: ReturnType<typeof setTimeout> | undefined;
+          const prazo = new Error("Prazo da remoção vencido");
+          try {
+            await Promise.race([
+              removerTitular({ pedidoId: pedido.id }),
+              new Promise<never>((_, rejeitar) => {
+                temporizador = setTimeout(
+                  () => rejeitar(prazo),
+                  limiteRemocaoTitularMs,
+                );
+              }),
+            ]);
+          } catch (erro) {
+            const causa: Error =
+              erro instanceof Error
+                ? erro
+                : new Error("Falha de Identidade", { cause: erro });
+            auditar(
+              context,
+              "falha_remocao",
+              causa === prazo
+                ? "privacidade.remocao.prazo"
+                : "privacidade.remocao.falha",
+            );
+            throw errors.FALHA_REMOCAO_TITULAR({ cause: causa });
+          } finally {
+            if (temporizador !== undefined) clearTimeout(temporizador);
+          }
         }
         const atual = pedidos.get(input.pedidoId);
         if (atual === undefined) throw errors.NAO_ENCONTRADO();

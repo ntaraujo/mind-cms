@@ -1,7 +1,6 @@
 import {
   registroAuditoriaIdSchema,
   type ContextoAutenticado,
-  type EntradaAuditoria,
   type EventoDominio,
   type OrigemAuditoria,
   type RegistroAuditoria,
@@ -22,7 +21,7 @@ export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
 export const gravarAuditoria = (
   transacao: TransacaoComContexto,
   contexto: ContextoBanco,
-  entrada: EntradaAuditoria,
+  entrada: Pick<RegistroAuditoria, "acao" | "recurso">,
   ocorridoEm: Date,
   origem: OrigemAuditoria,
 ) =>
