@@ -2,6 +2,13 @@ import { z } from "zod";
 
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 
+import {
+  eventoAgendadoPayloadSchema,
+  gravacaoAnexadaPayloadSchema,
+  inscricaoConfirmadaPayloadSchema,
+  presencaRegistradaPayloadSchema,
+} from "./eventos-ao-vivo";
+
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
   versao: z.int().positive(),
@@ -14,6 +21,11 @@ const evento = <const Tipo extends string>(tipo: Tipo) =>
     tipo: z.literal(tipo),
     payload: z.never(),
   });
+
+const eventoComPayload = <const Tipo extends string, Payload extends z.ZodType>(
+  tipo: Tipo,
+  payload: Payload,
+) => envelopeEventoBase.extend({ tipo: z.literal(tipo), payload });
 
 const eventoSistemaExemplo = envelopeEventoBase.extend({
   tipo: z.literal("sistema.exemplo"),
@@ -28,9 +40,10 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("aula.concluida"),
   evento("trilha.concluida"),
   evento("reflexao.enviada"),
-  evento("presenca.registrada"),
-  evento("evento.agendado"),
-  evento("gravacao.anexada"),
+  eventoComPayload("presenca.registrada", presencaRegistradaPayloadSchema),
+  eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
+  eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
+  eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
   evento("documento_apoio.publicado"),
   evento("tutor.respondido"),
   evento("checkin.respondido"),
