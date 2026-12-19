@@ -1,6 +1,7 @@
 import { identidadeContrato } from "./identidade";
 import { privacidadeContrato } from "./privacidade";
 
+export * from "./agendamento";
 export * from "./contexto";
 export * from "./erros";
 export * from "./eventos";
