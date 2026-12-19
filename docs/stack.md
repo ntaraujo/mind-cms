@@ -41,6 +41,8 @@ Restrição do case: **custo zero**, tudo em planos gratuitos. Nada aqui pode ex
 
 ## Cloudflare
 
+Toda a infraestrutura Cloudflare é declarada em TypeScript com **Alchemy**: um arquivo único com os recursos e bindings tipados, usados pelo código. Desenvolvimento local pelo modo local do Alchemy (Miniflare), com Hyperdrive apontando para um Postgres local; Workers AI não roda localmente.
+
 | Item | Uso | Por quê |
 |---|---|---|
 | Workers | Todo o app e a API | Roda perto do usuário, em paralelo, plano gratuito |

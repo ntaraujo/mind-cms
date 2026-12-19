@@ -6,6 +6,8 @@ Formato: decisão · por quê · alternativas descartadas.
 
 ## Infraestrutura
 
+- **Alchemy para a infraestrutura Cloudflare**: recursos declarados em TypeScript e bindings tipados, então o typecheck pega recurso renomeado ou ausente; modo local com Miniflare. Descartado: `wrangler.toml` solto, sem tipo.
+
 - **Cloudflare (Workers, Durable Objects, Queues, R2, Workers AI)**: custo zero, tudo perto do usuário, uma infraestrutura só. Descartado: hospedagem dividida em vários serviços gratuitos.
 - **Worker é a porta; Durable Object só onde precisa de ponto único** (tempo real, QR de presença, hash de senha). Durable Object atende uma requisição por vez num lugar só; servir o app por ele viraria fila única.
 - **Queues para eventos e webhooks**: nova tentativa e fila de mortas prontas. Descartado: fila própria em Durable Object.
