@@ -3,6 +3,7 @@ import { contrato } from "@mind/contrato";
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 import { criarRotasTutorMock, type FronteirasTutorMock } from "./tutor";
+import { criarMockEmpresas } from "./empresas";
 
 export type { FronteirasTutorMock } from "./tutor";
 
@@ -24,5 +25,6 @@ export const criarMock = (
         }),
       ),
     },
+    empresas: criarMockEmpresas(autenticada),
   };
 };
