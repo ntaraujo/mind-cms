@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { configuracaoAlteradaPayloadSchema } from "./configuracao";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 
 const envelopeEventoBase = z.strictObject({
@@ -22,6 +23,10 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
 
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
+  envelopeEventoBase.extend({
+    tipo: z.literal("configuracao.alterada"),
+    payload: configuracaoAlteradaPayloadSchema,
+  }),
   evento("aula.publicada"),
   evento("matricula.criada"),
   evento("aula.iniciada"),
