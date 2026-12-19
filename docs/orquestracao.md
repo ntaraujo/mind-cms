@@ -10,7 +10,7 @@ Como o trabalho flui entre o coordenador humano e agentes de várias plataformas
 | Implementador | Um agente | Trabalha numa issue, abre o PR | Não aprova o próprio PR, não sai da issue |
 | Revisor independente | Outro agente | Revisa o PR contra as leis, o estado final e a issue | Não implementa a correção; aponta e devolve |
 
-**Independente** significa: outra sessão, sem o contexto do implementador, de preferência outra plataforma ou outro modelo.
+**Independente** significa: contexto limpo, sem a conversa nem o raciocínio do implementador. Pode ser um subagente novo na mesma plataforma (subagentes que não herdam o contexto do pai), outra sessão, ou outra plataforma. Não serve um fork da sessão do implementador nem um agente que recebeu dele um resumo do trabalho.
 
 ## Dois modos de trabalho
 
@@ -26,7 +26,7 @@ Coordenador humano
 
 - O orquestrador distribui issues entre implementadores simultâneos, um por issue.
 - Quando um implementador termina, o orquestrador abre um **revisor novo**, sem o contexto do implementador, que lê só `AGENTS.md`, `docs/revisao.md`, a issue e o diff.
-- O revisor nunca é o próprio implementador nem um subagente criado por ele.
+- O revisor nunca é o próprio implementador nem um fork dele; é um subagente novo, aberto pelo orquestrador, que recebe só os arquivos de regra, a issue e o diff.
 - Defeito encontrado: o revisor descreve; o orquestrador pergunta ao implementador a causa e a correção que propõe, confere com as leis, autoriza, e a correção volta para nova revisão.
 - O orquestrador não lê código para decidir; cobra explicações e confere contra as leis. Quem lê o código é o revisor.
 

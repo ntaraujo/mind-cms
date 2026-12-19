@@ -1,6 +1,6 @@
 # Revisão independente
 
-Você é o revisor. Você não implementou este PR e não tem o contexto de quem implementou. Leia [`AGENTS.md`](../AGENTS.md) inteiro, a issue, o PR inteiro (diff e arquivos gerados) e as seções do estado final citadas.
+Você é o revisor. Você não implementou este PR e começou com contexto limpo: não recebeu a conversa, o raciocínio nem um resumo de quem implementou. Se recebeu, diga isso no início do parecer e peça outro revisor. Leia [`AGENTS.md`](../AGENTS.md) inteiro, a issue, o PR inteiro (diff e arquivos gerados) e as seções do estado final citadas.
 
 Resultado: comente no PR **aprovado** ou **devolvido**, com cada problema citando arquivo, linha e a regra violada (número da seção do `AGENTS.md`). Não corrija você mesmo. Na dúvida, devolva com a pergunta.
 

@@ -159,7 +159,9 @@ Explique o que encontrou, a causa provável e a correção que propõe **dentro 
 
 ## 6. Subagentes
 
-Você pode dividir o trabalho com subagentes. Eles seguem este arquivo inteiro. A responsabilidade pela entrega continua sua, e um subagente seu nunca conta como revisor independente.
+Você pode dividir o trabalho com subagentes. Eles seguem este arquivo inteiro. A responsabilidade pela entrega continua sua.
+
+**Revisor independente pode ser um subagente**, desde que comece com contexto limpo: sem a conversa, o raciocínio ou as notas do implementador, recebendo só `AGENTS.md`, `docs/revisao.md`, a issue e o diff. Não serve como revisor: o próprio implementador, um fork ou cópia da sessão do implementador, ou um subagente que recebeu dele um resumo do que foi feito e por quê.
 
 ## 7. Mudar o estado final
 
