@@ -1,20 +1,3 @@
-import { contrato } from "@mind/contrato";
-
-import type { ResolvedorContextos } from "./contexto";
-import { criarDefinidores } from "./contexto";
-
-export const criarMock = (resolver: ResolvedorContextos) => {
-  const { autenticada } = criarDefinidores(resolver);
-
-  return {
-    identidade: {
-      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
-        ({ context }) => ({
-          usuarioId: context.usuarioId,
-          empresaId: context.empresaId,
-          papeis: context.papeis,
-        }),
-      ),
-    },
-  };
-};
+export type { ArquivosConteudo } from "./dados/catalogo";
+export { criarClienteMockNoNavegador } from "./navegador";
+export { criarMock, type CookieSessao, type RoteadorMock } from "./roteador";
