@@ -9,7 +9,10 @@ Este repositório começa pela documentação: o **estado final** é descrito pr
 ```sh
 bun install
 bun run typecheck
+bun run --cwd packages/ui dev   # app do aluno em http://localhost:3000, contra o mock
 ```
+
+No modo mock (`VITE_CONTRATO=mock` em `packages/ui/.env.development`), a tela de login lista as contas de demonstração fictícias. O mock roda dentro da aba: recarregar a página recomeça a história de demonstração.
 
 ## Por onde começar
 
