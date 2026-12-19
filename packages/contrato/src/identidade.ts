@@ -8,5 +8,5 @@ export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
 
 export const identidadeContrato = {
-  sessaoAtual: rotaAutenticada.output(sessaoAtualSchema),
+  sessaoAtual: rotaAutenticada((base) => base.output(sessaoAtualSchema)),
 };

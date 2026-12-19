@@ -1,15 +1,20 @@
-import { implement } from "@orpc/server";
+import { contrato } from "@mind/contrato";
 
-import { contrato, type ContextoRequisitado } from "@mind/contrato";
+import type { ResolvedorContextos } from "./contexto";
+import { criarDefinidores } from "./contexto";
 
-const os = implement(contrato).$context<ContextoRequisitado<"autenticado">>();
+export const criarMock = (resolver: ResolvedorContextos) => {
+  const { autenticada } = criarDefinidores(resolver);
 
-export const mock = os.router({
-  identidade: {
-    sessaoAtual: os.identidade.sessaoAtual.handler(({ context }) => ({
-      usuarioId: context.usuarioId,
-      empresaId: context.empresaId,
-      papeis: context.papeis,
-    })),
-  },
-});
+  return {
+    identidade: {
+      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
+        ({ context }) => ({
+          usuarioId: context.usuarioId,
+          empresaId: context.empresaId,
+          papeis: context.papeis,
+        }),
+      ),
+    },
+  };
+};
