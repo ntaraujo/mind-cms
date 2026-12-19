@@ -1,4 +1,9 @@
-import { contrato, errosBase, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  errosBase,
+  type ContextoAutenticado,
+  type ResolverExclusaoTitular,
+} from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { APIError } from "better-auth";
 import { Effect } from "effect";
@@ -102,6 +107,7 @@ export const criarBordaIdentidade = (
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
   publicador: PublicadorEventos,
+  resolverExclusao: ResolverExclusaoTitular,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
@@ -140,8 +146,18 @@ export const rotasIdentidade = (
           "identidade.removerTitular",
           context.papeis.includes("plataforma"),
         );
+        const decisao = await resolverExclusao(context, input.pedidoId);
+        if (decisao.estado === "ja_confirmado") return null;
+        if (decisao.estado === "invalido") {
+          await autorizar(
+            context,
+            "identidade.removerTitular.pedidoInvalido",
+            false,
+          );
+          throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+        }
         const eventos = await executarIdentidade(
-          operacoes.removerTitular(context, input.usuarioId),
+          operacoes.removerTitular(context, decisao.usuarioId),
         );
         await Effect.runPromise(publicarEventosPosCommit(publicador, eventos));
         return null;

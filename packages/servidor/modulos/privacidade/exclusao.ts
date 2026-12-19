@@ -4,7 +4,7 @@ import {
   type EventoDominio,
   type UsuarioId,
 } from "@mind/contrato";
-import { and, eq, lt, lte, sql } from "drizzle-orm";
+import { and, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type {
@@ -95,11 +95,33 @@ export const excluirTitular = (
       .where(eq(consentimentos.usuarioId, usuarioId));
     yield* transacao.consultas
       .delete(pedidosTitular)
-      .where(eq(pedidosTitular.usuarioId, usuarioId));
+      .where(
+        and(
+          eq(pedidosTitular.usuarioId, usuarioId),
+          ne(pedidosTitular.tipo, "exclusao"),
+        ),
+      );
+    yield* transacao.consultas
+      .update(pedidosTitular)
+      .set({
+        usuarioId: null,
+        remocaoConfirmadaEm: removidoEm,
+        aprovadoPor: null,
+      })
+      .where(
+        and(
+          eq(pedidosTitular.usuarioId, usuarioId),
+          eq(pedidosTitular.tipo, "exclusao"),
+        ),
+      );
     yield* transacao.consultas
       .update(pedidosTitular)
       .set({ atendidoPor: null })
       .where(eq(pedidosTitular.atendidoPor, usuarioId));
+    yield* transacao.consultas
+      .update(pedidosTitular)
+      .set({ aprovadoPor: null })
+      .where(eq(pedidosTitular.aprovadoPor, usuarioId));
     yield* transacao.consultas
       .update(registrosAuditoria)
       .set({ usuarioId: null })

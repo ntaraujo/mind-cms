@@ -15,6 +15,8 @@ import {
   type ContextoAutenticado,
   type PedidoTitular,
   type RegistroAuditoria,
+  type RemoverTitularCliente,
+  type ResolverExclusaoTitular,
 } from "@mind/contrato";
 
 import { implement } from "@orpc/server";
@@ -56,13 +58,20 @@ const auditoriaDemo: RegistroAuditoria = {
   ocorridoEm: dataDemo,
 };
 
-export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
+export const criarMockPrivacidade = (
+  resolver: ResolvedorContextos,
+  removerTitular: RemoverTitularCliente,
+) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
     if (contexto === null) throw errors.NAO_AUTENTICADO();
     return next({ context: contexto });
   });
   const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
+  const aprovacoes = new Map<
+    PedidoTitular["id"],
+    ContextoAutenticado["usuarioId"]
+  >();
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria = [auditoriaDemo];
 
@@ -82,7 +91,33 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
     });
   };
 
-  return {
+  const resolverExclusao: ResolverExclusaoTitular = async (
+    contexto,
+    pedidoId,
+  ) => {
+    if (!contexto.papeis.includes("plataforma")) {
+      auditar(contexto, "acesso_negado", "privacidade.verificarPedidoExclusao");
+      return { estado: "invalido" };
+    }
+    auditar(
+      contexto,
+      "leitura_sensivel",
+      "privacidade.verificarPedidoExclusao",
+    );
+    const pedido = pedidos.get(pedidoId);
+    if (
+      pedido?.tipo !== "exclusao" ||
+      pedido.empresaId !== contexto.empresaId
+    ) {
+      return { estado: "invalido" };
+    }
+    if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
+    return aprovacoes.get(pedidoId) === contexto.usuarioId
+      ? { estado: "autorizado", usuarioId: pedido.usuarioId }
+      : { estado: "invalido" };
+  };
+
+  const router = {
     mascararTexto: rotas.mascararTexto.handler(
       ({ input }) => aplicarMascaramento(input.texto).saida,
     ),
@@ -121,7 +156,7 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
       },
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         const recurso = "privacidade.atenderPedidoTitular";
         if (!context.papeis.includes("plataforma")) {
           auditar(context, "acesso_negado", recurso);
@@ -133,13 +168,26 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
           throw errors.NAO_ENCONTRADO();
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
+        if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
+          aprovacoes.set(pedido.id, context.usuarioId);
+          await removerTitular({ pedidoId: pedido.id }).catch(
+            (cause: unknown) => {
+              throw errors.FALHA_REMOCAO_TITULAR({ cause });
+            },
+          );
+        }
+        const atual = pedidos.get(input.pedidoId);
+        if (atual === undefined) throw errors.NAO_ENCONTRADO();
+        if (atual.estado === "atendido") throw errors.CONFLITO();
         const novo = {
-          ...pedido,
+          ...atual,
+          usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
           estado: "atendido",
           atendidoEm: new Date().toISOString(),
-          atendidoPor: context.usuarioId,
+          atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
         } satisfies PedidoTitular;
         pedidos.set(novo.id, novo);
+        aprovacoes.delete(novo.id);
         return novo;
       },
     ),
@@ -160,4 +208,5 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
       descreverOrigemVisivel(input),
     ),
   };
+  return { resolverExclusao, router };
 };

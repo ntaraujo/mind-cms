@@ -1,3 +1,5 @@
+import { createRouterClient } from "@orpc/server";
+import { verificarPedidoExclusao } from "../../modulos/privacidade/pedidos";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import type { ContextoAutenticado } from "@mind/contrato";
 import {
@@ -31,25 +33,29 @@ export const criarRouter = (
   executar: BancoComContexto["executar"],
   executarPrivacidade: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
-) => ({
-  empresas: criarRotasEmpresas(
-    criarDefinidores(borda.resolver).autenticada,
-    conteudo.abrirBanco,
-  ),
-  privacidade: criarRotasPrivacidade(
-    borda.resolver,
-    executarPrivacidade,
-    prazos,
-  ),
-  metricas: {
-    dashboard: criarRotaDashboard(
-      criarDefinidores(borda.resolver).autenticada,
-      executar,
+) => {
+  const identidade = rotasIdentidade(
+    borda,
+    publicador,
+    (contexto, pedidoId) =>
+      executarPrivacidade(verificarPedidoExclusao(contexto, pedidoId)),
+    autorizar,
+  );
+  const clienteIdentidade = createRouterClient(identidade);
+  const { autenticada } = criarDefinidores(borda.resolver);
+  return {
+    empresas: criarRotasEmpresas(autenticada, conteudo.abrirBanco),
+    privacidade: criarRotasPrivacidade(
+      borda.resolver,
+      executarPrivacidade,
+      prazos,
+      clienteIdentidade.removerTitular,
     ),
-  },
-  ...criarRotasConteudo(criarDefinidores(borda.resolver).autenticada, conteudo),
-  identidade: rotasIdentidade(borda, publicador, autorizar),
-});
+    metricas: { dashboard: criarRotaDashboard(autenticada, executar) },
+    ...criarRotasConteudo(autenticada, conteudo),
+    identidade,
+  };
+};
 
 /** Composição real: exige as portas públicas e a configuração de Progresso. */
 export const criarRouterComProgresso = (

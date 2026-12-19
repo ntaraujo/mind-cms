@@ -27,7 +27,9 @@ escopos da própria chave. A rota de domínio que consome um escopo decide
 qual escopo exige. O Worker não expõe o roteador nativo do Better Auth.
 
 A confirmação de exclusão do titular chama `/rpc/identidade/removerTitular`,
-com `{ usuarioId }`, pela sessão efetiva da plataforma. É uma única exclusão
+com `{ pedidoId }`, pela sessão efetiva da plataforma. O resolvedor de
+Privacidade deve confirmar que o pedido autoriza a execução; sem ele a rota
+nega a operação. O contrato HTTP nunca aceita o ID do usuário como alvo. É uma única exclusão
 global: conta, credenciais, sessões e vínculos de todas as empresas perdem
 validade no mesmo commit. O outbox registra um `usuario.removido` por empresa
 afetada, com apenas o ID opaco do titular no payload, para que cada empresa

@@ -2,14 +2,13 @@ import {
   contrato,
   descreverOrigemVisivel,
   type PrazosTitular,
+  type RemoverTitularCliente,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { ServicoBanco } from "../../src/banco/servico";
-import {
-  criarDefinidores,
-  type ResolvedorContextos,
-} from "../../src/rotas/contexto";
+import { implement } from "@orpc/server";
+import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import { lerAuditoria } from "./auditoria";
 import { registrarConsentimento } from "./consentimentos";
 import { mascararTexto } from "./mascaramento";
@@ -23,14 +22,20 @@ export const criarRotasPrivacidade = (
   resolver: ResolvedorContextos,
   executar: ExecutarPrivacidade,
   prazos: PrazosTitular,
+  removerTitular: RemoverTitularCliente,
 ) => {
-  const rotas = contrato.privacidade;
-  const { autenticada } = criarDefinidores(resolver);
+  const rotas = implement(contrato.privacidade).use(
+    async ({ errors, next }) => {
+      const contexto = await resolver.autenticado();
+      if (contexto === null) throw errors.NAO_AUTENTICADO();
+      return next({ context: contexto });
+    },
+  );
   return {
-    mascararTexto: autenticada(rotas.mascararTexto).handler(
-      ({ context, input }) => executar(mascararTexto(context, input)),
+    mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
+      executar(mascararTexto(context, input)),
     ),
-    registrarConsentimento: autenticada(rotas.registrarConsentimento).handler(
+    registrarConsentimento: rotas.registrarConsentimento.handler(
       ({ context, input, errors }) =>
         executar(
           registrarConsentimento(context, input).pipe(
@@ -40,7 +45,7 @@ export const criarRotasPrivacidade = (
           ),
         ),
     ),
-    criarPedidoTitular: autenticada(rotas.criarPedidoTitular).handler(
+    criarPedidoTitular: rotas.criarPedidoTitular.handler(
       ({ context, input, errors }) =>
         executar(
           criarPedidoTitular(context, input, prazos).pipe(
@@ -50,10 +55,10 @@ export const criarRotasPrivacidade = (
           ),
         ),
     ),
-    atenderPedidoTitular: autenticada(rotas.atenderPedidoTitular).handler(
+    atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
       ({ context, input, errors }) =>
         executar(
-          atenderPedidoTitular(context, input).pipe(
+          atenderPedidoTitular(context, input, removerTitular).pipe(
             Effect.catchTags({
               AcessoNegado: (cause) =>
                 Effect.fail(errors.SEM_PERMISSAO({ cause })),
@@ -61,21 +66,22 @@ export const criarRotasPrivacidade = (
                 Effect.fail(errors.NAO_ENCONTRADO({ cause })),
               PedidoJaAtendido: (cause) =>
                 Effect.fail(errors.CONFLITO({ cause })),
+              FalhaRemocaoTitular: (cause) =>
+                Effect.fail(errors.FALHA_REMOCAO_TITULAR({ cause })),
             }),
           ),
         ),
     ),
-    lerAuditoria: autenticada(rotas.lerAuditoria).handler(
-      ({ context, errors }) =>
-        executar(
-          lerAuditoria(context).pipe(
-            Effect.catchTag("AcessoNegado", (cause) =>
-              Effect.fail(errors.SEM_PERMISSAO({ cause })),
-            ),
+    lerAuditoria: rotas.lerAuditoria.handler(({ context, errors }) =>
+      executar(
+        lerAuditoria(context).pipe(
+          Effect.catchTag("AcessoNegado", (cause) =>
+            Effect.fail(errors.SEM_PERMISSAO({ cause })),
           ),
         ),
+      ),
     ),
-    explicarItem: autenticada(rotas.explicarItem).handler(({ input }) =>
+    explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
     ),
   };

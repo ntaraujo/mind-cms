@@ -9,6 +9,13 @@ import {
 } from "./ids";
 import { rotaAutenticada } from "./rota";
 
+// Capacidade autenticada de composição: não montada no roteador HTTP.
+export {
+  resolucaoExclusaoTitularSchema,
+  type ResolucaoExclusaoTitular,
+  type ResolverExclusaoTitular,
+} from "./exclusao-titular";
+
 export const categoriaDadoPessoalSchema = z.enum([
   "nome",
   "cpf",
@@ -75,7 +82,7 @@ export type EstadoPedidoTitular = z.infer<typeof estadoPedidoTitularSchema>;
 export const pedidoTitularSchema = z.strictObject({
   id: pedidoTitularIdSchema,
   empresaId: empresaIdSchema,
-  usuarioId: usuarioIdSchema,
+  usuarioId: usuarioIdSchema.nullable(),
   tipo: tipoPedidoTitularSchema,
   estado: estadoPedidoTitularSchema,
   criadoEm: z.iso.datetime(),
@@ -111,7 +118,7 @@ export type PedidoTitularCriadoPayload = z.infer<
 
 export const pedidoTitularAtendidoPayloadSchema = z.strictObject({
   pedidoId: pedidoTitularIdSchema,
-  usuarioId: usuarioIdSchema,
+  usuarioId: usuarioIdSchema.nullable(),
   tipo: tipoPedidoTitularSchema,
   atendidoEm: z.iso.datetime(),
 });
@@ -142,6 +149,7 @@ export const exclusaoUsuarioPayloadSchema = z.strictObject({
 
 export const origemAuditoriaSchema = z.enum([
   "rota_privacidade",
+  "composicao_privacidade",
   "evento_dominio",
 ]);
 export type OrigemAuditoria = z.infer<typeof origemAuditoriaSchema>;
@@ -211,7 +219,15 @@ export const privacidadeContrato = {
     base.input(criarPedidoTitularEntradaSchema).output(pedidoTitularSchema),
   ),
   atenderPedidoTitular: rotaAutenticada((base) =>
-    base.input(atenderPedidoTitularEntradaSchema).output(pedidoTitularSchema),
+    base
+      .input(atenderPedidoTitularEntradaSchema)
+      .output(pedidoTitularSchema)
+      .errors({
+        FALHA_REMOCAO_TITULAR: {
+          status: 503,
+          message: "A remoção da conta ainda não foi confirmada",
+        },
+      }),
   ),
   lerAuditoria: rotaAutenticada((base) => base.output(lerAuditoriaSaidaSchema)),
   explicarItem: rotaAutenticada((base) =>

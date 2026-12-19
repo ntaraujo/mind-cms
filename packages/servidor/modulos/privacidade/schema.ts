@@ -14,6 +14,7 @@ import type {
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import {
+  check,
   integer,
   pgPolicy,
   pgTable,
@@ -63,7 +64,7 @@ export const pedidosTitular = pgTable.withRLS(
   {
     id: text("id").primaryKey().$type<PedidoTitularId>(),
     empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
-    usuarioId: text("usuario_id").notNull().$type<UsuarioId>(),
+    usuarioId: text("usuario_id").$type<UsuarioId>(),
     tipo: text("tipo").notNull().$type<TipoPedidoTitular>(),
     estado: text("estado").notNull().$type<EstadoPedidoTitular>(),
     criadoEm: timestamp("criado_em", {
@@ -76,8 +77,18 @@ export const pedidosTitular = pgTable.withRLS(
     }).notNull(),
     atendidoEm: timestamp("atendido_em", { withTimezone: true, mode: "date" }),
     atendidoPor: text("atendido_por").$type<UsuarioId>(),
+    aprovadoPor: text("aprovado_por").$type<UsuarioId>(),
+    remocaoConfirmadaEm: timestamp("remocao_confirmada_em", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (tabela) => [
+    check(
+      "privacidade_pedido_recibo_anonimo",
+      sql`(${tabela.usuarioId} IS NOT NULL AND ${tabela.remocaoConfirmadaEm} IS NULL)
+        OR (${tabela.tipo} = 'exclusao' AND ${tabela.usuarioId} IS NULL AND ${tabela.remocaoConfirmadaEm} IS NOT NULL)`,
+    ),
     isolarEmpresa(
       "privacidade_pedidos_titular_empresa",
       sql.identifier(tabela.empresaId.name),
