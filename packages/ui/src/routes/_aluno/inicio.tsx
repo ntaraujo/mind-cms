@@ -80,7 +80,7 @@ function Secao({
     <section className="flex animate-revelar flex-col gap-4">
       <div className="flex flex-col gap-1">
         <p className="rotulo">{rotulo}</p>
-        <h2 className="text-titulo-3 md:text-[1.5rem]">{titulo}</h2>
+        <h2 className="text-titulo-3 md:text-titulo-2">{titulo}</h2>
       </div>
       {children}
     </section>
@@ -119,10 +119,12 @@ function TelaInicio() {
           {saudacao(new Date())}, {primeiroNome}
           <span className="text-coral">.</span>
         </h1>
-        <p className="leitura text-corpo text-cinza-300">
-          {nadaEmAndamento
-            ? "Comece por uma das trilhas sugeridas abaixo. Uma aula por vez já conta."
-            : "Aqui está o que vem a seguir, na ordem em que faz mais sentido."}
+        <p className="leitura text-corpo text-muted-foreground">
+          {!nadaEmAndamento
+            ? "Aqui está o que vem a seguir, na ordem em que faz mais sentido."
+            : inicio.recomendados.length > 0
+              ? "Comece por uma das trilhas sugeridas abaixo. Uma aula por vez já conta."
+              : "Escolha um curso no catálogo para começar. Uma aula por vez já conta."}
         </p>
       </header>
 
@@ -150,7 +152,7 @@ function TelaInicio() {
                       {formatarPrazo(obrigatorio.prazo)}
                     </p>
                     {obrigatorio.textoVisivel === null ? null : (
-                      <p className="text-sm text-cinza-300">
+                      <p className="text-sm text-muted-foreground">
                         {obrigatorio.textoVisivel}
                       </p>
                     )}
@@ -170,13 +172,13 @@ function TelaInicio() {
                 pilar={continuar.aula.curso.jornada.pilar}
                 nome={continuar.aula.curso.jornada.nome}
                 tema={continuar.aula.curso.jornada.tema}
-                className="bg-light"
+                className="bg-card"
               />
               <p className="text-sm text-cinza-100">
                 {continuar.aula.curso.titulo} · Módulo{" "}
                 {continuar.aula.modulo.posicao}
               </p>
-              <h3 className="text-titulo-3 md:text-[1.75rem]">
+              <h3 className="text-titulo-3 md:text-titulo-2">
                 {continuar.aula.aula.titulo}
               </h3>
               <p className="flex items-center gap-2 text-sm text-cinza-100">
@@ -249,7 +251,7 @@ function TelaInicio() {
                       />
                     )}
                     <h3 className="text-titulo-3">{evento.titulo}</h3>
-                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-cinza-300">
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span className="inline-flex items-center gap-1.5 first-letter:uppercase">
                         <CalendarDays aria-hidden className="size-4" />
                         {formatarDiaEHora(evento.inicio)} ·{" "}
@@ -281,7 +283,7 @@ function TelaInicio() {
                 Na aula “{lembrete.aula.titulo}” você combinou:
               </p>
               <p className="text-titulo-3">{inicio.lembreteReflexao.acao}</p>
-              <p className="text-sm text-cinza-300">
+              <p className="text-sm text-muted-foreground">
                 Volte à pergunta de reflexão e veja o que mudou desde então.
               </p>
             </div>
@@ -301,7 +303,11 @@ function TelaInicio() {
       <Secao rotulo="Para você" titulo="Recomendado">
         {inicio.recomendados.length === 0 ? (
           <EstadoVazio
-            titulo="Você já começou tudo o que recomendamos"
+            titulo={
+              progresso.cursos.length > 0
+                ? "Você já começou tudo o que recomendamos"
+                : "Ainda não temos recomendações para você"
+            }
             acao={
               <Link
                 to="/catalogo"
@@ -311,7 +317,9 @@ function TelaInicio() {
               </Link>
             }
           >
-            Continue as trilhas em andamento ou explore o catálogo completo.
+            {progresso.cursos.length > 0
+              ? "Continue as trilhas em andamento ou explore o catálogo completo."
+              : "Explore o catálogo para começar; as sugestões aparecem conforme você avança."}
           </EstadoVazio>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

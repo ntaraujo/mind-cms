@@ -10,6 +10,14 @@ import {
 
 import { cursoIdSchema, type ProgressoAula } from "@mind/contrato";
 
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/componentes/ui/breadcrumb";
 import { MetaCurso } from "../../componentes/curso";
 import {
   BarraProgresso,
@@ -102,19 +110,24 @@ function TelaCurso() {
 
   return (
     <div className="flex flex-col gap-10 pt-4 md:pt-6">
-      <nav aria-label="Você está em" className="text-sm">
-        <Link
-          to="/jornadas/$jornadaId"
-          params={{ jornadaId: jornada.id }}
-          className="font-bold underline-offset-4 hover:underline"
-        >
-          Jornada {jornada.nome}
-        </Link>
-        <span aria-hidden className="px-2 text-cinza-300">
-          /
-        </span>
-        <span className="text-cinza-300">{curso.titulo}</span>
-      </nav>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link
+                to="/jornadas/$jornadaId"
+                params={{ jornadaId: jornada.id }}
+              >
+                Jornada {jornada.nome}
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>{curso.titulo}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
       <header className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="flex flex-col gap-4">
@@ -125,7 +138,9 @@ function TelaCurso() {
             className="w-fit"
           />
           <h1 className="text-titulo-2 md:text-titulo-1">{curso.titulo}</h1>
-          <p className="leitura text-corpo text-cinza-300">{curso.descricao}</p>
+          <p className="leitura text-corpo text-muted-foreground">
+            {curso.descricao}
+          </p>
           <MetaCurso curso={curso} />
         </div>
         <Card asChild className="gap-4 p-6">
@@ -163,7 +178,7 @@ function TelaCurso() {
               </Link>
             )}
             {proxima === undefined ? null : (
-              <p className="text-sm text-cinza-300">
+              <p className="text-sm text-muted-foreground">
                 {iniciado ? "Próxima aula: " : "Primeira aula: "}
                 <span className="font-bold text-dark">{proxima.titulo}</span>
               </p>
@@ -176,7 +191,7 @@ function TelaCurso() {
         aria-labelledby="titulo-objetivos"
         className="flex flex-col gap-4"
       >
-        <h2 id="titulo-objetivos" className="text-titulo-3 md:text-[1.5rem]">
+        <h2 id="titulo-objetivos" className="text-titulo-3 md:text-titulo-2">
           O que você leva deste curso
         </h2>
         <ul className="grid gap-3 md:grid-cols-3">
@@ -196,7 +211,7 @@ function TelaCurso() {
       </section>
 
       <section aria-labelledby="titulo-modulos" className="flex flex-col gap-4">
-        <h2 id="titulo-modulos" className="text-titulo-3 md:text-[1.5rem]">
+        <h2 id="titulo-modulos" className="text-titulo-3 md:text-titulo-2">
           {plural(curso.modulos.length, "módulo", "módulos")}
         </h2>
         <ol className="flex flex-col gap-4">
@@ -205,17 +220,17 @@ function TelaCurso() {
               (aula) => porAula.get(aula.id)?.situacao === "concluida",
             ).length;
             return (
-              <Card asChild className="p-5 md:p-6">
-                <li key={modulo.id}>
+              <Card asChild key={modulo.id} className="p-5 md:p-6">
+                <li>
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="text-titulo-3">
-                      <span className="mr-2 text-cinza-300">
+                      <span className="mr-2 text-muted-foreground">
                         {String(indice + 1).padStart(2, "0")}
                       </span>
                       {modulo.titulo}
                     </h3>
-                    <span className="text-sm font-bold text-cinza-300">
-                      {feitas} de {modulo.aulas.length}
+                    <span className="text-sm font-bold text-muted-foreground">
+                      {feitas} de {plural(modulo.aulas.length, "aula", "aulas")}
                     </span>
                   </div>
                   <ul className="flex flex-col">
@@ -235,7 +250,7 @@ function TelaCurso() {
                             <span className="min-w-0 flex-1 font-bold">
                               {aula.titulo}
                             </span>
-                            <span className="flex shrink-0 items-center gap-1.5 text-sm text-cinza-300">
+                            <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
                               {aula.formato === "video" ? (
                                 <Video aria-hidden className="size-4" />
                               ) : (
@@ -278,16 +293,18 @@ function TelaCurso() {
               className={cn(
                 "size-7",
                 certificado === undefined
-                  ? "text-cinza-300"
+                  ? "text-muted-foreground"
                   : cor.textoSobrePreenchimento,
               )}
             />
           </span>
           <div className="flex flex-col gap-1">
             <h2 className="text-titulo-3">Certificado do curso</h2>
-            <p className="text-cinza-300">
+            <p className="text-muted-foreground">
               {certificado === undefined
-                ? `Conclua as ${progresso.totalAulas} aulas para receber o certificado com selo digital.`
+                ? progresso.totalAulas === 1
+                  ? "Conclua a aula para receber o certificado com selo digital."
+                  : `Conclua as ${progresso.totalAulas} aulas para receber o certificado com selo digital.`
                 : `Emitido em ${formatarDataLonga(certificado.emitidoEm)}. Selo ${certificado.codigoSelo}.`}
             </p>
           </div>

@@ -14,7 +14,11 @@ export const Route = createFileRoute("/_aluno")({
     if (!resultado.ok) throw new Error(resultado.mensagem);
     return { sessao: resultado.valor };
   },
-  pendingComponent: Carregando,
+  pendingComponent: () => (
+    <div className="mx-auto w-full max-w-[1120px] px-5 pt-[72px] md:px-10">
+      <Carregando />
+    </div>
+  ),
   component: LayoutAluno,
 });
 

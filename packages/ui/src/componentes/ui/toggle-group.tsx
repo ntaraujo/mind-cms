@@ -1,47 +1,89 @@
-import type { ComponentProps } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+"use client";
+
+import * as React from "react";
+import { type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 
-import { cn } from "@/lib/utils";
+import { toggleVariants } from "@/componentes/ui/toggle";
 
-const toggleVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 border border-border bg-card font-bold transition-colors outline-none hover:border-cinza-200 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        pilula: "h-11 rounded-pilula px-5 text-sm",
-        quadro: "h-14 flex-col rounded-quadro",
-      },
-    },
-    defaultVariants: { variant: "pilula" },
-  },
-);
+/** Variável CSS do espaço entre itens, tipada sem conversão forçada. */
+const estiloDoEspaco = (
+  spacing: number,
+): React.CSSProperties & { "--gap": number } => ({
+  "--gap": spacing,
+});
+
+const ToggleGroupContext = React.createContext<
+  VariantProps<typeof toggleVariants> & {
+    spacing?: number;
+  }
+>({
+  size: "default",
+  variant: "default",
+  spacing: 0,
+});
 
 function ToggleGroup({
   className,
+  variant,
+  size,
+  spacing = 0,
+  children,
   ...props
-}: ComponentProps<typeof ToggleGroupPrimitive.Root>) {
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
+  VariantProps<typeof toggleVariants> & {
+    spacing?: number;
+  }) {
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
-      className={cn("flex gap-2", className)}
+      data-variant={variant}
+      data-size={size}
+      data-spacing={spacing}
+      style={estiloDoEspaco(spacing)}
+      className={cn(
+        "group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-pilula",
+        className,
+      )}
       {...props}
-    />
+    >
+      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
+        {children}
+      </ToggleGroupContext.Provider>
+    </ToggleGroupPrimitive.Root>
   );
 }
 
 function ToggleGroupItem({
   className,
+  children,
   variant,
+  size,
   ...props
-}: ComponentProps<typeof ToggleGroupPrimitive.Item> &
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Item> &
   VariantProps<typeof toggleVariants>) {
+  const context = React.useContext(ToggleGroupContext);
+
   return (
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-item"
-      className={cn(toggleVariants({ variant }), className)}
+      data-variant={context.variant || variant}
+      data-size={context.size || size}
+      data-spacing={context.spacing}
+      className={cn(
+        toggleVariants({
+          variant: context.variant || variant,
+          size: context.size || size,
+        }),
+        "min-w-0 shrink-0 focus:z-10 focus-visible:z-10",
+        "data-[spacing=0]:rounded-none data-[spacing=0]:first:rounded-l-pilula data-[spacing=0]:last:rounded-r-pilula data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
+        className,
+      )}
       {...props}
-    />
+    >
+      {children}
+    </ToggleGroupPrimitive.Item>
   );
 }
 

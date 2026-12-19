@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Link,
   createFileRoute,
@@ -22,14 +22,22 @@ import {
   BlocoReferencias,
   BlocoReflita,
   BlocoTexto,
-} from "../../componentes/blocos";
-import { EtiquetaJornada } from "../../componentes/pilar";
-import { Button, buttonVariants } from "@/componentes/ui/button";
-import { PlayerAula } from "../../componentes/video";
-import { chamar } from "../../contrato/erros";
-import { cn } from "@/lib/utils";
-import { formatarDuracao } from "../../lib/formato";
+} from "@/componentes/blocos";
+import { EtiquetaJornada } from "@/componentes/pilar";
+import { Badge } from "@/componentes/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/componentes/ui/breadcrumb";
+import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { PlayerAula } from "@/componentes/video";
+import { chamar } from "@/contrato/erros";
+import { formatarDuracao } from "@/lib/formato";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -56,17 +64,44 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   component: TelaAula,
 });
 
-const etapas = [
-  { ancora: "aprender", rotulo: "Aprender" },
-  { ancora: "aplicar", rotulo: "Aplicar" },
-  { ancora: "refletir", rotulo: "Refletir" },
-] as const;
+/** Aprender, aplicar, refletir é estrutura visível (docs/design.md, princípio 5). */
+function Etapa({
+  id,
+  numero,
+  titulo,
+  children,
+}: {
+  id: string;
+  numero: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-titulo`}
+      className="flex scroll-mt-24 flex-col gap-6"
+    >
+      <h2 id={`${id}-titulo`} className="flex items-center gap-3 text-titulo-3">
+        <span
+          aria-hidden
+          className="grid size-8 place-items-center rounded-redondo bg-primary text-sm font-black text-primary-foreground"
+        >
+          {numero}
+        </span>
+        {titulo}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 function TelaAula() {
   const { aula, curso, modulo, anterior, proxima, progresso } =
     Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
+  const situacaoRef = useRef<HTMLParagraphElement>(null);
   const [concluindo, setConcluindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [certificados, setCertificados] = useState<readonly Certificado[]>([]);
@@ -107,6 +142,8 @@ function TelaAula() {
     }
     aoEmitir(resultado.valor.certificadosEmitidos);
     await router.invalidate();
+    // O botão some depois de concluir: o foco vai para a situação, que é anunciada.
+    situacaoRef.current?.focus();
   };
 
   const textos = aula.blocos.filter((bloco) => bloco.tipo === "texto");
@@ -115,41 +152,56 @@ function TelaAula() {
   const referencias = aula.blocos.filter(
     (bloco) => bloco.tipo === "referencias",
   );
+  const etapas = [
+    {
+      ancora: "aprender",
+      rotulo: "Aprender",
+      existe: textos.length > 0 || aula.formato === "video",
+    },
+    { ancora: "aplicar", rotulo: "Aplicar", existe: aplique.length > 0 },
+    { ancora: "refletir", rotulo: "Refletir", existe: reflita.length > 0 },
+  ].filter((etapa) => etapa.existe);
+  const numeroDe = (ancora: string) =>
+    etapas.findIndex((etapa) => etapa.ancora === ancora) + 1;
+
+  const situacao = concluida
+    ? "Aula concluída."
+    : aula.formato === "texto"
+      ? "Terminou a leitura e o exercício?"
+      : "Esta aula é concluída automaticamente quando você assistir à maior parte do vídeo.";
 
   return (
     <article className="flex flex-col gap-10 pt-4 md:pt-6">
-      <nav
-        aria-label="Você está em"
-        className="flex flex-wrap items-center gap-x-2 text-sm"
-      >
-        <Link
-          to="/cursos/$cursoId"
-          params={{ cursoId: curso.id }}
-          className="inline-flex min-h-11 items-center gap-1.5 font-bold underline-offset-4 hover:underline"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          {curso.titulo}
-        </Link>
-        <span aria-hidden className="text-cinza-300">
-          /
-        </span>
-        <span className="text-cinza-300">
-          Módulo {modulo.posicao} · {modulo.titulo}
-        </span>
-      </nav>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/cursos/$cursoId" params={{ cursoId: curso.id }}>
+                <ArrowLeft aria-hidden className="size-4" />
+                {curso.titulo}
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>
+              Módulo {modulo.posicao} · {modulo.titulo}
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
       <header className="flex flex-col gap-4">
         <EtiquetaJornada
           pilar={pilar}
           nome={curso.jornada.nome}
           tema={curso.jornada.tema}
-          className="w-fit"
         />
-        <h1 className="leitura text-titulo-2 md:text-[2.5rem] md:leading-[1.06] md:tracking-[-0.035em]">
-          {aula.titulo}
-        </h1>
-        <p className="leitura text-corpo text-cinza-300">{aula.resumo}</p>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cinza-300">
+        <h1 className="leitura text-titulo-2">{aula.titulo}</h1>
+        <p className="leitura text-corpo text-muted-foreground">
+          {aula.resumo}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             {aula.formato === "video" ? (
               <Video aria-hidden className="size-4" />
@@ -160,131 +212,128 @@ function TelaAula() {
             {formatarDuracao(aula.duracaoMinutos)}
           </span>
           {concluida ? (
-            <span className="inline-flex items-center gap-1.5 rounded-pilula bg-check-16 px-3 py-1 font-bold text-dark">
-              <Check aria-hidden className="size-4" />
+            <Badge variant="sucesso">
+              <Check aria-hidden />
               Concluída
-            </span>
+            </Badge>
           ) : null}
-        </p>
+        </div>
         <nav aria-label="Etapas da aula">
           <ol className="flex flex-wrap gap-2">
             {etapas.map((etapa, indice) => (
               <li key={etapa.ancora}>
-                <a
-                  href={`#${etapa.ancora}`}
-                  className="inline-flex h-11 items-center gap-2 rounded-pilula bg-light px-4 text-sm font-bold transition-colors hover:bg-cinza-100"
-                >
-                  <span aria-hidden className="text-cinza-300">
-                    {indice + 1}
-                  </span>
-                  {etapa.rotulo}
-                </a>
+                <Button variant="secondary" size="sm" asChild>
+                  <a href={`#${etapa.ancora}`}>
+                    <span aria-hidden className="text-muted-foreground">
+                      {indice + 1}
+                    </span>
+                    {etapa.rotulo}
+                  </a>
+                </Button>
               </li>
             ))}
           </ol>
         </nav>
       </header>
 
-      {aula.formato === "video" && progresso.formato === "video" ? (
-        <PlayerAula
-          cliente={cliente}
-          aulaId={aula.id}
-          titulo={aula.titulo}
-          video={aula.video}
-          progresso={progresso}
-          aoRegistrar={(resultado) => {
-            aoEmitir(resultado.certificadosEmitidos);
-            if (resultado.progresso.situacao !== progresso.situacao)
-              void router.invalidate();
-          }}
-        />
+      {numeroDe("aprender") > 0 ? (
+        <Etapa id="aprender" numero={numeroDe("aprender")} titulo="Aprender">
+          {aula.formato === "video" && progresso.formato === "video" ? (
+            <PlayerAula
+              cliente={cliente}
+              aulaId={aula.id}
+              titulo={aula.titulo}
+              pilar={pilar}
+              video={aula.video}
+              progresso={progresso}
+              aoRegistrar={(resultado) => {
+                aoEmitir(resultado.certificadosEmitidos);
+                if (resultado.progresso.situacao !== progresso.situacao)
+                  void router.invalidate();
+              }}
+            />
+          ) : null}
+          {textos.map((bloco, indice) => (
+            <BlocoTexto key={indice} bloco={bloco} />
+          ))}
+        </Etapa>
       ) : null}
 
-      <section
-        id="aprender"
-        aria-label="Aprender"
-        className="flex scroll-mt-24 flex-col gap-8"
-      >
-        {textos.map((bloco, indice) => (
-          <BlocoTexto key={indice} bloco={bloco} />
-        ))}
-      </section>
+      {numeroDe("aplicar") > 0 ? (
+        <Etapa id="aplicar" numero={numeroDe("aplicar")} titulo="Aplicar">
+          {aplique.map((bloco, indice) => (
+            <BlocoAplique key={indice} bloco={bloco} pilar={pilar} />
+          ))}
+        </Etapa>
+      ) : null}
 
-      <section id="aplicar" aria-label="Aplicar" className="scroll-mt-24">
-        {aplique.map((bloco, indice) => (
-          <BlocoAplique key={indice} bloco={bloco} pilar={pilar} />
-        ))}
-      </section>
-
-      <section id="refletir" aria-label="Refletir" className="scroll-mt-24">
-        {reflita.map((bloco, indice) => (
-          <BlocoReflita key={indice} bloco={bloco} />
-        ))}
-      </section>
+      {numeroDe("refletir") > 0 ? (
+        <Etapa id="refletir" numero={numeroDe("refletir")} titulo="Refletir">
+          {reflita.map((bloco, indice) => (
+            <BlocoReflita key={indice} bloco={bloco} />
+          ))}
+        </Etapa>
+      ) : null}
 
       {referencias.map((bloco, indice) => (
         <BlocoReferencias key={indice} bloco={bloco} />
       ))}
 
-      {certificados.length > 0 ? (
-        <div
-          role="status"
-          className="flex animate-revelar items-center gap-4 rounded-cartao bg-check-16 p-6"
-        >
-          <span
-            aria-hidden
-            className="grid size-12 shrink-0 place-items-center rounded-redondo bg-check"
-          >
-            <Award className="size-6 text-dark" />
-          </span>
-          <div>
-            <p className="font-bold">
-              {certificados.some((item) => item.tipo === "jornada")
-                ? `Você concluiu o curso e a jornada ${curso.jornada.nome}.`
-                : "Você concluiu o curso."}
-            </p>
-            <p className="text-sm">
-              O certificado já está em{" "}
-              <Link
-                to="/progresso"
-                className="font-bold underline underline-offset-4"
-              >
-                Meu progresso
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
-      ) : null}
+      <div role="status">
+        {certificados.length > 0 ? (
+          <Card className="animate-revelar flex-row items-center bg-check-16">
+            <span
+              aria-hidden
+              className="grid size-12 shrink-0 place-items-center rounded-redondo bg-check"
+            >
+              <Award className="size-6 text-dark" />
+            </span>
+            <div>
+              <p className="font-bold">
+                {certificados.some((item) => item.tipo === "jornada")
+                  ? `Você concluiu o curso e a jornada ${curso.jornada.nome}.`
+                  : "Você concluiu o curso."}
+              </p>
+              <p className="text-sm">
+                O certificado já está em{" "}
+                <Link
+                  to="/progresso"
+                  className="font-bold underline underline-offset-4"
+                >
+                  Meu progresso
+                </Link>
+                .
+              </p>
+            </div>
+          </Card>
+        ) : null}
+      </div>
 
-      <Card
-        asChild
-        className="gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6"
-      >
+      <Card asChild className="md:flex-row md:items-center md:justify-between">
         <footer>
           <div className="flex flex-col gap-1">
-            {concluida ? (
-              <p className="inline-flex items-center gap-2 font-bold">
-                <Check aria-hidden className="size-5" />
-                Aula concluída
-              </p>
-            ) : aula.formato === "texto" ? (
-              <p className="font-bold">Terminou a leitura e o exercício?</p>
-            ) : (
-              <p className="font-bold">
-                Esta aula conclui sozinha depois que você assistir à maior parte
-                do vídeo.
-              </p>
-            )}
+            <p
+              ref={situacaoRef}
+              tabIndex={-1}
+              role="status"
+              className="inline-flex items-center gap-2 font-bold"
+            >
+              {concluida ? <Check aria-hidden className="size-5" /> : null}
+              {situacao}
+            </p>
             {erro === null ? null : (
-              <p role="alert" className="text-sm font-bold text-coral-escuro">
+              <p role="alert" className="text-sm font-bold text-destructive">
                 {erro}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             {!concluida && aula.formato === "texto" ? (
-              <Button onClick={concluirTexto} disabled={concluindo}>
+              <Button
+                onClick={concluirTexto}
+                disabled={concluindo}
+                className="w-full sm:w-auto"
+              >
                 {concluindo ? (
                   <LoaderCircle aria-hidden className="animate-spin" />
                 ) : (
@@ -293,61 +342,57 @@ function TelaAula() {
                 Marcar como concluída
               </Button>
             ) : null}
-            {proxima === null ? (
-              <Link
-                to="/cursos/$cursoId"
-                params={{ cursoId: curso.id }}
-                className={buttonVariants({
-                  variant: concluida ? "default" : "outline",
-                })}
-              >
-                Voltar ao curso
-              </Link>
-            ) : (
-              <Link
-                to="/aulas/$aulaId"
-                params={{ aulaId: proxima.id }}
-                className={buttonVariants({
-                  variant: concluida ? "default" : "outline",
-                })}
-              >
-                Próxima aula
-                <ArrowRight aria-hidden />
-              </Link>
-            )}
+            <Button
+              variant={concluida ? "default" : "outline"}
+              asChild
+              className="w-full sm:w-auto"
+            >
+              {proxima === null ? (
+                <Link to="/cursos/$cursoId" params={{ cursoId: curso.id }}>
+                  Voltar ao curso
+                </Link>
+              ) : (
+                <Link to="/aulas/$aulaId" params={{ aulaId: proxima.id }}>
+                  Próxima aula
+                  <ArrowRight aria-hidden />
+                </Link>
+              )}
+            </Button>
           </div>
         </footer>
       </Card>
 
-      <nav
-        aria-label="Outras aulas do curso"
-        className="grid gap-3 md:grid-cols-2"
-      >
-        {anterior === null ? (
-          <span />
-        ) : (
-          <Link
-            to="/aulas/$aulaId"
-            params={{ aulaId: anterior.id }}
-            className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-light"
-          >
-            <span className="text-sm text-cinza-300">Aula anterior</span>
-            <span className="font-bold">{anterior.titulo}</span>
-          </Link>
-        )}
-        {proxima === null ? null : (
-          <Link
-            to="/aulas/$aulaId"
-            params={{ aulaId: proxima.id }}
-            className={cn(
-              "flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 text-right transition-colors hover:bg-light",
-            )}
-          >
-            <span className="text-sm text-cinza-300">Próxima aula</span>
-            <span className="font-bold">{proxima.titulo}</span>
-          </Link>
-        )}
-      </nav>
+      {anterior === null && proxima === null ? null : (
+        <nav
+          aria-label="Outras aulas do curso"
+          className="flex flex-col gap-3 md:flex-row md:justify-between"
+        >
+          {anterior === null ? null : (
+            <Link
+              to="/aulas/$aulaId"
+              params={{ aulaId: anterior.id }}
+              className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-card md:max-w-[48%]"
+            >
+              <span className="text-sm text-muted-foreground">
+                Aula anterior
+              </span>
+              <span className="font-bold">{anterior.titulo}</span>
+            </Link>
+          )}
+          {proxima === null ? null : (
+            <Link
+              to="/aulas/$aulaId"
+              params={{ aulaId: proxima.id }}
+              className="flex min-h-16 flex-col justify-center rounded-quadro px-4 py-3 transition-colors hover:bg-card md:ml-auto md:max-w-[48%] md:text-right"
+            >
+              <span className="text-sm text-muted-foreground">
+                Próxima aula
+              </span>
+              <span className="font-bold">{proxima.titulo}</span>
+            </Link>
+          )}
+        </nav>
+      )}
     </article>
   );
 }

@@ -1,3 +1,11 @@
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/componentes/ui/breadcrumb";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Award, Check } from "lucide-react";
 
@@ -58,18 +66,19 @@ function TelaJornada() {
 
   return (
     <div className="flex flex-col gap-10 pt-4 md:pt-6">
-      <nav aria-label="Você está em" className="text-sm">
-        <Link
-          to="/catalogo"
-          className="font-bold underline-offset-4 hover:underline"
-        >
-          Catálogo
-        </Link>
-        <span aria-hidden className="px-2 text-cinza-300">
-          /
-        </span>
-        <span className="text-cinza-300">Jornada {jornada.nome}</span>
-      </nav>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/catalogo">Catálogo</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Jornada {jornada.nome}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
       <header
         className={cn(
@@ -78,9 +87,7 @@ function TelaJornada() {
         )}
       >
         <div className="flex flex-col gap-3">
-          <p className="text-sm font-bold uppercase tracking-[0.04em]">
-            Jornada
-          </p>
+          <p className="rotulo">Jornada</p>
           <h1 className="text-titulo-2 md:text-titulo-1">
             {jornada.nome} · {jornada.tema}
           </h1>
@@ -91,7 +98,7 @@ function TelaJornada() {
             fracao={total === 0 ? 0 : concluidas / total}
             pilar={jornada.pilar}
             rotulo={`Progresso na jornada ${jornada.nome}`}
-            className="bg-light"
+            className="bg-card"
           />
           <p className="text-sm font-bold">
             {concluidas} de {plural(total, "aula", "aulas")} ·{" "}
@@ -102,7 +109,7 @@ function TelaJornada() {
       </header>
 
       <section aria-labelledby="titulo-cursos" className="flex flex-col gap-4">
-        <h2 id="titulo-cursos" className="text-titulo-3 md:text-[1.5rem]">
+        <h2 id="titulo-cursos" className="text-titulo-3 md:text-titulo-2">
           Cursos, na ordem sugerida
         </h2>
         <ol className="flex flex-col gap-3">
@@ -127,7 +134,7 @@ function TelaJornada() {
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <h3 className="text-titulo-3">{curso.titulo}</h3>
-                    <p className="text-cinza-300">{curso.subtitulo}</p>
+                    <p className="text-muted-foreground">{curso.subtitulo}</p>
                     <MetaCurso curso={curso} />
                     <div className="flex max-w-md items-center gap-3">
                       <BarraProgresso
@@ -175,7 +182,7 @@ function TelaJornada() {
               className={cn(
                 "size-7",
                 certificado === undefined
-                  ? "text-cinza-300"
+                  ? "text-muted-foreground"
                   : cor.textoSobrePreenchimento,
               )}
             />
@@ -184,9 +191,11 @@ function TelaJornada() {
             <h2 className="text-titulo-3">
               Certificado da jornada {jornada.nome}
             </h2>
-            <p className="text-cinza-300">
+            <p className="text-muted-foreground">
               {certificado === undefined
-                ? `Conclua os ${plural(cursos.length, "curso", "cursos")} desta jornada para receber o certificado com selo digital.`
+                ? cursos.length === 1
+                  ? "Conclua o curso desta jornada para receber o certificado com selo digital."
+                  : `Conclua os ${cursos.length} cursos desta jornada para receber o certificado com selo digital.`
                 : `Emitido em ${formatarDataLonga(certificado.emitidoEm)}. Selo ${certificado.codigoSelo}.`}
             </p>
           </div>

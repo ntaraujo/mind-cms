@@ -14,6 +14,8 @@ export const corDoPilar: Record<
     readonly preenchimento: string;
     readonly tom8: string;
     readonly tom16: string;
+    /** Pinta o indicador da barra de progresso do shadcn com a cor da jornada. */
+    readonly indicador: string;
     /** Texto sobre preenchimento da cor: roxo aceita branco, os outros pedem `dark`. */
     readonly textoSobrePreenchimento: string;
   }
@@ -22,18 +24,21 @@ export const corDoPilar: Record<
     preenchimento: "bg-coral",
     tom8: "bg-coral-8",
     tom16: "bg-coral-16",
+    indicador: "*:data-[slot=progress-indicator]:bg-coral",
     textoSobrePreenchimento: "text-dark",
   },
   focus: {
     preenchimento: "bg-roxo",
     tom8: "bg-roxo-8",
     tom16: "bg-roxo-16",
+    indicador: "*:data-[slot=progress-indicator]:bg-roxo",
     textoSobrePreenchimento: "text-light",
   },
   mastery: {
     preenchimento: "bg-verde",
     tom8: "bg-verde-8",
     tom16: "bg-verde-16",
+    indicador: "*:data-[slot=progress-indicator]:bg-verde",
     textoSobrePreenchimento: "text-dark",
   },
 };
@@ -80,8 +85,7 @@ export function BarraProgresso({
     <Progress
       value={Math.round(Math.min(1, Math.max(0, fracao)) * 100)}
       aria-label={rotulo}
-      className={className}
-      indicatorClassName={corDoPilar[pilar].preenchimento}
+      className={cn(corDoPilar[pilar].indicador, className)}
     />
   );
 }

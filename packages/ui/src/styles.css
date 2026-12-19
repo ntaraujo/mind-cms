@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
  * Tema construído só com os tokens de docs/design.md. As escalas padrão do
@@ -52,7 +53,7 @@
   --color-accent-foreground: var(--color-dark);
   --color-destructive: var(--color-coral-escuro);
   --color-border: var(--color-cinza-100);
-  --color-input: var(--color-cinza-100);
+  --color-input: var(--color-cinza-200);
   --color-ring: var(--color-dark);
 
   --font-*: initial;

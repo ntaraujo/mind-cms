@@ -65,3 +65,10 @@ export const plural = (
   singular: string,
   pluralForma: string,
 ) => `${quantidade} ${quantidade === 1 ? singular : pluralForma}`;
+
+/** Horas em forma curta para números grandes: "45 min", "1,8 h", "12 h". */
+export const formatarHoras = (minutos: number): string => {
+  if (minutos < 60) return `${minutos} min`;
+  const horas = minutos / 60;
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: horas < 10 ? 1 : 0 }).format(horas)} h`;
+};

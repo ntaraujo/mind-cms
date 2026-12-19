@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
 
@@ -6,6 +7,7 @@ import { pilarSchema, type Pilar } from "@mind/contrato";
 import { CartaoCurso } from "../../componentes/curso";
 import { EstadoVazio } from "../../componentes/estados";
 import { corDoPilar } from "../../componentes/pilar";
+import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
 import { indexarAvanco } from "../../lib/catalogo";
@@ -32,6 +34,8 @@ export const Route = createFileRoute("/_aluno/catalogo")({
     ]);
     return { catalogo, progresso };
   },
+  // A busca e o filtro mudam só a URL; os dados só recarregam quando invalidados.
+  staleTime: Number.POSITIVE_INFINITY,
   head: () => ({ meta: [{ title: "Catálogo · Trilhas" }] }),
   component: TelaCatalogo,
 });
@@ -45,11 +49,20 @@ const normalizar = (texto: string) =>
 
 function TelaCatalogo() {
   const { catalogo, progresso } = Route.useLoaderData();
-  const { sessao } = Route.useRouteContext();
   const { busca, pilar } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const avanco = indexarAvanco(progresso);
-  const termo = busca === undefined ? "" : normalizar(busca.trim());
+  // O campo responde ao teclado na hora; a URL acompanha para o filtro ser compartilhável.
+  const [textoBusca, setTextoBusca] = useState(
+    busca === undefined ? "" : busca,
+  );
+  useEffect(() => setTextoBusca(busca === undefined ? "" : busca), [busca]);
+  const termo = normalizar(textoBusca.trim());
+  const filtrando = termo.length > 0 || pilar !== undefined;
+  const limparFiltros = () => {
+    setTextoBusca("");
+    void navigate({ search: {}, replace: true });
+  };
 
   const jornadas = catalogo.jornadas
     .filter(({ jornada }) => pilar === undefined || jornada.pilar === pilar)
@@ -68,11 +81,10 @@ function TelaCatalogo() {
     <div className="flex flex-col gap-10 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
         <p className="rotulo">Catálogo</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">
-          Três jornadas, um passo de cada vez
-        </h1>
-        <p className="leitura text-corpo text-cinza-300">
-          Os cursos que a {sessao.empresaNome} contratou para você.
+        <h1 className="text-titulo-2 md:text-titulo-1">Um passo de cada vez</h1>
+        <p className="leitura text-corpo text-muted-foreground">
+          Os cursos que a sua empresa contratou para você, organizados por
+          jornada.
         </p>
       </header>
 
@@ -83,16 +95,17 @@ function TelaCatalogo() {
           </label>
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-cinza-300"
+            className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             id="busca"
             type="search"
             placeholder="Buscar por tema ou título"
             className="pl-13"
-            value={busca === undefined ? "" : busca}
+            value={textoBusca}
             onChange={(evento) => {
               const valor = evento.target.value;
+              setTextoBusca(valor);
               void navigate({
                 search: (atual) => {
                   const { busca: _anterior, ...resto } = atual;
@@ -121,6 +134,8 @@ function TelaCatalogo() {
               replace: true,
             });
           }}
+          variant="outline"
+          spacing={2}
           className="flex-wrap"
         >
           {[
@@ -149,9 +164,24 @@ function TelaCatalogo() {
       </p>
 
       {jornadas.length === 0 ? (
-        <EstadoVazio titulo="Nenhum curso com esse termo">
-          Tente outra palavra, como “feedback”, “foco” ou “pressão”, ou limpe os
-          filtros.
+        <EstadoVazio
+          nivel="h2"
+          titulo={
+            filtrando
+              ? "Nenhum curso com esse filtro"
+              : "Ainda não há cursos no seu pacote"
+          }
+          acao={
+            filtrando ? (
+              <Button variant="outline" onClick={limparFiltros}>
+                Limpar filtros
+              </Button>
+            ) : undefined
+          }
+        >
+          {filtrando
+            ? "Tente outra palavra, como “feedback”, “foco” ou “pressão”, ou volte a ver todas as jornadas."
+            : "Assim que a sua empresa liberar cursos, eles aparecem aqui."}
         </EstadoVazio>
       ) : (
         jornadas.map(({ jornada, cursos }) => (
@@ -172,11 +202,13 @@ function TelaCatalogo() {
                 <div className="flex flex-col gap-1">
                   <h2
                     id={`jornada-${jornada.id}`}
-                    className="text-titulo-3 md:text-[1.75rem]"
+                    className="text-titulo-3 md:text-titulo-2"
                   >
                     {jornada.nome} · {jornada.tema}
                   </h2>
-                  <p className="leitura text-cinza-300">{jornada.descricao}</p>
+                  <p className="leitura text-muted-foreground">
+                    {jornada.descricao}
+                  </p>
                 </div>
               </div>
               <Link

@@ -1,6 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 
-import { TelaErro, TelaNaoEncontrada } from "./componentes/estados";
+import { Carregando, TelaErro, TelaNaoEncontrada } from "./componentes/estados";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () =>
@@ -9,6 +9,7 @@ export const getRouter = () =>
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPendingMs: 150,
+    defaultPendingComponent: Carregando,
     defaultErrorComponent: TelaErro,
     defaultNotFoundComponent: TelaNaoEncontrada,
   });

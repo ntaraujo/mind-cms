@@ -1,7 +1,11 @@
-import type { ReactNode } from "react";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChartNoAxesColumn, House, LibraryBig, LogOut } from "lucide-react";
 
+import type { ClienteContrato, SessaoAtual } from "@mind/contrato";
+
+import { Avatar, AvatarFallback } from "@/componentes/ui/avatar";
+import { Button } from "@/componentes/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,14 +13,24 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
-import type { ClienteContrato, SessaoAtual } from "@mind/contrato";
-
+import { chamar } from "@/contrato/erros";
 import { cn } from "@/lib/utils";
 
+/** Cada destino fica ativo também nas telas que nascem dele. */
 const itens = [
-  { para: "/inicio", rotulo: "Início", Icone: House },
-  { para: "/catalogo", rotulo: "Catálogo", Icone: LibraryBig },
-  { para: "/progresso", rotulo: "Meu progresso", Icone: ChartNoAxesColumn },
+  { para: "/inicio", rotulo: "Início", Icone: House, prefixos: ["/inicio"] },
+  {
+    para: "/catalogo",
+    rotulo: "Catálogo",
+    Icone: LibraryBig,
+    prefixos: ["/catalogo", "/jornadas", "/cursos", "/aulas"],
+  },
+  {
+    para: "/progresso",
+    rotulo: "Meu progresso",
+    Icone: ChartNoAxesColumn,
+    prefixos: ["/progresso"],
+  },
 ] as const;
 
 function Marca() {
@@ -27,7 +41,7 @@ function Marca() {
     >
       <span
         aria-hidden
-        className="grid size-9 place-items-center rounded-quadro bg-dark"
+        className="grid size-9 place-items-center rounded-quadro bg-primary"
       >
         <span className="size-3 rounded-redondo bg-coral" />
       </span>
@@ -47,33 +61,39 @@ const iniciais = (nome: string) =>
 function MenuDaConta({
   sessao,
   cliente,
+  aoFalhar,
 }: {
   sessao: SessaoAtual;
   cliente: ClienteContrato;
+  aoFalhar: (mensagem: string) => void;
 }) {
   const router = useRouter();
   const sair = async () => {
-    await cliente.identidade.sair();
+    const resultado = await chamar(cliente.identidade.sair());
+    if (!resultado.ok) {
+      aoFalhar(`Não conseguimos sair: ${resultado.mensagem}`);
+      return;
+    }
     await router.navigate({ to: "/entrar" });
   };
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="flex h-11 cursor-pointer items-center gap-3 rounded-pilula pl-1 pr-1 transition-colors hover:bg-cinza-100 md:pr-4"
-        aria-label={`Conta de ${sessao.nome}`}
-      >
-        <span
-          aria-hidden
-          className="grid size-9 place-items-center rounded-redondo bg-dark text-sm font-bold text-light"
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="h-11 gap-3 px-1 md:pr-4"
+          aria-label={`Conta de ${sessao.nome}`}
         >
-          {iniciais(sessao.nome)}
-        </span>
-        <span className="hidden text-left leading-tight md:block">
-          <span className="block text-sm font-bold">{sessao.nome}</span>
-          <span className="block text-xs text-cinza-300">
-            {sessao.empresaNome}
+          <Avatar>
+            <AvatarFallback>{iniciais(sessao.nome)}</AvatarFallback>
+          </Avatar>
+          <span className="hidden text-left leading-tight md:block">
+            <span className="block text-sm font-bold">{sessao.nome}</span>
+            <span className="block text-xs font-medium text-muted-foreground">
+              {sessao.empresaNome}
+            </span>
           </span>
-        </span>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
@@ -82,7 +102,7 @@ function MenuDaConta({
             {sessao.email}
           </span>
         </DropdownMenuLabel>
-        <DropdownMenuItem onSelect={sair}>
+        <DropdownMenuItem onSelect={() => void sair()}>
           <LogOut aria-hidden />
           Sair
         </DropdownMenuItem>
@@ -101,11 +121,18 @@ export function EstruturaAluno({
   cliente: ClienteContrato;
   children: ReactNode;
 }) {
+  const caminho = useRouterState({
+    select: (estado) => estado.location.pathname,
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const ativo = (prefixos: readonly string[]) =>
+    prefixos.some((prefixo) => caminho.startsWith(prefixo));
+
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
       <a
         href="#conteudo"
-        className="sr-only z-50 rounded-pilula bg-dark px-5 py-3 font-bold text-light focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Pular para o conteúdo
       </a>
@@ -116,11 +143,15 @@ export function EstruturaAluno({
         </div>
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
-            {itens.map(({ para, rotulo, Icone }) => (
+            {itens.map(({ para, rotulo, Icone, prefixos }) => (
               <li key={para}>
                 <Link
                   to={para}
-                  className="flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-cinza-300 transition-colors hover:bg-cinza-100 hover:text-dark data-[status=active]:bg-light data-[status=active]:text-dark"
+                  aria-current={ativo(prefixos) ? "page" : undefined}
+                  className={cn(
+                    "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    ativo(prefixos) && "bg-card text-foreground",
+                  )}
                 >
                   <Icone aria-hidden className="size-5" />
                   {rotulo}
@@ -132,12 +163,20 @@ export function EstruturaAluno({
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-cinza-50 px-5 md:justify-end md:px-10">
+        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:justify-end md:px-10">
           <div className="md:hidden">
             <Marca />
           </div>
-          <MenuDaConta sessao={sessao} cliente={cliente} />
+          <MenuDaConta sessao={sessao} cliente={cliente} aoFalhar={setErro} />
         </header>
+        {erro === null ? null : (
+          <p
+            role="alert"
+            className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
+          >
+            {erro}
+          </p>
+        )}
         <main
           id="conteudo"
           className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pb-16"
@@ -148,31 +187,28 @@ export function EstruturaAluno({
 
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 bg-light pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
       >
         <ul className="grid grid-cols-3">
-          {itens.map(({ para, rotulo, Icone }) => (
+          {itens.map(({ para, rotulo, Icone, prefixos }) => (
             <li key={para}>
               <Link
                 to={para}
+                aria-current={ativo(prefixos) ? "page" : undefined}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-cinza-300",
-                  "data-[status=active]:text-dark",
+                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-muted-foreground",
+                  ativo(prefixos) && "text-foreground",
                 )}
               >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      className={cn(
-                        "grid h-8 w-14 place-items-center rounded-pilula transition-colors",
-                        isActive && "bg-coral-16",
-                      )}
-                    >
-                      <Icone aria-hidden className="size-5" />
-                    </span>
-                    {rotulo}
-                  </>
-                )}
+                <span
+                  className={cn(
+                    "grid h-8 w-14 place-items-center rounded-pilula transition-colors",
+                    ativo(prefixos) && "bg-coral-16",
+                  )}
+                >
+                  <Icone aria-hidden className="size-5" />
+                </span>
+                {rotulo}
               </Link>
             </li>
           ))}

@@ -5,18 +5,25 @@ import { Clock, PlayCircle, FileText } from "lucide-react";
 import type { CursoResumo, Jornada } from "@mind/contrato";
 
 import { cn } from "@/lib/utils";
-import { formatarDuracao, plural } from "../lib/formato";
+import { Card, CardDescription, CardTitle } from "@/componentes/ui/card";
+import { formatarDuracao, plural } from "@/lib/formato";
 import { BarraProgresso, EtiquetaJornada, corDoPilar } from "./pilar";
-import { Card } from "@/componentes/ui/card";
 
 export interface AvancoCurso {
   readonly concluidas: number;
   readonly total: number;
 }
 
+const descreverFormatos = (formatos: CursoResumo["formatos"]): string => {
+  const texto = formatos.includes("texto");
+  const video = formatos.includes("video");
+  if (texto && video) return "Texto e vídeo";
+  return video ? "Vídeo" : "Texto";
+};
+
 export function MetaCurso({ curso }: { curso: CursoResumo }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cinza-300">
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         <Clock aria-hidden className="size-4" />
         {formatarDuracao(curso.duracaoMinutos)}
@@ -25,12 +32,10 @@ export function MetaCurso({ curso }: { curso: CursoResumo }) {
         <FileText aria-hidden className="size-4" />
         {plural(curso.totalAulas, "aula", "aulas")}
       </span>
-      {curso.formatos.includes("video") ? (
-        <span className="inline-flex items-center gap-1.5">
-          <PlayCircle aria-hidden className="size-4" />
-          Texto e vídeo
-        </span>
-      ) : null}
+      <span className="inline-flex items-center gap-1.5">
+        <PlayCircle aria-hidden className="size-4" />
+        {descreverFormatos(curso.formatos)}
+      </span>
     </p>
   );
 }
@@ -75,7 +80,7 @@ export function CartaoCurso({
             pilar={jornada.pilar}
             nome={jornada.nome}
             tema={jornada.tema}
-            className="bg-light"
+            className="bg-card"
           />
           <span
             aria-hidden
@@ -86,16 +91,20 @@ export function CartaoCurso({
           />
         </div>
         <div className="flex flex-1 flex-col gap-3 p-5">
-          <h3 className="text-titulo-3">
-            <Link
-              to="/cursos/$cursoId"
-              params={{ cursoId: curso.id }}
-              className="outline-none after:absolute after:inset-0 after:content-['']"
-            >
-              {curso.titulo}
-            </Link>
-          </h3>
-          <p className="text-cinza-300">{curso.subtitulo}</p>
+          <CardTitle asChild>
+            <h3>
+              <Link
+                to="/cursos/$cursoId"
+                params={{ cursoId: curso.id }}
+                className="outline-none after:absolute after:inset-0 after:content-['']"
+              >
+                {curso.titulo}
+              </Link>
+            </h3>
+          </CardTitle>
+          <CardDescription className="text-base">
+            {curso.subtitulo}
+          </CardDescription>
           <MetaCurso curso={curso} />
           {children}
           <div className="mt-auto flex flex-col gap-2 pt-2">

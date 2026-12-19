@@ -78,10 +78,19 @@ function TelaEntrar() {
 
   const entrar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    // Lê o formulário, não só o estado: o preenchimento automático do navegador
+    // pode não disparar onChange antes do primeiro toque.
+    const dados = new FormData(evento.currentTarget);
+    const emailDigitado = String(dados.get("email")).trim();
+    const senhaDigitada = String(dados.get("senha"));
+    if (emailDigitado.length === 0 || senhaDigitada.length === 0) {
+      setErro("Preencha o e-mail e a senha para entrar.");
+      return;
+    }
     setEnviando(true);
     setErro(null);
     const resultado = await chamar(
-      cliente.identidade.entrar({ email: email.trim(), senha }),
+      cliente.identidade.entrar({ email: emailDigitado, senha: senhaDigitada }),
     );
     setEnviando(false);
     if (!resultado.ok) {
@@ -106,7 +115,7 @@ function TelaEntrar() {
         <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
           <span
             aria-hidden
-            className="grid size-9 place-items-center rounded-quadro bg-light"
+            className="grid size-9 place-items-center rounded-quadro bg-card"
           >
             <span className="size-3 rounded-redondo bg-coral" />
           </span>
@@ -148,7 +157,7 @@ function TelaEntrar() {
           <div className="flex flex-col gap-2">
             <p className="rotulo">Entrar</p>
             <h2 className="text-titulo-2">Bom ter você aqui</h2>
-            <p className="text-cinza-300">
+            <p className="text-muted-foreground">
               Use o e-mail e a senha que a sua empresa cadastrou.
             </p>
           </div>
@@ -158,6 +167,7 @@ function TelaEntrar() {
               <Label htmlFor="email">E-mail</Label>
               <Input
                 id="email"
+                name="email"
                 type="email"
                 autoComplete="email"
                 inputMode="email"
@@ -173,6 +183,7 @@ function TelaEntrar() {
               <div className="relative">
                 <Input
                   id="senha"
+                  name="senha"
                   type={mostrarSenha ? "text" : "password"}
                   autoComplete="current-password"
                   required
@@ -204,10 +215,7 @@ function TelaEntrar() {
             >
               {erro}
             </p>
-            <Button
-              type="submit"
-              disabled={enviando || email.length === 0 || senha.length === 0}
-            >
+            <Button type="submit" disabled={enviando}>
               {enviando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
               ) : null}
@@ -220,7 +228,7 @@ function TelaEntrar() {
               <div>
                 <div>
                   <p className="text-sm font-bold">Contas de demonstração</p>
-                  <p className="text-sm text-cinza-300">
+                  <p className="text-sm text-muted-foreground">
                     Dados fictícios. Toque para preencher o formulário.
                   </p>
                 </div>
@@ -239,7 +247,7 @@ function TelaEntrar() {
                         <span className="text-sm font-bold">
                           {conta.nome} · {conta.cargo}
                         </span>
-                        <span className="text-sm text-cinza-300">
+                        <span className="text-sm text-muted-foreground">
                           {conta.email}
                         </span>
                       </button>

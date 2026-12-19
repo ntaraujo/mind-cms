@@ -3,14 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import type {
   AulaId,
   ClienteContrato,
+  Pilar,
   ProgressoAula,
   ResultadoAcaoProgresso,
   TrechoAssistido,
   VideoAula,
 } from "@mind/contrato";
 
-import { chamar } from "../contrato/erros";
-import { porcentagem } from "../lib/formato";
+import { chamar } from "@/contrato/erros";
+import { porcentagem } from "@/lib/formato";
+
+import { BarraProgresso } from "./pilar";
 
 type ProgressoVideo = Extract<ProgressoAula, { formato: "video" }>;
 
@@ -29,6 +32,7 @@ export function PlayerAula({
   cliente,
   aulaId,
   titulo,
+  pilar,
   video,
   progresso,
   aoRegistrar,
@@ -36,6 +40,7 @@ export function PlayerAula({
   cliente: ClienteContrato;
   aulaId: AulaId;
   titulo: string;
+  pilar: Pilar;
   video: VideoAula;
   progresso: ProgressoVideo;
   aoRegistrar: (resultado: ResultadoAcaoProgresso) => void;
@@ -178,31 +183,29 @@ export function PlayerAula({
         />
       </video>
       <figcaption className="flex flex-col gap-2">
-        <div
-          role="progressbar"
-          aria-label="Quanto do vídeo você já assistiu"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(atual.fracaoAssistida * 100)}
-          className="relative h-2 w-full rounded-pilula bg-cinza-100"
-        >
-          <div
-            className="h-full rounded-pilula bg-dark transition-[width] duration-[420ms] ease-mind"
-            style={{ width: porcentagem(atual.fracaoAssistida) }}
+        <div className="relative">
+          <BarraProgresso
+            fracao={atual.fracaoAssistida}
+            pilar={pilar}
+            rotulo="Quanto do vídeo você já assistiu"
           />
           <span
             aria-hidden
-            className="absolute -top-1 h-4 w-1 rounded-pilula bg-coral"
+            title={`Meta: ${meta}%`}
+            className="absolute -top-1 h-4 w-1 -translate-x-1/2 rounded-pilula bg-primary"
             style={{ left: `${meta}%` }}
           />
         </div>
-        <p className="text-sm text-cinza-300" aria-live="polite">
+        <p className="text-sm text-muted-foreground">
           {atual.situacao === "concluida"
-            ? "Aula concluída. Você pode rever o vídeo quando quiser."
-            : `Você assistiu ${porcentagem(atual.fracaoAssistida)}. A aula conta como concluída depois de ${meta}% assistidos; pular trechos não conta.`}
+            ? "Você pode rever o vídeo quando quiser."
+            : `Você assistiu ${porcentagem(atual.fracaoAssistida)}. A aula é concluída automaticamente a partir de ${meta}% assistidos; trechos pulados não contam.`}
+        </p>
+        <p role="status" className="sr-only">
+          {atual.situacao === "concluida" ? "Aula concluída." : ""}
         </p>
         {erro === null ? null : (
-          <p role="alert" className="text-sm font-bold text-coral-escuro">
+          <p role="alert" className="text-sm font-bold text-destructive">
             {erro}
           </p>
         )}

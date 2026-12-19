@@ -1,30 +1,48 @@
 import type { ReactNode } from "react";
-import { Link, type ErrorComponentProps } from "@tanstack/react-router";
+import {
+  Link,
+  useRouter,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 
-import { buttonVariants } from "@/componentes/ui/button";
-import { Card } from "@/componentes/ui/card";
+import { Button } from "@/componentes/ui/button";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/componentes/ui/card";
+import { Skeleton } from "@/componentes/ui/skeleton";
 
 export function EstadoVazio({
   titulo,
+  nivel = "h3",
   children,
   acao,
 }: {
   titulo: string;
+  /** O nível do título segue a seção onde o estado aparece. */
+  nivel?: "h2" | "h3";
   children: ReactNode;
   acao?: ReactNode;
 }) {
+  const Titulo = nivel;
   return (
-    <Card asChild className="items-start gap-3 p-6 md:p-8">
-      <div>
-        <h3 className="text-titulo-3">{titulo}</h3>
-        <div className="leitura text-cinza-300">{children}</div>
-        {acao}
-      </div>
+    <Card className="items-start md:p-8">
+      <CardHeader>
+        <CardTitle asChild>
+          <Titulo>{titulo}</Titulo>
+        </CardTitle>
+        <CardDescription className="leitura text-base">
+          {children}
+        </CardDescription>
+      </CardHeader>
+      {acao}
     </Card>
   );
 }
 
-function TelaCheia({
+function TelaDeAviso({
   rotulo,
   titulo,
   children,
@@ -34,65 +52,72 @@ function TelaCheia({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-6 py-16">
+    <section className="flex max-w-xl flex-col gap-4 py-12 md:py-20">
       <p className="rotulo">{rotulo}</p>
       <h1 className="text-titulo-2">{titulo}</h1>
       {children}
-    </main>
+    </section>
   );
 }
 
 /** Falha explícita: mostra a causa original, sem tentar de novo escondido. */
-export function TelaErro({ error, reset }: ErrorComponentProps) {
+export function TelaErro({ error }: ErrorComponentProps) {
+  const router = useRouter();
   return (
-    <TelaCheia
+    <TelaDeAviso
       rotulo="Algo falhou"
       titulo="Não conseguimos carregar esta tela."
     >
-      <p className="leitura text-cinza-300">
-        A causa foi registrada abaixo. Você pode tentar de novo ou voltar ao
-        início.
+      <p className="leitura text-muted-foreground">
+        O motivo aparece abaixo. Você pode tentar de novo ou voltar ao início.
       </p>
-      <pre className="overflow-x-auto rounded-quadro bg-light p-4 text-sm whitespace-pre-wrap text-cinza-300">
+      <pre className="overflow-x-auto rounded-quadro bg-card p-4 text-sm whitespace-pre-wrap text-muted-foreground">
         {error instanceof Error ? error.message : String(error)}
       </pre>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className={buttonVariants()} onClick={reset}>
-          Tentar de novo
-        </button>
-        <Link to="/inicio" className={buttonVariants({ variant: "outline" })}>
-          Ir para o início
-        </Link>
+        <Button onClick={() => void router.invalidate()}>Tentar de novo</Button>
+        <Button variant="outline" asChild>
+          <Link to="/inicio">Ir para o início</Link>
+        </Button>
       </div>
-    </TelaCheia>
+    </TelaDeAviso>
   );
 }
 
 export function TelaNaoEncontrada() {
   return (
-    <TelaCheia
+    <TelaDeAviso
       rotulo="Não encontrado"
       titulo="Esta página não existe ou não faz parte do seu pacote."
     >
-      <p className="leitura text-cinza-300">
+      <p className="leitura text-muted-foreground">
         O catálogo mostra só os cursos que a sua empresa contratou.
       </p>
       <div>
-        <Link to="/catalogo" className={buttonVariants()}>
-          Ver o catálogo
-        </Link>
+        <Button asChild>
+          <Link to="/catalogo">Ver o catálogo</Link>
+        </Button>
       </div>
-    </TelaCheia>
+    </TelaDeAviso>
   );
 }
 
+/** Esqueleto com o mesmo respiro do conteúdo, para a troca de tela não pular. */
 export function Carregando() {
   return (
-    <div role="status" aria-live="polite" className="flex flex-col gap-4 py-2">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col gap-6 pt-4 md:pt-6"
+    >
       <span className="sr-only">Carregando</span>
-      <div className="h-10 w-2/3 max-w-md animate-pulse rounded-pilula bg-cinza-100" />
-      <div className="h-40 w-full animate-pulse rounded-cartao bg-light" />
-      <div className="h-40 w-full animate-pulse rounded-cartao bg-light" />
+      <Skeleton className="h-4 w-28 rounded-pilula" />
+      <Skeleton className="h-12 w-3/4 max-w-lg rounded-pilula" />
+      <Skeleton className="h-44 w-full rounded-cartao bg-card" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Skeleton className="h-56 w-full rounded-cartao bg-card" />
+        <Skeleton className="h-56 w-full rounded-cartao bg-card" />
+      </div>
     </div>
   );
 }

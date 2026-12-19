@@ -11,6 +11,7 @@ import {
   corDoPilar,
 } from "../../componentes/pilar";
 import { Button, buttonVariants } from "@/componentes/ui/button";
+import { Progress } from "@/componentes/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils";
 import {
   formatarDataCurta,
   formatarDataLonga,
-  formatarDuracao,
+  formatarHoras,
   plural,
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
@@ -77,10 +78,10 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
         if (valor) setEscolha(String(meta.aulasPorSemana));
       }}
     >
-      <DialogTrigger
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        {meta.origem === "padrao" ? "Escolher minha meta" : "Ajustar meta"}
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          {meta.origem === "padrao" ? "Escolher minha meta" : "Ajustar meta"}
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -97,10 +98,13 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
           onValueChange={(valor) => {
             if (valor.length > 0) setEscolha(valor);
           }}
-          className="grid grid-cols-3"
+          variant="outline"
+          size="lg"
+          spacing={2}
+          className="grid w-full grid-cols-3"
         >
           {opcoesMeta.map((opcao) => (
-            <ToggleGroupItem key={opcao} value={String(opcao)} variant="quadro">
+            <ToggleGroupItem key={opcao} value={String(opcao)}>
               <span className="text-lg leading-none font-black">{opcao}</span>
               <span className="text-xs">{opcao === 1 ? "aula" : "aulas"}</span>
             </ToggleGroupItem>
@@ -131,12 +135,14 @@ function Numero({
   return (
     <Card asChild className="gap-3 p-5">
       <div>
-        <Icone aria-hidden className="size-5 text-cinza-300" />
+        <Icone aria-hidden className="size-5 text-muted-foreground" />
         <p className="flex flex-col gap-1">
-          <span className="text-[2rem] leading-none font-black tracking-[-0.04em] md:text-numero">
+          <span className="text-titulo-2 leading-none font-black md:text-numero">
             {valor}
           </span>
-          <span className="text-sm font-bold text-cinza-300">{rotulo}</span>
+          <span className="text-sm font-bold text-muted-foreground">
+            {rotulo}
+          </span>
         </p>
       </div>
     </Card>
@@ -171,9 +177,10 @@ function TelaProgresso() {
         <h1 className="text-titulo-2 md:text-titulo-1">
           Seu ritmo, sem placar
         </h1>
-        <p className="leitura text-corpo text-cinza-300">
+        <p className="leitura text-corpo text-muted-foreground">
           O que você já fez, a meta que escolheu e o que escreveu pelo caminho.
-          Só você vê esta página.
+          A sua empresa vê só aulas e cursos concluídos; as reflexões são só
+          suas.
         </p>
       </header>
 
@@ -182,11 +189,11 @@ function TelaProgresso() {
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="flex flex-col gap-1">
               <p className="rotulo">Meta semanal</p>
-              <h2 id="titulo-meta" className="text-titulo-3 md:text-[1.75rem]">
+              <h2 id="titulo-meta" className="text-titulo-3">
                 {meta.semana.aulasConcluidas} de{" "}
                 {plural(meta.aulasPorSemana, "aula", "aulas")} nesta semana
               </h2>
-              <p className="text-sm text-cinza-300">
+              <p className="text-sm text-muted-foreground">
                 {meta.origem === "padrao"
                   ? "Esta é uma sugestão inicial. Escolha o ritmo que faz sentido para você."
                   : meta.semana.aulasConcluidas >= meta.aulasPorSemana
@@ -196,24 +203,29 @@ function TelaProgresso() {
             </div>
             <AjustarMeta meta={meta} />
           </div>
-          <BarraProgresso
-            fracao={meta.semana.aulasConcluidas / meta.aulasPorSemana}
-            pilar="flow"
-            rotulo="Progresso na meta semanal"
+          <Progress
+            value={Math.min(
+              100,
+              Math.round(
+                (meta.semana.aulasConcluidas / meta.aulasPorSemana) * 100,
+              ),
+            )}
+            aria-label="Progresso na meta semanal"
             className="h-3"
           />
           <ol
-            className="grid grid-cols-7 gap-2"
+            className="grid grid-cols-7 gap-1 md:gap-2"
             aria-label="Aulas concluídas por dia"
           >
             {meta.semana.dias.map((dia, indice) => (
               <li key={dia.data} className="flex flex-col items-center gap-2">
                 <span
+                  aria-hidden
                   className={cn(
-                    "grid size-10 place-items-center rounded-redondo text-sm font-black md:size-12",
+                    "grid size-9 place-items-center rounded-redondo text-sm font-black md:size-12",
                     dia.aulasConcluidas > 0
-                      ? "bg-coral text-dark"
-                      : "bg-cinza-50 text-cinza-300",
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background text-muted-foreground",
                     dia.data === chaveHoje &&
                       "outline-2 outline-offset-2 outline-dark",
                   )}
@@ -221,14 +233,19 @@ function TelaProgresso() {
                   {dia.aulasConcluidas > 0 ? dia.aulasConcluidas : ""}
                 </span>
                 <span
+                  aria-hidden
                   className={cn(
                     "text-xs font-bold",
-                    dia.data === chaveHoje ? "text-dark" : "text-cinza-300",
+                    dia.data === chaveHoje
+                      ? "text-dark"
+                      : "text-muted-foreground",
                   )}
                 >
                   {diasDaSemana[indice]}
                 </span>
                 <span className="sr-only">
+                  {diasDaSemana[indice]}
+                  {dia.data === chaveHoje ? ", hoje" : ""}:{" "}
                   {plural(
                     dia.aulasConcluidas,
                     "aula concluída",
@@ -251,7 +268,7 @@ function TelaProgresso() {
           Icone={BookOpenCheck}
         />
         <Numero
-          valor={formatarDuracao(progresso.totais.minutosEstudados)}
+          valor={formatarHoras(progresso.totais.minutosEstudados)}
           rotulo="de estudo"
           Icone={Clock}
         />
@@ -271,7 +288,7 @@ function TelaProgresso() {
         aria-labelledby="titulo-andamento"
         className="flex flex-col gap-4"
       >
-        <h2 id="titulo-andamento" className="text-titulo-3 md:text-[1.5rem]">
+        <h2 id="titulo-andamento" className="text-titulo-3 md:text-titulo-2">
           Cursos em andamento
         </h2>
         {emAndamento.length === 0 ? (
@@ -327,7 +344,7 @@ function TelaProgresso() {
         aria-labelledby="titulo-certificados"
         className="flex flex-col gap-4"
       >
-        <h2 id="titulo-certificados" className="text-titulo-3 md:text-[1.5rem]">
+        <h2 id="titulo-certificados" className="text-titulo-3 md:text-titulo-2">
           Certificados
         </h2>
         {progresso.certificados.length === 0 ? (
@@ -352,8 +369,12 @@ function TelaProgresso() {
                   ? tituloCurso(certificado.cursoId).curso.titulo
                   : `Jornada ${jornada.nome} · ${jornada.tema}`;
               return (
-                <Card asChild className="items-center gap-4 p-5">
-                  <li key={certificado.id}>
+                <Card
+                  asChild
+                  key={certificado.id}
+                  className="items-center gap-4 p-5"
+                >
+                  <li>
                     <span
                       aria-hidden
                       className={cn(
@@ -369,13 +390,13 @@ function TelaProgresso() {
                       />
                     </span>
                     <div className="flex min-w-0 flex-col gap-0.5">
-                      <p className="text-sm font-bold text-cinza-300">
+                      <p className="text-sm font-bold text-muted-foreground">
                         {certificado.tipo === "curso"
                           ? "Certificado de curso"
                           : "Certificado de jornada"}
                       </p>
                       <p className="text-titulo-3">{titulo}</p>
-                      <p className="text-sm text-cinza-300">
+                      <p className="text-sm text-muted-foreground">
                         {formatarDataLonga(certificado.emitidoEm)} · Selo{" "}
                         {certificado.codigoSelo}
                       </p>
@@ -390,10 +411,10 @@ function TelaProgresso() {
 
       <section aria-labelledby="titulo-diario" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="titulo-diario" className="text-titulo-3 md:text-[1.5rem]">
+          <h2 id="titulo-diario" className="text-titulo-3 md:text-titulo-2">
             Diário de reflexões
           </h2>
-          <p className="inline-flex items-center gap-2 text-sm text-cinza-300">
+          <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <Lock aria-hidden className="size-4" />
             Privado. A sua empresa nunca lê o que você escreve aqui.
           </p>
@@ -408,8 +429,8 @@ function TelaProgresso() {
             {progresso.reflexoes.map((reflexao) => {
               const { curso, jornada } = tituloCurso(reflexao.cursoId);
               return (
-                <Card asChild className="gap-3 p-5 md:p-6">
-                  <li key={reflexao.id}>
+                <Card asChild key={reflexao.id} className="gap-3 p-5 md:p-6">
+                  <li>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                       <span
                         aria-hidden
@@ -419,12 +440,12 @@ function TelaProgresso() {
                         )}
                       />
                       <span className="font-bold">{curso.titulo}</span>
-                      <span className="text-cinza-300">
+                      <span className="text-muted-foreground">
                         {formatarDataCurta(reflexao.enviadaEm)}
                       </span>
                     </div>
                     <p className="font-bold">{reflexao.pergunta}</p>
-                    <p className="leitura text-corpo text-cinza-300">
+                    <p className="leitura text-corpo text-muted-foreground">
                       {reflexao.texto}
                     </p>
                   </li>
