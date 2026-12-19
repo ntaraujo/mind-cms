@@ -52,9 +52,9 @@ Os módulos extras são independentes e escutam os eventos do catálogo; podem s
 | Bem-estar | `modulo:bem-estar` | #4, Privacidade (#9), Progresso (#11) | Check-ins antes/depois, agregados com 5+ respondentes, sinais para Recomendação |
 | Notificações | `modulo:notificacoes` | #4, Recomendação, PWA do front | Push no celular, lembretes, ações rápidas |
 | Integrações | `modulo:integracoes` | #4, Identidade (#6), Métricas/eventos | Webhooks assinados com fila e nova tentativa, API pública por chave com escopo, sinais de entrada |
-| Front aluno complementar | `ui` | #2 | Tutor em streaming com mensagens de etapa e tarja, evento/ingresso, perfil e privacidade (direitos LGPD), notificações |
-| Front admin | `ui` | #2 (mesma lane sequencial) | Dashboard com métricas SQL, alunos, atribuições, bem-estar agregado, integrações, ver como aluno |
-| Front plataforma | `ui` | #2 (mesma lane sequencial) | Cursos e jornadas, editor de curso e aula em blocos (Tiptap/BlockNote), documentos de apoio, eventos, credenciamento, empresas, qualidade do tutor, segurança e LGPD |
+| Front aluno complementar | #15 (`ui`) | #2 | Tutor em streaming com mensagens de etapa e tarja, evento/ingresso, perfil e privacidade (direitos LGPD), notificações |
+| Front admin | #16 (`ui`) | #2 (mesma lane sequencial) | Dashboard com métricas SQL, alunos, atribuições, bem-estar agregado, integrações, ver como aluno |
+| Front plataforma | #17 (`ui`) | #2 (mesma lane sequencial) | Cursos e jornadas, editor de curso e aula em blocos (Tiptap/BlockNote), documentos de apoio, eventos, credenciamento, empresas, qualidade do tutor, segurança e LGPD |
 
 ## Fase 4 — Fechamento (depois dos módulos e do front)
 
