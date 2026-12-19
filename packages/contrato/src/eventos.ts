@@ -1,15 +1,40 @@
 import { z } from "zod";
 
-import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import {
-  aulaConcluidaPayloadSchema,
-  aulaIniciadaPayloadSchema,
-  cursoConcluidoPayloadSchema,
-  inscricaoConfirmadaPayloadSchema,
-  matriculaCriadaPayloadSchema,
-  presencaRegistradaPayloadSchema,
-  tutorRespondidoPayloadSchema,
-} from "./metricas";
+  aulaIdSchema,
+  cursoIdSchema,
+  empresaIdSchema,
+  eventoAoVivoIdSchema,
+  eventoDominioIdSchema,
+  jornadaIdSchema,
+  matriculaIdSchema,
+  usuarioIdSchema,
+} from "./ids";
+
+const vinculoProgresso = z.strictObject({
+  matriculaId: matriculaIdSchema,
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const aulaProgresso = vinculoProgresso.extend({
+  aulaId: aulaIdSchema,
+  ordemAula: z.int().positive(),
+});
+const inscricaoAoVivo = z.strictObject({
+  eventoId: eventoAoVivoIdSchema,
+  jornadaId: jornadaIdSchema,
+  usuarioId: usuarioIdSchema,
+});
+const presencaAoVivo = inscricaoAoVivo.extend({
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const respostaTutor = z.strictObject({
+  tema: z.string().min(1),
+  teveFonte: z.boolean(),
+  latenciaMs: z.int().nonnegative(),
+});
 
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
@@ -41,18 +66,18 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   evento("aula.publicada"),
-  eventoComPayload("matricula.criada", matriculaCriadaPayloadSchema),
-  eventoComPayload("aula.iniciada", aulaIniciadaPayloadSchema),
-  eventoComPayload("aula.concluida", aulaConcluidaPayloadSchema),
-  eventoComPayload("curso.concluido", cursoConcluidoPayloadSchema),
+  eventoComPayload("matricula.criada", vinculoProgresso),
+  eventoComPayload("aula.iniciada", aulaProgresso),
+  eventoComPayload("aula.concluida", aulaProgresso),
+  eventoComPayload("curso.concluido", vinculoProgresso),
   evento("trilha.concluida"),
   evento("reflexao.enviada"),
-  eventoComPayload("presenca.registrada", presencaRegistradaPayloadSchema),
-  eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
+  eventoComPayload("presenca.registrada", presencaAoVivo),
+  eventoComPayload("inscricao.confirmada", inscricaoAoVivo),
   evento("evento.agendado"),
   evento("gravacao.anexada"),
   evento("documento_apoio.publicado"),
-  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
+  eventoComPayload("tutor.respondido", respostaTutor),
   evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),

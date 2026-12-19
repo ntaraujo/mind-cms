@@ -6,6 +6,7 @@ import type {
   EventoAoVivoId,
   EventoDominioId,
   JornadaId,
+  MatriculaId,
   UsuarioId,
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
@@ -33,7 +34,7 @@ export const metricasMatriculas = pgTable.withRLS(
   {
     id: colunaIdEvento(),
     empresaId: colunaEmpresa(),
-    matriculaId: text("matricula_id").notNull(),
+    matriculaId: text("matricula_id").notNull().$type<MatriculaId>(),
     alunoId: text("aluno_id").notNull().$type<UsuarioId>(),
     cursoId: text("curso_id").notNull().$type<CursoId>(),
     jornadaId: text("jornada_id").notNull().$type<JornadaId>(),

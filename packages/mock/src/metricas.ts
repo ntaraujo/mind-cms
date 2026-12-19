@@ -54,6 +54,7 @@ interface ConclusaoCursoMock {
 interface InscricaoMock {
   readonly empresaId: string;
   readonly eventoId: string;
+  readonly jornadaId: string;
   readonly alunoId: string;
   readonly data: string;
 }
@@ -61,6 +62,7 @@ interface InscricaoMock {
 interface PresencaMock {
   readonly empresaId: string;
   readonly eventoId: string;
+  readonly jornadaId: string;
   readonly alunoId: string;
   readonly data: string;
 }
@@ -272,6 +274,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: livePassada,
+          jornadaId: "flow",
           alunoId,
           data: data(42 + (aluno % 3), 9),
         });
@@ -279,6 +282,7 @@ const criarDados = (): DadosMock => {
           presencas.push({
             empresaId: empresa.id,
             eventoId: livePassada,
+            jornadaId: "flow",
             alunoId,
             data: data(49, 14 + (aluno % 2)),
           });
@@ -288,6 +292,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: liveFutura,
+          jornadaId: "focus",
           alunoId,
           data: data(62 + (aluno % 4), 11),
         });
@@ -296,6 +301,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: sessaoPresencial,
+          jornadaId: "mastery",
           alunoId,
           data: data(55 + (aluno % 3), 15),
         });
@@ -303,6 +309,7 @@ const criarDados = (): DadosMock => {
           presencas.push({
             empresaId: empresa.id,
             eventoId: sessaoPresencial,
+            jornadaId: "mastery",
             alunoId,
             data: data(67, 13 + (aluno % 3)),
           });
@@ -334,15 +341,6 @@ const noFiltro = (
 ) =>
   registro.empresaId === empresaId &&
   (filtro.jornadaId === null || registro.jornadaId === filtro.jornadaId) &&
-  registro.data >= filtro.inicio &&
-  registro.data <= filtro.fim;
-
-const noEventoFiltro = (
-  registro: { readonly empresaId: string; readonly data: string },
-  empresaId: string,
-  filtro: FiltroDashboard,
-) =>
-  registro.empresaId === empresaId &&
   registro.data >= filtro.inicio &&
   registro.data <= filtro.fim;
 
@@ -461,7 +459,7 @@ export const calcularDashboardMock = (
 
   const inscritosPorEvento = new Map<string, Set<string>>();
   for (const inscricao of dadosMock.inscricoes.filter((registro) =>
-    noEventoFiltro(registro, empresaId, filtro),
+    noFiltro(registro, empresaId, filtro),
   )) {
     const atual = inscritosPorEvento.get(inscricao.eventoId);
     if (atual === undefined) {
@@ -472,7 +470,7 @@ export const calcularDashboardMock = (
   }
   const presentesPorEvento = new Map<string, Set<string>>();
   for (const presenca of dadosMock.presencas.filter((registro) =>
-    noEventoFiltro(registro, empresaId, filtro),
+    noFiltro(registro, empresaId, filtro),
   )) {
     const atual = presentesPorEvento.get(presenca.eventoId);
     if (atual === undefined) {

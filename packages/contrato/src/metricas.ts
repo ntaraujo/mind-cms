@@ -6,69 +6,8 @@ import {
   empresaIdSchema,
   eventoAoVivoIdSchema,
   jornadaIdSchema,
-  usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada } from "./rota";
-
-export const matriculaCriadaPayloadSchema = z.strictObject({
-  matriculaId: z.string().min(1),
-  alunoId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-});
-export type MatriculaCriadaPayload = z.infer<
-  typeof matriculaCriadaPayloadSchema
->;
-
-export const aulaIniciadaPayloadSchema = z.strictObject({
-  alunoId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-  aulaId: aulaIdSchema,
-  ordemAula: z.int().nonnegative(),
-});
-export type AulaIniciadaPayload = z.infer<typeof aulaIniciadaPayloadSchema>;
-
-export const aulaConcluidaPayloadSchema = z.strictObject({
-  alunoId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-  aulaId: aulaIdSchema,
-  ordemAula: z.int().nonnegative(),
-});
-export type AulaConcluidaPayload = z.infer<typeof aulaConcluidaPayloadSchema>;
-
-export const cursoConcluidoPayloadSchema = z.strictObject({
-  alunoId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-});
-export type CursoConcluidoPayload = z.infer<typeof cursoConcluidoPayloadSchema>;
-
-export const presencaRegistradaPayloadSchema = z.strictObject({
-  eventoId: eventoAoVivoIdSchema,
-  alunoId: usuarioIdSchema,
-});
-export type PresencaRegistradaPayload = z.infer<
-  typeof presencaRegistradaPayloadSchema
->;
-
-export const inscricaoConfirmadaPayloadSchema = z.strictObject({
-  eventoId: eventoAoVivoIdSchema,
-  alunoId: usuarioIdSchema,
-});
-export type InscricaoConfirmadaPayload = z.infer<
-  typeof inscricaoConfirmadaPayloadSchema
->;
-
-export const tutorRespondidoPayloadSchema = z.strictObject({
-  tema: z.string().min(1),
-  teveFonte: z.boolean(),
-  latenciaMs: z.int().nonnegative(),
-});
-export type TutorRespondidoPayload = z.infer<
-  typeof tutorRespondidoPayloadSchema
->;
 
 export const filtroDashboardSchema = z.strictObject({
   inicio: z.iso.datetime(),
