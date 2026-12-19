@@ -46,6 +46,9 @@ export const empresasContrato = {
   alterarPacote: rotaAutenticada((base) =>
     base.input(alterarPacoteSchema).output(pacoteContratadoSchema),
   ),
+  configuracao: rotaAutenticada((base) =>
+    base.input(z.undefined()).output(configuracaoEmpresaSchema),
+  ),
   propria: rotaAutenticada((base) => base.output(empresaSchema)),
 };
 

@@ -13,11 +13,6 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
-import {
-  PacoteConteudoIndisponivel,
-  type ResolverPacoteConteudo,
-} from "../modulos/conteudo/leitura";
-import { obterPacoteContratado } from "../modulos/empresas/operacoes";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import {
   criarServicoBanco,
@@ -25,7 +20,7 @@ import {
   type BancoComContexto,
 } from "./banco/servico";
 import { consumirEventos, registrarRecebimento } from "./eventos/consumidor";
-import { comporTutor } from "./composicao-tutor";
+import { criarConsumidorPublicacaoTutor } from "./composicao-tutor";
 import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouterComTutor } from "./rotas";
 
@@ -63,23 +58,15 @@ const criarBancoWorker = (env: WorkerEnv) =>
     criarPublicadorFila(env.FILA_EVENTOS),
   );
 
-const resolverPacote: ResolverPacoteConteudo = (tx) =>
-  obterPacoteContratado(tx).pipe(
-    Effect.catchTag("EmpresaNaoEncontrada", (cause) =>
-      Effect.fail(new PacoteConteudoIndisponivel({ cause })),
-    ),
-  );
-
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
     const banco = yield* criarBancoWorker(env);
-    const { consumirPublicacao } = comporTutor(
+    const consumirPublicacao = criarConsumidorPublicacaoTutor(
       env,
       criarBancoWorker(env),
-      resolverPacote,
     );
     yield* consumirEventos(
       mensagens.map((mensagem) => mensagem.body),
@@ -172,13 +159,7 @@ export default {
             );
             throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
           },
-          {
-            abrirBanco: criarServicoBanco(
-              env.CONEXAO_BANCO.connectionString,
-              publicador,
-            ),
-            resolverPacote,
-          },
+          criarBancoWorker(env),
           executar,
           (operacao) =>
             Effect.runPromise(
@@ -202,7 +183,6 @@ export default {
           },
         ],
         env,
-        comporTutor(env, criarBancoWorker(env), resolverPacote).fronteiras,
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

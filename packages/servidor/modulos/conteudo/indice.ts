@@ -37,7 +37,6 @@ const escopoVazio = { cursos: [], jornadas: [] };
 /** Capacidade exclusivamente de leitura, fornecida ao consumidor de eventos na composição. */
 export const criarLeitorConteudoPublicado = (
   abrirBanco: Effect.Effect<BancoComContexto>,
-  resolverPacote: ResolverPacoteConteudo,
 ) => {
   const global = <A, E>(
     ler: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
@@ -92,16 +91,17 @@ export const criarLeitorConteudoPublicado = (
       ),
     documento: ({ documentoId, versaoId }: VersaoDocumentoPublicadoRef) =>
       global((tx) => leitura(tx).documentoVersao(documentoId, versaoId)),
-    fontesAutorizadas: (contexto: ContextoAutenticado) =>
+    fontesAutorizadas: (
+      contexto: ContextoAutenticado,
+      resolverPacote: ResolverPacoteConteudo,
+    ) =>
       Effect.gen(function* () {
         if (contexto.papeis.length === 0)
           return yield* Effect.fail(new SemPermissaoConteudo());
+        const pacote = yield* resolverPacote();
         const banco = yield* abrirBanco;
         const aulas = yield* banco.executar(contexto, (tx) =>
-          resolverPacote(tx).pipe(
-            Effect.flatMap((pacote) =>
-              prepararEscopoConteudo(tx, false, pacote),
-            ),
+          prepararEscopoConteudo(tx, false, pacote).pipe(
             Effect.andThen(
               tx.consultas
                 .select({

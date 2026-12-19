@@ -4,7 +4,6 @@ import {
   type Empresa,
   type EmpresaId,
   type PacoteContratado,
-  type RetencaoEmpresa,
 } from "@mind/contrato";
 import { asc, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -54,39 +53,26 @@ export const obterEmpresaPropria = (tx: TransacaoComContexto) =>
     .where(eq(empresas.empresaId, idDoContexto))
     .pipe(Effect.flatMap(exigirLinha));
 
-/** Projeções públicas de Empresas para a composição no servidor.
- *  Todas usam a empresa da transação, nunca um ID de entrada de outro módulo.
- */
-export const obterPacoteContratado = ({ consultas }: TransacaoComContexto) =>
+/** Implementação da rota pública empresas.configuracao. */
+export const obterConfiguracaoEmpresa = ({ consultas }: TransacaoComContexto) =>
   consultas
     .select({
-      jornadas: pacotesContratados.jornadas,
-      cursos: pacotesContratados.cursos,
+      pacote: {
+        jornadas: pacotesContratados.jornadas,
+        cursos: pacotesContratados.cursos,
+      },
+      retencao: { conversasTutorDias: politicasRetencao.conversasTutorDias },
     })
     .from(pacotesContratados)
+    .innerJoin(
+      politicasRetencao,
+      eq(pacotesContratados.empresaId, politicasRetencao.empresaId),
+    )
     .where(eq(pacotesContratados.empresaId, idDoContexto))
     .pipe(
       Effect.flatMap(exigirLinha),
-      Effect.map((pacote): PacoteContratado => pacote),
+      Effect.map((configuracao): ConfiguracaoEmpresa => configuracao),
     );
-
-export const obterRetencaoEmpresa = ({ consultas }: TransacaoComContexto) =>
-  consultas
-    .select({ conversasTutorDias: politicasRetencao.conversasTutorDias })
-    .from(politicasRetencao)
-    .where(eq(politicasRetencao.empresaId, idDoContexto))
-    .pipe(
-      Effect.flatMap(exigirLinha),
-      Effect.map((retencao): RetencaoEmpresa => retencao),
-    );
-
-export const obterConfiguracaoEmpresa = (tx: TransacaoComContexto) =>
-  obterEmpresaPropria(tx).pipe(
-    Effect.map(({ pacote, retencao }): ConfiguracaoEmpresa => ({
-      pacote,
-      retencao,
-    })),
-  );
 
 export const habilitarAcessoPlataforma = ({
   consultas,

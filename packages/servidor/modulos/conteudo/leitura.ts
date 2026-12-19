@@ -30,10 +30,11 @@ export class PacoteConteudoIndisponivel extends Data.TaggedError(
   "PacoteConteudoIndisponivel",
 )<{ readonly cause: Error }> {}
 
-/** A composição lê o pacote do dono na mesma transação do catálogo. */
-export type ResolverPacoteConteudo = (
-  tx: TransacaoComContexto,
-) => Effect.Effect<PacoteContratado, Error>;
+/** Projeção do contrato de Empresas vinculada à sessão desta requisição. */
+export type ResolverPacoteConteudo = () => Effect.Effect<
+  PacoteContratado,
+  Error
+>;
 
 export const prepararEscopoConteudo = (
   tx: TransacaoComContexto,

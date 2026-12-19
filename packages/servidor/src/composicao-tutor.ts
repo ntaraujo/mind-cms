@@ -1,10 +1,14 @@
-import type { EventoDominio, FonteTutor, TextoRico } from "@mind/contrato";
+import type {
+  ConfiguracaoEmpresa,
+  EventoDominio,
+  FonteTutor,
+  TextoRico,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { criarLeitorConteudoPublicado } from "../modulos/conteudo/indice";
 import type { ResolverPacoteConteudo } from "../modulos/conteudo/leitura";
-import { obterRetencaoEmpresa } from "../modulos/empresas/operacoes";
 import { mascararTexto } from "../modulos/privacidade/mascaramento";
 import { FalhaFronteiraTutor } from "../modulos/tutor/fluxo";
 import {
@@ -26,13 +30,13 @@ const textoSimples = (texto: TextoRico) =>
 
 const cargaFalhou = (causa: unknown) => new FalhaCargaTutor({ causa });
 
-export const comporTutor = (
-  env: WorkerEnv,
+export const criarFronteirasTutor = (
   abrirBanco: Effect.Effect<BancoComContexto>,
   resolverPacote: ResolverPacoteConteudo,
-) => {
-  const leitura = criarLeitorConteudoPublicado(abrirBanco, resolverPacote);
-  const fronteiras: FronteirasPublicasTutor = {
+  lerConfiguracaoEmpresa: LerConfiguracaoEmpresa,
+): FronteirasPublicasTutor => {
+  const leitura = criarLeitorConteudoPublicado(abrirBanco);
+  return {
     mascarar: (contexto, texto) =>
       Effect.scoped(
         abrirBanco.pipe(
@@ -52,7 +56,7 @@ export const comporTutor = (
         ),
       ),
     fontesAutorizadas: (contexto) =>
-      leitura.fontesAutorizadas(contexto).pipe(
+      leitura.fontesAutorizadas(contexto, resolverPacote).pipe(
         Effect.map(({ aulas, documentos }) => ({
           versoesAulaPorId: Object.fromEntries(
             aulas.map(({ aulaId, versaoId, cursoId }) => [
@@ -71,23 +75,26 @@ export const comporTutor = (
           (causa) => new FalhaFronteiraTutor({ fronteira: "pacote", causa }),
         ),
       ),
-    retencaoMs: (contexto) =>
-      Effect.scoped(
-        abrirBanco.pipe(
-          Effect.flatMap((banco) =>
-            banco.executar(contexto, obterRetencaoEmpresa),
-          ),
-          Effect.map(
-            ({ conversasTutorDias }) => conversasTutorDias * 86_400_000,
-          ),
-          Effect.mapError(
-            (causa) =>
-              new FalhaFronteiraTutor({ fronteira: "retencao", causa }),
-          ),
+    retencaoMs: () =>
+      lerConfiguracaoEmpresa().pipe(
+        Effect.map(({ retencao }) => retencao.conversasTutorDias * 86_400_000),
+        Effect.mapError(
+          (causa) => new FalhaFronteiraTutor({ fronteira: "retencao", causa }),
         ),
       ),
   };
+};
 
+export type LerConfiguracaoEmpresa = () => Effect.Effect<
+  ConfiguracaoEmpresa,
+  Error
+>;
+
+export const criarConsumidorPublicacaoTutor = (
+  env: WorkerEnv,
+  abrirBanco: Effect.Effect<BancoComContexto>,
+) => {
+  const leitura = criarLeitorConteudoPublicado(abrirBanco);
   const consumirPublicacao = (
     evento: Extract<
       EventoDominio,
@@ -165,5 +172,5 @@ export const comporTutor = (
     ).pipe(Effect.provide(camadaWorkersAI(env.IA_TUTOR)));
   };
 
-  return { fronteiras, consumirPublicacao };
+  return consumirPublicacao;
 };

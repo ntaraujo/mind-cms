@@ -51,15 +51,14 @@ export const criarRotasConteudo = (
           ) {
             return yield* Effect.fail(new SemPermissaoConteudo());
           }
+          const escopo = plataforma
+            ? { jornadas: [], cursos: [] }
+            : yield* resolverPacote();
           const banco = yield* abrirBanco;
           return yield* banco.executar(context, (tx) =>
-            Effect.gen(function* () {
-              const escopo = plataforma
-                ? { jornadas: [], cursos: [] }
-                : yield* resolverPacote(tx);
-              yield* prepararEscopoConteudo(tx, plataforma, escopo);
-              return yield* corpo(tx);
-            }),
+            prepararEscopoConteudo(tx, plataforma, escopo).pipe(
+              Effect.andThen(corpo(tx)),
+            ),
           );
         }),
       ).pipe(

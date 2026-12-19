@@ -12,8 +12,7 @@
     "alchemy": "alchemy",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:local:reset": "bun run packages/servidor/src/banco/reset-local.ts",
-    "db:local:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-local.ts",
-    "db:local:seed-empresas": "bun run packages/servidor/modulos/empresas/seed-local.ts"
+    "db:local:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-local.ts"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
