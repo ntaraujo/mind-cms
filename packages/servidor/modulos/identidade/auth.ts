@@ -30,7 +30,12 @@ import { Data, Effect } from "effect";
 import { Pool } from "pg";
 
 import type { WorkerEnv } from "../../../../alchemy.run";
-import { membroIdentidade, schemaBetterAuth, sessaoIdentidade } from "./schema";
+import {
+  chaveIdentidade,
+  membroIdentidade,
+  schemaBetterAuth,
+  sessaoIdentidade,
+} from "./schema";
 
 export class ErroIdentidade extends Data.TaggedError("ErroIdentidade")<{
   readonly causa: unknown;
@@ -239,6 +244,16 @@ export const criarOperacoesIdentidade = (
         await tx.execute(
           sql`select set_config('app.identidade_chave_hash', ${hash}, true)`,
         );
+        // Fixa a linha até o commit: uma revogação concorrente não pode
+        // transformar chave ausente em erro interno genérico do plugin.
+        const [existente] = await tx
+          .select({ id: chaveIdentidade.id })
+          .from(chaveIdentidade)
+          .where(eq(chaveIdentidade.key, hash))
+          .for("update");
+        if (existente === undefined) {
+          return null;
+        }
         const resposta = await auth.api.verifyApiKey({ body: { key: chave } });
         if (!resposta.valid || resposta.key === null) {
           if (resposta.error?.code === "INVALID_API_KEY") {
