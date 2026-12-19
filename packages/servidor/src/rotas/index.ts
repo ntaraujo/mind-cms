@@ -1,8 +1,15 @@
 import { contrato } from "@mind/contrato";
+import type { Effect } from "effect";
+
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import type { BancoComContexto } from "../banco/servico";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
+export const criarRouter = (
+  resolver: ResolvedorContextos,
+  abrirBanco: Effect.Effect<BancoComContexto>,
+) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
@@ -15,5 +22,6 @@ export const criarRouter = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, abrirBanco),
   };
 };
