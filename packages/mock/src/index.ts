@@ -2,11 +2,13 @@ import { contrato } from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMockConteudo } from "./conteudo";
 
 export const criarMock = (resolver: ResolvedorContextos) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
+    ...criarMockConteudo(autenticada),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
