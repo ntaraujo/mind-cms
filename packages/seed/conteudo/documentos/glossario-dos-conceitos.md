@@ -42,10 +42,6 @@ Processo de escolher quando há tempo curto, informação incompleta e custo emo
 
 Modelo que explica o desgaste no trabalho pela combinação entre demandas (volume, ritmo, complexidade) e controle (margem de decisão e uso de habilidades). Demandas altas com pouco controle tendem a ser mais estressantes; demandas altas com apoio e margem de decisão podem ser desafiadoras sem o mesmo custo. Aparece em **Focus · Riscos psicossociais no trabalho**. Referências: Karasek (1979); Karasek e Theorell (1990).
 
-## Esgotamento
-
-Ver **Burnout**.
-
 ## Energia e recuperação
 
 Energia é o recurso físico, mental e emocional disponível para o trabalho. Recuperação é o processo de repor esses recursos fora da tarefa, por meio de pausas, sono, limites e atividades que permitem desligar mentalmente do trabalho. Tempo livre sem recuperação real não repõe energia. Aparece em **Focus · Produtividade sustentável e burnout**. Referências: Sonnentag e Fritz (2015); Loehr e Schwartz (2003).
@@ -57,6 +53,10 @@ Estado positivo e relacionado ao trabalho, marcado por vigor, dedicação e abso
 ## Erro inteligente (falha produtiva)
 
 Erro que acontece em território novo, com hipótese clara e custo controlado, e que gera aprendizado útil. Diferencia-se de erro evitável, causado por desatenção a algo já conhecido, e de erro por negligência. Tratar os três do mesmo jeito impede o aprendizado. Aparece em **Mastery · Feedback, erro e aprendizagem**. Referências: Edmondson (2011); Edmondson (2023).
+
+## Esgotamento
+
+Ver **Burnout**.
 
 ## Feedback
 
@@ -90,6 +90,10 @@ Treino focado em um ponto específico de melhoria, com objetivo claro, esforço 
 
 Termos próximos, mas não idênticos: propósito costuma apontar uma direção ou intenção ampla; sentido e significado descrevem a percepção de que o trabalho importa, se conecta a valores e a outras pessoas. No trabalho, o significado nasce de fontes concretas: autonomia, competência, impacto, relações e coerência com valores. Aparece em **Focus · Significado no trabalho**. Referências: Wrzesniewski et al. (1997); Baumeister (1991); Amabile e Kramer (2011).
 
+## Quatro estágios da segurança psicológica
+
+Modelo que descreve a segurança psicológica em níveis progressivos: inclusão (sentir-se acolhido e pertencer), aprendizagem (poder fazer perguntas e errar), contribuição (sentir-se útil e valorizado) e desafio (poder discordar e propor mudanças com segurança). Aparece em **Mastery · Segurança psicológica na prática**. Referências: Clark (2020).
+
 ## Reconhecimento e recompensa
 
 Retorno material e simbólico pelo esforço e pelo resultado, como salário justo, reconhecimento público, oportunidades e tratamento respeitoso. No modelo de desequilíbrio esforço-recompensa, alto esforço com baixa recompensa aumenta o risco de desgaste. Aparece em **Focus · Riscos psicossociais no trabalho**. Referências: Siegrist (1996).
@@ -105,10 +109,6 @@ Fatores de organização, gestão e relações de trabalho que podem causar dano
 ## Segurança psicológica
 
 Crença compartilhada em um time de que é seguro expressar ideias, perguntas, preocupações e erros sem humilhação ou punição. Não significa ausência de exigência nem permissividade: combina confiança para falar com cobrança saudável por resultados. Aparece em **Mastery · Segurança psicológica na prática**. Referências: Edmondson (1999); Edmondson (2018).
-
-## Quatro estágios da segurança psicológica
-
-Modelo que descreve a segurança psicológica em níveis progressivos: inclusão (sentir-se acolhido e pertencer), aprendizagem (poder fazer perguntas e errar), contribuição (sentir-se útil e valorizado) e desafio (poder discordar e propor mudanças com segurança). Aparece em **Mastery · Segurança psicológica na prática**. Referências: Clark (2020).
 
 ## Sinais de alerta
 
@@ -135,6 +135,7 @@ Tendência sistemática de percepção ou julgamento que ajuda a decidir rápido
 - CSIKSZENTMIHALYI, M. **Flow: The Psychology of Optimal Experience**. New York: Harper & Row, 1990.
 - DAVID, S. **Emotional Agility**. New York: Avery, 2016.
 - DECI, E. L.; RYAN, R. M. **Intrinsic Motivation and Self-Determination in Human Behavior**. New York: Plenum Press, 1985.
+- DUKE, A. **Thinking in Bets: Making Smarter Decisions When You Don't Have All the Facts**. New York: Portfolio, 2018.
 - EDMONDSON, A. C. Psychological Safety and Learning Behavior in Work Teams. **Administrative Science Quarterly**, v. 44, n. 2, 1999.
 - EDMONDSON, A. C. Strategies for Learning from Failure. **Harvard Business Review**, v. 89, n. 4, 2011.
 - EDMONDSON, A. C. **The Fearless Organization**. Hoboken: Wiley, 2018.
