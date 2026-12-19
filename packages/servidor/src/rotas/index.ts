@@ -4,6 +4,8 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 
+import { criarRotaDashboard } from "../../modulos/metricas/rota";
+import type { BancoComContexto } from "../banco/servico";
 import {
   criarRotasConteudo,
   type DependenciasConteudo,
@@ -21,7 +23,14 @@ export const criarRouter = (
     permitido: boolean,
   ) => Promise<void>,
   conteudo: DependenciasConteudo,
+  executar: BancoComContexto["executar"],
 ) => ({
+  metricas: {
+    dashboard: criarRotaDashboard(
+      criarDefinidores(borda.resolver).autenticada,
+      executar,
+    ),
+  },
   ...criarRotasConteudo(criarDefinidores(borda.resolver).autenticada, conteudo),
   identidade: rotasIdentidade(borda, publicador, autorizar),
 });

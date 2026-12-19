@@ -10,6 +10,26 @@ import {
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 import { criarMockConteudo } from "./conteudo";
+import { calcularDashboardMock } from "./metricas";
+
+const empresaDoDashboard = (
+  context: ContextoAutenticado,
+  empresaFiltro: string | null,
+) => {
+  if (
+    !context.papeis.includes("admin") &&
+    !context.papeis.includes("plataforma")
+  ) {
+    return null;
+  }
+  if (context.papeis.includes("plataforma")) {
+    return empresaFiltro === null ? context.empresaId : empresaFiltro;
+  }
+  if (empresaFiltro !== null && empresaFiltro !== context.empresaId) {
+    return null;
+  }
+  return context.empresaId;
+};
 
 interface ContaMock {
   readonly email: string;
@@ -165,6 +185,21 @@ export const criarMock = (
       ),
       chaveApiAtual: comChaveApi(rotas.chaveApiAtual).handler(
         ({ context }) => context,
+      ),
+    },
+    metricas: {
+      dashboard: autenticada(contrato.metricas.dashboard).handler(
+        ({ input, context, errors }) => {
+          const empresaId = empresaDoDashboard(context, input.empresaId);
+          if (empresaId === null) {
+            throw errors.SEM_PERMISSAO();
+          }
+          return calcularDashboardMock(
+            empresaId,
+            input,
+            context.papeis.includes("plataforma"),
+          );
+        },
       ),
     },
   };

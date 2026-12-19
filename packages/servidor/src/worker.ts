@@ -10,8 +10,13 @@ import { criarBordaIdentidade } from "../modulos/identidade/rotas";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
-import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { PacoteConteudoIndisponivel } from "../modulos/conteudo/leitura";
+import { projetarEvento } from "../modulos/metricas/projecoes";
+import {
+  criarServicoBanco,
+  ServicoBanco,
+  type BancoComContexto,
+} from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
@@ -34,17 +39,21 @@ const criarPublicadorFila = (
     }),
 });
 
+const criarBancoWorker = (env: WorkerEnv) =>
+  criarServicoBanco(
+    env.CONEXAO_BANCO.connectionString,
+    criarPublicadorFila(env.FILA_EVENTOS),
+  );
+
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const banco = yield* criarServicoBanco(
-      env.CONEXAO_BANCO.connectionString,
-      criarPublicadorFila(env.FILA_EVENTOS),
-    );
+    const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
+      ({ consultas }, evento) => projetarEvento(consultas, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -67,6 +76,12 @@ export default {
     );
     const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
     const publicador = criarPublicadorFila(env.FILA_EVENTOS);
+    const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+      Effect.scoped(
+        criarBancoWorker(env).pipe(
+          Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+        ),
+      );
     const rpcHandler = new RPCHandler(
       criarRouter(
         borda,
@@ -107,6 +122,7 @@ export default {
           // Sem Empresas nesta onda, nenhuma sessão recebe pacote de conteúdo.
           resolverPacote: () => Effect.fail(new PacoteConteudoIndisponivel()),
         },
+        executar,
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

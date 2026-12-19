@@ -22,6 +22,7 @@ export {
   usuarioIdentidade,
   verificacaoIdentidade,
 } from "../../modulos/identidade/schema";
+export * from "../../modulos/metricas/schema";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",
