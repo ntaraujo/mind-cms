@@ -1,19 +1,149 @@
-import { contrato } from "@mind/contrato";
+import {
+  chaveApiIdSchema,
+  contrato,
+  type ChaveApiCriada,
+  type ChaveApiId,
+  type ContextoAutenticado,
+} from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 
-export const criarMock = (resolver: ResolvedorContextos) => {
-  const { autenticada } = criarDefinidores(resolver);
+interface ContaMock {
+  readonly email: string;
+  readonly contexto: ContextoAutenticado;
+  readonly senhaHash: string;
+}
 
+const hashSenha = async (senha: string) => {
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(senha)),
+  );
+  return bytes.toHex();
+};
+
+const podeVerComoAluno = (contexto: ContextoAutenticado) =>
+  contexto.papeis.includes("admin") || contexto.papeis.includes("plataforma");
+
+export const criarMock = (
+  inicial: ResolvedorContextos,
+  contas: readonly ContaMock[],
+  lerChaveApi: () => string | null,
+) => {
+  const porEmail = new Map(
+    contas.map((conta) => [conta.email.toLowerCase(), conta]),
+  );
+  let sessao: { contexto: ContextoAutenticado; modoAluno: boolean } | null =
+    (() => {
+      const contexto = inicial.autenticado();
+      return contexto === null ? null : { contexto, modoAluno: false };
+    })();
+  const chaves = new Map<
+    ChaveApiId,
+    ChaveApiCriada & Pick<ContextoAutenticado, "empresaId">
+  >();
+  const resolver: ResolvedorContextos = {
+    autenticado: () => {
+      if (sessao === null) return null;
+      return sessao.modoAluno
+        ? { ...sessao.contexto, papeis: ["aluno"] }
+        : sessao.contexto;
+    },
+    chaveApi: () => {
+      const credencial = lerChaveApi();
+      if (credencial === null) return null;
+      const chave = [...chaves.values()].find(
+        (item) => item.chave === credencial,
+      );
+      return chave === undefined
+        ? null
+        : { empresaId: chave.empresaId, escopos: chave.escopos };
+    },
+  };
+  const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
+  const rotas = contrato.identidade;
   return {
     identidade: {
-      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
-        ({ context }) => ({
-          usuarioId: context.usuarioId,
-          empresaId: context.empresaId,
-          papeis: context.papeis,
-        }),
+      entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {
+        const conta = porEmail.get(input.email.toLowerCase());
+        if (
+          conta === undefined ||
+          conta.senhaHash !== (await hashSenha(input.senha))
+        )
+          throw errors.NAO_AUTENTICADO();
+        sessao = { contexto: conta.contexto, modoAluno: false };
+        return conta.contexto;
+      }),
+      sair: autenticada(rotas.sair).handler(() => {
+        sessao = null;
+        return null;
+      }),
+      sessaoAtual: autenticada(rotas.sessaoAtual).handler(
+        ({ context }) => context,
+      ),
+      trocarSenha: autenticada(rotas.trocarSenha).handler(
+        async ({ input, context, errors }) => {
+          const conta = [...porEmail.values()].find(
+            (item) => item.contexto.usuarioId === context.usuarioId,
+          );
+          if (
+            conta === undefined ||
+            conta.senhaHash !== (await hashSenha(input.senhaAtual))
+          )
+            throw errors.ENTRADA_INVALIDA();
+          porEmail.set(conta.email.toLowerCase(), {
+            ...conta,
+            senhaHash: await hashSenha(input.novaSenha),
+          });
+          return null;
+        },
+      ),
+      modoAlunoAtual: autenticada(rotas.modoAlunoAtual).handler(
+        ({ errors }) => {
+          if (sessao === null) throw errors.NAO_AUTENTICADO();
+          return { ativo: sessao.modoAluno };
+        },
+      ),
+      verComoAluno: autenticada(rotas.verComoAluno).handler(
+        ({ input, errors }) => {
+          if (sessao === null) throw errors.NAO_AUTENTICADO();
+          if (!podeVerComoAluno(sessao.contexto)) throw errors.SEM_PERMISSAO();
+          sessao.modoAluno = input.ativo;
+          return input;
+        },
+      ),
+      criarChaveApi: autenticada(rotas.criarChaveApi).handler(
+        ({ input, context, errors }) => {
+          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          const criada = {
+            ...input,
+            id: chaveApiIdSchema.parse(crypto.randomUUID()),
+            chave: crypto.randomUUID(),
+          };
+          chaves.set(criada.id, { ...criada, empresaId: context.empresaId });
+          return criada;
+        },
+      ),
+      listarChavesApi: autenticada(rotas.listarChavesApi).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          return [...chaves.values()]
+            .filter((item) => item.empresaId === context.empresaId)
+            .map(({ id, nome, escopos }) => ({ id, nome, escopos }));
+        },
+      ),
+      revogarChaveApi: autenticada(rotas.revogarChaveApi).handler(
+        ({ input, context, errors }) => {
+          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          const chave = chaves.get(input.id);
+          if (chave?.empresaId !== context.empresaId)
+            throw errors.NAO_ENCONTRADO();
+          chaves.delete(input.id);
+          return null;
+        },
+      ),
+      chaveApiAtual: comChaveApi(rotas.chaveApiAtual).handler(
+        ({ context }) => context,
       ),
     },
   };
