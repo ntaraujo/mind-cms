@@ -13,6 +13,7 @@ import { Data, Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
 import { exigirPlataforma, gravarAuditoria } from "./auditoria";
+import { exigirTitularNaoRemovido } from "./exclusao";
 import { pedidosTitular } from "./schema";
 
 export class PedidoNaoEncontrado extends Data.TaggedError(
@@ -51,6 +52,7 @@ export const criarPedidoTitular = (
     const banco = yield* ServicoBanco;
     yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
+        yield* exigirTitularNaoRemovido(transacao, contexto);
         yield* transacao.consultas.insert(pedidosTitular).values(pedido);
         yield* transacao.registrarEvento({
           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
@@ -80,6 +82,14 @@ export const atenderPedidoTitular = (
     const banco = yield* ServicoBanco;
     const resultado = yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
+        const agora = new Date();
+        yield* gravarAuditoria(
+          transacao,
+          contexto,
+          { acao: "leitura_sensivel", recurso },
+          agora,
+          "rota_privacidade",
+        );
         const [atual] = yield* transacao.consultas
           .select()
           .from(pedidosTitular)
@@ -89,13 +99,6 @@ export const atenderPedidoTitular = (
           return new PedidoNaoEncontrado();
         }
 
-        const agora = new Date();
-        yield* gravarAuditoria(
-          transacao,
-          contexto,
-          { acao: "leitura_sensivel", recurso },
-          agora,
-        );
         if (atual.estado === "atendido") {
           return new PedidoJaAtendido();
         }

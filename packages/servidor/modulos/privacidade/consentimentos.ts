@@ -7,6 +7,7 @@ import {
 import { Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
+import { exigirTitularNaoRemovido } from "./exclusao";
 import { consentimentos } from "./schema";
 
 export const registrarConsentimento = (
@@ -23,7 +24,10 @@ export const registrarConsentimento = (
     } satisfies typeof consentimentos.$inferInsert;
     const banco = yield* ServicoBanco;
     yield* banco.executar(contexto, (transacao) =>
-      transacao.consultas.insert(consentimentos).values(registro),
+      Effect.gen(function* () {
+        yield* exigirTitularNaoRemovido(transacao, contexto);
+        yield* transacao.consultas.insert(consentimentos).values(registro);
+      }),
     );
     return {
       ...registro,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import {
   exclusaoUsuarioPayloadSchema,
+  expurgoMarcadorPayloadSchema,
   pedidoTitularAtendidoPayloadSchema,
   pedidoTitularCriadoPayloadSchema,
   registroAuditoriaSolicitadoPayloadSchema,
@@ -37,6 +38,12 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   evento("usuario.removido").extend({ payload: exclusaoUsuarioPayloadSchema }),
   evento("privacidade.exclusao_solicitada").extend({
     payload: exclusaoUsuarioPayloadSchema,
+  }),
+  evento("privacidade.marcador_expurgo_agendado").extend({
+    payload: expurgoMarcadorPayloadSchema,
+  }),
+  evento("privacidade.marcador_expirou").extend({
+    payload: expurgoMarcadorPayloadSchema,
   }),
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,

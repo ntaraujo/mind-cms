@@ -3,6 +3,7 @@ import {
   type ContextoAutenticado,
   type EntradaAuditoria,
   type EventoDominio,
+  type OrigemAuditoria,
   type RegistroAuditoria,
 } from "@mind/contrato";
 import { desc } from "drizzle-orm";
@@ -13,6 +14,7 @@ import {
   type ContextoBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
+import { vincularAtorAuditoria } from "./exclusao";
 import { registrosAuditoria } from "./schema";
 
 export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
@@ -22,13 +24,23 @@ export const gravarAuditoria = (
   contexto: ContextoBanco,
   entrada: EntradaAuditoria,
   ocorridoEm: Date,
+  origem: OrigemAuditoria,
 ) =>
-  transacao.consultas.insert(registrosAuditoria).values({
-    ...entrada,
-    id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
-    empresaId: contexto.empresaId,
-    usuarioId: contexto.usuarioId,
-    ocorridoEm,
+  Effect.gen(function* () {
+    const usuarioId = yield* vincularAtorAuditoria(
+      transacao,
+      contexto,
+      ocorridoEm,
+      new Date(),
+    );
+    yield* transacao.consultas.insert(registrosAuditoria).values({
+      ...entrada,
+      id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
+      empresaId: contexto.empresaId,
+      usuarioId,
+      origem,
+      ocorridoEm,
+    });
   });
 
 export const auditarEvento = (
@@ -40,6 +52,7 @@ export const auditarEvento = (
     { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId },
     { acao: evento.payload.acao, recurso: evento.payload.recurso },
     new Date(evento.ocorridoEm),
+    "evento_dominio",
   );
 
 export const exigirPlataforma = (
@@ -55,6 +68,7 @@ export const exigirPlataforma = (
         contexto,
         { acao: "acesso_negado", recurso },
         new Date(),
+        "rota_privacidade",
       ),
     );
     return yield* new AcessoNegado();
@@ -72,6 +86,7 @@ export const lerAuditoria = (contexto: ContextoAutenticado) =>
           contexto,
           { acao: "leitura_sensivel", recurso },
           new Date(),
+          "rota_privacidade",
         );
         const linhas = yield* transacao.consultas
           .select()

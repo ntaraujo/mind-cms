@@ -52,6 +52,7 @@ const auditoriaDemo: RegistroAuditoria = {
   usuarioId: alunoDemo,
   acao: "acesso_negado",
   recurso: "privacidade.lerAuditoria",
+  origem: "rota_privacidade",
   ocorridoEm: dataDemo,
 };
 
@@ -76,6 +77,7 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
       usuarioId: contexto.usuarioId,
       acao,
       recurso,
+      origem: "rota_privacidade",
       ocorridoEm: new Date().toISOString(),
     });
   };
@@ -125,11 +127,11 @@ export const criarMockPrivacidade = (resolver: ResolvedorContextos) => {
           auditar(context, "acesso_negado", recurso);
           throw errors.SEM_PERMISSAO();
         }
+        auditar(context, "leitura_sensivel", recurso);
         const pedido = pedidos.get(input.pedidoId);
         if (pedido === undefined || pedido.empresaId !== context.empresaId) {
           throw errors.NAO_ENCONTRADO();
         }
-        auditar(context, "leitura_sensivel", recurso);
         if (pedido.estado === "atendido") throw errors.CONFLITO();
         const novo = {
           ...pedido,

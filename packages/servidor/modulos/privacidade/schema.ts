@@ -6,6 +6,7 @@ import type {
   EmpresaId,
   EstadoPedidoTitular,
   FinalidadeConsentimento,
+  OrigemAuditoria,
   PedidoTitularId,
   RegistroAuditoriaId,
   TipoPedidoTitular,
@@ -92,6 +93,7 @@ export const registrosAuditoria = pgTable.withRLS(
     usuarioId: text("usuario_id").$type<UsuarioId>(),
     acao: text("acao").notNull().$type<AcaoAuditoria>(),
     recurso: text("recurso").notNull(),
+    origem: text("origem").notNull().$type<OrigemAuditoria>(),
     ocorridoEm: timestamp("ocorrido_em", {
       withTimezone: true,
       mode: "date",
@@ -116,6 +118,29 @@ export const contagensMascaramento = pgTable.withRLS(
     primaryKey({ columns: [tabela.empresaId, tabela.categoria] }),
     isolarEmpresa(
       "privacidade_contagens_mascaramento_empresa",
+      sql.identifier(tabela.empresaId.name),
+    ),
+  ],
+);
+
+export const marcadoresExclusao = pgTable.withRLS(
+  "privacidade_marcadores_exclusao",
+  {
+    empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
+    usuarioId: text("usuario_id").notNull().$type<UsuarioId>(),
+    removidoEm: timestamp("removido_em", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    expurgarEm: timestamp("expurgar_em", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+  },
+  (tabela) => [
+    primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
+    isolarEmpresa(
+      "privacidade_marcadores_exclusao_empresa",
       sql.identifier(tabela.empresaId.name),
     ),
   ],

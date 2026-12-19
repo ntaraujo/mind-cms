@@ -32,10 +32,24 @@ export const criarRotasPrivacidade = (
       executar(mascararTexto(context, input)),
     ),
     registrarConsentimento: rotas.registrarConsentimento.handler(
-      ({ context, input }) => executar(registrarConsentimento(context, input)),
+      ({ context, input, errors }) =>
+        executar(
+          registrarConsentimento(context, input).pipe(
+            Effect.catchTag("TitularRemovido", (cause) =>
+              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+            ),
+          ),
+        ),
     ),
-    criarPedidoTitular: rotas.criarPedidoTitular.handler(({ context, input }) =>
-      executar(criarPedidoTitular(context, input, prazos)),
+    criarPedidoTitular: rotas.criarPedidoTitular.handler(
+      ({ context, input, errors }) =>
+        executar(
+          criarPedidoTitular(context, input, prazos).pipe(
+            Effect.catchTag("TitularRemovido", (cause) =>
+              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+            ),
+          ),
+        ),
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
       ({ context, input, errors }) =>

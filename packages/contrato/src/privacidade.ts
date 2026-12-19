@@ -140,12 +140,26 @@ export const exclusaoUsuarioPayloadSchema = z.strictObject({
   usuarioId: usuarioIdSchema,
 });
 
+export const origemAuditoriaSchema = z.enum([
+  "rota_privacidade",
+  "evento_dominio",
+]);
+export type OrigemAuditoria = z.infer<typeof origemAuditoriaSchema>;
+
+export const expurgoMarcadorPayloadSchema = exclusaoUsuarioPayloadSchema.extend(
+  {
+    removidoEm: z.iso.datetime(),
+    expurgarEm: z.iso.datetime(),
+  },
+);
+
 export const registroAuditoriaSchema = z.strictObject({
   id: registroAuditoriaIdSchema,
   empresaId: empresaIdSchema,
   usuarioId: usuarioIdSchema.nullable(),
   acao: acaoAuditoriaSchema,
   recurso: z.string().min(1),
+  origem: origemAuditoriaSchema,
   ocorridoEm: z.iso.datetime(),
 });
 export type RegistroAuditoria = z.infer<typeof registroAuditoriaSchema>;
