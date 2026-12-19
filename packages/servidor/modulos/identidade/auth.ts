@@ -14,6 +14,9 @@ import { eq, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
   eventoDominioIdSchema,
+  empresaIdSchema,
+  type ContextoAutenticado,
+  type UsuarioId,
   usuarioIdSchema,
   type CadastroAluno,
   type EventoDominio,
@@ -28,7 +31,6 @@ import {
   type ChaveApi,
   type ChaveApiCriada,
   type ChaveApiId,
-  type ContextoAutenticado,
 } from "@mind/contrato";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Data, Effect } from "effect";
@@ -41,6 +43,7 @@ import {
   membroIdentidade,
   schemaBetterAuth,
   sessaoIdentidade,
+  usuarioIdentidade,
 } from "./schema";
 
 export class ErroIdentidade extends Data.TaggedError("ErroIdentidade")<{
@@ -283,6 +286,54 @@ export const criarOperacoesIdentidade = (
           payload: evento.payload,
         });
         return { usuarioId, evento };
+      }),
+    removerTitular: (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
+      executar(async (tx) => {
+        await contextoDaEmpresa(tx, contexto);
+        const [titular] = await tx
+          .select({ id: usuarioIdentidade.id })
+          .from(usuarioIdentidade)
+          .where(eq(usuarioIdentidade.id, usuarioId))
+          .for("update");
+        if (titular === undefined) return [];
+        // A regra RLS de membro próprio permite localizar só os vínculos do
+        // titular. A conta global é bloqueada antes de descobrir as empresas.
+        await tx.execute(
+          sql`select set_config('app.usuario_id', ${usuarioId}, true)`,
+        );
+        const vinculos = await tx
+          .select({ empresaId: membroIdentidade.organizationId })
+          .from(membroIdentidade)
+          .where(eq(membroIdentidade.userId, usuarioId));
+        // FKs apagam todas as sessões, credenciais, convites do titular e vínculos.
+        await tx
+          .delete(usuarioIdentidade)
+          .where(eq(usuarioIdentidade.id, usuarioId));
+        const ocorridoEm = new Date().toISOString();
+        const eventos: EventoDominio[] = [];
+        for (const vinculo of vinculos) {
+          const evento = {
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "usuario.removido",
+            versao: 1,
+            empresa: empresaIdSchema.parse(vinculo.empresaId),
+            ocorridoEm,
+            payload: { usuarioId },
+          } satisfies EventoDominio;
+          await tx.execute(
+            sql`select set_config('app.empresa_id', ${evento.empresa}, true)`,
+          );
+          await tx.insert(eventosSaida).values({
+            id: evento.id,
+            tipo: evento.tipo,
+            versao: evento.versao,
+            empresaId: evento.empresa,
+            ocorridoEm,
+            payload: evento.payload,
+          });
+          eventos.push(evento);
+        }
+        return eventos;
       }),
     verificarChave: (chave: string) =>
       executar(async (tx, auth): Promise<ContextoChaveApi | null> => {

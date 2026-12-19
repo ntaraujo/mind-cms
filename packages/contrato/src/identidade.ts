@@ -55,6 +55,9 @@ export const identidadeContrato = {
       .input(cadastroAlunoSchema)
       .output(z.strictObject({ usuarioId: usuarioIdSchema })),
   ),
+  removerTitular: rotaAutenticada((base) =>
+    base.input(z.strictObject({ usuarioId: usuarioIdSchema })).output(z.null()),
+  ),
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
