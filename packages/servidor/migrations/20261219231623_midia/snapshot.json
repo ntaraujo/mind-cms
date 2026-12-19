@@ -3,17 +3,11 @@
   "version": "9",
   "dialect": "postgres",
   "id": "be1ed350-5b84-49d1-9893-1739f2d5e58f",
-  "prevIds": [
-    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
-  ],
+  "prevIds": ["b1851efa-fc91-4061-bf77-8fe1f46553a2"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "arquivos_midia"
-      ],
+      "statementTarget": ["table", "public", "arquivos_midia"],
       "writes": [
         "s|tbl|public.arquivos_midia",
         "n|tbl|public.arquivos_midia",
@@ -23,17 +17,11 @@
         "n|rel|public.arquivos_midia_pkey",
         "n|rel|public.arquivos_midia_chave_r2_key"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "arquivos_midia"
-      ],
+      "statementTarget": ["table", "public", "arquivos_midia"],
       "writes": [
         "s|pol|public.arquivos_midia.arquivos_midia_por_empresa",
         "n|pol|public.arquivos_midia.arquivos_midia_por_empresa",
@@ -191,9 +179,7 @@
         "schema": "public",
         "table": "arquivos_midia",
         "name": "arquivos_midia_pkey",
-        "columns": [
-          "id"
-        ],
+        "columns": ["id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -205,9 +191,7 @@
         "table": "arquivos_midia",
         "name": "arquivos_midia_chave_r2_key",
         "nameExplicit": false,
-        "columns": [
-          "chave_r2"
-        ],
+        "columns": ["chave_r2"],
         "nullsNotDistinct": false,
         "entityType": "uniques"
       }
@@ -220,9 +204,7 @@
         "name": "arquivos_midia_por_empresa",
         "as": "PERMISSIVE",
         "for": "ALL",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "\"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)",
         "withCheck": "\"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)",
         "entityType": "policies"

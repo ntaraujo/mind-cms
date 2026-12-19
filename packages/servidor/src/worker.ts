@@ -1,5 +1,5 @@
 import type { EventoDominio } from "@mind/contrato";
-import { Effect } from "effect";
+import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import type { WorkerEnv } from "../../../alchemy.run.ts";
@@ -7,15 +7,11 @@ import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
 import { criarRouter } from "./rotas";
+import type { ResolvedorContextos } from "./rotas/contexto";
+import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
+import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
-
-const rpcHandler = new RPCHandler(
-  criarRouter({
-    autenticado: () => null,
-    chaveApi: () => null,
-  }),
-);
 
 const criarPublicadorFila = (
   fila: WorkerEnv["FILA_EVENTOS"],
@@ -47,15 +43,50 @@ const consumirLote = (
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
-export default {
-  async fetch(request: Request): Promise<Response> {
-    const { matched, response } = await rpcHandler.handle(request, {
-      prefix: "/rpc",
-    });
-    if (matched) {
-      return response;
+export const atenderWorker = async (
+  request: Request,
+  env: WorkerEnv,
+  resolver: ResolvedorContextos,
+): Promise<Response> => {
+  const url = new URL(request.url);
+  const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
+  if (url.pathname === caminhoLeituraMidia) {
+    if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
+      return new Response(null, { status: 404 });
     }
-    return new Response("Not Found", { status: 404 });
+    return Effect.runPromise(
+      entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
+    );
+  }
+  const rpcHandler = new RPCHandler(
+    criarRouter(resolver, {
+      abrirBanco: criarServicoBanco(
+        env.CONEXAO_BANCO.connectionString,
+        criarPublicadorFila(env.FILA_EVENTOS),
+      ),
+      armazenamento: criarArmazenamentoR2(
+        env.MIDIA,
+        env.MIDIA_UPLOAD,
+        env.MIDIA_ORIGEM,
+        segredo,
+      ),
+    }),
+  );
+  const { matched, response } = await rpcHandler.handle(request, {
+    prefix: "/rpc",
+  });
+  if (matched) {
+    return response;
+  }
+  return new Response("Not Found", { status: 404 });
+};
+
+export default {
+  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    return atenderWorker(request, env, {
+      autenticado: () => null,
+      chaveApi: () => null,
+    });
   },
 
   async queue(

@@ -1,8 +1,16 @@
 import { contrato } from "@mind/contrato";
 
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
+
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
+export const criarRouter = (
+  resolver: ResolvedorContextos,
+  midia: DependenciasMidia,
+) => {
   const { autenticada } = criarDefinidores(resolver);
 
   return {
@@ -15,5 +23,6 @@ export const criarRouter = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    midia: criarRotasMidia(autenticada, midia),
   };
 };

@@ -39,10 +39,30 @@ const origemPostgresLocal = (database: string) => ({
 });
 
 export const FilaEventos = Cloudflare.Queues.Queue("FilaEventos");
-export const Midia = Cloudflare.R2.Bucket("Midia");
+export const Midia = Cloudflare.R2.Bucket("Midia", {
+  publicAccess: false,
+  cors: Effect.gen(function* () {
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      return [];
+    }
+    return [
+      {
+        allowedMethods: ["PUT"],
+        allowedOrigins: [yield* Config.String("MIND_APP_ORIGEM")],
+        allowedHeaders: ["content-type", "if-none-match"],
+      },
+    ] satisfies NonNullable<Cloudflare.R2.BucketProps["cors"]>;
+  }),
+});
 
 export const Worker = Cloudflare.Worker("Servidor", {
   main: "./packages/servidor/src/worker.ts",
+  domain: Effect.gen(function* () {
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      return undefined;
+    }
+    return yield* Config.String("MIDIA_DOMINIO");
+  }),
   compatibility: {
     flags: ["nodejs_compat"],
     date: "2026-11-24",
@@ -64,6 +84,10 @@ export const Worker = Cloudflare.Worker("Servidor", {
     }),
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
+    MIDIA_UPLOAD: Cloudflare.R2.S3Credentials(Midia, { access: "write" }),
+    MIDIA_ORIGEM: Cloudflare.Worker.URL,
+    MIDIA_CHAVE_LEITURA: Config.Redacted("MIDIA_CHAVE_LEITURA"),
+    MIDIA_IMAGENS: Cloudflare.Images.Images("MIDIA_IMAGENS"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
   },
 });
