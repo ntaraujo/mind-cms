@@ -9,5 +9,11 @@ const allowedHosts = [".trycloudflare.com"];
 export default defineConfig({
   server: { port: 3000, allowedHosts },
   preview: { port: 4173, allowedHosts },
-  plugins: [tailwindcss(), tanstackStart(), viteReact()],
+  plugins: [
+    tailwindcss(),
+    tanstackStart({
+      spa: { enabled: true, prerender: { outputPath: "/index.html" } },
+    }),
+    viteReact(),
+  ],
 });
