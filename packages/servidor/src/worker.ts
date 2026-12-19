@@ -101,6 +101,7 @@ export default {
           );
           throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
         },
+        criarServicoBanco(env.CONEXAO_BANCO.connectionString, publicador),
       ),
     );
     const { matched, response } = await rpcHandler.handle(request, {

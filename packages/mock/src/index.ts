@@ -9,6 +9,7 @@ import {
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMockEmpresas } from "./empresas";
 
 interface ContaMock {
   readonly email: string;
@@ -171,5 +172,6 @@ export const criarMock = (
         ({ context }) => context,
       ),
     },
+    empresas: criarMockEmpresas(autenticada),
   };
 };
