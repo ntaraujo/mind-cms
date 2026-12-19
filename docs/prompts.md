@@ -19,3 +19,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: montar os workspaces com `tsconfig.base.json` no modo mais estrito, `bun run typecheck` com `bun check --no-script` e `bun run format` com `bun fmt`; garantir a regra de dependência pela instalação isolada; criar os 14 diretórios de módulos do servidor com README apontando para `docs/modulos/`; definir ids marcados, papéis, contextos autenticado e de chave de API, envelope e catálogo dos 14 eventos com payload `never`, erros base tipados e o padrão de rota oRPC com metadado de contexto; implementar o mock e o esqueleto do servidor em Effect; sem CI, testes automatizados, banco, Worker ou telas.
 - **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
 - **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
+
+## 2026-12-19 · Configuração em camadas (#8)
+
+- **Ferramenta**: ChatGPT/Codex.
+- **Objetivo**: entregar a resolução de configuração no contrato, mock e servidor, isolada dos módulos consumidores.
+- **Prompt (resumo fiel)**: implementar a issue #8 sobre a base do servidor, com análise de responsabilidade antes do código, nenhuma tela, e verificação manual da precedência, validade e reversão. Definir a porta pública para os consumidores, sem importar módulos entre si nem manter padrões ocultos nas rotas de quem consome.
+- **Correção feita no caminho**: sessão e chave passam pela mesma rota. Uma chave tem escopo por operação e o identificador público verificado registra a origem, sem guardar a credencial.
+- **Saída**: contrato tipado, mock, sobrescritas com RLS, registro transacional de `configuracao.alterada` e leitura com cadeia.
