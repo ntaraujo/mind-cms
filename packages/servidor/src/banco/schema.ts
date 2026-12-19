@@ -13,6 +13,7 @@ import { papelAplicacao } from "./papel";
 
 export { papelAplicacao };
 export { sobrescritasConfiguracao } from "../../modulos/configuracao/banco";
+export * from "../../modulos/metricas/schema";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",
