@@ -29,3 +29,18 @@ export const eventoDominioIdSchema = z
   .min(1)
   .brand<"EventoDominioId">();
 export type EventoDominioId = z.infer<typeof eventoDominioIdSchema>;
+
+export const blocoIdSchema = z.string().min(1).brand<"BlocoId">();
+export type BlocoId = z.infer<typeof blocoIdSchema>;
+
+export const versaoConteudoIdSchema = z
+  .string()
+  .min(1)
+  .brand<"VersaoConteudoId">();
+export type VersaoConteudoId = z.infer<typeof versaoConteudoIdSchema>;
+
+export const documentoApoioIdSchema = z
+  .string()
+  .min(1)
+  .brand<"DocumentoApoioId">();
+export type DocumentoApoioId = z.infer<typeof documentoApoioIdSchema>;
