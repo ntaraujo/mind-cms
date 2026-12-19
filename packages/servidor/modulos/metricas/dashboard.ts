@@ -1,4 +1,9 @@
-import type { Dashboard, EmpresaId, FiltroDashboard } from "@mind/contrato";
+import {
+  minimoPessoasNoDashboardDaEmpresa,
+  type Dashboard,
+  type EmpresaId,
+  type FiltroDashboard,
+} from "@mind/contrato";
 import {
   and,
   between,
@@ -8,6 +13,7 @@ import {
   eq,
   exists,
   gt,
+  gte,
   notExists,
   sql,
   type SQLWrapper,
@@ -23,6 +29,8 @@ import {
   metricasPresencas,
 } from "./schema";
 import type { TransacaoMetricas } from "./transacao";
+
+export type VisibilidadeDashboard = "empresa" | "plataforma";
 
 export type PeriodoJornada = Pick<
   FiltroDashboard,
@@ -47,6 +55,7 @@ export const calcularDashboard = (
   tx: TransacaoMetricas,
   empresaId: EmpresaId,
   filtro: PeriodoJornada,
+  visibilidade: VisibilidadeDashboard,
 ) =>
   Effect.gen(function* () {
     const concluiuCurso = tx
@@ -64,14 +73,23 @@ export const calcularDashboard = (
         ),
       );
     const matriculados = countDistinct(metricasMatriculas.alunoId);
+    const restrito = visibilidade === "empresa";
+    const ocultarMatriculas = and(
+      sql`${restrito}`,
+      sql`${matriculados} < ${minimoPessoasNoDashboardDaEmpresa}`,
+    );
     const indicadores = yield* Effect.head(
       tx
         .select({
-          matriculas: count(),
+          matriculas: sql`
+            case when ${ocultarMatriculas} then null else count(*) end
+          `.mapWith((valor) => (valor === null ? null : Number(valor))),
           taxaConclusao: sql`
-          count(distinct ${metricasMatriculas.alunoId}) filter (where ${exists(concluiuCurso)})
-          ::float8 / nullif(${matriculados}, 0)
-        `.mapWith((valor) => (valor === null ? null : Number(valor))),
+            case when ${ocultarMatriculas} then null else
+              (count(distinct ${metricasMatriculas.alunoId}) filter (where ${exists(concluiuCurso)}))
+              ::float8 / nullif(${matriculados}, 0)
+            end
+          `.mapWith((valor) => (valor === null ? null : Number(valor))),
         })
         .from(metricasMatriculas)
         .where(
@@ -151,6 +169,9 @@ export const calcularDashboard = (
       })
       .from(inicios)
       .groupBy(inicios.aulaId, inicios.cursoId)
+      .having(
+        restrito ? gte(count(), minimoPessoasNoDashboardDaEmpresa) : undefined,
+      )
       .orderBy(
         desc(taxaAbandono),
         desc(count()),
@@ -209,6 +230,14 @@ export const calcularDashboard = (
       })
       .from(registros)
       .groupBy(registros.eventoId)
+      .having(
+        restrito
+          ? gte(
+              countDistinct(registros.alunoId),
+              minimoPessoasNoDashboardDaEmpresa,
+            )
+          : undefined,
+      )
       .orderBy(registros.eventoId);
 
     return {

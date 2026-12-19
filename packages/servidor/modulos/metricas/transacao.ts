@@ -1,6 +1,3 @@
-import type { EffectPgDatabase } from "drizzle-orm/effect-postgres";
+import type { TransacaoComContexto } from "../../src/banco/servico";
 
-// Tipo da transação fornecida pelo serviço de banco, não uma conexão paralela.
-export type TransacaoMetricas = Parameters<
-  Parameters<EffectPgDatabase["transaction"]>[0]
->[0];
+export type TransacaoMetricas = TransacaoComContexto["consultas"];

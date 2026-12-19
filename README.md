@@ -72,3 +72,10 @@ O [SQL das consultas](packages/servidor/modulos/metricas/dashboard.ts) usa a emp
 - **Taxa de conclusão**: alunos distintos matriculados no recorte que concluíram pelo menos um curso no mesmo recorte, divididos pelos alunos distintos matriculados. Sem matriculados, a taxa é nula.
 - **Abandono**: começa pelos alunos distintos que iniciaram cada aula no recorte. Dois `NOT EXISTS` verificam o histórico: um exclui quem concluiu a aula, o outro quem iniciou uma aula posterior do mesmo curso. A taxa é a proporção restante, ordenada da maior para a menor.
 - **Eventos**: união de inscrições e presenças no recorte. Cada evento conta pessoas distintas em cada categoria, inclusive quando só uma categoria tem registros.
+
+Para contas de empresa, grupos com menos de cinco pessoas não são exibidos:
+matrículas e taxa ficam nulas quando a coorte matriculada não atinge o mínimo;
+aulas e eventos abaixo do mínimo são omitidos. Para aula, a coorte é a de quem
+iniciou; para evento, é a união entre inscritos e presentes. Plataforma mantém
+os números exatos. Essa visibilidade é calculada no SQL e faz parte da chave
+de cache, separada do filtro de jornada e período.

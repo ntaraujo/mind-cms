@@ -3,6 +3,7 @@ import {
   cursoIdSchema,
   empresaIdSchema,
   eventoAoVivoIdSchema,
+  minimoPessoasNoDashboardDaEmpresa,
   usuarioIdSchema,
   type Dashboard,
   type FiltroDashboard,
@@ -347,7 +348,10 @@ const noFiltro = (
 export const calcularDashboardMock = (
   empresaId: string,
   filtro: FiltroDashboard,
+  plataforma: boolean,
 ): Dashboard => {
+  const podeExibir = (tamanho: number) =>
+    plataforma || tamanho >= minimoPessoasNoDashboardDaEmpresa;
   const matriculas = dadosMock.matriculas.filter((registro) =>
     noFiltro(registro, empresaId, filtro),
   );
@@ -364,7 +368,7 @@ export const calcularDashboardMock = (
       .filter((alunoId) => alunosMatriculados.has(alunoId)),
   );
   const taxaConclusao =
-    alunosMatriculados.size === 0
+    alunosMatriculados.size === 0 || !podeExibir(alunosMatriculados.size)
       ? null
       : alunosConcluintes.size / alunosMatriculados.size;
 
@@ -412,6 +416,7 @@ export const calcularDashboardMock = (
   }
 
   const aulasMaisAbandono = [...iniciaramPorAula.values()]
+    .filter((grupo) => podeExibir(grupo.alunos.size))
     .map((grupo) => {
       let abandonaram = 0;
       for (const alunoId of grupo.alunos) {
@@ -492,6 +497,13 @@ export const calcularDashboardMock = (
     return conjunto === undefined ? 0 : conjunto.size;
   };
   const eventos = [...idsEventos]
+    .filter((eventoId) => {
+      const inscritos = inscritosPorEvento.get(eventoId);
+      const presentes = presentesPorEvento.get(eventoId);
+      return podeExibir(
+        new Set([...(inscritos ?? []), ...(presentes ?? [])]).size,
+      );
+    })
     .sort((a, b) => a.localeCompare(b))
     .map((eventoId) => ({
       eventoId: eventoAoVivoIdSchema.parse(eventoId),
@@ -500,7 +512,7 @@ export const calcularDashboardMock = (
     }));
 
   return {
-    matriculas: matriculas.length,
+    matriculas: podeExibir(alunosMatriculados.size) ? matriculas.length : null,
     taxaConclusao,
     aulasMaisAbandono,
     eventos,

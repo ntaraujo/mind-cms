@@ -33,8 +33,10 @@ export const eventoPresencaSchema = z.strictObject({
 });
 export type EventoPresenca = z.infer<typeof eventoPresencaSchema>;
 
+export const minimoPessoasNoDashboardDaEmpresa = 5;
+
 export const dashboardSchema = z.strictObject({
-  matriculas: z.int().nonnegative(),
+  matriculas: z.int().nonnegative().nullable(),
   taxaConclusao: z.number().min(0).max(1).nullable(),
   aulasMaisAbandono: z.array(aulaAbandonoSchema).readonly(),
   eventos: z.array(eventoPresencaSchema).readonly(),

@@ -43,7 +43,11 @@ export const criarMock = (resolver: ResolvedorContextos) => {
           if (empresaId === null) {
             throw errors.SEM_PERMISSAO();
           }
-          return calcularDashboardMock(empresaId, input);
+          return calcularDashboardMock(
+            empresaId,
+            input,
+            context.papeis.includes("plataforma"),
+          );
         },
       ),
     },

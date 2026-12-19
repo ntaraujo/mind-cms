@@ -2,7 +2,11 @@ import type { EmpresaId } from "@mind/contrato";
 import { and, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { calcularDashboard, type PeriodoJornada } from "./dashboard";
+import {
+  calcularDashboard,
+  type PeriodoJornada,
+  type VisibilidadeDashboard,
+} from "./dashboard";
 import { metricasDashboardCache } from "./schema";
 import type { TransacaoMetricas } from "./transacao";
 
@@ -29,10 +33,16 @@ export const lerDashboard = (
   tx: TransacaoMetricas,
   empresaId: EmpresaId,
   filtro: PeriodoJornada,
+  visibilidade: VisibilidadeDashboard,
 ) =>
   Effect.gen(function* () {
     yield* serializarDashboard(tx, empresaId);
-    const chave = JSON.stringify([filtro.inicio, filtro.fim, filtro.jornadaId]);
+    const chave = JSON.stringify([
+      filtro.inicio,
+      filtro.fim,
+      filtro.jornadaId,
+      visibilidade,
+    ]);
     const [entrada] = yield* tx
       .select({ resultado: metricasDashboardCache.resultado })
       .from(metricasDashboardCache)
@@ -45,7 +55,12 @@ export const lerDashboard = (
     if (entrada !== undefined) {
       return entrada.resultado;
     }
-    const resultado = yield* calcularDashboard(tx, empresaId, filtro);
+    const resultado = yield* calcularDashboard(
+      tx,
+      empresaId,
+      filtro,
+      visibilidade,
+    );
     yield* tx
       .insert(metricasDashboardCache)
       .values({ empresaId, filtro: chave, resultado });
