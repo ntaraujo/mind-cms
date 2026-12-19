@@ -1,10 +1,12 @@
-import { prazosTitularPadrao, prazosTitularSchema } from "@mind/contrato";
+import {
+  chavePrazoTitularDias,
+  prazosTitularPadrao,
+  prazosTitularSchema,
+} from "@mind/contrato";
 import { Config, Effect, Option } from "effect";
 
 export const configurarPrazosTitular = Effect.gen(function* () {
-  const sobrescrita = yield* Config.option(
-    Config.Int("MIND_PRAZO_TITULAR_DIAS"),
-  );
+  const sobrescrita = yield* Config.option(Config.Int(chavePrazoTitularDias));
   if (Option.isNone(sobrescrita)) return prazosTitularPadrao;
 
   const dias = sobrescrita.value;

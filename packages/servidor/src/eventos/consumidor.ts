@@ -18,12 +18,13 @@ export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
-export const registrarRecebimentos = <E, R>(
+export const registrarRecebimentos = <E, R, EP = never, RP = never>(
   corpos: ReadonlyArray<unknown>,
   consumir: (
     transacao: TransacaoComContexto,
     evento: EventoDominio,
   ) => Effect.Effect<void, E, R>,
+  aposCommit?: (evento: EventoDominio) => Effect.Effect<void, EP, RP>,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
@@ -47,6 +48,7 @@ export const registrarRecebimentos = <E, R>(
             }
           }),
         );
+        if (aposCommit !== undefined) yield* aposCommit(evento);
       }),
     );
   });

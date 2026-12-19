@@ -48,10 +48,11 @@ const consumirLote = (
     );
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      (transacao, evento) =>
+      consumirEventoPrivacidade,
+      (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
-          : consumirEventoPrivacidade(transacao, evento),
+          : Effect.void,
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
