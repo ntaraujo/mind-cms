@@ -8,8 +8,8 @@ Restrição do case: **custo zero**, tudo em planos gratuitos. Nada aqui pode ex
 
 | Item | Uso | Por quê |
 |---|---|---|
-| TanStack Start + React | App do aluno e painel admin, um só app | Rotas tipadas, SSR, roda em Cloudflare Workers |
-| shadcn + Radix + Tailwind | Componentes e estilo | Acessível por padrão, código no repositório, fácil de ajustar |
+| TanStack Start + React | App do aluno e painel admin, um só app, com SSR num Worker da Cloudflare; nunca servido como página estática ou SPA, nem em prévia | Rotas tipadas, SSR, roda em Cloudflare Workers |
+| shadcn + Radix + Tailwind | Componentes e estilo: só componentes do shadcn/ui instalados pelo `components.json`, com o tema ligado aos tokens de `design.md`; nada de componente feito à mão que imite um do shadcn | Acessível por padrão, código no repositório, fácil de ajustar |
 | Tiptap ou BlockNote | Editor de aula em blocos | Edição tipo Notion pronta em React; decidir na primeira issue do editor |
 | PWA (manifest + service worker) | Instalação no celular, push, aula offline | Push de verdade inclusive no iPhone, sem loja de apps |
 | transformers.js | Filtro de dados pessoais no navegador | O texto sensível é mascarado antes de sair do aparelho |
