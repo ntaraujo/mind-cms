@@ -34,8 +34,13 @@ const usuarioDoContexto = (usuario: PgColumn): SQL =>
   sql`${usuario} = current_setting('app.usuario_id', true)`;
 const sistema = sql`current_setting('app.usuario_id', true) = 'sistema'`;
 
-const politicaIndexador = (nome: string, empresa: PgColumn) => {
-  const contexto = sql`${empresaDoContexto(empresa)} and ${sistema}`;
+const politicaIndexador = (
+  nome: string,
+  fonte: { tipo: PgColumn; fonteId: PgColumn },
+) => {
+  const contexto = sql`${sistema}
+    and ${fonte.tipo} = current_setting('app.tutor_indexar_tipo', true)
+    and ${fonte.fonteId} = current_setting('app.tutor_indexar_fonte', true)`;
   return pgPolicy(nome, {
     for: "all",
     to: papelAplicacao,
@@ -47,9 +52,9 @@ const politicaIndexador = (nome: string, empresa: PgColumn) => {
 export const tutorPublicacoes = pgTable.withRLS(
   "tutor_publicacoes",
   {
-    empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
     tipo: text("tipo").notNull().$type<FonteTutor["tipo"]>(),
     fonteId: text("fonte_id").notNull(),
+    versaoId: text("versao_id").notNull(),
     eventoId: text("evento_id").notNull().$type<EventoDominioId>(),
     publicadaEm: timestamp("publicada_em", {
       withTimezone: true,
@@ -57,17 +62,17 @@ export const tutorPublicacoes = pgTable.withRLS(
     }).notNull(),
   },
   (tabela) => [
-    primaryKey({ columns: [tabela.empresaId, tabela.tipo, tabela.fonteId] }),
-    politicaIndexador("tutor_publicacoes_indexador", tabela.empresaId),
+    primaryKey({ columns: [tabela.tipo, tabela.fonteId] }),
+    politicaIndexador("tutor_publicacoes_indexador", tabela),
   ],
 );
 
 export const tutorTrechos = pgTable.withRLS(
   "tutor_trechos",
   {
-    empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
     tipo: text("tipo").notNull().$type<FonteTutor["tipo"]>(),
     fonteId: text("fonte_id").notNull(),
+    versaoId: text("versao_id").notNull(),
     ordem: integer("ordem").notNull(),
     cursoId: text("curso_id").$type<CursoId>(),
     fonte: jsonb("fonte").notNull().$type<FonteTutor>(),
@@ -75,15 +80,11 @@ export const tutorTrechos = pgTable.withRLS(
   },
   (tabela) => [
     primaryKey({
-      columns: [tabela.empresaId, tabela.tipo, tabela.fonteId, tabela.ordem],
+      columns: [tabela.tipo, tabela.fonteId, tabela.ordem],
     }),
     foreignKey({
-      columns: [tabela.empresaId, tabela.tipo, tabela.fonteId],
-      foreignColumns: [
-        tutorPublicacoes.empresaId,
-        tutorPublicacoes.tipo,
-        tutorPublicacoes.fonteId,
-      ],
+      columns: [tabela.tipo, tabela.fonteId],
+      foreignColumns: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
       name: "tutor_trechos_publicacao_fk",
     }).onDelete("cascade"),
     index("tutor_trechos_vetor").using(
@@ -93,13 +94,18 @@ export const tutorTrechos = pgTable.withRLS(
     pgPolicy("tutor_trechos_autorizados", {
       for: "select",
       to: papelAplicacao,
-      using: sql`${empresaDoContexto(tabela.empresaId)} and (
-        (${tabela.tipo} = 'documento' and ${tabela.cursoId} is null) or
-        (${tabela.tipo} = 'aula' and
-         nullif(current_setting('app.tutor_cursos_autorizados', true), '')::jsonb ? ${tabela.cursoId})
-      )`,
+      using: sql`nullif(current_setting('app.empresa_id', true), '') is not null and
+        nullif(current_setting('app.usuario_id', true), '') is not null and
+        (
+          (${tabela.tipo} = 'documento' and ${tabela.cursoId} is null and
+           nullif(current_setting('app.tutor_documentos_autorizados', true), '')::jsonb ->> ${tabela.fonteId} = ${tabela.versaoId})
+          or
+          (${tabela.tipo} = 'aula' and ${tabela.cursoId} is not null and
+           nullif(current_setting('app.tutor_aulas_autorizadas', true), '')::jsonb -> ${tabela.fonteId}
+             = jsonb_build_array(${tabela.versaoId}, ${tabela.cursoId}))
+        )`,
     }),
-    politicaIndexador("tutor_trechos_indexador", tabela.empresaId),
+    politicaIndexador("tutor_trechos_indexador", tabela),
   ],
 );
 

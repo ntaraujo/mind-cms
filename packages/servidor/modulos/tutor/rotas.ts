@@ -22,7 +22,7 @@ import { agendarRetencaoTutor, cancelarRetencaoTutor } from "./retencao";
 
 export type FronteirasPublicasTutor = Pick<
   Fronteiras,
-  "mascarar" | "cursosAutorizados" | "retencaoMs"
+  "mascarar" | "fontesAutorizadas" | "retencaoMs"
 >;
 
 const camadaBancoTutor = (env: WorkerEnv) =>

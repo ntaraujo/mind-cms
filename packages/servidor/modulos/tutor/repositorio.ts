@@ -41,6 +41,7 @@ export class RespostaTutorNaoEncontrada extends Data.TaggedError(
 export interface IndicePublicacaoTutor {
   readonly tipo: FonteTutor["tipo"];
   readonly fonteId: string;
+  readonly versaoId: string;
   readonly cursoId: CursoId | null;
 }
 
@@ -69,9 +70,22 @@ const temaEvento = (resposta: RespostaMascarada) => {
     : "documentos_de_apoio";
 };
 
+/** Projeção de autorização preparada pelo catálogo atual, não pelo cliente. */
+export interface FontesAutorizadasTutor {
+  readonly aulas: readonly {
+    readonly aulaId: AulaId;
+    readonly versaoId: string;
+    readonly cursoId: CursoId;
+  }[];
+  readonly documentos: readonly {
+    readonly documentoId: string;
+    readonly versaoId: string;
+  }[];
+}
+
 export const buscarTrechos = (
   contexto: ContextoAutenticado,
-  cursosAutorizados: readonly CursoId[],
+  fontes: FontesAutorizadasTutor,
   vetor: number[],
   aulaAberta: AulaId | null,
 ) =>
@@ -79,9 +93,21 @@ export const buscarTrechos = (
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, ({ consultas }) =>
       Effect.gen(function* () {
-        yield* consultas.execute(
-          sql`select set_config('app.tutor_cursos_autorizados', ${JSON.stringify(cursosAutorizados)}, true)`,
+        const aulas = Object.fromEntries(
+          fontes.aulas.map(({ aulaId, versaoId, cursoId }) => [
+            aulaId,
+            [versaoId, cursoId],
+          ]),
         );
+        const documentos = Object.fromEntries(
+          fontes.documentos.map(({ documentoId, versaoId }) => [
+            documentoId,
+            versaoId,
+          ]),
+        );
+        yield* consultas.execute(sql`select
+          set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(aulas)}, true),
+          set_config('app.tutor_documentos_autorizados', ${JSON.stringify(documentos)}, true)`);
         const proximos = yield* consultas
           .select({ fonte: tutorTrechos.fonte })
           .from(tutorTrechos)
@@ -327,24 +353,26 @@ export const indexarPublicacao = <E, R>(
           const novo = yield* registrarRecebimento(evento);
           if (!novo) return { estado: "recebida" } as const;
 
-          const empresaId = contexto.empresaId;
-          const { tipo, fonteId, cursoId } = chave;
+          const { tipo, fonteId, versaoId, cursoId } = chave;
+          yield* consultas.execute(sql`select
+            set_config('app.tutor_indexar_tipo', ${tipo}, true),
+            set_config('app.tutor_indexar_fonte', ${fonteId}, true)`);
           const [ativa] = yield* consultas
             .insert(tutorPublicacoes)
             .values({
-              empresaId,
               tipo,
               fonteId,
+              versaoId,
               eventoId: evento.id,
               publicadaEm: evento.ocorridoEm,
             })
             .onConflictDoUpdate({
-              target: [
-                tutorPublicacoes.empresaId,
-                tutorPublicacoes.tipo,
-                tutorPublicacoes.fonteId,
-              ],
-              set: { eventoId: evento.id, publicadaEm: evento.ocorridoEm },
+              target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
+              set: {
+                eventoId: evento.id,
+                publicadaEm: evento.ocorridoEm,
+                versaoId,
+              },
               setWhere: sql`(${tutorPublicacoes.publicadaEm}, ${tutorPublicacoes.eventoId}) < (${evento.ocorridoEm}::timestamptz, ${evento.id})`,
             })
             .returning({ eventoId: tutorPublicacoes.eventoId });
@@ -362,9 +390,9 @@ export const indexarPublicacao = <E, R>(
           if (preparada.length > 0) {
             yield* consultas.insert(tutorTrechos).values(
               preparada.map(({ fonte, vetor }, ordem) => ({
-                empresaId,
                 tipo,
                 fonteId,
+                versaoId,
                 ordem,
                 cursoId,
                 fonte,

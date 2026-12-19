@@ -1,6 +1,5 @@
 import type {
   ContextoAutenticado,
-  CursoId,
   DesfechoTutor,
   FonteTutor,
   MensagemTutor,
@@ -24,6 +23,7 @@ import {
   buscarTrechos,
   gravarResposta,
   type AgendamentoRetencaoTutor,
+  type FontesAutorizadasTutor,
 } from "./repositorio";
 
 type Etapa = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
@@ -53,9 +53,9 @@ export interface Fronteiras {
   readonly aplicarLimite: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<boolean, FalhaFronteiraTutor>;
-  readonly cursosAutorizados: (
+  readonly fontesAutorizadas: (
     contexto: ContextoAutenticado,
-  ) => Effect.Effect<readonly CursoId[], FalhaFronteiraTutor>;
+  ) => Effect.Effect<FontesAutorizadasTutor, FalhaFronteiraTutor>;
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
@@ -116,7 +116,7 @@ const buscarECompor = (
     const modelos = yield* ModelosTutor;
     const fronteiras = yield* FronteirasTutor;
     yield* marcar("busca");
-    const cursos = yield* fronteiras.cursosAutorizados(contexto);
+    const autorizadas = yield* fronteiras.fontesAutorizadas(contexto);
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
@@ -131,7 +131,12 @@ const buscarECompor = (
         }),
       );
     }
-    const encontradas = yield* buscarTrechos(contexto, cursos, vetor, aulaId);
+    const encontradas = yield* buscarTrechos(
+      contexto,
+      autorizadas,
+      vetor,
+      aulaId,
+    );
     if (encontradas.fontes.length === 0) {
       yield* publicar({
         tipo: "etapa",
