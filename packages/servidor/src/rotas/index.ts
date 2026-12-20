@@ -1,25 +1,18 @@
-import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import { contrato, type ClienteContrato } from "@mind/contrato";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
-import {
-  criarRotasAoVivo,
-  type DependenciasAoVivo,
-} from "../../modulos/eventos-ao-vivo/rotas";
+import type { DependenciasAoVivo } from "../../modulos/eventos-ao-vivo/rotas";
 import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
-import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
-import {
-  criarRotasMidia,
-  type DependenciasMidia,
-} from "../../modulos/midia/rotas";
+import type { DependenciasMidia } from "../../modulos/midia/rotas";
 
 import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
 
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
+import { comporRotasCatalogo } from "./catalogo";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
 export const criarRouter = (
@@ -41,63 +34,18 @@ export const criarRouter = (
       ),
     );
 
-  const resolverPacote: Parameters<
-    typeof criarRotasConteudo
-  >[1]["resolverPacote"] = (contexto) => {
-    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
-    const { autenticada } = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
-    });
-    const empresas = createRouterClient(
-      criarRotasEmpresas(autenticada, midia.abrirBanco),
-    );
-    return Effect.tryPromise({
-      try: async () => (await empresas.configuracao()).pacote,
-      catch: (cause) =>
-        cause instanceof Error
-          ? cause
-          : new Error("Falha na leitura do pacote de Empresas", { cause }),
-    });
-  };
-  const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
-  const clienteEmpresas: ClienteContrato["empresas"] =
-    createRouterClient(empresas);
-  const resolverEmpresa = (empresaId: EmpresaId) =>
-    Effect.tryPromise({
-      try: () => clienteEmpresas.existe({ empresaId }),
-      catch: (cause) =>
-        new Error("Falha na consulta da empresa selecionada", { cause }),
-    });
-  const rotasMidia = criarRotasMidia(autenticada, midia, resolverEmpresa);
-  const clienteMidia = createRouterClient(rotasMidia);
-  const eventosAoVivo = criarRotasAoVivo(definidores, {
-    banco: midia.abrirBanco,
-    qr,
-    resolverEmpresa,
-    resolverPacote,
-    verificarGravacao: (entrada) =>
-      Effect.tryPromise({
-        try: () => clienteMidia.verificarGravacao(entrada),
-        catch: (cause) =>
-          cause instanceof Error
-            ? cause
-            : new Error("Falha ao confirmar gravação em Mídia", { cause }),
-      }),
-  });
+  const catalogo = comporRotasCatalogo(definidores, midia, qr);
+  const clienteEmpresas: ClienteContrato["empresas"] = createRouterClient(
+    catalogo.empresas,
+  );
   return {
-    ...criarRotasConteudo(autenticada, {
-      abrirBanco: midia.abrirBanco,
-      resolverPacote,
-      eventos: createRouterClient(eventosAoVivo),
-    }),
+    ...catalogo,
     integracoes: criarRotasIntegracoes(
       definidores,
       midia.abrirBanco,
       protecaoWebhook,
     ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
-    eventosAoVivo,
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,
@@ -125,7 +73,5 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas,
-    midia: rotasMidia,
   };
 };
