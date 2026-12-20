@@ -1,0 +1,229 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d62ede62-52ae-4c8e-95f2-8f734b945284",
+  "prevIds": [
+    "2dca9bd0-94c9-4f78-8bf6-bc37be6ea579"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_servico",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_servico",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_servico"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_criacao",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_criacao",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_atualizacao",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_atualizacao",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_atualizacao"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_remocao",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_remocao",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_remocao"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_nome_certificado",
+        "n|tbl|public.identidade_nome_certificado",
+        "e|tbl|public.identidade_nome_certificado",
+        "n|rel|public.identidade_nome_certificado",
+        "n|type|public.identidade_nome_certificado"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identidade_membro",
+        "nome_certificado"
+      ],
+      "writes": [
+        "s|col|public.identidade_membro.nome_certificado",
+        "n|col|public.identidade_membro.nome_certificado",
+        "e|col|public.identidade_membro.nome_certificado"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|pol|public.identidade_membro.identidade_membro_nome_certificado_servico",
+        "n|pol|public.identidade_membro.identidade_membro_nome_certificado_servico",
+        "e|pol|public.identidade_membro.identidade_membro_nome_certificado_servico"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_membro"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "nome_certificado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_nome_certificado_servico",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_membro\".\"papel\" = 'aluno' and \"identidade_membro\".\"nome_certificado\" is not null and current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', length(\"identidade_membro\".\"empresa_id\"), ':', \"identidade_membro\".\"empresa_id\", ':', \"identidade_membro\".\"usuario_id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"identidade_nome_certificado\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"identidade_nome_certificado\",\"empresa_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"identidade_nome_certificado\",\"usuario_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"identidade_nome_certificado\",\"nome\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_vinculo\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_servico\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_criacao\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_atualizacao\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_remocao\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"identidade_nome_certificado\",\"identidade_nome_certificado_proprio\"]"
+    }
+  ]
+}
