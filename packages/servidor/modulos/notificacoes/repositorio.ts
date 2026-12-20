@@ -161,7 +161,13 @@ export const criarRepositorioNotificacoes = (
             .select(campos)
             .from(notificacoesEnviadas)
             .where(and(doDono(contexto), eq(notificacoesEnviadas.id, id))),
-          ([linha]) => (linha === undefined ? null : montar(linha)),
+          ([linha]) =>
+            linha === undefined
+              ? null
+              : {
+                  acaoOriginal: linha.dados.acaoRapida,
+                  concluida: linha.acaoConcluida,
+                },
         ),
       ),
     marcarLida: (contexto, id, concluirAcao) =>
