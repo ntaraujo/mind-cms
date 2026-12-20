@@ -8,7 +8,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Data, Effect, Ref, Result } from "effect";
+import { Clock, Context, Data, Duration, Effect, Ref, Result } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
 import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
@@ -28,11 +28,25 @@ class FalhaDecodificacaoSaida extends Data.TaggedError(
   readonly causa: ErroEventoInvalido;
 }> {}
 
+class PrazoPublicacaoPerfil extends Data.TaggedError("PrazoPublicacaoPerfil")<{
+  readonly eventoId: EventoDominioId;
+}> {}
+
+type FalhaSaida =
+  FalhaPublicacaoEventos | FalhaDecodificacaoSaida | PrazoPublicacaoPerfil;
+
+class FalhaRegistroPublicacao extends Data.TaggedError(
+  "FalhaRegistroPublicacao",
+)<{
+  readonly publicacao: FalhaSaida;
+  readonly gravacao: ErroBanco | FalhaSaida;
+}> {}
+
 class FalhaRecuperacaoDeSaidas extends Data.TaggedError(
   "FalhaRecuperacaoDeSaidas",
 )<{
   readonly causas: ReadonlyArray<
-    ErroBanco | FalhaPublicacaoEventos | FalhaDecodificacaoSaida
+    ErroBanco | FalhaSaida | FalhaRegistroPublicacao
   >;
 }> {}
 
@@ -77,6 +91,17 @@ const chaveDoEscopo = (escopo: EscopoRecebimento) =>
 
 const chaveDoRecibo = (eventoId: EventoDominioId, escopo: string) =>
   and(eq(eventosRecebidos.id, eventoId), eq(eventosRecebidos.escopo, escopo));
+
+const LIMITE_PUBLICACAO_PERFIL_MS = 10_000;
+
+const motivoDaFalha = {
+  FalhaPublicacaoEventos: "transporte",
+  FalhaDecodificacaoSaida: "evento_invalido",
+  PrazoPublicacaoPerfil: "prazo",
+} satisfies Record<
+  FalhaSaida["_tag"],
+  NonNullable<typeof eventosRecebidos.$inferInsert.falhaPublicacao>["motivo"]
+>;
 
 export interface TransacaoComContexto {
   readonly consultas: Pick<
@@ -325,7 +350,11 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         }),
       );
 
-    const publicarSaidasPendentes = (contexto: ContextoBanco, filtro: SQL) =>
+    const publicarSaidasPendentes = (
+      contexto: ContextoBanco,
+      filtro: SQL,
+      saidaInicialDoPerfil: EventoDominioId | null,
+    ) =>
       Effect.gen(function* () {
         const pendentes = yield* executar(contexto, (tx) =>
           tx.consultas
@@ -349,41 +378,102 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
             ),
         );
         const resultados = yield* Effect.forEach(pendentes, ({ id, escopo }) =>
-          executar(contexto, (tx) =>
-            Effect.gen(function* () {
-              const recibo = chaveDoRecibo(id, escopo);
-              const [saida] = yield* tx.consultas
-                .select({
-                  id: eventosSaida.id,
-                  tipo: eventosSaida.tipo,
-                  versao: eventosSaida.versao,
-                  empresa: eventosSaida.empresaId,
-                  ocorridoEm: eventosSaida.ocorridoEm,
-                  payload: eventosSaida.payload,
-                })
-                .from(eventosRecebidos)
-                .innerJoin(
-                  eventosSaida,
-                  eq(eventosRecebidos.saidaId, eventosSaida.id),
-                )
-                .where(and(recibo, isNull(eventosRecebidos.publicadoEm)))
-                .for("update", { of: eventosRecebidos });
-              if (saida === undefined) return;
-              const eventoPersistido = eventoDominioSchema.safeParse({
-                ...saida,
-                ocorridoEm: new Date(saida.ocorridoEm).toISOString(),
-              });
-              if (!eventoPersistido.success)
-                return yield* new FalhaDecodificacaoSaida({
-                  causa: eventoPersistido.error,
+          Effect.gen(function* () {
+            const falhaDoEnvio = yield* Ref.make<FalhaSaida | null>(null);
+            const registro = yield* executar(contexto, (tx) =>
+              Effect.gen(function* () {
+                const recibo = chaveDoRecibo(id, escopo);
+                const [saida] = yield* tx.consultas
+                  .select({
+                    id: eventosSaida.id,
+                    tipo: eventosSaida.tipo,
+                    versao: eventosSaida.versao,
+                    empresa: eventosSaida.empresaId,
+                    ocorridoEm: eventosSaida.ocorridoEm,
+                    payload: eventosSaida.payload,
+                    prazo: eventosRecebidos.prazoPublicacaoEm,
+                  })
+                  .from(eventosRecebidos)
+                  .innerJoin(
+                    eventosSaida,
+                    eq(eventosRecebidos.saidaId, eventosSaida.id),
+                  )
+                  .where(and(recibo, isNull(eventosRecebidos.publicadoEm)))
+                  .for("update", { of: eventosRecebidos });
+                if (saida === undefined) return;
+                const eventoPersistido = eventoDominioSchema.safeParse({
+                  id: saida.id,
+                  tipo: saida.tipo,
+                  versao: saida.versao,
+                  empresa: saida.empresa,
+                  ocorridoEm: new Date(saida.ocorridoEm).toISOString(),
+                  payload: saida.payload,
                 });
-              yield* publicarEventos([eventoPersistido.data]);
-              yield* tx.consultas
-                .update(eventosRecebidos)
-                .set({ publicadoEm: new Date().toISOString() })
-                .where(recibo);
-            }),
-          ).pipe(Effect.result),
+                const enviar: Effect.Effect<
+                  void,
+                  FalhaPublicacaoEventos | FalhaDecodificacaoSaida
+                > = eventoPersistido.success
+                  ? publicarEventos([eventoPersistido.data])
+                  : Effect.fail(
+                      new FalhaDecodificacaoSaida({
+                        causa: eventoPersistido.error,
+                      }),
+                    );
+                if (saida.prazo === null) {
+                  yield* enviar;
+                } else {
+                  const agora = yield* Clock.currentTimeMillis;
+                  const limite =
+                    saida.id === saidaInicialDoPerfil
+                      ? Date.parse(saida.prazo) - agora
+                      : LIMITE_PUBLICACAO_PERFIL_MS;
+                  const prazoVencido = new PrazoPublicacaoPerfil({
+                    eventoId: saida.id,
+                  });
+                  const tentativa =
+                    limite <= 0
+                      ? Effect.fail(prazoVencido)
+                      : enviar.pipe(
+                          Effect.timeoutOrElse({
+                            duration: Duration.millis(limite),
+                            orElse: () => Effect.fail(prazoVencido),
+                          }),
+                        );
+                  const resultado = yield* tentativa.pipe(Effect.result);
+                  if (Result.isFailure(resultado)) {
+                    yield* Ref.set(falhaDoEnvio, resultado.failure);
+                    yield* tx.consultas
+                      .update(eventosRecebidos)
+                      .set({
+                        falhaPublicacao: {
+                          motivo: motivoDaFalha[resultado.failure._tag],
+                          em: new Date(
+                            yield* Clock.currentTimeMillis,
+                          ).toISOString(),
+                        },
+                      })
+                      .where(recibo);
+                    return;
+                  }
+                }
+                yield* tx.consultas
+                  .update(eventosRecebidos)
+                  .set({ publicadoEm: new Date().toISOString() })
+                  .where(recibo);
+              }),
+            ).pipe(Effect.result);
+            const falha = yield* Ref.get(falhaDoEnvio);
+            if (Result.isFailure(registro))
+              return yield* Effect.fail(
+                falha === null
+                  ? registro.failure
+                  : new FalhaRegistroPublicacao({
+                      publicacao: falha,
+                      gravacao: registro.failure,
+                    }),
+              );
+            if (falha !== null) return yield* Effect.fail(falha);
+          }).pipe(Effect.result),
         );
         const causas = resultados.flatMap((resultado) =>
           Result.isFailure(resultado) ? [resultado.failure] : [],
@@ -395,7 +485,12 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
     const publicarSaidasDoRecebimento = (
       contexto: ContextoBanco,
       eventoId: EventoDominioId,
-    ) => publicarSaidasPendentes(contexto, eq(eventosRecebidos.id, eventoId));
+    ) =>
+      publicarSaidasPendentes(
+        contexto,
+        eq(eventosRecebidos.id, eventoId),
+        null,
+      );
 
     const executarPerfilComSaida: BancoComContexto["executarPerfilComSaida"] = (
       contexto,
@@ -407,11 +502,11 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
           contexto.empresaId,
           contexto.usuarioId,
         ]);
-        yield* db.transaction((tx) =>
+        const gravado = yield* db.transaction((tx) =>
           executarNivel(tx, contexto, (transacao) =>
             Effect.gen(function* () {
               const saida = yield* consumir(transacao);
-              if (saida === null) return;
+              if (saida === null) return null;
               yield* transacao.registrarEvento(saida);
               yield* tx.insert(eventosRecebidos).values({
                 id: saida.id,
@@ -419,13 +514,19 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
                 escopo,
                 empresaId: contexto.empresaId,
                 saidaId: saida.id,
+                prazoPublicacaoEm: new Date(
+                  (yield* Clock.currentTimeMillis) +
+                    LIMITE_PUBLICACAO_PERFIL_MS,
+                ).toISOString(),
               });
+              return saida.id;
             }),
           ),
         );
         yield* publicarSaidasPendentes(
           contexto,
           eq(eventosRecebidos.escopo, escopo),
+          gravado.valor,
         );
       });
 
