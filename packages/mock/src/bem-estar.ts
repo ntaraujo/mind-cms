@@ -2,6 +2,7 @@ import {
   checkinIdSchema,
   contrato,
   finalidadeCheckinBemEstar,
+  sinalDeCheckinConfirmado,
   perguntaBemEstarIdSchema,
   questionarioBemEstarIdSchema,
   type CheckinRegistrado,
@@ -242,7 +243,7 @@ export const criarMockBemEstar = (
           });
         }
         const pendente = momentoPendente(context);
-        if (pendente === null) {
+        if (pendente === null || pendente.momento !== input.momento) {
           throw errors.CONFLITO({
             message: "Não há check-in para responder agora",
           });
@@ -314,6 +315,10 @@ export const criarMockBemEstar = (
             questionarioId: questionario.id,
             momento,
           },
+        });
+        saida.registrar(empresaId, agora, {
+          tipo: "sinal.recebido",
+          payload: sinalDeCheckinConfirmado(usuarioId, pendente),
         });
         return registro;
       },

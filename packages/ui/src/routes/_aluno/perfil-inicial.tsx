@@ -451,6 +451,7 @@ function TelaPerfilInicial() {
       }
       const checkin = await chamar(
         cliente.bemEstar.responderCheckin({
+          momento: checkinPendente.momento,
           questionarioId: checkinPendente.questionario.id,
           consentimentoId: consentimento.valor.id,
           respostas: checkinPendente.questionario.perguntas.flatMap(

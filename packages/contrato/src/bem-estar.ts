@@ -1,8 +1,14 @@
 import { z } from "zod";
 
 import { pilarSchema } from "./conteudo";
-import { consentimentoIdSchema, jornadaIdSchema, usuarioIdSchema } from "./ids";
+import {
+  consentimentoIdSchema,
+  jornadaIdSchema,
+  usuarioIdSchema,
+  type UsuarioId,
+} from "./ids";
 import { finalidadeConsentimentoSchema } from "./privacidade";
+import type { SinalCheckinConcluidoPayload, TemaDesafio } from "./recomendacao";
 import { rotaAutenticada } from "./rota";
 
 export const questionarioBemEstarIdSchema = z
@@ -77,6 +83,7 @@ export const questionarioAtivoSchema = z.discriminatedUnion("estado", [
 export type QuestionarioAtivo = z.infer<typeof questionarioAtivoSchema>;
 
 export const responderCheckinSchema = z.strictObject({
+  momento: momentoCheckinSchema,
   questionarioId: questionarioBemEstarIdSchema,
   consentimentoId: consentimentoIdSchema,
   respostas: z
@@ -110,6 +117,33 @@ export type CheckinRespondidoPayload = z.infer<
 >;
 
 export const minimoRespondentesBemEstar = 5;
+
+export const sinalDeCheckinConfirmado = (
+  usuarioId: UsuarioId,
+  oferta:
+    | Pick<
+        Extract<SinalCheckinConcluidoPayload["sinal"], { momento: "inicial" }>,
+        "momento" | "jornadaId"
+      >
+    | Pick<
+        Extract<SinalCheckinConcluidoPayload["sinal"], { momento: "final" }>,
+        "momento" | "jornadaId"
+      >,
+): SinalCheckinConcluidoPayload => ({
+  usuarioId,
+  origem: { tipo: "bem-estar" },
+  sinal: { tipo: "checkin-concluido", ...oferta },
+  validoAte: null,
+  textoVisivel: null,
+});
+
+export const rotuloTemaBemEstar = {
+  "pressao-e-decisao": "Pressão e decisão",
+  "foco-e-energia": "Foco e energia",
+  "sentido-no-trabalho": "Sentido no trabalho",
+  "conversas-e-conflito": "Conversas e conflitos",
+  "time-e-confianca": "Time e confiança",
+} satisfies Record<TemaDesafio, string>;
 
 export const filtroAgregadosBemEstarSchema = z.strictObject({
   inicio: z.iso.datetime(),
@@ -169,4 +203,45 @@ export const bemEstarContrato = {
   responderCheckin: rotaAutenticada((base) =>
     base.input(responderCheckinSchema).output(checkinRegistradoSchema),
   ),
+};
+
+export const calcularRespostasBemEstar = (
+  questionario: QuestionarioBemEstar,
+  respostas: ResponderCheckin["respostas"],
+): ResultadoPorPilarBemEstar | null => {
+  const perguntas = new Map(
+    questionario.perguntas.map((pergunta) => [pergunta.id, pergunta]),
+  );
+  const usadas = new Set<PerguntaBemEstarId>();
+  const totais = {
+    flow: { soma: 0, quantidade: 0 },
+    focus: { soma: 0, quantidade: 0 },
+    mastery: { soma: 0, quantidade: 0 },
+  };
+  for (const { perguntaId, valor } of respostas) {
+    const pergunta = perguntas.get(perguntaId);
+    if (
+      pergunta === undefined ||
+      usadas.has(perguntaId) ||
+      valor < pergunta.escala.minimo ||
+      valor > pergunta.escala.maximo
+    )
+      return null;
+    usadas.add(perguntaId);
+    const total = totais[pergunta.pilar];
+    total.soma += valor;
+    total.quantidade += 1;
+  }
+  if (
+    usadas.size !== perguntas.size ||
+    Object.values(totais).some(({ quantidade }) => quantidade === 0)
+  )
+    return null;
+  const media = ({ soma, quantidade }: (typeof totais)["flow"]) =>
+    soma / quantidade;
+  return {
+    flow: media(totais.flow),
+    focus: media(totais.focus),
+    mastery: media(totais.mastery),
+  };
 };
