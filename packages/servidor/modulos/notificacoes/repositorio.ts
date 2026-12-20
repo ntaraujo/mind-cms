@@ -24,19 +24,21 @@ class RegistroNaoRetornado extends Data.TaggedError(
   "RegistroNaoRetornado",
 )<{}> {}
 
-const doDono = (dono: Pick<ContextoAutenticado, "empresaId" | "usuarioId">) =>
+export const doDono = (
+  dono: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
   and(
     eq(notificacoesEnviadas.empresaId, dono.empresaId),
     eq(notificacoesEnviadas.usuarioId, dono.usuarioId),
   );
 
-const campos = {
+export const campos = {
   dados: notificacoesEnviadas.dados,
   lidaEm: notificacoesEnviadas.lidaEm,
   acaoConcluida: notificacoesEnviadas.acaoConcluida,
 };
 
-const montar = (linha: {
+export const montar = (linha: {
   readonly dados: Omit<Notificacao, "lidaEm">;
   readonly lidaEm: Date | null;
   readonly acaoConcluida: boolean;
