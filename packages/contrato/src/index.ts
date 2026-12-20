@@ -24,6 +24,7 @@ export * from "./agendamento";
 export * from "./bem-estar";
 export * from "./notificacoes";
 export * from "./tutor";
+export * from "./vinculo-servico";
 export * from "./conteudo";
 export * from "./conteudo-gestao";
 export * from "./contexto";

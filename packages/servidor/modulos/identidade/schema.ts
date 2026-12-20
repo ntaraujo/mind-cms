@@ -61,6 +61,11 @@ export const usuarioIdentidade = pgTable.withRLS(
       to: papelAplicacao,
       using: sql`${contextoEmpresaIdentidade} and exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = ${tabela.id})`,
     }),
+    pgPolicy("identidade_usuario_vinculo_servico", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`exists (select 1 from identidade_membro m where m.usuario_id = ${tabela.id} and m.papel = 'aluno' and current_setting('app.escopo', true) = concat('identidade-servico:vinculo:', length(m.empresa_id), ':', m.empresa_id, ':', m.usuario_id))`,
+    }),
     pgPolicy("identidade_usuario_cadastro_leitura", {
       for: "select",
       to: papelAplicacao,
@@ -236,6 +241,11 @@ export const membroIdentidade = pgTable.withRLS(
       for: "select",
       to: papelAplicacao,
       using: sql`${tabela.role} = 'aluno' and ${tabela.nomeCertificado} is not null and current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', length(${tabela.organizationId}), ':', ${tabela.organizationId}, ':', ${tabela.userId})`,
+    }),
+    pgPolicy("identidade_membro_vinculo_servico", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${tabela.role} = 'aluno' and current_setting('app.escopo', true) = concat('identidade-servico:vinculo:', length(${tabela.organizationId}), ':', ${tabela.organizationId}, ':', ${tabela.userId})`,
     }),
     uniqueIndex("identidade_membro_empresa_usuario_idx").on(
       tabela.organizationId,
