@@ -235,6 +235,34 @@ export const usuariosMock: readonly UsuarioMock[] = [
     reflexoes: [],
   },
   {
+    id: usuarioIdSchema.parse("usuario-admin-lumen"),
+    empresaId: lumen,
+    nome: "Admin Lumen",
+    email: "admin@lumen.example",
+    senhaHash:
+      "d2760741d22cbfd5c1203f1b3a7ff669c89a8b89a839d15808a5a5c950e7f2fd",
+    papeis: ["admin"],
+    perfil: null,
+    metaSemanal: null,
+    matriculas: [],
+    atividades: [],
+    reflexoes: [],
+  },
+  {
+    id: usuarioIdSchema.parse("usuario-admin-ponte"),
+    empresaId: ponte,
+    nome: "Admin Ponte",
+    email: "admin@ponte.example",
+    senhaHash:
+      "4b6ac41b172ad172e18d183dea8375ecbad491a7675072dddcf87f081bfe7ce9",
+    papeis: ["admin"],
+    perfil: null,
+    metaSemanal: null,
+    matriculas: [],
+    atividades: [],
+    reflexoes: [],
+  },
+  {
     // Equipe da plataforma, atuando na Lumen: mostra o QR da sala e
     // credencia ingressos. Não é aluno, então não tem perfil nem histórico.
     id: usuarioIdSchema.parse("usuario-equipe-plataforma"),
