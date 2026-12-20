@@ -43,6 +43,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/drizzle": "2.0.0-beta.88",
+        "@distilled.cloud/aws4signer": "1.0.0-rc.23",
         "@effect/sql-pg": "4.2.1",
         "@mind/contrato": "workspace:*",
         "@orpc/server": "1.17.3",

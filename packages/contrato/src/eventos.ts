@@ -1,8 +1,16 @@
+import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
 import {
   empresaCriadaPayloadSchema,
   pacoteAlteradoPayloadSchema,
 } from "./empresas";
+import {
+  exclusaoUsuarioPayloadSchema,
+  expurgoMarcadorPayloadSchema,
+  pedidoTitularAtendidoPayloadSchema,
+  pedidoTitularCriadoPayloadSchema,
+  registroAuditoriaSolicitadoPayloadSchema,
+} from "./privacidade";
 
 import {
   aulaIdSchema,
@@ -84,8 +92,29 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
   payload: z.strictObject({}),
 });
 
+const eventoMidiaEnviada = envelopeEventoBase.extend({
+  tipo: z.literal("midia.enviada"),
+  payload: payloadMidiaEnviadaSchema,
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
+  evento("titular.pedido_criado").extend({
+    payload: pedidoTitularCriadoPayloadSchema,
+  }),
+  evento("titular.pedido_atendido").extend({
+    payload: pedidoTitularAtendidoPayloadSchema,
+  }),
+  evento("usuario.removido").extend({ payload: exclusaoUsuarioPayloadSchema }),
+  evento("privacidade.exclusao_solicitada").extend({
+    payload: exclusaoUsuarioPayloadSchema,
+  }),
+  evento("privacidade.marcador_expurgo_agendado").extend({
+    payload: expurgoMarcadorPayloadSchema,
+  }),
+  evento("auditoria.registro_solicitado").extend({
+    payload: registroAuditoriaSolicitadoPayloadSchema,
+  }),
   evento("aula.publicada"),
   eventoComPayload("matricula.criada", vinculoProgresso),
   eventoComPayload("aula.iniciada", aulaProgresso),
@@ -111,6 +140,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("pacote.alterado"),
     payload: pacoteAlteradoPayloadSchema,
   }),
+  eventoMidiaEnviada,
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;

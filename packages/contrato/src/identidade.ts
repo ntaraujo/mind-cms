@@ -1,13 +1,24 @@
+import type { ContractRouterClient } from "@orpc/contract";
 import { z } from "zod";
 
 import {
   contextoAutenticadoSchema,
   type ContextoAutenticado,
 } from "./contexto";
+import { pedidoTitularIdSchema } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
+
+export const removerTitularContrato = rotaAutenticada((base) =>
+  base
+    .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
+    .output(z.null()),
+);
+export type RemoverTitularCliente = ContractRouterClient<
+  typeof removerTitularContrato
+>;
 
 export const credenciaisSchema = z.strictObject({
   email: z.email(),
