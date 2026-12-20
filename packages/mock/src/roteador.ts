@@ -1,5 +1,6 @@
 import {
   contrato,
+  type ContextoAutenticado,
   type AulaId,
   type CursoId,
   type CursoResumo,
@@ -24,7 +25,29 @@ import {
   usuariosMock,
   type UsuarioMock,
 } from "./dados/contas";
+import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { calcularDashboardMock } from "./metricas";
+
+/** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
+const empresaDoDashboard = (
+  context: ContextoAutenticado,
+  empresaFiltro: string | null,
+) => {
+  if (
+    !context.papeis.includes("admin") &&
+    !context.papeis.includes("plataforma")
+  ) {
+    return null;
+  }
+  if (context.papeis.includes("plataforma")) {
+    return empresaFiltro === null ? context.empresaId : empresaFiltro;
+  }
+  if (empresaFiltro !== null && empresaFiltro !== context.empresaId) {
+    return null;
+  }
+  return context.empresaId;
+};
 
 /**
  * O que um cookie de sessão faz num servidor: guardar e devolver o token.
@@ -95,7 +118,10 @@ const acaoDoAplique = (aula: AulaCatalogo): string | null => {
  */
 export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
   const catalogo = carregarCatalogo(arquivos);
-  const estado = new EstadoProgresso(catalogo, usuariosMock);
+  const empresas = new Map(
+    empresasIniciais.map((empresa) => [empresa.id, empresa]),
+  );
+  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock);
   const sessoes = new Map<string, UsuarioId>();
 
   /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
@@ -280,7 +306,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
             ),
             origem: {
               camada: "empresa",
-              definidaPor: empresa.nome,
+              definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
               textoVisivel: obrigatorio.textoVisivel,
             },
           },
@@ -351,7 +377,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         evento: encontro.evento,
         origem: {
           camada: "empresa",
-          definidaPor: empresa.nome,
+          definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
           textoVisivel: null,
         },
       },
@@ -431,6 +457,22 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       pedirRedefinicaoSenha: publica(
         contrato.identidade.pedirRedefinicaoSenha,
       ).handler(() => null),
+    },
+    empresas: criarMockEmpresas(autenticada, empresas),
+    metricas: {
+      dashboard: autenticada(contrato.metricas.dashboard).handler(
+        ({ input, context, errors }) => {
+          const empresaId = empresaDoDashboard(context, input.empresaId);
+          if (empresaId === null) {
+            throw errors.SEM_PERMISSAO();
+          }
+          return calcularDashboardMock(
+            empresaId,
+            input,
+            context.papeis.includes("plataforma"),
+          );
+        },
+      ),
     },
     conteudo: {
       catalogo: autenticada(contrato.conteudo.catalogo).handler(

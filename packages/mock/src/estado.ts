@@ -2,12 +2,14 @@ import {
   certificadoIdSchema,
   cursoIdSchema,
   eventoDominioIdSchema,
+  matriculaIdSchema,
   reflexaoIdSchema,
   type AulaId,
   type Certificado,
   type CursoId,
   type EmpresaId,
   type EventoDominio,
+  type MatriculaId,
   type MetaSemanal,
   type ProgressoAula,
   type ProgressoCurso,
@@ -18,6 +20,7 @@ import {
 } from "@mind/contrato";
 
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
+import type { EmpresasMock } from "./empresas";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
@@ -38,7 +41,10 @@ interface RegistroAula {
 interface DadosAluno {
   readonly usuario: UsuarioMock;
   readonly empresa: EmpresaMock;
-  readonly matriculas: Map<CursoId, Date>;
+  readonly matriculas: Map<
+    CursoId,
+    { readonly id: MatriculaId; readonly em: Date }
+  >;
   readonly aulas: Map<AulaId, RegistroAula>;
   readonly certificados: Certificado[];
   readonly reflexoes: Reflexao[];
@@ -119,8 +125,15 @@ export class EstadoProgresso {
   readonly #saida: EventoDominio[] = [];
   #sequencia = 0;
 
-  constructor(catalogo: Catalogo, usuarios: readonly UsuarioMock[]) {
+  readonly #empresas: EmpresasMock;
+
+  constructor(
+    catalogo: Catalogo,
+    empresas: EmpresasMock,
+    usuarios: readonly UsuarioMock[],
+  ) {
     this.#catalogo = catalogo;
+    this.#empresas = empresas;
     for (const usuario of usuarios) this.#semear(usuario);
   }
 
@@ -129,12 +142,21 @@ export class EstadoProgresso {
     return this.#saida;
   }
 
-  /** O pacote da empresa; o aluno só enxerga estes cursos. */
+  /**
+   * O pacote da empresa, como o mock de Empresas guarda: jornadas inteiras e
+   * cursos avulsos. O aluno só enxerga estes cursos.
+   */
   cursosDaEmpresa(empresaId: EmpresaId): readonly CursoCatalogo[] {
-    const empresa = this.#empresa(empresaId);
-    return [...this.#catalogo.cursos.values()].filter((curso) =>
-      empresa.pacote.includes(curso.slug),
+    const { pacote } = this.#cadastro(empresaId);
+    return [...this.#catalogo.cursos.values()].filter(
+      (curso) =>
+        pacote.jornadas.includes(curso.base.jornadaId) ||
+        pacote.cursos.includes(curso.base.id),
     );
+  }
+
+  nomeDaEmpresa(empresaId: EmpresaId): string {
+    return this.#cadastro(empresaId).nome;
   }
 
   empresa(empresaId: EmpresaId): EmpresaMock {
@@ -188,16 +210,16 @@ export class EstadoProgresso {
       const registro = aluno.aulas.get(aula.resumo.id);
       return registro === undefined ? [] : [registro.atualizadaEm.getTime()];
     });
-    const matriculadoEm = aluno.matriculas.get(curso.base.id);
+    const matricula = aluno.matriculas.get(curso.base.id);
     return {
       cursoId: curso.base.id,
       jornadaId: curso.base.jornadaId,
       matricula:
-        matriculadoEm === undefined
+        matricula === undefined
           ? null
           : {
               cursoId: curso.base.id,
-              matriculadoEm: matriculadoEm.toISOString(),
+              matriculadoEm: matricula.em.toISOString(),
             },
       aulas,
       aulasConcluidas: aulas.filter((aula) => aula.situacao === "concluida")
@@ -214,13 +236,14 @@ export class EstadoProgresso {
   matricular(usuarioId: UsuarioId, curso: CursoCatalogo, agora: Date): void {
     const aluno = this.aluno(usuarioId);
     if (aluno.matriculas.has(curso.base.id)) return;
-    aluno.matriculas.set(curso.base.id, agora);
+    this.#sequencia += 1;
+    aluno.matriculas.set(curso.base.id, {
+      id: matriculaIdSchema.parse(`matricula-${this.#sequencia}`),
+      em: agora,
+    });
     this.#emitir(aluno, agora, {
       tipo: "matricula.criada",
-      payload: {
-        usuarioId,
-        cursoId: curso.base.id,
-      },
+      payload: this.#vinculo(aluno, curso.base.id),
     });
   }
 
@@ -279,6 +302,7 @@ export class EstadoProgresso {
         usuarioId,
         reflexaoId: reflexao.id,
         aulaId: aula.resumo.id,
+        cursoId: aula.cursoId,
       },
     });
     return reflexao;
@@ -320,6 +344,39 @@ export class EstadoProgresso {
 
   registros(usuarioId: UsuarioId): ReadonlyMap<AulaId, Readonly<RegistroAula>> {
     return this.aluno(usuarioId).aulas;
+  }
+
+  #cadastro(empresaId: EmpresaId) {
+    const empresa = this.#empresas.get(empresaId);
+    if (empresa === undefined) {
+      throw new Error(`Empresa ${empresaId} não existe no mock de Empresas`);
+    }
+    return empresa;
+  }
+
+  /** O vínculo do Progresso que os eventos de matrícula e aula carregam. */
+  #vinculo(aluno: DadosAluno, cursoId: CursoId) {
+    const matricula = aluno.matriculas.get(cursoId);
+    const curso = this.#catalogo.cursos.get(cursoId);
+    if (matricula === undefined || curso === undefined) {
+      throw new Error(
+        `Evento de ${cursoId} sem matrícula de ${aluno.usuario.id}`,
+      );
+    }
+    return {
+      matriculaId: matricula.id,
+      usuarioId: aluno.usuario.id,
+      cursoId,
+      jornadaId: curso.base.jornadaId,
+    };
+  }
+
+  #vinculoAula(aluno: DadosAluno, aula: AulaCatalogo) {
+    return {
+      ...this.#vinculo(aluno, aula.cursoId),
+      aulaId: aula.resumo.id,
+      ordemAula: aula.posicaoNoCurso + 1,
+    };
   }
 
   #empresa(empresaId: EmpresaId): EmpresaMock {
@@ -368,11 +425,7 @@ export class EstadoProgresso {
     aluno.aulas.set(aula.resumo.id, registro);
     this.#emitir(aluno, agora, {
       tipo: "aula.iniciada",
-      payload: {
-        usuarioId,
-        aulaId: aula.resumo.id,
-        cursoId: aula.cursoId,
-      },
+      payload: this.#vinculoAula(aluno, aula),
     });
     return registro;
   }
@@ -390,11 +443,7 @@ export class EstadoProgresso {
     registro.atualizadaEm = agora;
     this.#emitir(aluno, agora, {
       tipo: "aula.concluida",
-      payload: {
-        usuarioId,
-        aulaId: aula.resumo.id,
-        cursoId: aula.cursoId,
-      },
+      payload: this.#vinculoAula(aluno, aula),
     });
     return this.#emitirCertificados(aluno, aula.cursoId, agora);
   }
@@ -422,12 +471,10 @@ export class EstadoProgresso {
     ];
     this.#emitir(aluno, agora, {
       tipo: "curso.concluido",
-      payload: {
-        usuarioId: aluno.usuario.id,
-        cursoId,
-      },
+      payload: this.#vinculo(aluno, cursoId),
     });
-    const daJornada = this.cursosDaEmpresa(aluno.empresa.id).filter(
+    // A jornada conta inteira: todos os cursos dela, não só os do pacote.
+    const daJornada = [...this.#catalogo.cursos.values()].filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
     if (daJornada.every(concluido)) {
