@@ -80,9 +80,6 @@ function TelaEntrar() {
     );
     if (token === null) return;
     setTokenRedefinicao(token);
-    const url = new URL(window.location.href);
-    url.hash = "";
-    window.history.replaceState(window.history.state, "", url);
   }, []);
 
   const redefinir = async (evento: FormEvent<HTMLFormElement>) => {
@@ -101,6 +98,9 @@ function TelaEntrar() {
       setErro(resultado.mensagem);
       return;
     }
+    const url = new URL(window.location.href);
+    url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
     setTokenRedefinicao(null);
     setSenhaRedefinida(true);
   };
