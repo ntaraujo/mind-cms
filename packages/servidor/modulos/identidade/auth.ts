@@ -124,12 +124,15 @@ const criarBetterAuth = (
             additionalFields: {
               // Nome do vínculo só para a leitura interna de certificado:
               // nunca é entrada nem saída do Better Auth.
+              // Sem fieldName: o adaptador Drizzle resolve a chave
+              // nomeCertificado na propriedade da tabela (coluna
+              // nome_certificado); fieldName com o nome da coluna
+              // gera SCHEMA_MISMATCH no Better Auth.
               nomeCertificado: {
                 type: "string",
                 required: false,
                 input: false,
                 returned: false,
-                fieldName: "nome_certificado",
               },
             },
           },
