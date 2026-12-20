@@ -102,6 +102,9 @@ function Curso() {
   const alterado =
     JSON.stringify({ ...dados, objetivos: objetivos.split("\n") }) !==
     JSON.stringify(salvos);
+  const cursoPublicadoSemMudancas =
+    curso.publicado !== null &&
+    JSON.stringify(curso.publicado) === JSON.stringify(salvos);
   const moduloAlterado =
     moduloEditado !== null && tituloModulo !== moduloEditado.titulo;
   const aulaNovaAlterada =
@@ -153,7 +156,7 @@ function Curso() {
   }
 
   async function publicar() {
-    if (emOperacao.current || alterado) return;
+    if (emOperacao.current || alterado || cursoPublicadoSemMudancas) return;
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
@@ -494,9 +497,12 @@ function Curso() {
           );
         }}
         publicacaoConfirmada={
-          ultimaPublicacao !== undefined &&
-          JSON.stringify(ultimaPublicacao.rascunho) ===
-            JSON.stringify(aulaAtual.rascunho)
+          ultimaPublicacao !== undefined
+            ? JSON.stringify(ultimaPublicacao.rascunho) ===
+              JSON.stringify(aulaAtual.rascunho)
+            : aulaAtual.publicada !== null &&
+              JSON.stringify(aulaAtual.publicada) ===
+                JSON.stringify(aulaAtual.rascunho)
         }
         aoPublicar={(versaoId) =>
           setPublicacoes((atuais) => [
@@ -584,7 +590,7 @@ function Curso() {
               </Button>
               <Button
                 type="button"
-                disabled={alterado}
+                disabled={alterado || cursoPublicadoSemMudancas}
                 onClick={() => void publicar()}
               >
                 Publicar curso

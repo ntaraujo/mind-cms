@@ -45,9 +45,12 @@ export function DocumentosPlataforma({
       : publicacoes.findLast((item) => item.documentoId === documento.id);
   const publicacaoConfirmada =
     documento !== null &&
-    ultimaPublicacao !== undefined &&
-    JSON.stringify(ultimaPublicacao.rascunho) ===
-      JSON.stringify(documento.rascunho);
+    (ultimaPublicacao !== undefined
+      ? JSON.stringify(ultimaPublicacao.rascunho) ===
+        JSON.stringify(documento.rascunho)
+      : documento.publicado !== null &&
+        JSON.stringify(documento.publicado) ===
+          JSON.stringify(documento.rascunho));
   useBlocker({
     shouldBlockFn: () =>
       ocupado ||
