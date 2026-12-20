@@ -12,6 +12,10 @@ import {
   type DependenciasMidia,
 } from "../../modulos/midia/rotas";
 
+import {
+  criarRotasNotificacoes,
+  type AcompanharNotificacoes,
+} from "../../modulos/notificacoes/rotas";
 import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
 
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
@@ -26,6 +30,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  acompanharNotificacoes: AcompanharNotificacoes,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -39,21 +44,29 @@ export const criarRouter = (
 
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas = createRouterClient(empresas);
+  const eventosAoVivo = criarRotasAoVivo(definidores, {
+    banco: midia.abrirBanco,
+    qr,
+    // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
+    resolverPacote: () =>
+      Effect.tryPromise({
+        try: async () => (await clienteEmpresas.configuracao()).pacote,
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha na leitura do pacote", { cause }),
+      }),
+  });
+  const clienteEventosAoVivo = createRouterClient(eventosAoVivo);
   return {
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
-    eventosAoVivo: criarRotasAoVivo(definidores, {
-      banco: midia.abrirBanco,
-      qr,
-      // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
-      resolverPacote: () =>
-        Effect.tryPromise({
-          try: async () => (await clienteEmpresas.configuracao()).pacote,
-          catch: (cause) =>
-            cause instanceof Error
-              ? cause
-              : new Error("Falha na leitura do pacote", { cause }),
-        }),
-    }),
+    eventosAoVivo,
+    notificacoes: criarRotasNotificacoes(
+      definidores,
+      midia.abrirBanco,
+      clienteEventosAoVivo.inscrever,
+      acompanharNotificacoes,
+    ),
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,

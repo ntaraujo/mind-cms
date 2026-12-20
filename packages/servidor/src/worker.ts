@@ -2,6 +2,10 @@ import type { EventoDominio } from "@mind/contrato";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import {
+  acordarNotificacoes,
+  criarFluxoNotificacoes,
+} from "../modulos/notificacoes/tempo-real";
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
@@ -16,6 +20,7 @@ import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
+export { NotificacoesDaEmpresa } from "../modulos/notificacoes/tempo-real";
 export { AgendaMind } from "./agendamentos/composicao";
 
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -67,7 +72,13 @@ const consumirLote = (
       (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
-          : Effect.void,
+          : evento.tipo === "notificacao.enviada"
+            ? acordarNotificacoes(
+                env.NOTIFICACOES_TEMPO_REAL,
+                evento.empresa,
+                evento.payload.usuarioId,
+              )
+            : Effect.void,
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -112,6 +123,10 @@ export const atenderWorker = async (
         ),
       },
       coordenadorQrDaSessao(env.QR_SESSAO),
+      criarFluxoNotificacoes(
+        env.NOTIFICACOES_TEMPO_REAL,
+        criarBancoWorker(env),
+      ),
     ),
   );
   const { matched, response } = await rpcHandler.handle(request, {
