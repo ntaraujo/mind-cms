@@ -1,4 +1,6 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
+import { criarLeituraBemEstarLigado } from "../../modulos/configuracao/leitura-bem-estar";
 import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
@@ -85,6 +87,24 @@ export const criarRouter = (
             : new Error("Falha ao confirmar gravação em Mídia", { cause }),
       }),
   });
+  const privacidade = criarRotasPrivacidade(
+    resolver,
+    executar,
+    prazos,
+    removerTitular,
+    (empresaId) =>
+      Effect.tryPromise({
+        try: async () =>
+          (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha na consulta de empresa para auditoria", {
+                cause,
+              }),
+      }),
+  );
+  const clientePrivacidade = createRouterClient(privacidade);
   return {
     ...criarRotasConteudo(autenticada, {
       abrirBanco: midia.abrirBanco,
@@ -97,22 +117,12 @@ export const criarRouter = (
     ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
-    privacidade: criarRotasPrivacidade(
-      resolver,
-      executar,
-      prazos,
-      removerTitular,
-      (empresaId) =>
-        Effect.tryPromise({
-          try: async () =>
-            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
-          catch: (cause) =>
-            cause instanceof Error
-              ? cause
-              : new Error("Falha na consulta de empresa para auditoria", {
-                  cause,
-                }),
-        }),
+    privacidade,
+    bemEstar: criarRotasBemEstar(
+      definidores,
+      midia.abrirBanco,
+      criarLeituraBemEstarLigado(midia.abrirBanco),
+      clientePrivacidade.minhaPrivacidade,
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {

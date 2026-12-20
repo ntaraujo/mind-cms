@@ -1,0 +1,1323 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "69773566-a96c-496b-bf43-ffad78f188d4",
+  "prevIds": [
+    "53a26377-3b6f-4635-b44a-5d50d10a7152",
+    "4ec3f53c-bd33-4ee6-a112-215d64b9eb7c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_checkins"
+      ],
+      "writes": [
+        "s|tbl|public.bem_estar_checkins",
+        "n|tbl|public.bem_estar_checkins",
+        "e|tbl|public.bem_estar_checkins",
+        "n|rel|public.bem_estar_checkins",
+        "n|type|public.bem_estar_checkins",
+        "n|rel|public.bem_estar_checkins_pkey",
+        "n|rel|public.bem_estar_checkin_unico_momento"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_conclusoes"
+      ],
+      "writes": [
+        "s|tbl|public.bem_estar_conclusoes",
+        "n|tbl|public.bem_estar_conclusoes",
+        "e|tbl|public.bem_estar_conclusoes",
+        "n|rel|public.bem_estar_conclusoes",
+        "n|type|public.bem_estar_conclusoes",
+        "n|rel|public.bem_estar_conclusoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_observacoes"
+      ],
+      "writes": [
+        "s|tbl|public.bem_estar_observacoes",
+        "n|tbl|public.bem_estar_observacoes",
+        "e|tbl|public.bem_estar_observacoes",
+        "n|rel|public.bem_estar_observacoes",
+        "n|type|public.bem_estar_observacoes",
+        "n|rel|public.bem_estar_observacoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_questionarios"
+      ],
+      "writes": [
+        "s|tbl|public.bem_estar_questionarios",
+        "n|tbl|public.bem_estar_questionarios",
+        "e|tbl|public.bem_estar_questionarios",
+        "n|rel|public.bem_estar_questionarios",
+        "n|type|public.bem_estar_questionarios",
+        "n|rel|public.bem_estar_questionarios_pkey",
+        "n|rel|public.bem_estar_questionario_ativo_empresa"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_temas"
+      ],
+      "writes": [
+        "s|tbl|public.bem_estar_temas",
+        "n|tbl|public.bem_estar_temas",
+        "e|tbl|public.bem_estar_temas",
+        "n|rel|public.bem_estar_temas",
+        "n|type|public.bem_estar_temas",
+        "n|rel|public.bem_estar_temas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_observacoes",
+        "bem_estar_observacao_empresa_periodo"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_observacao_empresa_periodo",
+        "n|idx|public.bem_estar_observacao_empresa_periodo",
+        "e|idx|public.bem_estar_observacao_empresa_periodo",
+        "n|rel|public.bem_estar_observacao_empresa_periodo"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_observacoes",
+        "n|sch|public",
+        "n|col|public.bem_estar_observacoes.empresa_id",
+        "n|col|public.bem_estar_observacoes.respondido_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_observacoes",
+        "bem_estar_observacao_empresa_jornada_periodo"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_observacao_empresa_jornada_periodo",
+        "n|idx|public.bem_estar_observacao_empresa_jornada_periodo",
+        "e|idx|public.bem_estar_observacao_empresa_jornada_periodo",
+        "n|rel|public.bem_estar_observacao_empresa_jornada_periodo"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_observacoes",
+        "n|sch|public",
+        "n|col|public.bem_estar_observacoes.empresa_id",
+        "n|col|public.bem_estar_observacoes.jornada_id",
+        "n|col|public.bem_estar_observacoes.respondido_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_observacoes",
+        "bem_estar_observacao_empresa_usuario"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_observacao_empresa_usuario",
+        "n|idx|public.bem_estar_observacao_empresa_usuario",
+        "e|idx|public.bem_estar_observacao_empresa_usuario",
+        "n|rel|public.bem_estar_observacao_empresa_usuario"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_observacoes",
+        "n|sch|public",
+        "n|col|public.bem_estar_observacoes.empresa_id",
+        "n|col|public.bem_estar_observacoes.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_temas",
+        "bem_estar_tema_empresa_periodo"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_tema_empresa_periodo",
+        "n|idx|public.bem_estar_tema_empresa_periodo",
+        "e|idx|public.bem_estar_tema_empresa_periodo",
+        "n|rel|public.bem_estar_tema_empresa_periodo"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_temas",
+        "n|sch|public",
+        "n|col|public.bem_estar_temas.empresa_id",
+        "n|col|public.bem_estar_temas.ocorrido_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_temas",
+        "bem_estar_tema_empresa_jornada_periodo"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_tema_empresa_jornada_periodo",
+        "n|idx|public.bem_estar_tema_empresa_jornada_periodo",
+        "e|idx|public.bem_estar_tema_empresa_jornada_periodo",
+        "n|rel|public.bem_estar_tema_empresa_jornada_periodo"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_temas",
+        "n|sch|public",
+        "n|col|public.bem_estar_temas.empresa_id",
+        "n|col|public.bem_estar_temas.jornada_id",
+        "n|col|public.bem_estar_temas.ocorrido_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bem_estar_temas",
+        "bem_estar_tema_empresa_usuario"
+      ],
+      "writes": [
+        "s|idx|public.bem_estar_tema_empresa_usuario",
+        "n|idx|public.bem_estar_tema_empresa_usuario",
+        "e|idx|public.bem_estar_tema_empresa_usuario",
+        "n|rel|public.bem_estar_tema_empresa_usuario"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_temas",
+        "n|sch|public",
+        "n|col|public.bem_estar_temas.empresa_id",
+        "n|col|public.bem_estar_temas.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_checkins"
+      ],
+      "writes": [
+        "s|fk|public.bem_estar_checkins.bem_estar_checkins_DB0AIwIMoI6z_fkey",
+        "n|fk|public.bem_estar_checkins.bem_estar_checkins_DB0AIwIMoI6z_fkey",
+        "e|fk|public.bem_estar_checkins.bem_estar_checkins_DB0AIwIMoI6z_fkey",
+        "n|con|public.bem_estar_checkins.bem_estar_checkins_DB0AIwIMoI6z_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_checkins",
+        "n|sch|public",
+        "n|tbl|public.bem_estar_questionarios",
+        "n|sch|public",
+        "n|col|public.bem_estar_checkins.empresa_id",
+        "n|col|public.bem_estar_checkins.questionario_id",
+        "n|col|public.bem_estar_questionarios.empresa_id",
+        "n|col|public.bem_estar_questionarios.id",
+        "e|uniqueness|public.bem_estar_questionarios.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_observacoes"
+      ],
+      "writes": [
+        "s|fk|public.bem_estar_observacoes.bem_estar_observacoes_checkin_id_bem_estar_checkins_id_fkey",
+        "n|fk|public.bem_estar_observacoes.bem_estar_observacoes_checkin_id_bem_estar_checkins_id_fkey",
+        "e|fk|public.bem_estar_observacoes.bem_estar_observacoes_checkin_id_bem_estar_checkins_id_fkey",
+        "n|con|public.bem_estar_observacoes.bem_estar_observacoes_checkin_id_bem_estar_checkins_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_observacoes",
+        "n|sch|public",
+        "n|tbl|public.bem_estar_checkins",
+        "n|sch|public",
+        "n|col|public.bem_estar_observacoes.checkin_id",
+        "n|col|public.bem_estar_checkins.id",
+        "e|uniqueness|public.bem_estar_checkins.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_checkins"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_checkins.bem_estar_respostas_titular_ou_consumidor",
+        "n|pol|public.bem_estar_checkins.bem_estar_respostas_titular_ou_consumidor",
+        "e|pol|public.bem_estar_checkins.bem_estar_respostas_titular_ou_consumidor"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_checkins",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.bem_estar_checkins"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_conclusoes"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_conclusoes.bem_estar_conclusao_titular_ou_consumidor",
+        "n|pol|public.bem_estar_conclusoes.bem_estar_conclusao_titular_ou_consumidor",
+        "e|pol|public.bem_estar_conclusoes.bem_estar_conclusao_titular_ou_consumidor"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_conclusoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.bem_estar_conclusoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_observacoes"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_observacoes.bem_estar_observacao_empresa",
+        "n|pol|public.bem_estar_observacoes.bem_estar_observacao_empresa",
+        "e|pol|public.bem_estar_observacoes.bem_estar_observacao_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_observacoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.bem_estar_observacoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_questionarios"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_questionarios.bem_estar_questionario_empresa",
+        "n|pol|public.bem_estar_questionarios.bem_estar_questionario_empresa",
+        "e|pol|public.bem_estar_questionarios.bem_estar_questionario_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_questionarios",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.bem_estar_questionarios"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_temas"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_temas.bem_estar_tema_empresa",
+        "n|pol|public.bem_estar_temas.bem_estar_tema_empresa",
+        "e|pol|public.bem_estar_temas.bem_estar_tema_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_temas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.bem_estar_temas"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bem_estar_checkins",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bem_estar_conclusoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bem_estar_observacoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bem_estar_questionarios",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bem_estar_temas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "momento",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "questionario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "consentimento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "respondido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "respostas",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "concluida_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "checkin_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "resultados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "respondido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "momento",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "questionario",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "questionario ->> 'id'",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "reflexao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "tema",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "ocorrido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacao_empresa_periodo",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "respondido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacao_empresa_jornada_periodo",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "respondido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacao_empresa_usuario",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "bem_estar_tema_empresa_periodo",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ocorrido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "bem_estar_tema_empresa_jornada_periodo",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ocorrido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "bem_estar_tema_empresa_usuario",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "bem_estar_checkins_DB0AIwIMoI6z_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id",
+          "questionario_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bem_estar_questionarios",
+        "columnsTo": [
+          "empresa_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacoes_checkin_id_bem_estar_checkins_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "checkin_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bem_estar_checkins",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "bem_estar_conclusoes_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "bem_estar_questionarios_pkey",
+        "columns": [
+          "empresa_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "bem_estar_checkins_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacoes_pkey",
+        "columns": [
+          "checkin_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "bem_estar_temas_pkey",
+        "columns": [
+          "reflexao_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "bem_estar_checkin_unico_momento",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "momento"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "bem_estar_questionario_ativo_empresa",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "bem_estar_checkin_momento_jornada",
+        "value": "(\"momento\" = 'inicial' and \"jornada_id\" is null) or (\"momento\" = 'final' and \"jornada_id\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_checkins",
+        "name": "bem_estar_respostas_titular_ou_consumidor",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"bem_estar_checkins\".\"empresa_id\" = current_setting('app.empresa_id', true) and (\"bem_estar_checkins\".\"usuario_id\" = current_setting('app.usuario_id', true) or current_setting('app.usuario_id', true) = 'sistema')",
+        "withCheck": "\"bem_estar_checkins\".\"empresa_id\" = current_setting('app.empresa_id', true) and (\"bem_estar_checkins\".\"usuario_id\" = current_setting('app.usuario_id', true) or current_setting('app.usuario_id', true) = 'sistema')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_conclusoes",
+        "name": "bem_estar_conclusao_titular_ou_consumidor",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"bem_estar_conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and (\"bem_estar_conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true) or current_setting('app.usuario_id', true) = 'sistema')",
+        "withCheck": "\"bem_estar_conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and (\"bem_estar_conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true) or current_setting('app.usuario_id', true) = 'sistema')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_observacoes",
+        "name": "bem_estar_observacao_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"bem_estar_observacoes\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"bem_estar_observacoes\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "bem_estar_questionario_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"bem_estar_questionarios\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"bem_estar_questionarios\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_temas",
+        "name": "bem_estar_tema_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"bem_estar_temas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"bem_estar_temas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

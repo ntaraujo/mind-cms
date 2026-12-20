@@ -1,4 +1,5 @@
 import type { EventoDominio } from "@mind/contrato";
+import { consumirEventoBemEstar } from "../modulos/bem-estar/consumidor";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
@@ -73,6 +74,7 @@ const consumirMensagem = (
         Effect.gen(function* () {
           yield* consumirEventoPrivacidade(transacao, evento);
           yield* projetarEvento(transacao.consultas, evento);
+          yield* consumirEventoBemEstar(transacao, evento);
         }),
       aposCommit: (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"

@@ -96,8 +96,10 @@ export const criarMockBemEstar = (
   const { saida, privacidade, lerBemEstarLigado } = dependencias;
   const checkins: CheckinMock[] = [];
   const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
-  /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
-  const habilitadosParaFinal = new Map<string, JornadaId>();
+  const conclusoes = new Map<
+    string,
+    { jornadaId: JornadaId; concluidaEm: string }
+  >();
   const processados = new Set<EventoDominioId>();
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
@@ -107,6 +109,26 @@ export const criarMockBemEstar = (
     );
 
   const consumir = (evento: EventoDominio) => {
+    if (evento.tipo === "usuario.removido" && !processados.has(evento.id)) {
+      processados.add(evento.id);
+      const {
+        empresa,
+        payload: { usuarioId },
+      } = evento;
+      for (const registros of [checkins, observacoes, temas]) {
+        for (let indice = registros.length - 1; indice >= 0; indice -= 1) {
+          const registro = registros[indice];
+          if (
+            registro !== undefined &&
+            registro.empresaId === empresa &&
+            registro.usuarioId === usuarioId
+          )
+            registros.splice(indice, 1);
+        }
+      }
+      conclusoes.delete(chave(empresa, usuarioId));
+      return;
+    }
     if (evento.tipo !== "trilha.concluida" || processados.has(evento.id)) {
       return;
     }
@@ -116,14 +138,10 @@ export const criarMockBemEstar = (
       ocorridoEm,
       payload: { usuarioId, jornadaId },
     } = evento;
-    const inicial = checkinsDe(empresa, usuarioId).find(
-      (item) => item.registro.momento === "inicial",
-    );
-    if (inicial !== undefined && ocorridoEm >= inicial.registro.respondidoEm) {
-      const pessoa = chave(empresa, usuarioId);
-      if (!habilitadosParaFinal.has(pessoa)) {
-        habilitadosParaFinal.set(pessoa, jornadaId);
-      }
+    const pessoa = chave(empresa, usuarioId);
+    const anterior = conclusoes.get(pessoa);
+    if (anterior === undefined || ocorridoEm > anterior.concluidaEm) {
+      conclusoes.set(pessoa, { jornadaId, concluidaEm: ocorridoEm });
     }
   };
   for (const evento of saida.eventos) consumir(evento);
@@ -148,12 +166,16 @@ export const criarMockBemEstar = (
     | { momento: "final"; jornadaId: JornadaId }
     | null => {
     const meus = checkinsDe(empresaId, usuarioId);
-    if (!meus.some((item) => item.registro.momento === "inicial")) {
+    const inicial = meus.find((item) => item.registro.momento === "inicial");
+    if (inicial === undefined) {
       return { momento: "inicial", jornadaId: null };
     }
     if (meus.some((item) => item.registro.momento === "final")) return null;
-    const jornadaId = habilitadosParaFinal.get(chave(empresaId, usuarioId));
-    return jornadaId === undefined ? null : { momento: "final", jornadaId };
+    const conclusao = conclusoes.get(chave(empresaId, usuarioId));
+    return conclusao === undefined ||
+      conclusao.concluidaEm < inicial.registro.respondidoEm
+      ? null
+      : { momento: "final", jornadaId: conclusao.jornadaId };
   };
 
   const rotas = contrato.bemEstar;
