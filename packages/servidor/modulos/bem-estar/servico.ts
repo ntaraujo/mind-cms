@@ -2,6 +2,7 @@ import {
   checkinIdSchema,
   eventoDominioIdSchema,
   type ConsentimentoId,
+  type ContextoTitularNecessario,
   type CheckinRegistrado,
   type ContextoAutenticado,
   type JornadaId,
@@ -43,7 +44,10 @@ export class TitularBemEstarNecessario extends Data.TaggedError(
 export type VerificarConsentimentoCheckin = (
   tx: TransacaoComContexto,
   consentimentoId: ConsentimentoId,
-) => Effect.Effect<boolean, ErroBanco | InstanceType<typeof ORPCError>>;
+) => Effect.Effect<
+  boolean,
+  ErroBanco | ContextoTitularNecessario | InstanceType<typeof ORPCError>
+>;
 
 const questionarioDaEmpresa = (
   tx: TransacaoComContexto,
