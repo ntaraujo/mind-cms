@@ -10,7 +10,7 @@ import type { ClienteContrato } from "@mind/contrato";
 export type Implementacao = "mock" | "servidor";
 
 const lerImplementacao = (): Implementacao => {
-  const valor: unknown = import.meta.env["VITE_CONTRATO"];
+  const valor: unknown = import.meta.env.VITE_CONTRATO;
   if (valor === "mock" || valor === "servidor") return valor;
   throw new Error(
     `VITE_CONTRATO precisa ser "mock" ou "servidor"; veio ${JSON.stringify(valor)}`,
