@@ -343,7 +343,8 @@ export const criarMockEventosAoVivo = (
       },
     ),
     inscrever: autenticada(rotas.inscrever).handler(
-      ({ context, input, errors }) => {
+      ({ context, input, errors, signal }) => {
+        signal?.throwIfAborted();
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
         const { eventoId } = input;
         const dados = eventoVisivel(
