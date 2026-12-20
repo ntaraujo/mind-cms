@@ -73,7 +73,6 @@ export const criarMockConteudo = (
     [...aulas.values()].filter((a) => a.moduloId === id).sort(porPosicao);
   const apagarAula = (id: AulaId, errors: ErrosMock) => {
     apagar(aulas, id, errors);
-    for (const [v, aula] of versoes) if (aula.id === id) versoes.delete(v);
   };
   const apagarModulo = (id: ModuloId, errors: ErrosMock) => {
     apagar(modulos, id, errors);
@@ -168,6 +167,7 @@ export const criarMockConteudo = (
           const atual = exigir(cursos.get(input.cursoId), errors);
           const curso = { ...atual, publicado: atual.rascunho };
           cursos.set(curso.id, curso);
+          acervo.fotografarTopologia(curso.id);
           acervo.atualizarPublicados();
           registrar(context.empresaId, new Date(), {
             tipo: "curso.publicado",
@@ -179,6 +179,7 @@ export const criarMockConteudo = (
       listarModulos: autenticada(g.listarModulos).handler(
         ({ context, errors, input }) => {
           plataforma(context, errors);
+          exigir(cursos.get(input.cursoId), errors);
           return modulosDoCurso(input.cursoId);
         },
       ),
@@ -205,7 +206,6 @@ export const criarMockConteudo = (
             ...input.dados,
           };
           modulos.set(modulo.id, modulo);
-          acervo.atualizarPublicados();
           return modulo;
         },
       ),
@@ -213,7 +213,6 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarModulo(input.moduloId, errors);
-          acervo.atualizarPublicados();
         },
       ),
       reordenarModulos: autenticada(g.reordenarModulos).handler(
@@ -221,12 +220,12 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           exigir(cursos.get(input.cursoId), errors);
           reordenar(modulos, modulosDoCurso(input.cursoId), input.ids, errors);
-          acervo.atualizarPublicados();
         },
       ),
       listarAulas: autenticada(g.listarAulas).handler(
         ({ context, errors, input }) => {
           plataforma(context, errors);
+          exigir(modulos.get(input.moduloId), errors);
           return aulasDoModulo(input.moduloId);
         },
       ),
@@ -243,6 +242,7 @@ export const criarMockConteudo = (
             publicada: null,
           };
           aulas.set(id, aula);
+          acervo.aulasPublicadasAtuais.set(id, null);
           return aula;
         },
       ),
@@ -262,6 +262,7 @@ export const criarMockConteudo = (
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
           aulas.set(atual.id, { ...atual, publicada: atual.rascunho });
           versoes.set(versaoId, atual.rascunho);
+          acervo.aulasPublicadasAtuais.set(atual.id, atual.rascunho);
           acervo.atualizarPublicados();
           const { cursoId } = exigir(modulos.get(atual.moduloId), errors);
           registrar(context.empresaId, new Date(), {
@@ -275,7 +276,6 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarAula(input.aulaId, errors);
-          acervo.atualizarPublicados();
         },
       ),
       reordenarAulas: autenticada(g.reordenarAulas).handler(
@@ -283,7 +283,6 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           exigir(modulos.get(input.moduloId), errors);
           reordenar(aulas, aulasDoModulo(input.moduloId), input.ids, errors);
-          acervo.atualizarPublicados();
         },
       ),
       listarDocumentos: autenticada(g.listarDocumentos).handler(

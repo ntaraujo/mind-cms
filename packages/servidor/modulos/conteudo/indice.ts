@@ -25,6 +25,7 @@ import {
   cursosPublicados,
   documentosConteudo,
   modulosConteudo,
+  modulosPublicados,
   versoesAula,
 } from "./schema";
 
@@ -91,7 +92,9 @@ export const criarLeitorConteudoPublicado = (
         }),
       ),
     documento: ({ documentoId, versaoId }: VersaoDocumentoPublicadoRef) =>
-      global((tx) => leitura(tx).documentoVersao(documentoId, versaoId)),
+      global((tx) =>
+        leitura(tx, new Map()).documentoVersao(documentoId, versaoId),
+      ),
     fontesAutorizadas: (contexto: ContextoAutenticado) =>
       Effect.gen(function* () {
         if (contexto.papeis.length === 0)
@@ -105,12 +108,12 @@ export const criarLeitorConteudoPublicado = (
                 .select({
                   aulaId: aulasConteudo.id,
                   versaoId: versoesAula.id,
-                  cursoId: modulosConteudo.cursoId,
+                  cursoId: modulosPublicados.cursoId,
                 })
                 .from(aulasConteudo)
                 .innerJoin(
-                  modulosConteudo,
-                  eq(modulosConteudo.id, aulasConteudo.moduloId),
+                  modulosPublicados,
+                  eq(modulosPublicados.id, aulasConteudo.moduloId),
                 )
                 .innerJoin(
                   versoesAula,

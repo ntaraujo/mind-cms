@@ -1,4 +1,12 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  encontrosDosCursos,
+  eventoEncerrado,
+  type ClienteContrato,
+  type ContextoAutenticado,
+  type CursoId,
+  type EventoAoVivoResumo,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import type {
@@ -21,6 +29,10 @@ import {
 export interface DependenciasConteudo {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly resolverPacote: ResolverPacoteConteudo;
+  readonly eventos: Pick<
+    ClienteContrato["eventosAoVivo"],
+    "agenda" | "detalhe"
+  >;
 }
 
 interface ErrosConteudo {
@@ -31,7 +43,7 @@ interface ErrosConteudo {
 
 export const criarRotasConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
-  { abrirBanco, resolverPacote }: DependenciasConteudo,
+  { abrirBanco, resolverPacote, eventos }: DependenciasConteudo,
 ) => {
   const executar = <A, E>(
     context: ContextoAutenticado,
@@ -76,11 +88,31 @@ export const criarRotasConteudo = (
       ),
     );
 
+  const lerEncontros = () =>
+    Effect.tryPromise(async () => {
+      const agora = Date.now();
+      const agenda = await eventos.agenda({});
+      const futuros = await Promise.all(
+        agenda
+          .filter((e) => !eventoEncerrado(e, agora))
+          .map(({ id }) => eventos.detalhe({ eventoId: id })),
+      );
+      return encontrosDosCursos(futuros, agora);
+    });
+  const semEncontros: ReadonlyMap<CursoId, EventoAoVivoResumo> = new Map();
+  const lerComEncontros = <A, E>(
+    c: ContextoAutenticado,
+    e: ErrosConteudo,
+    f: (op: ReturnType<typeof leitura>) => Effect.Effect<A, E>,
+  ) =>
+    Effect.runPromise(lerEncontros()).then((encontros) =>
+      executar(c, e, "leitura", (tx) => f(leitura(tx, encontros))),
+    );
   const ler = <A, E>(
     c: ContextoAutenticado,
     e: ErrosConteudo,
     f: (op: ReturnType<typeof leitura>) => Effect.Effect<A, E>,
-  ) => executar(c, e, "leitura", (tx) => f(leitura(tx)));
+  ) => executar(c, e, "leitura", (tx) => f(leitura(tx, semEncontros)));
   const gerir = <A, E>(
     c: ContextoAutenticado,
     e: ErrosConteudo,
@@ -93,13 +125,13 @@ export const criarRotasConteudo = (
   return {
     conteudo: {
       catalogo: autenticada(a.catalogo).handler(({ context, errors }) =>
-        ler(context, errors, (op) => op.catalogo()),
+        lerComEncontros(context, errors, (op) => op.catalogo()),
       ),
       jornada: autenticada(a.jornada).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) => op.jornada(input.jornadaId)),
+        lerComEncontros(context, errors, (op) => op.jornada(input.jornadaId)),
       ),
       curso: autenticada(a.curso).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) => op.curso(input.cursoId)),
+        lerComEncontros(context, errors, (op) => op.curso(input.cursoId)),
       ),
       aula: autenticada(a.aula).handler(({ context, errors, input }) =>
         ler(context, errors, (op) => op.aula(input.aulaId)),
@@ -234,13 +266,17 @@ export const criarRotasConteudo = (
           context,
           errors,
           context.papeis.includes("plataforma") ? "gestao" : "leitura",
-          (tx) => leitura(tx).aulaVersao(input.aulaId, input.versaoId),
+          (tx) =>
+            leitura(tx, semEncontros).aulaVersao(input.aulaId, input.versaoId),
         ),
       ),
       documento: autenticada(v.documento).handler(
         ({ context, errors, input }) =>
           executar(context, errors, "gestao", (tx) =>
-            leitura(tx).documentoVersao(input.documentoId, input.versaoId),
+            leitura(tx, semEncontros).documentoVersao(
+              input.documentoId,
+              input.versaoId,
+            ),
           ),
       ),
     },

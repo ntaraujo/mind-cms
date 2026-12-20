@@ -17,6 +17,7 @@ import type { criarDefinidores } from "../../src/rotas/contexto";
 import {
   gravarSobrescrita,
   lerConfiguracao,
+  listarSobrescritas,
   removerSobrescrita,
 } from "./servico";
 
@@ -87,57 +88,79 @@ export const criarRotasConfiguracao = (
     );
 
   return {
-    ler: comSessaoOuChaveApi(configuracaoContrato.ler).handler(
+    cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context, input, errors }) => {
+        const { credencial } = context;
+        const leitura =
+          "contexto" in input
+            ? input
+            : {
+                chave: input.chave,
+                contexto: {
+                  empresaId: credencial.contexto.empresaId,
+                  recorte: null,
+                  alunoId: input.usuarioId,
+                },
+              };
         const acesso = autorizarEmpresa(
-          context.credencial,
+          credencial,
           "ler",
-          input.contexto.empresaId,
+          leitura.contexto.empresaId,
         );
         if (acesso === null) {
           throw errors.SEM_PERMISSAO();
         }
-        return rodar(
-          lerConfiguracao(
-            acesso.banco,
-            input.chave,
-            input.contexto.recorte,
-            input.contexto.alunoId,
-          ),
-        );
+        return rodar(lerConfiguracao(acesso.banco, leitura));
       },
     ),
-    gravar: comSessaoOuChaveApi(configuracaoContrato.gravar).handler(
-      ({ context, input, errors }) => {
-        const acesso =
-          input.alvo.camada === "global"
-            ? autorizarGlobal(context.credencial)
-            : autorizarEmpresa(
-                context.credencial,
-                "alterar",
-                input.alvo.empresaId,
-              );
-        if (acesso === null) {
-          throw errors.SEM_PERMISSAO();
-        }
-        return rodar(gravarSobrescrita(acesso.banco, input, acesso.origem));
-      },
-    ),
-    remover: comSessaoOuChaveApi(configuracaoContrato.remover).handler(
-      ({ context, input, errors }) => {
-        const acesso =
-          input.alvo.camada === "global"
-            ? autorizarGlobal(context.credencial)
-            : autorizarEmpresa(
-                context.credencial,
-                "alterar",
-                input.alvo.empresaId,
-              );
-        if (acesso === null) {
-          throw errors.SEM_PERMISSAO();
-        }
-        return rodar(removerSobrescrita(acesso.banco, input));
-      },
-    ),
+    sobrescritas: comSessaoOuChaveApi(
+      configuracaoContrato.sobrescritas,
+    ).handler(({ context: { credencial }, input, errors }) => {
+      const alvo = input.alvo;
+      const acesso =
+        alvo === null
+          ? autorizarEmpresa(credencial, "ler", credencial.contexto.empresaId)
+          : alvo.camada === "global"
+            ? autorizarGlobal(credencial)
+            : autorizarEmpresa(credencial, "ler", alvo.empresaId);
+      if (acesso === null) throw errors.SEM_PERMISSAO();
+      return rodar(listarSobrescritas(acesso.banco, input));
+    }),
+    gravarSobrescrita: comSessaoOuChaveApi(
+      configuracaoContrato.gravarSobrescrita,
+    ).handler(({ context, input, errors }) => {
+      const acesso =
+        input.alvo.camada === "global"
+          ? autorizarGlobal(context.credencial)
+          : autorizarEmpresa(
+              context.credencial,
+              "alterar",
+              input.alvo.empresaId,
+            );
+      if (acesso === null) {
+        throw errors.SEM_PERMISSAO();
+      }
+      return rodar(gravarSobrescrita(acesso.banco, input, acesso.origem));
+    }),
+    removerSobrescrita: comSessaoOuChaveApi(
+      configuracaoContrato.removerSobrescrita,
+    ).handler(({ context, input, errors }) => {
+      const { credencial } = context;
+      const alvo = "alvo" in input ? input.alvo : null;
+      const acesso =
+        alvo === null
+          ? autorizarEmpresa(
+              credencial,
+              "alterar",
+              credencial.contexto.empresaId,
+            )
+          : alvo.camada === "global"
+            ? autorizarGlobal(credencial)
+            : autorizarEmpresa(credencial, "alterar", alvo.empresaId);
+      if (acesso === null) {
+        throw errors.SEM_PERMISSAO();
+      }
+      return rodar(removerSobrescrita(acesso.banco, input));
+    }),
   };
 };
