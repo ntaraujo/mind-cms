@@ -1,10 +1,14 @@
 import type { EmpresaId, EventoDominio, UsuarioId } from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Effect, Ref } from "effect";
-import type { SqlError } from "effect/sql/SqlError";
+import { Context, Data, Effect, Ref } from "effect";
+import {
+  isSqlError,
+  type LockTimeoutError,
+  type SqlError,
+} from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
 import { sql } from "drizzle-orm";
-import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
+import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import {
   publicarEventosPosCommit,
@@ -13,7 +17,31 @@ import {
 } from "../eventos/publicador";
 import { eventosRecebidos, eventosSaida } from "./schema";
 
-export type ErroBanco = EffectDrizzleQueryError | SqlError;
+type ErroBancoOriginal = EffectDrizzleQueryError | SqlError;
+
+export class FalhaBloqueioBanco extends Data.TaggedError("FalhaBloqueioBanco")<{
+  readonly causa: ErroBancoOriginal;
+  readonly motivo: LockTimeoutError;
+}> {}
+
+export type ErroBanco = ErroBancoOriginal | FalhaBloqueioBanco;
+
+const classificarErroBanco = <E>(erro: E) => {
+  if (erro instanceof EffectDrizzleQueryError) {
+    if (
+      isSqlError(erro.cause) &&
+      erro.cause.reason._tag === "LockTimeoutError"
+    ) {
+      return new FalhaBloqueioBanco({
+        causa: erro,
+        motivo: erro.cause.reason,
+      });
+    }
+  } else if (isSqlError(erro) && erro.reason._tag === "LockTimeoutError") {
+    return new FalhaBloqueioBanco({ causa: erro, motivo: erro.reason });
+  }
+  return erro;
+};
 
 export interface ContextoBanco {
   readonly empresaId: EmpresaId;
@@ -146,9 +174,11 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
             }),
           transacaoAninhada: (corpoFilho) =>
             Effect.gen(function* () {
-              const filho = yield* tx.transaction((txFilho) =>
-                executarNivel(txFilho, contexto, corpoFilho),
-              );
+              const filho = yield* tx
+                .transaction((txFilho) =>
+                  executarNivel(txFilho, contexto, corpoFilho),
+                )
+                .pipe(Effect.mapError(classificarErroBanco));
               yield* Ref.update(eventos, (atuais) => [
                 ...atuais,
                 ...filho.eventos,
@@ -168,9 +198,9 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
     ) =>
       Effect.gen(function* () {
         const contextoTransacao = Object.freeze({ ...contexto });
-        const resultado = yield* db.transaction((tx) =>
-          executarNivel(tx, contextoTransacao, corpo),
-        );
+        const resultado = yield* db
+          .transaction((tx) => executarNivel(tx, contextoTransacao, corpo))
+          .pipe(Effect.mapError(classificarErroBanco));
         yield* publicarEventosPosCommit(publicador, resultado.eventos);
         return resultado.valor;
       });
