@@ -9,6 +9,8 @@ import {
   type FiltroDashboard,
 } from "@mind/contrato";
 
+import { empresasIniciais } from "./empresas";
+
 interface CursoMock {
   readonly id: string;
   readonly jornada: string;
@@ -79,71 +81,91 @@ interface DadosMock {
 
 const cursos: ReadonlyArray<CursoMock> = [
   {
-    id: "flow-decisao-sob-pressao",
-    jornada: "flow",
+    id: "curso-decisao-sob-pressao",
+    jornada: "jornada-flow",
     aulas: 8,
     abandonoConcentrado: 3,
   },
   {
-    id: "flow-foco-e-atencao-no-trabalho-hibrido",
-    jornada: "flow",
+    id: "curso-foco-e-atencao-no-trabalho-hibrido",
+    jornada: "jornada-flow",
     aulas: 8,
     abandonoConcentrado: null,
   },
   {
-    id: "flow-conversas-dificeis",
-    jornada: "flow",
+    id: "curso-conversas-dificeis",
+    jornada: "jornada-flow",
     aulas: 8,
     abandonoConcentrado: 5,
   },
   {
-    id: "focus-significado-no-trabalho",
-    jornada: "focus",
+    id: "curso-significado-no-trabalho",
+    jornada: "jornada-focus",
     aulas: 8,
     abandonoConcentrado: null,
   },
   {
-    id: "focus-produtividade-sustentavel-e-burnout",
-    jornada: "focus",
+    id: "curso-produtividade-sustentavel-e-burnout",
+    jornada: "jornada-focus",
     aulas: 8,
     abandonoConcentrado: 2,
   },
   {
-    id: "focus-riscos-psicossociais-no-trabalho",
-    jornada: "focus",
+    id: "curso-riscos-psicossociais-no-trabalho",
+    jornada: "jornada-focus",
     aulas: 8,
     abandonoConcentrado: null,
   },
   {
-    id: "mastery-seguranca-psicologica-na-pratica",
-    jornada: "mastery",
+    id: "curso-seguranca-psicologica-na-pratica",
+    jornada: "jornada-mastery",
     aulas: 8,
     abandonoConcentrado: null,
   },
   {
-    id: "mastery-feedback-erro-e-aprendizagem",
-    jornada: "mastery",
+    id: "curso-feedback-erro-e-aprendizagem",
+    jornada: "jornada-mastery",
     aulas: 8,
     abandonoConcentrado: 4,
   },
   {
-    id: "mastery-accountability-sem-medo",
-    jornada: "mastery",
+    id: "curso-accountability-sem-medo",
+    jornada: "jornada-mastery",
     aulas: 8,
     abandonoConcentrado: 6,
   },
 ];
 
-const empresaA = empresaIdSchema.parse("empresa-aurora");
-const empresaB = empresaIdSchema.parse("empresa-bosque");
+/**
+ * As mesmas empresas e o mesmo pacote do mock de Empresas, e os mesmos ids
+ * de curso, jornada e aula do catálogo: o dashboard conta o que o aluno vê.
+ */
+const empresaA = empresaIdSchema.parse("empresa-lumen");
+const empresaB = empresaIdSchema.parse("empresa-ponte");
+
+const cursosDoPacote = (empresaId: string): ReadonlyArray<CursoMock> => {
+  const empresa = empresasIniciais.find((item) => item.id === empresaId);
+  if (empresa === undefined) {
+    throw new Error(`Empresa ${empresaId} não existe no mock de Empresas`);
+  }
+  const { jornadas, cursos: avulsos } = empresa.pacote;
+  return cursos.filter(
+    (curso) =>
+      jornadas.some((jornada) => jornada === curso.jornada) ||
+      avulsos.some((avulso) => avulso === curso.id),
+  );
+};
 
 const base = Date.UTC(2026, 9, 1, 9, 0, 0);
 
 const data = (dias: number, horas: number) =>
   new Date(base + dias * 86_400_000 + horas * 3_600_000).toISOString();
 
-const cursoPorIndice = (indice: number): CursoMock => {
-  const curso = cursos[indice];
+const cursoPorIndice = (
+  doPacote: ReadonlyArray<CursoMock>,
+  indice: number,
+): CursoMock => {
+  const curso = doPacote[indice];
   if (curso === undefined) {
     throw new Error(`Curso fictício ${indice} não existe`);
   }
@@ -169,22 +191,23 @@ const criarDados = (): DadosMock => {
         `${empresa.id}-aluno-${String(aluno + 1).padStart(2, "0")}`,
       );
       const alunoGlobal = aluno + empresa.deslocamento;
+      const doPacote = cursosDoPacote(empresa.id);
       const cursosDoAluno: Array<CursoMock> = [];
       const vistos = new Set<string>();
       const candidatos = [
-        (aluno * 2 + empresa.deslocamento) % cursos.length,
-        (aluno * 5 + 1 + empresa.deslocamento) % cursos.length,
-        (aluno * 7 + 2 + empresa.deslocamento) % cursos.length,
+        (aluno * 2 + empresa.deslocamento) % doPacote.length,
+        (aluno * 5 + 1 + empresa.deslocamento) % doPacote.length,
+        (aluno * 7 + 2 + empresa.deslocamento) % doPacote.length,
       ];
       for (const indice of candidatos) {
-        const candidato = cursoPorIndice(indice);
+        const candidato = cursoPorIndice(doPacote, indice);
         if (!vistos.has(candidato.id)) {
           vistos.add(candidato.id);
           cursosDoAluno.push(candidato);
         }
       }
       for (let indice = 0; vistos.size < 3; indice += 1) {
-        const candidato = cursoPorIndice(indice % cursos.length);
+        const candidato = cursoPorIndice(doPacote, indice % doPacote.length);
         if (!vistos.has(candidato.id)) {
           vistos.add(candidato.id);
           cursosDoAluno.push(candidato);
@@ -227,7 +250,7 @@ const criarDados = (): DadosMock => {
         const limite = aulaAbandono === null ? curso.aulas : aulaAbandono + 1;
         for (let ordem = 0; ordem < limite; ordem += 1) {
           const aulaId = aulaIdSchema.parse(
-            `${curso.id}-${String(ordem + 1).padStart(2, "0")}`,
+            `${curso.id.replace(/^curso-/, "aula-")}-${String(ordem + 1).padStart(2, "0")}`,
           );
           const diaAula = deslocamentoDia + 1 + ordem * 2;
           const inicioData = data(diaAula, 10 + (aluno % 5));
@@ -275,7 +298,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: livePassada,
-          jornadaId: "flow",
+          jornadaId: "jornada-flow",
           alunoId,
           data: data(42 + (aluno % 3), 9),
         });
@@ -283,7 +306,7 @@ const criarDados = (): DadosMock => {
           presencas.push({
             empresaId: empresa.id,
             eventoId: livePassada,
-            jornadaId: "flow",
+            jornadaId: "jornada-flow",
             alunoId,
             data: data(49, 14 + (aluno % 2)),
           });
@@ -293,7 +316,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: liveFutura,
-          jornadaId: "focus",
+          jornadaId: "jornada-focus",
           alunoId,
           data: data(62 + (aluno % 4), 11),
         });
@@ -302,7 +325,7 @@ const criarDados = (): DadosMock => {
         inscricoes.push({
           empresaId: empresa.id,
           eventoId: sessaoPresencial,
-          jornadaId: "mastery",
+          jornadaId: "jornada-mastery",
           alunoId,
           data: data(55 + (aluno % 3), 15),
         });
@@ -310,7 +333,7 @@ const criarDados = (): DadosMock => {
           presencas.push({
             empresaId: empresa.id,
             eventoId: sessaoPresencial,
-            jornadaId: "mastery",
+            jornadaId: "jornada-mastery",
             alunoId,
             data: data(67, 13 + (aluno % 3)),
           });
