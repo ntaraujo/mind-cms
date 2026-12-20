@@ -12,6 +12,7 @@ import {
   type ResponderCheckin,
 } from "@mind/contrato";
 import { and, desc, eq, gte } from "drizzle-orm";
+import type { ORPCError } from "@orpc/server";
 import { Clock, Data, Effect } from "effect";
 
 import {
@@ -42,7 +43,7 @@ export class TitularBemEstarNecessario extends Data.TaggedError(
 export type VerificarConsentimentoCheckin = (
   tx: TransacaoComContexto,
   consentimentoId: ConsentimentoId,
-) => Effect.Effect<boolean, ErroBanco>;
+) => Effect.Effect<boolean, ErroBanco | InstanceType<typeof ORPCError>>;
 
 const questionarioDaEmpresa = (
   tx: TransacaoComContexto,
