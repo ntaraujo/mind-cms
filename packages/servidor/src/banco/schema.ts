@@ -9,10 +9,12 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-import { papelAplicacao } from "./role";
+import { papelAplicacao } from "./papel";
 
-export * from "../../modulos/progresso/banco";
 export { papelAplicacao };
+export * from "../../modulos/privacidade/schema";
+export * from "../../modulos/metricas/schema";
+export * from "../../modulos/progresso/banco";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",
