@@ -256,12 +256,15 @@ export const criarMockNotificacoes = (
   saida.ouvir(consumir);
 
   const caixaVisivel = (contexto: ContextoAutenticado) => {
-    const itens = [
-      ...caixaDe(contexto.empresaId, contexto.usuarioId).itens,
-    ].sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
+    const historico = caixaDe(contexto.empresaId, contexto.usuarioId).itens;
+    const ultimo = historico.at(-1);
+    const itens = [...historico].sort((a, b) =>
+      b.criadaEm.localeCompare(a.criadaEm),
+    );
     return {
       naoLidas: itens.filter((item) => item.lidaEm === null).length,
       itens,
+      cursor: ultimo === undefined ? null : ultimo.id,
     };
   };
 
@@ -358,6 +361,8 @@ export const criarMockNotificacoes = (
     ),
     acompanhar: autenticada(rotas.acompanhar).handler(async function* ({
       context,
+      input,
+      errors,
       signal,
     }) {
       const fila: Notificacao[] = [];
@@ -366,9 +371,18 @@ export const criarMockNotificacoes = (
         fila.push(notificacao);
         if (acordar !== null) acordar();
       };
-      const { ouvintes } = caixaDe(context.empresaId, context.usuarioId);
+      const { ouvintes, itens } = caixaDe(context.empresaId, context.usuarioId);
       ouvintes.add(ouvinte);
       try {
+        const indice =
+          input.cursor === null
+            ? -1
+            : itens.findIndex((item) => item.id === input.cursor);
+        if (input.cursor !== null && indice === -1)
+          throw errors.ENTRADA_INVALIDA({
+            message: "Cursor de notificação inválido para esta sessão",
+          });
+        fila.push(...itens.slice(indice + 1));
         while (signal === undefined || !signal.aborted) {
           const proxima = fila.shift();
           if (proxima !== undefined) {

@@ -145,9 +145,11 @@ export const criarRepositorioNotificacoes = (
             .orderBy(desc(notificacoesEnviadas.sequencia)),
           (linhas) => {
             const itens = linhas.map(montar);
+            const [primeiro] = itens;
             return {
               itens,
               naoLidas: itens.filter((item) => item.lidaEm === null).length,
+              cursor: primeiro === undefined ? null : primeiro.id,
             };
           },
         ),
@@ -197,9 +199,11 @@ export const criarRepositorioNotificacoes = (
             .where(doDono(contexto))
             .orderBy(desc(notificacoesEnviadas.sequencia));
           const itens = linhas.map(montar);
+          const [primeiro] = itens;
           return {
             itens,
             naoLidas: itens.filter((item) => item.lidaEm === null).length,
+            cursor: primeiro === undefined ? null : primeiro.id,
           };
         }),
       ),
