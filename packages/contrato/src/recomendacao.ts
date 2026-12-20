@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
+import { pilarSchema } from "./conteudo";
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
 import {
   aulaIdSchema,
@@ -205,6 +206,39 @@ export const prioridadeDefinidaPayloadSchema = z.strictObject({
 export type PrioridadeDefinidaPayload = z.infer<
   typeof prioridadeDefinidaPayloadSchema
 >;
+
+// As condições são fechadas; seleção, ordem e textos são dados.
+export const condicaoRecomendacaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    tipo: z.literal("objetivo"),
+    objetivo: objetivoAlunoSchema,
+  }),
+  z.strictObject({
+    tipo: z.literal("indicador"),
+    indicador: indicadorSinalSchema.shape.indicador,
+    nivel: indicadorSinalSchema.shape.nivel,
+    requerLideranca: z.boolean(),
+  }),
+]);
+export const alvoRegraRecomendacaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
+  z.strictObject({ tipo: z.literal("pilar"), pilar: pilarSchema }),
+]);
+export const regraRecomendacaoSchema = z.strictObject({
+  id: z.string().min(1),
+  ordem: z.int().nonnegative(),
+  condicao: condicaoRecomendacaoSchema,
+  alvo: alvoRegraRecomendacaoSchema,
+  textoVisivel: z.string().min(1),
+});
+export type RegraRecomendacao = z.infer<typeof regraRecomendacaoSchema>;
+
+export const recomendacaoCalculadaSchema = z.strictObject({
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  origem: origemSchema,
+});
+export type RecomendacaoCalculada = z.infer<typeof recomendacaoCalculadaSchema>;
 
 export const justificativaRecomendacaoSchema = z.strictObject({
   cursoId: cursoIdSchema,

@@ -1,0 +1,580 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c5ad2710-2afe-4c6b-a7c4-96cba3b5bdd6",
+  "prevIds": [
+    "31749118-a394-4885-92a6-0f4a932cd639",
+    "be40f696-1a39-40ef-9ad6-8c01d9ba1a24"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_regras"
+      ],
+      "writes": [
+        "s|tbl|public.recomendacao_regras",
+        "n|tbl|public.recomendacao_regras",
+        "e|tbl|public.recomendacao_regras",
+        "n|rel|public.recomendacao_regras",
+        "n|type|public.recomendacao_regras",
+        "n|rel|public.recomendacao_regras_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_sinais"
+      ],
+      "writes": [
+        "s|tbl|public.recomendacao_sinais",
+        "n|tbl|public.recomendacao_sinais",
+        "e|tbl|public.recomendacao_sinais",
+        "n|rel|public.recomendacao_sinais",
+        "n|type|public.recomendacao_sinais",
+        "n|rel|public.recomendacao_sinais_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_calculadas"
+      ],
+      "writes": [
+        "s|tbl|public.recomendacao_calculadas",
+        "n|tbl|public.recomendacao_calculadas",
+        "e|tbl|public.recomendacao_calculadas",
+        "n|rel|public.recomendacao_calculadas",
+        "n|type|public.recomendacao_calculadas",
+        "n|rel|public.recomendacao_calculadas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "recomendacao_regras",
+        "recomendacao_regras_ordem_idx"
+      ],
+      "writes": [
+        "s|idx|public.recomendacao_regras_ordem_idx",
+        "n|idx|public.recomendacao_regras_ordem_idx",
+        "e|idx|public.recomendacao_regras_ordem_idx",
+        "n|rel|public.recomendacao_regras_ordem_idx"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_regras",
+        "n|sch|public",
+        "n|col|public.recomendacao_regras.empresa_id",
+        "n|col|public.recomendacao_regras.ordem"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "recomendacao_sinais",
+        "recomendacao_sinais_usuario_validade_idx"
+      ],
+      "writes": [
+        "s|idx|public.recomendacao_sinais_usuario_validade_idx",
+        "n|idx|public.recomendacao_sinais_usuario_validade_idx",
+        "e|idx|public.recomendacao_sinais_usuario_validade_idx",
+        "n|rel|public.recomendacao_sinais_usuario_validade_idx"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_sinais",
+        "n|sch|public",
+        "n|col|public.recomendacao_sinais.empresa_id",
+        "n|col|public.recomendacao_sinais.usuario_id",
+        "n|col|public.recomendacao_sinais.valido_ate"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_regras"
+      ],
+      "writes": [
+        "s|pol|public.recomendacao_regras.recomendacao_regras_empresa",
+        "n|pol|public.recomendacao_regras.recomendacao_regras_empresa",
+        "e|pol|public.recomendacao_regras.recomendacao_regras_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_regras",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.recomendacao_regras"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_sinais"
+      ],
+      "writes": [
+        "s|pol|public.recomendacao_sinais.recomendacao_sinais_empresa",
+        "n|pol|public.recomendacao_sinais.recomendacao_sinais_empresa",
+        "e|pol|public.recomendacao_sinais.recomendacao_sinais_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_sinais",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.recomendacao_sinais"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "recomendacao_calculadas"
+      ],
+      "writes": [
+        "s|pol|public.recomendacao_calculadas.recomendacao_calculadas_empresa",
+        "n|pol|public.recomendacao_calculadas.recomendacao_calculadas_empresa",
+        "e|pol|public.recomendacao_calculadas.recomendacao_calculadas_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_calculadas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.recomendacao_calculadas"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "recomendacao_regras",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "recomendacao_sinais",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "recomendacao_calculadas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "ordem",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "regra",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "ocorrido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "valido_ate",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "calculada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "decisao",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "recomendacao_regras_ordem_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ordem",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "recomendacao_sinais_usuario_validade_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "valido_ate",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "recomendacao_regras_pkey",
+        "columns": [
+          "empresa_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "recomendacao_calculadas_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "recomendacao_sinais_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_regras",
+        "name": "recomendacao_regras_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"recomendacao_regras\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"recomendacao_regras\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_sinais",
+        "name": "recomendacao_sinais_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"recomendacao_sinais\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"recomendacao_sinais\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "recomendacao_calculadas_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"recomendacao_calculadas\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"recomendacao_calculadas\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

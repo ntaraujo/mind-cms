@@ -16,6 +16,7 @@ export { papelAplicacao };
 export { sobrescritasConfiguracao } from "../../modulos/configuracao/banco";
 export * from "../../modulos/privacidade/schema";
 export * from "../../modulos/metricas/schema";
+export * from "../../modulos/recomendacao/schema";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",
