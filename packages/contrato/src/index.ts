@@ -20,6 +20,7 @@ import { progressoContrato } from "./progresso";
 import { recomendacaoContrato } from "./recomendacao";
 
 export * from "./configuracao";
+export * from "./avaliacao-tutor";
 export * from "./agendamento";
 export * from "./bem-estar";
 export * from "./notificacoes";
