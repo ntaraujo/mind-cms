@@ -60,6 +60,13 @@ export type RemoverTitularCliente = ContractRouterClient<
   typeof removerTitularContrato
 >;
 
+/** Quem é a pessoa da sessão, como ela aparece para si mesma. */
+export const perfilSchema = z.strictObject({
+  nome: z.string().min(1),
+  email: z.email(),
+});
+export type Perfil = z.infer<typeof perfilSchema>;
+
 export const identidadeContrato = {
   cadastrarAluno: rotaAutenticada((base) =>
     base
@@ -87,6 +94,14 @@ export const identidadeContrato = {
   ),
   revogarChaveApi: rotaAutenticada((base) =>
     base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
+  ),
+  perfil: rotaAutenticada((base) => base.output(perfilSchema)),
+  /**
+   * Pede o link de redefinição de senha. A resposta é a mesma exista ou não
+   * a conta, para não revelar quem está cadastrado.
+   */
+  pedirRedefinicaoSenha: rotaPublica((base) =>
+    base.input(z.strictObject({ email: z.email() })).output(z.null()),
   ),
   chaveApiAtual: rotaChaveApi((base) => base.output(contextoChaveApiSchema)),
 };

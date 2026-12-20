@@ -1,3 +1,5 @@
+import type { ContractRouterClient } from "@orpc/contract";
+import { recomendacaoContrato } from "./recomendacao";
 import { conteudoContrato } from "./conteudo";
 import {
   conteudoGestaoContrato,
@@ -14,6 +16,8 @@ import { metricasContrato } from "./metricas";
 import { progressoContrato } from "./progresso";
 
 export * from "./agendamento";
+export * from "./configuracao";
+export * from "./recomendacao";
 export * from "./conteudo";
 export * from "./conteudo-gestao";
 export * from "./eventos-ao-vivo";
@@ -37,6 +41,7 @@ export * from "./explicacao-privacidade";
 
 export const contrato = {
   identidade: identidadeContrato,
+  recomendacao: recomendacaoContrato,
   conteudo: conteudoContrato,
   conteudoGestao: conteudoGestaoContrato,
   conteudoVersoes: conteudoVersoesContrato,
@@ -52,3 +57,22 @@ export const contrato = {
 };
 
 export type Contrato = typeof contrato;
+
+/** Rotas do contrato canônico disponíveis no protótipo do aluno. */
+export type ClienteContrato = ContractRouterClient<
+  Pick<
+    Contrato,
+    | "conteudo"
+    | "empresas"
+    | "metricas"
+    | "midia"
+    | "privacidade"
+    | "recomendacao"
+  > & {
+    identidade: Pick<
+      Contrato["identidade"],
+      "entrar" | "sair" | "sessaoAtual" | "perfil" | "pedirRedefinicaoSenha"
+    >;
+    progresso: Omit<Contrato["progresso"], "lerCertificados">;
+  }
+>;

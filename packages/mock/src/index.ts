@@ -20,7 +20,7 @@ import { criarDefinidores } from "./contexto";
 import { criarMockConteudo } from "./conteudo";
 import { calcularDashboardMock } from "./metricas";
 import { criarMockPrivacidade } from "./privacidade";
-import { criarMockEmpresas } from "./empresas";
+import { criarMockEmpresas, empresasIniciais } from "./empresas";
 
 const empresaDoDashboard = (
   context: ContextoAutenticado,
@@ -95,7 +95,10 @@ const criarComposicaoMock = (
   };
   const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
   const rotas = contrato.identidade;
-  const empresas = criarMockEmpresas(autenticada);
+  const empresas = criarMockEmpresas(
+    autenticada,
+    new Map(empresasIniciais.map((empresa) => [empresa.id, empresa])),
+  );
   const privacidade = criarMockPrivacidade(resolver, (entrada): Promise<null> =>
     createRouterClient(identidade).removerTitular(entrada),
   );
@@ -241,8 +244,9 @@ const criarComposicaoMock = (
   return { router, resolver };
 };
 
-export const criarMock = (...args: Parameters<typeof criarComposicaoMock>) =>
-  criarComposicaoMock(...args).router;
+export const criarMockIntegrado = (
+  ...args: Parameters<typeof criarComposicaoMock>
+) => criarComposicaoMock(...args).router;
 
 export const criarMockComProgresso = (
   composicao: Parameters<typeof criarComposicaoMock>,
@@ -271,3 +275,7 @@ export const criarMockComTutor = (
     tutor: criarRotasTutorMock(criarDefinidores(resolver), fronteiras),
   };
 };
+
+export type { ArquivosConteudo } from "./dados/catalogo";
+export { criarClienteMockNoNavegador } from "./navegador";
+export { criarMock, type CookieSessao, type RoteadorMock } from "./roteador";

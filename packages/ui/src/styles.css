@@ -1,0 +1,170 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Tema construído só com os tokens de docs/design.md. As escalas padrão do
+ * Tailwind de cor, fonte, raio e sombra são zeradas: uma classe fora daqui
+ * não gera CSS, então não existe cor, fonte ou raio fora do design.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-dark: #13131a;
+  --color-light: #ffffff;
+  --color-cinza-50: #f6f6f9;
+  --color-cinza-100: #e3e3ed;
+  --color-cinza-200: #8f8fa3;
+  --color-cinza-300: #2c2d3d;
+  --color-coral: #ff7057;
+  --color-coral-escuro: #b23e29;
+  --color-roxo: #9843ff;
+  --color-verde: #68ee95;
+  --color-check: #3fbf6a;
+  --color-amarelo: #fbf4d0;
+
+  /* Tons de fundo de 8% e 16% de cada cor, como o site faz. */
+  --color-coral-8: #ff705714;
+  --color-coral-16: #ff705729;
+  --color-roxo-8: #9843ff14;
+  --color-roxo-16: #9843ff29;
+  --color-verde-8: #68ee9514;
+  --color-verde-16: #68ee9529;
+  --color-check-16: #3fbf6a29;
+
+  /*
+   * Nomes semânticos que os componentes shadcn/ui usam, apontando para os
+   * tokens acima. Nenhum valor novo de cor nasce aqui.
+   */
+  --color-background: var(--color-cinza-50);
+  --color-foreground: var(--color-dark);
+  --color-card: var(--color-light);
+  --color-card-foreground: var(--color-dark);
+  --color-popover: var(--color-light);
+  --color-popover-foreground: var(--color-dark);
+  --color-primary: var(--color-dark);
+  --color-primary-foreground: var(--color-light);
+  --color-secondary: var(--color-light);
+  --color-secondary-foreground: var(--color-dark);
+  --color-muted: var(--color-cinza-100);
+  --color-muted-foreground: var(--color-cinza-300);
+  --color-accent: var(--color-coral);
+  --color-accent-foreground: var(--color-dark);
+  --color-destructive: var(--color-coral-escuro);
+  --color-border: var(--color-cinza-100);
+  --color-input: var(--color-cinza-200);
+  --color-ring: var(--color-dark);
+
+  --font-*: initial;
+  --font-sans:
+    "Satoshi", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+
+  --radius-*: initial;
+  --radius-quadro: 20px;
+  --radius-cartao: 24px;
+  --radius-pilula: 100px;
+  --radius-redondo: 50%;
+
+  --shadow-*: initial;
+  --shadow-flutuante: 0 12px 32px #13131a24;
+
+  --ease-mind: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --text-titulo-1: 2.9375rem;
+  --text-titulo-1--line-height: 1.04;
+  --text-titulo-1--font-weight: 900;
+  --text-titulo-1--letter-spacing: -0.04em;
+  --text-titulo-2: 2.1875rem;
+  --text-titulo-2--line-height: 1.08;
+  --text-titulo-2--font-weight: 900;
+  --text-titulo-2--letter-spacing: -0.035em;
+  --text-titulo-3: 1.3125rem;
+  --text-titulo-3--line-height: 1.2;
+  --text-titulo-3--font-weight: 900;
+  --text-titulo-3--letter-spacing: -0.025em;
+  --text-corpo: 1.0625rem;
+  --text-corpo--line-height: 1.6;
+  --text-numero: 2.75rem;
+  --text-numero--line-height: 1;
+  --text-numero--letter-spacing: -0.04em;
+
+  --animate-revelar: revelar 420ms var(--ease-mind) both;
+
+  @keyframes revelar {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-cinza-50);
+    color: var(--color-dark);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    font-weight: 500;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 900;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Foco sempre visível: contorno escuro sobre claro, claro sobre escuro. */
+  :focus-visible {
+    outline: 3px solid var(--color-dark);
+    outline-offset: 3px;
+  }
+
+  .superficie-escura :focus-visible {
+    outline-color: var(--color-light);
+  }
+
+  ::selection {
+    background: var(--color-coral-16);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility rotulo {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  /* Coral em texto pequeno sobre claro não passa no contraste: coral-escuro. */
+  color: var(--color-coral-escuro);
+}
+
+@utility leitura {
+  max-width: 68ch;
+}

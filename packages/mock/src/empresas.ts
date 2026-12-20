@@ -4,37 +4,38 @@ import {
   empresaIdSchema,
   jornadaIdSchema,
   type Empresa,
+  type EmpresaId,
 } from "@mind/contrato";
 
 import type { criarDefinidores } from "./contexto";
 
+const lumen: Empresa = {
+  id: empresaIdSchema.parse("empresa-lumen"),
+  nome: "Lumen Energia",
+  pacote: {
+    jornadas: [jornadaIdSchema.parse("jornada-flow")],
+    cursos: [cursoIdSchema.parse("curso-produtividade-sustentavel-e-burnout")],
+  },
+  retencao: { conversasTutorDias: 30 },
+};
+const ponte: Empresa = {
+  id: empresaIdSchema.parse("empresa-ponte"),
+  nome: "Ponte Seguros",
+  pacote: {
+    jornadas: [jornadaIdSchema.parse("jornada-mastery")],
+    cursos: [cursoIdSchema.parse("curso-riscos-psicossociais-no-trabalho")],
+  },
+  retencao: { conversasTutorDias: 90 },
+};
+/** As empresas com que o mock sobe. O pacote de cada uma decide o catálogo do aluno. */
+export const empresasIniciais: readonly Empresa[] = [lumen, ponte];
+
+export type EmpresasMock = Map<EmpresaId, Empresa>;
+
 export const criarMockEmpresas = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
+  empresas: EmpresasMock,
 ) => {
-  const lumen: Empresa = {
-    id: empresaIdSchema.parse("empresa-lumen"),
-    nome: "Lumen Energia",
-    pacote: {
-      jornadas: [jornadaIdSchema.parse("jornada-flow")],
-      cursos: [
-        cursoIdSchema.parse("curso-produtividade-sustentavel-e-burnout"),
-      ],
-    },
-    retencao: { conversasTutorDias: 30 },
-  };
-  const ponte: Empresa = {
-    id: empresaIdSchema.parse("empresa-ponte"),
-    nome: "Ponte Seguros",
-    pacote: {
-      jornadas: [jornadaIdSchema.parse("jornada-mastery")],
-      cursos: [cursoIdSchema.parse("curso-riscos-psicossociais-no-trabalho")],
-    },
-    retencao: { conversasTutorDias: 90 },
-  };
-  const empresas = new Map([
-    [lumen.id, lumen],
-    [ponte.id, ponte],
-  ]);
   const rotas = contrato.empresas;
 
   const router = {
