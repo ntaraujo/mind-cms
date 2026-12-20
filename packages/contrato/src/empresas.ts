@@ -36,6 +36,11 @@ const alterarPacoteSchema = z.strictObject({
   pacote: pacoteContratadoSchema,
 });
 
+const alterarRetencaoSchema = z.strictObject({
+  empresaId: empresaIdSchema,
+  retencao: retencaoEmpresaSchema,
+});
+
 export const empresasContrato = {
   listar: rotaAutenticada((base) =>
     base.output(z.array(empresaSchema).readonly()),
@@ -45,6 +50,9 @@ export const empresasContrato = {
   ),
   alterarPacote: rotaAutenticada((base) =>
     base.input(alterarPacoteSchema).output(pacoteContratadoSchema),
+  ),
+  alterarRetencao: rotaAutenticada((base) =>
+    base.input(alterarRetencaoSchema).output(retencaoEmpresaSchema),
   ),
   configuracao: rotaAutenticada((base) =>
     base.input(z.undefined()).output(configuracaoEmpresaSchema),

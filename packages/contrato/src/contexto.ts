@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { configuracaoEscoposApi } from "./configuracao";
 import { escopoPresencaVideo } from "./eventos-ao-vivo";
+import { integracoesEscoposApi } from "./integracoes";
 import { empresaIdSchema, usuarioIdSchema } from "./ids";
 
 export const papelSchema = z.enum(["aluno", "admin", "plataforma"]);
@@ -18,6 +19,9 @@ export const escopoChaveApiSchema = z.enum([
   configuracaoEscoposApi.ler,
   configuracaoEscoposApi.alterar,
   escopoPresencaVideo,
+  integracoesEscoposApi.ler,
+  integracoesEscoposApi.gerenciar,
+  integracoesEscoposApi.sinais,
 ]);
 export type EscopoChaveApi = z.infer<typeof escopoChaveApiSchema>;
 

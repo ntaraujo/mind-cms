@@ -4,10 +4,13 @@ import {
   empresaIdSchema,
   eventoDominioIdSchema,
   integracoesContrato,
-  type ContextoAutenticado,
+  integracoesEscoposApi,
+  type CredencialGestao,
   type DestinoWebhook,
   type EmpresaId,
   type EntregaWebhook,
+  type EventoDaEmpresa,
+  type UsuarioId,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
@@ -21,18 +24,49 @@ interface RegistroDestino {
 
 /** Demonstra somente gestão e leitura de histórico; nunca envia webhooks. */
 export const criarMockIntegracoes = (
-  { autenticada }: Definidores,
+  { autenticada, comChaveApi, comSessaoOuChaveApi }: Definidores,
   saida: Pick<SaidaEventos, "registrar">,
 ) => {
-  const registrarNegacao = (contexto: ContextoAutenticado, recurso: string) =>
-    saida.registrar(contexto.empresaId, new Date(), {
+  const registrarNegacao = (
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId | null,
+    recurso: string,
+  ) =>
+    saida.registrar(empresaId, new Date(), {
       tipo: "auditoria.registro_solicitado",
       payload: {
-        usuarioId: contexto.usuarioId,
+        usuarioId,
         acao: "acesso_negado",
         recurso,
       },
     });
+  const autorizar = (
+    credencial: CredencialGestao,
+    escopo: "ler" | "gerenciar",
+    recurso: string,
+  ) => {
+    if (credencial.tipo === "chave-api") {
+      if (credencial.contexto.escopos.includes(integracoesEscoposApi[escopo]))
+        return true;
+      registrarNegacao(credencial.contexto.empresaId, null, recurso);
+      return false;
+    }
+    if (credencial.contexto.papeis.includes("admin")) return true;
+    registrarNegacao(
+      credencial.contexto.empresaId,
+      credencial.contexto.usuarioId,
+      recurso,
+    );
+    return false;
+  };
+  const registrarDestinoInexistente = (
+    credencial: CredencialGestao,
+    recurso: string,
+  ) => {
+    const usuarioId =
+      credencial.tipo === "sessao" ? credencial.contexto.usuarioId : null;
+    registrarNegacao(credencial.contexto.empresaId, usuarioId, recurso);
+  };
   const minuto = 60_000;
   const agora = Date.now();
   const minutosAtras = (quantos: number) =>
@@ -84,17 +118,44 @@ export const criarMockIntegracoes = (
     return registro?.empresaId === empresaId ? registro : undefined;
   };
 
+  const sinais: {
+    empresaId: EmpresaId;
+    payload: Extract<EventoDaEmpresa, { tipo: "sinal.recebido" }>["payload"];
+  }[] = [];
   const rotas = integracoesContrato;
   return {
+    receberSinal: comChaveApi(rotas.receberSinal).handler(
+      ({ context, input, errors }) => {
+        if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
+          registrarNegacao(context.empresaId, null, "integracoes.receberSinal");
+          throw errors.SEM_PERMISSAO();
+        }
+        const payload: Extract<
+          EventoDaEmpresa,
+          { tipo: "sinal.recebido" }
+        >["payload"] = {
+          ...input,
+          origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
+        };
+        sinais.push({ empresaId: context.empresaId, payload });
+        const recebido = saida.registrar(context.empresaId, new Date(), {
+          tipo: "sinal.recebido",
+          payload,
+        });
+        return { eventoId: recebido.evento.id };
+      },
+    ),
+
     destinos: {
-      listar: autenticada(rotas.destinos.listar).handler(
-        ({ context, errors }) => {
-          if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, "integracoes.destinos.listar");
+      listar: comSessaoOuChaveApi(rotas.destinos.listar).handler(
+        ({ context: { credencial }, errors }) => {
+          if (!autorizar(credencial, "ler", "integracoes.destinos.listar")) {
             throw errors.SEM_PERMISSAO();
           }
           return [...destinos.values()]
-            .filter(({ empresaId }) => empresaId === context.empresaId)
+            .filter(
+              ({ empresaId }) => empresaId === credencial.contexto.empresaId,
+            )
             .map(({ destino }) => destino)
             .sort(
               (a, b) =>
@@ -106,7 +167,11 @@ export const criarMockIntegracoes = (
       cadastrar: autenticada(rotas.destinos.cadastrar).handler(
         ({ context, input, errors }) => {
           if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, "integracoes.destinos.cadastrar");
+            registrarNegacao(
+              context.empresaId,
+              context.usuarioId,
+              "integracoes.destinos.cadastrar",
+            );
             throw errors.SEM_PERMISSAO();
           }
           const destino: DestinoWebhook = {
@@ -117,6 +182,7 @@ export const criarMockIntegracoes = (
             ],
             criadoEm: new Date().toISOString(),
           };
+          // O mock valida a entrada, mas nunca retém a chave: não entrega webhooks.
           destinos.set(destino.id, {
             empresaId: context.empresaId,
             destino,
@@ -125,36 +191,69 @@ export const criarMockIntegracoes = (
           return destino;
         },
       ),
-      alterarEventos: autenticada(rotas.destinos.alterarEventos).handler(
+      rotacionarSegredo: autenticada(rotas.destinos.rotacionarSegredo).handler(
         ({ context, input, errors }) => {
+          const recurso = "integracoes.destinos.rotacionarSegredo";
           if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, "integracoes.destinos.alterarEventos");
+            registrarNegacao(context.empresaId, context.usuarioId, recurso);
             throw errors.SEM_PERMISSAO();
           }
           const registro = proprio(context.empresaId, input.destinoId);
           if (registro === undefined) {
-            registrarNegacao(context, "integracoes.destinos.alterarEventos");
+            registrarNegacao(context.empresaId, context.usuarioId, recurso);
             throw errors.NAO_ENCONTRADO();
           }
-          const destino = {
-            ...registro.destino,
-            eventos: [
-              ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
-            ],
-          };
-          destinos.set(destino.id, { ...registro, destino });
-          return destino;
+          return registro.destino;
         },
       ),
-      remover: autenticada(rotas.destinos.remover).handler(
-        ({ context, input, errors }) => {
-          if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, "integracoes.destinos.remover");
+      alterarEventos: comSessaoOuChaveApi(
+        rotas.destinos.alterarEventos,
+      ).handler(({ context: { credencial }, input, errors }) => {
+        if (
+          !autorizar(
+            credencial,
+            "gerenciar",
+            "integracoes.destinos.alterarEventos",
+          )
+        ) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const registro = proprio(
+          credencial.contexto.empresaId,
+          input.destinoId,
+        );
+        if (registro === undefined) {
+          registrarDestinoInexistente(
+            credencial,
+            "integracoes.destinos.alterarEventos",
+          );
+          throw errors.NAO_ENCONTRADO();
+        }
+        const destino = {
+          ...registro.destino,
+          eventos: [
+            ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
+          ],
+        };
+        destinos.set(destino.id, { ...registro, destino });
+        return destino;
+      }),
+      remover: comSessaoOuChaveApi(rotas.destinos.remover).handler(
+        ({ context: { credencial }, input, errors }) => {
+          if (
+            !autorizar(credencial, "gerenciar", "integracoes.destinos.remover")
+          ) {
             throw errors.SEM_PERMISSAO();
           }
-          const registro = proprio(context.empresaId, input.destinoId);
+          const registro = proprio(
+            credencial.contexto.empresaId,
+            input.destinoId,
+          );
           if (registro === undefined) {
-            registrarNegacao(context, "integracoes.destinos.remover");
+            registrarDestinoInexistente(
+              credencial,
+              "integracoes.destinos.remover",
+            );
             throw errors.NAO_ENCONTRADO();
           }
           destinos.delete(input.destinoId);
@@ -162,15 +261,17 @@ export const criarMockIntegracoes = (
         },
       ),
     },
-    entregas: autenticada(rotas.entregas).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("admin")) {
-          registrarNegacao(context, "integracoes.entregas");
+    entregas: comSessaoOuChaveApi(rotas.entregas).handler(
+      ({ context: { credencial }, input, errors }) => {
+        if (!autorizar(credencial, "ler", "integracoes.entregas")) {
           throw errors.SEM_PERMISSAO();
         }
-        const registro = proprio(context.empresaId, input.destinoId);
+        const registro = proprio(
+          credencial.contexto.empresaId,
+          input.destinoId,
+        );
         if (registro === undefined) {
-          registrarNegacao(context, "integracoes.entregas");
+          registrarDestinoInexistente(credencial, "integracoes.entregas");
           throw errors.NAO_ENCONTRADO();
         }
         return registro.entregas;
