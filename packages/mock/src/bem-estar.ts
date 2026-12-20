@@ -94,7 +94,9 @@ export const criarMockBemEstar = (
 ) => {
   const { saida, privacidade, lerBemEstarLigado } = dependencias;
   let checkins: CheckinMock[] = [];
-  const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
+  const semeados = semearAgregadosBemEstarMock(new Date());
+  let observacoes = semeados.observacoes;
+  let temas = semeados.temas;
   const conclusoes = new Map<
     string,
     { jornadaId: JornadaId; ocorridoEm: string }
@@ -113,6 +115,14 @@ export const criarMockBemEstar = (
       processados.add(evento.id);
       const { usuarioId } = evento.payload;
       checkins = checkins.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
+      observacoes = observacoes.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
+      temas = temas.filter(
         (item) =>
           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
       );
