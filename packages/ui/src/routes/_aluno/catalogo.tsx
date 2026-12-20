@@ -3,6 +3,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
 
 import { pilarSchema, type CursoId, type Pilar } from "@mind/contrato";
+import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import { CartaoCurso } from "../../componentes/curso";
 import { EstadoVazio } from "../../componentes/estados";
@@ -28,12 +29,21 @@ export const Route = createFileRoute("/_aluno/catalogo")({
     };
   },
   loader: async ({ context: { cliente } }) => {
-    const [catalogo, progresso, ordem] = await Promise.all([
+    const [catalogo, progresso, ordem, encontros] = await Promise.all([
       cliente.conteudo.catalogo(),
       cliente.progresso.meu(),
       cliente.recomendacao.ordemCatalogo(),
+      lerEncontrosDosCursos(cliente),
     ]);
-    return { catalogo, progresso, ordem };
+    return {
+      catalogo: {
+        jornadas: catalogo.jornadas.map((item) =>
+          jornadaComEncontros(item, encontros),
+        ),
+      },
+      progresso,
+      ordem,
+    };
   },
   // A busca e o filtro mudam só a URL; os dados só recarregam quando invalidados.
   staleTime: Number.POSITIVE_INFINITY,
