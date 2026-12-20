@@ -16,6 +16,7 @@ import type {
 } from "../../src/banco/servico";
 import type { RepositorioNotificacoes } from "./portas";
 import {
+  agendasProcessadasNotificacao,
   aparelhosNotificacao,
   encontrosConfirmadosNotificacao,
   fatosProcessadosNotificacao,
@@ -91,6 +92,15 @@ export const criarRepositorioNotificacoes = (
     );
 
   return {
+    registrarAgenda: (tx, evento) =>
+      Effect.map(
+        tx.consultas
+          .insert(agendasProcessadasNotificacao)
+          .values({ empresaId: evento.empresa, eventoId: evento.id })
+          .onConflictDoNothing()
+          .returning({ eventoId: agendasProcessadasNotificacao.eventoId }),
+        (linhas) => linhas.length === 1,
+      ),
     registrarFato: (tx, evento, usuarioId) =>
       Effect.map(
         tx.consultas
