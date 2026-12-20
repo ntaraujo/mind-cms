@@ -1,8 +1,9 @@
 import type {
   AulaId,
+  AulaPublicadaProgresso,
   ContextoAutenticado,
   CursoId,
-  JornadaId,
+  CursoPublicadoProgresso,
   ProgressoAula,
 } from "@mind/contrato";
 import { Effect } from "effect";
@@ -12,20 +13,6 @@ import { segundosAssistidos } from "./dominio";
 import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 import type { aulas, matriculas } from "./schema";
-
-export type AulaPublicadaProgresso =
-  | { readonly id: AulaId; readonly tipo: "texto" | "ao_vivo" }
-  | {
-      readonly id: AulaId;
-      readonly tipo: "video";
-      readonly duracaoSegundos: number;
-    };
-
-export interface CursoPublicadoProgresso {
-  readonly id: CursoId;
-  readonly jornadaId: JornadaId;
-  readonly aulas: readonly AulaPublicadaProgresso[];
-}
 
 export interface DependenciasLeituraProgresso {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;

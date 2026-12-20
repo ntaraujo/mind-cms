@@ -6,13 +6,19 @@ import {
 } from "@mind/contrato";
 import { Effect } from "effect";
 
+import type { DependenciasAcoesProgresso } from "./acoes";
 import { projetarCurso, type DependenciasLeituraProgresso } from "./leitura";
 import { transitarMatricula } from "./maquinas";
 import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 
 export const criarMatricular =
-  ({ abrirBanco, curso, limiteVideo }: DependenciasLeituraProgresso) =>
+  ({
+    abrirBanco,
+    curso,
+    limiteVideo,
+  }: Omit<DependenciasLeituraProgresso, "abrirBanco"> &
+    Pick<DependenciasAcoesProgresso, "abrirBanco">) =>
   (contexto: ContextoAutenticado, cursoId: CursoId) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -25,7 +31,7 @@ export const criarMatricular =
         const publicado = yield* curso(contexto, cursoId);
         const limite = yield* limiteVideo(contexto);
         const banco = yield* abrirBanco;
-        return yield* banco.executar(contexto, (transacao) =>
+        return yield* banco.executarSerializable(contexto, (transacao) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(transacao, contexto);
             const matriculas = yield* repo.listarMatriculas();
