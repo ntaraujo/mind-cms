@@ -280,7 +280,16 @@ export const errosRecomendacao = {
   },
 };
 
+export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
+export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
+
 export const recomendacaoContrato = {
+  inicioDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+  ),
+  ordemCatalogoDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+  ),
   inicio: rotaAutenticada((base) =>
     base.errors(errosRecomendacao).output(inicioAlunoSchema),
   ),

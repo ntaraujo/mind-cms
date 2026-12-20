@@ -6,7 +6,7 @@ import {
   type EventoDominio,
   type EventoDominioId,
   type JornadaElegivelParaRecomendacao,
-  type MeuProgresso,
+  type ProgressoCurso,
   type PerfilAluno,
   type RecomendacaoCalculada,
   type SinalRegistrado,
@@ -21,7 +21,7 @@ interface Entrada {
   readonly jornadas: readonly JornadaElegivelParaRecomendacao[];
   readonly atribuicoes: AtribuicoesEfetivasDoAluno;
   readonly perfil: PerfilAluno | null;
-  readonly progresso: MeuProgresso;
+  readonly progresso: readonly ProgressoCurso[];
   readonly agora: Date;
 }
 
@@ -49,14 +49,14 @@ export const criarMockRecomendacao = (saida: SaidaEventos) => {
       agora,
     }: Entrada) => {
       const concluidos = new Set(
-        progresso.cursos
+        progresso
           .filter(
             ({ aulasConcluidas, totalAulas }) => aulasConcluidas === totalAulas,
           )
           .map(({ cursoId }) => cursoId),
       );
       const iniciados = new Set(
-        progresso.cursos
+        progresso
           .filter(({ ultimaAtividadeEm }) => ultimaAtividadeEm !== null)
           .map(({ cursoId }) => cursoId),
       );
