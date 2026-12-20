@@ -165,6 +165,30 @@ export const identidadeContrato = {
   perfil: rotaAutenticada((base) => base.output(perfilSchema)),
   /** A resposta não revela se a conta existe. */
   pedirRedefinicaoSenha: rotaPublica((base) =>
-    base.input(z.strictObject({ email: z.email() })).output(z.null()),
+    base
+      .errors({
+        ENTREGA_INDISPONIVEL: {
+          status: 503,
+          message: "A entrega de links de redefinição está indisponível",
+        },
+      })
+      .input(z.strictObject({ email: z.email() }))
+      .output(z.null()),
+  ),
+  redefinirSenha: rotaPublica((base) =>
+    base
+      .errors({
+        ENTREGA_INDISPONIVEL: {
+          status: 503,
+          message: "A entrega de links de redefinição está indisponível",
+        },
+      })
+      .input(
+        z.strictObject({
+          token: z.string().min(1),
+          novaSenha: trocaSenhaSchema.shape.novaSenha,
+        }),
+      )
+      .output(z.null()),
   ),
 };

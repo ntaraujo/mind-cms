@@ -19,7 +19,11 @@ import {
   criarDefinidores,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
-import { type criarOperacoesIdentidade, type ErroIdentidade } from "./auth";
+import {
+  type criarOperacoesIdentidade,
+  type criarRedefinicaoSenha,
+  type ErroIdentidade,
+} from "./auth";
 
 export const executarIdentidade = <A>(
   efeito: Effect.Effect<A, ErroIdentidade>,
@@ -85,6 +89,32 @@ type SessaoResolvida = Awaited<
   ReturnType<ReturnType<typeof criarBordaIdentidade>["sessao"]>
 >;
 type Operacoes = ReturnType<typeof criarOperacoesIdentidade>;
+
+export const rotasRedefinicaoSenha = (
+  operacoes: ReturnType<typeof criarRedefinicaoSenha>,
+  resolver: ResolvedorContextos,
+) => {
+  const { publica } = criarDefinidores(resolver);
+  return {
+    pedirRedefinicaoSenha: publica(
+      contrato.identidade.pedirRedefinicaoSenha,
+    ).handler(async ({ input, errors }) => {
+      await executarIdentidade(
+        operacoes.pedirRedefinicaoSenha(input.email).pipe(
+          Effect.catchTag("EntregaRedefinicaoIndisponivel", () =>
+            Effect.sync(() => {
+              throw errors.ENTREGA_INDISPONIVEL();
+            }),
+          ),
+        ),
+      );
+      return null;
+    }),
+    redefinirSenha: publica(contrato.identidade.redefinirSenha).handler(
+      ({ input }) => executarIdentidade(operacoes.redefinirSenha(input)),
+    ),
+  };
+};
 
 export const criarBordaIdentidade = (
   operacoes: Operacoes,

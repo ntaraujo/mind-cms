@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import {
   Link,
   createFileRoute,
@@ -22,13 +22,15 @@ const caminhoInterno = (valor: unknown): string | null =>
     : null;
 
 export const Route = createFileRoute("/entrar")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { voltarPara?: string } => {
+  validateSearch: (search: Record<string, unknown>) => {
     const voltarPara = caminhoInterno(search["voltarPara"]);
-    return voltarPara === null ? {} : { voltarPara };
+    return {
+      ...(voltarPara === null ? {} : { voltarPara }),
+      ...(search["redefinir"] === "sim" ? { redefinir: true } : {}),
+    };
   },
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
+    if (search.redefinir) return;
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
     if (resultado.ok) {
       throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
@@ -69,6 +71,39 @@ function TelaEntrar() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [tokenRedefinicao, setTokenRedefinicao] = useState<string | null>(null);
+  const [senhaRedefinida, setSenhaRedefinida] = useState(false);
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.hash.slice(1)).get(
+      "token",
+    );
+    if (token === null) return;
+    setTokenRedefinicao(token);
+    const url = new URL(window.location.href);
+    url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
+  const redefinir = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (tokenRedefinicao === null) return;
+    const novaSenha = String(
+      new FormData(evento.currentTarget).get("novaSenha"),
+    );
+    setEnviando(true);
+    setErro(null);
+    const resultado = await chamar(
+      cliente.identidade.redefinirSenha({ token: tokenRedefinicao, novaSenha }),
+    );
+    setEnviando(false);
+    if (!resultado.ok) {
+      setErro(resultado.mensagem);
+      return;
+    }
+    setTokenRedefinicao(null);
+    setSenhaRedefinida(true);
+  };
 
   const entrar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -156,74 +191,100 @@ function TelaEntrar() {
             </p>
           </div>
 
-          <form onSubmit={entrar} className="flex flex-col gap-5" noValidate>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">E-mail</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                required
-                value={email}
-                onChange={(evento) => setEmail(evento.target.value)}
-                aria-invalid={erro !== null}
-                aria-describedby={erro === null ? undefined : idErro}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="senha">Senha</Label>
-                <Link
-                  to="/esqueci-a-senha"
-                  className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4"
-                >
-                  Esqueci a senha
-                </Link>
-              </div>
-              <div className="relative">
+          {tokenRedefinicao === null ? (
+            <form onSubmit={entrar} className="flex flex-col gap-5" noValidate>
+              {senhaRedefinida ? (
+                <p role="status">Senha redefinida. Entre com a nova senha.</p>
+              ) : null}
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">E-mail</Label>
                 <Input
-                  id="senha"
-                  name="senha"
-                  type={mostrarSenha ? "text" : "password"}
-                  autoComplete="current-password"
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
                   required
-                  value={senha}
-                  onChange={(evento) => setSenha(evento.target.value)}
+                  value={email}
+                  onChange={(evento) => setEmail(evento.target.value)}
                   aria-invalid={erro !== null}
                   aria-describedby={erro === null ? undefined : idErro}
-                  className="pr-14"
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-0.5 right-0.5"
-                  aria-label={
-                    mostrarSenha ? "Esconder a senha" : "Mostrar a senha"
-                  }
-                  aria-pressed={mostrarSenha}
-                  onClick={() => setMostrarSenha((atual) => !atual)}
-                >
-                  {mostrarSenha ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                </Button>
               </div>
-            </div>
-            <p
-              id={idErro}
-              role="alert"
-              className="min-h-6 text-sm font-bold text-coral-escuro"
-            >
-              {erro}
-            </p>
-            <Button type="submit" disabled={enviando}>
-              {enviando ? (
-                <LoaderCircle aria-hidden className="animate-spin" />
-              ) : null}
-              {enviando ? "Entrando" : "Entrar"}
-            </Button>
-          </form>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="senha">Senha</Label>
+                  <Link
+                    to="/esqueci-a-senha"
+                    className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4"
+                  >
+                    Esqueci a senha
+                  </Link>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="senha"
+                    name="senha"
+                    type={mostrarSenha ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={senha}
+                    onChange={(evento) => setSenha(evento.target.value)}
+                    aria-invalid={erro !== null}
+                    aria-describedby={erro === null ? undefined : idErro}
+                    className="pr-14"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-0.5 right-0.5"
+                    aria-label={
+                      mostrarSenha ? "Esconder a senha" : "Mostrar a senha"
+                    }
+                    aria-pressed={mostrarSenha}
+                    onClick={() => setMostrarSenha((atual) => !atual)}
+                  >
+                    {mostrarSenha ? (
+                      <EyeOff aria-hidden />
+                    ) : (
+                      <Eye aria-hidden />
+                    )}
+                  </Button>
+                </div>
+              </div>
+              <p
+                id={idErro}
+                role="alert"
+                className="min-h-6 text-sm font-bold text-coral-escuro"
+              >
+                {erro}
+              </p>
+              <Button type="submit" disabled={enviando}>
+                {enviando ? (
+                  <LoaderCircle aria-hidden className="animate-spin" />
+                ) : null}
+                {enviando ? "Entrando" : "Entrar"}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={redefinir} className="flex flex-col gap-5">
+              <Label htmlFor="novaSenha">Nova senha</Label>
+              <Input
+                id="novaSenha"
+                name="novaSenha"
+                type="password"
+                autoComplete="new-password"
+                required
+              />
+              <p role="alert" className="text-sm font-bold text-coral-escuro">
+                {erro}
+              </p>
+              <Button type="submit" disabled={enviando}>
+                {enviando ? "Salvando" : "Redefinir senha"}
+              </Button>
+            </form>
+          )}
           <InstalarApp />
         </div>
       </section>

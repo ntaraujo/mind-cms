@@ -159,8 +159,13 @@ export const criarIdentidadeNavegador = (
         return { nome: conta.nome, email: conta.email };
       }),
       pedirRedefinicaoSenha: publica(rotas.pedirRedefinicaoSenha).handler(
-        () => null,
+        ({ errors }) => {
+          throw errors.ENTREGA_INDISPONIVEL();
+        },
       ),
+      redefinirSenha: publica(rotas.redefinirSenha).handler(({ errors }) => {
+        throw errors.ENTREGA_INDISPONIVEL();
+      }),
       cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(
         async ({ context, input, errors }) => {
           if (!admin(context, "identidade.cadastrarAluno"))
