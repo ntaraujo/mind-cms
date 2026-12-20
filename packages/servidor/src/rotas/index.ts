@@ -7,17 +7,21 @@ import {
   type DependenciasMidia,
 } from "../../modulos/midia/rotas";
 
+import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
 export const criarRouter = (
   resolver: ResolvedorContextos,
+  executar: Parameters<typeof criarRotasPrivacidade>[1],
+  prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
 ) => {
   const { autenticada } = criarDefinidores(resolver);
 
-  const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+  const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
       midia.abrirBanco.pipe(
         Effect.flatMap((banco) => banco.executar(contexto, corpo)),
@@ -25,7 +29,13 @@ export const criarRouter = (
     );
 
   return {
-    metricas: { dashboard: criarRotaDashboard(autenticada, executar) },
+    privacidade: criarRotasPrivacidade(
+      resolver,
+      executar,
+      prazos,
+      removerTitular,
+    ),
+    metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({

@@ -2,11 +2,12 @@ import type { EventoDominio } from "@mind/contrato";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
-import { ErroPublicacao, type PublicadorEventos } from "./eventos/publicador";
+import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
 import type { ResolvedorContextos } from "./rotas/contexto";
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
@@ -14,22 +15,32 @@ import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
+export { AgendaMind } from "./agendamentos/composicao";
 
-const criarPublicadorFila = (
-  fila: WorkerEnv["FILA_EVENTOS"],
-): PublicadorEventos => ({
-  publicarTopico: (tipo, eventos) =>
-    Effect.tryPromise({
-      try: () => fila.sendBatch(eventos.map((evento) => ({ body: evento }))),
-      catch: (causa) =>
-        new ErroPublicacao({
-          tipo,
-          causa: new Error("Falha ao publicar evento na fila", {
-            cause: causa,
-          }),
-        }),
-    }),
-});
+const agendarExpurgoPrivacidade = (
+  env: WorkerEnv,
+  evento: Extract<
+    EventoDominio,
+    { tipo: "privacidade.marcador_expurgo_agendado" }
+  >,
+) =>
+  Effect.tryPromise({
+    try: () => {
+      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
+      const tarefa = env.AGENDA.getByName(evento.id);
+      return tarefa.agendar({
+        executarEm: expurgarEm,
+        acao: {
+          tipo: "privacidade.expurgar_marcador",
+          empresaId: evento.empresa,
+          usuarioId,
+          removidoEm,
+        },
+      });
+    },
+    catch: (cause) =>
+      new Error("Falha ao agendar expurgo do marcador", { cause }),
+  }).pipe(Effect.timeout("30 seconds"));
 
 const criarBancoWorker = (env: WorkerEnv) =>
   criarServicoBanco(
@@ -45,7 +56,15 @@ const consumirLote = (
     const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      ({ consultas }, evento) => projetarEvento(consultas, evento),
+      (transacao, evento) =>
+        Effect.gen(function* () {
+          yield* consumirEventoPrivacidade(transacao, evento);
+          yield* projetarEvento(transacao.consultas, evento);
+        }),
+      (evento) =>
+        evento.tipo === "privacidade.marcador_expurgo_agendado"
+          ? agendarExpurgoPrivacidade(env, evento)
+          : Effect.void,
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
@@ -54,6 +73,7 @@ export const atenderWorker = async (
   env: WorkerEnv,
   resolver: ResolvedorContextos,
   autorizarCatalogo: AutorizarCatalogo,
+  removerTitular: Parameters<typeof criarRouter>[3],
 ): Promise<Response> => {
   const url = new URL(request.url);
   const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
@@ -66,16 +86,29 @@ export const atenderWorker = async (
     );
   }
   const rpcHandler = new RPCHandler(
-    criarRouter(resolver, {
-      abrirBanco: criarBancoWorker(env),
-      autorizarCatalogo,
-      armazenamento: criarArmazenamentoR2(
-        env.MIDIA,
-        env.MIDIA_UPLOAD,
-        env.MIDIA_ORIGEM,
-        segredo,
-      ),
-    }),
+    criarRouter(
+      resolver,
+      (operacao) =>
+        Effect.runPromise(
+          Effect.scoped(
+            Effect.flatMap(criarBancoWorker(env), (banco) =>
+              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            ),
+          ),
+        ),
+      env.PRAZOS_TITULAR,
+      removerTitular,
+      {
+        abrirBanco: criarBancoWorker(env),
+        autorizarCatalogo,
+        armazenamento: criarArmazenamentoR2(
+          env.MIDIA,
+          env.MIDIA_UPLOAD,
+          env.MIDIA_ORIGEM,
+          segredo,
+        ),
+      },
+    ),
   );
   const { matched, response } = await rpcHandler.handle(request, {
     prefix: "/rpc",
@@ -100,6 +133,12 @@ export default {
         chaveApi: () => null,
       },
       autorizarCatalogoSemConsumidor,
+      () =>
+        Promise.reject(
+          new Error(
+            "O contrato de remoção de Identidade ainda não está integrado neste Worker",
+          ),
+        ),
     );
   },
 

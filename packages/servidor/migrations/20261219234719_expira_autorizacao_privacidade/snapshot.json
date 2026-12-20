@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c811c3ca-d162-484a-b2d2-7d027c40b25e",
+  "prevIds": [
+    "24bb5393-febf-485e-876d-1242d8cfa2a8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_pedidos_titular",
+        "tentativa_aprovacao"
+      ],
+      "writes": [
+        "s|col|public.privacidade_pedidos_titular.tentativa_aprovacao",
+        "n|col|public.privacidade_pedidos_titular.tentativa_aprovacao",
+        "e|col|public.privacidade_pedidos_titular.tentativa_aprovacao"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_pedidos_titular",
+        "aprovacao_expira_em"
+      ],
+      "writes": [
+        "s|col|public.privacidade_pedidos_titular.aprovacao_expira_em",
+        "n|col|public.privacidade_pedidos_titular.aprovacao_expira_em",
+        "e|col|public.privacidade_pedidos_titular.aprovacao_expira_em"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "tentativa_aprovacao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "aprovacao_expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
