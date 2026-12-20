@@ -82,9 +82,22 @@ function Curso() {
   const alterado =
     JSON.stringify({ ...dados, objetivos: objetivos.split("\n") }) !==
     JSON.stringify(salvos);
+  const moduloAlterado =
+    moduloEditado !== null && tituloModulo !== moduloEditado.titulo;
+  const aulaNovaAlterada =
+    moduloDaAula !== null &&
+    (tituloAula !== "" ||
+      duracaoAula !== "" ||
+      textoAula !== "" ||
+      tipoAula !== "texto");
+  const formulariosAlterados =
+    alterado || moduloAlterado || aulaNovaAlterada || nomeModulo !== "";
   useBlocker({
-    shouldBlockFn: () => ocupado,
-    enableBeforeUnload: ocupado,
+    shouldBlockFn: () =>
+      ocupado ||
+      (formulariosAlterados &&
+        !window.confirm("Descartar as alterações não salvas?")),
+    enableBeforeUnload: ocupado || formulariosAlterados,
   });
 
   async function salvar(e: FormEvent<HTMLFormElement>) {
@@ -525,6 +538,11 @@ function Curso() {
                   variant="outline"
                   disabled={ocupado}
                   onClick={() => {
+                    if (
+                      moduloAlterado &&
+                      !window.confirm("Descartar o nome em edição?")
+                    )
+                      return;
                     setModuloEditado(modulo);
                     setTituloModulo(modulo.titulo);
                   }}
@@ -560,7 +578,13 @@ function Curso() {
                       type="button"
                       variant="outline"
                       disabled={ocupado}
-                      onClick={() => setModuloEditado(null)}
+                      onClick={() => {
+                        if (
+                          !moduloAlterado ||
+                          window.confirm("Descartar o nome em edição?")
+                        )
+                          setModuloEditado(null);
+                      }}
                     >
                       Cancelar
                     </Button>
@@ -617,7 +641,15 @@ function Curso() {
                 variant="outline"
                 disabled={ocupado}
                 onClick={() => {
+                  if (
+                    aulaNovaAlterada &&
+                    !window.confirm("Descartar a aula em edição?")
+                  )
+                    return;
                   setModuloDaAula(modulo);
+                  setTituloAula("");
+                  setDuracaoAula("");
+                  setTextoAula("");
                   setEncontro(null);
                   setErroAgenda(null);
                   setTipoAula("texto");
@@ -723,7 +755,19 @@ function Curso() {
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setModuloDaAula(null)}
+                        onClick={() => {
+                          if (
+                            !aulaNovaAlterada ||
+                            window.confirm("Descartar a aula em edição?")
+                          ) {
+                            setModuloDaAula(null);
+                            setTituloAula("");
+                            setDuracaoAula("");
+                            setTextoAula("");
+                            setTipoAula("texto");
+                            setEncontro(null);
+                          }
+                        }}
                       >
                         Cancelar
                       </Button>
