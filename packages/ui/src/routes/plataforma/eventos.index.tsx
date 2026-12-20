@@ -75,8 +75,18 @@ function LinhaEvento({
         <p className="text-sm text-muted-foreground">
           {rotuloModalidade[evento.modalidade]} · {evento.local}
         </p>
+        {/* No celular o selo desce para baixo do título. */}
+        <Badge
+          className="mt-1 sm:hidden"
+          variant={situacao === "agora" ? "sucesso" : "outline"}
+        >
+          {rotuloSituacao[situacao]}
+        </Badge>
       </div>
-      <Badge variant={situacao === "agora" ? "sucesso" : "outline"}>
+      <Badge
+        className="max-sm:hidden"
+        variant={situacao === "agora" ? "sucesso" : "outline"}
+      >
         {rotuloSituacao[situacao]}
       </Badge>
     </>

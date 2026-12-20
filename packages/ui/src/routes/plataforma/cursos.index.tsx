@@ -5,12 +5,14 @@ import { ChevronRight, Plus, X } from "lucide-react";
 import { CabecalhoTela } from "@/componentes/estrutura-plataforma";
 import { EstadoVazio } from "@/componentes/estados";
 import { FormCurso } from "@/componentes/form-curso";
+import { corDoPilar } from "@/componentes/pilar";
 import { SeloSituacao } from "@/componentes/situacao-conteudo";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/cursos/")({
   loader: async ({ context: { cliente } }) => {
@@ -101,11 +103,29 @@ function TelaCursos() {
               className="flex flex-col gap-4"
               aria-labelledby={`jornada-${jornada.id}`}
             >
-              <div className="flex flex-col gap-1">
-                <p className="rotulo">{jornada.tema}</p>
-                <h2 id={`jornada-${jornada.id}`} className="text-titulo-3">
-                  {jornada.nome}
-                </h2>
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-redondo",
+                    corDoPilar[jornada.pilar].tom16,
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-3 rounded-redondo",
+                      corDoPilar[jornada.pilar].preenchimento,
+                    )}
+                  />
+                </span>
+                <div className="flex flex-col">
+                  <h2 id={`jornada-${jornada.id}`} className="text-titulo-3">
+                    {jornada.nome}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {jornada.tema}
+                  </p>
+                </div>
               </div>
               {daJornada.length === 0 ? (
                 <p className="text-muted-foreground">
@@ -128,8 +148,17 @@ function TelaCursos() {
                             {curso.rascunho.subtitulo} ·{" "}
                             {formatarDuracao(curso.rascunho.duracaoMinutos)}
                           </p>
+                          {/* No celular o selo desce para baixo do título. */}
+                          <SeloSituacao
+                            className="mt-1 sm:hidden"
+                            situacao={situacaoConteudo(
+                              curso.rascunho,
+                              curso.publicado,
+                            )}
+                          />
                         </div>
                         <SeloSituacao
+                          className="max-sm:hidden"
                           situacao={situacaoConteudo(
                             curso.rascunho,
                             curso.publicado,
