@@ -3,5 +3,5 @@
   "compilerOptions": {
     "composite": true
   },
-  "include": ["src"]
+  "include": ["src", "conteudo/bem-estar/questionario.json"]
 }
