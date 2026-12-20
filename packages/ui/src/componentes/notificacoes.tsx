@@ -98,6 +98,7 @@ type Contagem =
 export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
   const [contagem, setContagem] = useState<Contagem>({ estado: "lendo" });
   const duranteLeitura = useRef<Notificacao[] | null>(null);
+  const conhecidos = useRef(new Set<NotificacaoId>());
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
@@ -114,6 +115,8 @@ export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
         const novas = recebidas.filter(
           (item) => item.lidaEm === null && !ids.has(item.id),
         );
+        for (const item of recebidas) ids.add(item.id);
+        conhecidos.current = ids;
         duranteLeitura.current = null;
         setContagem({
           estado: "lida",
@@ -137,6 +140,8 @@ export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
     cliente,
     contagem.estado === "lida" ? contagem.cursor : undefined,
     (notificacao) => {
+      if (conhecidos.current.has(notificacao.id)) return;
+      conhecidos.current.add(notificacao.id);
       if (duranteLeitura.current !== null)
         duranteLeitura.current.push(notificacao);
       setContagem((atual) =>
