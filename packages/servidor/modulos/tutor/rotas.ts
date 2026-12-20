@@ -1,0 +1,132 @@
+import {
+  contrato,
+  type ClienteContrato,
+  type ContextoAutenticado,
+} from "@mind/contrato";
+import { ORPCError, streamToEventIterator } from "@orpc/server";
+import { Effect, Layer, Stream } from "effect";
+
+import type { criarDefinidores } from "../../src/rotas/contexto";
+import {
+  FalhaFronteiraTutor,
+  FronteirasTutor,
+  perguntarTutor,
+  type Fronteiras,
+} from "./fluxo";
+import { camadaWorkersAI } from "./modelos";
+import { ArmazenamentoTutor, type ArmazenamentoTutorPorta } from "./portas";
+
+export interface DependenciasRotasTutor {
+  readonly armazenamento: ArmazenamentoTutorPorta;
+  readonly modelos: Ai;
+  readonly privacidade: (
+    contexto: ContextoAutenticado,
+  ) => Pick<ClienteContrato["privacidade"], "mascararTexto">;
+  readonly aplicarLimite: Fronteiras["aplicarLimite"];
+  readonly fontesAutorizadas: Fronteiras["fontesAutorizadas"];
+  readonly retencaoMs: Fronteiras["retencaoMs"];
+  readonly agendarRetencao: Fronteiras["agendarRetencao"];
+  readonly cancelarRetencao: (
+    contexto: ContextoAutenticado,
+    conversaId: Parameters<ArmazenamentoTutorPorta["apagarConversa"]>[1],
+  ) => Effect.Effect<void, FalhaFronteiraTutor>;
+}
+
+const erroServidor = (cause: unknown) =>
+  new ORPCError("INTERNAL_SERVER_ERROR", {
+    message: "O Tutor não pôde concluir a operação.",
+    cause,
+  });
+
+export const criarRotasTutor = (
+  { autenticada }: ReturnType<typeof criarDefinidores>,
+  dependencias: DependenciasRotasTutor,
+) => {
+  const fronteiras = Layer.succeed(FronteirasTutor, {
+    mascarar: (contexto, texto) =>
+      Effect.tryPromise({
+        try: () => dependencias.privacidade(contexto).mascararTexto({ texto }),
+        catch: (causa) =>
+          new FalhaFronteiraTutor({ fronteira: "privacidade", causa }),
+      }).pipe(
+        Effect.map((resultado) => ({
+          texto: resultado.texto,
+          houveMascara: resultado.tiposMascarados.length > 0,
+        })),
+      ),
+    aplicarLimite: dependencias.aplicarLimite,
+    fontesAutorizadas: dependencias.fontesAutorizadas,
+    retencaoMs: dependencias.retencaoMs,
+    agendarRetencao: dependencias.agendarRetencao,
+  });
+  const camadas = Layer.mergeAll(
+    fronteiras,
+    camadaWorkersAI(dependencias.modelos),
+    Layer.succeed(ArmazenamentoTutor, dependencias.armazenamento),
+  );
+
+  return {
+    perguntar: autenticada(contrato.tutor.perguntar).handler(
+      ({ input, context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return streamToEventIterator(
+          Stream.toReadableStream(
+            perguntarTutor(context, input).pipe(Stream.provide(camadas)),
+          ),
+        );
+      },
+    ),
+    historico: autenticada(contrato.tutor.historico).handler(
+      ({ context, errors, signal }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          dependencias.armazenamento
+            .historico(context)
+            .pipe(Effect.timeout("20 seconds"), Effect.mapError(erroServidor)),
+          { signal },
+        );
+      },
+    ),
+    avaliarResposta: autenticada(contrato.tutor.avaliarResposta).handler(
+      ({ context, input, errors, signal }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          dependencias.armazenamento
+            .avaliarResposta(context, input.respostaId, input.avaliacao)
+            .pipe(
+              Effect.timeout("20 seconds"),
+              Effect.mapError((causa) =>
+                causa._tag === "RespostaTutorNaoEncontrada"
+                  ? errors.NAO_ENCONTRADO({ cause: causa })
+                  : erroServidor(causa),
+              ),
+            ),
+          { signal },
+        );
+      },
+    ),
+    apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
+      ({ context, input, errors, signal }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          dependencias.armazenamento
+            .apagarConversa(context, input.conversaId)
+            .pipe(
+              Effect.flatMap(() =>
+                dependencias.cancelarRetencao(context, input.conversaId).pipe(
+                  Effect.timeout("15 seconds"),
+                  Effect.match({
+                    onFailure: () => ({ agenda: "falhou" as const }),
+                    onSuccess: () => ({ agenda: "cancelada" as const }),
+                  }),
+                ),
+              ),
+              Effect.timeout("35 seconds"),
+              Effect.mapError(erroServidor),
+            ),
+          { signal },
+        );
+      },
+    ),
+  };
+};
