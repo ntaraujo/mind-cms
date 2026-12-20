@@ -1,5 +1,6 @@
 import {
   certificadoIdSchema,
+  classificarTemaReflexao,
   contrato,
   eventoDominioIdSchema,
   matriculaIdSchema,
@@ -45,6 +46,9 @@ type JornadaMock = {
 export interface IntegracaoProgressoMock {
   readonly catalogo: (contexto: ContextoAutenticado) => readonly JornadaMock[];
   readonly mascarar: (contexto: ContextoAutenticado, texto: string) => string;
+  readonly consentiuTemasReflexao: (
+    contexto: ContextoAutenticado,
+  ) => Promise<boolean>;
   readonly nome: (contexto: ContextoAutenticado) => string;
   readonly limiteVideo: (
     contexto: ContextoAutenticado,
@@ -470,20 +474,22 @@ export const criarEstadoProgressoMock = (
       trechos: readonly TrechoAssistido[],
     ) =>
       registrarAcao(contexto, id, { tipo: "video", posicaoSegundos, trechos }),
-    enviarReflexao: (
+    enviarReflexao: async (
       contexto: ContextoAutenticado,
       id: AulaId,
       texto: string,
-    ): Reflexao => {
+    ): Promise<Reflexao> => {
       const { aula, curso, jornada } = localizarAula(contexto, id);
       if (aula.pergunta === null) throw conflito();
       const agora = new Date();
+      const textoMascarado = integracao.mascarar(contexto, texto);
+      const consentiu = await integracao.consentiuTemasReflexao(contexto);
       const reflexao = {
         id: reflexaoIdSchema.parse(crypto.randomUUID()),
         aulaId: id,
         cursoId: curso.id,
         pergunta: aula.pergunta,
-        texto: integracao.mascarar(contexto, texto),
+        texto: textoMascarado,
         enviadaEm: agora.toISOString(),
       };
       dadosDe(contexto).reflexoes.unshift(reflexao);
@@ -495,7 +501,7 @@ export const criarEstadoProgressoMock = (
           aulaId: id,
           cursoId: curso.id,
           jornadaId: jornada.id,
-          tema: null,
+          tema: consentiu ? classificarTemaReflexao(textoMascarado) : null,
         },
       });
       return reflexao;

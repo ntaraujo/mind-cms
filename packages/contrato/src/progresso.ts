@@ -9,7 +9,24 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
+import {
+  finalidadeConsentimentoSchema,
+  type Consentimento,
+} from "./privacidade";
 import type { TemaDesafio } from "./recomendacao";
+
+export const finalidadeTemasReflexao = finalidadeConsentimentoSchema.parse(
+  "bem-estar.reflexoes-temas",
+);
+
+export const consentiuTemasReflexao = (
+  consentimentosVigentes: readonly Consentimento[],
+): boolean =>
+  consentimentosVigentes.some(
+    (registro) =>
+      registro.finalidade === finalidadeTemasReflexao &&
+      registro.decisao === "concedido",
+  );
 
 /** Regra lexical local de Progresso para a taxonomia já usada no produto.
  * A composição só chama após o mascaramento e autorização específica.

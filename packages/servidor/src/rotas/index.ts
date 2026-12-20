@@ -5,7 +5,7 @@ import {
   type DependenciasProgresso,
 } from "../../modulos/progresso/dependencias";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato } from "@mind/contrato";
+import { consentiuTemasReflexao, contrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -85,13 +85,24 @@ export const criarRouter = (
 export const criarRouterComProgresso = (
   resolver: ResolvedorContextos,
   banco: BancoComContexto,
-  dependencias: Omit<DependenciasProgresso, "mascararTexto">,
+  dependencias: Omit<
+    DependenciasProgresso,
+    "mascararTexto" | "consentiuTemasReflexao"
+  >,
   ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
     ? Restante
     : never
 ) => {
   const router = criarRouter(resolver, ...base);
   const privacidade = createRouterClient(router.privacidade);
+  const falhaDaPrivacidade = <Causa>(operacao: string, causa: Causa) =>
+    new FalhaDependenciaProgresso({
+      operacao,
+      causa:
+        causa instanceof Error
+          ? causa
+          : new Error("Resposta inesperada do contrato", { cause: causa }),
+    });
   return {
     ...router,
     progresso: criarRotasProgresso(
@@ -102,16 +113,19 @@ export const criarRouterComProgresso = (
         mascararTexto: (_contexto, texto) =>
           Effect.tryPromise({
             try: async () => (await privacidade.mascararTexto({ texto })).texto,
+            catch: (causa) => falhaDaPrivacidade("mascarar reflexão", causa),
+          }),
+        consentiuTemasReflexao: () =>
+          Effect.tryPromise({
+            try: async () =>
+              consentiuTemasReflexao(
+                (await privacidade.minhaPrivacidade()).consentimentos,
+              ),
             catch: (causa) =>
-              new FalhaDependenciaProgresso({
-                operacao: "mascarar reflexão",
-                causa:
-                  causa instanceof Error
-                    ? causa
-                    : new Error("Resposta inesperada do contrato", {
-                        cause: causa,
-                      }),
-              }),
+              falhaDaPrivacidade(
+                "consultar consentimento para temas de reflexão",
+                causa,
+              ),
           }),
       }),
     ),
