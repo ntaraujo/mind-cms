@@ -212,6 +212,8 @@ export const criarMock = (
     resolver,
     removerTitularNaoIntegrado,
     saida,
+    async (empresaId) =>
+      (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
   );
   const clientePrivacidade = createRouterClient(mockPrivacidade);
   const mockEventosAoVivo = criarMockEventosAoVivo(
