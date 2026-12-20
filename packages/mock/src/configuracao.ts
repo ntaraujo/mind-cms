@@ -3,13 +3,16 @@ import {
   chaveDoAlvoConfiguracao,
   configuracaoContrato,
   configuracaoEscoposApi,
+  contextoMinhaConfiguracao,
   cursoIdSchema,
   empresaIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverMinhaConfiguracao,
   sobrescritaIdSchema,
   usuarioIdSchema,
   type CredencialGestao,
+  type ContextoConfiguracao,
   type EmpresaId,
   type GravarSobrescrita,
   type LerBemEstarLigado,
@@ -98,7 +101,7 @@ const semearBemEstar = ["empresa-lumen", "empresa-ponte"].map(
 );
 
 export const criarMockConfiguracao = (
-  { comSessaoOuChaveApi }: Definidores,
+  { autenticada, comSessaoOuChaveApi }: Definidores,
   saida: SaidaEventos,
   inicio: Date,
 ) => {
@@ -108,15 +111,16 @@ export const criarMockConfiguracao = (
   const porIdentidade = new Map(
     [...registros.values()].map((r) => [indexar(r), r.id]),
   );
-  const resolver = ({ chave, contexto }: LerConfiguracao, agora: number) => {
+  const candidatos = (contexto: ContextoConfiguracao) => {
     const alvos = new Set(
       alvosDaConfiguracao(contexto).map(chaveDoAlvoConfiguracao),
     );
-    const candidatos = [...registros.values()].filter(
-      (r) =>
-        r.dado.chave === chave && alvos.has(chaveDoAlvoConfiguracao(r.alvo)),
-    );
-    return resolverCadeiasConfiguracao(chave, candidatos, agora);
+    return [...registros.values()].filter((r) => alvos.has(chaveDoAlvoConfiguracao(r.alvo)));
+  };
+  const resolver = ({ chave, contexto }: LerConfiguracao, agora: number) => {
+    return resolverCadeiasConfiguracao(chave, candidatos(contexto).filter(
+      (registro) => registro.dado.chave === chave,
+    ), agora);
   };
 
   const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
@@ -178,6 +182,19 @@ export const criarMockConfiguracao = (
   };
 
   const router = {
+    minhaConfiguracao: autenticada(configuracaoContrato.minhaConfiguracao).handler(
+      ({ context, errors }) => {
+        if (!context.papeis.includes("aluno")) {
+          registrarNegacao({ tipo: "sessao", contexto: context }, "minhaConfiguracao");
+          throw errors.SEM_PERMISSAO();
+        }
+        const resultado = resolverMinhaConfiguracao(
+          candidatos(contextoMinhaConfiguracao(context)), Date.now(),
+        );
+        if (resultado === null) throw new Error("Configuração do aluno sem valores escalares resolvidos");
+        return resultado;
+      },
+    ),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context: { credencial }, input, errors }) => {
         const leitura =
