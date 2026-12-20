@@ -4,6 +4,7 @@ import type {
   EntregaWebhook,
   EventoDominioId,
   TipoEventoSaida,
+  SinalRecebidoPayload,
 } from "@mind/contrato";
 import { sql, type SQLWrapper } from "drizzle-orm";
 import {
@@ -114,5 +115,25 @@ export const tentativasWebhook = pgTable.withRLS(
       foreignColumns: [entregasWebhook.empresaId, entregasWebhook.id],
     }),
     isolamento("tentativas_webhook_por_empresa_rls", t),
+  ],
+);
+
+export const sinaisIntegracao = pgTable.withRLS(
+  "sinais_integracao",
+  {
+    empresaId: empresa(),
+    eventoId: text("evento_id").$type<EventoDominioId>().notNull(),
+    recebidoEm: instante("recebido_em").notNull(),
+    validadeAte: instante("validade_ate"),
+    payload: jsonb("payload")
+      .$type<
+        Extract<SinalRecebidoPayload, { origem: { tipo: "integracao" } }>
+      >()
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.empresaId, t.eventoId] }),
+    index("sinais_integracao_por_validade").on(t.empresaId, t.validadeAte),
+    isolamento("sinais_integracao_por_empresa_rls", t),
   ],
 );
