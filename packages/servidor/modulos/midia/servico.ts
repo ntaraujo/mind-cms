@@ -13,8 +13,10 @@ import {
   type PedirUrlUploadSaida,
   type RegistroArquivoMidia,
   type TipoMidia,
+  type UsuarioId,
+  type VerificarGravacao,
 } from "@mind/contrato";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
@@ -216,3 +218,35 @@ export const pedirLeitura = (
       entrada.validadeSegundos,
     );
   });
+
+/** Só uploads confirmados têm registro; a consulta não lê chave R2 nem assina URL. */
+export const verificarGravacao = (
+  banco: BancoComContexto,
+  usuarioId: UsuarioId,
+  { empresaId, arquivoId }: VerificarGravacao,
+) =>
+  banco.executar({ empresaId, usuarioId }, (tx) =>
+    tx.consultas
+      .select({ id: arquivosMidia.id })
+      .from(arquivosMidia)
+      .where(
+        and(
+          eq(arquivosMidia.id, arquivoId),
+          eq(arquivosMidia.tipo, "video"),
+          or(
+            eq(arquivosMidia.escopo, "catalogo"),
+            and(
+              eq(arquivosMidia.escopo, "privada"),
+              eq(arquivosMidia.empresaId, empresaId),
+            ),
+          ),
+        ),
+      )
+      .pipe(
+        Effect.flatMap(([registro]) =>
+          registro === undefined
+            ? Effect.fail(new MidiaNaoEncontrada())
+            : Effect.succeed(null),
+        ),
+      ),
+  );

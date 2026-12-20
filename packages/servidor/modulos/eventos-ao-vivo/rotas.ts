@@ -14,6 +14,7 @@ import {
   type CoordenadorQrSala,
   type ResolverPacoteAoVivo,
   type ResolverEmpresaAoVivo,
+  type VerificarGravacaoAoVivo,
 } from "./servico";
 
 export interface DependenciasAoVivo {
@@ -21,6 +22,7 @@ export interface DependenciasAoVivo {
   readonly qr: CoordenadorQrSala;
   readonly resolverPacote: ResolverPacoteAoVivo;
   readonly resolverEmpresa: ResolverEmpresaAoVivo;
+  readonly verificarGravacao: VerificarGravacaoAoVivo;
 }
 type Erros = {
   readonly SEM_PERMISSAO: (options: { cause: AoVivoSemPermissao }) => Error;
@@ -61,7 +63,13 @@ const traduzir = (errors: Erros, causa: Error) => {
 
 export const criarRotasAoVivo = (
   { autenticada, comChaveApi }: ReturnType<typeof criarDefinidores>,
-  { banco, qr, resolverPacote, resolverEmpresa }: DependenciasAoVivo,
+  {
+    banco,
+    qr,
+    resolverPacote,
+    resolverEmpresa,
+    verificarGravacao,
+  }: DependenciasAoVivo,
 ) => {
   const executarServico = <A, E extends Error>(
     corpo: (servico: Servico) => Effect.Effect<A, E>,
@@ -69,7 +77,15 @@ export const criarRotasAoVivo = (
     Effect.scoped(
       banco.pipe(
         Effect.flatMap((db) =>
-          corpo(criarServicoAoVivo(db, qr, resolverPacote, resolverEmpresa)),
+          corpo(
+            criarServicoAoVivo(
+              db,
+              qr,
+              resolverPacote,
+              resolverEmpresa,
+              verificarGravacao,
+            ),
+          ),
         ),
       ),
     );
@@ -117,7 +133,13 @@ export const criarRotasAoVivo = (
       executar(errors, (s) => s.daEmpresa(context)),
     ),
     detalhe: autenticada(a.detalhe).handler(({ context, errors, input }) =>
-      executar(errors, (s) => s.detalhe(context, input.eventoId)),
+      executar(errors, (s) =>
+        s.detalhe(
+          context,
+          input.eventoId,
+          "empresaId" in input ? input.empresaId : null,
+        ),
+      ),
     ),
     criarEvento: autenticada(a.criarEvento).handler(
       ({ context, errors, input }) =>
