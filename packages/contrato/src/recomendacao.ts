@@ -178,8 +178,33 @@ export type ReceberSinalIntegracao = z.infer<
   typeof receberSinalIntegracaoSchema
 >;
 
+const checkinConcluidoSinalSchema = z.discriminatedUnion("momento", [
+  z.strictObject({
+    tipo: z.literal("checkin-concluido"),
+    momento: z.literal("inicial"),
+    jornadaId: z.null(),
+  }),
+  z.strictObject({
+    tipo: z.literal("checkin-concluido"),
+    momento: z.literal("final"),
+    jornadaId: jornadaIdSchema,
+  }),
+]);
+
+// Um check-in confirmado é um fato de jornada, não um indicador individual.
+export const sinalCheckinConcluidoPayloadSchema = camposSinalSchema.extend({
+  sinal: checkinConcluidoSinalSchema,
+  origem: z.strictObject({ tipo: z.literal("bem-estar") }),
+  validoAte: z.null(),
+  textoVisivel: z.null(),
+});
+export type SinalCheckinConcluidoPayload = z.infer<
+  typeof sinalCheckinConcluidoPayloadSchema
+>;
+
 // O horário e a empresa são do envelope; a origem é determinada pelo produtor.
 export const sinalRecebidoPayloadSchema = z.union([
+  sinalCheckinConcluidoPayloadSchema,
   camposSinalSchema.extend({
     sinal: indicadorSinalSchema,
     origem: z.strictObject({ tipo: z.literal("bem-estar") }),
