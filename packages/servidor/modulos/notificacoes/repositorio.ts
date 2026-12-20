@@ -4,7 +4,9 @@ import {
   notificacaoIdSchema,
   preferenciasNotificacaoPadrao,
   type ContextoAutenticado,
+  type EmpresaId,
   type Notificacao,
+  type UsuarioId,
 } from "@mind/contrato";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Clock, Data, Effect } from "effect";
@@ -47,6 +49,34 @@ export const montar = (linha: {
   lidaEm: linha.lidaEm === null ? null : linha.lidaEm.toISOString(),
   acaoRapida: linha.acaoConcluida ? null : linha.dados.acaoRapida,
 });
+
+const bloquearDono = (
+  tx: TransacaoComContexto,
+  empresaId: EmpresaId,
+  usuarioId: UsuarioId,
+) =>
+  Effect.gen(function* () {
+    const [linha] = yield* tx.consultas
+      .insert(preferenciasNotificacao)
+      .values({
+        empresaId,
+        usuarioId,
+        preferencias: preferenciasNotificacaoPadrao,
+      })
+      .onConflictDoUpdate({
+        target: [
+          preferenciasNotificacao.empresaId,
+          preferenciasNotificacao.usuarioId,
+        ],
+        set: { usuarioId },
+      })
+      .returning({
+        preferencias: preferenciasNotificacao.preferencias,
+        sequencia: preferenciasNotificacao.sequencia,
+      });
+    if (linha === undefined) return yield* new RegistroNaoRetornado();
+    return linha;
+  });
 
 export const criarRepositorioNotificacoes = (
   banco: ReturnType<typeof criarServicoBanco>,
@@ -192,20 +222,8 @@ export const criarRepositorioNotificacoes = (
       ),
     aceita: (tx, empresaId, usuarioId, tipo) =>
       Effect.gen(function* () {
-        const [linha] = yield* tx.consultas
-          .select({ preferencias: preferenciasNotificacao.preferencias })
-          .from(preferenciasNotificacao)
-          .where(
-            and(
-              eq(preferenciasNotificacao.empresaId, empresaId),
-              eq(preferenciasNotificacao.usuarioId, usuarioId),
-            ),
-          );
-        return (
-          linha === undefined
-            ? preferenciasNotificacaoPadrao
-            : linha.preferencias
-        )[tipo];
+        const linha = yield* bloquearDono(tx, empresaId, usuarioId);
+        return linha.preferencias[tipo];
       }),
     inscrito: (tx, empresaId, usuarioId, eventoId) =>
       Effect.map(
@@ -223,6 +241,7 @@ export const criarRepositorioNotificacoes = (
       ),
     confirmarInscricao: (tx, empresaId, usuarioId, eventoId) =>
       Effect.gen(function* () {
+        yield* bloquearDono(tx, empresaId, usuarioId);
         yield* tx.consultas
           .insert(encontrosConfirmadosNotificacao)
           .values({ empresaId, usuarioId, eventoId })
@@ -240,26 +259,18 @@ export const criarRepositorioNotificacoes = (
     criar: (tx, evento, usuarioId, dados) =>
       Effect.gen(function* () {
         const empresaId = evento.empresa;
-        const [preferencia] = yield* tx.consultas
-          .insert(preferenciasNotificacao)
-          .values({
-            empresaId,
-            usuarioId,
-            preferencias: preferenciasNotificacaoPadrao,
-          })
-          .onConflictDoUpdate({
-            target: [
-              preferenciasNotificacao.empresaId,
-              preferenciasNotificacao.usuarioId,
-            ],
-            set: { usuarioId },
-          })
-          .returning({
-            preferencias: preferenciasNotificacao.preferencias,
-            sequencia: preferenciasNotificacao.sequencia,
-          });
-        if (preferencia === undefined) return yield* new RegistroNaoRetornado();
+        const preferencia = yield* bloquearDono(tx, empresaId, usuarioId);
         if (!preferencia.preferencias[dados.tipo]) return;
+        const [existente] = yield* tx.consultas
+          .select({ id: notificacoesEnviadas.id })
+          .from(notificacoesEnviadas)
+          .where(
+            and(
+              doDono({ empresaId, usuarioId }),
+              eq(notificacoesEnviadas.origem, evento.id),
+            ),
+          );
+        if (existente !== undefined) return;
         const sequencia = preferencia.sequencia + 1n;
         yield* tx.consultas
           .update(preferenciasNotificacao)
