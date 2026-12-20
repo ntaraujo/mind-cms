@@ -1,10 +1,10 @@
 # Bem-estar (#23)
 
-Questionário é dado no Postgres por empresa. O seed usa a mesma definição demonstrativa oferecida pelo mock, com quinze perguntas em escala. O servidor não cria questionário ao ler. Levantamento inicial e final guardam o ID do consentimento vigente conferido por Privacidade e não expõem as respostas brutas a administradores.
+Questionário é dado no Postgres por empresa. A mesma definição demonstrativa do mock está disponível para a composição do seed #26 (quinze perguntas em escala). O bootstrap do seed precisa gravar o questionário e ativar explicitamente a regra por empresa; não há carga automática neste módulo. O servidor não cria questionário ao ler. Levantamento inicial e final guardam o ID do consentimento vigente conferido por Privacidade e não expõem as respostas brutas a administradores.
 
 Rotas por oRPC: `questionarioAtivo`, `responderCheckin`, `minhaEvolucao` e `agregados`. A ativação usa a capacidade canônica de Configuração sem elevar o papel do aluno. Resposta e projeção por pilar, além da saída `checkin.respondido`, são gravadas na mesma transação. O evento não inclui as respostas nem as pontuações. A projeção administrativa conta uma vez cada pessoa (a observação mais recente no recorte) e não retorna pulso de grupo menor que cinco. Múltiplos check-ins não substituem pessoas distintas.
 
-`trilha.concluida` habilita o check-in final somente se já havia um inicial até o instante do evento. A primeira conclusão elegível vincula a jornada ao final. O consumidor usa o recibo integrado do Worker. `usuario.removido` apaga os check-ins/observações do titular e a pendência final na empresa do evento.
+`trilha.concluida` habilita o check-in final somente se já havia um inicial até o instante do evento. A primeira conclusão elegível vincula a jornada ao final. O consumidor usa o recibo integrado do Worker. `usuario.removido` apaga os check-ins/observações do titular e a pendência final na empresa do evento. É o fato de remoção confirmada de Identidade que aciona a cascata. `privacidade.exclusao_solicitada` é um fato próprio de Privacidade, não um segundo gatilho para apagar os mesmos registros.
 
 ## Limites do rascunho
 

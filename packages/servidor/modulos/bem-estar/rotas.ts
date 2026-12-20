@@ -40,10 +40,11 @@ export const criarRotasBemEstar = (
           return { estado: "desligado" };
         return rodar(
           lerQuestionarioAtivo(context).pipe(
-            Effect.catchTag("QuestionarioNaoConfigurado", () =>
+            Effect.catchTag("QuestionarioNaoConfigurado", (cause) =>
               Effect.fail(
                 errors.CONFLITO({
                   message: "O questionário da empresa não foi configurado",
+                  cause,
                 }),
               ),
             ),

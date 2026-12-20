@@ -62,8 +62,39 @@ export const criarMockBemEstar = (
       (item) => item.empresaId === empresaId && item.usuarioId === usuarioId,
     );
 
+  const apagarPessoa = (
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+    registros: Array<{
+      readonly empresaId: EmpresaId;
+      readonly usuarioId: UsuarioId;
+    }>,
+  ) => {
+    for (let i = registros.length - 1; i >= 0; i -= 1) {
+      const registro = registros[i];
+      if (
+        registro?.empresaId === empresaId &&
+        registro.usuarioId === usuarioId
+      ) {
+        registros.splice(i, 1);
+      }
+    }
+  };
+
   const consumir = (evento: EventoDominio) => {
     if (processados.has(evento.id)) return;
+    if (evento.tipo === "usuario.removido") {
+      processados.add(evento.id);
+      const {
+        empresa,
+        payload: { usuarioId },
+      } = evento;
+      apagarPessoa(empresa, usuarioId, checkins);
+      apagarPessoa(empresa, usuarioId, observacoes);
+      apagarPessoa(empresa, usuarioId, temas);
+      habilitadosParaFinal.delete(chave(empresa, usuarioId));
+      return;
+    }
     if (evento.tipo === "reflexao.enviada") {
       processados.add(evento.id);
       const {
@@ -195,6 +226,14 @@ export const criarMockBemEstar = (
           });
         }
         if (!(await consentimentoVigente(input.consentimentoId))) {
+          saida.registrar(context.empresaId, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId: context.usuarioId,
+              acao: "acesso_negado",
+              recurso: "bemEstar.responderCheckin",
+            },
+          });
           throw errors.SEM_PERMISSAO({
             message: "O check-in só é guardado com o seu consentimento",
           });
