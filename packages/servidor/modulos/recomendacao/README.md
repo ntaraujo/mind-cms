@@ -4,7 +4,7 @@ Módulo documentado em [docs/modulos/recomendacao.md](../../../../docs/modulos/r
 
 As tabelas de Recomendação isolam por empresa sinais recebidos, regras, perfil inicial e decisão calculada. A leitura escopa também pelo aluno. A resposta aberta do perfil não é persistida. O adaptador de modelo classifica exclusivamente em lista fechada e redige uma frase depois da decisão por regra.
 
-Recomendação usa as rotas/portas de Conteúdo, Progresso, Eventos e Configuração. A porta de atribuições recebe as decisões efetivas de Configuração, não cria outro modelo de sobrescritas. As rotas de servidor deste diretório são compostas quando estas fontes estiverem disponíveis no Worker. A integração ainda depende da base canônica de Configuração (#48), catálogo (#33) e Progresso (#34).
+Recomendação usa as rotas/portas de Conteúdo, Progresso, Eventos e Configuração. A porta de atribuições recebe as decisões efetivas de Configuração, não cria outro modelo de sobrescritas. As rotas de servidor deste diretório são compostas quando estas fontes estiverem disponíveis no Worker. O mock já usa a Configuração canônica (#48) na projeção própria e na visão administrativa. No Worker resta ligar essa fonte por uma leitura autorizada de atribuições do aluno, além das rotas reais de Catálogo (#33) e Progresso (#34).
 
 O consumidor do Worker usa o recibo comum e grava o sinal com o mesmo identificador do evento. Eventos atrasados não substituem projeção mais recente. Um evento global de Configuração não assume uma empresa; a camada global atual é resolvida na próxima leitura. A prioridade só é publicada após persistência e commit, sem enviar indicador individual ou identificador de chave a Notificações.
 
