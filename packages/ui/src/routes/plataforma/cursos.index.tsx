@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { ChevronRight, Plus, X } from "lucide-react";
+
+import { CabecalhoTela } from "@/componentes/estrutura-plataforma";
+import { EstadoVazio } from "@/componentes/estados";
+import { FormCurso } from "@/componentes/form-curso";
+import { SeloSituacao } from "@/componentes/situacao-conteudo";
+import { Button } from "@/componentes/ui/button";
+import { Card } from "@/componentes/ui/card";
+import { chamar } from "@/contrato/erros";
+import { formatarDuracao } from "@/lib/formato";
+import { situacaoConteudo } from "@/lib/situacao-conteudo";
+
+export const Route = createFileRoute("/plataforma/cursos/")({
+  loader: async ({ context: { cliente } }) => {
+    const [jornadas, cursos] = await Promise.all([
+      cliente.conteudoGestao.listarJornadas(),
+      cliente.conteudoGestao.listarCursos(),
+    ]);
+    return { jornadas, cursos };
+  },
+  head: () => ({
+    meta: [{ title: "Cursos e jornadas · Plataforma · Trilhas" }],
+  }),
+  component: TelaCursos,
+});
+
+function TelaCursos() {
+  const { jornadas, cursos } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [criando, setCriando] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <CabecalhoTela
+        titulo="Cursos e jornadas"
+        acao={
+          criando ? null : (
+            <Button onClick={() => setCriando(true)}>
+              <Plus aria-hidden />
+              Novo curso
+            </Button>
+          )
+        }
+      >
+        Todo o catálogo, de todas as jornadas. O aluno só vê o que foi publicado
+        e está no pacote da empresa dele.
+      </CabecalhoTela>
+
+      {criando ? (
+        <Card asChild>
+          <section aria-labelledby="novo-curso">
+            <div className="flex items-center justify-between gap-4">
+              <h2 id="novo-curso" className="text-titulo-3">
+                Novo curso
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Fechar o novo curso"
+                onClick={() => setCriando(false)}
+              >
+                <X aria-hidden />
+              </Button>
+            </div>
+            <FormCurso
+              jornadas={jornadas}
+              inicial={null}
+              rotuloEnviar="Criar rascunho"
+              aoEnviar={async (dados) => {
+                const resultado = await chamar(
+                  cliente.conteudoGestao.criarCurso(dados),
+                );
+                if (!resultado.ok)
+                  return `Não conseguimos criar o curso: ${resultado.mensagem}`;
+                await router.navigate({
+                  to: "/plataforma/cursos/$cursoId",
+                  params: { cursoId: resultado.valor.id },
+                });
+                return null;
+              }}
+            />
+          </section>
+        </Card>
+      ) : null}
+
+      {jornadas.length === 0 ? (
+        <EstadoVazio titulo="Nenhuma jornada" nivel="h2">
+          As jornadas organizam os cursos por pilar.
+        </EstadoVazio>
+      ) : (
+        jornadas.map((jornada) => {
+          const daJornada = cursos.filter(
+            (curso) => curso.rascunho.jornadaId === jornada.id,
+          );
+          return (
+            <section
+              key={jornada.id}
+              className="flex flex-col gap-4"
+              aria-labelledby={`jornada-${jornada.id}`}
+            >
+              <div className="flex flex-col gap-1">
+                <p className="rotulo">{jornada.tema}</p>
+                <h2 id={`jornada-${jornada.id}`} className="text-titulo-3">
+                  {jornada.nome}
+                </h2>
+              </div>
+              {daJornada.length === 0 ? (
+                <p className="text-muted-foreground">
+                  Nenhum curso nesta jornada.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {daJornada.map((curso) => (
+                    <li key={curso.id}>
+                      <Link
+                        to="/plataforma/cursos/$cursoId"
+                        params={{ cursoId: curso.id }}
+                        className="flex items-center gap-4 rounded-cartao bg-card p-5 transition-colors hover:bg-muted"
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <h3 className="text-lg font-black">
+                            {curso.rascunho.titulo}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            {curso.rascunho.subtitulo} ·{" "}
+                            {formatarDuracao(curso.rascunho.duracaoMinutos)}
+                          </p>
+                        </div>
+                        <SeloSituacao
+                          situacao={situacaoConteudo(
+                            curso.rascunho,
+                            curso.publicado,
+                          )}
+                        />
+                        <ChevronRight aria-hidden className="size-5 shrink-0" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })
+      )}
+    </div>
+  );
+}
