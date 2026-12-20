@@ -94,6 +94,22 @@ export const pedidoTitularSchema = z.strictObject({
 });
 export type PedidoTitular = z.infer<typeof pedidoTitularSchema>;
 
+export const filtroPedidosTitularSchema = z.strictObject({
+  estado: estadoPedidoTitularSchema.nullable(),
+});
+export type FiltroPedidosTitular = z.infer<typeof filtroPedidosTitularSchema>;
+
+// O painel opera pelo protocolo opaco; não precisa saber a identidade do
+// titular nem da pessoa que atendeu o pedido.
+export const resumoPedidoTitularSchema = pedidoTitularSchema.omit({
+  usuarioId: true,
+  atendidoPor: true,
+});
+export type ResumoPedidoTitular = z.infer<typeof resumoPedidoTitularSchema>;
+export const pedidosTitularPlataformaSchema = z.strictObject({
+  pedidos: z.array(resumoPedidoTitularSchema).readonly(),
+});
+
 export const criarPedidoTitularEntradaSchema = z.strictObject({
   tipo: tipoPedidoTitularSchema,
 });
@@ -186,8 +202,18 @@ export const registroAuditoriaSchema = z.strictObject({
 });
 export type RegistroAuditoria = z.infer<typeof registroAuditoriaSchema>;
 
+export const escopoAuditoriaSchema = z.strictObject({
+  empresaId: empresaIdSchema,
+});
+export type EscopoAuditoria = z.infer<typeof escopoAuditoriaSchema>;
+export const registroAuditoriaPlataformaSchema = registroAuditoriaSchema.omit({
+  usuarioId: true,
+});
+export type RegistroAuditoriaPlataforma = z.infer<
+  typeof registroAuditoriaPlataformaSchema
+>;
 export const lerAuditoriaSaidaSchema = z.strictObject({
-  registros: z.array(registroAuditoriaSchema).readonly(),
+  registros: z.array(registroAuditoriaPlataformaSchema).readonly(),
 });
 export type LerAuditoriaSaida = z.infer<typeof lerAuditoriaSaidaSchema>;
 
@@ -233,7 +259,26 @@ export const privacidadeContrato = {
         },
       }),
   ),
-  lerAuditoria: rotaAutenticada((base) => base.output(lerAuditoriaSaidaSchema)),
+  listarPedidosTitular: rotaAutenticada((base) =>
+    base
+      .input(filtroPedidosTitularSchema)
+      .output(pedidosTitularPlataformaSchema),
+  ),
+  lerAuditoria: rotaAutenticada((base) =>
+    base
+      .input(escopoAuditoriaSchema)
+      .output(lerAuditoriaSaidaSchema)
+      .errors({
+        AUDITORIA_INDISPONIVEL: {
+          status: 503,
+          message: "Auditoria indisponível",
+        },
+        AUDITORIA_PRAZO_EXCEDIDO: {
+          status: 504,
+          message: "Prazo da auditoria excedido",
+        },
+      }),
+  ),
   explicarItem: rotaAutenticada((base) =>
     base.input(explicarItemEntradaSchema).output(explicarItemSaidaSchema),
   ),
