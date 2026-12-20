@@ -8,19 +8,15 @@ import {
   versaoConteudoIdSchema,
   type AulaEditor,
   type AulaId,
-  type AulaPublicada,
   type ContextoAutenticado,
-  type CursoDetalhe,
-  type CursoEditor,
+  type Empresa,
+  type EmpresaId,
   type CursoId,
-  type DocumentoEditor,
-  type Jornada,
-  type JornadaId,
   type ModuloId,
-  type VersaoConteudoId,
 } from "@mind/contrato";
 
-import { criarCatalogoDemo } from "./conteudo-dados";
+import type { AcervoMock } from "./conteudo-dados";
+import type { ConteudoEvento } from "./saida";
 import type { criarDefinidores } from "./contexto";
 
 interface ErrosMock {
@@ -40,31 +36,6 @@ const posicaoFinal = (itens: readonly { posicao: number }[]) =>
   itens.reduce((atual, item) => Math.max(atual, item.posicao), 0) + 1;
 const porPosicao = (a: { posicao: number }, b: { posicao: number }) =>
   a.posicao - b.posicao;
-const aulaResumo = ({ id, titulo, tipo, duracaoMinutos }: AulaPublicada) => ({
-  id,
-  titulo,
-  tipo,
-  duracaoMinutos,
-});
-const cursoResumo = ({
-  id,
-  titulo,
-  jornadaId,
-  subtitulo,
-  duracaoMinutos,
-  totalAulas,
-  tipos,
-  encontro,
-}: CursoDetalhe) => ({
-  id,
-  titulo,
-  jornadaId,
-  subtitulo,
-  duracaoMinutos,
-  totalAulas,
-  tipos,
-  encontro,
-});
 const apagar = <I, T>(mapa: Map<I, T>, id: I, errors: ErrosMock) => {
   if (!mapa.delete(id)) throw errors.NAO_ENCONTRADO();
 };
@@ -89,16 +60,12 @@ const reordenar = <I, T extends { id: I; posicao: number }>(
 
 export const criarMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
+  acervo: AcervoMock,
+  lerPacote: (empresaId: EmpresaId) => Empresa["pacote"] | undefined,
+  registrar: (empresaId: EmpresaId, em: Date, fato: ConteudoEvento) => void,
 ) => {
-  const { jornadas, cursos, modulos, aulas, versoes } = criarCatalogoDemo();
-  const documentos = new Map<DocumentoEditor["id"], DocumentoEditor>();
-  const versoesDocs = new Map<
-    VersaoConteudoId,
-    {
-      readonly id: DocumentoEditor["id"];
-      readonly dados: DocumentoEditor["rascunho"];
-    }
-  >();
+  const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
+    acervo;
 
   const modulosDoCurso = (id: CursoId) =>
     [...modulos.values()].filter((m) => m.cursoId === id).sort(porPosicao);
@@ -117,125 +84,9 @@ export const criarMockConteudo = (
     for (const modulo of modulosDoCurso(id)) apagarModulo(modulo.id, errors);
   };
 
-  const pacotePonte = new Set([
-    "curso-decisao-sob-pressao",
-    "curso-foco-e-atencao-no-trabalho-hibrido",
-    "curso-produtividade-sustentavel-e-burnout",
-    "curso-seguranca-psicologica-na-pratica",
-    "curso-feedback-erro-e-aprendizagem",
-    "curso-accountability-sem-medo",
-  ]);
-  const temPacote = (ctx: ContextoAutenticado, id: CursoId) =>
-    ctx.empresaId === "empresa-lumen" ||
-    (ctx.empresaId === "empresa-ponte" && pacotePonte.has(id));
-  const publicado = (ctx: ContextoAutenticado, registro: CursoEditor) => {
-    const dados = registro.publicado;
-    if (dados === null || !temPacote(ctx, registro.id)) return undefined;
-    const jornada = jornadas.get(dados.jornadaId);
-    if (jornada === undefined) return undefined;
-    const filhos = modulosDoCurso(registro.id).flatMap((m) => {
-      const publicadas = aulasDoModulo(m.id).flatMap(({ publicada }) =>
-        publicada === null ? [] : [publicada],
-      );
-      return publicadas.length === 0 ? [] : [{ modulo: m, publicadas }];
-    });
-    const aulasCurso = filhos.flatMap(({ modulo, publicadas }) =>
-      publicadas.map((aula) => ({
-        aula,
-        modulo: {
-          id: modulo.id,
-          titulo: modulo.titulo,
-          posicao: modulo.posicao,
-        },
-      })),
-    );
-    if (aulasCurso.length === 0) return undefined;
-    const curso: CursoDetalhe = {
-      ...dados,
-      id: registro.id,
-      totalAulas: aulasCurso.length,
-      tipos: [...new Set(aulasCurso.map(({ aula }) => aula.tipo))],
-      modulos: filhos.map(({ modulo, publicadas }) => ({
-        id: modulo.id,
-        titulo: modulo.titulo,
-        posicao: modulo.posicao,
-        aulas: publicadas.map(aulaResumo),
-      })),
-    };
-    return { curso, jornada, aulasCurso };
-  };
-  const leitor = (context: ContextoAutenticado, errors: ErrosMock) => {
-    if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
-  };
-  const catalogo = (ctx: ContextoAutenticado) => {
-    const visiveis = new Map<
-      JornadaId,
-      { jornada: Jornada; cursos: ReturnType<typeof cursoResumo>[] }
-    >();
-    const registros = [...cursos.values()]
-      .flatMap((registro) => {
-        const resultado = publicado(ctx, registro);
-        return resultado === undefined ? [] : [resultado];
-      })
-      .sort((a, b) => a.curso.titulo.localeCompare(b.curso.titulo));
-    for (const { curso, jornada } of registros) {
-      const atual = visiveis.get(jornada.id);
-      if (atual === undefined)
-        visiveis.set(jornada.id, { jornada, cursos: [cursoResumo(curso)] });
-      else atual.cursos.push(cursoResumo(curso));
-    }
-    return { jornadas: [...visiveis.values()] };
-  };
-
-  const a = contrato.conteudo;
   const g = contrato.conteudoGestao;
   const v = contrato.conteudoVersoes;
   return {
-    conteudo: {
-      catalogo: autenticada(a.catalogo).handler(({ context, errors }) => {
-        leitor(context, errors);
-        return catalogo(context);
-      }),
-      jornada: autenticada(a.jornada).handler(({ context, input, errors }) => {
-        leitor(context, errors);
-        return exigir(
-          catalogo(context).jornadas.find(
-            ({ jornada }) => jornada.id === input.jornadaId,
-          ),
-          errors,
-        );
-      }),
-      curso: autenticada(a.curso).handler(({ context, input, errors }) => {
-        leitor(context, errors);
-        const { curso, jornada } = exigir(
-          publicado(context, exigir(cursos.get(input.cursoId), errors)),
-          errors,
-        );
-        return { curso, jornada };
-      }),
-      aula: autenticada(a.aula).handler(({ context, input, errors }) => {
-        leitor(context, errors);
-        const a = exigir(aulas.get(input.aulaId), errors);
-        const m = exigir(modulos.get(a.moduloId), errors);
-        const { curso, jornada, aulasCurso } = exigir(
-          publicado(context, exigir(cursos.get(m.cursoId), errors)),
-          errors,
-        );
-        const indice = aulasCurso.findIndex(
-          ({ aula }) => aula.id === input.aulaId,
-        );
-        const { aula, modulo } = exigir(aulasCurso[indice], errors);
-        const anterior = aulasCurso[indice - 1];
-        const proxima = aulasCurso[indice + 1];
-        return {
-          aula,
-          modulo,
-          curso: { id: curso.id, titulo: curso.titulo, jornada },
-          anterior: anterior === undefined ? null : aulaResumo(anterior.aula),
-          proxima: proxima === undefined ? null : aulaResumo(proxima.aula),
-        };
-      }),
-    },
     conteudoGestao: {
       listarJornadas: autenticada(g.listarJornadas).handler(
         ({ context, errors }) => {
@@ -249,6 +100,7 @@ export const criarMockConteudo = (
           const id = jornadaIdSchema.parse(crypto.randomUUID());
           const jornada = { id, ...input };
           jornadas.set(id, jornada);
+          acervo.atualizarPublicados();
           return jornada;
         },
       ),
@@ -258,6 +110,7 @@ export const criarMockConteudo = (
           exigir(jornadas.get(input.jornadaId), errors);
           const jornada = { id: input.jornadaId, ...input.dados };
           jornadas.set(jornada.id, jornada);
+          acervo.atualizarPublicados();
           return jornada;
         },
       ),
@@ -271,6 +124,7 @@ export const criarMockConteudo = (
             else if (curso.publicado?.jornadaId === input.jornadaId)
               cursos.set(curso.id, { ...curso, publicado: null });
           }
+          acervo.atualizarPublicados();
         },
       ),
       listarCursos: autenticada(g.listarCursos).handler(
@@ -305,6 +159,7 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarCurso(input.cursoId, errors);
+          acervo.atualizarPublicados();
         },
       ),
       publicarCurso: autenticada(g.publicarCurso).handler(
@@ -313,6 +168,11 @@ export const criarMockConteudo = (
           const atual = exigir(cursos.get(input.cursoId), errors);
           const curso = { ...atual, publicado: atual.rascunho };
           cursos.set(curso.id, curso);
+          acervo.atualizarPublicados();
+          registrar(context.empresaId, new Date(), {
+            tipo: "curso.publicado",
+            payload: { cursoId: curso.id },
+          });
           return curso;
         },
       ),
@@ -345,6 +205,7 @@ export const criarMockConteudo = (
             ...input.dados,
           };
           modulos.set(modulo.id, modulo);
+          acervo.atualizarPublicados();
           return modulo;
         },
       ),
@@ -352,6 +213,7 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarModulo(input.moduloId, errors);
+          acervo.atualizarPublicados();
         },
       ),
       reordenarModulos: autenticada(g.reordenarModulos).handler(
@@ -359,6 +221,7 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           exigir(cursos.get(input.cursoId), errors);
           reordenar(modulos, modulosDoCurso(input.cursoId), input.ids, errors);
+          acervo.atualizarPublicados();
         },
       ),
       listarAulas: autenticada(g.listarAulas).handler(
@@ -399,6 +262,12 @@ export const criarMockConteudo = (
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
           aulas.set(atual.id, { ...atual, publicada: atual.rascunho });
           versoes.set(versaoId, atual.rascunho);
+          acervo.atualizarPublicados();
+          const { cursoId } = exigir(modulos.get(atual.moduloId), errors);
+          registrar(context.empresaId, new Date(), {
+            tipo: "aula.publicada",
+            payload: { aulaId: atual.id, cursoId, versaoId },
+          });
           return { versaoId };
         },
       ),
@@ -406,6 +275,7 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarAula(input.aulaId, errors);
+          acervo.atualizarPublicados();
         },
       ),
       reordenarAulas: autenticada(g.reordenarAulas).handler(
@@ -413,6 +283,7 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           exigir(modulos.get(input.moduloId), errors);
           reordenar(aulas, aulasDoModulo(input.moduloId), input.ids, errors);
+          acervo.atualizarPublicados();
         },
       ),
       listarDocumentos: autenticada(g.listarDocumentos).handler(
@@ -448,6 +319,10 @@ export const criarMockConteudo = (
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
           documentos.set(atual.id, { ...atual, publicado: atual.rascunho });
           versoesDocs.set(versaoId, { id: atual.id, dados: atual.rascunho });
+          registrar(context.empresaId, new Date(), {
+            tipo: "documento_apoio.publicado",
+            payload: { documentoId: atual.id, versaoId },
+          });
           return { versaoId };
         },
       ),
@@ -462,15 +337,24 @@ export const criarMockConteudo = (
     },
     conteudoVersoes: {
       aula: autenticada(v.aula).handler(({ context, input, errors }) => {
-        leitor(context, errors);
+        if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
         const versao = exigir(versoes.get(input.versaoId), errors);
         if (versao.id !== input.aulaId) throw errors.NAO_ENCONTRADO();
-        const aula = exigir(aulas.get(versao.id), errors);
-        const mod = exigir(modulos.get(aula.moduloId), errors);
-        exigir(
-          publicado(context, exigir(cursos.get(mod.cursoId), errors)),
-          errors,
-        );
+        if (!context.papeis.includes("plataforma")) {
+          const aula = exigir(acervo.catalogo.aulas.get(versao.id), errors);
+          const curso = exigir(
+            acervo.catalogo.cursos.get(aula.cursoId),
+            errors,
+          );
+          const pacote = lerPacote(context.empresaId);
+          if (
+            pacote === undefined ||
+            (!pacote.jornadas.includes(curso.base.jornadaId) &&
+              !pacote.cursos.includes(curso.base.id))
+          ) {
+            throw errors.NAO_ENCONTRADO();
+          }
+        }
         return versao;
       }),
       documento: autenticada(v.documento).handler(

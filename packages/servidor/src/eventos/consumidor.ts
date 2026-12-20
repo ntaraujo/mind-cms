@@ -2,21 +2,54 @@ import {
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
+  type EventoDominio,
+  type EventoDominioId,
 } from "@mind/contrato";
-import { Data, Effect } from "effect";
+import { Data, Effect, Result } from "effect";
 
-import { ServicoBanco, type ContextoBanco } from "../banco/servico";
+import {
+  ServicoBanco,
+  type ContextoBanco,
+  type TransacaoComContexto,
+} from "../banco/servico";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
 }> {}
 
+export class FalhaRecebimento<Causa> extends Data.TaggedError(
+  "FalhaRecebimento",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly causa: Causa;
+}> {}
+
+export class FalhaAposCommit<Causa> extends Data.TaggedError(
+  "FalhaAposCommit",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly causa: Causa;
+}> {}
+
+export class FalhaLoteRecebimentos<Falha> extends Data.TaggedError(
+  "FalhaLoteRecebimentos",
+)<{
+  readonly falhas: ReadonlyArray<Falha>;
+}> {}
+
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
-export const registrarRecebimentos = (corpos: ReadonlyArray<unknown>) =>
+export const registrarRecebimentos = <E, R, EP, RP>(
+  corpos: ReadonlyArray<unknown>,
+  consumir: (
+    transacao: TransacaoComContexto,
+    evento: EventoDominio,
+  ) => Effect.Effect<void, E, R>,
+  aposCommit: (evento: EventoDominio) => Effect.Effect<void, EP, RP>,
+) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    yield* Effect.forEach(corpos, (corpo) =>
+    const resultados = yield* Effect.forEach(corpos, (corpo) =>
       Effect.gen(function* () {
         const resultado = eventoDominioSchema.safeParse(corpo);
         if (!resultado.success) {
@@ -29,9 +62,28 @@ export const registrarRecebimentos = (corpos: ReadonlyArray<unknown>) =>
           empresaId: evento.empresa,
           usuarioId: usuarioSistema,
         };
-        yield* banco.executar(contexto, (transacao) =>
-          transacao.registrarRecebimento(evento),
+        yield* banco
+          .executar(contexto, (transacao) =>
+            Effect.gen(function* () {
+              if (yield* transacao.registrarRecebimento(evento)) {
+                yield* consumir(transacao, evento);
+              }
+            }),
+          )
+          .pipe(
+            Effect.mapError(
+              (causa) => new FalhaRecebimento({ eventoId: evento.id, causa }),
+            ),
+          );
+        yield* aposCommit(evento).pipe(
+          Effect.mapError(
+            (causa) => new FalhaAposCommit({ eventoId: evento.id, causa }),
+          ),
         );
-      }),
+      }).pipe(Effect.result),
     );
+    const falhas = resultados.flatMap((resultado) =>
+      Result.isFailure(resultado) ? [resultado.failure] : [],
+    );
+    if (falhas.length > 0) return yield* new FalhaLoteRecebimentos({ falhas });
   });
