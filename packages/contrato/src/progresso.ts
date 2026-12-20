@@ -91,9 +91,17 @@ export const progressoCursoSchema = z.strictObject({
 });
 export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
 
+/** Faixa de aulas por semana que a meta aceita; a tela oferece a faixa toda. */
+export const META_SEMANAL_MINIMA = 1;
+export const META_SEMANAL_MAXIMA = 20;
+export const aulasPorSemanaSchema = z
+  .int()
+  .min(META_SEMANAL_MINIMA)
+  .max(META_SEMANAL_MAXIMA);
+
 /** Meta semanal escolhida pelo aluno. Faltar um dia não zera nada. */
 export const metaSemanalSchema = z.strictObject({
-  aulasPorSemana: z.int().min(1).max(20),
+  aulasPorSemana: aulasPorSemanaSchema,
   origem: z.enum(["padrao", "aluno"]),
   semana: z.strictObject({
     inicio: z.iso.date(),
@@ -197,7 +205,7 @@ export const progressoContrato = {
   ),
   definirMetaSemanal: rotaAutenticada((base) =>
     base
-      .input(z.strictObject({ aulasPorSemana: z.int().min(1).max(20) }))
+      .input(z.strictObject({ aulasPorSemana: aulasPorSemanaSchema }))
       .output(metaSemanalSchema),
   ),
   selo: rotaPublica((base) =>

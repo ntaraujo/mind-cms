@@ -3,6 +3,7 @@ import { LinkDoSelo } from "@/componentes/certificado";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { Award, BookOpenCheck, Clock, Lock, Target } from "lucide-react";
 
+import { META_SEMANAL_MAXIMA, META_SEMANAL_MINIMA } from "@mind/contrato";
 import type { MetaSemanal } from "@mind/contrato";
 
 import { EstadoVazio } from "../../componentes/estados";
@@ -46,7 +47,10 @@ export const Route = createFileRoute("/_aluno/progresso")({
 });
 
 const diasDaSemana = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-const opcoesMeta = [1, 2, 3, 4, 5, 7];
+const opcoesMeta = Array.from(
+  { length: META_SEMANAL_MAXIMA - META_SEMANAL_MINIMA + 1 },
+  (_, indice) => META_SEMANAL_MINIMA + indice,
+);
 
 function AjustarMeta({ meta }: { meta: MetaSemanal }) {
   const { cliente } = Route.useRouteContext();
@@ -102,7 +106,7 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
           variant="outline"
           size="lg"
           spacing={2}
-          className="grid w-full grid-cols-3"
+          className="grid w-full grid-cols-4 sm:grid-cols-5"
         >
           {opcoesMeta.map((opcao) => (
             <ToggleGroupItem key={opcao} value={String(opcao)}>
