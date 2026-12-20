@@ -1,7 +1,10 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
-import { conteudoContrato } from "./conteudo";
+import { bemEstarContrato } from "./bem-estar";
 import { eventosAoVivoContrato } from "./eventos-ao-vivo";
+import { notificacoesContrato } from "./notificacoes";
+import { tutorContrato } from "./tutor";
+import { conteudoContrato } from "./conteudo";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
 import { metricasContrato } from "./metricas";
@@ -11,6 +14,9 @@ import { progressoContrato } from "./progresso";
 import { recomendacaoContrato } from "./recomendacao";
 
 export * from "./agendamento";
+export * from "./bem-estar";
+export * from "./notificacoes";
+export * from "./tutor";
 export * from "./configuracao";
 export * from "./conteudo";
 export * from "./contexto";
@@ -31,7 +37,6 @@ export * from "./recomendacao";
 export * from "./rota";
 
 export const contrato = {
-  eventosAoVivo: eventosAoVivoContrato,
   identidade: identidadeContrato,
   empresas: empresasContrato,
   metricas: metricasContrato,
@@ -40,9 +45,13 @@ export const contrato = {
   conteudo: conteudoContrato,
   progresso: progressoContrato,
   recomendacao: recomendacaoContrato,
+  bemEstar: bemEstarContrato,
+  notificacoes: notificacoesContrato,
+  eventosAoVivo: eventosAoVivoContrato,
+  tutor: tutorContrato,
 };
 
 export type Contrato = typeof contrato;
 
-/** O cliente tipado do contrato, o que a UI usa contra qualquer implementação. */
+/** O cliente público é inferido do contrato completo. */
 export type ClienteContrato = ContractRouterClient<Contrato>;

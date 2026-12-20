@@ -1,11 +1,14 @@
-import { payloadMidiaEnviadaSchema } from "./midia";
-import { z } from "zod";
+import { checkinRespondidoPayloadSchema } from "./bem-estar";
 import {
   eventoAgendadoPayloadSchema,
   gravacaoAnexadaPayloadSchema,
   inscricaoConfirmadaPayloadSchema,
   presencaRegistradaPayloadSchema,
 } from "./eventos-ao-vivo";
+import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
+import { tutorRespondidoPayloadSchema } from "./tutor";
+import { payloadMidiaEnviadaSchema } from "./midia";
+import { z } from "zod";
 import {
   empresaCriadaPayloadSchema,
   pacoteAlteradoPayloadSchema,
@@ -55,12 +58,6 @@ const certificadoEmitido = z.strictObject({
   usuarioId: usuarioIdSchema,
   certificadoId: certificadoIdSchema,
 });
-const respostaTutor = z.strictObject({
-  tema: z.string().min(1),
-  teveFonte: z.boolean(),
-  latenciaMs: z.int().nonnegative(),
-});
-
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
   versao: z.int().positive(),
@@ -124,10 +121,9 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
   eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
   evento("documento_apoio.publicado"),
-  eventoComPayload("tutor.respondido", respostaTutor),
-  evento("checkin.respondido"),
-  evento("sinal.recebido"),
-  evento("prioridade.definida"),
+  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
+  eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
+  eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),
     payload: empresaCriadaPayloadSchema,
