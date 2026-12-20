@@ -94,6 +94,18 @@ export const criarIdentidadeNavegador = (
     const { publica, autenticada } = criarDefinidores(resolver);
     const rotas = contrato.identidade;
     return {
+      alunoPertenceAMinhaEmpresa: autenticada(
+        rotas.alunoPertenceAMinhaEmpresa,
+      ).handler(({ context, input, errors }) => {
+        if (!admin(context, "identidade.alunoPertenceAMinhaEmpresa"))
+          throw errors.SEM_PERMISSAO();
+        const conta = contas.get(input.usuarioId);
+        return (
+          conta !== undefined &&
+          conta.empresaId === context.empresaId &&
+          conta.papeis.includes("aluno")
+        );
+      }),
       entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {
         const email = input.email.trim().toLowerCase();
         const hash = await resumoDaSenha(email, input.senha);

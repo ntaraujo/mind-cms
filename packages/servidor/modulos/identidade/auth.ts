@@ -10,7 +10,7 @@ import {
   adminAc as papelEmpresa,
   memberAc,
 } from "better-auth/plugins/organization/access";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
   eventoDominioIdSchema,
@@ -252,6 +252,28 @@ export const criarOperacoesIdentidade = (
   };
   return {
     sessaoAtual,
+    alunoPertenceAMinhaEmpresa: (
+      contexto: ContextoAutenticado,
+      usuarioId: UsuarioId,
+    ) =>
+      executar(async (tx) => {
+        await contextoDaEmpresa(tx, contexto);
+        const [aluno] = await tx
+          .select({ banido: usuarioIdentidade.banned })
+          .from(membroIdentidade)
+          .innerJoin(
+            usuarioIdentidade,
+            eq(usuarioIdentidade.id, membroIdentidade.userId),
+          )
+          .where(
+            and(
+              eq(membroIdentidade.organizationId, contexto.empresaId),
+              eq(membroIdentidade.userId, usuarioId),
+              eq(membroIdentidade.role, "aluno"),
+            ),
+          );
+        return aluno !== undefined && aluno.banido !== true;
+      }),
     cadastrarAluno: (contexto: ContextoAutenticado, entrada: CadastroAluno) =>
       executar(async (tx, auth) => {
         await contextoDaEmpresa(tx, contexto);
