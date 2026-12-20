@@ -7,21 +7,34 @@ import {
   type RegistrarConsentimentoEntrada,
 } from "@mind/contrato";
 import { and, desc, eq } from "drizzle-orm";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { exigirTitularNaoRemovido } from "./exclusao";
 import { consentimentos } from "./schema";
 
+export class ContextoTitularNecessario extends Data.TaggedError(
+  "ContextoTitularNecessario",
+) {}
+
+const titularDaTransacao = (transacao: TransacaoComContexto) =>
+  Effect.gen(function* () {
+    const contexto = transacao.contexto;
+    if ("escopo" in contexto || contexto.usuarioId === null) {
+      return yield* new ContextoTitularNecessario();
+    }
+    return { empresaId: contexto.empresaId, usuarioId: contexto.usuarioId };
+  });
+
 export const gravarConsentimento = (
   transacao: TransacaoComContexto,
-  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
   entrada: RegistrarConsentimentoEntrada,
   id: ConsentimentoId,
   registradoEm: Date,
 ) =>
   Effect.gen(function* () {
+    const contexto = yield* titularDaTransacao(transacao);
     yield* exigirTitularNaoRemovido(transacao, contexto);
     const [anterior] = yield* transacao.consultas
       .select({ ordem: consentimentos.ordem })
@@ -46,10 +59,10 @@ export const gravarConsentimento = (
 
 export const verificarConsentimentoCheckin = (
   transacao: TransacaoComContexto,
-  contexto: ContextoAutenticado,
   consentimentoId: ConsentimentoId,
 ) =>
   Effect.gen(function* () {
+    const contexto = yield* titularDaTransacao(transacao);
     const ativo = yield* exigirTitularNaoRemovido(transacao, contexto).pipe(
       Effect.as(true),
       Effect.catchTag("TitularRemovido", () => Effect.succeed(false)),
@@ -94,7 +107,6 @@ export const registrarConsentimento = (
       Effect.gen(function* () {
         yield* gravarConsentimento(
           transacao,
-          contexto,
           entrada,
           registro.id,
           registro.registradoEm,
