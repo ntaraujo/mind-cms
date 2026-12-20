@@ -136,6 +136,13 @@ function Relatorio({
                     ) : null}
                     <span className="ml-auto font-bold">
                       Nota {nota(caso.nota)}
+                      <span className="sr-only"> de 10</span>
+                      <span
+                        aria-hidden
+                        className="text-sm font-normal text-muted-foreground"
+                      >
+                        /10
+                      </span>
                     </span>
                   </div>
                   <p className="leitura">{caso.justificativa}</p>
