@@ -1,0 +1,122 @@
+{
+  "empresa-lumen-aluno-01": {
+    "nome": "Isabel Nogueira",
+    "cargo": "Coordenadora de operações"
+  },
+  "empresa-lumen-aluno-02": {
+    "nome": "Davi Teles",
+    "cargo": "Analista de manutenção"
+  },
+  "empresa-lumen-aluno-03": {
+    "nome": "Teresa Ventura",
+    "cargo": "Especialista de recursos humanos"
+  },
+  "empresa-lumen-aluno-04": {
+    "nome": "Rafael Paiva",
+    "cargo": "Planejador de campo"
+  },
+  "empresa-lumen-aluno-05": {
+    "nome": "Marina Saldanha",
+    "cargo": "Técnica de segurança"
+  },
+  "empresa-lumen-aluno-06": {
+    "nome": "Vitor Lemos",
+    "cargo": "Supervisor de turno"
+  },
+  "empresa-lumen-aluno-07": {
+    "nome": "Helena Bittencourt",
+    "cargo": "Analista de treinamento"
+  },
+  "empresa-lumen-aluno-08": {
+    "nome": "André Muniz",
+    "cargo": "Engenheiro de projetos"
+  },
+  "empresa-lumen-aluno-09": {
+    "nome": "Joana Ferraz",
+    "cargo": "Assistente de operações"
+  },
+  "empresa-lumen-aluno-10": {
+    "nome": "Mateus Viana",
+    "cargo": "Técnico de automação"
+  },
+  "empresa-lumen-aluno-11": {
+    "nome": "Clara Resende",
+    "cargo": "Líder de manutenção"
+  },
+  "empresa-lumen-aluno-12": {
+    "nome": "Bruno Ramires",
+    "cargo": "Analista de suprimentos"
+  },
+  "empresa-lumen-aluno-13": {
+    "nome": "Simone Valença",
+    "cargo": "Coordenadora administrativa"
+  },
+  "empresa-lumen-aluno-14": {
+    "nome": "Lucas Amaral",
+    "cargo": "Projetista"
+  },
+  "empresa-lumen-aluno-15": {
+    "nome": "Natália Siqueira",
+    "cargo": "Analista de qualidade"
+  },
+  "empresa-lumen-aluno-16": {
+    "nome": "Caio Ribeiro",
+    "cargo": "Supervisor de logística"
+  },
+  "empresa-lumen-aluno-17": {
+    "nome": "Sofia Mendonça",
+    "cargo": "Analista financeira"
+  },
+  "empresa-lumen-aluno-18": {
+    "nome": "Otávio Freire",
+    "cargo": "Encarregado de campo"
+  },
+  "empresa-ponte-aluno-01": {
+    "nome": "Marta Coutinho",
+    "cargo": "Gestora de atendimento"
+  },
+  "empresa-ponte-aluno-02": {
+    "nome": "Renato Serpa",
+    "cargo": "Analista de sinistros"
+  },
+  "empresa-ponte-aluno-03": {
+    "nome": "Bárbara Coelho",
+    "cargo": "Especialista de recursos humanos"
+  },
+  "empresa-ponte-aluno-04": {
+    "nome": "Tiago Braga",
+    "cargo": "Analista de risco"
+  },
+  "empresa-ponte-aluno-05": {
+    "nome": "Beatriz Farias",
+    "cargo": "Assistente de seguros"
+  },
+  "empresa-ponte-aluno-06": {
+    "nome": "Érico Andrade",
+    "cargo": "Líder de produto"
+  },
+  "empresa-ponte-aluno-07": {
+    "nome": "Laura Ramos",
+    "cargo": "Consultora de atendimento"
+  },
+  "empresa-ponte-aluno-08": {
+    "nome": "Ivo Nascimento",
+    "cargo": "Supervisor comercial"
+  },
+  "empresa-ponte-aluno-09": {
+    "nome": "Júlia Moreira",
+    "cargo": "Analista de conformidade"
+  },
+  "empresa-ponte-aluno-10": {
+    "nome": "Felipe Macedo",
+    "cargo": "Analista de operações"
+  },
+  "empresa-ponte-aluno-11": {
+    "nome": "Rita Mesquita",
+    "cargo": "Coordenadora de treinamento"
+  },
+  "empresa-ponte-aluno-12": {
+    "nome": "Gilberto Reis",
+    "cargo": "Consultor de relacionamento"
+  }
+}

@@ -3,5 +3,9 @@
   "compilerOptions": {
     "composite": true
   },
-  "include": ["src", "conteudo/bem-estar/questionario.json"]
+  "include": [
+    "src",
+    "conteudo/bem-estar/questionario.json",
+    "conteudo/demonstracao/rotulos-alunos.json"
+  ]
 }
