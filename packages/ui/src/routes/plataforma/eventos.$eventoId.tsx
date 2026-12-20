@@ -122,11 +122,16 @@ const anexarGravacao = async (
   if (!pedido.ok)
     return `Não conseguimos o endereço de envio: ${pedido.mensagem}`;
   avisar("Enviando o vídeo");
-  const resposta = await fetch(pedido.valor.urlUpload, {
-    method: "PUT",
-    headers: pedido.valor.cabecalhosUpload,
-    body: arquivo,
-  });
+  let resposta: Response;
+  try {
+    resposta = await fetch(pedido.valor.urlUpload, {
+      method: "PUT",
+      headers: pedido.valor.cabecalhosUpload,
+      body: arquivo,
+    });
+  } catch (erro) {
+    return `Não conseguimos chegar ao armazenamento para enviar o vídeo: ${mensagemDe(erro)}`;
+  }
   if (!resposta.ok) {
     return `O armazenamento recusou o vídeo (HTTP ${resposta.status}).`;
   }
