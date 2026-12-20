@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import type { Empresa } from "@mind/contrato";
 
@@ -28,9 +28,13 @@ export const Route = createFileRoute("/plataforma/empresas")({
 });
 
 function Empresas() {
-  const { empresas, jornadas, cursos } = Route.useLoaderData();
+  const {
+    empresas: empresasCarregadas,
+    jornadas,
+    cursos,
+  } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const router = useRouter();
+  const [empresas, setEmpresas] = useState(empresasCarregadas);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [nome, setNome] = useState("");
   const [dias, setDias] = useState("");
@@ -42,12 +46,24 @@ function Empresas() {
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
   const emOperacao = useRef(false);
+  const alterado =
+    empresa === null
+      ? nome !== "" ||
+        dias !== "" ||
+        pacote.jornadas.length > 0 ||
+        pacote.cursos.length > 0
+      : dias !== String(empresa.retencao.conversasTutorDias) ||
+        JSON.stringify(pacote) !== JSON.stringify(empresa.pacote);
   useBlocker({
-    shouldBlockFn: () => ocupado,
-    enableBeforeUnload: ocupado,
+    shouldBlockFn: () =>
+      ocupado ||
+      (alterado && !window.confirm("Descartar as alterações da empresa?")),
+    enableBeforeUnload: ocupado || alterado,
   });
 
   function abrir(alvo: Empresa | null) {
+    if (alterado && !window.confirm("Descartar as alterações da empresa?"))
+      return;
     setEmpresa(alvo);
     setNome(alvo === null ? "" : alvo.nome);
     setDias(alvo === null ? "" : String(alvo.retencao.conversasTutorDias));
@@ -63,7 +79,7 @@ function Empresas() {
     setOcupado(true);
     setErro(null);
     try {
-      await comPrazo(
+      const criada = await comPrazo(
         120_000,
         "Prazo de criação excedido; confira a lista antes de repetir",
         (signal) =>
@@ -72,9 +88,12 @@ function Empresas() {
             { signal },
           ),
       );
-      await router.invalidate();
-      abrir(null);
-      setMensagem("Empresa criada.");
+      setEmpresas((atuais) => [...atuais, criada]);
+      setEmpresa(null);
+      setNome("");
+      setDias("");
+      setPacote({ jornadas: [], cursos: [] });
+      setMensagem(`Empresa ${criada.nome} criada.`);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -90,8 +109,9 @@ function Empresas() {
     setOcupado(true);
     setErro(null);
     try {
+      let atualizada: Empresa;
       if (operacao === "pacote") {
-        await comPrazo(
+        const pacoteSalvo = await comPrazo(
           120_000,
           "Prazo de alteração do pacote excedido; confira o resultado antes de repetir",
           (signal) =>
@@ -100,8 +120,10 @@ function Empresas() {
               { signal },
             ),
         );
+        atualizada = { ...alvo, pacote: pacoteSalvo };
+        setPacote(pacoteSalvo);
       } else {
-        await comPrazo(
+        const retencaoSalva = await comPrazo(
           120_000,
           "Prazo de alteração da retenção excedido; confira o resultado antes de repetir",
           (signal) =>
@@ -113,8 +135,13 @@ function Empresas() {
               { signal },
             ),
         );
+        atualizada = { ...alvo, retencao: retencaoSalva };
+        setDias(String(retencaoSalva.conversasTutorDias));
       }
-      await router.invalidate();
+      setEmpresa(atualizada);
+      setEmpresas((atuais) =>
+        atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
+      );
       setMensagem(
         operacao === "pacote" ? "Pacote alterado." : "Retenção alterada.",
       );
