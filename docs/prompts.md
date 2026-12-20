@@ -82,6 +82,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo (Nathan, pelo orquestrador)**: reinstalar Tailscale e Chromium sempre que o ambiente reiniciar; testar o modelo de dados pessoais no navegador e no celular emulado. Com o teste (q4 de 945 MB, ~3 GB, sem WebAssembly), o coordenador trocou o modelo para o `Xenova/bert-base-multilingual-cased-ner-hrl` em q8 (179 MB, menos de 1 s por frase). Depois, a lane passou a editar só `packages/ui` e `docs/prompts.md`: contrato, mock e servidor da #15 saíram do branch e serão entregues pelo Dots, a partir da lista enviada ao orquestrador.
 - **Segunda revisão independente do PR #43 (resumo fiel)**: sem laço de redirecionamento entre `/inicio` e `/sala` para conta só admin; `apagarConversa` com `agenda: "falhou"` não pode limpar a conversa como sucesso; falha do pedido de instalação visível; switch com alvo de 44 px e foco visível no botão de foto; "Por que estou vendo isso?" também em continuar e no lembrete de reflexão; roteiro manual com pedido de exclusão e uma ordem fora do comum. O orquestrador pediu a precedência admin, plataforma e aluno; como o painel admin ainda não existe neste app, a conta só admin cai numa tela de acesso explícita.
 
+## 2026-12-20 · Contrato único de atribuições (#48)
+
+- **Ferramenta**: assistente de desenvolvimento.
+- **Objetivo**: resolver a colisão entre as entregas de Configuração e Atribuições.
+- **Prompt (resumo fiel)**: manter camadas, padrões, escopo global explícito, RLS e outbox de Configuração; usar um registro canônico por chave, alvo e objeto, sem rotas ou eventos paralelos, propagando pelo contrato, mock e servidor.
+- **Saída**: uma família de rotas e um modelo de sobrescrita, com cadeias por objeto e migração gerada para banco de desenvolvimento recriado. Não converte dados legados nem altera o estado final.
+
 ## 2026-12-20 · Painel da equipe da plataforma (#17)
 
 - **Ferramenta**: Claude Code, na lane de UI, em paralelo ao PR #45 da #16.
