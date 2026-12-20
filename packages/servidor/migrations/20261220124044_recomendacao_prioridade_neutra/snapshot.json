@@ -1,0 +1,40 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d371d94d-09ee-4670-bb30-554ee413db83",
+  "prevIds": [
+    "53a26377-3b6f-4635-b44a-5d50d10a7152",
+    "4ec3f53c-bd33-4ee6-a112-215d64b9eb7c",
+    "c7569fba-c95c-4097-b4da-8357cfc114df"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "recomendacao_calculadas",
+        "decisao"
+      ],
+      "writes": [
+        "s|colprop|public.recomendacao_calculadas.decisao.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_calculadas",
+        "n|sch|public",
+        "n|col|public.recomendacao_calculadas.decisao"
+      ],
+      "sqlHash": "2a8d090fb262dc8f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"recomendacao_calculadas\",\"decisao\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

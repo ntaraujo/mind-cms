@@ -1,0 +1,1 @@
+ALTER TABLE "recomendacao_calculadas" ALTER COLUMN "decisao" DROP NOT NULL;

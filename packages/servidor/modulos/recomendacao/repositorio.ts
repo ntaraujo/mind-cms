@@ -6,7 +6,7 @@ import {
   type RecomendacaoCalculada,
   type UsuarioId,
 } from "@mind/contrato";
-import { and, asc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
@@ -34,7 +34,7 @@ export const gravarSinal = (tx: TransacaoComContexto, evento: EventoSinal) =>
     .onConflictDoNothing({ target: recomendacaoSinais.id })
     .pipe(Effect.asVoid);
 
-type RecorteAluno = {
+export type RecorteAluno = {
   readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId;
 };
@@ -65,50 +65,70 @@ export const lerDadosRecomendacao = (
     return { sinais, regras: regras.map(({ regra }) => regra) };
   });
 
-/** Persistência e evento compartilham commit; escritas concorrentes iguais não repetem saída. */
-export const registrarPrioridade = (
+const chaveDaProjecao = ({ empresaId, usuarioId }: RecorteAluno) =>
+  and(
+    eq(recomendacoesCalculadas.empresaId, empresaId),
+    eq(recomendacoesCalculadas.usuarioId, usuarioId),
+  );
+
+/** A linha neutra também é checkpoint: concorrentes nunca recalculam sem trava. */
+export const bloquearPrioridade = (
   tx: TransacaoComContexto,
-  { empresaId, usuarioId }: RecorteAluno,
+  recorte: RecorteAluno,
   agora: string,
-  decisao: RecomendacaoCalculada | null,
 ) =>
   Effect.gen(function* () {
-    if (decisao === null) {
-      yield* tx.consultas
-        .delete(recomendacoesCalculadas)
-        .where(
-          and(
-            eq(recomendacoesCalculadas.empresaId, empresaId),
-            eq(recomendacoesCalculadas.usuarioId, usuarioId),
-          ),
-        );
-      return;
-    }
-    const alteradas = yield* tx.consultas
+    yield* tx.consultas
       .insert(recomendacoesCalculadas)
-      .values({ empresaId, usuarioId, calculadaEm: agora, decisao })
-      .onConflictDoUpdate({
+      .values({ ...recorte, calculadaEm: agora, decisao: null })
+      .onConflictDoNothing({
         target: [
           recomendacoesCalculadas.empresaId,
           recomendacoesCalculadas.usuarioId,
         ],
-        set: { decisao, calculadaEm: agora, invalidadaEm: null },
-        setWhere: ne(recomendacoesCalculadas.decisao, decisao),
-      })
-      .returning({ usuarioId: recomendacoesCalculadas.usuarioId });
-    if (alteradas.length === 0) {
-      yield* tx.consultas
-        .update(recomendacoesCalculadas)
-        .set({ invalidadaEm: null, calculadaEm: agora })
-        .where(
-          and(
-            eq(recomendacoesCalculadas.empresaId, empresaId),
-            eq(recomendacoesCalculadas.usuarioId, usuarioId),
-            isNotNull(recomendacoesCalculadas.invalidadaEm),
-          ),
-        );
+      });
+    const [anterior] = yield* tx.consultas
+      .select({ decisao: recomendacoesCalculadas.decisao })
+      .from(recomendacoesCalculadas)
+      .where(chaveDaProjecao(recorte))
+      .for("update");
+    if (anterior === undefined)
+      return yield* Effect.fail(
+        new Error(
+          "Não foi possível bloquear a prioridade no recorte da empresa e do aluno",
+        ),
+      );
+    return anterior.decisao;
+  });
+
+/** Deve ser chamado com a linha bloqueada na mesma transação. */
+export const registrarPrioridade = (
+  tx: TransacaoComContexto,
+  recorte: RecorteAluno,
+  agora: string,
+  anterior: RecomendacaoCalculada | null,
+  decisao: RecomendacaoCalculada | null,
+) =>
+  Effect.gen(function* () {
+    const { empresaId, usuarioId } = recorte;
+    yield* tx.consultas
+      .update(recomendacoesCalculadas)
+      .set({ decisao, calculadaEm: agora, invalidadaEm: null })
+      .where(chaveDaProjecao(recorte));
+
+    if (decisao === null) return;
+    const {
+      cursoId,
+      jornadaId,
+      origem: { textoVisivel },
+    } = decisao;
+    if (
+      anterior !== null &&
+      anterior.cursoId === cursoId &&
+      anterior.jornadaId === jornadaId &&
+      anterior.origem.textoVisivel === textoVisivel
+    )
       return;
-    }
 
     yield* tx.registrarEvento({
       id: eventoDominioIdSchema.parse(crypto.randomUUID()),
@@ -116,12 +136,7 @@ export const registrarPrioridade = (
       versao: 1,
       empresa: empresaId,
       ocorridoEm: agora,
-      payload: {
-        usuarioId,
-        cursoId: decisao.cursoId,
-        jornadaId: decisao.jornadaId,
-        textoVisivel: decisao.origem.textoVisivel,
-      },
+      payload: { usuarioId, cursoId, jornadaId, textoVisivel },
     });
   });
 
