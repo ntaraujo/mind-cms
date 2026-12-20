@@ -1,0 +1,1 @@
+ALTER TABLE "recomendacao_perfis" FORCE ROW LEVEL SECURITY;

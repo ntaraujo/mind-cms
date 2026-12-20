@@ -2,6 +2,7 @@ import {
   eventoDominioIdSchema,
   type EmpresaId,
   type EventoDominio,
+  type PerfilAluno,
   type RecomendacaoCalculada,
   type UsuarioId,
 } from "@mind/contrato";
@@ -10,6 +11,7 @@ import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import {
+  recomendacaoPerfis,
   recomendacaoRegras,
   recomendacaoSinais,
   recomendacoesCalculadas,
@@ -122,3 +124,35 @@ export const registrarPrioridade = (
       },
     });
   });
+
+export const lerPerfil = (
+  tx: TransacaoComContexto,
+  { empresaId, usuarioId }: RecorteAluno,
+) =>
+  Effect.gen(function* () {
+    const [linha] = yield* tx.consultas
+      .select({ perfil: recomendacaoPerfis.perfil })
+      .from(recomendacaoPerfis)
+      .where(
+        and(
+          eq(recomendacaoPerfis.empresaId, empresaId),
+          eq(recomendacaoPerfis.usuarioId, usuarioId),
+        ),
+      );
+    return linha === undefined ? null : linha.perfil;
+  });
+
+export const gravarPerfil = (
+  tx: TransacaoComContexto,
+  { empresaId, usuarioId }: RecorteAluno,
+  respondidoEm: string,
+  perfil: PerfilAluno,
+) =>
+  tx.consultas
+    .insert(recomendacaoPerfis)
+    .values({ empresaId, usuarioId, respondidoEm, perfil })
+    .onConflictDoUpdate({
+      target: [recomendacaoPerfis.empresaId, recomendacaoPerfis.usuarioId],
+      set: { respondidoEm, perfil },
+    })
+    .pipe(Effect.asVoid);

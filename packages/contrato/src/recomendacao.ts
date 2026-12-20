@@ -84,6 +84,23 @@ export const temaDesafioSchema = z.enum([
 ]);
 export type TemaDesafio = z.infer<typeof temaDesafioSchema>;
 
+export const dadosModeloRecomendacaoSchema = z.object({ response: z.string() });
+export const classificacaoModeloRecomendacaoSchema = z.strictObject({
+  tema: temaDesafioSchema.nullable(),
+});
+const frases = new Intl.Segmenter("pt-BR", { granularity: "sentence" });
+export const justificativaModeloRecomendacaoSchema = z.strictObject({
+  frase: z
+    .string()
+    .trim()
+    .min(1)
+    .max(280)
+    .refine(
+      (texto) => [...frases.segment(texto)].length === 1,
+      "A justificativa deve conter uma única frase",
+    ),
+});
+
 export const perfilAlunoSchema = z.strictObject({
   cargo: z.string().trim().min(1).max(80),
   lidera: z.boolean(),
@@ -252,17 +269,36 @@ export type JustificativaRecomendacao = z.infer<
   typeof justificativaRecomendacaoSchema
 >;
 
+export const errosRecomendacao = {
+  RECOMENDACAO_INDISPONIVEL: {
+    status: 503,
+    message: "Recomendação indisponível",
+  },
+  RECOMENDACAO_PRAZO_EXCEDIDO: {
+    status: 504,
+    message: "Prazo da recomendação excedido",
+  },
+};
+
 export const recomendacaoContrato = {
-  inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
+  inicio: rotaAutenticada((base) =>
+    base.errors(errosRecomendacao).output(inicioAlunoSchema),
+  ),
   porQue: rotaAutenticada((base) =>
     base
+      .errors(errosRecomendacao)
       .input(z.strictObject({ cursoId: cursoIdSchema }))
       .output(justificativaRecomendacaoSchema),
   ),
-  ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
-  perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
+  ordemCatalogo: rotaAutenticada((base) =>
+    base.errors(errosRecomendacao).output(ordemCatalogoSchema),
+  ),
+  perfilInicial: rotaAutenticada((base) =>
+    base.errors(errosRecomendacao).output(perfilInicialSchema),
+  ),
   responderPerfilInicial: rotaAutenticada((base) =>
     base
+      .errors(errosRecomendacao)
       .input(responderPerfilInicialSchema)
       .output(resultadoPerfilInicialSchema),
   ),
