@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import type {
   Empresa,
@@ -29,9 +29,9 @@ export const Route = createFileRoute("/plataforma/seguranca")({
 });
 
 function Seguranca() {
-  const { empresas, pedidos } = Route.useLoaderData();
+  const { empresas, pedidos: pedidosCarregados } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const router = useRouter();
+  const [pedidos, setPedidos] = useState(pedidosCarregados);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [registros, setRegistros] = useState<
     readonly RegistroAuditoriaPlataforma[]
@@ -73,7 +73,7 @@ function Seguranca() {
     setOcupado(true);
     setErro(null);
     try {
-      await comPrazo(
+      const atendido = await comPrazo(
         120_000,
         "Prazo do atendimento excedido; confira o pedido antes de repetir",
         (signal) =>
@@ -82,7 +82,17 @@ function Seguranca() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setPedidos((atuais) =>
+        atuais.map((item) =>
+          item.id === atendido.id
+            ? {
+                ...item,
+                estado: atendido.estado,
+                atendidoEm: atendido.atendidoEm,
+              }
+            : item,
+        ),
+      );
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);

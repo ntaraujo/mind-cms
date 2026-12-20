@@ -5,6 +5,7 @@ import type {
   ClienteContrato,
   DadosDocumentoApoio,
   DocumentoEditor,
+  VersaoConteudoId,
 } from "@mind/contrato";
 
 import { EditorTexto } from "@/componentes/editor-texto";
@@ -25,12 +26,28 @@ export function DocumentosPlataforma({
   const [ocupado, setOcupado] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<Error | null>(null);
+  const [publicacoes, setPublicacoes] = useState<
+    readonly {
+      documentoId: DocumentoEditor["id"];
+      rascunho: DadosDocumentoApoio;
+      versaoId: VersaoConteudoId;
+    }[]
+  >([]);
   const [mensagem, setMensagem] = useState("");
   const operacao = useRef(false);
   const alterado =
     documento !== null &&
     dados !== null &&
     JSON.stringify(dados) !== JSON.stringify(documento.rascunho);
+  const ultimaPublicacao =
+    documento === null
+      ? undefined
+      : publicacoes.findLast((item) => item.documentoId === documento.id);
+  const publicacaoConfirmada =
+    documento !== null &&
+    ultimaPublicacao !== undefined &&
+    JSON.stringify(ultimaPublicacao.rascunho) ===
+      JSON.stringify(documento.rascunho);
   useBlocker({
     shouldBlockFn: () =>
       ocupado ||
@@ -93,13 +110,19 @@ export function DocumentosPlataforma({
   }
 
   async function publicar() {
-    if (operacao.current || documento === null || alterado) return;
+    if (
+      operacao.current ||
+      documento === null ||
+      alterado ||
+      publicacaoConfirmada
+    )
+      return;
     operacao.current = true;
     setOcupado(true);
     setErro(null);
     setMensagem("");
     try {
-      await comPrazo(
+      const referencia = await comPrazo(
         120_000,
         "Prazo de publicação excedido; confira o documento antes de repetir",
         (signal) =>
@@ -108,19 +131,15 @@ export function DocumentosPlataforma({
             { signal },
           ),
       );
-      const lista = await comPrazo(
-        120_000,
-        "Prazo da lista de documentos excedido",
-        (signal) =>
-          cliente.conteudoGestao.listarDocumentos(undefined, { signal }),
-      );
-      setDocumentos(lista);
-      const atualizado = lista.find((item) => item.id === documento.id);
-      if (atualizado === undefined)
-        throw new Error("Documento publicado não encontrado na lista");
-      setDocumento(atualizado);
-      setDados(atualizado.rascunho);
-      setMensagem("Documento publicado.");
+      setPublicacoes((atuais) => [
+        ...atuais,
+        {
+          documentoId: documento.id,
+          rascunho: documento.rascunho,
+          versaoId: referencia.versaoId,
+        },
+      ]);
+      setMensagem(`Documento publicado. Versão: ${referencia.versaoId}.`);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -146,8 +165,21 @@ export function DocumentosPlataforma({
               <p className="font-bold">{item.rascunho.titulo}</p>
               <p>
                 {item.rascunho.tipo} ·{" "}
-                {item.publicado === null ? "Rascunho" : "Publicado"}
+                {publicacoes.some(
+                  (publicacao) => publicacao.documentoId === item.id,
+                )
+                  ? "Publicação confirmada nesta tela"
+                  : item.publicado === null
+                    ? "Rascunho"
+                    : "Publicado"}
               </p>
+              {publicacoes
+                .filter((publicacao) => publicacao.documentoId === item.id)
+                .map((publicacao) => (
+                  <p key={publicacao.versaoId}>
+                    Versão publicada: {publicacao.versaoId}
+                  </p>
+                ))}
               <Button
                 variant="outline"
                 onClick={() => {
@@ -196,7 +228,7 @@ export function DocumentosPlataforma({
                 </Button>
                 <Button
                   type="button"
-                  disabled={alterado}
+                  disabled={alterado || publicacaoConfirmada}
                   onClick={() => void publicar()}
                 >
                   Publicar documento
