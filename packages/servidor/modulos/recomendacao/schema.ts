@@ -26,13 +26,15 @@ const data = (nome: string) =>
 const empresa = () => text("empresa_id").notNull().$type<EmpresaId>();
 const usuario = () => text("usuario_id").notNull().$type<UsuarioId>();
 
-const isoladaPorEmpresa = (nome: string, coluna: SQLWrapper) =>
-  pgPolicy(nome, {
+const isoladaPorEmpresa = (nome: string, coluna: SQLWrapper) => {
+  const criterio = sql`${coluna} = nullif(current_setting('app.empresa_id', true), '')`;
+  return pgPolicy(nome, {
     for: "all",
     to: papelAplicacao,
-    using: sql`${coluna} = nullif(current_setting('app.empresa_id', true), '')`,
-    withCheck: sql`${coluna} = nullif(current_setting('app.empresa_id', true), '')`,
+    using: criterio,
+    withCheck: criterio,
   });
+};
 
 export const recomendacaoSinais = pgTable.withRLS(
   "recomendacao_sinais",
