@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { LogOut, RefreshCw } from "lucide-react";
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useRouter,
+} from "@tanstack/react-router";
+import { ArrowLeft, LogOut, RefreshCw } from "lucide-react";
 
 import type { QrSala, SessaoAoVivo } from "@mind/contrato";
 
 import { EstadoVazio } from "@/componentes/estados";
 import { QrDesenhado } from "@/componentes/qr";
-import { Button } from "@/componentes/ui/button";
+import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { sessaoAcontecendo } from "@/lib/eventos";
@@ -152,10 +157,19 @@ function TelaSala() {
             registrar presença.
           </p>
         </div>
-        <Button variant="outline" onClick={() => void sair()}>
-          <LogOut aria-hidden />
-          Sair
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/plataforma"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <ArrowLeft aria-hidden />
+            Painel da plataforma
+          </Link>
+          <Button variant="outline" onClick={() => void sair()}>
+            <LogOut aria-hidden />
+            Sair
+          </Button>
+        </div>
       </header>
       {erro === null ? null : (
         <p
