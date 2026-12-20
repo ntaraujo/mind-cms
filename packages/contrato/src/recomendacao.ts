@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
+import { pilarSchema } from "./conteudo";
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
 import {
   aulaIdSchema,
@@ -139,6 +140,29 @@ export const indicadorSinalSchema = z.strictObject({
   nivel: z.enum(["baixo", "medio", "alto"]),
 });
 export type IndicadorSinal = z.infer<typeof indicadorSinalSchema>;
+
+export const regraRecomendacaoSchema = z.strictObject({
+  id: z.string().min(1),
+  ordem: z.int().nonnegative(),
+  condicao: z.discriminatedUnion("tipo", [
+    z.strictObject({
+      tipo: z.literal("objetivo"),
+      objetivo: objetivoAlunoSchema,
+    }),
+    z.strictObject({
+      tipo: z.literal("indicador"),
+      indicador: indicadorSinalSchema.shape.indicador,
+      nivel: indicadorSinalSchema.shape.nivel,
+      requerLideranca: z.boolean(),
+    }),
+  ]),
+  alvo: z.discriminatedUnion("tipo", [
+    z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
+    z.strictObject({ tipo: z.literal("pilar"), pilar: pilarSchema }),
+  ]),
+  textoVisivel: z.string().min(1),
+});
+export type RegraRecomendacao = z.infer<typeof regraRecomendacaoSchema>;
 
 export const sinalIntegracaoSchema = z.discriminatedUnion("tipo", [
   z.strictObject({
