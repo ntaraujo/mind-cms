@@ -83,7 +83,7 @@ function CamadaOrigem({ itemId, origem }: { itemId: string; origem: Origem }) {
       <p className="font-bold">
         Origem: {rotuloDaCamada[origem.camada]} · {origem.definidaPor}
       </p>
-      <p>Em “Por que estou vendo isso?”, o aluno lê: “{explicacao}”</p>
+      <p>Em “Por que estou vendo isso?”, a pessoa lê: “{explicacao}”</p>
     </div>
   );
 }
