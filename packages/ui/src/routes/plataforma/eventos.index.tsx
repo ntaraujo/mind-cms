@@ -27,13 +27,13 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
-import { lerEmpresaAlvo } from "@/lib/empresa-alvo";
+import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 
 export const Route = createFileRoute("/plataforma/eventos/")({
   validateSearch: lerEmpresaAlvo,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
     const [empresas, jornadas, agenda] = await Promise.all([
       cliente.empresas.listar(),
@@ -290,7 +290,7 @@ function NovoEvento({
 
 function TelaEventos() {
   const { empresas, agenda, jornadas } = Route.useLoaderData();
-  const { empresa } = Route.useSearch();
+  const empresa = empresaEscolhida(Route.useSearch());
   const { sessao } = Route.useRouteContext();
   const navegar = useNavigate({ from: Route.fullPath });
   const [criando, setCriando] = useState(false);

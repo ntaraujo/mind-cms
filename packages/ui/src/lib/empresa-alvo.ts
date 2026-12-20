@@ -2,20 +2,20 @@ import { empresaIdSchema, type EmpresaId } from "@mind/contrato";
 
 /**
  * A empresa em que a equipe da plataforma está agindo, escolhida na tela e
- * guardada no endereço. Sem escolha, a tela pede uma: não há empresa padrão.
+ * guardada no endereço (`?empresa=`). O parâmetro fica fora do endereço até
+ * a escolha, e a tela pede uma: não há empresa padrão.
  */
-export interface BuscaEmpresa {
-  readonly empresa: EmpresaId | null;
-}
+export type BuscaEmpresa = { readonly empresa?: EmpresaId };
 
 export const lerEmpresaAlvo = (
   busca: Record<string, unknown>,
 ): BuscaEmpresa => {
   const empresa = busca["empresa"];
-  return {
-    empresa:
-      empresa === undefined || empresa === ""
-        ? null
-        : empresaIdSchema.parse(empresa),
-  };
+  return empresa === undefined || empresa === null || empresa === ""
+    ? {}
+    : { empresa: empresaIdSchema.parse(empresa) };
 };
+
+/** A escolha como valor explícito: null quando ainda não há empresa. */
+export const empresaEscolhida = (busca: BuscaEmpresa): EmpresaId | null =>
+  busca.empresa === undefined ? null : busca.empresa;
