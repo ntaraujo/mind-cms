@@ -4,6 +4,7 @@ import { configuracaoEscoposApi } from "./configuracao";
 import { escopoPresencaVideo } from "./eventos-ao-vivo";
 import { integracoesEscoposApi } from "./integracoes";
 import { empresaIdSchema, usuarioIdSchema } from "./ids";
+import type { EventoDominio } from "./eventos";
 
 export const papelSchema = z.enum(["aluno", "admin", "plataforma"]);
 export type Papel = z.infer<typeof papelSchema>;
@@ -31,3 +32,15 @@ export const contextoChaveApiSchema = z.strictObject({
   escopos: z.array(escopoChaveApiSchema).readonly(),
 });
 export type ContextoChaveApi = z.infer<typeof contextoChaveApiSchema>;
+
+export type AtorServico =
+  "progresso" | "recomendacao" | "notificacoes" | "tutor";
+
+export interface ContextoServico {
+  readonly servico: AtorServico;
+  readonly fato: EventoDominio;
+}
+
+export interface ContextoInicialServico {
+  readonly capacidadeServico: object | null;
+}

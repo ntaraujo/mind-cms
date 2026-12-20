@@ -103,6 +103,7 @@ export const criarBordaIdentidade = (
     return sessaoPendente;
   };
   const resolver: ResolvedorContextos = {
+    servico: () => null,
     autenticado: async () => {
       const atual = await sessao();
       return atual === null ? null : atual.contexto;
