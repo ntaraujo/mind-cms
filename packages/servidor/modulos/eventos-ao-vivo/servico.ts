@@ -395,21 +395,13 @@ export const criarServicoAoVivo = (
           const { jornadaId } = evento;
           const confirmadoEm = yield* agora;
           const { empresaId, usuarioId } = c;
-          if (eventoEncerrado(resumo(evento), confirmadoEm.getTime())) {
-            return yield* repo
-              .ingresso({ eventoId, usuarioId })
-              .pipe(
-                Effect.catchTag("AoVivoNaoEncontrado", () =>
-                  Effect.fail(
-                    new AoVivoConflito({ motivo: "evento_encerrado" }),
-                  ),
-                ),
-              );
-          }
           const inscricao = { empresaId, eventoId, usuarioId, confirmadoEm };
           const [inserida] = yield* repo.inscrever(inscricao);
           if (inserida === undefined)
             return yield* repo.ingresso({ eventoId, usuarioId });
+          if (eventoEncerrado(resumo(evento), confirmadoEm.getTime())) {
+            return yield* new AoVivoConflito({ motivo: "evento_encerrado" });
+          }
           const codigoQr = codigoQrSchema.parse(crypto.randomUUID());
           yield* repo.emitirIngresso({
             empresaId,
