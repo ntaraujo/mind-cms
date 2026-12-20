@@ -37,6 +37,8 @@ export const consumirEventoRecomendacao = (
 ) => {
   switch (evento.tipo) {
     case "sinal.recebido":
+      if (evento.payload.sinal.tipo === "checkin-concluido")
+        return gravarSinal(tx, evento);
       return gravarSinal(tx, evento).pipe(
         Effect.andThen(
           invalidar(
