@@ -1,0 +1,264 @@
+import type { Origem } from "./configuracao";
+import type { JornadaComCursos } from "./conteudo";
+import type { CursoId, EventoDominioId } from "./ids";
+import type {
+  InicioAluno,
+  OrdemCatalogo,
+  PerfilAluno,
+  RecomendacaoCalculada,
+  RegraRecomendacao,
+  SinalRecebidoPayload,
+} from "./recomendacao";
+
+type Curso = JornadaComCursos["cursos"][number];
+type Obrigatorio = InicioAluno["obrigatorios"][number];
+type Recomendado = InicioAluno["recomendados"][number];
+
+export interface SinalRegistrado {
+  readonly id: EventoDominioId;
+  readonly ocorridoEm: string;
+  readonly payload: SinalRecebidoPayload;
+}
+
+// Configuração continua dona de alvos/camadas, validade e resolução de conflitos.
+// Aqui recebemos somente sua decisão efetiva, já expandida para os cursos visíveis.
+export interface AtribuicoesEfetivasDoAluno {
+  readonly obrigatorios: readonly Obrigatorio[];
+  readonly priorizados: readonly {
+    readonly cursoId: CursoId;
+    readonly prioridade: number;
+    readonly origem: Origem;
+  }[];
+}
+
+interface EntradasOrdenacao {
+  readonly jornadas: readonly JornadaComCursos[];
+  readonly atribuicoes: AtribuicoesEfetivasDoAluno;
+  readonly sinais: readonly SinalRegistrado[];
+  readonly regras: readonly RegraRecomendacao[];
+  readonly perfil: PerfilAluno | null;
+  readonly concluidos: ReadonlySet<CursoId>;
+  readonly iniciados: ReadonlySet<CursoId>;
+  readonly agora: string;
+}
+
+const origemCatalogo: Origem = {
+  camada: "padrao",
+  definidaPor: "ordem do catálogo",
+  textoVisivel: null,
+};
+
+const origemSinal = ({
+  origem,
+  textoVisivel,
+}: SinalRecebidoPayload): Origem => ({
+  camada: "aluno",
+  definidaPor: origem.tipo === "bem-estar" ? "bem-estar" : "sinal externo",
+  textoVisivel,
+});
+
+const identidadeDoSinal = ({ origem, sinal }: SinalRecebidoPayload) => {
+  const emissor = origem.tipo === "bem-estar" ? origem.tipo : origem.chaveApiId;
+  switch (sinal.tipo) {
+    case "indicador":
+      return JSON.stringify([
+        origem.tipo,
+        emissor,
+        sinal.tipo,
+        sinal.indicador,
+      ]);
+    case "prioridade":
+      return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.objeto]);
+    case "obrigatorio":
+      return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.cursoId]);
+    case "lembrete":
+      return JSON.stringify([
+        origem.tipo,
+        emissor,
+        sinal.tipo,
+        sinal.executarEm,
+      ]);
+    case "contexto-tutor":
+      return JSON.stringify([origem.tipo, emissor, sinal.tipo]);
+    case "checkin":
+      return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.moduloId]);
+  }
+};
+
+const sinaisVigentes = (sinais: readonly SinalRegistrado[], agora: string) => {
+  const ultimo = new Map<string, SinalRecebidoPayload>();
+  for (const { payload } of [...sinais].sort(
+    (a, b) =>
+      b.ocorridoEm.localeCompare(a.ocorridoEm) || b.id.localeCompare(a.id),
+  )) {
+    const identidade = identidadeDoSinal(payload);
+    if (!ultimo.has(identidade)) ultimo.set(identidade, payload);
+  }
+  return [...ultimo.values()].filter(
+    ({ validoAte }) => validoAte === null || validoAte > agora,
+  );
+};
+
+const incluiCondicao = (
+  regra: RegraRecomendacao,
+  sinais: readonly SinalRecebidoPayload[],
+  perfil: PerfilAluno | null,
+): SinalRecebidoPayload | "objetivo" | null => {
+  const { condicao } = regra;
+  if (condicao.tipo === "objetivo") {
+    return perfil !== null && perfil.objetivos.includes(condicao.objetivo)
+      ? "objetivo"
+      : null;
+  }
+  if (condicao.requerLideranca && perfil?.lidera !== true) return null;
+  const [sinal] = sinais.filter(
+    ({ sinal }) =>
+      sinal.tipo === "indicador" &&
+      sinal.indicador === condicao.indicador &&
+      sinal.nivel === condicao.nivel,
+  );
+  return sinal === undefined ? null : sinal;
+};
+
+export const decidirRecomendacao = ({
+  jornadas,
+  atribuicoes,
+  sinais,
+  regras,
+  perfil,
+  concluidos,
+  iniciados,
+  agora,
+}: EntradasOrdenacao): {
+  readonly obrigatorios: readonly Obrigatorio[];
+  readonly recomendados: readonly Recomendado[];
+  readonly ordem: OrdemCatalogo;
+  readonly primeiraPrioridade: RecomendacaoCalculada | null;
+} => {
+  const todos = jornadas.flatMap(({ cursos }) => cursos);
+  const cursos = new Map(todos.map((curso) => [curso.id, curso]));
+  const ativos = sinaisVigentes(sinais, agora);
+  const obrigatoriosPorCurso = new Map<CursoId, Obrigatorio>();
+  const incluirObrigatorio = (item: Obrigatorio) => {
+    if (
+      cursos.has(item.cursoId) &&
+      !concluidos.has(item.cursoId) &&
+      !obrigatoriosPorCurso.has(item.cursoId)
+    )
+      obrigatoriosPorCurso.set(item.cursoId, item);
+  };
+  for (const item of atribuicoes.obrigatorios) incluirObrigatorio(item);
+  for (const recebido of ativos) {
+    if (recebido.sinal.tipo !== "obrigatorio") continue;
+    incluirObrigatorio({
+      cursoId: recebido.sinal.cursoId,
+      prazo: recebido.sinal.prazo,
+      origem: origemSinal(recebido),
+    });
+  }
+  const obrigatorios = [...obrigatoriosPorCurso.values()].sort(
+    (a, b) =>
+      a.prazo.localeCompare(b.prazo) || a.cursoId.localeCompare(b.cursoId),
+  );
+
+  const ranqueados = new Map<CursoId, Origem>();
+  for (const item of obrigatorios) ranqueados.set(item.cursoId, item.origem);
+  const adicionar = (curso: Curso, origem: Origem) => {
+    if (!concluidos.has(curso.id) && !ranqueados.has(curso.id)) {
+      ranqueados.set(curso.id, origem);
+    }
+  };
+
+  const prioridades = [...atribuicoes.priorizados];
+  for (const recebido of ativos) {
+    const { sinal } = recebido;
+    if (sinal.tipo !== "prioridade") continue;
+    const { objeto } = sinal;
+    const correspondentes = todos.filter((curso) =>
+      objeto.tipo === "curso"
+        ? curso.id === objeto.cursoId
+        : curso.jornadaId === objeto.jornadaId,
+    );
+    for (const curso of correspondentes) {
+      prioridades.push({
+        cursoId: curso.id,
+        prioridade: sinal.prioridade,
+        origem: origemSinal(recebido),
+      });
+    }
+  }
+  for (const item of prioridades.sort((a, b) => b.prioridade - a.prioridade)) {
+    const curso = cursos.get(item.cursoId);
+    if (curso !== undefined) adicionar(curso, item.origem);
+  }
+
+  const ordenadas = [...regras].sort(
+    (a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id),
+  );
+  for (const soSinais of [true, false]) {
+    for (const regra of ordenadas) {
+      if ((regra.condicao.tipo === "indicador") !== soSinais) continue;
+      const origem = incluiCondicao(regra, ativos, perfil);
+      if (origem === null) continue;
+      const { alvo } = regra;
+      const [curso] = todos.filter(
+        (item) =>
+          !concluidos.has(item.id) &&
+          !iniciados.has(item.id) &&
+          !ranqueados.has(item.id) &&
+          (alvo.tipo === "curso"
+            ? item.id === alvo.cursoId
+            : jornadas.some(
+                ({ jornada }) =>
+                  jornada.id === item.jornadaId && jornada.pilar === alvo.pilar,
+              )),
+      );
+      if (curso === undefined) continue;
+      adicionar(curso, {
+        camada: "aluno",
+        definidaPor: `regra de recomendação: ${regra.id}`,
+        // A regra pode nomear um tema; nunca publica o indicador ou a chave.
+        textoVisivel:
+          origem === "objetivo"
+            ? regra.textoVisivel
+            : origem.textoVisivel === null
+              ? regra.textoVisivel
+              : origem.textoVisivel,
+      });
+    }
+  }
+
+  const recomendados: Recomendado[] = [];
+  const ordem: OrdemCatalogo["cursos"][number][] = [];
+  let primeiraPrioridade: RecomendacaoCalculada | null = null;
+  for (const [cursoId, origem] of ranqueados) {
+    const curso = cursos.get(cursoId);
+    if (curso === undefined) continue;
+    ordem.push({ cursoId, origem });
+    if (primeiraPrioridade === null)
+      primeiraPrioridade = {
+        cursoId,
+        jornadaId: curso.jornadaId,
+        origem,
+      };
+    if (
+      !obrigatoriosPorCurso.has(cursoId) &&
+      !iniciados.has(cursoId) &&
+      origem.textoVisivel !== null
+    )
+      recomendados.push({ cursoId, motivo: origem.textoVisivel, origem });
+  }
+  for (const curso of todos) {
+    if (!ranqueados.has(curso.id))
+      ordem.push({
+        cursoId: curso.id,
+        origem: origemCatalogo,
+      });
+  }
+  return {
+    obrigatorios,
+    recomendados,
+    ordem: { cursos: ordem },
+    primeiraPrioridade,
+  };
+};
