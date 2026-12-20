@@ -1,14 +1,16 @@
-import type { Origem } from "./configuracao";
-import type { Pilar } from "./conteudo";
-import type { CursoId, EventoDominioId, JornadaId } from "./ids";
 import type {
+  CursoId,
+  EventoDominioId,
   InicioAluno,
+  JornadaId,
   OrdemCatalogo,
+  Origem,
   PerfilAluno,
+  Pilar,
   RegraRecomendacao,
   SinalRecebidoPayload,
   TrilhaSugerida,
-} from "./recomendacao";
+} from "@mind/contrato";
 
 export interface CursoRecomendacao {
   readonly cursoId: CursoId;
@@ -174,9 +176,7 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
         camada: "aluno",
         definidaPor: `regra de recomendação: ${regra.id}`,
         textoVisivel:
-          sinal === undefined || sinal.textoVisivel === null
-            ? regra.textoVisivel
-            : sinal.textoVisivel,
+          sinal === undefined ? regra.textoVisivel : sinal.textoVisivel,
       });
     }
   }
@@ -254,30 +254,5 @@ export const selecionarTrilhaParaPerfil = (
         },
       };
   }
-  const pilarDoTema = {
-    "pressao-e-decisao": "flow",
-    "foco-e-energia": "flow",
-    "sentido-no-trabalho": "focus",
-    "conversas-e-conflito": "flow",
-    "time-e-confianca": "mastery",
-  } satisfies Record<NonNullable<PerfilAluno["tema"]>, Pilar>;
-  const tema = perfil.tema;
-  const cursoDoTema =
-    tema === null
-      ? undefined
-      : cursos.find((item) => item.pilar === pilarDoTema[tema]);
-  const [primeiro] = cursos;
-  const curso = cursoDoTema === undefined ? primeiro : cursoDoTema;
-  if (curso === undefined) return null;
-  const motivo = `Um bom começo na jornada ${curso.pilar}.`;
-  return {
-    cursoId: curso.cursoId,
-    jornadaId: curso.jornadaId,
-    motivo,
-    origem: {
-      camada: "padrao",
-      definidaPor: "ordem do catálogo",
-      textoVisivel: motivo,
-    },
-  };
+  return null;
 };

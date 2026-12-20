@@ -144,6 +144,13 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
+export const errosRecomendacao = {
+  REGRA_RECOMENDACAO_INDISPONIVEL: {
+    status: 503,
+    message: "Configuração de regras de recomendação indisponível",
+  },
+} as const;
+
 const objetoSinalSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
   z.strictObject({ tipo: z.literal("jornada"), jornadaId: jornadaIdSchema }),
@@ -259,6 +266,7 @@ export const recomendacaoContrato = {
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
     base
+      .errors(errosRecomendacao)
       .input(responderPerfilInicialSchema)
       .output(resultadoPerfilInicialSchema),
   ),

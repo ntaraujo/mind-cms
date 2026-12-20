@@ -42,7 +42,6 @@ export * from "./prazos-privacidade";
 export * from "./privacidade";
 export * from "./progresso";
 export * from "./recomendacao";
-export * from "./recomendacao-decisao";
 export * from "./rota";
 
 export const contrato = {
