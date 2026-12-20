@@ -1,4 +1,6 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import { contrato, type ClienteContrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
@@ -27,6 +29,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -80,6 +83,11 @@ export const criarRouter = (
       resolverPacote,
       eventos: createRouterClient(eventosAoVivo),
     }),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
     privacidade: criarRotasPrivacidade(

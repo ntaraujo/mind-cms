@@ -98,7 +98,10 @@ export const criarMockPrivacidade = (
       usuarioId: evento.payload.usuarioId,
       acao: evento.payload.acao,
       recurso: evento.payload.recurso,
-      origem: "evento_dominio",
+      origem:
+        evento.payload.usuarioId === null
+          ? "evento_chave_api"
+          : "evento_dominio",
       ocorridoEm: evento.ocorridoEm,
     });
   };
