@@ -90,6 +90,17 @@
   --text-numero--letter-spacing: -0.04em;
 
   --animate-revelar: revelar 420ms var(--ease-mind) both;
+  --animate-tarjar: tarjar 420ms var(--ease-mind) both;
+
+  /* A tarja cobre o dado pessoal da esquerda para a direita. */
+  @keyframes tarjar {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
 
   @keyframes revelar {
     from {
@@ -163,6 +174,14 @@
   text-transform: uppercase;
   /* Coral em texto pequeno sobre claro não passa no contraste: coral-escuro. */
   color: var(--color-coral-escuro);
+}
+
+/* O bloco que uma fonte do tutor abriu fica marcado até a próxima fonte. */
+@utility alvo-da-fonte {
+  border-radius: var(--radius-quadro);
+  background: var(--color-coral-8);
+  outline: 2px solid var(--color-coral-escuro);
+  outline-offset: 8px;
 }
 
 @utility leitura {
