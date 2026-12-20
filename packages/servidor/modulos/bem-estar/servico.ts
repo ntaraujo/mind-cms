@@ -1,0 +1,267 @@
+import {
+  checkinIdSchema,
+  eventoDominioIdSchema,
+  type ContextoAutenticado,
+  type JornadaId,
+  type PerguntaBemEstarId,
+  type Pilar,
+  type QuestionarioAtivo,
+  type QuestionarioBemEstar,
+  type ResponderCheckin,
+} from "@mind/contrato";
+import { and, eq, gte } from "drizzle-orm";
+import { Clock, Data, Effect } from "effect";
+
+import {
+  ServicoBanco,
+  type TransacaoComContexto,
+} from "../../src/banco/servico";
+import {
+  bemEstarCheckins,
+  bemEstarConclusoes,
+  bemEstarQuestionarios,
+} from "./schema";
+
+export class QuestionarioNaoConfigurado extends Data.TaggedError(
+  "QuestionarioNaoConfigurado",
+)<{}> {}
+export class CheckinConflito extends Data.TaggedError("CheckinConflito")<{}> {}
+export class RespostasInvalidas extends Data.TaggedError(
+  "RespostasInvalidas",
+)<{}> {}
+
+const questionarioDaEmpresa = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+) =>
+  Effect.gen(function* () {
+    const [linha] = yield* tx.consultas
+      .select({ questionario: bemEstarQuestionarios.questionario })
+      .from(bemEstarQuestionarios)
+      .where(eq(bemEstarQuestionarios.empresaId, contexto.empresaId));
+    if (linha === undefined) return yield* new QuestionarioNaoConfigurado();
+    return linha.questionario;
+  });
+
+const momentoPendente = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+) =>
+  Effect.gen(function* () {
+    const meus = yield* tx.consultas
+      .select({
+        momento: bemEstarCheckins.momento,
+        respondidoEm: bemEstarCheckins.respondidoEm,
+      })
+      .from(bemEstarCheckins)
+      .where(
+        and(
+          eq(bemEstarCheckins.empresaId, contexto.empresaId),
+          eq(bemEstarCheckins.usuarioId, contexto.usuarioId),
+        ),
+      );
+    const inicial = meus.find((item) => item.momento === "inicial");
+    if (inicial === undefined)
+      return { momento: "inicial", jornadaId: null } satisfies {
+        momento: "inicial";
+        jornadaId: null;
+      };
+    if (meus.some((item) => item.momento === "final")) return null;
+    const [conclusao] = yield* tx.consultas
+      .select({ jornadaId: bemEstarConclusoes.jornadaId })
+      .from(bemEstarConclusoes)
+      .where(
+        and(
+          eq(bemEstarConclusoes.empresaId, contexto.empresaId),
+          eq(bemEstarConclusoes.usuarioId, contexto.usuarioId),
+          gte(bemEstarConclusoes.concluidaEm, inicial.respondidoEm),
+        ),
+      );
+    if (conclusao === undefined) return null;
+    return { momento: "final", jornadaId: conclusao.jornadaId } satisfies {
+      momento: "final";
+      jornadaId: JornadaId;
+    };
+  });
+
+const calcularResultados = (
+  questionario: QuestionarioBemEstar,
+  respostas: ResponderCheckin["respostas"],
+) => {
+  const usadas = new Set<PerguntaBemEstarId>();
+  const totais: Record<Pilar, { soma: number; quantidade: number }> = {
+    flow: { soma: 0, quantidade: 0 },
+    focus: { soma: 0, quantidade: 0 },
+    mastery: { soma: 0, quantidade: 0 },
+  };
+  for (const resposta of respostas) {
+    const pergunta = questionario.perguntas.find(
+      (item) => item.id === resposta.perguntaId,
+    );
+    if (
+      pergunta === undefined ||
+      usadas.has(resposta.perguntaId) ||
+      resposta.valor < pergunta.escala.minimo ||
+      resposta.valor > pergunta.escala.maximo
+    )
+      return null;
+    usadas.add(resposta.perguntaId);
+    totais[pergunta.pilar].soma += resposta.valor;
+    totais[pergunta.pilar].quantidade += 1;
+  }
+  if (
+    usadas.size !== questionario.perguntas.length ||
+    Object.values(totais).some((total) => total.quantidade === 0)
+  )
+    return null;
+  const media = (total: { soma: number; quantidade: number }) =>
+    total.soma / total.quantidade;
+  return {
+    flow: media(totais.flow),
+    focus: media(totais.focus),
+    mastery: media(totais.mastery),
+  };
+};
+
+export const lerQuestionarioAtivo = (contexto: ContextoAutenticado) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (tx) =>
+      Effect.gen(function* () {
+        const momento = yield* momentoPendente(tx, contexto);
+        if (momento === null)
+          return { estado: "em_dia" } satisfies QuestionarioAtivo;
+        const questionario = yield* questionarioDaEmpresa(tx, contexto);
+        return {
+          estado: "pendente",
+          questionario,
+          momento: momento.momento,
+        } satisfies QuestionarioAtivo;
+      }),
+    );
+  });
+
+export const registrarAuditoriaBemEstar = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+  acao: "leitura_sensivel" | "acesso_negado",
+  recurso: string,
+) =>
+  Effect.gen(function* () {
+    const agora = yield* Clock.currentTimeMillis;
+    yield* tx.registrarEvento({
+      tipo: "auditoria.registro_solicitado",
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      versao: 1,
+      empresa: contexto.empresaId,
+      ocorridoEm: new Date(agora).toISOString(),
+      payload: { usuarioId: contexto.usuarioId, acao, recurso },
+    });
+  });
+
+export const auditarNegacaoBemEstar = (
+  contexto: ContextoAutenticado,
+  recurso: string,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    yield* banco.executar(contexto, (tx) =>
+      registrarAuditoriaBemEstar(tx, contexto, "acesso_negado", recurso),
+    );
+  });
+
+export const responderCheckin = (
+  contexto: ContextoAutenticado,
+  entrada: ResponderCheckin,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (tx) =>
+      Effect.gen(function* () {
+        const questionario = yield* questionarioDaEmpresa(tx, contexto);
+        if (entrada.questionarioId !== questionario.id)
+          return yield* new CheckinConflito();
+        const momento = yield* momentoPendente(tx, contexto);
+        if (momento === null) return yield* new CheckinConflito();
+        const resultados = calcularResultados(questionario, entrada.respostas);
+        if (resultados === null) return yield* new RespostasInvalidas();
+        const agora = yield* Clock.currentTimeMillis;
+        const respondidoEm = new Date(agora);
+        const id = checkinIdSchema.parse(crypto.randomUUID());
+        const [inserido] = yield* tx.consultas
+          .insert(bemEstarCheckins)
+          .values({
+            id,
+            empresaId: contexto.empresaId,
+            usuarioId: contexto.usuarioId,
+            ...momento,
+            ...entrada,
+            respondidoEm,
+            resultados,
+          })
+          .onConflictDoNothing({
+            target: [
+              bemEstarCheckins.empresaId,
+              bemEstarCheckins.usuarioId,
+              bemEstarCheckins.momento,
+            ],
+          })
+          .returning({ id: bemEstarCheckins.id });
+        if (inserido === undefined) return yield* new CheckinConflito();
+        yield* tx.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "checkin.respondido",
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: respondidoEm.toISOString(),
+          payload: {
+            checkinId: id,
+            usuarioId: contexto.usuarioId,
+            questionarioId: questionario.id,
+            momento: momento.momento,
+          },
+        });
+        return {
+          id,
+          momento: momento.momento,
+          respondidoEm: respondidoEm.toISOString(),
+        };
+      }),
+    );
+  });
+
+export const lerMinhaEvolucao = (contexto: ContextoAutenticado) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (tx) =>
+      Effect.gen(function* () {
+        yield* registrarAuditoriaBemEstar(
+          tx,
+          contexto,
+          "leitura_sensivel",
+          "bemEstar.minhaEvolucao",
+        );
+        const linhas = yield* tx.consultas
+          .select({
+            id: bemEstarCheckins.id,
+            momento: bemEstarCheckins.momento,
+            respondidoEm: bemEstarCheckins.respondidoEm,
+            resultados: bemEstarCheckins.resultados,
+          })
+          .from(bemEstarCheckins)
+          .where(
+            and(
+              eq(bemEstarCheckins.empresaId, contexto.empresaId),
+              eq(bemEstarCheckins.usuarioId, contexto.usuarioId),
+            ),
+          );
+        const ponto = (momento: "inicial" | "final") => {
+          const linha = linhas.find((item) => item.momento === momento);
+          return linha === undefined
+            ? null
+            : { ...linha, respondidoEm: linha.respondidoEm.toISOString() };
+        };
+        return { inicial: ponto("inicial"), final: ponto("final") };
+      }),
+    );
+  });
