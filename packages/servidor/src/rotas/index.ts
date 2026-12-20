@@ -12,6 +12,8 @@ import {
   type DependenciasMidia,
 } from "../../modulos/midia/rotas";
 
+import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
+
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
@@ -38,6 +40,7 @@ export const criarRouter = (
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas = createRouterClient(empresas);
   return {
+    configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo: criarRotasAoVivo(definidores, {
       banco: midia.abrirBanco,
       qr,

@@ -38,7 +38,10 @@ import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import { criarLeitorBemEstarLigadoMock } from "./configuracao-bem-estar";
+import {
+  criarMockConfiguracao,
+  sobrescritasConfiguracaoDemo,
+} from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -163,6 +166,11 @@ export const criarMock = (
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+  const mockConfiguracao = criarMockConfiguracao(
+    definidores,
+    saida,
+    sobrescritasConfiguracaoDemo,
+  );
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
     removerTitularNaoIntegrado,
@@ -542,7 +550,7 @@ export const criarMock = (
         }),
     }),
     bemEstar: criarMockBemEstar(definidores, {
-      lerBemEstarLigado: criarLeitorBemEstarLigadoMock(),
+      lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
       privacidade: createRouterClient(mockPrivacidade),
     }),
@@ -567,6 +575,7 @@ export const criarMock = (
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+    configuracao: mockConfiguracao.router,
     midia: criarMidiaMock(definidores, () => "indisponivel"),
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
