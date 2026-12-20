@@ -163,3 +163,23 @@ export const fatosProcessadosNotificacao = pgTable.withRLS(
     ];
   },
 );
+
+export const agendasProcessadasNotificacao = pgTable.withRLS(
+  "notificacao_agendas_processadas",
+  {
+    empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
+    eventoId: text("evento_id").notNull().$type<EventoDominioId>(),
+  },
+  (t) => {
+    const regra = sql`${t.empresaId} = nullif(current_setting('app.empresa_id', true), '') and nullif(current_setting('app.usuario_id', true), '') = 'sistema'`;
+    return [
+      primaryKey({ columns: [t.empresaId, t.eventoId] }),
+      pgPolicy("notificacao_agenda_processada_sistema", {
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
+      }),
+    ];
+  },
+);

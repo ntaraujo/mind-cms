@@ -39,6 +39,7 @@ export const consumirNotificacao = (
         return;
       }
       case "evento.agendado": {
+        if (!(yield* repositorio.registrarAgenda(transacao, evento))) return;
         const resumo = evento.payload;
         const agora = yield* Clock.currentTimeMillis;
         if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
