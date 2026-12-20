@@ -1,6 +1,6 @@
-import { ORPCError } from "@orpc/client";
+import { ORPCError, safe } from "@orpc/client";
 
-import { chamar, type CodigoErroBase } from "@/contrato/erros";
+import { ehCodigoBase, type CodigoErroBase } from "@/contrato/erros";
 
 /**
  * A validação de entrada do oRPC manda em `data.issues` cada problema, com o
@@ -36,11 +36,12 @@ const problemasDaEntrada = (dados: unknown): string[] => {
 };
 
 /**
- * Para ações da tela (salvar, criar, publicar): além dos erros de negócio
- * que `chamar` separa, qualquer outra falha também volta como resultado,
- * para o botão sair do "enviando" e a tela mostrar a causa: na entrada recusada,
- * cada campo e o motivo que o contrato deu. Nada é tentado de novo nem
- * escondido.
+ * Para ações da tela (salvar, criar, publicar) e para os loaders do painel:
+ * toda falha volta como resultado, para o botão sair do "enviando" e a tela
+ * mostrar o motivo. Na entrada recusada, o motivo lista cada campo e o que o
+ * contrato disse dele. O erro original segue em `erro`, sem troca: o loader
+ * o relança para a tela de erro da rota, que é quem decide ali. Nada é
+ * tentado de novo nem escondido.
  */
 export const enviarFormulario = async <T>(
   promessa: Promise<T>,
@@ -50,12 +51,17 @@ export const enviarFormulario = async <T>(
       ok: false;
       codigo: CodigoErroBase | "FALHA";
       mensagem: string;
+      erro: unknown;
     }
 > => {
-  try {
-    return await chamar(promessa);
-  } catch (erro) {
-    if (erro instanceof ORPCError && erro.code === "BAD_REQUEST") {
+  const [erro, valor] = await safe(promessa);
+  if (erro === null) return { ok: true, valor };
+  if (erro instanceof ORPCError) {
+    const codigo: unknown = erro.code;
+    if (erro.defined && ehCodigoBase(codigo)) {
+      return { ok: false, codigo, mensagem: erro.message, erro };
+    }
+    if (codigo === "BAD_REQUEST") {
       const detalhes = problemasDaEntrada(erro.data);
       return {
         ok: false,
@@ -64,12 +70,14 @@ export const enviarFormulario = async <T>(
           detalhes.length === 0
             ? erro.message
             : `o contrato recusou ${detalhes.join("; ")}`,
+        erro,
       };
     }
-    return {
-      ok: false,
-      codigo: "FALHA",
-      mensagem: erro instanceof Error ? erro.message : String(erro),
-    };
   }
+  return {
+    ok: false,
+    codigo: "FALHA",
+    mensagem: erro instanceof Error ? erro.message : String(erro),
+    erro,
+  };
 };

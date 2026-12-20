@@ -61,7 +61,7 @@ export const Route = createFileRoute(
       cliente.conteudoGestao.listarAulas({ moduloId: params.moduloId }),
     );
     if (!aulas.ok && aulas.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!aulas.ok) throw new Error(aulas.mensagem);
+    if (!aulas.ok) throw aulas.erro;
     const aula = aulas.valor.find((item) => item.id === params.aulaId);
     if (aula === undefined) throw notFound();
     return aula;
