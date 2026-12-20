@@ -147,3 +147,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt do orquestrador (resumo fiel)**: merges locais da base `731b819`, #70 e #73 com conflitos resolvidos aditivamente (RLS estrita, contexto restrito, ator diferente de alvo, erros/eventos tipados, contrato único, sem `any`/`as`/`!`/`ts-ignore`/fallback novo); §1 registrada; typecheck integral + formatação antes do push; fluxo real conforme executável, bloqueio seed Empresas sem gambiarra; pendências sinalizadas.
 - **Mudança de rumo**: A/B de migrations delegado como decisão técnica à composição. Decisão B (consolidar): cadeia intermediária executaria policies fora da exceção #11; nada mesclado, banco dev pelo seed (§2.10), cinco pastas fora só da branch nova e migration única gerada pelo ORM. Costura de contextos: tipo `empresa-restrita` para chaves/membros, sem flag ampla.
 - **Saída**: branch de composição, um PR draft único p/ revisão independente; antigos abertos até coordenação confirmar.
+## 2026-12-20 · Encontro composto na UI (decisão do #34)
+
+- **Ferramenta**: Claude Code (Claude Duet), a pedido do orquestrador (OpenCode) pelo coordenador.
+- **Objetivo**: com o #77, Conteúdo deixa de responder o encontro do curso; a UI passa a compô-lo.
+- **Prompt do orquestrador (resumo fiel)**: em branch de UI próprio, isolado do #57, compor as rotas públicas de Conteúdo e Eventos só nas telas que exibem o encontro, conforme a decisão registrada no #34; usar o contrato existente e o #77 como referência; manter o comportamento do aluno; não alterar backend, mock ou registradores.
+- **Saída**: `lib/encontros.ts` lê `eventosAoVivo.agenda` e o `detalhe` dos eventos abertos e aplica `encontrosDosCursos`; catálogo, início, jornada e curso do aluno usam esse encontro.
