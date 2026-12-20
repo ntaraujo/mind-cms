@@ -94,6 +94,17 @@ export const criarIdentidadeNavegador = (
     const { publica, autenticada } = criarDefinidores(resolver);
     const rotas = contrato.identidade;
     return {
+      nomeParaSelo: autenticada(rotas.nomeParaSelo).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) {
+            negar(context, "identidade.nomeParaSelo");
+            throw errors.SEM_PERMISSAO();
+          }
+          const conta = contas.get(context.usuarioId);
+          if (conta === undefined) throw errors.NAO_AUTENTICADO();
+          return conta.nome;
+        },
+      ),
       alunoPertenceAMinhaEmpresa: autenticada(
         rotas.alunoPertenceAMinhaEmpresa,
       ).handler(({ context, input, errors }) => {

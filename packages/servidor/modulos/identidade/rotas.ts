@@ -137,6 +137,16 @@ export const rotasIdentidade = (
   const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
     autorizar(contexto, recurso, contexto.papeis.includes("admin"));
   return {
+    nomeParaSelo: autenticada(procedimento.nomeParaSelo).handler(
+      async ({ context }) => {
+        await autorizar(
+          context,
+          "identidade.nomeParaSelo",
+          context.papeis.includes("aluno"),
+        );
+        return (await exigirSessao()).perfil.nome;
+      },
+    ),
     alunoPertenceAMinhaEmpresa: autenticada(
       procedimento.alunoPertenceAMinhaEmpresa,
     ).handler(async ({ context, input }) => {

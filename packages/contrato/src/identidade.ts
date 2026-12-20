@@ -94,6 +94,7 @@ export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 export const identidadeContrato = {
   alunoPertenceAMinhaEmpresa: alunoPertenceAMinhaEmpresaContrato,
+  nomeParaSelo: rotaAutenticada((base) => base.output(z.string().min(1))),
   cadastrarAluno: rotaAutenticada((base) =>
     base
       .input(cadastroAlunoSchema)
