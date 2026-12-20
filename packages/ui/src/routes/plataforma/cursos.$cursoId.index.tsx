@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { focarSituacao } from "@/lib/foco";
 import {
   Link,
@@ -54,14 +54,13 @@ export const Route = createFileRoute("/plataforma/cursos/$cursoId/")({
     stringify: (params) => ({ cursoId: params.cursoId }),
   },
   loader: async ({ context: { cliente }, params }) => {
-    const [cursos, jornadas, agenda] = await Promise.all([
+    const [cursos, jornadas] = await Promise.all([
       lerComPrazo((signal) =>
         cliente.conteudoGestao.listarCursos(undefined, { signal }),
       ),
       lerComPrazo((signal) =>
         cliente.conteudoGestao.listarJornadas(undefined, { signal }),
       ),
-      lerComPrazo((signal) => cliente.eventosAoVivo.agenda({}, { signal })),
     ]);
     const curso = cursos.find((item) => item.id === params.cursoId);
     if (curso === undefined) throw notFound();
@@ -86,7 +85,6 @@ export const Route = createFileRoute("/plataforma/cursos/$cursoId/")({
     return {
       curso,
       jornadas,
-      agenda,
       modulos: modulos.map((modulo, indice) => ({
         modulo,
         aulas: aulas[indice] === undefined ? [] : aulas[indice],
@@ -128,11 +126,13 @@ function BotoesOrdem({
   nome,
   primeiro,
   ultimo,
+  ocupado,
   aoMover,
 }: {
   nome: string;
   primeiro: boolean;
   ultimo: boolean;
+  ocupado: boolean;
   aoMover: (passo: -1 | 1) => void;
 }) {
   return (
@@ -141,7 +141,7 @@ function BotoesOrdem({
         variant="ghost"
         size="icon"
         aria-label={`Subir ${nome}`}
-        disabled={primeiro}
+        disabled={primeiro || ocupado}
         onClick={() => aoMover(-1)}
       >
         <ArrowUp aria-hidden />
@@ -150,7 +150,7 @@ function BotoesOrdem({
         variant="ghost"
         size="icon"
         aria-label={`Descer ${nome}`}
-        disabled={ultimo}
+        disabled={ultimo || ocupado}
         onClick={() => aoMover(1)}
       >
         <ArrowDown aria-hidden />
@@ -161,11 +161,9 @@ function BotoesOrdem({
 
 function NovaAula({
   modulo,
-  agenda,
   aoFechar,
 }: {
   modulo: ModuloEditor;
-  agenda: readonly EventoAoVivoResumo[];
   aoFechar: () => void;
 }) {
   const { cliente } = Route.useRouteContext();
@@ -178,6 +176,21 @@ function NovaAula({
   const [abertura, setAbertura] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [agenda, setAgenda] = useState<Awaited<
+    ReturnType<typeof enviarFormulario<readonly EventoAoVivoResumo[]>>
+  > | null>(null);
+
+  useEffect(() => {
+    let ativa = true;
+    void enviarFormulario((signal) =>
+      cliente.eventosAoVivo.agenda({}, { signal }),
+    ).then((resultado) => {
+      if (ativa) setAgenda(resultado);
+    });
+    return () => {
+      ativa = false;
+    };
+  }, [cliente]);
 
   const montar = (): DadosAula | string => {
     const texto = abertura.trim();
@@ -204,7 +217,9 @@ function NovaAula({
       case "video":
         return { ...base, tipo };
       case "ao_vivo": {
-        const encontro = agenda.find((evento) => evento.id === eventoId);
+        if (agenda === null) return "Aguarde o carregamento dos encontros.";
+        if (!agenda.ok) return motivoDaFalha("carregar os encontros", agenda);
+        const encontro = agenda.valor.find((evento) => evento.id === eventoId);
         if (encontro === undefined) return "Escolha o encontro da aula.";
         return { ...base, tipo, encontro };
       }
@@ -307,12 +322,21 @@ function NovaAula({
             <option value="" disabled>
               Escolha
             </option>
-            {agenda.map((evento) => (
-              <option key={evento.id} value={evento.id}>
-                {evento.titulo} · {formatarDiaEHora(evento.inicio)}
-              </option>
-            ))}
+            {agenda !== null && agenda.ok
+              ? agenda.valor.map((evento) => (
+                  <option key={evento.id} value={evento.id}>
+                    {evento.titulo} · {formatarDiaEHora(evento.inicio)}
+                  </option>
+                ))
+              : null}
           </select>
+          {agenda === null ? (
+            <p role="status">Carregando encontros.</p>
+          ) : agenda.ok ? null : (
+            <p role="alert" className="text-sm font-bold text-destructive">
+              {motivoDaFalha("carregar os encontros", agenda)}
+            </p>
+          )}
         </div>
       ) : null}
       <div className="flex flex-col gap-2 md:col-span-2">
@@ -430,16 +454,16 @@ function TituloModulo({
 function CartaoModulo({
   modulo,
   aulas,
-  agenda,
   indice,
   total,
+  ordenandoModulos,
   aoMover,
 }: {
   modulo: ModuloEditor;
   aulas: readonly AulaEditor[];
-  agenda: readonly EventoAoVivoResumo[];
   indice: number;
   total: number;
+  ordenandoModulos: boolean;
   aoMover: (passo: -1 | 1) => void;
 }) {
   const { cliente } = Route.useRouteContext();
@@ -448,14 +472,19 @@ function CartaoModulo({
   const [renomeando, setRenomeando] = useState(false);
   const [criandoAula, setCriandoAula] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [ordenandoAulas, setOrdenandoAulas] = useState(false);
+  const travaOrdem = useRef(false);
 
   const moverAula = async (posicao: number, passo: -1 | 1) => {
+    if (travaOrdem.current) return;
     const ids = trocar(
       aulas.map((aula) => aula.id),
       posicao,
       passo,
     );
     if (ids === null) return;
+    travaOrdem.current = true;
+    setOrdenandoAulas(true);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.reordenarAulas(
         { moduloId: modulo.id, ids },
@@ -464,10 +493,14 @@ function CartaoModulo({
     );
     if (!resultado.ok) {
       setErro(motivoDaFalha("mudar a ordem", resultado));
+      travaOrdem.current = false;
+      setOrdenandoAulas(false);
       return;
     }
     setErro(null);
     await router.invalidate();
+    travaOrdem.current = false;
+    setOrdenandoAulas(false);
   };
 
   return (
@@ -491,6 +524,7 @@ function CartaoModulo({
                 nome={`o módulo ${modulo.titulo}`}
                 primeiro={indice === 0}
                 ultimo={indice === total - 1}
+                ocupado={ordenandoModulos}
                 aoMover={aoMover}
               />
               <Button
@@ -562,6 +596,7 @@ function CartaoModulo({
                   nome={`a aula ${aula.rascunho.titulo}`}
                   primeiro={posicao === 0}
                   ultimo={posicao === aulas.length - 1}
+                  ocupado={ordenandoAulas}
                   aoMover={(passo) => void moverAula(posicao, passo)}
                 />
                 <Confirmar
@@ -601,11 +636,7 @@ function CartaoModulo({
           </p>
         )}
         {criandoAula ? (
-          <NovaAula
-            modulo={modulo}
-            agenda={agenda}
-            aoFechar={() => setCriandoAula(false)}
-          />
+          <NovaAula modulo={modulo} aoFechar={() => setCriandoAula(false)} />
         ) : (
           <Button
             variant="outline"
@@ -693,23 +724,27 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
 }
 
 function TelaCurso() {
-  const { curso, jornadas, agenda, modulos } = Route.useLoaderData();
+  const { curso, jornadas, modulos } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [criandoModulo, setCriandoModulo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
+  const [alterado, setAlterado] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [ordenandoModulos, setOrdenandoModulos] = useState(false);
+  const travaOrdem = useRef(false);
   const regiaoSituacao = useRef<HTMLDivElement>(null);
   const situacao = situacaoConteudo(curso.rascunho, curso.publicado);
 
   const publicar = async (botao: HTMLElement) => {
-    if (publicando) return;
+    if (publicando || alterado || salvando) return;
     setPublicando(true);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.publicarCurso({ cursoId: curso.id }, { signal }),
     );
-    setPublicando(false);
     if (!resultado.ok) {
+      setPublicando(false);
       setAviso(motivoDaFalha("publicar", resultado));
       return;
     }
@@ -719,15 +754,19 @@ function TelaCurso() {
       ),
     );
     await router.invalidate();
+    setPublicando(false);
   };
 
   const moverModulo = async (indice: number, passo: -1 | 1) => {
+    if (travaOrdem.current) return;
     const ids = trocar(
       modulos.map(({ modulo }) => modulo.id),
       indice,
       passo,
     );
     if (ids === null) return;
+    travaOrdem.current = true;
+    setOrdenandoModulos(true);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.reordenarModulos(
         { cursoId: curso.id, ids },
@@ -736,9 +775,13 @@ function TelaCurso() {
     );
     if (!resultado.ok) {
       setAviso(motivoDaFalha("mudar a ordem", resultado));
+      travaOrdem.current = false;
+      setOrdenandoModulos(false);
       return;
     }
     await router.invalidate();
+    travaOrdem.current = false;
+    setOrdenandoModulos(false);
   };
 
   return (
@@ -756,7 +799,10 @@ function TelaCurso() {
           <div className="flex flex-wrap items-center gap-3">
             <SeloSituacao situacao={situacao} />
             <Button
-              disabled={!publicando && situacao === "publicado"}
+              disabled={
+                !publicando &&
+                (situacao === "publicado" || alterado || salvando)
+              }
               aria-disabled={publicando}
               onClick={(evento) => void publicar(evento.currentTarget)}
             >
@@ -771,6 +817,9 @@ function TelaCurso() {
         {curso.rascunho.subtitulo}
       </CabecalhoTela>
       <div ref={regiaoSituacao} role="status" tabIndex={-1}>
+        {alterado || salvando ? (
+          <p>Salve as alterações do curso antes de publicar.</p>
+        ) : null}
         {aviso === null ? null : (
           <p className="rounded-quadro bg-amarelo px-4 py-3 font-bold">
             {aviso}
@@ -804,9 +853,9 @@ function TelaCurso() {
                 key={modulo.id}
                 modulo={modulo}
                 aulas={aulas}
-                agenda={agenda}
                 indice={indice}
                 total={modulos.length}
+                ordenandoModulos={ordenandoModulos}
                 aoMover={(passo) => void moverModulo(indice, passo)}
               />
             ))}
@@ -819,27 +868,35 @@ function TelaCurso() {
           <h2 id="dados-curso" className="text-titulo-3">
             Dados do curso
           </h2>
-          <FormCurso
-            key={JSON.stringify(curso.rascunho)}
-            jornadas={jornadas}
-            inicial={curso.rascunho}
-            rotuloEnviar="Salvar rascunho"
-            aoEnviar={async (dados) => {
-              const resultado = await enviarFormulario((signal) =>
-                cliente.conteudoGestao.editarCurso(
-                  {
-                    cursoId: curso.id,
-                    dados,
-                  },
-                  { signal },
-                ),
-              );
-              if (!resultado.ok) return motivoDaFalha("salvar", resultado);
-              setAviso("Rascunho do curso salvo.");
-              await router.invalidate();
-              return null;
-            }}
-          />
+          <fieldset disabled={publicando} onChange={() => setAlterado(true)}>
+            <FormCurso
+              key={JSON.stringify(curso.rascunho)}
+              jornadas={jornadas}
+              inicial={curso.rascunho}
+              rotuloEnviar="Salvar rascunho"
+              aoEnviar={async (dados) => {
+                setSalvando(true);
+                const resultado = await enviarFormulario((signal) =>
+                  cliente.conteudoGestao.editarCurso(
+                    {
+                      cursoId: curso.id,
+                      dados,
+                    },
+                    { signal },
+                  ),
+                );
+                if (!resultado.ok) {
+                  setSalvando(false);
+                  return motivoDaFalha("salvar", resultado);
+                }
+                setAviso("Rascunho do curso salvo.");
+                await router.invalidate();
+                setAlterado(false);
+                setSalvando(false);
+                return null;
+              }}
+            />
+          </fieldset>
         </section>
       </Card>
 
