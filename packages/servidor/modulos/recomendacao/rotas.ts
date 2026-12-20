@@ -33,12 +33,8 @@ import { ORPCError } from "@orpc/server";
 import type { criarServicoBanco } from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
 import { FalhaModeloRecomendacao, type ModeloRecomendacao } from "./modelo";
-import {
-  gravarPerfil,
-  lerDadosRecomendacao,
-  lerPerfil,
-  registrarPrioridade,
-} from "./repositorio";
+import { recalcularPrioridade } from "./recalculo";
+import { gravarPerfil, lerDadosRecomendacao, lerPerfil } from "./repositorio";
 
 interface FontesDoAluno {
   readonly jornadas: readonly JornadaComCursos[];
@@ -501,12 +497,20 @@ export const criarRotasRecomendacao = (
             });
             yield* banco.executar(context, (tx) =>
               Effect.gen(function* () {
-                yield* gravarPerfil(tx, context, agora, perfil);
-                yield* registrarPrioridade(
-                  tx,
-                  context,
-                  agora,
-                  decisao.primeiraPrioridade,
+                yield* recalcularPrioridade(tx, context, () =>
+                  Effect.gen(function* () {
+                    const { entradas, atribuicoes } =
+                      yield* carregarPropria(context);
+                    const respondidoEm = new Date(
+                      yield* Clock.currentTimeMillis,
+                    ).toISOString();
+                    yield* gravarPerfil(tx, context, respondidoEm, perfil);
+                    return {
+                      jornadas: entradas.jornadas,
+                      atribuicoes,
+                      ...dadosDeOrdenacao(entradas),
+                    };
+                  }),
                 );
               }),
             );
