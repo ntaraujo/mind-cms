@@ -37,3 +37,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+## 2026-12-19 · Retomada de Métricas (#13)
+
+- **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
+- **Objetivo**: continuar o branch público da issue #13 sobre a #4, implementar as consultas SQL e ligar projeções, cache, mock e rota ao contrato, sem adicionar infraestrutura.
+- **Prompt (resumo fiel)**: reutilizar o mecanismo transacional e os eventos da #4; alinhar os payloads com o dono do fato, aplicar RLS em cada tabela e validar o fluxo manualmente no Postgres local isolado. Respeitar a regra de grupos de cinco pessoas para empresas, preservando as fórmulas e sem publicar números fictícios.
+- **Correções feitas no caminho**: o recebimento e a projeção ficaram na mesma transação, e uma entrega repetida não invalida cache; o resultado agrega eventos também por jornada e separa a visibilidade de empresa e plataforma. A publicação autenticada integrada depende da composição com a #6.

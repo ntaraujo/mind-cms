@@ -47,3 +47,5 @@ export const registroAuditoriaIdSchema = z
   .min(1)
   .brand<"RegistroAuditoriaId">();
 export type RegistroAuditoriaId = z.infer<typeof registroAuditoriaIdSchema>;
+export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
+export type MatriculaId = z.infer<typeof matriculaIdSchema>;
