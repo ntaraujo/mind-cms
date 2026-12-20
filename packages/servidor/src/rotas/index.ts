@@ -1,3 +1,4 @@
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
@@ -5,29 +6,46 @@ import {
 } from "../../modulos/eventos-ao-vivo/rotas";
 import { Effect } from "effect";
 
-import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
 
+import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
 export const criarRouter = (
   resolver: ResolvedorContextos,
-  aoVivo: DependenciasAoVivo,
+  executar: Parameters<typeof criarRotasPrivacidade>[1],
+  prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
+  midia: DependenciasMidia,
+  qr: DependenciasAoVivo["qr"],
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
 
-  const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+  const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
-      aoVivo.banco.pipe(
+      midia.abrirBanco.pipe(
         Effect.flatMap((banco) => banco.executar(contexto, corpo)),
       ),
     );
 
   return {
-    eventosAoVivo: criarRotasAoVivo(definidores, aoVivo),
-    metricas: { dashboard: criarRotaDashboard(autenticada, executar) },
+    eventosAoVivo: criarRotasAoVivo(definidores, {
+      banco: midia.abrirBanco,
+      qr,
+    }),
+    privacidade: criarRotasPrivacidade(
+      resolver,
+      executar,
+      prazos,
+      removerTitular,
+    ),
+    metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
@@ -37,6 +55,7 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas: criarRotasEmpresas(autenticada, aoVivo.banco),
+    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    midia: criarRotasMidia(autenticada, midia),
   };
 };

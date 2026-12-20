@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "24bb5393-febf-485e-876d-1242d8cfa2a8",
+  "prevIds": [
+    "179438a1-ff8e-4d54-8a59-e9bb9caf2646"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_pedidos_titular",
+        "aprovado_por"
+      ],
+      "writes": [
+        "s|col|public.privacidade_pedidos_titular.aprovado_por",
+        "n|col|public.privacidade_pedidos_titular.aprovado_por",
+        "e|col|public.privacidade_pedidos_titular.aprovado_por"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "aprovado_por",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
+import { arquivoMidiaIdSchema } from "./midia";
 import { z } from "zod";
 
 import {
-  arquivoMidiaIdSchema,
   aulaIdSchema,
   cursoIdSchema,
   eventoAoVivoIdSchema,
