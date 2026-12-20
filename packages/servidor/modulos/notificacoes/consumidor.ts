@@ -26,19 +26,22 @@ export class FalhaLeituraNotificacao extends Data.TaggedError(
   "FalhaLeituraNotificacao",
 )<{ readonly causa: Error }> {}
 
+/** Projeção publicada e autorizada pelo dono, não uma sessão ou consulta de banco. */
+export type FonteLembreteReflexao = (
+  empresaId: EmpresaId,
+  usuarioId: UsuarioId,
+  aulaId: AulaId,
+) => Effect.Effect<
+  { readonly titulo: string; readonly acao: string } | null,
+  FalhaLeituraNotificacao
+>;
+
 export interface FontesNotificacao {
   readonly alunosElegiveis: (
     empresaId: EmpresaId,
     jornadaId: JornadaId,
   ) => Effect.Effect<readonly UsuarioId[], FalhaLeituraNotificacao>;
-  readonly lembreteDaAula: (
-    empresaId: EmpresaId,
-    usuarioId: UsuarioId,
-    aulaId: AulaId,
-  ) => Effect.Effect<
-    { readonly titulo: string; readonly acao: string } | null,
-    FalhaLeituraNotificacao
-  >;
+  readonly lembreteDaAula: FonteLembreteReflexao;
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -176,6 +179,41 @@ export const consumirInscricaoConfirmada = (
     );
   });
 
+/** Mesmo recibo do dispatcher; o dono de Conteúdo fornece apenas o Aplique autorizado. */
+export const consumirLembreteReflexao = (
+  transacao: TransacaoComContexto,
+  evento: Extract<EventoDominio, { tipo: "aula.concluida" }>,
+  lerLembrete: FonteLembreteReflexao,
+) =>
+  Effect.gen(function* () {
+    const agora = yield* Clock.currentTimeMillis;
+    if (agora - Date.parse(evento.ocorridoEm) > JANELA_LEMBRETE_MS) return;
+    const { usuarioId, aulaId } = evento.payload;
+    const dono = { empresaId: evento.empresa, usuarioId };
+    const { preferencias, sequencia } = yield* estadoEmOrdem(transacao, dono);
+    if (!preferencias.lembrete_reflexao) return;
+    const lembrete = yield* lerLembrete(evento.empresa, usuarioId, aulaId).pipe(
+      Effect.timeout("30 seconds"),
+    );
+    if (lembrete === null) return;
+    yield* gravar(
+      transacao,
+      dono,
+      sequencia,
+      evento.id,
+      evento.ocorridoEm,
+      agora,
+      {
+        tipo: "lembrete_reflexao",
+        titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
+        texto: lembrete.acao,
+        destino: { tipo: "aula", aulaId },
+        acaoRapida: null,
+      },
+      null,
+    );
+  });
+
 export const consumirNotificacao = (
   transacao: TransacaoComContexto,
   evento: EventoDominio,
@@ -184,9 +222,9 @@ export const consumirNotificacao = (
   Effect.gen(function* () {
     if (evento.tipo === "inscricao.confirmada")
       return yield* consumirInscricaoConfirmada(transacao, evento);
-    const agora = yield* Clock.currentTimeMillis;
     switch (evento.tipo) {
       case "evento.agendado": {
+        const agora = yield* Clock.currentTimeMillis;
         const resumo = evento.payload;
         if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
           return;
@@ -233,37 +271,12 @@ export const consumirNotificacao = (
         }
         return;
       }
-      case "aula.concluida": {
-        if (agora - Date.parse(evento.ocorridoEm) > JANELA_LEMBRETE_MS) return;
-        const { usuarioId, aulaId } = evento.payload;
-        const dono = { empresaId: evento.empresa, usuarioId };
-        const { preferencias, sequencia } = yield* estadoEmOrdem(
+      case "aula.concluida":
+        return yield* consumirLembreteReflexao(
           transacao,
-          dono,
+          evento,
+          fontes.lembreteDaAula,
         );
-        if (!preferencias.lembrete_reflexao) return;
-        const lembrete = yield* fontes
-          .lembreteDaAula(evento.empresa, usuarioId, aulaId)
-          .pipe(Effect.timeout("30 seconds"));
-        if (lembrete === null) return;
-        yield* gravar(
-          transacao,
-          dono,
-          sequencia,
-          evento.id,
-          evento.ocorridoEm,
-          agora,
-          {
-            tipo: "lembrete_reflexao",
-            titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
-            texto: lembrete.acao,
-            destino: { tipo: "aula", aulaId },
-            acaoRapida: null,
-          },
-          null,
-        );
-        return;
-      }
       default:
         return;
     }
