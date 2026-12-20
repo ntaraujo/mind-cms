@@ -16,6 +16,7 @@ export interface DependenciasNotificacoes {
   readonly confirmarPresenca: (
     contexto: ContextoAutenticado,
     entrada: { readonly eventoId: EventoAoVivoId },
+    signal: AbortSignal,
   ) => Promise<IngressoAoVivo>;
   readonly acompanhar: (
     contexto: ContextoAutenticado,
@@ -67,7 +68,7 @@ export const criarRotasNotificacoes = (
         Effect.runPromise(repositorio.ajustarPreferencias(context, input)),
     ),
     acaoRapida: autenticada.acaoRapida.handler(
-      async ({ context, input, errors }) => {
+      async ({ context, input, errors, signal }) => {
         const notificacao = await Effect.runPromise(
           repositorio.ler(context, input.notificacaoId),
         );
@@ -75,16 +76,35 @@ export const criarRotasNotificacoes = (
         if (notificacao.acaoOriginal === null)
           throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
         if (!notificacao.concluida) {
+          const controle = new AbortController();
+          const cancelar = () => controle.abort(signal?.reason);
+          signal?.addEventListener("abort", cancelar, { once: true });
+          if (signal?.aborted === true) cancelar();
+          const prazo = new Error("Prazo da confirmação de presença excedido");
+          let temporizador: ReturnType<typeof setTimeout> | null = null;
           try {
-            await confirmarPresenca(context, {
-              eventoId: notificacao.acaoOriginal.eventoId,
-            });
+            await Promise.race([
+              confirmarPresenca(
+                context,
+                { eventoId: notificacao.acaoOriginal.eventoId },
+                controle.signal,
+              ),
+              new Promise<never>((_, rejeitar) => {
+                temporizador = setTimeout(() => {
+                  rejeitar(prazo);
+                  controle.abort(prazo);
+                }, 30_000);
+              }),
+            ]);
           } catch (causa) {
             if (causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO")
               throw errors.NAO_ENCONTRADO({ cause: causa });
             if (causa instanceof ORPCError && causa.code === "CONFLITO")
               throw errors.CONFLITO({ cause: causa, message: causa.message });
             throw causa;
+          } finally {
+            signal?.removeEventListener("abort", cancelar);
+            if (temporizador !== null) clearTimeout(temporizador);
           }
         }
         const lida = await Effect.runPromise(
