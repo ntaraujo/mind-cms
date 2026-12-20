@@ -48,6 +48,7 @@ import { criarMockPrivacidade } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
 import { SaidaEventos } from "./saida";
 import { criarRotasTutorMock } from "./tutor";
+import { criarRotasVisaoAluno } from "./visao-aluno";
 import {
   fontesDasAulasTutorMock,
   fontesDosDocumentosTutorMock,
@@ -532,6 +533,18 @@ export const criarMock = (
     return { cursos: ordem };
   };
 
+  // A agenda hoje depende só da empresa comum ao ator e ao aluno. As duas
+  // projeções usam o mesmo caminho, sem substituir o cookie ou os papéis.
+  const projetarInicio = async (usuario: UsuarioMock, agora: Date) =>
+    inicio(
+      usuario,
+      agora,
+      await agendaFutura(agora),
+      configuracao.efetivas(usuario.empresaId, usuario.id, agora),
+    );
+  const projetarOrdem = async (usuario: UsuarioMock, agora: Date) =>
+    ordemCatalogo(usuario, agora, await agendaFutura(agora));
+
   return {
     identidade: {
       membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
@@ -874,26 +887,18 @@ export const criarMock = (
       }),
     },
     recomendacao: {
-      inicio: autenticada(contrato.recomendacao.inicio).handler(
-        async ({ context }) => {
-          const agora = new Date();
-          return inicio(
-            usuarioDe(context.usuarioId),
-            agora,
-            await agendaFutura(agora),
-            configuracao.efetivas(context.empresaId, context.usuarioId, agora),
-          );
-        },
+      ...criarRotasVisaoAluno(autenticada, {
+        usuarios: () => usuariosMock,
+        inicio: projetarInicio,
+        ordemCatalogo: projetarOrdem,
+        saida,
+      }),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
+        projetarInicio(usuarioDe(context.usuarioId), new Date()),
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-        async ({ context }) => {
-          const agora = new Date();
-          return ordemCatalogo(
-            usuarioDe(context.usuarioId),
-            agora,
-            await agendaFutura(agora),
-          );
-        },
+        ({ context }) =>
+          projetarOrdem(usuarioDe(context.usuarioId), new Date()),
       ),
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
         ({ context }) => perfis.ler(context.usuarioId),
