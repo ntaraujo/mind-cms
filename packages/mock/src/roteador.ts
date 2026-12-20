@@ -194,13 +194,6 @@ export const criarMockComUpload = (
     },
   };
   const definidores = criarDefinidores(resolver);
-  const midia = criarMidiaMock(
-    definidores,
-    () => "indisponivel",
-    resolver.autenticado,
-    cookie.ler,
-    saida,
-  );
   const { publica, autenticada } = definidores;
   const rotaProgressoAluno = <T extends RotaImplementavel<"autenticado">>(
     rota: T,
@@ -231,6 +224,17 @@ export const criarMockComUpload = (
       (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
   );
   const clientePrivacidade = createRouterClient(mockPrivacidade);
+  const empresaExiste = (empresaId: EmpresaId) =>
+    clienteEmpresas.existe({ empresaId });
+  const midia = criarMidiaMock(
+    definidores,
+    () => "indisponivel",
+    resolver.autenticado,
+    cookie.ler,
+    saida,
+    empresaExiste,
+  );
+  const clienteMidia = createRouterClient(midia.rotas);
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
     lerPacoteDaEmpresa,
@@ -242,8 +246,8 @@ export const criarMockComUpload = (
           usuario.id === usuarioId &&
           usuario.papeis.includes("aluno"),
       ),
-    async (id) =>
-      (await clienteEmpresas.listar()).some((empresa) => empresa.id === id),
+    empresaExiste,
+    clienteMidia.verificarGravacao,
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);

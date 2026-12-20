@@ -13,6 +13,7 @@ import {
   contrato,
   type AlunoPertenceAMinhaEmpresaCliente,
   type ClienteContrato,
+  type EmpresaId,
 } from "@mind/contrato";
 import {
   criarRotasAoVivo,
@@ -76,19 +77,27 @@ export const criarRouter = (
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(empresas);
+  const resolverEmpresa = (empresaId: EmpresaId) =>
+    Effect.tryPromise({
+      try: () => clienteEmpresas.existe({ empresaId }),
+      catch: (cause) =>
+        new Error("Falha na consulta da empresa selecionada", { cause }),
+    });
+  const rotasMidia = criarRotasMidia(autenticada, midia, resolverEmpresa);
+  const clienteMidia = createRouterClient(rotasMidia);
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
-    resolverEmpresa: (empresaId) =>
-      Effect.tryPromise({
-        try: async () =>
-          (await clienteEmpresas.listar()).some(
-            (empresa) => empresa.id === empresaId,
-          ),
-        catch: (cause) =>
-          new Error("Falha na consulta de empresas para Eventos", { cause }),
-      }),
+    resolverEmpresa,
     resolverPacote,
+    verificarGravacao: (entrada) =>
+      Effect.tryPromise({
+        try: () => clienteMidia.verificarGravacao(entrada),
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha ao confirmar gravação em Mídia", { cause }),
+      }),
   });
   return {
     ...criarRotasConteudo(autenticada, {
@@ -131,7 +140,7 @@ export const criarRouter = (
       ),
     },
     empresas,
-    midia: criarRotasMidia(autenticada, midia),
+    midia: rotasMidia,
   };
 };
 
