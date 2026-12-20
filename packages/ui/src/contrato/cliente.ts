@@ -1,12 +1,9 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import type { ClienteContrato } from "@mind/contrato";
 
-/**
- * A única peça da UI que sabe quem implementa o contrato. As telas recebem
- * um `ClienteContrato` e não mudam quando o servidor real entrar.
- */
 export type Implementacao = "mock" | "servidor";
 
 const lerImplementacao = (): Implementacao => {
@@ -19,29 +16,39 @@ const lerImplementacao = (): Implementacao => {
 
 export const implementacao = lerImplementacao();
 
-const criarCliente = async (): Promise<ClienteContrato> => {
+const criarClienteServidor = createIsomorphicFn()
+  .server(() => {
+    const request = getRequest();
+    const cookie = request.headers.get("cookie");
+    return createORPCClient<ClienteContrato>(
+      new RPCLink({
+        url: new URL("/rpc", request.url),
+        fetch: (requisicao, opcoes) => {
+          const headers = new Headers(requisicao.headers);
+          if (cookie !== null) headers.set("cookie", cookie);
+          return fetch(requisicao, { ...opcoes, headers });
+        },
+      }),
+    );
+  })
+  .client(() =>
+    createORPCClient<ClienteContrato>(
+      new RPCLink({
+        url: new URL("/rpc", window.location.origin),
+        fetch: (requisicao, opcoes) =>
+          fetch(requisicao, { ...opcoes, credentials: "include" }),
+      }),
+    ),
+  );
+
+export const criarCliente = async (): Promise<ClienteContrato> => {
   switch (implementacao) {
     case "mock": {
-      // Import dinâmico: o build com o servidor real não carrega o mock.
       const [{ criarClienteMockNoNavegador }, { arquivosConteudo }] =
         await Promise.all([import("@mind/mock"), import("./conteudo-mock")]);
       return criarClienteMockNoNavegador(arquivosConteudo);
     }
     case "servidor":
-      return createORPCClient(
-        new RPCLink({
-          url: new URL("/rpc", window.location.origin),
-          fetch: (requisicao, opcoes) =>
-            fetch(requisicao, { ...opcoes, credentials: "include" }),
-        }),
-      );
+      return criarClienteServidor();
   }
-};
-
-let cliente: Promise<ClienteContrato> | null = null;
-
-/** Um cliente por aba: no mock, é ele que guarda a sessão e o progresso. */
-export const obterCliente = (): Promise<ClienteContrato> => {
-  if (cliente === null) cliente = criarCliente();
-  return cliente;
 };
