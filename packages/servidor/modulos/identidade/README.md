@@ -16,8 +16,9 @@ bun run alchemy dev --stage dev_issue_6
 Entre em `/rpc/identidade/entrar` como
 `marina.duarte@lumenenergia.com.br`, `admin@lumenenergia.com.br` ou
 `plataforma@mind.example`. Preserve o cookie retornado para as rotas
-autenticadas. O runtime Workerd atual limita o PBKDF2 nativo e não executa a
-configuração de 210.000 iterações. Uma conferência local pelo oRPC/Bun com
+autenticadas. O runtime Workerd atual limita o PBKDF2 nativo a 100.000
+iterações; por isso o hash usa esse teto da plataforma, e não as 210.000
+iterações originalmente pretendidas. Uma conferência local pelo oRPC/Bun com
 as mesmas funções de hash não prova que o login hospedado foi destravado.
 
 A família pública de gestão de chaves é `identidade.chavesApi`. O mock
