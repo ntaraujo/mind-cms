@@ -1,3 +1,4 @@
+import { SaidaEventos } from "./saida";
 import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 import { criarRotasTutorMock, type FronteirasTutorMock } from "./tutor";
 import { createRouterClient } from "@orpc/server";
@@ -99,8 +100,11 @@ const criarComposicaoMock = (
     autenticada,
     new Map(empresasIniciais.map((empresa) => [empresa.id, empresa])),
   );
-  const privacidade = criarMockPrivacidade(resolver, (entrada): Promise<null> =>
-    createRouterClient(identidade).removerTitular(entrada),
+  const privacidade = criarMockPrivacidade(
+    resolver,
+    (entrada): Promise<null> =>
+      createRouterClient(identidade).removerTitular(entrada),
+    new SaidaEventos(),
   );
   const identidade = {
     cadastrarAluno: autenticada(rotas.cadastrarAluno).handler(

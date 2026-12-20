@@ -11,7 +11,6 @@ import {
   cursoIdSchema,
   documentoApoioIdSchema,
   empresaIdSchema,
-  eventoAoVivoIdSchema,
   eventoDominioIdSchema,
   jornadaIdSchema,
   matriculaIdSchema,
@@ -20,7 +19,14 @@ import {
   versaoConteudoIdSchema,
 } from "./ids";
 
-import { presencaRegistradaPayloadSchema } from "./progresso";
+import { checkinRespondidoPayloadSchema } from "./bem-estar";
+import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
+import {
+  eventoAgendadoPayloadSchema,
+  gravacaoAnexadaPayloadSchema,
+  inscricaoConfirmadaPayloadSchema,
+  presencaRegistradaPayloadSchema,
+} from "./eventos-ao-vivo";
 
 import {
   exclusaoUsuarioPayloadSchema,
@@ -30,11 +36,6 @@ import {
   registroAuditoriaSolicitadoPayloadSchema,
 } from "./privacidade";
 
-const inscricaoAoVivo = z.strictObject({
-  eventoId: eventoAoVivoIdSchema,
-  jornadaId: jornadaIdSchema,
-  usuarioId: usuarioIdSchema,
-});
 import { tutorRespondidoPayloadSchema } from "./tutor";
 
 const envelopeEventoBase = z.strictObject({
@@ -168,9 +169,9 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("presenca.registrada"),
     payload: presencaRegistradaPayloadSchema,
   }),
-  eventoComPayload("inscricao.confirmada", inscricaoAoVivo),
-  evento("evento.agendado"),
-  evento("gravacao.anexada"),
+  eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
+  eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
+  eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("documento_apoio.publicado"),
     payload: z.strictObject({
@@ -179,7 +180,8 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     }),
   }),
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
-  evento("checkin.respondido"),
+  eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
+  eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
   envelopeEventoBase.extend({

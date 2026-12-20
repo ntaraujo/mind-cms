@@ -1,4 +1,7 @@
 import type { ContractRouterClient } from "@orpc/contract";
+import { eventosAoVivoContrato } from "./eventos-ao-vivo";
+import { bemEstarContrato } from "./bem-estar";
+import { notificacoesContrato } from "./notificacoes";
 import { recomendacaoContrato } from "./recomendacao";
 import { conteudoContrato } from "./conteudo";
 import {
@@ -16,6 +19,8 @@ import { metricasContrato } from "./metricas";
 import { progressoContrato } from "./progresso";
 
 export * from "./agendamento";
+export * from "./bem-estar";
+export * from "./notificacoes";
 export * from "./configuracao";
 export * from "./recomendacao";
 export * from "./conteudo";
@@ -53,6 +58,9 @@ export const contrato = {
   privacidade: privacidadeContrato,
   empresas: empresasContrato,
   tutor: tutorContrato,
+  eventosAoVivo: eventosAoVivoContrato,
+  bemEstar: bemEstarContrato,
+  notificacoes: notificacoesContrato,
   midia: midiaContrato,
 };
 
@@ -68,10 +76,23 @@ export type ClienteContrato = ContractRouterClient<
     | "midia"
     | "privacidade"
     | "recomendacao"
+    | "tutor"
+    | "bemEstar"
+    | "notificacoes"
   > & {
     identidade: Pick<
       Contrato["identidade"],
       "entrar" | "sair" | "sessaoAtual" | "perfil" | "pedirRedefinicaoSenha"
+    >;
+    eventosAoVivo: Pick<
+      Contrato["eventosAoVivo"],
+      | "agenda"
+      | "detalhe"
+      | "inscrever"
+      | "ingresso"
+      | "qrSala"
+      | "registrarPresencaQr"
+      | "abrirLink"
     >;
     progresso: Omit<Contrato["progresso"], "lerCertificados">;
   }

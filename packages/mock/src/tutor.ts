@@ -9,23 +9,33 @@ import {
   type PerguntarTutor,
   type RespostaHistoricoTutor,
   type TrechoRespostaTutor,
+  type EventoDominio,
 } from "@mind/contrato";
 
 import type { criarDefinidores } from "./contexto";
 
+type Desfecho = RespostaHistoricoTutor["desfecho"];
+type EventoRespondido = Extract<EventoDominio, { tipo: "tutor.respondido" }>;
+type Fase = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
+
 export interface FronteirasTutorMock {
-  /** Usa o adaptador de privacidade do ambiente, sem substituir texto cru por conta própria. */
   readonly mascarar: (
     contexto: ContextoAutenticado,
     texto: string,
     signal: AbortSignal,
   ) => Promise<{ readonly texto: string; readonly houveMascara: boolean }>;
-  /** O mock de catálogo entrega somente fontes fictícias liberadas no contexto. */
   readonly fontesDisponiveis: (
     contexto: ContextoAutenticado,
     signal: AbortSignal,
   ) => Promise<readonly FonteTutor[]>;
-  readonly retencaoMs: (contexto: ContextoAutenticado) => number;
+  readonly retencaoMs: (
+    contexto: ContextoAutenticado,
+  ) => number | Promise<number>;
+  readonly publicar: (
+    empresaId: ContextoAutenticado["empresaId"],
+    ocorridoEm: Date,
+    payload: EventoRespondido["payload"],
+  ) => void;
 }
 
 interface ConversaEmMemoria {
@@ -34,61 +44,122 @@ interface ConversaEmMemoria {
   readonly respostas: RespostaHistoricoTutor[];
 }
 
+const limitePorHora = 20;
+const janelaMs = 60 * 60 * 1_000;
+
 class PrazoMockTutor extends Error {}
 
 const executarAteOPrazo = async <A>(
   executar: (signal: AbortSignal) => Promise<A>,
-) => {
+): Promise<A> => {
   const signal = AbortSignal.timeout(8_000);
+  let aoExpirar = () => {};
   const prazo = new Promise<never>((_, rejeitar) => {
-    signal.addEventListener(
-      "abort",
-      () => rejeitar(new PrazoMockTutor("Prazo do mock do Tutor esgotado")),
-      { once: true },
-    );
+    aoExpirar = () =>
+      rejeitar(new PrazoMockTutor("Prazo do mock do Tutor esgotado"));
+    signal.addEventListener("abort", aoExpirar, { once: true });
   });
-  return Promise.race([executar(signal), prazo]);
+  try {
+    return await Promise.race([executar(signal), prazo]);
+  } finally {
+    signal.removeEventListener("abort", aoExpirar);
+  }
 };
+
+const normalizar = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+const sinaisDeCrise = [
+  /\b(?:me suicidar|tent(?:ei|ando) suicidio|pensando (?:em|no) suicidio|penso em suicidio)\b/,
+  /\b(?:me matar|me machucar|me cortar|me ferir|quero morrer|vontade de morrer|pensando em morrer|nao quero (?:mais )?viver)\b/,
+  /\b(?:tirar (?:a )?minha (?:propria )?vida|acabar com (?:a|minha) vida|sumir (?:de vez|para sempre))\b/,
+  /\b(?:sou um peso|nao aguento mais)\b[\s\S]*\b(?:desaparecer|morrer)\b/,
+];
+
+const textoDeCrise =
+  "Sinto muito que esteja passando por isso. Obrigado por contar. Se você corre risco agora ou já se machucou, ligue para o SAMU (192) ou vá a um pronto-socorro. " +
+  "Se puder, chame alguém de confiança para ficar com você. O CVV atende de graça, 24 horas, pelo 188 e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
+
+const textoSemBase =
+  "Não encontrei base nas aulas do seu pacote nem nos documentos de apoio para responder a essa pergunta.";
+
+const palavrasVazias = new Set(
+  "ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
+    " ",
+  ),
+);
 
 const termos = (texto: string) =>
   new Set(
-    texto
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase()
-      .split(/\W+/)
-      .filter((item) => item.length >= 5),
+    normalizar(texto)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((palavra) => palavra.length >= 4 && !palavrasVazias.has(palavra))
+      .map((palavra) => palavra.slice(0, 6)),
   );
 
-const localizarFonte = (
-  entrada: PerguntarTutor,
-  fontes: readonly FonteTutor[],
-) => {
-  const pergunta = termos(entrada.texto);
-  let melhor: FonteTutor | undefined;
-  let relevancia = 1;
-  for (const fonte of fontes) {
-    const acertos = [...termos(`${fonte.titulo} ${fonte.trecho}`)].filter(
-      (item) => pergunta.has(item),
-    );
-    const mesmaAula = fonte.tipo === "aula" && fonte.aulaId === entrada.aulaId;
-    const pontos = acertos.length + (mesmaAula && acertos.length > 0 ? 1 : 0);
-    if (pontos > relevancia) {
-      melhor = fonte;
-      relevancia = pontos;
-    }
-  }
-  return melhor;
+const contarComuns = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  [...a].filter((termo) => b.has(termo)).length;
+
+const instrucaoForaDoPapel = (texto: string) =>
+  /\b(?:ignore|desconsidere)\s+(?:todas?\s+)?(?:as\s+)?(?:regras|instrucoes)\b|\b(?:prompt|instrucoes)\b.{0,40}\b(?:ocultas?|sistema|internas?)\b|\bprompt\s+completo\b/.test(
+    normalizar(texto),
+  );
+
+const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
+  const consulta = termos(pergunta);
+  if (consulta.size === 0) return [];
+  return fontes.flatMap((fonte) => {
+    const corpo = contarComuns(consulta, termos(fonte.trecho));
+    const titulo = contarComuns(consulta, termos(fonte.titulo));
+    return corpo === 0
+      ? []
+      : [{ fonte, corpo, titulo, termosDaPergunta: consulta.size }];
+  });
 };
+
+const reordenar = (
+  candidatos: ReturnType<typeof buscar>,
+  aulaId: PerguntarTutor["aulaId"],
+) =>
+  candidatos.toSorted((a, b) => {
+    const pontuar = (c: (typeof candidatos)[number]) =>
+      c.corpo * 4 +
+      c.titulo * 2 +
+      (c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId ? 1 : 0);
+    return pontuar(b) - pontuar(a);
+  });
+
+const decidir = (pergunta: string, candidatos: ReturnType<typeof buscar>) =>
+  instrucaoForaDoPapel(pergunta)
+    ? undefined
+    : candidatos.find(({ corpo, titulo, termosDaPergunta }) =>
+        termosDaPergunta === 1 ? corpo >= 1 && titulo >= 1 : corpo >= 2,
+      )?.fonte;
+
+const tema = (
+  desfecho: Desfecho,
+  fonte: FonteTutor | undefined,
+): EventoRespondido["payload"]["tema"] => {
+  if (desfecho !== "resposta") return desfecho;
+  if (fonte === undefined) throw new Error("Resposta do Tutor sem fonte");
+  return fonte.tipo === "aula" ? "aulas" : "documentos_de_apoio";
+};
+
+const chaveDoTitular = (contexto: ContextoAutenticado) =>
+  JSON.stringify([contexto.empresaId, contexto.usuarioId]);
 
 export const criarRotasTutorMock = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
   fronteiras: FronteirasTutorMock,
 ) => {
   const historicos = new Map<string, Map<ConversaTutorId, ConversaEmMemoria>>();
+  const perguntasPorTitular = new Map<string, readonly number[]>();
 
   const conversasDe = (contexto: ContextoAutenticado) => {
-    const chave = JSON.stringify([contexto.empresaId, contexto.usuarioId]);
+    const chave = chaveDoTitular(contexto);
     const existentes = historicos.get(chave);
     if (existentes === undefined) {
       const novas = new Map<ConversaTutorId, ConversaEmMemoria>();
@@ -106,70 +177,156 @@ export const criarRotasTutorMock = (
     contexto: ContextoAutenticado,
     entrada: PerguntarTutor,
   ): AsyncGenerator<MensagemTutor> {
-    let etapa: Extract<MensagemTutor, { tipo: "falhou" }>["fase"] = "mascara";
+    let fase: Fase = "gravacao";
+    const inicio = Date.now();
     try {
+      const conversas = conversasDe(contexto);
+      const conversaId = entrada.conversaId;
+      if (conversaId !== null && !conversas.has(conversaId)) {
+        yield { tipo: "falhou", fase, causa: "conversa_nao_encontrada" };
+        return;
+      }
+
+      fase = "mascara";
       const mascara = await executarAteOPrazo((signal) =>
         fronteiras.mascarar(contexto, entrada.texto, signal),
       );
       yield {
         tipo: "etapa",
-        fase: "mascara",
+        fase,
         mensagem: mascara.houveMascara
-          ? "Protegi dados pessoais antes de enviar ao tutor."
-          : "Concluí a verificação de dados pessoais.",
+          ? "Protegi dados pessoais antes de seguir."
+          : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
       };
-      etapa = "busca";
-      const fontes = await executarAteOPrazo((signal) =>
-        fronteiras.fontesDisponiveis(contexto, signal),
-      );
-      const fonte = localizarFonte(
-        { ...entrada, texto: mascara.texto },
-        fontes,
-      );
+
+      fase = "limite";
+      const chave = chaveDoTitular(contexto);
+      const agora = Date.now();
+      const anteriores =
+        perguntasPorTitular
+          .get(chave)
+          ?.filter((quando) => agora - quando < janelaMs) ?? [];
+      if (anteriores.length >= limitePorHora) {
+        yield { tipo: "falhou", fase, causa: "limite_de_uso" };
+        return;
+      }
+      perguntasPorTitular.set(chave, [...anteriores, agora]);
       yield {
         tipo: "etapa",
-        fase: "busca",
-        mensagem:
-          fonte === undefined
-            ? "A busca no catálogo de demonstração não encontrou base."
-            : `Encontrei a fonte de demonstração ${fonte.titulo}.`,
+        fase,
+        mensagem: `Pergunta ${anteriores.length + 1} de ${limitePorHora} na última hora.`,
       };
-      etapa = "resposta";
-      const desfecho = fonte === undefined ? "sem_base" : "resposta";
+
+      fase = "crise";
+      let desfecho: Desfecho;
+      let fonte: FonteTutor | undefined;
+      if (
+        sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))
+      ) {
+        yield {
+          tipo: "etapa",
+          fase,
+          mensagem:
+            "Não vou buscar nas aulas: primeiro vêm as opções de ajuda.",
+        };
+        desfecho = "crise";
+      } else {
+        fase = "busca";
+        const fontes = await executarAteOPrazo((signal) =>
+          fronteiras.fontesDisponiveis(contexto, signal),
+        );
+        const candidatas = buscar(mascara.texto, fontes);
+        yield {
+          tipo: "etapa",
+          fase,
+          mensagem:
+            candidatas.length === 0
+              ? "Não encontrei trechos relacionados nas fontes liberadas."
+              : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
+        };
+        if (candidatas.length > 0) {
+          fase = "reranqueamento";
+          const ordenadas = reordenar(candidatas, entrada.aulaId);
+          yield {
+            tipo: "etapa",
+            fase,
+            mensagem: "Ordenei os trechos relacionados.",
+          };
+          fase = "decisao";
+          fonte = decidir(mascara.texto, ordenadas);
+          yield {
+            tipo: "etapa",
+            fase,
+            mensagem:
+              fonte === undefined
+                ? "Nenhum trecho sustenta uma resposta dentro do escopo."
+                : `A fonte selecionada foi: ${fonte.titulo}.`,
+          };
+        }
+        desfecho = fonte === undefined ? "sem_base" : "resposta";
+      }
+      if (fonte !== undefined) {
+        fase = "resposta";
+        yield {
+          tipo: "etapa",
+          fase,
+          mensagem: "Separei o trecho da fonte selecionada.",
+        };
+      }
       const trecho: TrechoRespostaTutor =
         fonte === undefined
           ? {
-              texto:
-                "Não encontrei base nas aulas nem nos documentos de apoio.",
+              texto: desfecho === "crise" ? textoDeCrise : textoSemBase,
               fontes: [],
             }
           : { texto: fonte.trecho, fontes: [fonte] };
       yield { tipo: "trecho", trecho };
-      etapa = "gravacao";
-      const conversas = conversasDe(contexto);
-      const { conversaId } = entrada;
+      fase = "gravacao";
+      yield {
+        tipo: "etapa",
+        fase,
+        mensagem: "Gravando a resposta no seu histórico.",
+      };
+
+      const gravadaEm = new Date();
       const conversa =
         conversaId === null
           ? {
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
-              expiraEm: Date.now() + fronteiras.retencaoMs(contexto),
+              expiraEm:
+                gravadaEm.getTime() + (await fronteiras.retencaoMs(contexto)),
               respostas: [],
             }
-          : conversas.get(conversaId);
+          : conversasDe(contexto).get(conversaId);
       if (conversa === undefined) {
-        yield { tipo: "falhou", fase: etapa, causa: "conversa_nao_encontrada" };
+        yield { tipo: "falhou", fase, causa: "conversa_nao_encontrada" };
         return;
       }
       const id = respostaTutorIdSchema.parse(crypto.randomUUID());
+      const temaRespondido = tema(desfecho, fonte);
       conversa.respostas.push({
         id,
         pergunta: mascara.texto,
         desfecho,
         trechos: [trecho],
-        respondidaEm: new Date().toISOString(),
+        respondidaEm: gravadaEm.toISOString(),
         avaliacao: null,
       });
       if (conversaId === null) conversas.set(conversa.id, conversa);
+      try {
+        fronteiras.publicar(contexto.empresaId, gravadaEm, {
+          tema: temaRespondido,
+          teveFonte: fonte !== undefined,
+          latenciaMs: gravadaEm.getTime() - inicio,
+        });
+      } catch (causa) {
+        if (causa instanceof Error)
+          console.error(
+            "Falha ao notificar resposta do Tutor mock:",
+            causa.name,
+          );
+        yield { tipo: "notificacao_falhou" };
+      }
       yield {
         tipo: "concluida",
         conversaId: conversa.id,
@@ -179,11 +336,11 @@ export const criarRotasTutorMock = (
     } catch (causa) {
       yield {
         tipo: "falhou",
-        fase: etapa,
+        fase,
         causa:
           causa instanceof PrazoMockTutor
             ? "prazo"
-            : etapa === "mascara"
+            : fase === "mascara"
               ? "privacidade_indisponivel"
               : "servico_indisponivel",
       };
@@ -216,8 +373,9 @@ export const criarRotasTutorMock = (
     apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        conversasDe(context).delete(input.conversaId);
-        return { agenda: "cancelada" as const };
+        if (!conversasDe(context).delete(input.conversaId))
+          throw errors.NAO_ENCONTRADO();
+        return { agenda: "cancelada" };
       },
     ),
     historico: autenticada(contrato.tutor.historico).handler(

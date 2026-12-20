@@ -4,9 +4,7 @@ import {
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
-  eventoAoVivoIdSchema,
   jornadaIdSchema,
-  usuarioIdSchema,
   reflexaoIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
@@ -221,11 +219,3 @@ export const progressoContrato = {
       .output(seloPublicoSchema),
   ),
 };
-
-export const presencaRegistradaPayloadSchema = z.strictObject({
-  eventoId: eventoAoVivoIdSchema,
-  jornadaId: jornadaIdSchema,
-  usuarioId: usuarioIdSchema,
-  aulaId: aulaIdSchema,
-  cursoId: cursoIdSchema,
-});
