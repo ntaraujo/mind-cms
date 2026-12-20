@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import jsQR from "jsqr";
 
 import {
@@ -60,8 +60,15 @@ function Credenciamento() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
   const [resultados, setResultados] = useState<readonly Resultado[]>([]);
+  const emOperacao = useRef(false);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   async function escolherEmpresa(escolhida: Empresa) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -78,6 +85,7 @@ function Credenciamento() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
@@ -87,6 +95,8 @@ function Credenciamento() {
     alvoEmpresa: Empresa,
     alvoEvento: EventoAoVivoResumo,
   ) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     try {
       const codigoQr = await comPrazo(
@@ -124,6 +134,7 @@ function Credenciamento() {
         ...atuais,
       ]);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
