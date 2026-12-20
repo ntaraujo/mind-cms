@@ -172,8 +172,12 @@ const camposSinalSchema = z.strictObject({
   validoAte: z.iso.datetime().nullable(),
   textoVisivel: z.string().trim().min(1).nullable(),
 });
+const sinalExternoSchema = z.union([
+  sinalIntegracaoSchema,
+  indicadorSinalSchema,
+]);
 export const receberSinalIntegracaoSchema = camposSinalSchema.extend({
-  sinal: sinalIntegracaoSchema,
+  sinal: sinalExternoSchema,
 });
 export type ReceberSinalIntegracao = z.infer<
   typeof receberSinalIntegracaoSchema
@@ -186,7 +190,7 @@ export const sinalRecebidoPayloadSchema = z.union([
     origem: z.strictObject({ tipo: z.literal("bem-estar") }),
   }),
   camposSinalSchema.extend({
-    sinal: z.union([sinalIntegracaoSchema, indicadorSinalSchema]),
+    sinal: sinalExternoSchema,
     origem: z.strictObject({
       tipo: z.literal("integracao"),
       chaveApiId: z.string().min(1),
