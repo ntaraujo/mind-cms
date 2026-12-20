@@ -43,6 +43,10 @@ de aluno, resposta bruta, cookie ou chave. Falha de configuração, sessão,
 privacidade, resposta ou juiz termina com código diferente de zero, sem
 publicar relatório fechado ou repetir a tentativa.
 
+O diagnóstico informa a etapa, a categoria e o identificador fictício do caso
+quando disponíveis, além de códigos de sistema ou status HTTP conhecidos.
+Mensagens e dados brutos das causas não são impressos.
+
 O comando aplica as regras fixas de máscara do contrato antes de chamar
 o Tutor real e verifica se os dados declarados nos casos aparecem no
 tráfego observável pela CLI. O Tutor executa a máscara do servidor no
