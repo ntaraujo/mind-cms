@@ -2,7 +2,11 @@ import { useId, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Camera, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 
-import { codigoQrSchema, type IngressoAoVivo } from "@mind/contrato";
+import {
+  codigoQrSchema,
+  type EmpresaId,
+  type IngressoAoVivo,
+} from "@mind/contrato";
 
 import {
   CabecalhoTela,
@@ -20,6 +24,7 @@ import {
 } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
+import { comPrazo } from "@/lib/prazo";
 import { lerQrDaFoto } from "@/lib/qr-foto";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +50,12 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
 });
 
 /** O que a entrada viu em cada leitura, a mais recente primeiro. */
-type Leitura = { readonly numero: number } & (
+type Leitura = {
+  readonly numero: number;
+  readonly empresaId: EmpresaId;
+  readonly eventoId: string;
+  readonly eventoTitulo: string;
+} & (
   | {
       readonly tipo: "credenciado";
       readonly ingresso: IngressoAoVivo;
@@ -59,8 +69,8 @@ type Leitura = { readonly numero: number } & (
   | { readonly tipo: "recusado"; readonly motivo: string }
 );
 type NovaLeitura =
-  | Omit<Extract<Leitura, { tipo: "credenciado" }>, "numero">
-  | Omit<Extract<Leitura, { tipo: "recusado" }>, "numero">;
+  | { readonly tipo: "credenciado"; readonly ingresso: IngressoAoVivo }
+  | { readonly tipo: "recusado"; readonly motivo: string };
 
 function TelaCredenciamento() {
   const { empresas, eventos } = Route.useLoaderData();
@@ -73,16 +83,39 @@ function TelaCredenciamento() {
   const [leituras, setLeituras] = useState<readonly Leitura[]>([]);
 
   const evento = eventos.find((item) => item.id === eventoId);
-  const registrar = (leitura: NovaLeitura) =>
-    setLeituras((atuais) =>
-      [{ ...leitura, numero: Date.now() }, ...atuais].slice(0, 8),
-    );
-
   const aoEscolher = async (arquivo: File) => {
     if (evento === undefined || empresa === null) return;
+    const registrar = (leitura: NovaLeitura) =>
+      setLeituras((atuais) => {
+        const alvo = {
+          numero: Date.now(),
+          empresaId: empresa,
+          eventoId: evento.id,
+          eventoTitulo: evento.titulo,
+        };
+        const registrada =
+          leitura.tipo === "credenciado"
+            ? {
+                ...alvo,
+                ...leitura,
+                lidoNestaTela: atuais.some(
+                  (atual) =>
+                    atual.empresaId === empresa &&
+                    atual.eventoId === evento.id &&
+                    atual.tipo === "credenciado" &&
+                    atual.ingresso.codigoQr === leitura.ingresso.codigoQr,
+                ),
+              }
+            : { ...alvo, ...leitura };
+        return [registrada, ...atuais].slice(0, 8);
+      });
     setLendo(true);
     try {
-      const texto = await lerQrDaFoto(arquivo);
+      const texto = await comPrazo(
+        30_000,
+        "A leitura da foto ultrapassou 30 segundos.",
+        () => lerQrDaFoto(arquivo),
+      );
       const codigo = codigoQrSchema.safeParse(texto);
       if (texto === null || !codigo.success) {
         registrar({
@@ -115,11 +148,6 @@ function TelaCredenciamento() {
       registrar({
         tipo: "credenciado",
         ingresso: resultado.valor,
-        lidoNestaTela: leituras.some(
-          (leitura) =>
-            leitura.tipo === "credenciado" &&
-            leitura.ingresso.codigoQr === resultado.valor.codigoQr,
-        ),
       });
     } catch (erro) {
       registrar({
@@ -142,7 +170,6 @@ function TelaCredenciamento() {
         empresas={empresas}
         atual={empresa}
         aoEscolher={(escolhida) => {
-          setLeituras([]);
           setEventoId("");
           void navegar({ search: { empresa: escolhida } });
         }}
@@ -166,7 +193,6 @@ function TelaCredenciamento() {
               value={eventoId}
               onChange={(campo) => {
                 setEventoId(campo.target.value);
-                setLeituras([]);
               }}
             >
               <option value="" disabled>
@@ -199,7 +225,7 @@ function TelaCredenciamento() {
               type="file"
               accept="image/*"
               capture="environment"
-              disabled={evento === undefined}
+              disabled={lendo || evento === undefined}
               className="sr-only"
               onChange={(campo) => {
                 const [arquivo] =
@@ -247,13 +273,17 @@ function TelaCredenciamento() {
                     <TriangleAlert aria-hidden className="size-5" />
                   )}
                 </span>
-                {leitura.tipo === "recusado"
-                  ? leitura.motivo
-                  : leitura.ingresso.credenciadoEm === null
-                    ? "O servidor não registrou a entrada deste ingresso."
-                    : leitura.lidoNestaTela
-                      ? `Este ingresso já foi lido nesta tela. Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`
-                      : `Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`}
+                <span>
+                  Empresa: {leitura.empresaId} · Evento: {leitura.eventoTitulo}{" "}
+                  ({leitura.eventoId}).{" "}
+                  {leitura.tipo === "recusado"
+                    ? leitura.motivo
+                    : leitura.ingresso.credenciadoEm === null
+                      ? "O servidor não registrou a entrada deste ingresso."
+                      : leitura.lidoNestaTela
+                        ? `Este ingresso já foi lido nesta tela. Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`
+                        : `Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`}
+                </span>
               </li>
             ))}
           </ul>
