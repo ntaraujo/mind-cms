@@ -2,6 +2,13 @@ import { Effect, Redacted } from "effect";
 import type { EnviarWebhook } from "./entrega";
 import type { ProtecaoWebhook } from "./segredo";
 
+export class FalhaAssinaturaWebhook extends Error {
+  readonly _tag = "FalhaAssinaturaWebhook";
+}
+export class FalhaTransporteWebhook extends Error {
+  readonly _tag = "FalhaTransporteWebhook";
+}
+
 export const criarEnvioWebhook =
   (
     abrirSegredo: ProtecaoWebhook["abrir"],
@@ -13,7 +20,7 @@ export const criarEnvioWebhook =
         { empresaId, destinoId, url },
         segredoProtegido,
       );
-      return yield* Effect.tryPromise({
+      const pedido = yield* Effect.tryPromise({
         try: async () => {
           const material = Redacted.value(segredo);
           const chave = await crypto.subtle
@@ -30,24 +37,33 @@ export const criarEnvioWebhook =
           const assinatura = Array.from(new Uint8Array(mac), (byte) =>
             byte.toString(16).padStart(2, "0"),
           ).join("");
-          const resposta = await transmitir(
-            new Request(url, {
-              method: "POST",
-              redirect: "error",
-              credentials: "omit",
-              signal: AbortSignal.timeout(10_000),
-              headers: {
-                "content-type": "application/json",
-                "x-mind-evento-id": eventoId,
-                "x-mind-assinatura": `sha256=${assinatura}`,
-              },
-              body: bytes,
-            }),
-          );
+          return new Request(url, {
+            method: "POST",
+            redirect: "error",
+            credentials: "omit",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              "content-type": "application/json",
+              "x-mind-evento-id": eventoId,
+              "x-mind-assinatura": `sha256=${assinatura}`,
+            },
+            body: bytes,
+          });
+        },
+        catch: (causa) =>
+          new FalhaAssinaturaWebhook("Falha ao preparar webhook assinado", {
+            cause: causa,
+          }),
+      });
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const resposta = await transmitir(pedido);
           await resposta.body?.cancel();
           return resposta.status;
         },
         catch: (causa) =>
-          new Error("Falha na entrega assinada de webhook", { cause: causa }),
+          new FalhaTransporteWebhook("Falha no transporte de webhook", {
+            cause: causa,
+          }),
       });
     });

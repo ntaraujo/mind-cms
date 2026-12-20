@@ -1,13 +1,21 @@
 import type { TarefaWebhook } from "@mind/contrato";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
-import { Cause, Clock, Effect, Result } from "effect";
+import { Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
 import { transicionarEntrega } from "./maquina";
+import type {
+  ProtecaoWebhookIndisponivel,
+  SegredoWebhookInvalido,
+} from "./segredo";
 import type { EnvelopeSegredoWebhook, VinculoSegredoWebhook } from "./segredo";
+import type {
+  FalhaAssinaturaWebhook,
+  FalhaTransporteWebhook,
+} from "./transporte";
 
 export type RequisicaoWebhook = VinculoSegredoWebhook & {
   readonly segredoProtegido: EnvelopeSegredoWebhook;
@@ -16,7 +24,13 @@ export type RequisicaoWebhook = VinculoSegredoWebhook & {
 };
 export type EnviarWebhook = (
   entrada: RequisicaoWebhook,
-) => Effect.Effect<number, Error>;
+) => Effect.Effect<
+  number,
+  | ProtecaoWebhookIndisponivel
+  | SegredoWebhookInvalido
+  | FalhaAssinaturaWebhook
+  | FalhaTransporteWebhook
+>;
 type ResultadoTentativa = Exclude<
   typeof tentativasWebhook.$inferInsert.resultado,
   null | undefined
@@ -233,12 +247,33 @@ export const executarTentativaWebhook = (
     }).pipe(Effect.timeout("15 seconds"), Effect.result);
     if (Result.isFailure(resultado)) {
       const causa = resultado.failure;
-      const prazo =
-        Cause.isTimeoutError(causa) ||
-        (causa instanceof Error &&
-          causa.cause instanceof DOMException &&
-          causa.cause.name === "TimeoutError");
-      yield* concluir(prazo ? "prazo" : "transporte", null);
+      let resultadoTentativa: ResultadoTentativa;
+      switch (causa._tag) {
+        case "TimeoutError":
+          resultadoTentativa = "prazo";
+          break;
+        case "ProtecaoWebhookIndisponivel":
+          resultadoTentativa = "protecao_indisponivel";
+          break;
+        case "SegredoWebhookInvalido":
+          resultadoTentativa = "segredo_invalido";
+          break;
+        case "FalhaAssinaturaWebhook":
+          resultadoTentativa = "assinatura";
+          break;
+        case "FalhaTransporteWebhook":
+          resultadoTentativa =
+            causa.cause instanceof DOMException &&
+            causa.cause.name === "TimeoutError"
+              ? "prazo"
+              : "transporte";
+          break;
+        default: {
+          const impossivel: never = causa;
+          return impossivel;
+        }
+      }
+      yield* concluir(resultadoTentativa, null);
       return yield* Effect.fail(resultado.failure);
     }
     const codigo = resultado.success;

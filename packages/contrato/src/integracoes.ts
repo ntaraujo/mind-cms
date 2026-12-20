@@ -70,7 +70,10 @@ export const resultadoTentativaWebhookSchema = z.enum([
   "entregue",
   "http",
   "transporte",
+  "assinatura",
   "prazo",
+  "protecao_indisponivel",
+  "segredo_invalido",
   "cancelada",
   "sem_confirmacao",
 ]);
