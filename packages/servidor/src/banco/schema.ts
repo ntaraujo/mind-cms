@@ -73,6 +73,14 @@ export const eventosRecebidos = pgTable.withRLS(
       withTimezone: true,
       mode: "string",
     }),
+    prazoPublicacaoEm: timestamp("prazo_publicacao_em", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    falhaPublicacao: jsonb("falha_publicacao").$type<{
+      motivo: "transporte" | "evento_invalido" | "prazo";
+      em: string;
+    }>(),
     empresasDoRecalculo: text("empresas_do_recalculo")
       .$type<EmpresaId>()
       .array(),

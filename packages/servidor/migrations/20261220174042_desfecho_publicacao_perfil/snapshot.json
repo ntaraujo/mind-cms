@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "80008ed3-820b-45ff-9c2e-1751f19befa0",
+  "prevIds": ["ecf8240a-24b7-4638-b9f2-786ed897eb1b"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "prazo_publicacao_em"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.prazo_publicacao_em",
+        "n|col|public.eventos_recebidos.prazo_publicacao_em",
+        "e|col|public.eventos_recebidos.prazo_publicacao_em"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "falha_publicacao"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.falha_publicacao",
+        "n|col|public.eventos_recebidos.falha_publicacao",
+        "e|col|public.eventos_recebidos.falha_publicacao"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "prazo_publicacao_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "falha_publicacao",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
