@@ -16,16 +16,6 @@ import { gruposMembrosDashboard } from "./membros-dashboard";
  * semana corrente.
  */
 
-export interface EmpresaMock {
-  readonly id: EmpresaId;
-  /** Cursos que a empresa pede com prazo; o pacote vem do mock de Empresas. */
-  readonly obrigatorios: readonly {
-    readonly cursoSlug: string;
-    readonly prazoEmDias: number;
-    readonly textoVisivel: string | null;
-  }[];
-}
-
 export interface AtividadeMock {
   readonly cursoSlug: string;
   /** Posição da aula no curso, começando em zero. */
@@ -62,29 +52,6 @@ export interface UsuarioMock {
 
 const lumen = empresaIdSchema.parse("empresa-lumen");
 const ponte = empresaIdSchema.parse("empresa-ponte");
-
-export const empresasMock: readonly EmpresaMock[] = [
-  {
-    id: lumen,
-    obrigatorios: [
-      {
-        cursoSlug: "conversas-dificeis",
-        prazoEmDias: 12,
-        textoVisivel: "Pedido para todas as lideranças até o fim do ciclo",
-      },
-    ],
-  },
-  {
-    id: ponte,
-    obrigatorios: [
-      {
-        cursoSlug: "riscos-psicossociais-no-trabalho",
-        prazoEmDias: 40,
-        textoVisivel: null,
-      },
-    ],
-  },
-];
 
 const usuariosDashboardMock: readonly UsuarioMock[] =
   gruposMembrosDashboard.flatMap(({ id: empresaId, membros }) =>
