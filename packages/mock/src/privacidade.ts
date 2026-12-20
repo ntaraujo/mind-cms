@@ -14,7 +14,6 @@ import {
   type Consentimento,
   type ContextoAutenticado,
   type EmpresaId,
-  type EventoDominio,
   type EventoDominioId,
   type FinalidadeConsentimento,
   type PedidoTitular,
@@ -98,7 +97,7 @@ export const criarMockPrivacidade = (
   >();
 
   const consumidos = new Set<EventoDominioId>();
-  const consumirAuditoria = (evento: EventoDominio) => {
+  const consumirAuditoria: Parameters<SaidaEventos["ouvir"]>[0] = (evento) => {
     if (
       evento.tipo !== "auditoria.registro_solicitado" ||
       consumidos.has(evento.id)
