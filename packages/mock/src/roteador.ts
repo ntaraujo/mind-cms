@@ -178,16 +178,16 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
   const cursoVisivel = (
     usuario: UsuarioMock,
     cursoId: CursoId,
-  ): CursoCatalogo | null =>
-    cursosVisiveis(usuario).find((curso) => curso.base.id === cursoId) ?? null;
+  ): CursoCatalogo | undefined =>
+    cursosVisiveis(usuario).find((curso) => curso.base.id === cursoId);
 
   const aulaVisivel = (
     usuario: UsuarioMock,
     aulaId: AulaId,
-  ): AulaCatalogo | null => {
+  ): AulaCatalogo | undefined => {
     const aula = catalogo.aulas.get(aulaId);
-    if (aula === undefined) return null;
-    return cursoVisivel(usuario, aula.cursoId) === null ? null : aula;
+    if (aula === undefined) return undefined;
+    return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
   };
 
   /** O próximo encontro da empresa, como Eventos ao vivo o resumiria. */
@@ -237,12 +237,13 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
     usuario: UsuarioMock,
     agora: Date,
   ): JornadaComCursos[] =>
-    catalogo.jornadas.map((jornada) => ({
-      jornada,
-      cursos: cursosVisiveis(usuario)
+    catalogo.jornadas.flatMap((jornada) => {
+      const cursos = cursosVisiveis(usuario)
         .filter((curso) => curso.base.jornadaId === jornada.id)
-        .map((curso) => resumoDe(usuario, curso, agora)),
-    }));
+        .map((curso) => resumoDe(usuario, curso, agora));
+      // Jornada fora do pacote da empresa não aparece nem pode ser aberta.
+      return cursos.length === 0 ? [] : [{ jornada, cursos }];
+    });
 
   const concluido = (usuario: UsuarioMock, curso: CursoCatalogo) => {
     const progresso = estado.progressoCurso(usuario.id, curso);
@@ -351,8 +352,9 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
             ];
       })
       .sort((a, b) => b.quando - a.quando);
+    const [continuarCandidato] = [...emAndamento, ...proximaDoCursoRecente];
     const continuarAula =
-      emAndamento[0]?.aula ?? proximaDoCursoRecente[0]?.aula;
+      continuarCandidato === undefined ? undefined : continuarCandidato.aula;
 
     const reflexoes = estado.aluno(usuario.id).reflexoes;
     const lembrete = aulasVisiveis
@@ -510,7 +512,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
-          if (curso === null) throw errors.NAO_ENCONTRADO();
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
           return {
             curso: {
               ...curso.base,
@@ -524,9 +526,9 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const aula = aulaVisivel(usuario, input.aulaId);
-          const curso =
-            aula === null ? null : cursoVisivel(usuario, aula.cursoId);
-          if (aula === null || curso === null) throw errors.NAO_ENCONTRADO();
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
+          const curso = cursoVisivel(usuario, aula.cursoId);
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
           const anterior = curso.aulas[aula.posicaoNoCurso - 1];
           const proxima = curso.aulas[aula.posicaoNoCurso + 1];
           return {
@@ -552,7 +554,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
-          if (curso === null) throw errors.NAO_ENCONTRADO();
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
           estado.matricular(usuario.id, curso, new Date());
           return estado.progressoCurso(usuario.id, curso);
         },
@@ -596,14 +598,14 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
-          if (curso === null) throw errors.NAO_ENCONTRADO();
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
           return estado.progressoCurso(usuario.id, curso);
         },
       ),
       daAula: autenticada(contrato.progresso.daAula).handler(
         ({ input, context, errors }) => {
           const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
-          if (aula === null) throw errors.NAO_ENCONTRADO();
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
           return estado.progressoAula(context.usuarioId, aula);
         },
       ),
@@ -611,7 +613,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         contrato.progresso.concluirAulaTexto,
       ).handler(({ input, context, errors }) => {
         const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
-        if (aula === null) throw errors.NAO_ENCONTRADO();
+        if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "texto") {
           throw errors.CONFLITO({
             message: "Aula de vídeo conclui pela parte assistida",
@@ -631,7 +633,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         contrato.progresso.registrarAvancoVideo,
       ).handler(({ input, context, errors }) => {
         const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
-        if (aula === null) throw errors.NAO_ENCONTRADO();
+        if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "video") {
           throw errors.CONFLITO({
             message: "Aula de texto não tem avanço de vídeo",
@@ -652,7 +654,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       enviarReflexao: autenticada(contrato.progresso.enviarReflexao).handler(
         ({ input, context, errors }) => {
           const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
-          if (aula === null) throw errors.NAO_ENCONTRADO();
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
           return estado.enviarReflexao(
             context.usuarioId,
             aula,
