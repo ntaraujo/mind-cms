@@ -1,7 +1,6 @@
 import { useId, useState, type ChangeEvent } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
-import jsQR from "jsqr";
 
 import {
   codigoQrSchema,
@@ -15,6 +14,7 @@ import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { buttonVariants } from "@/componentes/ui/button";
 import { sessaoAcontecendo } from "@/lib/eventos";
+import { lerQrDaFoto } from "@/lib/qr-foto";
 import { formatarDiaEHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -49,22 +49,6 @@ type Leitura =
   | { readonly fase: "lendo" }
   | { readonly fase: "registrada"; readonly presenca: PresencaAoVivo }
   | { readonly fase: "falhou"; readonly motivo: string };
-
-/** Lê o código de uma foto do QR que está na tela da sala. */
-const lerQrDaFoto = async (arquivo: File): Promise<string | null> => {
-  const bitmap = await createImageBitmap(arquivo);
-  const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-  const largura = Math.round(bitmap.width * escala);
-  const altura = Math.round(bitmap.height * escala);
-  const tela = new OffscreenCanvas(largura, altura);
-  const contexto = tela.getContext("2d");
-  if (contexto === null) throw new Error("O aparelho não desenha a foto");
-  contexto.drawImage(bitmap, 0, 0, largura, altura);
-  bitmap.close();
-  const pixels = contexto.getImageData(0, 0, largura, altura);
-  const achado = jsQR(pixels.data, largura, altura);
-  return achado === null ? null : achado.data;
-};
 
 /** O leitor de QR da sala: a foto vira presença na sessão presencial. */
 function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
