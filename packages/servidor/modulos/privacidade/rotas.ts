@@ -12,7 +12,6 @@ import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import { lerAuditoria } from "./auditoria";
 import { registrarConsentimento } from "./consentimentos";
 import { mascararTexto } from "./mascaramento";
-import { lerMinhaPrivacidade } from "./minha-privacidade";
 import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
 
 type ExecutarPrivacidade = <A, E>(
@@ -82,9 +81,6 @@ export const criarRotasPrivacidade = (
     ),
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
-    ),
-    minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) =>
-      executar(lerMinhaPrivacidade(context)),
     ),
   };
 };

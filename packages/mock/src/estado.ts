@@ -1,12 +1,14 @@
 import {
   certificadoIdSchema,
   cursoIdSchema,
+  eventoDominioIdSchema,
   matriculaIdSchema,
   reflexaoIdSchema,
   type AulaId,
   type Certificado,
   type CursoId,
   type EmpresaId,
+  type EventoDominio,
   type MatriculaId,
   type MetaSemanal,
   type ProgressoAula,
@@ -19,7 +21,6 @@ import {
 
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import type { EmpresasMock } from "./empresas";
-import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
@@ -49,6 +50,13 @@ interface DadosAluno {
   readonly reflexoes: Reflexao[];
   metaSemanal: number | null;
 }
+
+/** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
+type ConteudoEvento = EventoDominio extends infer E
+  ? E extends EventoDominio
+    ? Pick<E, "tipo" | "payload">
+    : never
+  : never;
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -114,7 +122,7 @@ export const duracaoDoVideo = (aula: AulaCatalogo): number => {
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
   readonly #alunos = new Map<UsuarioId, DadosAluno>();
-  readonly #saida: SaidaEventos;
+  readonly #saida: EventoDominio[] = [];
   #sequencia = 0;
 
   readonly #empresas: EmpresasMock;
@@ -123,12 +131,15 @@ export class EstadoProgresso {
     catalogo: Catalogo,
     empresas: EmpresasMock,
     usuarios: readonly UsuarioMock[],
-    saida: SaidaEventos,
   ) {
-    this.#saida = saida;
     this.#catalogo = catalogo;
     this.#empresas = empresas;
     for (const usuario of usuarios) this.#semear(usuario);
+  }
+
+  /** Os eventos publicados, do mais antigo ao mais novo. */
+  get eventos(): readonly EventoDominio[] {
+    return this.#saida;
   }
 
   /**
@@ -377,7 +388,14 @@ export class EstadoProgresso {
   }
 
   #emitir(aluno: DadosAluno, agora: Date, conteudo: ConteudoEvento): void {
-    this.#saida.registrar(aluno.empresa.id, agora, conteudo);
+    this.#sequencia += 1;
+    this.#saida.push({
+      id: eventoDominioIdSchema.parse(`evento-${this.#sequencia}`),
+      versao: 1,
+      empresa: aluno.empresa.id,
+      ocorridoEm: agora.toISOString(),
+      ...conteudo,
+    });
   }
 
   /** A primeira atividade numa aula matricula no curso e inicia a aula. */

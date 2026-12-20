@@ -1,13 +1,4 @@
-import { checkinRespondidoPayloadSchema } from "./bem-estar";
-import {
-  eventoAgendadoPayloadSchema,
-  gravacaoAnexadaPayloadSchema,
-  inscricaoConfirmadaPayloadSchema,
-  presencaRegistradaPayloadSchema,
-} from "./eventos-ao-vivo";
 import { payloadMidiaEnviadaSchema } from "./midia";
-import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
-import { tutorRespondidoPayloadSchema } from "./tutor";
 import { z } from "zod";
 import {
   empresaCriadaPayloadSchema,
@@ -26,6 +17,7 @@ import {
   certificadoIdSchema,
   cursoIdSchema,
   empresaIdSchema,
+  eventoAoVivoIdSchema,
   eventoDominioIdSchema,
   jornadaIdSchema,
   matriculaIdSchema,
@@ -57,6 +49,20 @@ const trilhaConcluida = z.strictObject({
 const certificadoEmitido = z.strictObject({
   usuarioId: usuarioIdSchema,
   certificadoId: certificadoIdSchema,
+});
+const inscricaoAoVivo = z.strictObject({
+  eventoId: eventoAoVivoIdSchema,
+  jornadaId: jornadaIdSchema,
+  usuarioId: usuarioIdSchema,
+});
+const presencaAoVivo = inscricaoAoVivo.extend({
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const respostaTutor = z.strictObject({
+  tema: z.string().min(1),
+  teveFonte: z.boolean(),
+  latenciaMs: z.int().nonnegative(),
 });
 
 const envelopeEventoBase = z.strictObject({
@@ -117,16 +123,15 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("trilha.concluida", trilhaConcluida),
   eventoComPayload("reflexao.enviada", reflexaoEnviada),
   eventoComPayload("certificado.emitido", certificadoEmitido),
-  eventoComPayload("presenca.registrada", presencaRegistradaPayloadSchema),
-  eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
-  eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
-  eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
+  eventoComPayload("presenca.registrada", presencaAoVivo),
+  eventoComPayload("inscricao.confirmada", inscricaoAoVivo),
+  evento("evento.agendado"),
+  evento("gravacao.anexada"),
   evento("documento_apoio.publicado"),
-  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
-  eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
+  eventoComPayload("tutor.respondido", respostaTutor),
+  evento("checkin.respondido"),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
-  eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),
     payload: empresaCriadaPayloadSchema,
