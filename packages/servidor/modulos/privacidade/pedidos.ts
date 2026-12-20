@@ -35,7 +35,7 @@ export class FalhaRemocaoTitular extends Data.TaggedError(
 }> {}
 
 type LinhaPedido = typeof pedidosTitular.$inferSelect;
-const paraContrato = ({
+export const pedidoParaContrato = ({
   remocaoConfirmadaEm: _remocaoConfirmadaEm,
   aprovadoPor: _aprovadoPor,
   tentativaAprovacao: _tentativaAprovacao,
@@ -70,7 +70,7 @@ export const criarPedidoTitular = (
       tentativaAprovacao: null,
       aprovacaoExpiraEm: null,
     } satisfies typeof pedidosTitular.$inferSelect;
-    const saida = paraContrato(pedido);
+    const saida = pedidoParaContrato(pedido);
     const banco = yield* ServicoBanco;
     yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
@@ -131,7 +131,7 @@ const concluirAtendimento = (
         ? { usuarioId: null, remocaoConfirmadaEm: agora }
         : {}),
     } satisfies Partial<typeof pedidosTitular.$inferInsert>;
-    const saida = paraContrato({ ...atual, ...novo });
+    const saida = pedidoParaContrato({ ...atual, ...novo });
     yield* transacao.consultas
       .update(pedidosTitular)
       .set(novo)
