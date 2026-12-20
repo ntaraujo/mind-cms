@@ -1,4 +1,5 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import { contrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
@@ -54,6 +55,7 @@ export const criarRouter = (
               : new Error("Falha na leitura do pacote", { cause }),
         }),
     }),
+    integracoes: criarRotasIntegracoes(definidores, midia.abrirBanco),
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,
