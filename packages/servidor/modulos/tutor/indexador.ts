@@ -29,6 +29,11 @@ interface LeitorPublicacaoTutor {
   ) => Effect.Effect<DocumentoApoio, Error>;
 }
 
+interface MaterialIndexavelTutor {
+  readonly fontes: readonly FonteTutor[];
+  readonly temVideo: boolean;
+}
+
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
 const linhasPublicadas = (no: NoTexto) =>
@@ -98,26 +103,30 @@ const fracionar = (fonte: FonteTutor): FonteTutor[] => {
 const indexarFontesPublicadas = (
   evento: EventoPublicacao,
   chave: IndicePublicacaoTutor,
-  lerVersao: Effect.Effect<readonly FonteTutor[], Error>,
+  lerVersao: Effect.Effect<MaterialIndexavelTutor, Error>,
 ) =>
   indexarPublicacao(
     { empresaId: evento.empresa, usuarioId: usuarioSistema },
     evento,
     chave,
     Effect.gen(function* () {
-      const modelos = yield* ModelosTutor;
-      const fontes = (yield* lerVersao.pipe(
+      const material = yield* lerVersao.pipe(
         Effect.mapError((causa) => new FalhaCargaTutor({ causa })),
-      )).flatMap(fracionar);
+      );
+      const fontes = material.fontes.flatMap(fracionar);
       if (fontes.length === 0) {
-        return yield* Effect.fail(
-          new FalhaCargaTutor({
-            causa: new Error(
-              "A versão publicada não forneceu trechos para indexação",
-            ),
-          }),
-        );
+        if (material.temVideo) {
+          return yield* Effect.fail(
+            new FalhaCargaTutor({
+              causa: new Error(
+                "A transcrição de vídeo não está disponível para indexação",
+              ),
+            }),
+          );
+        }
+        return [];
       }
+      const modelos = yield* ModelosTutor;
       const lotes: FonteTutor[][] = [];
       for (let inicio = 0; inicio < fontes.length; inicio += 16) {
         lotes.push(fontes.slice(inicio, inicio + 16));
@@ -153,17 +162,23 @@ export const consumirPublicacaoTutor = (
     return indexarFontesPublicadas(
       evento,
       { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
-      leitor
-        .aula({ aulaId, versaoId })
-        .pipe(Effect.map(({ aula }) => fontesDaAula(aula))),
+      leitor.aula({ aulaId, versaoId }).pipe(
+        Effect.map(({ aula }) => ({
+          fontes: fontesDaAula(aula),
+          temVideo: aula.blocos.some(({ tipo }) => tipo === "video"),
+        })),
+      ),
     );
   }
   const { documentoId, versaoId } = evento.payload;
   return indexarFontesPublicadas(
     evento,
     { tipo: "documento", fonteId: documentoId, versaoId, cursoId: null },
-    leitor
-      .documento({ documentoId, versaoId })
-      .pipe(Effect.map(fontesDoDocumento)),
+    leitor.documento({ documentoId, versaoId }).pipe(
+      Effect.map((documento) => ({
+        fontes: fontesDoDocumento(documento),
+        temVideo: false,
+      })),
+    ),
   );
 };
