@@ -288,6 +288,16 @@ export const criarOperacoesIdentidade = (
       sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
     );
   };
+  // Leitura restrita à empresa: sem liberar credenciais, a transação não
+  // alcança sessão/conta nem usuários de outras empresas (RLS no banco).
+  const contextoSomenteEmpresa = async (
+    tx: TransacaoIdentidade,
+    contexto: ContextoAutenticado,
+  ) => {
+    await tx.execute(
+      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+    );
+  };
   return {
     sessaoAtual,
     alunoPertenceAMinhaEmpresa: (
@@ -466,7 +476,7 @@ export const criarOperacoesIdentidade = (
       }),
     listarMembros: (contexto: ContextoAutenticado) =>
       executar(async (tx) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoSomenteEmpresa(tx, contexto);
         const linhas = await tx
           .select({
             usuarioId: membroIdentidade.userId,
