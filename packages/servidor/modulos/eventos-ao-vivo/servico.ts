@@ -1,6 +1,10 @@
 import {
   codigoQrSchema,
   escopoPresencaVideo,
+  eventoEncerrado,
+  eventoNoPacote,
+  linkEmHorario,
+  sessaoNoPacote,
   eventoAoVivoIdSchema,
   eventoDominioIdSchema,
   sessaoIdSchema,
@@ -14,6 +18,7 @@ import {
   type EventoAoVivoId,
   type EventoDominio,
   type QrSala,
+  type PacoteContratado,
   type SessaoId,
   type UsuarioId,
   type WebhookVideo,
@@ -22,6 +27,7 @@ import { Clock, Data, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
 import {
+  AoVivoNaoEncontrado,
   mostrarPresenca,
   mostrarSessao,
   repositorioAoVivo,
@@ -33,12 +39,17 @@ export class AoVivoSemPermissao extends Data.TaggedError("AoVivoSemPermissao")<{
   readonly operacao: string;
 }> {}
 export class AoVivoConflito extends Data.TaggedError("AoVivoConflito")<{
-  readonly motivo: "sem_sala" | "sem_link" | "fora_da_janela" | "qr_invalido";
+  readonly motivo:
+    | "sem_sala"
+    | "sem_link"
+    | "fora_da_janela"
+    | "qr_invalido"
+    | "evento_encerrado";
 }> {}
 export class AoVivoFalhaCoordenacao extends Data.TaggedError(
   "AoVivoFalhaCoordenacao",
 )<{
-  readonly cause: unknown;
+  readonly cause: Error;
 }> {}
 export class AoVivoPrazo extends Data.TaggedError("AoVivoPrazo")<{
   readonly operacao: string;
@@ -145,37 +156,131 @@ const prazoQr = <A, E>(effect: Effect.Effect<A, E>) =>
     }),
   );
 
+export type ResolverPacoteAoVivo = (
+  contexto: ContextoAutenticado,
+) => Effect.Effect<PacoteContratado, Error>;
+
+type PapelAoVivo = "plataforma" | "admin" | "aluno" | "leitura";
+type Visibilidade =
+  | { readonly tipo: "plataforma" }
+  | {
+      readonly tipo: "pacote";
+      readonly pacote: PacoteContratado;
+    };
+const autorizar = (
+  c: ContextoAutenticado,
+  operacao: string,
+  papel: PapelAoVivo,
+) =>
+  (papel === "leitura" ? c.papeis.length === 0 : !c.papeis.includes(papel))
+    ? Effect.fail(new AoVivoSemPermissao({ operacao }))
+    : Effect.void;
+
+const detalheVisivel = (
+  repo: Repo,
+  id: EventoAoVivoId,
+  visibilidade: Visibilidade,
+) =>
+  Effect.gen(function* () {
+    const evento = yield* repo.evento(id);
+    const sessoes = yield* repo.sessoes(id);
+    if (visibilidade.tipo === "plataforma") return { evento, sessoes };
+    if (!eventoNoPacote(visibilidade.pacote, evento, sessoes)) {
+      return yield* new AoVivoNaoEncontrado({ recurso: "evento" });
+    }
+    const { pacote } = visibilidade;
+    return {
+      evento,
+      sessoes: sessoes.filter((sessao) => sessaoNoPacote(pacote, sessao)),
+    };
+  });
+
+const sessaoVisivel = (repo: Repo, id: SessaoId, visibilidade: Visibilidade) =>
+  Effect.gen(function* () {
+    const sessao = yield* repo.sessao(id);
+    if (
+      visibilidade.tipo === "pacote" &&
+      !sessaoNoPacote(visibilidade.pacote, sessao)
+    ) {
+      return yield* new AoVivoNaoEncontrado({ recurso: "sessao" });
+    }
+    return sessao;
+  });
+
 export const criarServicoAoVivo = (
   banco: BancoComContexto,
   qr: CoordenadorQrSala,
+  resolverPacote: ResolverPacoteAoVivo,
 ) => {
   const em = <A, E>(
     c: ContextoAutenticado,
     operacao: string,
-    papel: "plataforma" | "aluno" | "leitura",
+    papel: PapelAoVivo,
     corpo: (repo: Repo) => Effect.Effect<A, E>,
   ) =>
+    autorizar(c, operacao, papel).pipe(
+      Effect.andThen(
+        banco.executar(c, (tx) => corpo(repositorioAoVivo(tx, c))),
+      ),
+    );
+
+  const emVisibilidade = <A, E>(
+    c: ContextoAutenticado,
+    operacao: string,
+    papel: "leitura" | "aluno",
+    corpo: (repo: Repo, visibilidade: Visibilidade) => Effect.Effect<A, E>,
+  ) =>
     Effect.gen(function* () {
-      if (
-        papel === "leitura" ? c.papeis.length === 0 : !c.papeis.includes(papel)
-      ) {
-        return yield* new AoVivoSemPermissao({ operacao });
-      }
-      return yield* banco.executar(c, (tx) => corpo(repositorioAoVivo(tx, c)));
+      yield* autorizar(c, operacao, papel);
+      const visibilidade: Visibilidade =
+        papel === "leitura" && c.papeis.includes("plataforma")
+          ? { tipo: "plataforma" }
+          : { tipo: "pacote", pacote: yield* resolverPacote(c) };
+      return yield* banco.executar(c, (tx) =>
+        corpo(repositorioAoVivo(tx, c), visibilidade),
+      );
     });
 
   return {
     agenda: (c: ContextoAutenticado) =>
-      em(c, "agenda", "leitura", (repo) =>
+      emVisibilidade(c, "agenda", "leitura", (repo, visibilidade) =>
+        Effect.gen(function* () {
+          const eventos = yield* repo.agenda();
+          if (visibilidade.tipo === "plataforma") return eventos.map(resumo);
+          const referencias = yield* repo.referenciasSessoes();
+          const porEvento = new Map<
+            EventoAoVivoId,
+            (typeof referencias)[number][]
+          >();
+          for (const referencia of referencias) {
+            const anteriores = porEvento.get(referencia.eventoId);
+            if (anteriores === undefined)
+              porEvento.set(referencia.eventoId, [referencia]);
+            else anteriores.push(referencia);
+          }
+          const { pacote } = visibilidade;
+          return eventos
+            .filter((evento) => {
+              const sessoes = porEvento.get(evento.id);
+              return sessoes === undefined
+                ? pacote.jornadas.includes(evento.jornadaId)
+                : eventoNoPacote(pacote, evento, sessoes);
+            })
+            .map(resumo);
+        }),
+      ),
+    daEmpresa: (c: ContextoAutenticado) =>
+      em(c, "daEmpresa", "admin", (repo) =>
         repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),
       ),
     detalhe: (c: ContextoAutenticado, id: EventoAoVivoId) =>
-      em(c, "detalhe", "leitura", (repo) =>
-        Effect.gen(function* () {
-          const evento = yield* repo.evento(id);
-          const sessoes = yield* repo.sessoes(id);
-          return { ...resumo(evento), sessoes: sessoes.map(mostrarSessao) };
-        }),
+      emVisibilidade(c, "detalhe", "leitura", (repo, visibilidade) =>
+        detalheVisivel(repo, id, visibilidade).pipe(
+          Effect.map(({ evento, sessoes }) => ({
+            ...resumo(evento),
+            sessoes: sessoes.map(mostrarSessao),
+          })),
+        ),
       ),
     criarEvento: (c: ContextoAutenticado, dados: CriarEventoAoVivo) =>
       em(c, "criarEvento", "plataforma", (repo) =>
@@ -212,11 +317,27 @@ export const criarServicoAoVivo = (
         }),
       ),
     inscrever: (c: ContextoAutenticado, eventoId: EventoAoVivoId) =>
-      em(c, "inscrever", "aluno", (repo) =>
+      emVisibilidade(c, "inscrever", "aluno", (repo, visibilidade) =>
         Effect.gen(function* () {
-          const { jornadaId } = yield* repo.evento(eventoId);
+          const { evento } = yield* detalheVisivel(
+            repo,
+            eventoId,
+            visibilidade,
+          );
+          const { jornadaId } = evento;
           const confirmadoEm = yield* agora;
           const { empresaId, usuarioId } = c;
+          if (eventoEncerrado(resumo(evento), confirmadoEm.getTime())) {
+            return yield* repo
+              .ingresso({ eventoId, usuarioId })
+              .pipe(
+                Effect.catchTag("AoVivoNaoEncontrado", () =>
+                  Effect.fail(
+                    new AoVivoConflito({ motivo: "evento_encerrado" }),
+                  ),
+                ),
+              );
+          }
           const inscricao = { empresaId, eventoId, usuarioId, confirmadoEm };
           const [inserida] = yield* repo.inscrever(inscricao);
           if (inserida === undefined)
@@ -241,8 +362,10 @@ export const criarServicoAoVivo = (
         }),
       ),
     ingresso: (c: ContextoAutenticado, eventoId: EventoAoVivoId) =>
-      em(c, "ingresso", "aluno", (repo) =>
-        repo.ingresso({ eventoId, usuarioId: c.usuarioId }),
+      emVisibilidade(c, "ingresso", "aluno", (repo, visibilidade) =>
+        detalheVisivel(repo, eventoId, visibilidade).pipe(
+          Effect.andThen(repo.ingresso({ eventoId, usuarioId: c.usuarioId })),
+        ),
       ),
     credenciar: (
       c: ContextoAutenticado,
@@ -266,9 +389,9 @@ export const criarServicoAoVivo = (
       id: SessaoId,
       codigoQr: CodigoQr,
     ) =>
-      em(c, "registrarPresencaQr", "aluno", (repo) =>
+      emVisibilidade(c, "registrarPresencaQr", "aluno", (repo, visibilidade) =>
         Effect.gen(function* () {
-          const sessao = yield* repo.sessao(id);
+          const sessao = yield* sessaoVisivel(repo, id, visibilidade);
           const janela = yield* abrirJanelaQr(sessao);
           const registradaMs = yield* prazoQr(
             qr.aceitar(janela, c.usuarioId, codigoQr),
@@ -282,16 +405,19 @@ export const criarServicoAoVivo = (
         }),
       ),
     abrirLink: (c: ContextoAutenticado, id: SessaoId) =>
-      em(c, "abrirLink", "aluno", (repo) =>
+      emVisibilidade(c, "abrirLink", "aluno", (repo, visibilidade) =>
         Effect.gen(function* () {
-          const sessao = yield* repo.sessao(id);
+          const sessao = yield* sessaoVisivel(repo, id, visibilidade);
           const { link } = sessao;
           if (link === null)
             return yield* new AoVivoConflito({ motivo: "sem_link" });
+          const registradaEm = yield* agora;
+          if (!linkEmHorario(mostrarSessao(sessao), registradaEm.getTime()))
+            return yield* new AoVivoConflito({ motivo: "fora_da_janela" });
           const presenca = yield* registrarPresenca(repo, sessao, {
             usuarioId: c.usuarioId,
             origem: "link",
-            registradaEm: yield* agora,
+            registradaEm,
             duracaoSegundos: null,
           });
           return { link, presenca };

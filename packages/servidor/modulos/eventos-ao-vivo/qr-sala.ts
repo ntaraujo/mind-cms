@@ -104,7 +104,13 @@ export class QrSessao extends DurableObject {
 const chamar = <A>(operar: () => PromiseLike<RespostaQr<A>>) =>
   Effect.tryPromise({
     try: operar,
-    catch: (cause) => new AoVivoFalhaCoordenacao({ cause }),
+    catch: (cause) =>
+      new AoVivoFalhaCoordenacao({
+        cause:
+          cause instanceof Error
+            ? cause
+            : new Error("Falha no transporte do QR", { cause }),
+      }),
   }).pipe(
     Effect.flatMap((r) =>
       r.estado === "ok"

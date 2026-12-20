@@ -26,7 +26,7 @@ import {
 export class AoVivoNaoEncontrado extends Data.TaggedError(
   "AoVivoNaoEncontrado",
 )<{
-  readonly recurso: "evento" | "sessao" | "ingresso" | "gravacao";
+  readonly recurso: "evento" | "sessao" | "ingresso" | "presenca" | "gravacao";
 }> {}
 
 const obter = <T>(
@@ -155,6 +155,15 @@ export const repositorioAoVivo = (
         .from(eventosAoVivo)
         .where(eq(eventosAoVivo.empresaId, empresaId))
         .orderBy(asc(eventosAoVivo.inicio), asc(eventosAoVivo.id)),
+    referenciasSessoes: () =>
+      q
+        .select({
+          eventoId: sessoesAoVivo.eventoId,
+          cursoId: sessoesAoVivo.cursoId,
+          jornadaId: sessoesAoVivo.jornadaId,
+        })
+        .from(sessoesAoVivo)
+        .where(eq(sessoesAoVivo.empresaId, empresaId)),
     evento: (id: EventoAoVivoId) =>
       q
         .select()
@@ -212,7 +221,7 @@ export const repositorioAoVivo = (
         .select()
         .from(presencasAoVivo)
         .where(porPresenca(sessaoId, usuarioId))
-        .pipe(Effect.flatMap(([linha]) => obter(linha, "sessao"))),
+        .pipe(Effect.flatMap(([linha]) => obter(linha, "presenca"))),
     complementarDuracao: (
       sessaoId: SessaoId,
       usuarioId: UsuarioId,
