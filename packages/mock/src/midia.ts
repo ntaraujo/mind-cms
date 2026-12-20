@@ -106,6 +106,7 @@ export type AutorizarCatalogoMock = (
 export const criarMidiaMock = (
   { autenticada }: Definidores,
   autorizarCatalogo: AutorizarCatalogoMock,
+  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
 ) => {
   const registros = new Map<
     string,
@@ -127,7 +128,29 @@ export const criarMidiaMock = (
     } satisfies RegistroArquivoMidia & { chaveR2: string };
   };
 
+  const buscarRegistro = (id: ArquivoMidiaId) => {
+    const confirmado = registros.get(id);
+    return confirmado === undefined ? registroFicticio(id) : confirmado;
+  };
+
   return {
+    verificarGravacao: autenticada(contrato.midia.verificarGravacao).handler(
+      async ({ context, input, errors }) => {
+        if (!context.papeis.includes("plataforma"))
+          throw errors.SEM_PERMISSAO();
+        if (!(await empresaExiste(input.empresaId)))
+          throw errors.NAO_ENCONTRADO();
+        const registro = buscarRegistro(input.arquivoId);
+        if (
+          registro === undefined ||
+          registro.tipo !== "video" ||
+          (registro.escopo === "privada" &&
+            registro.empresaId !== input.empresaId)
+        )
+          throw errors.NAO_ENCONTRADO();
+        return null;
+      },
+    ),
     pedirUrlUpload: autenticada(contrato.midia.pedirUrlUpload).handler(
       ({ context, input, errors }) => {
         if (!context.papeis.includes("plataforma")) {
@@ -212,8 +235,7 @@ export const criarMidiaMock = (
         if (context.papeis.length === 0) {
           throw errors.SEM_PERMISSAO();
         }
-        const registro =
-          registros.get(input.arquivoId) ?? registroFicticio(input.arquivoId);
+        const registro = buscarRegistro(input.arquivoId);
         if (
           registro === undefined ||
           (registro.escopo === "privada" &&

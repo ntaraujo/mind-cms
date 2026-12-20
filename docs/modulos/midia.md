@@ -13,7 +13,7 @@ Registros de arquivo: chave no R2, tipo, tamanho, duração, empresa (quando pri
 Publica `midia.enviada`. Não consome.
 
 ## Contrato
-Pedir URL assinada de upload, confirmar upload, pedir URL assinada de leitura.
+Pedir URL assinada de upload, confirmar upload, pedir URL assinada de leitura. A plataforma também pode verificar uma gravação para Eventos com `verificarGravacao({empresaId,arquivoId})`: sucesso sem dados para vídeo confirmado global ou privado da empresa selecionada. Não assina URL nem revela metadados do arquivo; pendente, tipo incorreto e empresa incompatível dão o mesmo 404.
 
 ## Telas
 Editor de aula (arrastar mídia), player de aula.

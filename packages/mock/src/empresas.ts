@@ -39,6 +39,10 @@ export const criarMockEmpresas = (
   const rotas = contrato.empresas;
 
   return {
+    existe: autenticada(rotas.existe).handler(({ context, input, errors }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      return empresas.has(input.empresaId);
+    }),
     listar: autenticada(rotas.listar).handler(({ context, errors }) => {
       if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
       return [...empresas.values()].sort(
