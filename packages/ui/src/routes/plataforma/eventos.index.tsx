@@ -26,7 +26,11 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
@@ -36,11 +40,15 @@ export const Route = createFileRoute("/plataforma/eventos/")({
   loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
     const [empresas, jornadas, agenda] = await Promise.all([
-      cliente.empresas.listar(),
-      cliente.conteudoGestao.listarJornadas(),
+      lerComPrazo((signal) => cliente.empresas.listar(undefined, { signal })),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
+      ),
       empresa === null
         ? Promise.resolve([])
-        : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
+        : lerComPrazo((signal) =>
+            cliente.eventosAoVivo.agenda({ empresaId: empresa }, { signal }),
+          ),
     ]);
     return { empresas, jornadas, agenda };
   },

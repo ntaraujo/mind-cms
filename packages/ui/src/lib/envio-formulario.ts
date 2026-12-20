@@ -43,8 +43,9 @@ const problemasDaEntrada = (dados: unknown): string[] => {
  * sido concluída no servidor.
  */
 const prazoChamadaMs = 2 * 60_000;
+/** Só o que o aparelho sabe: a resposta não chegou. Serve a leitura e escrita. */
 const semResposta =
-  "o navegador não recebeu resposta em 2 minutos e parou de esperar; a operação pode ter sido concluída no servidor";
+  "O navegador não recebeu resposta em 2 minutos e parou de esperar.";
 
 /**
  * Para ações da tela (salvar, criar, publicar) e para os loaders do painel:
@@ -109,3 +110,11 @@ export const motivoDaFalha = (
   falha.codigo === "SEM_RESPOSTA"
     ? `Ao ${acao}, o navegador não recebeu resposta em 2 minutos e parou de esperar. A operação pode ter sido concluída no servidor.`
     : `Não conseguimos ${acao}: ${falha.mensagem}`;
+
+/**
+ * Leitura do painel (loader, lista auxiliar) com o mesmo prazo técnico: ao
+ * vencer, o navegador para de esperar e a falha sobe para quem lê, que na
+ * rota é a tela de erro.
+ */
+export const lerComPrazo = <T>(chamada: (sinal: AbortSignal) => Promise<T>) =>
+  comPrazo(prazoChamadaMs, semResposta, chamada);

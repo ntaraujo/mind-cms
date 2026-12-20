@@ -15,8 +15,11 @@ import { QrDesenhado } from "@/componentes/qr";
 import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { chamar } from "@/contrato/erros";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
@@ -30,7 +33,7 @@ import { destinoDaConta } from "@/lib/papeis";
 export const Route = createFileRoute("/sala")({
   beforeLoad: async ({ context, location }) => {
     const sessao = await enviarFormulario((signal) =>
-      context.cliente.identidade.sessaoAtual({ signal }),
+      context.cliente.identidade.sessaoAtual(undefined, { signal }),
     );
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
@@ -45,16 +48,25 @@ export const Route = createFileRoute("/sala")({
   validateSearch: lerEmpresaAlvo,
   loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
-    const empresas = await cliente.empresas.listar();
+    const empresas = await lerComPrazo((signal) =>
+      cliente.empresas.listar(undefined, { signal }),
+    );
     if (empresa === null) return { empresas, sessoes: [] };
     const agora = new Date();
-    const agenda = await cliente.eventosAoVivo.agenda({ empresaId: empresa });
+    const agenda = await lerComPrazo((signal) =>
+      cliente.eventosAoVivo.agenda({ empresaId: empresa }, { signal }),
+    );
     const detalhes = await Promise.all(
       agenda.map((evento) =>
-        cliente.eventosAoVivo.detalhe({
-          empresaId: empresa,
-          eventoId: evento.id,
-        }),
+        lerComPrazo((signal) =>
+          cliente.eventosAoVivo.detalhe(
+            {
+              empresaId: empresa,
+              eventoId: evento.id,
+            },
+            { signal },
+          ),
+        ),
       ),
     );
     return {
@@ -93,13 +105,22 @@ function QrDaSessao({
     let ativo = true;
     let troca: ReturnType<typeof setTimeout> | null = null;
     setLeitura({ fase: "lendo" });
-    chamar(
-      cliente.eventosAoVivo.qrSala({ empresaId, sessaoId: sessao.id }),
+    enviarFormulario((signal) =>
+      cliente.eventosAoVivo.qrSala(
+        { empresaId, sessaoId: sessao.id },
+        { signal },
+      ),
     ).then(
       (resultado) => {
         if (!ativo) return;
         if (!resultado.ok) {
-          setLeitura({ fase: "falhou", motivo: resultado.mensagem });
+          setLeitura({
+            fase: "falhou",
+            motivo:
+              resultado.codigo === "SEM_RESPOSTA"
+                ? resultado.mensagem
+                : `Não conseguimos mostrar o QR: ${resultado.mensagem}`,
+          });
           return;
         }
         setLeitura({ fase: "pronto", qr: resultado.valor });
@@ -111,7 +132,7 @@ function QrDaSessao({
         if (ativo) {
           setLeitura({
             fase: "falhou",
-            motivo: erro instanceof Error ? erro.message : String(erro),
+            motivo: `Não conseguimos mostrar o QR: ${erro instanceof Error ? erro.message : String(erro)}`,
           });
         }
       },
@@ -130,9 +151,7 @@ function QrDaSessao({
     case "falhou":
       return (
         <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="font-bold">
-            Não conseguimos mostrar o QR: {leitura.motivo}
-          </p>
+          <p className="font-bold">{leitura.motivo}</p>
           <Button variant="outline" onClick={() => setPedido((n) => n + 1)}>
             <RefreshCw aria-hidden />
             Tentar de novo
@@ -164,9 +183,11 @@ function TelaSala() {
   const [erro, setErro] = useState<string | null>(null);
 
   const sair = async () => {
-    const resultado = await chamar(cliente.identidade.sair());
+    const resultado = await enviarFormulario((signal) =>
+      cliente.identidade.sair(undefined, { signal }),
+    );
     if (!resultado.ok) {
-      setErro(`Não conseguimos sair: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("sair", resultado));
       return;
     }
     await router.navigate({ to: "/entrar" });

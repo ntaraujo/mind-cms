@@ -12,12 +12,18 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
 export const Route = createFileRoute("/plataforma/documentos")({
   loader: ({ context: { cliente } }) =>
-    cliente.conteudoGestao.listarDocumentos(),
+    lerComPrazo((signal) =>
+      cliente.conteudoGestao.listarDocumentos(undefined, { signal }),
+    ),
   head: () => ({
     meta: [{ title: "Documentos de apoio · Plataforma · Trilhas" }],
   }),

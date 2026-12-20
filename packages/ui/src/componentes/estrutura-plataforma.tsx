@@ -14,8 +14,8 @@ import {
 import type { ClienteContrato, Perfil } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
-import { chamar } from "@/contrato/erros";
 import { cn } from "@/lib/utils";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 
 /**
  * As telas da equipe da plataforma que já têm contrato. O QR da sala fica em
@@ -109,9 +109,11 @@ export function EstruturaPlataforma({
   }, [caminho]);
 
   const sair = async () => {
-    const resultado = await chamar(cliente.identidade.sair());
+    const resultado = await enviarFormulario((signal) =>
+      cliente.identidade.sair(undefined, { signal }),
+    );
     if (!resultado.ok) {
-      setErro(`Não conseguimos sair: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("sair", resultado));
       return;
     }
     await router.navigate({ to: "/entrar" });

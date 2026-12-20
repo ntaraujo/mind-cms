@@ -39,7 +39,11 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
@@ -50,18 +54,32 @@ export const Route = createFileRoute("/plataforma/cursos/$cursoId/")({
   },
   loader: async ({ context: { cliente }, params }) => {
     const [cursos, jornadas, agenda] = await Promise.all([
-      cliente.conteudoGestao.listarCursos(),
-      cliente.conteudoGestao.listarJornadas(),
-      cliente.eventosAoVivo.agenda({}),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarCursos(undefined, { signal }),
+      ),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
+      ),
+      lerComPrazo((signal) => cliente.eventosAoVivo.agenda({}, { signal })),
     ]);
     const curso = cursos.find((item) => item.id === params.cursoId);
     if (curso === undefined) throw notFound();
-    const modulos = await cliente.conteudoGestao.listarModulos({
-      cursoId: curso.id,
-    });
+    const modulos = await lerComPrazo((signal) =>
+      cliente.conteudoGestao.listarModulos(
+        {
+          cursoId: curso.id,
+        },
+        { signal },
+      ),
+    );
     const aulas = await Promise.all(
       modulos.map((modulo) =>
-        cliente.conteudoGestao.listarAulas({ moduloId: modulo.id }),
+        lerComPrazo((signal) =>
+          cliente.conteudoGestao.listarAulas(
+            { moduloId: modulo.id },
+            { signal },
+          ),
+        ),
       ),
     );
     return {
