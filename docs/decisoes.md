@@ -48,6 +48,11 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Linguagem visual pública da Mind** (Satoshi, coral, roxo e verde como cores dos pilares, cartões de 24 px, botões em pílula), sem logotipo nem nome da marca como identidade. Descartado: identidade visual própria genérica, que não conversa com o cliente.
 - **Cor da jornada é semântica**: Flow coral, Focus roxo, Mastery verde, em toda a interface.
 
+## Front-end
+
+- **Parâmetros de URL opcionais na borda** (#41): `voltarPara`, `busca` e `pilar` permanecem opcionais em `packages/ui/src/routes/entrar.tsx` e `catalogo.tsx` por serem parâmetros de URL decodificados na borda; a ausência representa ausência real de redirecionamento ou filtro. Descartado: tornar os campos obrigatórios ou inventar valor padrão.
+- **Exceção pontual para `packages/ui/src/routeTree.gen.ts` gerado pelo TanStack Router** (#41): o gerador 1.169.1 emite `as any`; remover gera 11 erros TS2353 e `disableTypes` apaga a tipagem das rotas. O arquivo gerado permanece incluído no typecheck, sem `@ts-nocheck` nem supressão manual; o código autoral continua sem `any`/`as`. Descartado: desligar a geração de tipos ou suprimir o typecheck do arquivo.
+
 ## Processo
 
 - **Sem CI até o fim**: cada agente roda o typecheck integral fechado antes de cada push; o CI é a última coisa a entrar.
