@@ -116,6 +116,23 @@ const eventoConfiguracaoDaEmpresa = envelopeEventoBase
   })
   .refine(({ empresa, payload }) => empresa === payload.alvo.empresaId);
 
+export const eventoAulaPublicadaSchema = eventoComPayload(
+  "aula.publicada",
+  z.strictObject({
+    aulaId: aulaIdSchema,
+    cursoId: cursoIdSchema,
+    versaoId: versaoConteudoIdSchema,
+  }),
+);
+
+export const eventoDocumentoApoioPublicadoSchema = eventoComPayload(
+  "documento_apoio.publicado",
+  z.strictObject({
+    documentoId: documentoApoioIdSchema,
+    versaoId: versaoConteudoIdSchema,
+  }),
+);
+
 const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   eventoConfiguracaoDaEmpresa,
@@ -135,14 +152,7 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,
   }),
-  eventoComPayload(
-    "aula.publicada",
-    z.strictObject({
-      aulaId: aulaIdSchema,
-      cursoId: cursoIdSchema,
-      versaoId: versaoConteudoIdSchema,
-    }),
-  ),
+  eventoAulaPublicadaSchema,
   eventoComPayload(
     "curso.publicado",
     z.strictObject({ cursoId: cursoIdSchema }),
@@ -158,13 +168,7 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
   eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
   eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
-  eventoComPayload(
-    "documento_apoio.publicado",
-    z.strictObject({
-      documentoId: documentoApoioIdSchema,
-      versaoId: versaoConteudoIdSchema,
-    }),
-  ),
+  eventoDocumentoApoioPublicadoSchema,
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
   eventoComPayload("sinal.recebido", sinalRecebidoPayloadSchema),

@@ -1,7 +1,13 @@
 import {
   usuarioIdSchema,
-  type EventoDominio,
+  type AulaPublicada,
+  type AulaPublicadaParaIndice,
+  type DocumentoApoio,
   type FonteTutor,
+  type NoTexto,
+  type TarefaIndexacaoTutor,
+  type VersaoAulaPublicadaRef,
+  type VersaoDocumentoPublicadoRef,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
@@ -12,14 +18,64 @@ export class FalhaCargaTutor extends Data.TaggedError("FalhaCargaTutor")<{
   readonly causa: unknown;
 }> {}
 
-type EventoPublicacao = Extract<
-  EventoDominio,
-  {
-    tipo: "aula.publicada" | "documento_apoio.publicado";
-  }
->;
+type EventoPublicacao = TarefaIndexacaoTutor["evento"];
+
+interface LeitorPublicacaoTutor {
+  readonly aula: (
+    referencia: VersaoAulaPublicadaRef,
+  ) => Effect.Effect<AulaPublicadaParaIndice, Error>;
+  readonly documento: (
+    referencia: VersaoDocumentoPublicadoRef,
+  ) => Effect.Effect<DocumentoApoio, Error>;
+}
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
+
+const linhasPublicadas = (no: NoTexto) =>
+  (no.tipo === "lista" ? no.itens : [no.trechos]).map((linha) =>
+    linha.map(({ texto }) => texto).join(""),
+  );
+
+const fontesDaAula = ({ id, titulo, blocos }: AulaPublicada) =>
+  blocos.flatMap((bloco): FonteTutor[] => {
+    const fonte = (trecho: string): FonteTutor => ({
+      tipo: "aula",
+      aulaId: id,
+      titulo,
+      href: `/aulas/${encodeURIComponent(id)}#${encodeURIComponent(bloco.id)}`,
+      trecho,
+    });
+    switch (bloco.tipo) {
+      case "texto":
+      case "aplique":
+        return bloco.conteudo.flatMap(linhasPublicadas).map(fonte);
+      case "citacao":
+        return [fonte(bloco.texto)];
+      case "imagem":
+        return bloco.legenda === null ? [] : [fonte(bloco.legenda)];
+      case "video":
+      case "material":
+      case "reflita":
+        return [];
+    }
+  });
+
+const fontesDoDocumento = ({ id, titulo, conteudo }: DocumentoApoio) => {
+  let secao = titulo;
+  return conteudo.flatMap((no): FonteTutor[] => {
+    if (no.tipo === "titulo") {
+      secao = no.trechos.map(({ texto }) => texto).join("");
+      return [];
+    }
+    return linhasPublicadas(no).map((trecho) => ({
+      tipo: "documento",
+      documentoId: id,
+      titulo,
+      secao,
+      trecho,
+    }));
+  });
+};
 
 const fracionar = (fonte: FonteTutor): FonteTutor[] => {
   const trechos: FonteTutor[] = [];
@@ -39,11 +95,10 @@ const fracionar = (fonte: FonteTutor): FonteTutor[] => {
   return trechos;
 };
 
-export const consumirPublicacaoTutor = (
+const indexarFontesPublicadas = (
   evento: EventoPublicacao,
   chave: IndicePublicacaoTutor,
-  // A composição fornece a leitura pública da versão exata do evento.
-  lerVersao: Effect.Effect<readonly FonteTutor[], FalhaCargaTutor>,
+  lerVersao: Effect.Effect<readonly FonteTutor[], Error>,
 ) =>
   indexarPublicacao(
     { empresaId: evento.empresa, usuarioId: usuarioSistema },
@@ -51,7 +106,9 @@ export const consumirPublicacaoTutor = (
     chave,
     Effect.gen(function* () {
       const modelos = yield* ModelosTutor;
-      const fontes = (yield* lerVersao).flatMap(fracionar);
+      const fontes = (yield* lerVersao.pipe(
+        Effect.mapError((causa) => new FalhaCargaTutor({ causa })),
+      )).flatMap(fracionar);
       if (fontes.length === 0) {
         return yield* Effect.fail(
           new FalhaCargaTutor({
@@ -86,3 +143,27 @@ export const consumirPublicacaoTutor = (
       return indexados.flat();
     }),
   ).pipe(Effect.timeout("100 seconds"));
+
+export const consumirPublicacaoTutor = (
+  leitor: LeitorPublicacaoTutor,
+  evento: EventoPublicacao,
+) => {
+  if (evento.tipo === "aula.publicada") {
+    const { aulaId, cursoId, versaoId } = evento.payload;
+    return indexarFontesPublicadas(
+      evento,
+      { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
+      leitor
+        .aula({ aulaId, versaoId })
+        .pipe(Effect.map(({ aula }) => fontesDaAula(aula))),
+    );
+  }
+  const { documentoId, versaoId } = evento.payload;
+  return indexarFontesPublicadas(
+    evento,
+    { tipo: "documento", fonteId: documentoId, versaoId, cursoId: null },
+    leitor
+      .documento({ documentoId, versaoId })
+      .pipe(Effect.map(fontesDoDocumento)),
+  );
+};

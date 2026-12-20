@@ -6,7 +6,7 @@ O comportamento normativo está em [docs/modulos/tutor.md](../../../../docs/modu
 
 - **criarRouterComTutor** monta as rotas reais com autenticação do servidor e portas obrigatórias de mascaramento, autorização de fontes e retenção. O Worker da base #4 sozinho ainda não fornece essas portas. Não substituir por valores padrão nem aceitar a lista de fontes do navegador.
 - A composição usa a capacidade **fontesAutorizadas** de Conteúdo (#10), com pacote vigente de Empresas (#7), e transforma seu **FontesPublicadas** no mapa de autorizações da transação de busca. Uma aula precisa ter a mesma fonte, versão e curso; um documento precisa estar explicitamente autorizado pelo catálogo com a versão exata. A empresa da origem do evento não dá acesso ao conteúdo.
-- O consumidor de fila deve encaminhar **aula.publicada** e **documento_apoio.publicado** a **consumirPublicacaoTutor**. Não registrar o evento no consumidor genérico antes do Tutor: o recibo idempotente e a substituição dos trechos pertencem à mesma transação. Use a capacidade de leitura da versão exata de Conteúdo. Não baixe legendas de URL arbitrária: vídeo depende da leitura de mídia/transcrição autorizada.
+- A fila compartilhada encaminha o fato já confirmado por Conteúdo ao Tutor em uma mensagem **tutor.indexar**, em paralelo ao recebimento dos demais consumidores. A mensagem leva somente o evento autoral já persistido e tem ACK e novas tentativas próprios; esgotadas as tentativas, ela vai para a DLQ compartilhada. O índice registra o ID e a ordem do evento junto com os trechos; reentrega ou evento anterior à versão indexada não volta a chamar a IA. O Tutor usa a capacidade de leitura da versão exata de Conteúdo. Transcrições de vídeo dependem de uma leitura autorizada de Mídia.
 - **AgendaMind** é uma composição do agendador durável genérico. Queues só adia uma mensagem em até [24 horas](https://developers.cloudflare.com/queues/platform/limits/); um alarme por conversa guarda apenas a chave e a data, acorda no vencimento e apaga a conversa exata com respostas e avaliações em cascata. O agendamento bem-sucedido precede a primeira gravação. Se a gravação reverter, o alarme apaga zero linhas. Nenhuma varredura é agendada.
 
 ## Cota do Workers AI
@@ -33,9 +33,9 @@ nem do consumo pelo Worker implantado. O código dos três adaptadores
 envolvidos (`modelos.ts`, `fluxo.ts` e `tutor-modelos.ts`) segue
 idêntico ao do ensaio. [Evidência no PR](https://github.com/ntaraujo/mind-cms/pull/32#issuecomment-7879297979).
 
-A leitura da versão publicada e a lista de versões autorizadas vêm do
-contrato de Conteúdo (#33), que ainda precisa estar na composição final
-do Worker junto com sessão de Identidade e o consumidor da fila. A
+A indexação lê a versão publicada pelo contrato de Conteúdo (#33).
+A busca ainda depende da composição final das versões autorizadas
+e da sessão de Identidade. A
 transcrição/legendas de vídeo exige uma capacidade autorizada de Mídia:
 o módulo não recupera URLs informadas por um editor ou navegador. O
 relatório de avaliação do Tutor (#20) é independente e não roda no

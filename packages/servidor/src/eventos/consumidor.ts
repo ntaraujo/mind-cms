@@ -1,5 +1,4 @@
 import {
-  eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
   type EventoDominio,
@@ -40,7 +39,7 @@ export class FalhaLoteRecebimentos<Falha> extends Data.TaggedError(
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
 export const registrarRecebimentos = <E, R, EP, RP>(
-  corpos: ReadonlyArray<unknown>,
+  eventos: ReadonlyArray<EventoDominio>,
   consumir: (
     transacao: TransacaoComContexto,
     evento: EventoDominio,
@@ -49,15 +48,8 @@ export const registrarRecebimentos = <E, R, EP, RP>(
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    const resultados = yield* Effect.forEach(corpos, (corpo) =>
+    const resultados = yield* Effect.forEach(eventos, (evento) =>
       Effect.gen(function* () {
-        const resultado = eventoDominioSchema.safeParse(corpo);
-        if (!resultado.success) {
-          return yield* Effect.fail(
-            new EventoInvalido({ causa: resultado.error }),
-          );
-        }
-        const evento = resultado.data;
         const contexto: ContextoExecucaoBanco =
           evento.empresa === null
             ? { escopo: "configuracao-global", usuarioId: usuarioSistema }

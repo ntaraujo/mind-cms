@@ -1,9 +1,19 @@
-import type { EventoDominio } from "@mind/contrato";
-import { Effect, Redacted } from "effect";
+import {
+  tipoTarefaIndexacaoTutor,
+  type EventoDominio,
+  type EventoDominioId,
+} from "@mind/contrato";
+import { Cause, Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { criarLeitorConteudoPublicado } from "../modulos/conteudo/indice";
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
+import {
+  consumirPublicacaoTutor,
+  FalhaCargaTutor,
+} from "../modulos/tutor/indexador";
+import { camadaWorkersAI, FalhaModeloTutor } from "../modulos/tutor/modelos";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
@@ -14,7 +24,7 @@ import {
 import { criarProtecaoWebhook } from "../modulos/integracoes/segredo";
 import { criarEnvioWebhook } from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
-import { criarRouter } from "./rotas";
+import { criarResolvedorPacote, criarRouter } from "./rotas";
 import type { ResolvedorContextos } from "./rotas/contexto";
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
 import type { AutorizarCatalogo } from "../modulos/midia/servico";
@@ -24,6 +34,20 @@ export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
 
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
+
+class FalhaTarefaIndexacaoTutor extends Data.TaggedError(
+  "FalhaTarefaIndexacaoTutor",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly causa: Error;
+}> {
+  get etapa() {
+    if (this.causa instanceof FalhaCargaTutor) return "fonte";
+    if (this.causa instanceof FalhaModeloTutor) return "embedding";
+    if (Cause.isTimeoutError(this.causa)) return "prazo";
+    return "persistencia";
+  }
+}
 
 const agendarExpurgoPrivacidade = (
   env: WorkerEnv,
@@ -64,8 +88,12 @@ const consumirMensagem = (
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const banco = yield* criarBancoWorker(env);
-    const protecao = protecaoWebhookWorker(env);
+    const abrirBanco = criarBancoWorker(env);
+    const banco = yield* abrirBanco;
+    const leitorTutor = criarLeitorConteudoPublicado(
+      abrirBanco,
+      criarResolvedorPacote(abrirBanco),
+    );
     const consumir = criarConsumidorFilaCompartilhada({
       banco,
       fila: env.FILA_EVENTOS,
@@ -78,17 +106,35 @@ const consumirMensagem = (
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
           : Effect.void,
-      enviarWebhook: criarEnvioWebhook(protecao.abrir, (pedido) =>
-        fetch(pedido),
-      ),
+      enviarWebhook: (pedido) =>
+        criarEnvioWebhook(protecaoWebhookWorker(env).abrir, (requisicao) =>
+          fetch(requisicao),
+        )(pedido),
+      indexarTutor: (evento) =>
+        consumirPublicacaoTutor(leitorTutor, evento).pipe(
+          Effect.provideService(ServicoBanco, banco),
+          Effect.provide(camadaWorkersAI(env.IA_TUTOR)),
+          Effect.mapError(
+            (causa) =>
+              new FalhaTarefaIndexacaoTutor({ eventoId: evento.id, causa }),
+          ),
+          Effect.asVoid,
+        ),
     });
     const resultado = yield* consumir(mensagem);
     if (resultado.estado === "nova_tentativa") {
-      // O estado da tentativa e a DLQ são a fonte do diagnóstico. Não logue causa,
-      // payload, headers nem dados do destino aqui: podem conter dados privados.
+      const falhaTutor =
+        resultado.causa instanceof FalhaTarefaIndexacaoTutor
+          ? {
+              tarefa: tipoTarefaIndexacaoTutor,
+              eventoId: resultado.causa.eventoId,
+              etapa: resultado.causa.etapa,
+            }
+          : {};
       console.warn("Nova tentativa de mensagem da fila", {
         id: mensagem.id,
         numero: mensagem.attempts,
+        ...falhaTutor,
       });
     }
   });
