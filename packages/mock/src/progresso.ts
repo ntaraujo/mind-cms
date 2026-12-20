@@ -71,12 +71,21 @@ type Dados = {
   reflexoes: Reflexao[];
   meta: number | null;
 };
-type Fato<E = Extract<EventoDominio, {
-  tipo: "matricula.criada" | "aula.iniciada" | "aula.concluida" | "curso.concluido"
-    | "trilha.concluida" | "reflexao.enviada" | "certificado.emitido";
-}>> = E extends EventoDominio
-  ? Pick<E, "tipo" | "payload">
-  : never;
+type Fato<
+  E = Extract<
+    EventoDominio,
+    {
+      tipo:
+        | "matricula.criada"
+        | "aula.iniciada"
+        | "aula.concluida"
+        | "curso.concluido"
+        | "trilha.concluida"
+        | "reflexao.enviada"
+        | "certificado.emitido";
+    }
+  >,
+> = E extends EventoDominio ? Pick<E, "tipo" | "payload"> : never;
 
 const dia = 86_400_000;
 const naoEncontrado = () => new ORPCError("NAO_ENCONTRADO", { status: 404 });
@@ -212,10 +221,19 @@ export const criarEstadoProgressoMock = (
 ) => {
   const pessoas = new Map<string, Dados>();
   const selos = new Map<string, SeloPublico>();
-  const saida: Extract<EventoDominio, {
-  tipo: "matricula.criada" | "aula.iniciada" | "aula.concluida" | "curso.concluido"
-    | "trilha.concluida" | "reflexao.enviada" | "certificado.emitido";
-}>[] = [];
+  const saida: Extract<
+    EventoDominio,
+    {
+      tipo:
+        | "matricula.criada"
+        | "aula.iniciada"
+        | "aula.concluida"
+        | "curso.concluido"
+        | "trilha.concluida"
+        | "reflexao.enviada"
+        | "certificado.emitido";
+    }
+  >[] = [];
   const recebimentos = new Set<string>();
   const dadosDe = (contexto: ContextoAutenticado) => {
     const chave = JSON.stringify([contexto.empresaId, contexto.usuarioId]);

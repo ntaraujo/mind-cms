@@ -103,7 +103,15 @@ export const criarRouterComProgresso = (
           Effect.tryPromise({
             try: async () => (await privacidade.mascararTexto({ texto })).texto,
             catch: (causa) =>
-              new FalhaDependenciaProgresso({ operacao: "mascarar reflexão", causa }),
+              new FalhaDependenciaProgresso({
+                operacao: "mascarar reflexão",
+                causa:
+                  causa instanceof Error
+                    ? causa
+                    : new Error("Resposta inesperada do contrato", {
+                        cause: causa,
+                      }),
+              }),
           }),
       }),
     ),
