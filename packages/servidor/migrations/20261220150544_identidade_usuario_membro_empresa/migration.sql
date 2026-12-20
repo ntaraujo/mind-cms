@@ -1,0 +1,1 @@
+CREATE POLICY "identidade_usuario_membro_empresa" ON "identidade_usuario" AS PERMISSIVE FOR SELECT TO "mind_app" USING (exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = "identidade_usuario"."id"));

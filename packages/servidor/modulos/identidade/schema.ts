@@ -43,7 +43,16 @@ export const usuarioIdentidade = pgTable.withRLS(
     banExpires: data("fim_banimento"),
     ...datas(),
   },
-  () => [politica("identidade_usuario_credenciais", credenciais)],
+  (tabela) => [
+    politica("identidade_usuario_credenciais", credenciais),
+    // Leitura de membros: só usuários vinculados à empresa do contexto.
+    // Sem a flag de credenciais, sessão/conta seguem fora do alcance.
+    pgPolicy("identidade_usuario_membro_empresa", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = ${tabela.id})`,
+    }),
+  ],
 );
 
 export const empresaIdentidade = pgTable.withRLS(
