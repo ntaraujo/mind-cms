@@ -15,6 +15,7 @@ import {
 import { camadaWorkersAI } from "./modelos";
 import {
   apagarConversaTutor,
+  confirmarIndexacaoAula,
   avaliarRespostaTutor,
   lerHistoricoTutor,
 } from "./repositorio";
@@ -71,6 +72,21 @@ export const criarRotasTutor = (
   );
 
   return {
+    situacaoIndexacaoAula: autenticada(contrato.tutor.situacaoIndexacaoAula).handler(
+      ({ input, context, errors, signal }) => {
+        if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          Effect.scoped(
+            confirmarIndexacaoAula(context, input).pipe(
+              Effect.provide(banco),
+              Effect.timeout("20 seconds"),
+              Effect.mapError(erroServidor),
+            ),
+          ),
+          { signal },
+        );
+      },
+    ),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
       ({ input, context, errors }) => {
         if (!autorizarAluno(context)) throw errors.SEM_PERMISSAO();

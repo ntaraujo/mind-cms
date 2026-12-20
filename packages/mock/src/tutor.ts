@@ -385,6 +385,13 @@ export const criarRotasTutorMock = (
   }
 
   return {
+    situacaoIndexacaoAula: autenticada(contrato.tutor.situacaoIndexacaoAula).handler(
+      ({ context, errors }) => {
+        if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+        // O Tutor mock resolve fontes do catálogo, mas não grava um índice.
+        return { situacao: "nao_confirmada" };
+      },
+    ),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
