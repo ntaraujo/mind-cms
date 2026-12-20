@@ -1,8 +1,11 @@
 import { ORPCError } from "@orpc/server";
 
 import {
+  aparelhoNotificacaoIdSchema,
   contrato,
   notificacaoIdSchema,
+  preferenciasNotificacaoPadrao,
+  type AparelhoNotificacaoId,
   type ClienteContrato,
   type ContextoAutenticado,
   type EmpresaId,
@@ -11,6 +14,7 @@ import {
   type EventoDaEmpresa,
   type EventoDominio,
   type EventoDominioId,
+  type InscricaoPush,
   type LeiturasNotificacoes,
   type Notificacao,
   type PreferenciasNotificacao,
@@ -26,12 +30,6 @@ const JANELA_LEMBRETE_MS = 10 * DIA_MS;
 /** O que chegou antes disso, na partida, já aparece como lido. */
 const JANELA_NAO_LIDA_MS = DIA_MS;
 
-/** Camada padrão: todo tipo ligado até o aluno mudar. */
-const PREFERENCIAS_PADRAO: PreferenciasNotificacao = {
-  evento: true,
-  lembrete_reflexao: true,
-};
-
 const terminou = (resumo: EventoAoVivoResumo, agora: Date) =>
   Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60 * 1000 <=
   agora.getTime();
@@ -46,6 +44,7 @@ const dataDoEncontro = new Intl.DateTimeFormat("pt-BR", {
 
 interface CaixaDoAluno {
   readonly itens: Notificacao[];
+  readonly aparelhos: Map<string, { readonly id: AparelhoNotificacaoId; readonly inscricao: InscricaoPush }>;
   preferencias: PreferenciasNotificacao;
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
 }
@@ -88,7 +87,8 @@ export const criarMockNotificacoes = (
     if (existente !== undefined) return existente;
     const nova: CaixaDoAluno = {
       itens: [],
-      preferencias: PREFERENCIAS_PADRAO,
+      aparelhos: new Map(),
+      preferencias: preferenciasNotificacaoPadrao,
       ouvintes: new Set(),
     };
     caixas.set(chave, nova);
@@ -250,6 +250,17 @@ export const criarMockNotificacoes = (
 
   const rotas = contrato.notificacoes;
   return {
+    registrarAparelho: autenticada(rotas.registrarAparelho).handler(
+      ({ context, input }) => {
+        const caixa = caixaDe(context.empresaId, context.usuarioId);
+        const anterior = caixa.aparelhos.get(input.endpoint);
+        const id = anterior === undefined
+          ? aparelhoNotificacaoIdSchema.parse(crypto.randomUUID())
+          : anterior.id;
+        caixa.aparelhos.set(input.endpoint, { id, inscricao: input });
+        return { aparelhoId: id };
+      },
+    ),
     caixa: autenticada(rotas.caixa).handler(({ context }) =>
       caixaVisivel(context),
     ),
