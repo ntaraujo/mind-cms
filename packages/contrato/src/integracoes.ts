@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { EventoDominio } from "./eventos";
-import { eventoDominioIdSchema } from "./ids";
+import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import { rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
@@ -19,6 +19,13 @@ export type TipoEventoSaida = z.infer<typeof tipoEventoSaidaSchema>;
 
 export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
 export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
+
+// A mensagem da fila carrega só uma referência; o fato permanece no banco.
+export const tarefaWebhookSchema = z.strictObject({
+  entregaId: entregaWebhookIdSchema,
+  empresaId: empresaIdSchema,
+});
+export type TarefaWebhook = z.infer<typeof tarefaWebhookSchema>;
 
 const urlDestinoWebhook = z.url({ protocol: /^https$/ }).pipe(
   z.string().refine((texto) => {
