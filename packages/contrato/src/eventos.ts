@@ -118,6 +118,9 @@ const eventoConfiguracaoDaEmpresa = envelopeEventoBase
 
 const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
+  evento("usuario.criado").extend({
+    payload: z.strictObject({ usuarioId: usuarioIdSchema }),
+  }),
   eventoConfiguracaoDaEmpresa,
   evento("titular.pedido_criado").extend({
     payload: pedidoTitularCriadoPayloadSchema,

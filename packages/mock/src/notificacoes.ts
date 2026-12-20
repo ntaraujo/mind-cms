@@ -74,7 +74,10 @@ export const criarMockNotificacoes = (
 ) => {
   const caixas = new Map<string, CaixaDoAluno>();
   const processados = new Set<EventoDominioId>();
-  const inscricoes = new Set<string>();
+  const inscricoes = new Map<
+    string,
+    { empresaId: EmpresaId; usuarioId: UsuarioId }
+  >();
   const inscricao = (
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
@@ -145,7 +148,8 @@ export const criarMockNotificacoes = (
     if (
       (evento.tipo !== "evento.agendado" &&
         evento.tipo !== "inscricao.confirmada" &&
-        evento.tipo !== "aula.concluida") ||
+        evento.tipo !== "aula.concluida" &&
+        evento.tipo !== "privacidade.exclusao_solicitada") ||
       processados.has(evento.id)
     ) {
       return;
@@ -153,6 +157,19 @@ export const criarMockNotificacoes = (
     processados.add(evento.id);
     const agora = new Date();
     switch (evento.tipo) {
+      case "privacidade.exclusao_solicitada": {
+        const { usuarioId } = evento.payload;
+        caixas.delete(JSON.stringify([evento.empresa, usuarioId]));
+        for (const [id, registro] of inscricoes) {
+          if (
+            registro.empresaId === evento.empresa &&
+            registro.usuarioId === usuarioId
+          ) {
+            inscricoes.delete(id);
+          }
+        }
+        return;
+      }
       case "evento.agendado": {
         const resumo = evento.payload;
         if (terminou(resumo, agora)) return;
@@ -179,7 +196,10 @@ export const criarMockNotificacoes = (
       }
       case "inscricao.confirmada": {
         const { usuarioId, eventoId } = evento.payload;
-        inscricoes.add(inscricao(evento.empresa, usuarioId, eventoId));
+        inscricoes.set(inscricao(evento.empresa, usuarioId, eventoId), {
+          empresaId: evento.empresa,
+          usuarioId,
+        });
         retirarAcao(evento.empresa, usuarioId, eventoId);
         entregar(
           evento,

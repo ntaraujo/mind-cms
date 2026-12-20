@@ -9,6 +9,7 @@ import {
   eventoDominioIdSchema,
   sessaoIdSchema,
   type AnexarGravacao,
+  type VerificarGravacao,
   type CodigoQr,
   type ContextoAutenticado,
   type ContextoChaveApi,
@@ -211,11 +212,16 @@ const sessaoVisivel = (repo: Repo, id: SessaoId, visibilidade: Visibilidade) =>
     return sessao;
   });
 
+export type VerificarGravacaoAoVivo = (
+  entrada: VerificarGravacao,
+) => Effect.Effect<null, Error>;
+
 export const criarServicoAoVivo = (
   banco: BancoComContexto,
   qr: CoordenadorQrSala,
   resolverPacote: ResolverPacoteAoVivo,
   resolverEmpresa: ResolverEmpresaAoVivo,
+  verificarGravacao: VerificarGravacaoAoVivo,
 ) => {
   const em = <A, E>(
     c: ContextoAutenticado,
@@ -229,6 +235,16 @@ export const criarServicoAoVivo = (
       ),
     );
 
+  // A sessão é a autoridade; o alvo validado só muda o recorte da transação.
+  const operarNoAlvo = <A, E>(
+    ator: ContextoAutenticado,
+    empresaId: EmpresaId,
+    corpo: (repo: Repo) => Effect.Effect<A, E>,
+  ) => {
+    const escopo = { empresaId, usuarioId: ator.usuarioId };
+    return banco.executar(escopo, (tx) => corpo(repositorioAoVivo(tx, escopo)));
+  };
+
   const emEmpresaPlataforma = <A, E>(
     ator: ContextoAutenticado,
     operacao: string,
@@ -240,11 +256,7 @@ export const criarServicoAoVivo = (
       if (!(yield* resolverEmpresa(empresaId))) {
         return yield* new AoVivoNaoEncontrado({ recurso: "empresa" });
       }
-      // A sessão é a autoridade; o alvo só altera o recorte RLS da operação.
-      const escopo = { empresaId, usuarioId: ator.usuarioId };
-      return yield* banco.executar(escopo, (tx) =>
-        corpo(repositorioAoVivo(tx, escopo)),
-      );
+      return yield* operarNoAlvo(ator, empresaId, corpo);
     });
 
   const emVisibilidade = <A, E>(
@@ -263,6 +275,18 @@ export const criarServicoAoVivo = (
         corpo(repositorioAoVivo(tx, c), visibilidade),
       );
     });
+
+  const lerDetalhe = (
+    repo: Repo,
+    id: EventoAoVivoId,
+    visibilidade: Visibilidade,
+  ) =>
+    detalheVisivel(repo, id, visibilidade).pipe(
+      Effect.map(({ evento, sessoes }) => ({
+        ...resumo(evento),
+        sessoes: sessoes.map(mostrarSessao),
+      })),
+    );
 
   return {
     agenda: (c: ContextoAutenticado, empresaAlvo: EmpresaId | null) =>
@@ -301,15 +325,18 @@ export const criarServicoAoVivo = (
       em(c, "daEmpresa", "admin", (repo) =>
         repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),
       ),
-    detalhe: (c: ContextoAutenticado, id: EventoAoVivoId) =>
-      emVisibilidade(c, "detalhe", "leitura", (repo, visibilidade) =>
-        detalheVisivel(repo, id, visibilidade).pipe(
-          Effect.map(({ evento, sessoes }) => ({
-            ...resumo(evento),
-            sessoes: sessoes.map(mostrarSessao),
-          })),
-        ),
-      ),
+    detalhe: (
+      c: ContextoAutenticado,
+      id: EventoAoVivoId,
+      empresaAlvo: EmpresaId | null,
+    ) =>
+      empresaAlvo === null
+        ? emVisibilidade(c, "detalhe", "leitura", (repo, visibilidade) =>
+            lerDetalhe(repo, id, visibilidade),
+          )
+        : emEmpresaPlataforma(c, "detalhe", empresaAlvo, (repo) =>
+            lerDetalhe(repo, id, { tipo: "plataforma" }),
+          ),
     criarEvento: (c: ContextoAutenticado, dados: CriarEventoAoVivo) =>
       emEmpresaPlataforma(c, "criarEvento", dados.empresaId, (repo) =>
         Effect.gen(function* () {
@@ -328,12 +355,11 @@ export const criarServicoAoVivo = (
         }),
       ),
     criarSessao: (c: ContextoAutenticado, dados: CriarSessaoAoVivo) =>
-      em(c, "criarSessao", "plataforma", (repo) =>
+      emEmpresaPlataforma(c, "criarSessao", dados.empresaId, (repo) =>
         Effect.gen(function* () {
           yield* repo.evento(dados.eventoId);
           const sessao = {
             ...dados,
-            empresaId: c.empresaId,
             id: sessaoIdSchema.parse(crypto.randomUUID()),
             inicio: new Date(dados.inicio),
             fim: new Date(dados.fim),
@@ -481,28 +507,33 @@ export const criarServicoAoVivo = (
       }),
     anexarGravacao: (
       c: ContextoAutenticado,
-      { sessaoId, arquivoId }: AnexarGravacao,
+      { empresaId, sessaoId, arquivoId }: AnexarGravacao,
     ) =>
-      em(c, "anexarGravacao", "plataforma", (repo) =>
-        Effect.gen(function* () {
-          const [atualizada] = yield* repo.anexar(sessaoId, arquivoId);
-          if (atualizada === undefined)
-            return mostrarSessao(yield* repo.sessao(sessaoId));
-          const { eventoId, jornadaId, cursoId, aulaId, titulo } = atualizada;
-          yield* publicar(repo, c.empresaId, yield* agora, {
-            tipo: "gravacao.anexada",
-            payload: {
-              sessaoId,
-              eventoId,
-              jornadaId,
-              cursoId,
-              aulaId,
-              titulo,
-              arquivoId,
-            },
-          });
-          return mostrarSessao(atualizada);
-        }),
-      ),
+      Effect.gen(function* () {
+        yield* autorizar(c, "anexarGravacao", "plataforma");
+        // Mídia valida empresa e arquivo confirmado em sua própria fronteira.
+        yield* verificarGravacao({ empresaId, arquivoId });
+        return yield* operarNoAlvo(c, empresaId, (repo) =>
+          Effect.gen(function* () {
+            const [atualizada] = yield* repo.anexar(sessaoId, arquivoId);
+            if (atualizada === undefined)
+              return mostrarSessao(yield* repo.sessao(sessaoId));
+            const { eventoId, jornadaId, cursoId, aulaId, titulo } = atualizada;
+            yield* publicar(repo, empresaId, yield* agora, {
+              tipo: "gravacao.anexada",
+              payload: {
+                sessaoId,
+                eventoId,
+                jornadaId,
+                cursoId,
+                aulaId,
+                titulo,
+                arquivoId,
+              },
+            });
+            return mostrarSessao(atualizada);
+          }),
+        );
+      }),
   };
 };
