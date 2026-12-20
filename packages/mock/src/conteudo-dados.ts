@@ -15,14 +15,7 @@ import {
   type Catalogo,
   type CursoCatalogo,
 } from "./dados/catalogo";
-import { textoRicoDe } from "./dados/markdown";
-
-const tiposDocumento = new Map<string, DocumentoEditor["rascunho"]["tipo"]>([
-  ["faq-da-plataforma", "faq"],
-  ["glossario-dos-conceitos", "glossario"],
-  ["politica-de-privacidade-em-linguagem-simples", "politica"],
-  ["protocolo-de-crise", "protocolo_crise"],
-]);
+import { lerDocumentosAutorais } from "./dados/documentos";
 
 /** Uma única origem autoral por composição; o catálogo é uma projeção publicada. */
 export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
@@ -135,24 +128,8 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
     }
   }
 
-  for (const [caminho, texto] of arquivos) {
-    if (!caminho.startsWith("documentos/") || !caminho.endsWith(".md"))
-      continue;
-    const slug = caminho.slice("documentos/".length, -".md".length);
-    const tipo = tiposDocumento.get(slug);
-    if (tipo === undefined)
-      throw new Error(`Documento sem tipo no seed: ${caminho}`);
-    const partes = /^# (.+)\r?\n([\s\S]*)$/.exec(texto);
-    const titulo = partes?.[1];
-    const corpo = partes?.[2];
-    if (titulo === undefined || corpo === undefined)
-      throw new Error(`Documento sem título: ${caminho}`);
+  for (const { slug, dados: publicado } of lerDocumentosAutorais(arquivos)) {
     const id = documentoApoioIdSchema.parse(slug);
-    const publicado = {
-      tipo,
-      titulo,
-      conteudo: textoRicoDe(corpo.replace(/^## /gm, "### ")),
-    };
     documentos.set(id, { id, rascunho: publicado, publicado });
     versoesDocs.set(versaoConteudoIdSchema.parse(`semente-${id}`), {
       id,

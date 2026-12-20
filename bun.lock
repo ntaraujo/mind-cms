@@ -37,6 +37,10 @@
       "dependencies": {
         "@mind/contrato": "workspace:*",
       },
+      "devDependencies": {
+        "@mind/mock": "workspace:*",
+        "@mind/servidor": "workspace:*",
+      },
     },
     "packages/servidor": {
       "name": "@mind/servidor",

@@ -10,6 +10,7 @@
     "typecheck": "bun check --no-script -b",
     "format": "bun fmt --no-script packages tsconfig.base.json tsconfig.json package.json bunfig.toml",
     "alchemy": "alchemy",
+    "db:seed": "bun run packages/seed/src/seed.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:local:reset": "bun run packages/servidor/src/banco/reset-local.ts"
   },
