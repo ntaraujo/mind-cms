@@ -21,17 +21,19 @@ iterações; por isso o hash usa esse teto da plataforma, e não as 210.000
 iterações originalmente pretendidas. Uma conferência local pelo oRPC/Bun com
 as mesmas funções de hash não prova que o login hospedado foi destravado.
 
-A família pública de gestão de chaves é `identidade.chavesApi`. O mock
-implementa sua listagem, criação e revogação e devolve o segredo só no
-momento da emissão. O servidor ainda não monta essas rotas: o contrato
-exige prefixo público não nulo e a configuração atual de Better Auth não
-armazena os caracteres iniciais nem configura prefixo. As operações
-existentes de emissão, listagem e revogação no serviço de Identidade
-continuam internas, sem expor o roteador nativo do Better Auth.
-A verificação de chave existente preserva o algoritmo e projeta o ID
+A família pública de gestão de chaves é `identidade.chavesApi`
+(listar, criar e revogar), montada no servidor para o papel `admin` da
+empresa, como no mock. A criação devolve o segredo só no momento da
+emissão; a listagem devolve metadados (nome, escopos, prefixo público
+`mind_` com os caracteres iniciais, criação e último uso), nunca o
+segredo nem o hash — em repouso fica só o hash do Better Auth. Sem
+limite de requisições por chave: o estado final não o prevê. A
+verificação de chave existente preserva o algoritmo e projeta o ID
 público, empresa e escopos para as rotas de domínio; cada rota decide
-qual escopo exige. A listagem de membros da empresa está no mock e ainda
-não tem rota real neste PR.
+qual escopo exige. Revogar id inexistente ou de outra empresa devolve
+não encontrado. `identidade.membrosDaEmpresa` lista os vínculos da
+empresa do contexto para o `admin`, com auditoria de leitura sensível;
+`cargo` sai nulo porque é dado do perfil inicial, de outro módulo.
 
 `rotaAutenticada` resolve papéis efetivos da sessão, inclusive quando
 o modo aluno está ativado.
