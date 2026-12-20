@@ -5,6 +5,7 @@ import type {
   CursoId,
   JornadaId,
   MinhaConfiguracao,
+  NomeCertificado,
 } from "@mind/contrato";
 import { Data, type Effect } from "effect";
 
@@ -108,7 +109,7 @@ export type DependenciasPresencaProgresso = {
   ) => Effect.Effect<boolean, ErroDependencia>;
   readonly nomeParaSelo: (
     atuacao: AtuacaoPresencaProgresso,
-  ) => Effect.Effect<string, ErroDependencia>;
+  ) => Effect.Effect<NomeCertificado, ErroDependencia>;
   readonly cursoPublicado: (
     atuacao: AtuacaoPresencaProgresso,
     cursoId: CursoId,

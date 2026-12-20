@@ -7,11 +7,46 @@ import {
   papelSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
+import {
+  empresaIdSchema,
+  eventoDominioIdSchema,
+  pedidoTitularIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
+
+/** Contexto interno fornecido pela composição da fila, não credencial HTTP. */
+export const contextoServicoCertificadoSchema = z
+  .strictObject({
+    ator: z
+      .strictObject({
+        servico: z.literal("eventos-ao-vivo"),
+        recebimentoId: eventoDominioIdSchema,
+      })
+      .readonly(),
+    alvo: z
+      .strictObject({
+        empresaId: empresaIdSchema,
+        usuarioId: usuarioIdSchema,
+      })
+      .readonly(),
+  })
+  .readonly();
+export type ContextoServicoCertificado = z.infer<
+  typeof contextoServicoCertificadoSchema
+>;
+
+export const nomeCertificadoSchema = z.discriminatedUnion("situacao", [
+  z.strictObject({
+    situacao: z.literal("confirmado"),
+    nome: z.string().trim().min(1),
+  }),
+  z.strictObject({ situacao: z.literal("sem_vinculo") }),
+]);
+export type NomeCertificado = z.infer<typeof nomeCertificadoSchema>;
 
 export const removerTitularContrato = rotaAutenticada((base) =>
   base
