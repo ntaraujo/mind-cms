@@ -1,7 +1,10 @@
 import { type EventoDominio, type EventoDominioId } from "@mind/contrato";
 import { Cause, Effect } from "effect";
 
-import type { TransacaoComContexto } from "../../src/banco/servico";
+import {
+  FalhaBloqueioBanco,
+  type TransacaoComContexto,
+} from "../../src/banco/servico";
 import { decidirRecomendacao, type DadosRecomendacao } from "./decisao";
 import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
 import {
@@ -64,8 +67,10 @@ export const consumirRecomendacaoPorAluno = (
     const agora = new Date().toISOString();
     if (fato.tipo === "sinal.recebido") yield* gravarSinal(tx, fato);
     const fontes = yield* portas.lerFontes(fato, alvo).pipe(
-      Effect.mapError(
-        (causa) => new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
+      Effect.mapError((causa) =>
+        causa instanceof FalhaBloqueioBanco
+          ? causa
+          : new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
       ),
       Effect.timeout("10 seconds"),
       Effect.catchIf(Cause.isTimeoutError, (causa) =>
