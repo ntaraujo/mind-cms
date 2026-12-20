@@ -5,7 +5,7 @@ import type {
   EmpresaId,
   UsuarioId,
   JornadaId,
-  ProgressoAula,
+  MinhaConfiguracao,
 } from "@mind/contrato";
 import { Data, type Effect } from "effect";
 
@@ -90,11 +90,10 @@ export type DependenciasProgresso = {
   readonly nomeParaSelo: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<string, ErroDependencia>;
-  readonly limiteVideo: (
+  readonly configuracao: (
     contexto: ContextoAutenticado,
-    jornadaId: JornadaId,
   ) => Effect.Effect<
-    Extract<ProgressoAula, { tipo: "video" }>["fracaoParaConcluir"],
+    Pick<MinhaConfiguracao, "metaSemanalPadrao" | "limiteConclusaoVideo">,
     ErroDependencia
   >;
 };

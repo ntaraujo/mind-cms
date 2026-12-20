@@ -119,7 +119,7 @@ export const criarRouterComProgresso = (
   banco: BancoComContexto,
   dependencias: Omit<
     DependenciasProgresso,
-    "mascararTexto" | "consentiuTemasReflexao"
+    "mascararTexto" | "consentiuTemasReflexao" | "configuracao"
   >,
   ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
     ? Restante
@@ -127,6 +127,23 @@ export const criarRouterComProgresso = (
 ) => {
   const router = criarRouter(resolver, ...base);
   const privacidade = createRouterClient(router.privacidade);
+  const configuracao = createRouterClient(router.configuracao);
+  const lerConfiguracao = () =>
+    Effect.tryPromise({
+      try: async () => {
+        const { limiteConclusaoVideo, metaSemanalPadrao } =
+          await configuracao.minhaConfiguracao({});
+        return { limiteConclusaoVideo, metaSemanalPadrao };
+      },
+      catch: (causa) =>
+        new FalhaDependenciaProgresso({
+          operacao: "ler minha configuração",
+          causa:
+            causa instanceof Error
+              ? causa
+              : new Error("Resposta inesperada do contrato", { cause: causa }),
+        }),
+    });
   const falhaDaPrivacidade = <Causa>(operacao: string, causa: Causa) =>
     new FalhaDependenciaProgresso({
       operacao,
@@ -142,6 +159,7 @@ export const criarRouterComProgresso = (
       banco,
       criarServicoProgresso({
         ...dependencias,
+        configuracao: lerConfiguracao,
         mascararTexto: (_contexto, texto) =>
           Effect.tryPromise({
             try: async () => (await privacidade.mascararTexto({ texto })).texto,

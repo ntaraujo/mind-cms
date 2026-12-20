@@ -13,9 +13,6 @@ export class ServicoContextoChaveApi extends Context.Service<
 >()("@mind/servidor/contexto-chave-api") {}
 
 export { criarRouterComProgresso } from "./rotas";
-export {
-  criarServicoProgresso,
-  resolverLimiteVideoPadrao,
-} from "../modulos/progresso/servico";
+export { criarServicoProgresso } from "../modulos/progresso/servico";
 export type { DependenciasProgresso } from "../modulos/progresso/dependencias";
 export { consumirEventosComProgresso } from "./eventos/composicao-progresso";

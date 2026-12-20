@@ -268,12 +268,6 @@ export const usuariosMock: readonly UsuarioMock[] = [
   ...usuariosDashboardMock,
 ];
 
-/** Meta semanal quando o aluno ainda não escolheu (camada padrão). */
-export const META_SEMANAL_PADRAO = 2;
-
-/** Fração do vídeo que precisa ser assistida para a aula contar (padrão). */
-export const FRACAO_VIDEO_PARA_CONCLUIR = 0.8;
-
 /** Regras de recomendação, cadastradas como dado e lidas em ordem. */
 export const regrasRecomendacao: readonly {
   readonly objetivo: ObjetivoAluno;
