@@ -66,6 +66,10 @@ export type DependenciasProgresso = {
     contexto: ContextoAutenticado,
     cursoId: CursoId,
   ) => Effect.Effect<CursoNoProgresso, ErroDependencia>;
+  readonly aulaPublicada: (
+    contexto: ContextoAutenticado,
+    aulaId: AulaId,
+  ) => Effect.Effect<AulaNoProgresso, ErroDependencia>;
   /** Retém pergunta da aula publicada só para o diário privado, não para conclusão. */
   readonly aula: (
     contexto: ContextoAutenticado,
