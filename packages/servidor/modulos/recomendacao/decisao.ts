@@ -7,6 +7,7 @@ import type {
   Origem,
   PerfilAluno,
   Pilar,
+  RecomendacaoCalculada,
   RegraRecomendacao,
   SinalRecebidoPayload,
   TrilhaSugerida,
@@ -64,60 +65,92 @@ const chaveSinal = (payload: SinalRecebidoPayload) => {
 
 const sinaisVigentes = (dados: DadosRecomendacao) => {
   const instante = Date.parse(dados.agora);
-  const recentes = new Map<string, SinalRecebidoPayload>();
+  const recentes = new Map<string, SinalRecomendacao>();
   const ordenados = [...dados.sinais]
     .filter(({ ocorridoEm }) => Date.parse(ocorridoEm) <= instante)
     .sort(
       (a, b) =>
         b.ocorridoEm.localeCompare(a.ocorridoEm) || b.id.localeCompare(a.id),
     );
-  for (const { payload } of ordenados) {
-    const chave = chaveSinal(payload);
-    if (!recentes.has(chave)) recentes.set(chave, payload);
+  for (const sinal of ordenados) {
+    const chave = chaveSinal(sinal.payload);
+    if (!recentes.has(chave)) recentes.set(chave, sinal);
   }
   return [...recentes.values()].filter(
-    ({ validoAte }) => validoAte === null || Date.parse(validoAte) > instante,
+    ({ payload }) =>
+      payload.validoAte === null || Date.parse(payload.validoAte) > instante,
   );
 };
 
 const origemSinal = (sinal: SinalRecebidoPayload): Origem => ({
   camada: "aluno",
-  definidaPor: sinal.origem.tipo === "bem-estar" ? "bem-estar" : "integração",
+  definidaPor: "recomendação",
   textoVisivel: sinal.textoVisivel,
 });
 
 export const decidirRecomendacao = (dados: DadosRecomendacao) => {
   const sinais = sinaisVigentes(dados);
   const cursos = new Map(dados.cursos.map((curso) => [curso.cursoId, curso]));
-  const obrigatorios = new Map<CursoId, InicioAluno["obrigatorios"][number]>();
-  const incluirObrigatorio = (item: InicioAluno["obrigatorios"][number]) => {
+  const obrigatorios = new Map<
+    CursoId,
+    {
+      readonly item: InicioAluno["obrigatorios"][number];
+      readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+    }
+  >();
+  const incluirObrigatorio = (
+    item: InicioAluno["obrigatorios"][number],
+    proveniencia: RecomendacaoCalculada["proveniencia"],
+  ) => {
     if (
       cursos.has(item.cursoId) &&
       !dados.concluidos.has(item.cursoId) &&
       !obrigatorios.has(item.cursoId)
     )
-      obrigatorios.set(item.cursoId, item);
+      obrigatorios.set(item.cursoId, { item, proveniencia });
   };
-  for (const item of dados.obrigatorios) incluirObrigatorio(item);
-  for (const sinal of sinais) {
-    if (sinal.sinal.tipo === "obrigatorio")
-      incluirObrigatorio({
-        cursoId: sinal.sinal.cursoId,
-        prazo: sinal.sinal.prazo,
-        origem: origemSinal(sinal),
-      });
+  for (const item of dados.obrigatorios)
+    incluirObrigatorio(item, { tipo: "atribuicao" });
+  for (const { id, payload } of sinais) {
+    if (payload.sinal.tipo === "obrigatorio")
+      incluirObrigatorio(
+        {
+          cursoId: payload.sinal.cursoId,
+          prazo: payload.sinal.prazo,
+          origem: origemSinal(payload),
+        },
+        { tipo: "sinal", sinalId: id, regraId: null },
+      );
   }
-  const listaObrigatorios = [...obrigatorios.values()].sort(
+  const obrigatoriosOrdenados = [...obrigatorios.values()].sort(
     (a, b) =>
-      a.prazo.localeCompare(b.prazo) || a.cursoId.localeCompare(b.cursoId),
+      a.item.prazo.localeCompare(b.item.prazo) ||
+      a.item.cursoId.localeCompare(b.item.cursoId),
   );
-  const ordem = new Map<CursoId, Origem>(
-    listaObrigatorios.map((item) => [item.cursoId, item.origem]),
+  const listaObrigatorios = obrigatoriosOrdenados.map(({ item }) => item);
+  const ordem = new Map<
+    CursoId,
+    {
+      readonly origem: Origem;
+      readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+    }
+  >(
+    obrigatoriosOrdenados.map(({ item, proveniencia }) => [
+      item.cursoId,
+      { origem: item.origem, proveniencia },
+    ]),
   );
-  const prioridades = [...dados.prioridades];
-  for (const sinal of sinais) {
-    if (sinal.sinal.tipo !== "prioridade") continue;
-    const prioridade = sinal.sinal;
+  const prioridades: (DadosRecomendacao["prioridades"][number] & {
+    readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+  })[] = dados.prioridades.map((item) => ({
+    ...item,
+    proveniencia: {
+      tipo: "atribuicao",
+    } satisfies RecomendacaoCalculada["proveniencia"],
+  }));
+  for (const { id, payload } of sinais) {
+    if (payload.sinal.tipo !== "prioridade") continue;
+    const prioridade = payload.sinal;
     for (const curso of dados.cursos) {
       if (
         prioridade.objeto.tipo === "curso"
@@ -127,7 +160,8 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
         prioridades.push({
           cursoId: curso.cursoId,
           prioridade: prioridade.prioridade,
-          origem: origemSinal(sinal),
+          origem: origemSinal(payload),
+          proveniencia: { tipo: "sinal", sinalId: id, regraId: null },
         });
     }
   }
@@ -137,7 +171,10 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
       !dados.concluidos.has(item.cursoId) &&
       !ordem.has(item.cursoId)
     )
-      ordem.set(item.cursoId, item.origem);
+      ordem.set(item.cursoId, {
+        origem: item.origem,
+        proveniencia: item.proveniencia,
+      });
   }
   const regras = [...dados.regras].sort(
     (a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id),
@@ -150,9 +187,9 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
         condicao.tipo === "indicador"
           ? sinais.find(
               (item) =>
-                item.sinal.tipo === "indicador" &&
-                item.sinal.indicador === condicao.indicador &&
-                item.sinal.nivel === condicao.nivel,
+                item.payload.sinal.tipo === "indicador" &&
+                item.payload.sinal.indicador === condicao.indicador &&
+                item.payload.sinal.nivel === condicao.nivel,
             )
           : undefined;
       const corresponde =
@@ -173,21 +210,31 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
       );
       if (curso === undefined) continue;
       ordem.set(curso.cursoId, {
-        camada: "aluno",
-        definidaPor: `regra de recomendação: ${regra.id}`,
-        textoVisivel:
-          sinal === undefined ? regra.textoVisivel : sinal.textoVisivel,
+        origem: {
+          camada: "aluno",
+          definidaPor:
+            sinal === undefined
+              ? `regra de recomendação: ${regra.id}`
+              : "recomendação",
+          textoVisivel:
+            sinal === undefined
+              ? regra.textoVisivel
+              : sinal.payload.textoVisivel,
+        },
+        proveniencia:
+          sinal === undefined
+            ? { tipo: "regra", regraId: regra.id }
+            : { tipo: "sinal", sinalId: sinal.id, regraId: regra.id },
       });
     }
   }
-  const ranqueados = [...ordem].map(([cursoId, origem]) => ({
+  const ranqueados = [...ordem].map(([cursoId, { origem, proveniencia }]) => ({
     cursoId,
     origem,
+    proveniencia,
   }));
   const recomendados = ranqueados.flatMap(({ cursoId, origem }) =>
-    obrigatorios.has(cursoId) ||
-    dados.iniciados.has(cursoId) ||
-    origem.textoVisivel === null
+    obrigatorios.has(cursoId) || dados.iniciados.has(cursoId)
       ? []
       : [{ cursoId, origem, motivo: origem.textoVisivel }],
   );
@@ -198,7 +245,7 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
   };
   const catalogo: OrdemCatalogo = {
     cursos: [
-      ...ranqueados,
+      ...ranqueados.map(({ cursoId, origem }) => ({ cursoId, origem })),
       ...dados.cursos
         .filter(({ cursoId }) => !ordem.has(cursoId))
         .map(({ cursoId }) => ({ cursoId, origem: origemPadrao })),
@@ -214,6 +261,11 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
           cursoId: curso.cursoId,
           jornadaId: curso.jornadaId,
           origem: primeira.origem,
+          proveniencia: primeira.proveniencia,
+          proveniencias: ranqueados.map(({ cursoId, proveniencia }) => ({
+            cursoId,
+            proveniencia,
+          })),
         };
   return {
     obrigatorios: listaObrigatorios,
