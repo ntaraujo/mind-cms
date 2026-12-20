@@ -12,9 +12,7 @@ import {
   usuarioIdSchema,
   limiteRemocaoTitularMs,
   type Consentimento,
-  type ConsentimentoId,
   type ContextoAutenticado,
-  type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
   type RemoverTitularCliente,
@@ -22,6 +20,7 @@ import {
 
 import { implement } from "@orpc/server";
 import type { ResolvedorContextos } from "./contexto";
+import type { SaidaEventos } from "./saida";
 
 const alunoDemo = usuarioIdSchema.parse("aluno-privacidade-demo");
 const empresaDemo = empresaIdSchema.parse("empresa-privacidade-demo");
@@ -59,54 +58,19 @@ const auditoriaDemo: RegistroAuditoria = {
   ocorridoEm: dataDemo,
 };
 
-/** Os registros da Privacidade em memória, lidos também pelas portas do mock. */
-export const criarRegistrosPrivacidade = () => ({
-  pedidos: new Map([[pedidoDemo.id, pedidoDemo]]),
-  consentimentos: new Map([[consentimentoDemo.id, consentimentoDemo]]),
-  auditoria: [auditoriaDemo],
-});
-export type RegistrosPrivacidade = ReturnType<typeof criarRegistrosPrivacidade>;
-
-/**
- * A porta que outro módulo usa para saber se o titular concedeu, e não
- * revogou depois, a finalidade do consentimento que apresentou.
- */
-export const consentimentoVigente = (
-  registros: RegistrosPrivacidade,
-  contexto: ContextoAutenticado,
-  consentimentoId: ConsentimentoId,
-  finalidade: FinalidadeConsentimento,
-) => {
-  const registro = registros.consentimentos.get(consentimentoId);
-  if (
-    registro === undefined ||
-    registro.usuarioId !== contexto.usuarioId ||
-    registro.empresaId !== contexto.empresaId ||
-    registro.finalidade !== finalidade ||
-    registro.decisao !== "concedido"
-  ) {
-    return false;
-  }
-  return ![...registros.consentimentos.values()].some(
-    (outro) =>
-      outro.usuarioId === contexto.usuarioId &&
-      outro.empresaId === contexto.empresaId &&
-      outro.finalidade === finalidade &&
-      outro.registradoEm > registro.registradoEm,
-  );
-};
-
 export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
-  registros: RegistrosPrivacidade,
+  saida: SaidaEventos,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
     if (contexto === null) throw errors.NAO_AUTENTICADO();
     return next({ context: contexto });
   });
-  const { pedidos, consentimentos, auditoria } = registros;
+  const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
+  const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
+  const auditoria = [auditoriaDemo];
 
   const auditar = (
     contexto: ContextoAutenticado,
@@ -159,6 +123,16 @@ export const criarMockPrivacidade = (
           atendidoPor: null,
         } satisfies PedidoTitular;
         pedidos.set(pedido.id, pedido);
+        // O pedido e o evento na mesma operação, como no servidor.
+        saida.registrar(context.empresaId, criadoEm, {
+          tipo: "titular.pedido_criado",
+          payload: {
+            pedidoId: pedido.id,
+            usuarioId: context.usuarioId,
+            tipo: pedido.tipo,
+            prazoEm: pedido.prazoEm,
+          },
+        });
         return pedido;
       },
     ),

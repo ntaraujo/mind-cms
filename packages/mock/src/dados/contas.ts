@@ -234,6 +234,22 @@ export const usuariosMock: readonly UsuarioMock[] = [
     atividades: [],
     reflexoes: [],
   },
+  {
+    // Equipe da plataforma, atuando na Lumen: mostra o QR da sala e
+    // credencia ingressos. Não é aluno, então não tem perfil nem histórico.
+    id: usuarioIdSchema.parse("usuario-equipe-plataforma"),
+    empresaId: lumen,
+    nome: "Equipe Mind",
+    email: "equipe@mind.example",
+    senhaHash:
+      "674be003ae183b3dfdbc5be3ed437a9e5d00e73e7e4cdb04fd12315d2482df0a",
+    papeis: ["plataforma"],
+    perfil: null,
+    metaSemanal: null,
+    matriculas: [],
+    atividades: [],
+    reflexoes: [],
+  },
 ];
 
 /** Meta semanal quando o aluno ainda não escolheu (camada padrão). */

@@ -5,8 +5,12 @@ import {
   perguntaBemEstarIdSchema,
   questionarioBemEstarIdSchema,
   type CheckinRegistrado,
+  type ClienteContrato,
+  type ConsentimentoId,
   type ContextoAutenticado,
   type EmpresaId,
+  type EventoDominio,
+  type EventoDominioId,
   type MomentoCheckin,
   type Pilar,
   type QuestionarioBemEstar,
@@ -14,7 +18,6 @@ import {
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
-import { consentimentoVigente, type RegistrosPrivacidade } from "./privacidade";
 import type { SaidaEventos } from "./saida";
 
 const escala = {
@@ -71,15 +74,54 @@ interface CheckinMock {
 
 /**
  * Bem-estar em memória. O check-in inicial vem no perfil; o final fica
- * pendente quando a pessoa conclui uma trilha depois dele. Sem
- * consentimento concedido para a finalidade, o check-in é recusado.
+ * pendente quando a pessoa conclui uma trilha depois dele, o que o módulo
+ * sabe pelo evento `trilha.concluida`. O consentimento é lido pela rota
+ * pública da Privacidade: sem ele concedido para a finalidade, o check-in
+ * é recusado.
  */
 export const criarMockBemEstar = (
   { autenticada }: Definidores,
-  saida: SaidaEventos,
-  privacidade: RegistrosPrivacidade,
+  dependencias: {
+    readonly saida: SaidaEventos;
+    readonly privacidade: Pick<
+      ClienteContrato["privacidade"],
+      "minhaPrivacidade"
+    >;
+  },
 ) => {
+  const { saida, privacidade } = dependencias;
   const checkins: CheckinMock[] = [];
+  /** Quando cada aluno concluiu cada trilha, projetado dos eventos. */
+  const trilhasConcluidas = new Map<string, string[]>();
+  const processados = new Set<EventoDominioId>();
+  const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
+    `${empresaId}/${usuarioId}`;
+
+  const consumir = (evento: EventoDominio) => {
+    if (processados.has(evento.id)) return;
+    processados.add(evento.id);
+    if (evento.tipo !== "trilha.concluida") return;
+    const daPessoa = chave(evento.empresa, evento.payload.usuarioId);
+    const anteriores = trilhasConcluidas.get(daPessoa);
+    if (anteriores === undefined) {
+      trilhasConcluidas.set(daPessoa, [evento.ocorridoEm]);
+    } else {
+      anteriores.push(evento.ocorridoEm);
+    }
+  };
+  for (const evento of saida.eventos) consumir(evento);
+  saida.ouvir(consumir);
+
+  /** Vigente quando é o registro mais novo da finalidade e foi concedido. */
+  const consentimentoVigente = async (consentimentoId: ConsentimentoId) => {
+    const { consentimentos } = await privacidade.minhaPrivacidade();
+    return consentimentos.some(
+      (item) =>
+        item.id === consentimentoId &&
+        item.finalidade === finalidadeCheckinBemEstar &&
+        item.decisao === "concedido",
+    );
+  };
 
   const ligado = (empresaId: EmpresaId) => {
     const valor = ligadoPorEmpresa.get(empresaId);
@@ -100,13 +142,12 @@ export const criarMockBemEstar = (
     const inicial = meus.find((item) => item.registro.momento === "inicial");
     if (inicial === undefined) return "inicial";
     if (meus.some((item) => item.registro.momento === "final")) return null;
-    const concluiuTrilhaDepois = saida.eventos.some(
-      (evento) =>
-        evento.tipo === "trilha.concluida" &&
-        evento.empresa === contexto.empresaId &&
-        evento.payload.usuarioId === contexto.usuarioId &&
-        evento.ocorridoEm > inicial.registro.respondidoEm,
+    const concluidas = trilhasConcluidas.get(
+      chave(contexto.empresaId, contexto.usuarioId),
     );
+    const concluiuTrilhaDepois =
+      concluidas !== undefined &&
+      concluidas.some((quando) => quando > inicial.registro.respondidoEm);
     return concluiuTrilhaDepois ? "final" : null;
   };
 
@@ -122,20 +163,13 @@ export const criarMockBemEstar = (
       },
     ),
     responderCheckin: autenticada(rotas.responderCheckin).handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         if (!ligado(context.empresaId)) {
           throw errors.CONFLITO({
             message: "O check-in de bem-estar está desligado na sua empresa",
           });
         }
-        if (
-          !consentimentoVigente(
-            privacidade,
-            context,
-            input.consentimentoId,
-            finalidadeCheckinBemEstar,
-          )
-        ) {
+        if (!(await consentimentoVigente(input.consentimentoId))) {
           throw errors.SEM_PERMISSAO({
             message: "O check-in só é guardado com o seu consentimento",
           });

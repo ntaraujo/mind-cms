@@ -1,8 +1,12 @@
+import { ORPCError } from "@orpc/server";
+
 import {
   contrato,
   notificacaoIdSchema,
+  type ClienteContrato,
   type ContextoAutenticado,
   type EventoAoVivoId,
+  type EventoAoVivoResumo,
   type EventoDominio,
   type EventoDominioId,
   type Notificacao,
@@ -13,7 +17,6 @@ import {
 import type { Definidores } from "./contexto";
 import { acaoDoAplique, type Catalogo } from "./dados/catalogo";
 import type { UsuarioMock } from "./dados/contas";
-import type { MockEventosAoVivo } from "./eventos-ao-vivo";
 import type { SaidaEventos } from "./saida";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +31,10 @@ const PREFERENCIAS_PADRAO: PreferenciasNotificacao = {
   lembrete_reflexao: true,
 };
 
+const terminou = (resumo: EventoAoVivoResumo, agora: Date) =>
+  Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60 * 1000 <=
+  agora.getTime();
+
 const dataDoEncontro = new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",
   day: "numeric",
@@ -39,14 +46,18 @@ const dataDoEncontro = new Intl.DateTimeFormat("pt-BR", {
 interface CaixaDoAluno {
   readonly itens: Notificacao[];
   preferencias: PreferenciasNotificacao;
-  readonly processados: Set<EventoDominioId>;
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
 }
 
 /**
  * Notificações em memória. Consome os eventos da saída (agenda, inscrição
- * e aula concluída), uma vez por id, e entrega cada notificação nova a quem
- * está acompanhando, sem consulta periódica.
+ * e aula concluída) uma vez por id, antes de qualquer efeito, e entrega cada
+ * notificação nova a quem está acompanhando, sem consulta periódica. A
+ * agenda e as inscrições que usa são projeções dos próprios eventos; a ação
+ * rápida confirma presença pela rota pública de Eventos ao vivo.
+ *
+ * `prioridade.definida` ainda não tem payload no contrato (é da
+ * Recomendação, #22), então não há o que notificar com ele aqui.
  */
 export const criarMockNotificacoes = (
   { autenticada }: Definidores,
@@ -54,11 +65,16 @@ export const criarMockNotificacoes = (
     readonly saida: SaidaEventos;
     readonly catalogo: Catalogo;
     readonly usuarios: readonly UsuarioMock[];
-    readonly eventosAoVivo: MockEventosAoVivo;
+    readonly eventosAoVivo: Pick<ClienteContrato["eventosAoVivo"], "inscrever">;
   },
 ) => {
   const { saida, catalogo, usuarios, eventosAoVivo } = dependencias;
   const caixas = new Map<UsuarioId, CaixaDoAluno>();
+  const processados = new Set<EventoDominioId>();
+  const agenda = new Map<EventoAoVivoId, EventoAoVivoResumo>();
+  const inscricoes = new Set<string>();
+  const inscricao = (usuarioId: UsuarioId, eventoId: EventoAoVivoId) =>
+    `${usuarioId}/${eventoId}`;
   let sequencia = 0;
 
   const caixaDe = (usuarioId: UsuarioId) => {
@@ -67,7 +83,6 @@ export const criarMockNotificacoes = (
     const nova: CaixaDoAluno = {
       itens: [],
       preferencias: PREFERENCIAS_PADRAO,
-      processados: new Set(),
       ouvintes: new Set(),
     };
     caixas.set(usuarioId, nova);
@@ -81,8 +96,6 @@ export const criarMockNotificacoes = (
     agora: Date,
   ) => {
     const caixa = caixaDe(usuarioId);
-    if (caixa.processados.has(evento.id)) return;
-    caixa.processados.add(evento.id);
     if (!caixa.preferencias[dados.tipo]) return;
     sequencia += 1;
     const criadaEm = new Date(evento.ocorridoEm);
@@ -118,13 +131,15 @@ export const criarMockNotificacoes = (
   };
 
   const consumir = (evento: EventoDominio) => {
+    // Idempotente pelo id: o mesmo evento entregue de novo não faz nada.
+    if (processados.has(evento.id)) return;
+    processados.add(evento.id);
     const agora = new Date();
     switch (evento.tipo) {
       case "evento.agendado": {
         const resumo = evento.payload;
-        const fim =
-          Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60 * 1000;
-        if (fim <= agora.getTime()) return;
+        agenda.set(resumo.id, resumo);
+        if (terminou(resumo, agora)) return;
         for (const usuario of usuarios) {
           if (
             usuario.empresaId !== evento.empresa ||
@@ -132,14 +147,7 @@ export const criarMockNotificacoes = (
           ) {
             continue;
           }
-          const inscrito = eventosAoVivo.inscrito(
-            {
-              usuarioId: usuario.id,
-              empresaId: usuario.empresaId,
-              papeis: usuario.papeis,
-            },
-            resumo.id,
-          );
+          const inscrito = inscricoes.has(inscricao(usuario.id, resumo.id));
           entregar(
             evento,
             usuario.id,
@@ -159,11 +167,14 @@ export const criarMockNotificacoes = (
       }
       case "inscricao.confirmada": {
         const { usuarioId, eventoId } = evento.payload;
+        inscricoes.add(inscricao(usuarioId, eventoId));
         retirarAcao(usuarioId, eventoId);
-        const resumo = eventosAoVivo.resumo(eventoId);
+        const resumo = agenda.get(eventoId);
         if (resumo === undefined) {
           throw new Error(`Inscrição em evento fora da agenda: ${eventoId}`);
         }
+        // Inscrição de encontro que já terminou não vira aviso.
+        if (terminou(resumo, agora)) return;
         entregar(
           evento,
           usuarioId,
@@ -267,7 +278,7 @@ export const criarMockNotificacoes = (
       },
     ),
     acaoRapida: autenticada(rotas.acaoRapida).handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         const notificacao = caixaDe(context.usuarioId).itens.find(
           (item) => item.id === input.notificacaoId,
         );
@@ -276,14 +287,16 @@ export const criarMockNotificacoes = (
         if (acaoRapida === null) {
           throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
         }
-        const resultado = eventosAoVivo.confirmarPresenca(
-          context,
-          acaoRapida.eventoId,
-          new Date(),
-        );
-        if (resultado === "nao_encontrado") throw errors.NAO_ENCONTRADO();
-        if (resultado === "encerrado") {
-          throw errors.CONFLITO({ message: "Este encontro já terminou" });
+        try {
+          await eventosAoVivo.inscrever({ eventoId: acaoRapida.eventoId });
+        } catch (erro) {
+          if (erro instanceof ORPCError && erro.code === "NAO_ENCONTRADO") {
+            throw errors.NAO_ENCONTRADO({ cause: erro });
+          }
+          if (erro instanceof ORPCError && erro.code === "CONFLITO") {
+            throw errors.CONFLITO({ message: erro.message, cause: erro });
+          }
+          throw erro;
         }
         const atual = caixaDe(context.usuarioId).itens.find(
           (item) => item.id === input.notificacaoId,
