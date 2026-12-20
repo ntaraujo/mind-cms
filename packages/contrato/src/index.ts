@@ -1,12 +1,14 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
 import { bemEstarContrato } from "./bem-estar";
+import { configuracaoContrato } from "./configuracao";
 import { eventosAoVivoContrato } from "./eventos-ao-vivo";
 import { notificacoesContrato } from "./notificacoes";
 import { tutorContrato } from "./tutor";
 import { conteudoContrato } from "./conteudo";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
+import { integracoesContrato } from "./integracoes";
 import { metricasContrato } from "./metricas";
 import { midiaContrato } from "./midia";
 import { privacidadeContrato } from "./privacidade";
@@ -27,6 +29,7 @@ export * from "./eventos-ao-vivo";
 export * from "./explicacao-privacidade";
 export * from "./ids";
 export * from "./identidade";
+export * from "./integracoes";
 export * from "./mascaramento-privacidade";
 export * from "./metricas";
 export * from "./midia";
@@ -38,6 +41,7 @@ export * from "./rota";
 
 export const contrato = {
   identidade: identidadeContrato,
+  integracoes: integracoesContrato,
   empresas: empresasContrato,
   metricas: metricasContrato,
   privacidade: privacidadeContrato,
@@ -45,6 +49,7 @@ export const contrato = {
   conteudo: conteudoContrato,
   progresso: progressoContrato,
   recomendacao: recomendacaoContrato,
+  configuracao: configuracaoContrato,
   bemEstar: bemEstarContrato,
   notificacoes: notificacoesContrato,
   eventosAoVivo: eventosAoVivoContrato,

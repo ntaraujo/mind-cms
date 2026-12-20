@@ -3,10 +3,12 @@ import { z } from "zod";
 
 import {
   contextoAutenticadoSchema,
+  contextoChaveApiSchema,
+  papelSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { pedidoTitularIdSchema } from "./ids";
-import { rotaAutenticada, rotaPublica } from "./rota";
+import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
+import { rotaAutenticada, rotaChaveApi, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
@@ -33,7 +35,52 @@ export const perfilSchema = z.strictObject({
 });
 export type Perfil = z.infer<typeof perfilSchema>;
 
+export const papelMembroEmpresaSchema = papelSchema.exclude(["plataforma"]);
+export const membroDaEmpresaSchema = perfilSchema.extend({
+  usuarioId: usuarioIdSchema,
+  papeis: z.array(papelMembroEmpresaSchema).min(1).readonly(),
+  cargo: z.string().min(1).nullable(),
+});
+export type MembroDaEmpresa = z.infer<typeof membroDaEmpresaSchema>;
+
+export const nomeChaveApiMaximo = 100;
+export const chaveApiIdSchema = z.string().min(1).brand<"ChaveApiId">();
+export type ChaveApiId = z.infer<typeof chaveApiIdSchema>;
+export const escoposChaveSchema = contextoChaveApiSchema.shape.escopos;
+
+export const entradaChaveApiSchema = z.strictObject({
+  nome: z.string().min(1).max(nomeChaveApiMaximo),
+  escopos: escoposChaveSchema.unwrap().min(1).readonly(),
+});
+export type EntradaChaveApi = z.infer<typeof entradaChaveApiSchema>;
+
+export const chaveApiSchema = entradaChaveApiSchema.extend({
+  id: chaveApiIdSchema,
+  prefixo: z.string().min(1).nullable(),
+  criadaEm: z.iso.datetime(),
+  ultimoUsoEm: z.iso.datetime().nullable(),
+});
+export type ChaveApi = z.infer<typeof chaveApiSchema>;
+
+export const chaveApiCriadaSchema = chaveApiSchema.extend({
+  chave: z.string().min(1),
+});
+export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
+
 export const identidadeContrato = {
+  membrosDaEmpresa: rotaAutenticada((base) =>
+    base.output(z.array(membroDaEmpresaSchema).readonly()),
+  ),
+  criarChaveApi: rotaAutenticada((base) =>
+    base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
+  ),
+  listarChavesApi: rotaAutenticada((base) =>
+    base.output(z.array(chaveApiSchema).readonly()),
+  ),
+  revogarChaveApi: rotaAutenticada((base) =>
+    base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
+  ),
+  chaveApiAtual: rotaChaveApi((base) => base.output(contextoChaveApiSchema)),
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
