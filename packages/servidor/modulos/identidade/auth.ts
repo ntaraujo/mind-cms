@@ -240,8 +240,7 @@ type ChavePersistida = {
 
 /** Metadados públicos da chave: nunca o segredo nem o hash. */
 const projetarChave = (chave: ChavePersistida): ChaveApi => {
-  if (chave.name === null)
-    throw new Error("Chave de API persistida sem nome");
+  if (chave.name === null) throw new Error("Chave de API persistida sem nome");
   if (chave.start === null)
     throw new Error("Chave de API persistida sem caracteres iniciais");
   return chaveApiSchema.parse({
