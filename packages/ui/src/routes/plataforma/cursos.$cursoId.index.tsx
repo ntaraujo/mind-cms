@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { focarSituacao } from "@/lib/foco";
 import {
   Link,
   createFileRoute,
@@ -698,20 +699,26 @@ function TelaCurso() {
   const [criandoModulo, setCriandoModulo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [publicando, setPublicando] = useState(false);
+  const regiaoSituacao = useRef<HTMLDivElement>(null);
   const situacao = situacaoConteudo(curso.rascunho, curso.publicado);
 
-  const publicar = async () => {
+  const publicar = async (botao: HTMLElement) => {
+    if (publicando) return;
     setPublicando(true);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.publicarCurso({ cursoId: curso.id }, { signal }),
     );
     setPublicando(false);
-    setAviso(
-      resultado.ok
-        ? "Curso publicado. As aulas que ainda estão em rascunho continuam fora do catálogo até serem publicadas."
-        : motivoDaFalha("publicar", resultado),
+    if (!resultado.ok) {
+      setAviso(motivoDaFalha("publicar", resultado));
+      return;
+    }
+    focarSituacao(botao, regiaoSituacao.current, () =>
+      setAviso(
+        "Curso publicado. As aulas que ainda estão em rascunho continuam fora do catálogo até serem publicadas.",
+      ),
     );
-    if (resultado.ok) await router.invalidate();
+    await router.invalidate();
   };
 
   const moverModulo = async (indice: number, passo: -1 | 1) => {
@@ -749,8 +756,9 @@ function TelaCurso() {
           <div className="flex flex-wrap items-center gap-3">
             <SeloSituacao situacao={situacao} />
             <Button
-              disabled={publicando || situacao === "publicado"}
-              onClick={() => void publicar()}
+              disabled={!publicando && situacao === "publicado"}
+              aria-disabled={publicando}
+              onClick={(evento) => void publicar(evento.currentTarget)}
             >
               {publicando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
@@ -762,14 +770,13 @@ function TelaCurso() {
       >
         {curso.rascunho.subtitulo}
       </CabecalhoTela>
-      {aviso === null ? null : (
-        <p
-          role="status"
-          className="rounded-quadro bg-amarelo px-4 py-3 font-bold"
-        >
-          {aviso}
-        </p>
-      )}
+      <div ref={regiaoSituacao} role="status" tabIndex={-1}>
+        {aviso === null ? null : (
+          <p className="rounded-quadro bg-amarelo px-4 py-3 font-bold">
+            {aviso}
+          </p>
+        )}
+      </div>
 
       <section className="flex flex-col gap-4" aria-labelledby="modulos">
         <div className="flex flex-wrap items-center justify-between gap-4">

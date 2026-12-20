@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { focarSituacao } from "@/lib/foco";
 import {
   Link,
   createFileRoute,
@@ -425,6 +426,7 @@ function TelaAula() {
     null,
   );
   const [aviso, setAviso] = useState<string | null>(null);
+  const regiaoSituacao = useRef<HTMLParagraphElement>(null);
   const situacao = situacaoConteudo(aula.rascunho, aula.publicada);
 
   const mudarBlocos = (novos: BlocoEmEdicao[]) => {
@@ -445,7 +447,8 @@ function TelaAula() {
     );
   };
 
-  const salvar = async () => {
+  const salvar = async (botao: HTMLElement) => {
+    if (ocupado !== null) return;
     const enviada = edicao;
     const convertidos: BlocoAula[] = [];
     for (const [indice, bloco] of blocos.entries()) {
@@ -482,23 +485,30 @@ function TelaAula() {
       setAviso(motivoDaFalha("salvar", resultado));
       return;
     }
-    setEdicaoSalva(enviada);
-    setAviso(
-      "Rascunho salvo. O aluno vê a mudança quando a aula for publicada.",
-    );
+    focarSituacao(botao, regiaoSituacao.current, () => {
+      setEdicaoSalva(enviada);
+      setAviso(
+        "Rascunho salvo. O aluno vê a mudança quando a aula for publicada.",
+      );
+    });
     await router.invalidate();
   };
 
-  const publicar = async () => {
+  const publicar = async (botao: HTMLElement) => {
+    if (ocupado !== null) return;
     setOcupado("publicando");
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.publicarAula({ aulaId: aula.id }, { signal }),
     );
     setOcupado(null);
-    setAviso(
-      resultado.ok ? "Aula publicada." : motivoDaFalha("publicar", resultado),
+    if (!resultado.ok) {
+      setAviso(motivoDaFalha("publicar", resultado));
+      return;
+    }
+    focarSituacao(botao, regiaoSituacao.current, () =>
+      setAviso("Aula publicada."),
     );
-    if (resultado.ok) await router.invalidate();
+    await router.invalidate();
   };
 
   return (
@@ -634,8 +644,9 @@ function TelaAula() {
 
       <div className="sticky bottom-0 z-20 -mx-5 flex flex-wrap items-center gap-3 bg-background px-5 py-4 md:-mx-10 md:px-10">
         <Button
-          disabled={ocupado !== null || !alterado}
-          onClick={() => void salvar()}
+          disabled={ocupado !== "salvando" && (ocupado !== null || !alterado)}
+          aria-disabled={ocupado === "salvando"}
+          onClick={(evento) => void salvar(evento.currentTarget)}
         >
           {ocupado === "salvando" ? (
             <LoaderCircle aria-hidden className="animate-spin" />
@@ -644,15 +655,24 @@ function TelaAula() {
         </Button>
         <Button
           variant="outline"
-          disabled={ocupado !== null || alterado || situacao === "publicado"}
-          onClick={() => void publicar()}
+          disabled={
+            ocupado !== "publicando" &&
+            (ocupado !== null || alterado || situacao === "publicado")
+          }
+          aria-disabled={ocupado === "publicando"}
+          onClick={(evento) => void publicar(evento.currentTarget)}
         >
           {ocupado === "publicando" ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}
           Publicar aula
         </Button>
-        <p role="status" className="text-sm font-bold">
+        <p
+          ref={regiaoSituacao}
+          role="status"
+          tabIndex={-1}
+          className="text-sm font-bold"
+        >
           {alterado
             ? "Há mudanças não salvas. Salve antes de publicar."
             : aviso}

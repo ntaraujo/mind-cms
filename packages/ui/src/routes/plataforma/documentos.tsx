@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { focarSituacao } from "@/lib/foco";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { LoaderCircle, Pencil } from "lucide-react";
 
@@ -132,14 +133,13 @@ function EdicaoDocumento({
           setConteudo(valor);
         }}
       />
-      {aviso === null ? null : (
-        <p
-          role="status"
-          className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold"
-        >
-          {aviso}
-        </p>
-      )}
+      <div role="status">
+        {aviso === null ? null : (
+          <p className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold">
+            {aviso}
+          </p>
+        )}
+      </div>
       {erro === null ? null : (
         <p role="alert" className="text-sm font-bold text-destructive">
           {erro}
@@ -166,9 +166,11 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
   const [editando, setEditando] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const regiaoSituacao = useRef<HTMLDivElement>(null);
   const situacao = situacaoConteudo(documento.rascunho, documento.publicado);
 
-  const publicar = async () => {
+  const publicar = async (botao: HTMLElement) => {
+    if (publicando) return;
     setPublicando(true);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.publicarDocumento(
@@ -177,12 +179,14 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
       ),
     );
     setPublicando(false);
-    setAviso(
-      resultado.ok
-        ? "Documento publicado."
-        : motivoDaFalha("publicar", resultado),
+    if (!resultado.ok) {
+      setAviso(motivoDaFalha("publicar", resultado));
+      return;
+    }
+    focarSituacao(botao, regiaoSituacao.current, () =>
+      setAviso("Documento publicado."),
     );
-    if (resultado.ok) await router.invalidate();
+    await router.invalidate();
   };
 
   return (
@@ -207,8 +211,9 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
               Editar rascunho
             </Button>
             <Button
-              disabled={publicando || situacao === "publicado"}
-              onClick={() => void publicar()}
+              disabled={!publicando && situacao === "publicado"}
+              aria-disabled={publicando}
+              onClick={(evento) => void publicar(evento.currentTarget)}
             >
               {publicando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
@@ -217,18 +222,15 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
             </Button>
           </div>
         )}
-        {aviso === null ? (
-          situacao === "publicado" && !editando ? (
-            <p className="text-sm text-muted-foreground">
-              A versão publicada é igual ao rascunho. Edite o rascunho para
-              publicar de novo.
-            </p>
-          ) : null
-        ) : (
-          <p role="status" className="text-sm font-bold">
-            {aviso}
+        <div ref={regiaoSituacao} role="status" tabIndex={-1}>
+          {aviso === null ? null : <p className="text-sm font-bold">{aviso}</p>}
+        </div>
+        {aviso === null && situacao === "publicado" && !editando ? (
+          <p className="text-sm text-muted-foreground">
+            A versão publicada é igual ao rascunho. Edite o rascunho para
+            publicar de novo.
           </p>
-        )}
+        ) : null}
       </li>
     </Card>
   );
