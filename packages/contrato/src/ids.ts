@@ -38,3 +38,6 @@ export type ReflexaoId = z.infer<typeof reflexaoIdSchema>;
 
 export const blocoIdSchema = z.string().min(1).brand<"BlocoId">();
 export type BlocoId = z.infer<typeof blocoIdSchema>;
+
+export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
+export type MatriculaId = z.infer<typeof matriculaIdSchema>;

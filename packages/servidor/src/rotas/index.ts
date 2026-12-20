@@ -1,11 +1,27 @@
 import { contrato } from "@mind/contrato";
+import { Effect } from "effect";
 
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+
+import { criarRotaDashboard } from "../../modulos/metricas/rota";
+import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
-export const criarRouter = (resolver: ResolvedorContextos) => {
+export const criarRouter = (
+  resolver: ResolvedorContextos,
+  abrirBanco: Effect.Effect<BancoComContexto>,
+) => {
   const { autenticada } = criarDefinidores(resolver);
 
+  const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+    Effect.scoped(
+      abrirBanco.pipe(
+        Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+      ),
+    );
+
   return {
+    metricas: { dashboard: criarRotaDashboard(autenticada, executar) },
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
@@ -15,5 +31,6 @@ export const criarRouter = (resolver: ResolvedorContextos) => {
         }),
       ),
     },
+    empresas: criarRotasEmpresas(autenticada, abrirBanco),
   };
 };

@@ -17,9 +17,7 @@ import {
 
 export interface EmpresaMock {
   readonly id: EmpresaId;
-  readonly nome: string;
-  /** Slugs dos cursos contratados. O aluno só vê estes. */
-  readonly pacote: readonly string[];
+  /** Cursos que a empresa pede com prazo; o pacote vem do mock de Empresas. */
   readonly obrigatorios: readonly {
     readonly cursoSlug: string;
     readonly prazoEmDias: number;
@@ -84,36 +82,17 @@ export interface UsuarioMock {
   }[];
 }
 
-const todosOsCursos = [
-  "decisao-sob-pressao",
-  "foco-e-atencao-no-trabalho-hibrido",
-  "conversas-dificeis",
-  "significado-no-trabalho",
-  "produtividade-sustentavel-e-burnout",
-  "riscos-psicossociais-no-trabalho",
-  "seguranca-psicologica-na-pratica",
-  "feedback-erro-e-aprendizagem",
-  "accountability-sem-medo",
-];
-
 const lumen = empresaIdSchema.parse("empresa-lumen");
 const ponte = empresaIdSchema.parse("empresa-ponte");
 
 export const empresasMock: readonly EmpresaMock[] = [
   {
     id: lumen,
-    nome: "Lumen Energia",
-    pacote: todosOsCursos,
     obrigatorios: [
       {
-        cursoSlug: "seguranca-psicologica-na-pratica",
+        cursoSlug: "conversas-dificeis",
         prazoEmDias: 12,
         textoVisivel: "Pedido para todas as lideranças até o fim do ciclo",
-      },
-      {
-        cursoSlug: "riscos-psicossociais-no-trabalho",
-        prazoEmDias: 40,
-        textoVisivel: null,
       },
     ],
     proximoEvento: {
@@ -130,16 +109,13 @@ export const empresasMock: readonly EmpresaMock[] = [
   },
   {
     id: ponte,
-    nome: "Ponte Seguros",
-    pacote: [
-      "decisao-sob-pressao",
-      "foco-e-atencao-no-trabalho-hibrido",
-      "produtividade-sustentavel-e-burnout",
-      "seguranca-psicologica-na-pratica",
-      "feedback-erro-e-aprendizagem",
-      "accountability-sem-medo",
+    obrigatorios: [
+      {
+        cursoSlug: "riscos-psicossociais-no-trabalho",
+        prazoEmDias: 40,
+        textoVisivel: null,
+      },
     ],
-    obrigatorios: [],
     proximoEvento: {
       id: eventoAoVivoIdSchema.parse("evento-seguranca-presencial"),
       pilar: "mastery",
@@ -168,54 +144,54 @@ export const usuariosMock: readonly UsuarioMock[] = [
     objetivos: ["decidir-sob-pressao", "fortalecer-o-time"],
     metaSemanal: 3,
     matriculas: [
-      { cursoSlug: "significado-no-trabalho", diasAtras: 31 },
+      { cursoSlug: "produtividade-sustentavel-e-burnout", diasAtras: 31 },
       { cursoSlug: "decisao-sob-pressao", diasAtras: 16 },
     ],
     atividades: [
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 0,
         diasAtras: 30,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 1,
         diasAtras: 29,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 2,
         diasAtras: 27,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 3,
         diasAtras: 26,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 4,
         diasAtras: 23,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 5,
         diasAtras: 22,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 6,
         diasAtras: 20,
         fracaoVideo: null,
       },
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 7,
         diasAtras: 19,
         fracaoVideo: null,
@@ -251,7 +227,7 @@ export const usuariosMock: readonly UsuarioMock[] = [
         fracaoVideo: null,
       },
       {
-        cursoSlug: "seguranca-psicologica-na-pratica",
+        cursoSlug: "conversas-dificeis",
         aula: 0,
         diasAtras: 2,
         fracaoVideo: null,
@@ -265,11 +241,11 @@ export const usuariosMock: readonly UsuarioMock[] = [
     ],
     reflexoes: [
       {
-        cursoSlug: "significado-no-trabalho",
+        cursoSlug: "produtividade-sustentavel-e-burnout",
         aula: 7,
         diasAtras: 19,
         texto:
-          "O que eu chamava de falta de propósito era cansaço do fechamento de outubro. Combinei com a minha gestora uma semana mais leve antes de pensar em trocar de área.",
+          "O plano da semana do fechamento cabia no papel, não na energia que eu tinha. Combinei com a minha gestora tirar duas entregas da semana e passar para a seguinte.",
       },
       {
         cursoSlug: "decisao-sob-pressao",
@@ -350,7 +326,7 @@ export const regrasRecomendacao: readonly {
   },
   {
     objetivo: "reencontrar-sentido",
-    cursoSlug: "significado-no-trabalho",
+    cursoSlug: "produtividade-sustentavel-e-burnout",
     motivo: "Você quer reencontrar sentido no trabalho.",
   },
   {

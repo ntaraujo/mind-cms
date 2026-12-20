@@ -10,6 +10,8 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
+export * from "../../modulos/metricas/schema";
+
 export const papelAplicacao = pgRole("mind_app");
 
 export const eventosSaida = pgTable.withRLS(
@@ -57,3 +59,9 @@ export const eventosRecebidos = pgTable.withRLS(
     }),
   ],
 );
+
+export {
+  empresas,
+  pacotesContratados,
+  politicasRetencao,
+} from "../../modulos/empresas/schema";
