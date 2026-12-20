@@ -326,7 +326,7 @@ export const criarMockNotificacoes = (
       },
     ),
     acaoRapida: autenticada(rotas.acaoRapida).handler(
-      async ({ context, input, errors }) => {
+      async ({ context, input, errors, signal }) => {
         const notificacao = caixaDe(
           context.empresaId,
           context.usuarioId,
@@ -342,8 +342,25 @@ export const criarMockNotificacoes = (
             return marcar(context, notificacao);
           throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
         }
+        const controle = new AbortController();
+        const cancelar = () => controle.abort(signal?.reason);
+        signal?.addEventListener("abort", cancelar, { once: true });
+        if (signal?.aborted === true) cancelar();
+        const prazo = new Error("Prazo da confirmação de presença excedido");
+        let temporizador: ReturnType<typeof setTimeout> | null = null;
         try {
-          await eventosAoVivo.inscrever({ eventoId: acaoRapida.eventoId });
+          await Promise.race([
+            eventosAoVivo.inscrever(
+              { eventoId: acaoRapida.eventoId },
+              { signal: controle.signal },
+            ),
+            new Promise<never>((_, rejeitar) => {
+              temporizador = setTimeout(() => {
+                rejeitar(prazo);
+                controle.abort(prazo);
+              }, 30_000);
+            }),
+          ]);
         } catch (erro) {
           if (erro instanceof ORPCError && erro.code === "NAO_ENCONTRADO") {
             throw errors.NAO_ENCONTRADO({ cause: erro });
@@ -352,6 +369,9 @@ export const criarMockNotificacoes = (
             throw errors.CONFLITO({ message: erro.message, cause: erro });
           }
           throw erro;
+        } finally {
+          signal?.removeEventListener("abort", cancelar);
+          if (temporizador !== null) clearTimeout(temporizador);
         }
         const atual = caixaDe(context.empresaId, context.usuarioId).itens.find(
           (item) => item.id === input.notificacaoId,
