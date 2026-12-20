@@ -182,14 +182,24 @@ export const criarMockPrivacidade = (
         const atual = pedidos.get(input.pedidoId);
         if (atual === undefined) throw errors.NAO_ENCONTRADO();
         if (atual.estado === "atendido") throw errors.CONFLITO();
+        const agora = new Date();
         const novo = {
           ...atual,
           usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
           estado: "atendido",
-          atendidoEm: new Date().toISOString(),
+          atendidoEm: agora.toISOString(),
           atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
         } satisfies PedidoTitular;
         pedidos.set(novo.id, novo);
+        saida.registrar(novo.empresaId, agora, {
+          tipo: "titular.pedido_atendido",
+          payload: {
+            pedidoId: novo.id,
+            usuarioId: novo.usuarioId,
+            tipo: novo.tipo,
+            atendidoEm: novo.atendidoEm,
+          },
+        });
         return novo;
       },
     ),
