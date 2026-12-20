@@ -15,21 +15,14 @@ import {
 import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import {
   formatarDataCurta,
   formatarDataLonga,
   plural,
   porcentagem,
 } from "../../lib/formato";
-import {
-  intervaloDoPeriodo,
-  lerRecorte,
-  periodosDoPainel,
-  rotuloDoPeriodo,
-  type JornadaDoRecorte,
-  type PeriodoPainel,
-} from "../../lib/periodo-painel";
+import { intervaloDoPeriodo, lerRecorte } from "../../lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/dashboard")({
@@ -91,87 +84,6 @@ const indexarAulas = (
       ),
     ),
   );
-
-function Filtros({
-  periodo,
-  jornada,
-  jornadas,
-}: {
-  periodo: PeriodoPainel;
-  jornada: JornadaDoRecorte;
-  jornadas: readonly Jornada[];
-}) {
-  const navegar = Route.useNavigate();
-  const escolherPeriodo = (valor: string) => {
-    const escolhido = periodosDoPainel.find((item) => item === valor);
-    if (escolhido === undefined) return;
-    void navegar({ search: (atual) => ({ ...atual, periodo: escolhido }) });
-  };
-  const escolherJornada = (valor: string) => {
-    if (valor === "todas") {
-      void navegar({ search: (atual) => ({ ...atual, jornada: "todas" }) });
-      return;
-    }
-    const escolhida = jornadas.find((item) => item.id === valor);
-    if (escolhida === undefined) return;
-    void navegar({ search: (atual) => ({ ...atual, jornada: escolhida.id }) });
-  };
-
-  return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-8">
-      <div className="flex flex-col gap-2">
-        <p id="filtro-periodo" className="text-sm font-bold">
-          Período
-        </p>
-        <ToggleGroup
-          type="single"
-          value={periodo}
-          onValueChange={escolherPeriodo}
-          aria-labelledby="filtro-periodo"
-          variant="outline"
-          size="default"
-          spacing={2}
-          className="flex-wrap justify-start"
-        >
-          {periodosDoPainel.map((item) => (
-            <ToggleGroupItem key={item} value={item}>
-              {rotuloDoPeriodo[item]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p id="filtro-jornada" className="text-sm font-bold">
-          Jornada
-        </p>
-        <ToggleGroup
-          type="single"
-          value={jornada}
-          onValueChange={escolherJornada}
-          aria-labelledby="filtro-jornada"
-          variant="outline"
-          size="default"
-          spacing={2}
-          className="flex-wrap justify-start"
-        >
-          <ToggleGroupItem value="todas">Todas</ToggleGroupItem>
-          {jornadas.map((item) => (
-            <ToggleGroupItem key={item.id} value={item.id}>
-              <span
-                aria-hidden
-                className={cn(
-                  "size-2.5 rounded-redondo",
-                  corDoPilar[item.pilar].preenchimento,
-                )}
-              />
-              {item.nome}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-    </div>
-  );
-}
 
 function Indicador({
   titulo,
@@ -411,6 +323,7 @@ function TelaDashboard() {
     Route.useLoaderData();
   const { periodo, jornada } = Route.useSearch();
   const { empresa } = Route.useRouteContext();
+  const navegar = Route.useNavigate();
   const jornadaEscolhida =
     jornada === "todas" ? null : jornadas.find((item) => item.id === jornada);
   if (jornadaEscolhida === undefined) {
@@ -431,7 +344,11 @@ function TelaDashboard() {
         </p>
       </header>
 
-      <Filtros periodo={periodo} jornada={jornada} jornadas={jornadas} />
+      <FiltrosDoPainel
+        recorte={{ periodo, jornada }}
+        jornadas={jornadas}
+        aoMudar={(recorte) => void navegar({ search: recorte })}
+      />
 
       <section
         aria-label="Indicadores do período"

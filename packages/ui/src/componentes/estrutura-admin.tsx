@@ -1,24 +1,105 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { GraduationCap, LayoutDashboard } from "lucide-react";
+import {
+  GraduationCap,
+  HeartPulse,
+  LayoutDashboard,
+  ListChecks,
+  Users,
+  Webhook,
+} from "lucide-react";
 
 import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
 
 import { Marca, MenuDaConta, type AtalhoDeArea } from "@/componentes/estrutura";
+import { recortePadrao } from "@/lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
-/**
- * Destinos do painel. Cada tela entra aqui quando a rota dela existe no
- * contrato; nenhum destino aponta para uma tela que ainda não está pronta.
- */
+/** Destinos do painel, na ordem de docs/telas.md. Ver como aluno nasce de cada aluno. */
 const itens = [
   {
-    para: "/admin",
+    destino: "dashboard",
     rotulo: "Dashboard",
     Icone: LayoutDashboard,
     prefixos: ["/admin/dashboard"],
   },
+  {
+    destino: "alunos",
+    rotulo: "Alunos",
+    Icone: Users,
+    prefixos: ["/admin/alunos"],
+  },
+  {
+    destino: "atribuicoes",
+    rotulo: "Atribuições",
+    Icone: ListChecks,
+    prefixos: ["/admin/atribuicoes"],
+  },
+  {
+    destino: "bem-estar",
+    rotulo: "Bem-estar",
+    Icone: HeartPulse,
+    prefixos: ["/admin/bem-estar"],
+  },
+  {
+    destino: "integracoes",
+    rotulo: "Integrações",
+    Icone: Webhook,
+    prefixos: ["/admin/integracoes"],
+  },
 ] as const;
+
+type DestinoPainel = (typeof itens)[number]["destino"];
+
+/** Cada destino abre no recorte com que a tela começa. */
+function LinkDoDestino({
+  destino,
+  ativo,
+  className,
+  children,
+}: {
+  destino: DestinoPainel;
+  ativo: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  const comum = {
+    className,
+    "aria-current": ativo ? ("page" as const) : undefined,
+  };
+  switch (destino) {
+    case "dashboard":
+      return (
+        <Link to="/admin/dashboard" search={recortePadrao} {...comum}>
+          {children}
+        </Link>
+      );
+    case "alunos":
+      return (
+        <Link to="/admin/alunos" {...comum}>
+          {children}
+        </Link>
+      );
+    case "atribuicoes":
+      return (
+        <Link to="/admin/atribuicoes" {...comum}>
+          {children}
+        </Link>
+      );
+    case "bem-estar":
+      return (
+        <Link to="/admin/bem-estar" search={recortePadrao} {...comum}>
+          {children}
+        </Link>
+      );
+    case "integracoes":
+      return (
+        <Link to="/admin/integracoes" {...comum}>
+          {children}
+        </Link>
+      );
+  }
+}
 
 /**
  * Lateral no computador; no celular, os destinos ficam numa faixa logo abaixo
@@ -66,11 +147,11 @@ export function EstruturaAdmin({
         </div>
         <nav aria-label="Painel">
           <ul className="flex flex-col gap-1">
-            {itens.map(({ para, rotulo, Icone, prefixos }) => (
-              <li key={para}>
-                <Link
-                  to={para}
-                  aria-current={ativo(prefixos) ? "page" : undefined}
+            {itens.map(({ destino, rotulo, Icone, prefixos }) => (
+              <li key={destino}>
+                <LinkDoDestino
+                  destino={destino}
+                  ativo={ativo(prefixos)}
                   className={cn(
                     "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                     ativo(prefixos) && "bg-card text-foreground",
@@ -78,7 +159,7 @@ export function EstruturaAdmin({
                 >
                   <Icone aria-hidden className="size-5" />
                   {rotulo}
-                </Link>
+                </LinkDoDestino>
               </li>
             ))}
           </ul>
@@ -103,11 +184,11 @@ export function EstruturaAdmin({
               {nomeEmpresa}
             </p>
             <ul className="flex gap-2 overflow-x-auto px-5 pb-3">
-              {itens.map(({ para, rotulo, Icone, prefixos }) => (
-                <li key={para} className="shrink-0">
-                  <Link
-                    to={para}
-                    aria-current={ativo(prefixos) ? "page" : undefined}
+              {itens.map(({ destino, rotulo, Icone, prefixos }) => (
+                <li key={destino} className="shrink-0">
+                  <LinkDoDestino
+                    destino={destino}
+                    ativo={ativo(prefixos)}
                     className={cn(
                       "flex h-11 items-center gap-2 rounded-pilula px-4 text-sm font-bold text-muted-foreground",
                       ativo(prefixos) && "bg-card text-foreground",
@@ -115,7 +196,7 @@ export function EstruturaAdmin({
                   >
                     <Icone aria-hidden className="size-4" />
                     {rotulo}
-                  </Link>
+                  </LinkDoDestino>
                 </li>
               ))}
             </ul>
