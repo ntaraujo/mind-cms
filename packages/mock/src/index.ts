@@ -7,7 +7,7 @@ import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 
 export const criarMock = (
   resolver: ResolvedorContextos,
-  autorizarCatalogo?: AutorizarCatalogoMock,
+  autorizarCatalogo: AutorizarCatalogoMock,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;

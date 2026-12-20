@@ -1,11 +1,15 @@
 import {
   arquivoMidiaIdSchema,
   contrato,
+  errosLeituraMidia,
   type ArquivoMidiaId,
   type EmpresaId,
   type ContextoAutenticado,
+  type DecisaoCatalogoMidia,
   type RegistroArquivoMidia,
 } from "@mind/contrato";
+
+import { ORPCError } from "@orpc/server";
 
 import type { Definidores } from "./contexto";
 
@@ -97,11 +101,11 @@ const montarUrlAssinada = (
 export type AutorizarCatalogoMock = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => boolean | Promise<boolean>;
+) => DecisaoCatalogoMidia | Promise<DecisaoCatalogoMidia>;
 
 export const criarMidiaMock = (
   { autenticada }: Definidores,
-  autorizarCatalogo: AutorizarCatalogoMock = () => false,
+  autorizarCatalogo: AutorizarCatalogoMock,
 ) => {
   const registros = new Map<
     string,
@@ -212,12 +216,25 @@ export const criarMidiaMock = (
           registros.get(input.arquivoId) ?? registroFicticio(input.arquivoId);
         if (
           registro === undefined ||
-          (registro.escopo === "privada"
-            ? registro.empresaId !== context.empresaId
-            : !context.papeis.includes("plataforma") &&
-              !(await autorizarCatalogo(context, input.arquivoId)))
+          (registro.escopo === "privada" &&
+            registro.empresaId !== context.empresaId)
         ) {
           throw errors.NAO_ENCONTRADO();
+        }
+        if (
+          registro.escopo === "catalogo" &&
+          !context.papeis.includes("plataforma")
+        ) {
+          const decisao = await autorizarCatalogo(context, input.arquivoId);
+          if (decisao === "indisponivel") {
+            throw new ORPCError("AUTORIZACAO_CATALOGO_INDISPONIVEL", {
+              ...errosLeituraMidia.AUTORIZACAO_CATALOGO_INDISPONIVEL,
+              defined: true,
+            });
+          }
+          if (decisao === "negada") {
+            throw errors.NAO_ENCONTRADO();
+          }
         }
         const expiraEm = new Date(
           Date.now() + input.validadeSegundos * 1000,

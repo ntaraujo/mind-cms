@@ -48,7 +48,7 @@ export const atenderWorker = async (
   request: Request,
   env: WorkerEnv,
   resolver: ResolvedorContextos,
-  autorizarCatalogo: AutorizarCatalogo = () => Effect.succeed(false),
+  autorizarCatalogo: AutorizarCatalogo,
 ): Promise<Response> => {
   const url = new URL(request.url);
   const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
@@ -84,12 +84,21 @@ export const atenderWorker = async (
   return new Response("Not Found", { status: 404 });
 };
 
+// Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
+const autorizarCatalogoSemConsumidor: AutorizarCatalogo = () =>
+  Effect.succeed("indisponivel");
+
 export default {
   fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    return atenderWorker(request, env, {
-      autenticado: () => null,
-      chaveApi: () => null,
-    });
+    return atenderWorker(
+      request,
+      env,
+      {
+        autenticado: () => null,
+        chaveApi: () => null,
+      },
+      autorizarCatalogoSemConsumidor,
+    );
   },
 
   async queue(
