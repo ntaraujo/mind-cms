@@ -151,22 +151,22 @@ const aplicarContextoIdentidade = async (
   switch (contexto.tipo) {
     case "credenciais":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', 'sim', true)`,
+        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
       );
       return;
     case "empresa":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.escopo', 'empresa', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true)`,
+        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.escopo', 'empresa', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
       );
       return;
     case "chave-api":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true)`,
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
       );
       return;
     case "servico-certificado":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', ${`identidade-servico:eventos-ao-vivo:${contexto.contexto.alvo.empresaId}:${contexto.contexto.alvo.usuarioId}`}, true)`,
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', 'identidade-servico:eventos-ao-vivo', true), set_config('app.identidade_servico_empresa_id', ${contexto.contexto.alvo.empresaId}, true), set_config('app.identidade_servico_usuario_id', ${contexto.contexto.alvo.usuarioId}, true)`,
       );
       return;
   }

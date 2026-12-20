@@ -59,8 +59,11 @@ do próprio aluno da sessão. A resposta é `NomeCertificado`:
 A leitura usa a projeção `identidade_nome_certificado`
 (`empresa_id`, `usuario_id`, `nome`), porque policy de linha em
 `identidade_usuario` não limita colunas de perfil. No contexto transacional
-de serviço só o escopo codificado
-`identidade-servico:eventos-ao-vivo:<empresa>:<usuario>` é definido —
+de serviço o ator vai em `app.escopo`
+(`identidade-servico:eventos-ao-vivo`) e o alvo em configurações dedicadas
+e separadas (`app.identidade_servico_empresa_id` e
+`app.identidade_servico_usuario_id`, valores exatos sem concatenação — IDs
+aceitam `:` e codificar o par numa string colidiria pares distintos) —
 sem `app.empresa_id`, `app.usuario_id` nem flag de credenciais — então
 usuário, conta, sessão, verificação, membro e chave de API ficam
 inacessíveis e a projeção só expõe a linha do alvo. `transacaoIdentidade`
@@ -73,5 +76,8 @@ vínculo apaga a projeção por FK composta em cascata. Não há operação de
 alterar nome, banir/desbanir ou remover vínculo isolado hoje; quando
 existirem, devem manter a projeção na mesma transação do dono, por empresa
 do titular (atualizar nome em todas, apagar ao banir, recriar ao desbanir a
-partir de `identidade_usuario.nome` e dos vínculos vigentes). A integração
+partir de `identidade_usuario.nome` e dos vínculos vigentes), definindo
+`app.usuario_id` como o titular e `app.empresa_id` por vínculo: a policy de
+leitura do dono só expõe a projeção do próprio titular naquela empresa, e é
+ela que torna a linha visível para o `WHERE` do `UPDATE`/`DELETE`. A integração
 ao consumidor de presença é do branch de integração com o #34.

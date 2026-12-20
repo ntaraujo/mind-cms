@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2dca9bd0-94c9-4f78-8bf6-bc37be6ea579",
+  "prevIds": [
+    "8fc44dfe-d1d5-4a41-9f62-9a27a0176be2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_nome_certificado"
+      ],
+      "writes": [
+        "s|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio",
+        "n|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio",
+        "e|pol|public.identidade_nome_certificado.identidade_nome_certificado_proprio"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_nome_certificado",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_nome_certificado"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_nome_certificado",
+        "name": "identidade_nome_certificado_proprio",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim' and \"identidade_nome_certificado\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"identidade_nome_certificado\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}
