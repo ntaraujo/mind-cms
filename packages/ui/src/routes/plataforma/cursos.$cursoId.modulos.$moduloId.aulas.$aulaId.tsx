@@ -410,7 +410,13 @@ function TelaAula() {
   const [blocos, setBlocos] = useState<BlocoEmEdicao[]>(() =>
     aula.rascunho.blocos.map(emEdicao),
   );
-  const [alterado, setAlterado] = useState(false);
+  // Cada mudança na tela conta uma edição; salvar marca a edição que foi
+  // enviada. Se a pessoa mexe durante o salvamento, a tela segue alterada e
+  // publicar fica travado até salvar de novo.
+  const [edicao, setEdicao] = useState(0);
+  const [edicaoSalva, setEdicaoSalva] = useState(0);
+  const alterado = edicao !== edicaoSalva;
+  const marcarAlterado = () => setEdicao((atual) => atual + 1);
   const [novoTipo, setNovoTipo] = useState<TipoBloco>("texto");
   const [ocupado, setOcupado] = useState<"salvando" | "publicando" | null>(
     null,
@@ -420,7 +426,7 @@ function TelaAula() {
 
   const mudarBlocos = (novos: BlocoEmEdicao[]) => {
     setBlocos(novos);
-    setAlterado(true);
+    marcarAlterado();
   };
   const trocarBloco = (indice: number, bloco: BlocoEmEdicao) =>
     mudarBlocos(blocos.map((atual, i) => (i === indice ? bloco : atual)));
@@ -437,6 +443,7 @@ function TelaAula() {
   };
 
   const salvar = async () => {
+    const enviada = edicao;
     const convertidos: BlocoAula[] = [];
     for (const [indice, bloco] of blocos.entries()) {
       const convertido = doContrato(bloco);
@@ -469,7 +476,7 @@ function TelaAula() {
       setAviso(`Não conseguimos salvar: ${resultado.mensagem}`);
       return;
     }
-    setAlterado(false);
+    setEdicaoSalva(enviada);
     setAviso(
       "Rascunho salvo. O aluno vê a mudança quando a aula for publicada.",
     );
@@ -517,7 +524,7 @@ function TelaAula() {
             value={titulo}
             onChange={(campo) => {
               setTitulo(campo.target.value);
-              setAlterado(true);
+              marcarAlterado();
             }}
           />
         </div>
@@ -532,7 +539,7 @@ function TelaAula() {
             value={duracao}
             onChange={(campo) => {
               setDuracao(campo.target.value);
-              setAlterado(true);
+              marcarAlterado();
             }}
           />
         </div>
