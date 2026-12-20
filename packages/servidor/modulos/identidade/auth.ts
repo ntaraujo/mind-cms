@@ -13,6 +13,7 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
+  contextoServicoCertificadoSchema,
   eventoDominioIdSchema,
   empresaIdSchema,
   type ContextoAutenticado,
@@ -32,8 +33,11 @@ import {
   senhaMinima,
   senhaMaxima,
   nomeChaveApiMaximo,
+  nomeCertificadoSchema,
   type ContextoChaveApi,
+  type ContextoServicoCertificado,
   type EntradaChaveApi,
+  type NomeCertificado,
   type ChaveApiId,
 } from "@mind/contrato";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -120,6 +124,24 @@ const criarBetterAuth = (
         allowUserToCreateOrganization: false,
         roles: { aluno: memberAc, admin: papelEmpresa },
         creatorRole: "admin",
+        schema: {
+          member: {
+            additionalFields: {
+              // Nome do vínculo só para a leitura interna de certificado:
+              // nunca é entrada nem saída do Better Auth.
+              // Sem fieldName: o adaptador Drizzle resolve a chave
+              // nomeCertificado na propriedade da tabela (coluna
+              // nome_certificado); fieldName com o nome da coluna
+              // gera SCHEMA_MISMATCH no Better Auth.
+              nomeCertificado: {
+                type: "string",
+                required: false,
+                input: false,
+                returned: false,
+              },
+            },
+          },
+        },
       }),
       apiKey({
         references: "organization",
@@ -138,8 +160,69 @@ const criarBetterAuth = (
     ],
   });
 
+/**
+ * Contexto transacional tipado: só os contextos do Better Auth recebem a
+ * flag ampla de credenciais. Serviço de certificado e verificação de chave
+ * rodam com escopo estreito, sem sessão e sem acesso a conta/sessão/perfil.
+ */
+export type ContextoTransacaoIdentidade =
+  | { readonly tipo: "credenciais" }
+  | { readonly tipo: "empresa"; readonly contexto: ContextoAutenticado }
+  | {
+      readonly tipo: "empresa-restrita";
+      readonly contexto: ContextoAutenticado;
+    }
+  | { readonly tipo: "chave-api"; readonly hash: string }
+  | {
+      readonly tipo: "servico-certificado";
+      readonly contexto: ContextoServicoCertificado;
+    };
+
+const aplicarContextoIdentidade = async (
+  tx: TransacaoIdentidade,
+  contexto: ContextoTransacaoIdentidade,
+) => {
+  switch (contexto.tipo) {
+    case "credenciais":
+      await tx.execute(
+        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.identidade_contexto_empresa', '', true)`,
+      );
+      return;
+    case "empresa":
+      await tx.execute(
+        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.escopo', 'empresa', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', '', true), set_config('app.identidade_chave_hash', '', true)`,
+      );
+      return;
+    case "empresa-restrita":
+      // Gestão de chaves e leitura de membros (PR #70): sem a flag ampla
+      // de credenciais; a flag própria do módulo separa este contexto das
+      // transações de outros módulos, que também definem empresa/usuário.
+      await tx.execute(
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true), set_config('app.identidade_chave_hash', '', true)`,
+      );
+      return;
+    case "chave-api":
+      await tx.execute(
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+      );
+      return;
+    case "servico-certificado": {
+      // Só app.escopo, sem variável nova: o comprimento (pontos de
+      // código, como length() no PostgreSQL) fixa onde a empresa
+      // termina, então pares com ":" nos IDs não colidem.
+      const { empresaId, usuarioId } = contexto.contexto.alvo;
+      const escopo = `identidade-servico:eventos-ao-vivo:${[...empresaId].length}:${empresaId}:${usuarioId}`;
+      await tx.execute(
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', ${escopo}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+      );
+      return;
+    }
+  }
+};
+
 export const transacaoIdentidade = <A>(
   url: string,
+  contexto: ContextoTransacaoIdentidade,
   corpo: (tx: TransacaoIdentidade) => Promise<A>,
 ) =>
   Effect.acquireUseRelease(
@@ -154,11 +237,56 @@ export const transacaoIdentidade = <A>(
     ),
     (client) =>
       Effect.tryPromise({
-        try: () => drizzle({ client }).transaction(corpo),
+        try: () =>
+          drizzle({ client }).transaction(async (tx) => {
+            await aplicarContextoIdentidade(tx, contexto);
+            return corpo(tx);
+          }),
         catch: (causa) => new ErroIdentidade({ causa }),
       }),
     (client) => Effect.promise(() => client.end()),
   );
+
+/**
+ * Porta interna de nome para certificado: só a composição do Worker chama,
+ * sem rota pública HTTP e sem fabricar sessão. Lê só o nome gravado no
+ * vínculo do aluno; vínculo ausente/revogado, de outra empresa ou sem
+ * nome é `sem_vinculo`, e falha de forma/banco é `ErroIdentidade` com
+ * a causa.
+ */
+export const criarLeituraNomeCertificado =
+  (url: string) =>
+  (
+    entrada: ContextoServicoCertificado,
+  ): Effect.Effect<NomeCertificado, ErroIdentidade> =>
+    Effect.try({
+      try: () => contextoServicoCertificadoSchema.parse(entrada),
+      catch: (causa) => new ErroIdentidade({ causa }),
+    }).pipe(
+      Effect.flatMap((contexto) =>
+        transacaoIdentidade(
+          url,
+          { tipo: "servico-certificado", contexto },
+          async (tx) => {
+            const [linha] = await tx
+              .select({ nome: membroIdentidade.nomeCertificado })
+              .from(membroIdentidade)
+              .where(
+                and(
+                  eq(membroIdentidade.organizationId, contexto.alvo.empresaId),
+                  eq(membroIdentidade.userId, contexto.alvo.usuarioId),
+                  eq(membroIdentidade.role, "aluno"),
+                ),
+              );
+            return nomeCertificadoSchema.parse(
+              linha === undefined || linha.nome === null
+                ? { situacao: "sem_vinculo" }
+                : { situacao: "confirmado", nome: linha.nome },
+            );
+          },
+        ),
+      ),
+    );
 
 type SessaoBetterAuth = NonNullable<
   Awaited<ReturnType<ReturnType<typeof criarBetterAuth>["api"]["getSession"]>>
@@ -170,9 +298,6 @@ type SessaoValidada = {
   readonly sessaoId: string;
   readonly podeVerComoAluno: boolean;
 };
-
-const liberarCredenciais = (tx: TransacaoIdentidade) =>
-  tx.execute(sql`select set_config('app.identidade_credenciais', 'sim', true)`);
 
 const resolverSessao = async (
   tx: TransacaoIdentidade,
@@ -262,54 +387,31 @@ export const criarOperacoesIdentidade = (
   headers: Headers,
 ) => {
   const executar = <A>(
+    contexto: ContextoTransacaoIdentidade,
     operacao: (
       tx: TransacaoIdentidade,
       auth: ReturnType<typeof criarBetterAuth>,
     ) => Promise<A>,
   ) =>
-    transacaoIdentidade(url, (tx) =>
+    transacaoIdentidade(url, contexto, (tx) =>
       operacao(tx, criarBetterAuth(tx, origem, segredo, hashSenha)),
     );
   const sessaoAtual = () =>
-    executar(async (tx, auth) => {
-      await liberarCredenciais(tx);
+    executar({ tipo: "credenciais" }, async (tx, auth) => {
       const sessao = await auth.api.getSession({ headers });
       if (sessao === null) {
         return null;
       }
       return resolverSessao(tx, sessao);
     });
-  const contextoDaEmpresa = async (
-    tx: TransacaoIdentidade,
-    contexto: ContextoAutenticado,
-  ) => {
-    await liberarCredenciais(tx);
-    await tx.execute(
-      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
-    );
-  };
-  // Contexto restrito das operações de empresa da identidade (gestão de
-  // chaves e leitura de membros): sem liberar credenciais, a transação
-  // não alcança conta/verificação, usuários de outras empresas nem
-  // sessões de terceiros (RLS no banco). A flag própria do módulo separa
-  // este contexto das transações de outros módulos, que também definem
-  // empresa/usuário.
-  const contextoIdentidadeDaEmpresa = async (
-    tx: TransacaoIdentidade,
-    contexto: ContextoAutenticado,
-  ) => {
-    await tx.execute(
-      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true)`,
-    );
-  };
   return {
     sessaoAtual,
+    nomeParaCertificado: criarLeituraNomeCertificado(url),
     alunoPertenceAMinhaEmpresa: (
       contexto: ContextoAutenticado,
       usuarioId: UsuarioId,
     ) =>
-      executar(async (tx) => {
-        await contextoDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa", contexto }, async (tx) => {
         const [aluno] = await tx
           .select({ banido: usuarioIdentidade.banned })
           .from(membroIdentidade)
@@ -327,8 +429,7 @@ export const criarOperacoesIdentidade = (
         return aluno !== undefined && aluno.banido !== true;
       }),
     cadastrarAluno: (contexto: ContextoAutenticado, entrada: CadastroAluno) =>
-      executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa", contexto }, async (tx, auth) => {
         // A rota já autorizou o admin. A API interna não aceita cabeçalhos
         // de usuário nem campos de cargo fornecidos pelo chamador.
         const { user } = await auth.api.createUser({
@@ -345,6 +446,7 @@ export const criarOperacoesIdentidade = (
           organizationId: contexto.empresaId,
           userId: usuarioId,
           role: "aluno",
+          nomeCertificado: entrada.nome,
           createdAt: agora,
         });
         const evento = {
@@ -366,8 +468,7 @@ export const criarOperacoesIdentidade = (
         return { usuarioId, evento };
       }),
     removerTitular: (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
-      executar(async (tx) => {
-        await contextoDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa", contexto }, async (tx) => {
         const [titular] = await tx
           .select({ id: usuarioIdentidade.id })
           .from(usuarioIdentidade)
@@ -414,37 +515,44 @@ export const criarOperacoesIdentidade = (
         return eventos;
       }),
     verificarChave: (chave: string) =>
-      executar(async (tx, auth): Promise<ContextoChaveApi | null> => {
-        const hash = await defaultKeyHasher(chave);
-        await tx.execute(
-          sql`select set_config('app.identidade_chave_hash', ${hash}, true)`,
-        );
-        // Fixa a linha até o commit: uma revogação concorrente não pode
-        // transformar chave ausente em erro interno genérico do plugin.
-        const [existente] = await tx
-          .select({ id: chaveIdentidade.id })
-          .from(chaveIdentidade)
-          .where(eq(chaveIdentidade.key, hash))
-          .for("update");
-        if (existente === undefined) {
-          return null;
-        }
-        const resposta = await auth.api.verifyApiKey({ body: { key: chave } });
-        if (!resposta.valid || resposta.key === null) {
-          if (resposta.error?.code === "INVALID_API_KEY") {
-            throw new ErroIdentidade({ causa: resposta.error });
-          }
-          return null;
-        }
-        return contextoChaveApiSchema.parse({
-          empresaId: resposta.key.referenceId,
-          chaveApiId: resposta.key.id,
-          escopos: resposta.key.permissions?.["mind"],
-        });
-      }),
+      Effect.tryPromise({
+        try: () => defaultKeyHasher(chave),
+        catch: (causa) => new ErroIdentidade({ causa }),
+      }).pipe(
+        Effect.flatMap((hash) =>
+          executar(
+            { tipo: "chave-api", hash },
+            async (tx, auth): Promise<ContextoChaveApi | null> => {
+              // Fixa a linha até o commit: uma revogação concorrente não pode
+              // transformar chave ausente em erro interno genérico do plugin.
+              const [existente] = await tx
+                .select({ id: chaveIdentidade.id })
+                .from(chaveIdentidade)
+                .where(eq(chaveIdentidade.key, hash))
+                .for("update");
+              if (existente === undefined) {
+                return null;
+              }
+              const resposta = await auth.api.verifyApiKey({
+                body: { key: chave },
+              });
+              if (!resposta.valid || resposta.key === null) {
+                if (resposta.error?.code === "INVALID_API_KEY") {
+                  throw new ErroIdentidade({ causa: resposta.error });
+                }
+                return null;
+              }
+              return contextoChaveApiSchema.parse({
+                empresaId: resposta.key.referenceId,
+                chaveApiId: resposta.key.id,
+                escopos: resposta.key.permissions?.["mind"],
+              });
+            },
+          ),
+        ),
+      ),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
-      executar(async (tx, auth) => {
-        await contextoIdentidadeDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa-restrita", contexto }, async (_tx, auth) => {
         const criada = await auth.api.createApiKey({
           body: {
             organizationId: contexto.empresaId,
@@ -460,8 +568,7 @@ export const criarOperacoesIdentidade = (
         });
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
-      executar(async (tx, auth) => {
-        await contextoIdentidadeDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa-restrita", contexto }, async (_tx, auth) => {
         const listagem = await auth.api.listApiKeys({
           headers,
           query: { organizationId: contexto.empresaId },
@@ -474,13 +581,11 @@ export const criarOperacoesIdentidade = (
           );
       }),
     revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
-      executar(async (tx, auth) => {
-        await contextoIdentidadeDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa-restrita", contexto }, async (_tx, auth) => {
         await auth.api.deleteApiKey({ headers, body: { keyId: id } });
       }),
     listarMembros: (contexto: ContextoAutenticado) =>
-      executar(async (tx) => {
-        await contextoIdentidadeDaEmpresa(tx, contexto);
+      executar({ tipo: "empresa-restrita", contexto }, async (tx) => {
         const linhas = await tx
           .select({
             usuarioId: membroIdentidade.userId,
@@ -531,8 +636,7 @@ export const criarOperacoesIdentidade = (
         return { membros, evento };
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
-      executar(async (tx, auth) => {
-        await liberarCredenciais(tx);
+      executar({ tipo: "credenciais" }, async (tx, auth) => {
         const resposta = await auth.api.signInEmail({
           headers,
           body,
@@ -565,8 +669,7 @@ export const criarOperacoesIdentidade = (
         };
       }),
     sair: () =>
-      executar(async (tx, auth) => {
-        await liberarCredenciais(tx);
+      executar({ tipo: "credenciais" }, async (_tx, auth) => {
         const resposta = await auth.api.signOut({
           headers,
           returnHeaders: true,
@@ -577,8 +680,7 @@ export const criarOperacoesIdentidade = (
       readonly currentPassword: string;
       readonly newPassword: string;
     }) =>
-      executar(async (tx, auth) => {
-        await liberarCredenciais(tx);
+      executar({ tipo: "credenciais" }, async (_tx, auth) => {
         const resposta = await auth.api.changePassword({
           headers,
           body: { ...body, revokeOtherSessions: true },
@@ -587,8 +689,7 @@ export const criarOperacoesIdentidade = (
         return resposta.headers.getSetCookie();
       }),
     marcarModoAluno: (sessaoId: string, ativo: boolean) =>
-      executar(async (tx) => {
-        await liberarCredenciais(tx);
+      executar({ tipo: "credenciais" }, async (tx) => {
         await tx
           .update(sessaoIdentidade)
           .set({ verComoAluno: ativo })

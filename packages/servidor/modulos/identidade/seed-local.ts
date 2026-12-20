@@ -75,10 +75,7 @@ const empresas = [
   { id: "empresa-ponte", name: "Ponte Seguros", slug: "ponte-seguros" },
 ];
 await Effect.runPromise(
-  transacaoIdentidade(url, async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.identidade_credenciais', 'sim', true)`,
-    );
+  transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
     const agora = new Date();
     for (const empresa of empresas) {
       await tx.execute(
@@ -112,6 +109,7 @@ await Effect.runPromise(
         organizationId: membro.empresaId,
         userId: membro.id,
         role: membro.papel,
+        nomeCertificado: membro.papel === "aluno" ? membro.nome : null,
         createdAt: agora,
       });
     }
@@ -123,6 +121,7 @@ await Effect.runPromise(
       organizationId: "empresa-ponte",
       userId: "usuario-marina",
       role: "aluno",
+      nomeCertificado: "Marina Duarte",
       createdAt: new Date(agora.getTime() + 1),
     });
   }),
