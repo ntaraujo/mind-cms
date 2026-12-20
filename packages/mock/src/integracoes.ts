@@ -24,7 +24,7 @@ interface RegistroDestino {
 
 /** Demonstra somente gestão e leitura de histórico; nunca envia webhooks. */
 export const criarMockIntegracoes = (
-  { comChaveApi, comSessaoOuChaveApi }: Definidores,
+  { autenticada, comChaveApi, comSessaoOuChaveApi }: Definidores,
   saida: Pick<SaidaEventos, "registrar">,
 ) => {
   const registrarNegacao = (contexto: ContextoAutenticado, recurso: string) =>
@@ -152,15 +152,10 @@ export const criarMockIntegracoes = (
             );
         },
       ),
-      cadastrar: comSessaoOuChaveApi(rotas.destinos.cadastrar).handler(
-        ({ context: { credencial }, input, errors }) => {
-          if (
-            !autorizar(
-              credencial,
-              "gerenciar",
-              "integracoes.destinos.cadastrar",
-            )
-          ) {
+      cadastrar: autenticada(rotas.destinos.cadastrar).handler(
+        ({ context, input, errors }) => {
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "integracoes.destinos.cadastrar");
             throw errors.SEM_PERMISSAO();
           }
           const destino: DestinoWebhook = {
@@ -171,12 +166,28 @@ export const criarMockIntegracoes = (
             ],
             criadoEm: new Date().toISOString(),
           };
+          // O mock valida a entrada, mas nunca retém a chave: não entrega webhooks.
           destinos.set(destino.id, {
-            empresaId: credencial.contexto.empresaId,
+            empresaId: context.empresaId,
             destino,
             entregas: [],
           });
           return destino;
+        },
+      ),
+      rotacionarSegredo: autenticada(rotas.destinos.rotacionarSegredo).handler(
+        ({ context, input, errors }) => {
+          const recurso = "integracoes.destinos.rotacionarSegredo";
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, recurso);
+            throw errors.SEM_PERMISSAO();
+          }
+          const registro = proprio(context.empresaId, input.destinoId);
+          if (registro === undefined) {
+            registrarNegacao(context, recurso);
+            throw errors.NAO_ENCONTRADO();
+          }
+          return registro.destino;
         },
       ),
       alterarEventos: comSessaoOuChaveApi(

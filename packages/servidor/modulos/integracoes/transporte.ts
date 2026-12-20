@@ -1,28 +1,30 @@
 import { Effect, Redacted } from "effect";
-import type { EnviarWebhook, RequisicaoWebhook } from "./entrega";
-
-export type ChaveDoDestino = (
-  destino: Pick<RequisicaoWebhook, "empresaId" | "url">,
-) => Effect.Effect<Redacted.Redacted<Uint8Array<ArrayBuffer>>, Error>;
+import type { EnviarWebhook } from "./entrega";
+import type { ProtecaoWebhook } from "./segredo";
 
 export const criarEnvioWebhook =
   (
-    resolverChave: ChaveDoDestino,
+    abrirSegredo: ProtecaoWebhook["abrir"],
     transmitir: (pedido: Request) => Promise<Response>,
   ): EnviarWebhook =>
-  ({ empresaId, url, corpo, eventoId }) =>
+  ({ empresaId, destinoId, url, segredoProtegido, corpo, eventoId }) =>
     Effect.gen(function* () {
-      // A resolução também delimita os destinos autorizados a sair do Worker.
-      const segredo = yield* resolverChave({ empresaId, url });
+      const segredo = yield* abrirSegredo(
+        { empresaId, destinoId, url },
+        segredoProtegido,
+      );
       return yield* Effect.tryPromise({
         try: async () => {
-          const chave = await crypto.subtle.importKey(
-            "raw",
-            Redacted.value(segredo),
-            { name: "HMAC", hash: "SHA-256" },
-            false,
-            ["sign"],
-          );
+          const material = Redacted.value(segredo);
+          const chave = await crypto.subtle
+            .importKey(
+              "raw",
+              material,
+              { name: "HMAC", hash: "SHA-256" },
+              false,
+              ["sign"],
+            )
+            .finally(() => material.fill(0));
           const bytes = new TextEncoder().encode(corpo);
           const mac = await crypto.subtle.sign("HMAC", chave, bytes);
           const assinatura = Array.from(new Uint8Array(mac), (byte) =>
@@ -32,6 +34,7 @@ export const criarEnvioWebhook =
             new Request(url, {
               method: "POST",
               redirect: "error",
+              credentials: "omit",
               signal: AbortSignal.timeout(10_000),
               headers: {
                 "content-type": "application/json",

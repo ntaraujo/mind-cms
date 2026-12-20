@@ -1,4 +1,4 @@
-import { type TarefaWebhook, type EmpresaId } from "@mind/contrato";
+import type { TarefaWebhook } from "@mind/contrato";
 import { and, eq, lt, ne } from "drizzle-orm";
 import { Clock, Effect, Result } from "effect";
 import type {
@@ -6,10 +6,10 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
+import type { EnvelopeSegredoWebhook, VinculoSegredoWebhook } from "./segredo";
 
-export type RequisicaoWebhook = {
-  readonly empresaId: EmpresaId;
-  readonly url: string;
+export type RequisicaoWebhook = VinculoSegredoWebhook & {
+  readonly segredoProtegido: EnvelopeSegredoWebhook;
   readonly corpo: string;
   readonly eventoId: typeof entregasWebhook.$inferSelect.eventoId;
 };
@@ -54,6 +54,7 @@ const iniciarTentativa = (
     const [destino] = yield* consultas
       .select({
         url: destinosWebhook.url,
+        segredoProtegido: destinosWebhook.segredoProtegido,
         removidoEm: destinosWebhook.removidoEm,
       })
       .from(destinosWebhook)
@@ -67,9 +68,13 @@ const iniciarTentativa = (
     return {
       eventoId: gravada.eventoId,
       corpo: gravada.corpo,
-      url:
+      destino:
         destino !== undefined && destino.removidoEm === null
-          ? destino.url
+          ? {
+              destinoId: gravada.destinoId,
+              url: destino.url,
+              segredoProtegido: destino.segredoProtegido,
+            }
           : null,
     };
   });
@@ -133,13 +138,13 @@ export const executarTentativaWebhook = (
       banco.executar(contexto, (tx) =>
         fecharTentativa(tx, tarefa, numero, resultado, codigo),
       );
-    if (entrega.url === null) {
+    if (entrega.destino === null) {
       yield* concluir("cancelada", null);
       return;
     }
     const resultado = yield* enviar({
       empresaId: tarefa.empresaId,
-      url: entrega.url,
+      ...entrega.destino,
       corpo: entrega.corpo,
       eventoId: entrega.eventoId,
     }).pipe(Effect.result);

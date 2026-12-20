@@ -1,12 +1,14 @@
 import {
   destinoWebhookIdSchema,
   type DestinoWebhook,
+  type CadastrarDestinoWebhook,
   type EntregaWebhook,
 } from "@mind/contrato";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Redacted } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { destinosWebhook, entregasWebhook } from "./schema";
+import type { ProtecaoWebhook } from "./segredo";
 
 const dados = {
   id: destinosWebhook.id,
@@ -32,7 +34,8 @@ export const listarDestinos = ({ consultas }: TransacaoComContexto) =>
 export const cadastrarDestino = (
   { consultas }: TransacaoComContexto,
   empresaId: typeof destinosWebhook.$inferInsert.empresaId,
-  entrada: Pick<DestinoWebhook, "url" | "eventos">,
+  entrada: CadastrarDestinoWebhook,
+  protecao: ProtecaoWebhook,
 ) =>
   Effect.gen(function* () {
     const agora = yield* Clock.currentTimeMillis;
@@ -43,7 +46,13 @@ export const cadastrarDestino = (
       eventos: [...new Set(entrada.eventos)],
       criadoEm: new Date(agora).toISOString(),
     };
-    yield* consultas.insert(destinosWebhook).values(destino);
+    const segredoProtegido = yield* protecao.selar(
+      { empresaId, destinoId: destino.id, url: destino.url },
+      Redacted.make(entrada.segredo),
+    );
+    yield* consultas
+      .insert(destinosWebhook)
+      .values({ ...destino, segredoProtegido });
     return {
       id: destino.id,
       url: destino.url,
@@ -54,6 +63,31 @@ export const cadastrarDestino = (
 
 const destinoAtivo = (id: DestinoWebhook["id"]) =>
   and(eq(destinosWebhook.id, id), isNull(destinosWebhook.removidoEm));
+
+export const rotacionarSegredoDestino = (
+  { consultas }: TransacaoComContexto,
+  empresaId: typeof destinosWebhook.$inferInsert.empresaId,
+  destinoId: DestinoWebhook["id"],
+  chave: string,
+  protecao: ProtecaoWebhook,
+) =>
+  Effect.gen(function* () {
+    const [destino] = yield* consultas
+      .select({ url: destinosWebhook.url })
+      .from(destinosWebhook)
+      .where(destinoAtivo(destinoId));
+    if (destino === undefined) return [];
+    const segredoProtegido = yield* protecao.selar(
+      { empresaId, destinoId, url: destino.url },
+      Redacted.make(chave),
+    );
+    return yield* consultas
+      .update(destinosWebhook)
+      .set({ segredoProtegido })
+      .where(destinoAtivo(destinoId))
+      .returning(dados)
+      .pipe(Effect.map(normalizarDestinos));
+  });
 
 export const alterarEventosDestino = (
   { consultas }: TransacaoComContexto,

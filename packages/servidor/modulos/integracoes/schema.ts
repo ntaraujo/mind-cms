@@ -20,6 +20,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { EnvelopeSegredoWebhook } from "./segredo";
 import { papelAplicacao } from "../../src/banco/papel";
 
 const empresa = () => text("empresa_id").$type<EmpresaId>().notNull();
@@ -42,6 +43,9 @@ export const destinosWebhook = pgTable.withRLS(
     empresaId: empresa(),
     id: uuid("id").$type<DestinoWebhook["id"]>().notNull(),
     url: text("url").notNull(),
+    segredoProtegido: jsonb("segredo_protegido")
+      .$type<EnvelopeSegredoWebhook>()
+      .notNull(),
     eventos: jsonb("eventos").$type<DestinoWebhook["eventos"]>().notNull(),
     criadoEm: instante("criado_em").notNull(),
     removidoEm: instante("removido_em"),
