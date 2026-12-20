@@ -6,6 +6,7 @@ import type { criarServicoBanco } from "../../src/banco/servico";
 import { ServicoBanco } from "../../src/banco/servico";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import {
+  auditarLeituraBemEstar,
   auditarNegacaoBemEstar,
   lerAgregadosBemEstar,
   lerMinhaEvolucao,
@@ -43,8 +44,16 @@ export const criarRotasBemEstar = (
         throw errors.ENTRADA_INVALIDA({
           message: "O início do período não pode ser depois do fim",
         });
-      if (!(await lerBemEstarLigado(context)).valor)
+      if (!(await lerBemEstarLigado(context)).valor) {
+        await rodar(
+          auditarLeituraBemEstar(context, "bemEstar.agregados").pipe(
+            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+            ),
+          ),
+        );
         return { pulso: [], temas: [] };
+      }
       return rodar(
         lerAgregadosBemEstar(context, input).pipe(
           Effect.catchTag("FalhaBloqueioBanco", (cause) =>

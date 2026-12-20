@@ -243,6 +243,17 @@ export const auditarNegacaoBemEstar = (
     );
   });
 
+export const auditarLeituraBemEstar = (
+  contexto: ContextoAutenticado,
+  recurso: string,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    yield* banco.executar(contexto, (tx) =>
+      registrarAuditoriaBemEstar(tx, contexto, "leitura_sensivel", recurso),
+    );
+  });
+
 export const lerAgregadosBemEstar = (
   contexto: ContextoAutenticado,
   filtro: FiltroAgregadosBemEstar,
