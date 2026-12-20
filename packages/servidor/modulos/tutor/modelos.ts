@@ -80,7 +80,7 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
         if (!evento.success) {
           return yield* Effect.fail(falha("resposta", evento.error));
         }
-        return evento.data.response;
+        return evento.data.texto;
       }),
     ),
     Stream.splitLines,
