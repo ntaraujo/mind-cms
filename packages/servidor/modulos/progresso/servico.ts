@@ -2,6 +2,7 @@ import {
   certificadoIdSchema,
   classificarTemaReflexao,
   matriculaIdSchema,
+  nomeCertificadoSchema,
   padroesConfiguracao,
   reflexaoIdSchema,
   type AtuacaoPresencaProgresso,
@@ -34,6 +35,7 @@ import type {
 import {
   ConclusaoDeAulaSemData,
   ConflitoProgresso,
+  FalhaDependenciaProgresso,
   ProgressoNaoEncontrado,
   type AulaNoProgresso,
   type CursoNoProgresso,
@@ -620,7 +622,22 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         const acao = { tipo: "ao_vivo" } satisfies AcaoAula;
         const entrada = yield* conferirAcao(curso, evento.payload.aulaId, acao);
         const portas: PortasConclusao = {
-          nomeParaSelo: () => dependenciasPresenca.nomeParaSelo(atuacao),
+          nomeParaSelo: () =>
+            Effect.gen(function* () {
+              const resposta = nomeCertificadoSchema.safeParse(
+                yield* dependenciasPresenca.nomeParaSelo(atuacao),
+              );
+              if (!resposta.success)
+                return yield* new FalhaDependenciaProgresso({
+                  operacao: "nome do certificado",
+                  causa: resposta.error,
+                });
+              if (resposta.data.situacao === "sem_vinculo")
+                return yield* new ProgressoNaoEncontrado({
+                  recurso: "titular do certificado",
+                });
+              return resposta.data.nome;
+            }),
           jornada: (id) => dependenciasPresenca.jornadaPublicada(atuacao, id),
         };
         yield* gravarAcao(

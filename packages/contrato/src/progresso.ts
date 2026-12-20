@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { EmpresaId, EventoDominioId, UsuarioId } from "./ids";
+import type { EmpresaId, UsuarioId } from "./ids";
+import type { ContextoServicoCertificado } from "./identidade";
 
 /** Partição dos dados, não uma sessão ou autorização do aluno. */
 export interface AlvoProgresso {
@@ -8,14 +9,8 @@ export interface AlvoProgresso {
   readonly usuarioId: UsuarioId;
 }
 
-/** Origem do fato no canal interno, nunca sessão ou ator de navegador. */
-export interface AtuacaoPresencaProgresso {
-  readonly ator: {
-    readonly servico: "eventos-ao-vivo";
-    readonly recebimentoId: EventoDominioId;
-  };
-  readonly alvo: AlvoProgresso;
-}
+/** O consumidor adota o mesmo contrato interno que Identidade atende. */
+export type AtuacaoPresencaProgresso = ContextoServicoCertificado;
 
 import {
   aulaIdSchema,
