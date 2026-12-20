@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-router";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 
+import type { Papel } from "@mind/contrato";
+
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
@@ -19,6 +21,10 @@ const caminhoInterno = (valor: unknown): string | null =>
     ? valor
     : null;
 
+/** Quem só administra a empresa entra no painel; quem estuda, no Início. */
+const areaInicial = (papeis: readonly Papel[]): "/inicio" | "/admin" =>
+  !papeis.includes("aluno") && papeis.includes("admin") ? "/admin" : "/inicio";
+
 export const Route = createFileRoute("/entrar")({
   validateSearch: (
     search: Record<string, unknown>,
@@ -28,7 +34,8 @@ export const Route = createFileRoute("/entrar")({
   },
   beforeLoad: async ({ context }) => {
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
-    if (resultado.ok) throw redirect({ to: "/inicio" });
+    if (resultado.ok)
+      throw redirect({ to: areaInicial(resultado.valor.papeis) });
   },
   head: () => ({ meta: [{ title: "Entrar · Trilhas" }] }),
   component: TelaEntrar,
@@ -93,7 +100,7 @@ function TelaEntrar() {
       return;
     }
     if (voltarPara === undefined) {
-      await router.navigate({ to: "/inicio" });
+      await router.navigate({ to: areaInicial(resultado.valor.papeis) });
     } else {
       router.history.push(voltarPara);
     }
