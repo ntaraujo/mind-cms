@@ -54,6 +54,13 @@ export class FalhaLoteRecebimentos<Falha> extends Data.TaggedError(
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
+const congelarFato = (valor: object) => {
+  for (const campo of Object.values(valor)) {
+    if (typeof campo === "object" && campo !== null) congelarFato(campo);
+  }
+  Object.freeze(valor);
+};
+
 export type ExecutarComoServico = <A, E, R>(
   servico: AtorServico,
   executar: (autorizacao: {
@@ -108,6 +115,7 @@ export const registrarRecebimentos = <E, R, EP, RP>(
                 return yield* new EventoInvalido({ causa: fato.error });
               }
               const evento = fato.data;
+              congelarFato(evento);
               if (
                 evento.id !== envelope.id ||
                 evento.tipo !== envelope.tipo ||
