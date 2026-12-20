@@ -125,7 +125,7 @@ export const rotasIdentidade = (
   ) => Promise<void>,
 ) => {
   const { sessao, operacoes, resolver, cookies } = borda;
-  const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
+  const { publica, autenticada } = criarDefinidores(resolver);
   const procedimento = contrato.identidade;
   const exigirSessao = async (): Promise<NonNullable<SessaoResolvida>> => {
     const atual = await sessao();
@@ -187,6 +187,9 @@ export const rotasIdentidade = (
     sessaoAtual: autenticada(procedimento.sessaoAtual).handler(
       ({ context }) => context,
     ),
+    perfil: autenticada(procedimento.perfil).handler(
+      async () => (await exigirSessao()).perfil,
+    ),
     trocarSenha: autenticada(procedimento.trocarSenha).handler(
       async ({ input }) => {
         cookies.push(
@@ -216,28 +219,6 @@ export const rotasIdentidade = (
         );
         return input;
       },
-    ),
-    criarChaveApi: autenticada(procedimento.criarChaveApi).handler(
-      async ({ context, input }) => {
-        await papelAdmin(context, "identidade.criarChaveApi");
-        return executarIdentidade(operacoes.criarChave(context, input));
-      },
-    ),
-    listarChavesApi: autenticada(procedimento.listarChavesApi).handler(
-      async ({ context }) => {
-        await papelAdmin(context, "identidade.listarChavesApi");
-        return executarIdentidade(operacoes.listarChaves(context));
-      },
-    ),
-    revogarChaveApi: autenticada(procedimento.revogarChaveApi).handler(
-      async ({ context, input }) => {
-        await papelAdmin(context, "identidade.revogarChaveApi");
-        await executarIdentidade(operacoes.revogarChave(context, input.id));
-        return null;
-      },
-    ),
-    chaveApiAtual: comChaveApi(procedimento.chaveApiAtual).handler(
-      ({ context }) => context,
     ),
   };
 };

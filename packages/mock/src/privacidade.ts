@@ -13,6 +13,8 @@ import {
   limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
+  type EventoDominio,
+  type EventoDominioId,
   type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
@@ -81,6 +83,34 @@ export const criarMockPrivacidade = (
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria = [auditoriaDemo];
 
+  const removidos = new Map<
+    ContextoAutenticado["empresaId"],
+    Set<ContextoAutenticado["usuarioId"]>
+  >();
+
+  const consumidos = new Set<EventoDominioId>();
+  const consumirAuditoria = (evento: EventoDominio) => {
+    if (
+      evento.tipo !== "auditoria.registro_solicitado" ||
+      consumidos.has(evento.id)
+    )
+      return;
+    consumidos.add(evento.id);
+    auditoria.push({
+      id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
+      empresaId: evento.empresa,
+      usuarioId: removidos.get(evento.empresa)?.has(evento.payload.usuarioId)
+        ? null
+        : evento.payload.usuarioId,
+      acao: evento.payload.acao,
+      recurso: evento.payload.recurso,
+      origem: "evento_dominio",
+      ocorridoEm: evento.ocorridoEm,
+    });
+  };
+  for (const evento of saida.eventos) consumirAuditoria(evento);
+  saida.ouvir(consumirAuditoria);
+
   const auditar = (
     contexto: ContextoAutenticado,
     acao: RegistroAuditoria["acao"],
@@ -120,24 +150,7 @@ export const criarMockPrivacidade = (
     return { estado: "autorizado", usuarioId: pedido.usuarioId };
   };
 
-  const removidos = new Map<
-    ContextoAutenticado["empresaId"],
-    Set<ContextoAutenticado["usuarioId"]>
-  >();
   saida.ouvir((evento) => {
-    if (evento.tipo === "auditoria.registro_solicitado") {
-      auditoria.push({
-        ...evento.payload,
-        id: registroAuditoriaIdSchema.parse(evento.id),
-        empresaId: evento.empresa,
-        usuarioId: removidos.get(evento.empresa)?.has(evento.payload.usuarioId)
-          ? null
-          : evento.payload.usuarioId,
-        origem: "evento_dominio",
-        ocorridoEm: evento.ocorridoEm,
-      });
-      return;
-    }
     if (evento.tipo !== "usuario.removido") return;
     const { usuarioId } = evento.payload;
     const anteriores = removidos.get(evento.empresa);

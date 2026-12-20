@@ -1,8 +1,5 @@
-import type {
-  CamadaOrigem,
-  ExplicarItemEntrada,
-  ExplicarItemSaida,
-} from "./privacidade";
+import type { CamadaConfiguracao } from "./configuracao";
+import type { ExplicarItemEntrada, ExplicarItemSaida } from "./privacidade";
 
 const mensagensPorCamada = {
   padrao: "Este item faz parte da configuração padrão.",
@@ -11,7 +8,7 @@ const mensagensPorCamada = {
   turma: "Este item vem de uma configuração da sua turma.",
   trilha: "Este item vem de uma configuração da sua trilha.",
   aluno: "Este item vem de uma configuração para o seu perfil.",
-} satisfies Record<CamadaOrigem, string>;
+} satisfies Record<CamadaConfiguracao, string>;
 
 export const descreverOrigemVisivel = ({
   itemId,

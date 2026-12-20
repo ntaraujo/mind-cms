@@ -17,12 +17,11 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
-import { criarDefinidores } from "./contexto";
+import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import {
   criarIdentidadeNavegador,
   pessoaMock,
   type CookieSessao,
-  type CredenciaisApiMock,
   type PessoaMock,
 } from "./identidade-navegador";
 import {
@@ -39,9 +38,16 @@ import {
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { criarChavesApiMock } from "./identidade-chaves";
+import { criarMockIntegracoes } from "./integracoes";
+import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
+import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import { criarLeitorBemEstarLigadoMock } from "./configuracao-bem-estar";
+import {
+  criarMockConfiguracao,
+  sobrescritasConfiguracaoDemo,
+} from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -102,7 +108,8 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
 export const criarMock = (
   arquivos: ArquivosConteudo,
   cookie: CookieSessao,
-  credenciaisApi: CredenciaisApiMock,
+  resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
+  lerCredencialChaveApi: () => string | null,
   contasIniciais: readonly UsuarioMock[] = usuariosMock,
 ) => {
   const catalogo = carregarCatalogo(arquivos);
@@ -112,10 +119,17 @@ export const criarMock = (
   const saida = new SaidaEventos(({ eventoId, tipo }) => {
     console.error("Falha de entrega na saída do mock", { eventoId, tipo });
   });
+  const chavesApi = criarChavesApiMock(saida);
+  const resolverChaveApi: ResolvedorContextos["chaveApi"] = () => {
+    const credencial = lerCredencialChaveApi();
+    return credencial === null
+      ? resolverChaveApiDoHospedeiro()
+      : chavesApi.resolverChaveApi(credencial);
+  };
   const mockIdentidade = criarIdentidadeNavegador(
     contasIniciais,
     cookie,
-    credenciaisApi,
+    resolverChaveApi,
     saida,
   );
   const estado = new EstadoProgresso(
@@ -149,6 +163,11 @@ export const criarMock = (
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+  const mockConfiguracao = criarMockConfiguracao(
+    definidores,
+    saida,
+    sobrescritasConfiguracaoDemo,
+  );
   const privacidade = criarMockPrivacidade(
     resolver,
     (entrada): Promise<null> =>
@@ -162,6 +181,8 @@ export const criarMock = (
     (empresaId) => empresas.get(empresaId)?.pacote,
     (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
     (consumir) => saida.ouvir(consumir),
+    (empresaId, usuarioId) =>
+      mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
@@ -451,7 +472,15 @@ export const criarMock = (
   };
 
   return {
-    identidade,
+    identidade: {
+      ...identidade,
+      chavesApi: chavesApi.criarRotas(definidores),
+      membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
+        autenticada,
+        mockIdentidade.pessoas,
+        saida,
+      ),
+    },
     empresas: mockEmpresas,
     privacidade: mockPrivacidade,
     eventosAoVivo: mockEventosAoVivo,
@@ -483,8 +512,9 @@ export const criarMock = (
           payload,
         }),
     }),
+    integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
-      lerBemEstarLigado: criarLeitorBemEstarLigadoMock(),
+      lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
       privacidade: createRouterClient(mockPrivacidade),
     }),
@@ -502,6 +532,7 @@ export const criarMock = (
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+    configuracao: mockConfiguracao.router,
     midia: criarMidiaMock(definidores, () => "indisponivel"),
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
@@ -579,6 +610,7 @@ export const criarMock = (
       ),
     },
     progresso: {
+      doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);

@@ -16,6 +16,7 @@ import {
   eventoDominioIdSchema,
   empresaIdSchema,
   type ContextoAutenticado,
+  type Perfil,
   type UsuarioId,
   usuarioIdSchema,
   type CadastroAluno,
@@ -28,8 +29,6 @@ import {
   nomeChaveApiMaximo,
   type ContextoChaveApi,
   type EntradaChaveApi,
-  type ChaveApi,
-  type ChaveApiCriada,
   type ChaveApiId,
 } from "@mind/contrato";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -153,6 +152,7 @@ type SessaoBetterAuth = NonNullable<
 >;
 type SessaoValidada = {
   readonly contexto: ContextoAutenticado;
+  readonly perfil: Perfil;
   readonly verComoAluno: boolean;
   readonly sessaoId: string;
   readonly podeVerComoAluno: boolean;
@@ -164,7 +164,10 @@ const liberarCredenciais = (tx: TransacaoIdentidade) =>
 const resolverSessao = async (
   tx: TransacaoIdentidade,
   sessao: {
-    readonly user: Pick<SessaoBetterAuth["user"], "id" | "banned" | "role">;
+    readonly user: Pick<
+      SessaoBetterAuth["user"],
+      "id" | "banned" | "role" | "name" | "email"
+    >;
     readonly session: Pick<
       SessaoBetterAuth["session"],
       "id" | "activeOrganizationId" | "verComoAluno"
@@ -206,6 +209,7 @@ const resolverSessao = async (
           ? ["plataforma", vinculo.papel]
           : [vinculo.papel],
     }),
+    perfil: { nome: sessao.user.name, email: sessao.user.email },
     verComoAluno,
     podeVerComoAluno: plataforma || vinculo.papel === "admin",
     sessaoId: sessao.session.id,
@@ -360,11 +364,12 @@ export const criarOperacoesIdentidade = (
         }
         return contextoChaveApiSchema.parse({
           empresaId: resposta.key.referenceId,
+          chaveApiId: resposta.key.id,
           escopos: resposta.key.permissions?.["mind"],
         });
       }),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
-      executar(async (tx, auth): Promise<ChaveApiCriada> => {
+      executar(async (tx, auth) => {
         await contextoDaEmpresa(tx, contexto);
         const criada = await auth.api.createApiKey({
           body: {
@@ -382,7 +387,7 @@ export const criarOperacoesIdentidade = (
         };
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
-      executar(async (tx, auth): Promise<ChaveApi[]> => {
+      executar(async (tx, auth) => {
         await contextoDaEmpresa(tx, contexto);
         const listagem = await auth.api.listApiKeys({
           headers,
