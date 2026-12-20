@@ -1,4 +1,6 @@
 import { env, pipeline } from "@huggingface/transformers";
+import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 
 import {
   MODELO_FILTRO,
@@ -13,6 +15,14 @@ import {
  * aparelho. Fala com a tela só pela porta que recebe na primeira mensagem.
  */
 env.allowLocalModels = false;
+
+// O runtime do ONNX sai do próprio app, não de uma CDN de terceiros: sem
+// isso a biblioteca busca o .mjs e o .wasm no jsDelivr em tempo de uso.
+const onnx = env.backends.onnx;
+if (onnx.wasm === undefined) {
+  throw new Error("O runtime WebAssembly do ONNX não está disponível");
+}
+onnx.wasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
 
 /**
  * WebGPU só quando o navegador entrega um adaptador de verdade; ter
