@@ -669,6 +669,15 @@ export const criarMockComUpload = (
     privacidade: mockPrivacidade,
     eventosAoVivo: mockEventosAoVivo,
     ...mockConteudo,
+    qualidadeTutor: {
+      ultimoRelatorio: autenticada(
+        contrato.qualidadeTutor.ultimoRelatorio,
+      ).handler(({ context, errors }) => {
+        if (!context.papeis.includes("plataforma"))
+          throw errors.SEM_PERMISSAO();
+        return { situacao: "sem_relatorio" };
+      }),
+    },
     tutor: criarRotasTutorMock(definidores, {
       mascarar: async (_contexto, texto) => {
         const { saida: mascara } = aplicarMascaramento(texto);

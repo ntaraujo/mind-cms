@@ -3,6 +3,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { bemEstarContrato } from "./bem-estar";
 import { eventosAoVivoContrato } from "./eventos-ao-vivo";
 import { notificacoesContrato } from "./notificacoes";
+import { qualidadeTutorContrato } from "./avaliacao-tutor";
 import { tutorContrato } from "./tutor";
 import { conteudoContrato } from "./conteudo";
 import {
@@ -24,6 +25,7 @@ export * from "./agendamento";
 export * from "./bem-estar";
 export * from "./notificacoes";
 export * from "./tutor";
+export * from "./avaliacao-tutor";
 export * from "./conteudo";
 export * from "./conteudo-gestao";
 export * from "./contexto";
@@ -61,6 +63,7 @@ export const contrato = {
   notificacoes: notificacoesContrato,
   eventosAoVivo: eventosAoVivoContrato,
   tutor: tutorContrato,
+  qualidadeTutor: qualidadeTutorContrato,
 };
 
 export type Contrato = typeof contrato;

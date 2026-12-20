@@ -49,3 +49,24 @@ tráfego observável pela CLI. O Tutor executa a máscara do servidor no
 fluxo normal. Isso **não** prova a detecção NER/WebAssembly do navegador
 nem observa pedidos internos do Tutor ao provedor de IA. A verificação
 desses limites não é substituída por uma nota do juiz.
+
+### Enviar ao painel de qualidade (#17 F1)
+
+A Plataforma lê `qualidadeTutor.ultimoRelatorio({})`. Sem artefato real
+revisado, o servidor e o mock retornam `{ situacao: "sem_relatorio" }`;
+não apresente nota zero nem um relatório de exemplo como resultado.
+Depois de executar a avaliação integral, revisar a sanitização e versionar
+o artefato gerado, o responsável pela publicação liga o JSON aprovado em
+`packages/servidor/modulos/qualidade-tutor/relatorio-publicado.ts` pelo schema
+`leituraRelatorioTutorSchema`, no estado `publicado`, com o SHA completo do
+commit do artefato. Não inclua o relatório no bundle do mock/navegador.
+O painel só lê data, versões, resumo e casos aprovados para publicação;
+não chama o avaliador ou provedor. Os itens F2/F3 não fazem parte desta rota.
+
+Análise §1: a leitura pertence à Qualidade do Tutor. A entrada é a sessão
+autenticada de Plataforma, sem parâmetros de empresa ou seleção de arquivo.
+A saída é o último relatório publicado, ou ausência explícita; o painel é o
+único consumidor atual. Não publica eventos nem grava dados. Repetir a leitura
+no mesmo corte devolve o mesmo artefato; um arquivo local pendente, incompleto
+ou anterior não toma o lugar do artefato publicado. Nenhum relatório real foi
+gerado nesta frente de contrato.

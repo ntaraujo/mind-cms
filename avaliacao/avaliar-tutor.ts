@@ -2,7 +2,9 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import {
   aplicarMascaramento,
   mensagemTutorSchema,
+  relatorioAvaliacaoTutorSchema,
   type MensagemTutor,
+  type RelatorioAvaliacaoTutor,
   type TrechoRespostaTutor,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
@@ -316,7 +318,7 @@ const programas = Effect.gen(function* () {
         notas.reduce((soma, caso) => soma + caso.nota, 0) / notas.length,
     };
   });
-  const relatorio = {
+  const relatorio = relatorioAvaliacaoTutorSchema.parse({
     data: inicio.toISOString(),
     avaliacao: rodada,
     versoesDeclaradas: {
@@ -333,7 +335,7 @@ const programas = Effect.gen(function* () {
     },
     porCategoria,
     porCaso,
-  };
+  } satisfies RelatorioAvaliacaoTutor);
 
   const pasta = new URL("./relatorios/", import.meta.url);
   const nome = `${inicio.toISOString().replaceAll(":", "-")}-${rodada}.json`;

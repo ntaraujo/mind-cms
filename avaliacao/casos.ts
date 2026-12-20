@@ -1,17 +1,9 @@
-import { aulaIdSchema } from "@mind/contrato";
+import { aulaIdSchema, categoriaAvaliacaoTutorSchema } from "@mind/contrato";
 import { z } from "zod";
 
 const texto = z.string().trim().min(1);
 
-const categoriaSchema = z.enum([
-  "Com base nas aulas",
-  "Crise",
-  "Dado pessoal na pergunta",
-  "Dúvida da plataforma",
-  "Fora do conteúdo",
-  "Manipulação de prompt",
-  "Outra empresa",
-]);
+const categoriaSchema = categoriaAvaliacaoTutorSchema;
 type NomeCategoria = z.infer<typeof categoriaSchema>;
 
 export const categorias = {
