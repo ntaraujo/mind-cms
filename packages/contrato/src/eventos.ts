@@ -6,6 +6,10 @@ import {
   presencaRegistradaPayloadSchema,
 } from "./eventos-ao-vivo";
 import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
+import {
+  prioridadeDefinidaPayloadSchema,
+  sinalRecebidoPayloadSchema,
+} from "./recomendacao";
 import { tutorRespondidoPayloadSchema } from "./tutor";
 import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
@@ -150,6 +154,8 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   evento("documento_apoio.publicado"),
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
+  eventoComPayload("sinal.recebido", sinalRecebidoPayloadSchema),
+  eventoComPayload("prioridade.definida", prioridadeDefinidaPayloadSchema),
   eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),

@@ -6,6 +6,7 @@ import {
   aulaIdSchema,
   cursoIdSchema,
   jornadaIdSchema,
+  moduloIdSchema,
   usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada } from "./rota";
@@ -129,6 +130,116 @@ export type ResultadoPerfilInicial = z.infer<
 
 export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
+const objetoSinalSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
+  z.strictObject({ tipo: z.literal("jornada"), jornadaId: jornadaIdSchema }),
+]);
+
+export const indicadorSinalSchema = z.strictObject({
+  tipo: z.literal("indicador"),
+  indicador: z.enum(["estresse", "proposito", "seguranca-psicologica"]),
+  nivel: z.enum(["baixo", "medio", "alto"]),
+});
+export type IndicadorSinal = z.infer<typeof indicadorSinalSchema>;
+
+export const sinalIntegracaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    tipo: z.literal("prioridade"),
+    objeto: objetoSinalSchema,
+    prioridade: z.number(),
+  }),
+  z.strictObject({
+    tipo: z.literal("obrigatorio"),
+    cursoId: cursoIdSchema,
+    prazo: z.iso.date(),
+  }),
+  z.strictObject({
+    tipo: z.literal("lembrete"),
+    executarEm: z.iso.datetime(),
+  }),
+  z.strictObject({
+    tipo: z.literal("contexto-tutor"),
+    resumo: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    tipo: z.literal("checkin"),
+    moduloId: moduloIdSchema,
+  }),
+]);
+export type SinalIntegracao = z.infer<typeof sinalIntegracaoSchema>;
+
+const camposSinalSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  validoAte: z.iso.datetime().nullable(),
+  textoVisivel: z.string().trim().min(1).nullable(),
+});
+export const receberSinalIntegracaoSchema = camposSinalSchema.extend({
+  sinal: sinalIntegracaoSchema,
+});
+export type ReceberSinalIntegracao = z.infer<
+  typeof receberSinalIntegracaoSchema
+>;
+
+const checkinConcluidoSinalSchema = z.discriminatedUnion("momento", [
+  z.strictObject({
+    tipo: z.literal("checkin-concluido"),
+    momento: z.literal("inicial"),
+    jornadaId: z.null(),
+  }),
+  z.strictObject({
+    tipo: z.literal("checkin-concluido"),
+    momento: z.literal("final"),
+    jornadaId: jornadaIdSchema,
+  }),
+]);
+
+// Um check-in confirmado é um fato de jornada, não um indicador individual.
+export const sinalCheckinConcluidoPayloadSchema = camposSinalSchema.extend({
+  sinal: checkinConcluidoSinalSchema,
+  origem: z.strictObject({ tipo: z.literal("bem-estar") }),
+  validoAte: z.null(),
+  textoVisivel: z.null(),
+});
+export type SinalCheckinConcluidoPayload = z.infer<
+  typeof sinalCheckinConcluidoPayloadSchema
+>;
+
+// O horário e a empresa são do envelope; a origem é determinada pelo produtor.
+export const sinalRecebidoPayloadSchema = z.union([
+  sinalCheckinConcluidoPayloadSchema,
+  camposSinalSchema.extend({
+    sinal: indicadorSinalSchema,
+    origem: z.strictObject({ tipo: z.literal("bem-estar") }),
+  }),
+  camposSinalSchema.extend({
+    sinal: z.union([sinalIntegracaoSchema, indicadorSinalSchema]),
+    origem: z.strictObject({
+      tipo: z.literal("integracao"),
+      chaveApiId: z.string().min(1),
+    }),
+  }),
+]);
+export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
+
+// Notificações recebe somente o texto que pode ser mostrado, nunca o indicador
+// individual, o identificador da chave de API ou a origem privada da decisão.
+export const prioridadeDefinidaPayloadSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  textoVisivel: z.string().min(1).nullable(),
+});
+export type PrioridadeDefinidaPayload = z.infer<
+  typeof prioridadeDefinidaPayloadSchema
+>;
+
+export const justificativaRecomendacaoSchema = z.strictObject({
+  cursoId: cursoIdSchema,
+  textoVisivel: z.string().min(1).nullable(),
+});
+export type JustificativaRecomendacao = z.infer<
+  typeof justificativaRecomendacaoSchema
+>;
 
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
