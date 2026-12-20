@@ -841,9 +841,22 @@ export const criarMock = (
       ),
       responderPerfilInicial: autenticada(
         contrato.recomendacao.responderPerfilInicial,
-      ).handler(({ context, input }) => {
+      ).handler(({ context, input, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
         const usuario = usuarioDe(context.usuarioId);
-        return perfis.responder(usuario.id, input, cursosVisiveis(usuario));
+        const resultado = perfis.responder(
+          usuario.id,
+          input,
+          cursosVisiveis(usuario),
+        );
+        const agora = new Date();
+        recomendacao.registrar(
+          usuario.empresaId,
+          usuario.id,
+          agora,
+          decidir(usuario, agora).primeiraPrioridade,
+        );
+        return resultado;
       }),
     },
   };
