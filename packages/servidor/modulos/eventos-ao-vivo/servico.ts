@@ -160,6 +160,10 @@ export type ResolverPacoteAoVivo = (
   contexto: ContextoAutenticado,
 ) => Effect.Effect<PacoteContratado, Error>;
 
+export type ResolverEmpresaAoVivo = (
+  empresaId: EmpresaId,
+) => Effect.Effect<boolean, Error>;
+
 type PapelAoVivo = "plataforma" | "admin" | "aluno" | "leitura";
 type Visibilidade =
   | { readonly tipo: "plataforma" }
@@ -211,6 +215,7 @@ export const criarServicoAoVivo = (
   banco: BancoComContexto,
   qr: CoordenadorQrSala,
   resolverPacote: ResolverPacoteAoVivo,
+  resolverEmpresa: ResolverEmpresaAoVivo,
 ) => {
   const em = <A, E>(
     c: ContextoAutenticado,
@@ -223,6 +228,24 @@ export const criarServicoAoVivo = (
         banco.executar(c, (tx) => corpo(repositorioAoVivo(tx, c))),
       ),
     );
+
+  const emEmpresaPlataforma = <A, E>(
+    ator: ContextoAutenticado,
+    operacao: string,
+    empresaId: EmpresaId,
+    corpo: (repo: Repo) => Effect.Effect<A, E>,
+  ) =>
+    Effect.gen(function* () {
+      yield* autorizar(ator, operacao, "plataforma");
+      if (!(yield* resolverEmpresa(empresaId))) {
+        return yield* new AoVivoNaoEncontrado({ recurso: "empresa" });
+      }
+      // A sessão é a autoridade; o alvo só altera o recorte RLS da operação.
+      const escopo = { empresaId, usuarioId: ator.usuarioId };
+      return yield* banco.executar(escopo, (tx) =>
+        corpo(repositorioAoVivo(tx, escopo)),
+      );
+    });
 
   const emVisibilidade = <A, E>(
     c: ContextoAutenticado,
@@ -242,33 +265,38 @@ export const criarServicoAoVivo = (
     });
 
   return {
-    agenda: (c: ContextoAutenticado) =>
-      emVisibilidade(c, "agenda", "leitura", (repo, visibilidade) =>
-        Effect.gen(function* () {
-          const eventos = yield* repo.agenda();
-          if (visibilidade.tipo === "plataforma") return eventos.map(resumo);
-          const referencias = yield* repo.referenciasSessoes();
-          const porEvento = new Map<
-            EventoAoVivoId,
-            (typeof referencias)[number][]
-          >();
-          for (const referencia of referencias) {
-            const anteriores = porEvento.get(referencia.eventoId);
-            if (anteriores === undefined)
-              porEvento.set(referencia.eventoId, [referencia]);
-            else anteriores.push(referencia);
-          }
-          const { pacote } = visibilidade;
-          return eventos
-            .filter((evento) => {
-              const sessoes = porEvento.get(evento.id);
-              return sessoes === undefined
-                ? pacote.jornadas.includes(evento.jornadaId)
-                : eventoNoPacote(pacote, evento, sessoes);
-            })
-            .map(resumo);
-        }),
-      ),
+    agenda: (c: ContextoAutenticado, empresaAlvo: EmpresaId | null) =>
+      empresaAlvo !== null
+        ? emEmpresaPlataforma(c, "agenda", empresaAlvo, (repo) =>
+            repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),
+          )
+        : emVisibilidade(c, "agenda", "leitura", (repo, visibilidade) =>
+            Effect.gen(function* () {
+              const eventos = yield* repo.agenda();
+              if (visibilidade.tipo === "plataforma")
+                return eventos.map(resumo);
+              const referencias = yield* repo.referenciasSessoes();
+              const porEvento = new Map<
+                EventoAoVivoId,
+                (typeof referencias)[number][]
+              >();
+              for (const referencia of referencias) {
+                const anteriores = porEvento.get(referencia.eventoId);
+                if (anteriores === undefined)
+                  porEvento.set(referencia.eventoId, [referencia]);
+                else anteriores.push(referencia);
+              }
+              const { pacote } = visibilidade;
+              return eventos
+                .filter((evento) => {
+                  const sessoes = porEvento.get(evento.id);
+                  return sessoes === undefined
+                    ? pacote.jornadas.includes(evento.jornadaId)
+                    : eventoNoPacote(pacote, evento, sessoes);
+                })
+                .map(resumo);
+            }),
+          ),
     daEmpresa: (c: ContextoAutenticado) =>
       em(c, "daEmpresa", "admin", (repo) =>
         repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),
@@ -283,17 +311,16 @@ export const criarServicoAoVivo = (
         ),
       ),
     criarEvento: (c: ContextoAutenticado, dados: CriarEventoAoVivo) =>
-      em(c, "criarEvento", "plataforma", (repo) =>
+      emEmpresaPlataforma(c, "criarEvento", dados.empresaId, (repo) =>
         Effect.gen(function* () {
           const evento = {
             ...dados,
-            empresaId: c.empresaId,
             id: eventoAoVivoIdSchema.parse(crypto.randomUUID()),
             inicio: new Date(dados.inicio),
           };
           yield* repo.inserirEvento(evento);
           const saida = resumo(evento);
-          yield* publicar(repo, c.empresaId, yield* agora, {
+          yield* publicar(repo, evento.empresaId, yield* agora, {
             tipo: "evento.agendado",
             payload: saida,
           });
@@ -369,21 +396,29 @@ export const criarServicoAoVivo = (
       ),
     credenciar: (
       c: ContextoAutenticado,
+      empresaAlvo: EmpresaId,
       eventoId: EventoAoVivoId,
       codigoQr: CodigoQr,
     ) =>
-      em(c, "credenciar", "plataforma", (repo) =>
+      emEmpresaPlataforma(c, "credenciar", empresaAlvo, (repo) =>
         agora.pipe(
           Effect.flatMap((em) => repo.credenciar(eventoId, codigoQr, em)),
         ),
       ),
-    qrSala: (c: ContextoAutenticado, id: SessaoId) =>
-      em(c, "qrSala", "plataforma", (repo) =>
+    qrSala: (
+      c: ContextoAutenticado,
+      id: SessaoId,
+      empresaAlvo: EmpresaId | null,
+    ) => {
+      const emitir = (repo: Repo) =>
         repo.sessao(id).pipe(
           Effect.flatMap(abrirJanelaQr),
           Effect.flatMap((janela) => prazoQr(qr.emitir(janela))),
-        ),
-      ),
+        );
+      return empresaAlvo === null
+        ? em(c, "qrSala", "plataforma", emitir)
+        : emEmpresaPlataforma(c, "qrSala", empresaAlvo, emitir);
+    },
     registrarPresencaQr: (
       c: ContextoAutenticado,
       id: SessaoId,
