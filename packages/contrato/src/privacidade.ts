@@ -9,7 +9,7 @@ import {
   registroAuditoriaIdSchema,
   usuarioIdSchema,
 } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rotaAutenticada, rotaTransacaoTitular } from "./rota";
 
 // Capacidade autenticada de composição: não montada no roteador HTTP.
 export {
@@ -69,6 +69,17 @@ export const registrarConsentimentoEntradaSchema = z.strictObject({
 export type RegistrarConsentimentoEntrada = z.infer<
   typeof registrarConsentimentoEntradaSchema
 >;
+
+export class ContextoTitularNecessario extends Error {
+  readonly _tag = "ContextoTitularNecessario";
+}
+
+export const verificarConsentimentoCheckinTransacional = rotaTransacaoTitular(
+  (base) =>
+    base
+      .input(z.strictObject({ consentimentoId: consentimentoIdSchema }))
+      .output(z.boolean()),
+);
 
 export const tipoPedidoTitularSchema = z.enum([
   "copia",

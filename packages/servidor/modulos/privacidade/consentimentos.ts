@@ -1,4 +1,5 @@
 import {
+  ContextoTitularNecessario,
   consentimentoIdSchema,
   finalidadeConsentimentoSchema,
   type Consentimento,
@@ -7,22 +8,18 @@ import {
   type RegistrarConsentimentoEntrada,
 } from "@mind/contrato";
 import { and, desc, eq } from "drizzle-orm";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { exigirTitularNaoRemovido } from "./exclusao";
 import { consentimentos } from "./schema";
 
-export class ContextoTitularNecessario extends Data.TaggedError(
-  "ContextoTitularNecessario",
-) {}
-
 const titularDaTransacao = (transacao: TransacaoComContexto) =>
   Effect.gen(function* () {
     const contexto = transacao.contexto;
     if ("escopo" in contexto || contexto.usuarioId === null) {
-      return yield* new ContextoTitularNecessario();
+      return yield* Effect.fail(new ContextoTitularNecessario());
     }
     return { empresaId: contexto.empresaId, usuarioId: contexto.usuarioId };
   });
