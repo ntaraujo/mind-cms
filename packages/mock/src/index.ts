@@ -1,4 +1,8 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  type RemoverTitularCliente,
+  type ContextoAutenticado,
+} from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
@@ -24,6 +28,14 @@ const empresaDoDashboard = (
   return context.empresaId;
 };
 import { criarMockEmpresas } from "./empresas";
+import { criarMockPrivacidade } from "./privacidade";
+
+const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
+  Promise.reject(
+    new Error(
+      "O contrato de remoção de Identidade ainda não está integrado neste mock",
+    ),
+  );
 
 export const criarMock = (
   resolver: ResolvedorContextos,
@@ -33,6 +45,7 @@ export const criarMock = (
   const { autenticada } = definidores;
 
   return {
+    privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
