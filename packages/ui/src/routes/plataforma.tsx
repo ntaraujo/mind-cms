@@ -1,0 +1,42 @@
+import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+
+import { Carregando } from "@/componentes/estados";
+import { EstruturaPlataforma } from "@/componentes/estrutura-plataforma";
+import { chamar } from "@/contrato/erros";
+import { destinoDaConta } from "@/lib/papeis";
+
+/**
+ * Toda tela da equipe da plataforma passa por aqui. Sem sessão, volta para o
+ * login; quem não tem o papel vai para o próprio destino, que nunca manda
+ * para cá (só a conta com o papel plataforma tem este destino).
+ * O servidor recusa as rotas da plataforma a quem não tem o papel.
+ */
+export const Route = createFileRoute("/plataforma")({
+  beforeLoad: async ({ context, location }) => {
+    const resultado = await chamar(context.cliente.identidade.sessaoAtual());
+    if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
+      throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
+    }
+    if (!resultado.ok) throw new Error(resultado.mensagem);
+    if (!resultado.valor.papeis.includes("plataforma")) {
+      throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
+    }
+    const perfil = await context.cliente.identidade.perfil();
+    return { sessao: resultado.valor, perfil };
+  },
+  pendingComponent: () => (
+    <div className="mx-auto w-full max-w-[1120px] px-5 pt-[72px] md:px-10">
+      <Carregando />
+    </div>
+  ),
+  component: LayoutPlataforma,
+});
+
+function LayoutPlataforma() {
+  const { perfil, cliente } = Route.useRouteContext();
+  return (
+    <EstruturaPlataforma perfil={perfil} cliente={cliente}>
+      <Outlet />
+    </EstruturaPlataforma>
+  );
+}

@@ -1,0 +1,607 @@
+import { useEffect, useId, useState, type FormEvent } from "react";
+import {
+  Link,
+  createFileRoute,
+  notFound,
+  useRouter,
+} from "@tanstack/react-router";
+import { ArrowLeft, Check, Film, LoaderCircle, Plus, X } from "lucide-react";
+
+import {
+  eventoAoVivoIdSchema,
+  modalidadeEventoSchema,
+  type AulaResumo,
+  type ClienteContrato,
+  type CriarSessaoAoVivo,
+  type CursoResumo,
+  type EventoAoVivoResumo,
+  type ModalidadeEvento,
+  type SessaoAoVivo,
+} from "@mind/contrato";
+
+import {
+  CabecalhoTela,
+  classeSelecao,
+} from "@/componentes/estrutura-plataforma";
+import { EstadoVazio } from "@/componentes/estados";
+import { Badge } from "@/componentes/ui/badge";
+import { Button, buttonVariants } from "@/componentes/ui/button";
+import { Card } from "@/componentes/ui/card";
+import { Input } from "@/componentes/ui/input";
+import { Label } from "@/componentes/ui/label";
+import { chamar } from "@/contrato/erros";
+import { rotuloModalidade } from "@/lib/eventos";
+import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
+  params: {
+    parse: (params) => ({
+      eventoId: eventoAoVivoIdSchema.parse(params.eventoId),
+    }),
+    stringify: (params) => ({ eventoId: params.eventoId }),
+  },
+  loader: async ({ context: { cliente }, params }) => {
+    const [detalhe, catalogo] = await Promise.all([
+      chamar(cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId })),
+      cliente.conteudo.catalogo(),
+    ]);
+    if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
+    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    return {
+      evento: detalhe.valor,
+      cursos: catalogo.jornadas.flatMap(({ cursos }) => cursos),
+    };
+  },
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title:
+          loaderData === undefined
+            ? "Evento · Plataforma · Trilhas"
+            : `${loaderData.evento.titulo} · Plataforma · Trilhas`,
+      },
+    ],
+  }),
+  component: TelaEvento,
+});
+
+/** "2026-12-21T19:30" do campo de data e hora local vira instante ISO. */
+const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
+
+/** A duração vem do próprio arquivo, lida no aparelho antes do envio. */
+const lerDuracaoDoVideo = (arquivo: File) =>
+  new Promise<number>((resolver, rejeitar) => {
+    const url = URL.createObjectURL(arquivo);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      if (!Number.isFinite(video.duration)) {
+        rejeitar(new Error("O arquivo não informa a duração do vídeo"));
+        return;
+      }
+      resolver(Math.round(video.duration));
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      rejeitar(new Error("O navegador não conseguiu abrir o vídeo"));
+    };
+    video.src = url;
+  });
+
+type Envio =
+  | { readonly fase: "parado" }
+  | { readonly fase: "enviando"; readonly passo: string }
+  | { readonly fase: "falhou"; readonly motivo: string };
+
+const mensagemDe = (erro: unknown) =>
+  erro instanceof Error ? erro.message : String(erro);
+
+/**
+ * Sobe o MP4 direto para o armazenamento pela URL assinada, confirma o
+ * arquivo na Mídia e anexa à sessão. Cada passo que falha para ali e diz
+ * qual foi.
+ */
+const anexarGravacao = async (
+  cliente: ClienteContrato,
+  sessao: SessaoAoVivo,
+  arquivo: File,
+  avisar: (passo: string) => void,
+): Promise<string | null> => {
+  avisar("Lendo a duração do vídeo");
+  const duracaoSegundos = await lerDuracaoDoVideo(arquivo);
+  avisar("Pedindo o endereço de envio");
+  const pedido = await chamar(
+    cliente.midia.pedirUrlUpload({
+      nomeArquivo: arquivo.name,
+      escopo: "catalogo",
+      contentType: arquivo.type,
+    }),
+  );
+  if (!pedido.ok)
+    return `Não conseguimos o endereço de envio: ${pedido.mensagem}`;
+  avisar("Enviando o vídeo");
+  const resposta = await fetch(pedido.valor.urlUpload, {
+    method: "PUT",
+    headers: pedido.valor.cabecalhosUpload,
+    body: arquivo,
+  });
+  if (!resposta.ok) {
+    return `O armazenamento recusou o vídeo (HTTP ${resposta.status}).`;
+  }
+  avisar("Confirmando o arquivo");
+  const confirmado = await chamar(
+    cliente.midia.confirmarUpload({
+      arquivoId: pedido.valor.arquivoId,
+      nomeArquivo: arquivo.name,
+      escopo: "catalogo",
+      tipo: "video",
+      tamanhoBytes: arquivo.size,
+      duracaoSegundos,
+    }),
+  );
+  if (!confirmado.ok) {
+    return `O vídeo subiu, mas não foi confirmado: ${confirmado.mensagem}`;
+  }
+  avisar("Anexando à sessão");
+  const anexado = await chamar(
+    cliente.eventosAoVivo.anexarGravacao({
+      sessaoId: sessao.id,
+      arquivoId: confirmado.valor.id,
+    }),
+  );
+  if (!anexado.ok) {
+    return `O vídeo foi salvo, mas não foi anexado: ${anexado.mensagem}`;
+  }
+  return null;
+};
+
+function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const idCampo = useId();
+  const [envio, setEnvio] = useState<Envio>({ fase: "parado" });
+
+  if (sessao.gravacaoId !== null) {
+    return (
+      <p className="inline-flex items-center gap-2 text-sm font-bold">
+        <span className="grid size-7 place-items-center rounded-redondo bg-check-16">
+          <Check aria-hidden className="size-4" />
+        </span>
+        Gravação anexada
+      </p>
+    );
+  }
+
+  const aoEscolher = async (arquivo: File) => {
+    setEnvio({ fase: "enviando", passo: "Preparando" });
+    try {
+      const falha = await anexarGravacao(cliente, sessao, arquivo, (passo) =>
+        setEnvio({ fase: "enviando", passo }),
+      );
+      if (falha !== null) {
+        setEnvio({ fase: "falhou", motivo: falha });
+        return;
+      }
+    } catch (erro) {
+      setEnvio({
+        fase: "falhou",
+        motivo: `O envio parou: ${mensagemDe(erro)}`,
+      });
+      return;
+    }
+    setEnvio({ fase: "parado" });
+    await router.invalidate();
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        htmlFor={idCampo}
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
+          envio.fase === "enviando" && "pointer-events-none opacity-50",
+        )}
+      >
+        {envio.fase === "enviando" ? (
+          <LoaderCircle aria-hidden className="animate-spin" />
+        ) : (
+          <Film aria-hidden />
+        )}
+        {envio.fase === "enviando" ? envio.passo : "Anexar gravação (MP4)"}
+        <input
+          id={idCampo}
+          type="file"
+          accept="video/mp4"
+          className="sr-only"
+          onChange={(evento) => {
+            const [arquivo] =
+              evento.target.files === null ? [] : evento.target.files;
+            evento.target.value = "";
+            if (arquivo !== undefined) void aoEscolher(arquivo);
+          }}
+        />
+      </label>
+      {envio.fase === "falhou" ? (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {envio.motivo}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function CartaoSessao({
+  sessao,
+  cursos,
+}: {
+  sessao: SessaoAoVivo;
+  cursos: readonly CursoResumo[];
+}) {
+  const curso = cursos.find((item) => item.id === sessao.cursoId);
+  return (
+    <Card asChild>
+      <li>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-bold text-muted-foreground">
+              {formatarDiaEHora(sessao.inicio)} até {formatarHora(sessao.fim)}
+            </p>
+            <h3 className="text-lg font-black">{sessao.titulo}</h3>
+            <p className="text-sm text-muted-foreground">
+              {sessao.sala === null
+                ? rotuloModalidade[sessao.modalidade]
+                : `${rotuloModalidade[sessao.modalidade]} · ${sessao.sala}`}
+              {curso === undefined ? null : ` · ${curso.titulo}`}
+            </p>
+          </div>
+          <Badge variant="outline">{rotuloModalidade[sessao.modalidade]}</Badge>
+        </div>
+        <GravacaoDaSessao sessao={sessao} />
+      </li>
+    </Card>
+  );
+}
+
+type Aulas =
+  | { readonly fase: "sem_curso" }
+  | { readonly fase: "lendo" }
+  | { readonly fase: "pronto"; readonly aulas: readonly AulaResumo[] }
+  | { readonly fase: "falhou"; readonly motivo: string };
+
+function NovaSessao({
+  evento,
+  cursos,
+  aoFechar,
+}: {
+  evento: EventoAoVivoResumo;
+  cursos: readonly CursoResumo[];
+  aoFechar: () => void;
+}) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const id = useId();
+  const [titulo, setTitulo] = useState("");
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const [cursoId, setCursoId] = useState("");
+  const [aulaId, setAulaId] = useState("");
+  const [aulas, setAulas] = useState<Aulas>({ fase: "sem_curso" });
+  const [modalidade, setModalidade] = useState<ModalidadeEvento>(
+    evento.modalidade,
+  );
+  const [sala, setSala] = useState("");
+  const [link, setLink] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const curso = cursos.find((item) => item.id === cursoId);
+
+  useEffect(() => {
+    if (curso === undefined) {
+      setAulas({ fase: "sem_curso" });
+      return;
+    }
+    let ativo = true;
+    setAulas({ fase: "lendo" });
+    setAulaId("");
+    chamar(cliente.conteudo.curso({ cursoId: curso.id })).then(
+      (resultado) => {
+        if (!ativo) return;
+        setAulas(
+          resultado.ok
+            ? {
+                fase: "pronto",
+                aulas: resultado.valor.curso.modulos.flatMap(
+                  (modulo) => modulo.aulas,
+                ),
+              }
+            : { fase: "falhou", motivo: resultado.mensagem },
+        );
+      },
+      (falha: unknown) => {
+        if (ativo) setAulas({ fase: "falhou", motivo: mensagemDe(falha) });
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [cliente, curso]);
+
+  const aula =
+    aulas.fase === "pronto"
+      ? aulas.aulas.find((item) => item.id === aulaId)
+      : undefined;
+
+  const montar = (): CriarSessaoAoVivo | string => {
+    if (curso === undefined) return "Escolha o curso da sessão.";
+    if (aula === undefined) return "Escolha a aula da sessão.";
+    if (inicio === "" || fim === "") return "Informe o início e o fim.";
+    const dados = {
+      eventoId: evento.id,
+      titulo: titulo.trim(),
+      inicio: instanteDoCampo(inicio),
+      fim: instanteDoCampo(fim),
+      jornadaId: curso.jornadaId,
+      cursoId: curso.id,
+      aulaId: aula.id,
+    };
+    switch (modalidade) {
+      case "online":
+        return { ...dados, modalidade, sala: null, link: link.trim() };
+      case "presencial":
+        return { ...dados, modalidade, sala: sala.trim(), link: null };
+      case "hibrido":
+        return { ...dados, modalidade, sala: sala.trim(), link: link.trim() };
+    }
+  };
+
+  const criar = async (formulario: FormEvent<HTMLFormElement>) => {
+    formulario.preventDefault();
+    const entrada = montar();
+    if (typeof entrada === "string") {
+      setErro(entrada);
+      return;
+    }
+    setEnviando(true);
+    setErro(null);
+    const resultado = await chamar(cliente.eventosAoVivo.criarSessao(entrada));
+    setEnviando(false);
+    if (!resultado.ok) {
+      setErro(`Não conseguimos criar a sessão: ${resultado.mensagem}`);
+      return;
+    }
+    aoFechar();
+    await router.invalidate();
+  };
+
+  const temSala = modalidade !== "online";
+  const temLink = modalidade !== "presencial";
+
+  return (
+    <Card asChild>
+      <section aria-labelledby={`${id}-titulo`}>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id={`${id}-titulo`} className="text-titulo-3">
+            Nova sessão
+          </h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Fechar a nova sessão"
+            onClick={aoFechar}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+        <form
+          onSubmit={(formulario) => void criar(formulario)}
+          className="grid gap-5 md:grid-cols-2"
+          noValidate
+        >
+          <div className="flex flex-col gap-2 md:col-span-2">
+            <Label htmlFor={`${id}-nome`}>Título da sessão</Label>
+            <Input
+              id={`${id}-nome`}
+              required
+              value={titulo}
+              onChange={(campo) => setTitulo(campo.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-inicio`}>Início</Label>
+            <Input
+              id={`${id}-inicio`}
+              type="datetime-local"
+              required
+              value={inicio}
+              onChange={(campo) => setInicio(campo.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-fim`}>Fim</Label>
+            <Input
+              id={`${id}-fim`}
+              type="datetime-local"
+              required
+              value={fim}
+              onChange={(campo) => setFim(campo.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-curso`}>Curso</Label>
+            <select
+              id={`${id}-curso`}
+              required
+              className={classeSelecao}
+              value={cursoId}
+              onChange={(campo) => setCursoId(campo.target.value)}
+            >
+              <option value="" disabled>
+                Escolha
+              </option>
+              {cursos.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.titulo}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-aula`}>Aula</Label>
+            <select
+              id={`${id}-aula`}
+              required
+              disabled={aulas.fase !== "pronto"}
+              className={classeSelecao}
+              value={aulaId}
+              onChange={(campo) => setAulaId(campo.target.value)}
+              aria-describedby={
+                aulas.fase === "falhou" ? `${id}-aulas-erro` : undefined
+              }
+            >
+              <option value="" disabled>
+                {aulas.fase === "lendo" ? "Carregando as aulas" : "Escolha"}
+              </option>
+              {aulas.fase === "pronto"
+                ? aulas.aulas.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.titulo}
+                    </option>
+                  ))
+                : null}
+            </select>
+            {aulas.fase === "falhou" ? (
+              <p
+                id={`${id}-aulas-erro`}
+                role="alert"
+                className="text-sm font-bold text-destructive"
+              >
+                Não conseguimos ler as aulas: {aulas.motivo}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-modalidade`}>Modalidade</Label>
+            <select
+              id={`${id}-modalidade`}
+              className={classeSelecao}
+              value={modalidade}
+              onChange={(campo) =>
+                setModalidade(modalidadeEventoSchema.parse(campo.target.value))
+              }
+            >
+              {modalidadeEventoSchema.options.map((opcao) => (
+                <option key={opcao} value={opcao}>
+                  {rotuloModalidade[opcao]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {temSala ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-sala`}>Sala</Label>
+              <Input
+                id={`${id}-sala`}
+                required
+                value={sala}
+                onChange={(campo) => setSala(campo.target.value)}
+              />
+            </div>
+          ) : null}
+          {temLink ? (
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <Label htmlFor={`${id}-link`}>Link da sala online</Label>
+              <Input
+                id={`${id}-link`}
+                type="url"
+                inputMode="url"
+                required
+                placeholder="https://"
+                value={link}
+                onChange={(campo) => setLink(campo.target.value)}
+              />
+            </div>
+          ) : null}
+          <p
+            role="alert"
+            className="min-h-6 text-sm font-bold text-coral-escuro md:col-span-2"
+          >
+            {erro}
+          </p>
+          <div className="md:col-span-2">
+            <Button type="submit" disabled={enviando}>
+              {enviando ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : null}
+              {enviando ? "Criando" : "Criar sessão"}
+            </Button>
+          </div>
+        </form>
+      </section>
+    </Card>
+  );
+}
+
+function TelaEvento() {
+  const { evento, cursos } = Route.useLoaderData();
+  const [criando, setCriando] = useState(false);
+  const sessoes = [...evento.sessoes].sort(
+    (a, b) => Date.parse(a.inicio) - Date.parse(b.inicio),
+  );
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Link
+        to="/plataforma/eventos"
+        className="inline-flex min-h-11 w-fit items-center gap-2 pt-4 text-sm font-bold underline underline-offset-4"
+      >
+        <ArrowLeft aria-hidden className="size-4" />
+        Eventos
+      </Link>
+      <CabecalhoTela
+        titulo={evento.titulo}
+        acao={
+          criando ? null : (
+            <Button onClick={() => setCriando(true)}>
+              <Plus aria-hidden />
+              Nova sessão
+            </Button>
+          )
+        }
+      >
+        {formatarDiaEHora(evento.inicio)} ·{" "}
+        {formatarDuracao(evento.duracaoMinutos)} ·{" "}
+        {rotuloModalidade[evento.modalidade]} · {evento.local}
+      </CabecalhoTela>
+
+      {criando ? (
+        <NovaSessao
+          evento={evento}
+          cursos={cursos}
+          aoFechar={() => setCriando(false)}
+        />
+      ) : null}
+
+      <section className="flex flex-col gap-4" aria-labelledby="sessoes">
+        <h2 id="sessoes" className="text-titulo-3">
+          Sessões
+        </h2>
+        {sessoes.length === 0 ? (
+          <EstadoVazio titulo="Nenhuma sessão ainda">
+            Cada sessão liga o evento a uma aula e diz onde acontece: sala, link
+            ou os dois.
+          </EstadoVazio>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {sessoes.map((sessao) => (
+              <CartaoSessao key={sessao.id} sessao={sessao} cursos={cursos} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

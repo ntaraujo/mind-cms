@@ -9,6 +9,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AlunoRouteImport } from "./routes/_aluno";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
+import { Route as PlataformaRouteImport } from "./routes/plataforma";
 import { Route as SalaRouteImport } from "./routes/sala";
 import { Route as SemAcessoRouteImport } from "./routes/sem-acesso";
 import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
@@ -18,11 +19,17 @@ import { Route as AlunoPerfilInicialRouteImport } from "./routes/_aluno/perfil-i
 import { Route as AlunoPrivacidadeRouteImport } from "./routes/_aluno/privacidade";
 import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
 import { Route as AlunoTutorRouteImport } from "./routes/_aluno/tutor";
+import { Route as PlataformaIndexRouteImport } from "./routes/plataforma/index";
+import { Route as PlataformaCredenciamentoRouteImport } from "./routes/plataforma/credenciamento";
+import { Route as PlataformaEmpresasRouteImport } from "./routes/plataforma/empresas";
+import { Route as PlataformaSegurancaRouteImport } from "./routes/plataforma/seguranca";
 import { Route as SeloCodigoSeloRouteImport } from "./routes/selo.$codigoSelo";
 import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aulaId";
 import { Route as AlunoCursosCursoIdRouteImport } from "./routes/_aluno/cursos.$cursoId";
 import { Route as AlunoEventosIndexRouteImport } from "./routes/_aluno/eventos.index";
 import { Route as AlunoJornadasJornadaIdRouteImport } from "./routes/_aluno/jornadas.$jornadaId";
+import { Route as PlataformaEventosIndexRouteImport } from "./routes/plataforma/eventos.index";
+import { Route as PlataformaEventosEventoIdRouteImport } from "./routes/plataforma/eventos.$eventoId";
 import { Route as AlunoEventosEventoIdIndexRouteImport } from "./routes/_aluno/eventos.$eventoId.index";
 import { Route as AlunoEventosEventoIdIngressoRouteImport } from "./routes/_aluno/eventos.$eventoId.ingresso";
 
@@ -43,6 +50,11 @@ const EntrarRoute = EntrarRouteImport.update({
 const EsqueciASenhaRoute = EsqueciASenhaRouteImport.update({
   id: "/esqueci-a-senha",
   path: "/esqueci-a-senha",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PlataformaRoute = PlataformaRouteImport.update({
+  id: "/plataforma",
+  path: "/plataforma",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SalaRoute = SalaRouteImport.update({
@@ -90,6 +102,27 @@ const AlunoTutorRoute = AlunoTutorRouteImport.update({
   path: "/tutor",
   getParentRoute: () => AlunoRoute,
 } as any);
+const PlataformaIndexRoute = PlataformaIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => PlataformaRoute,
+} as any);
+const PlataformaCredenciamentoRoute =
+  PlataformaCredenciamentoRouteImport.update({
+    id: "/credenciamento",
+    path: "/credenciamento",
+    getParentRoute: () => PlataformaRoute,
+  } as any);
+const PlataformaEmpresasRoute = PlataformaEmpresasRouteImport.update({
+  id: "/empresas",
+  path: "/empresas",
+  getParentRoute: () => PlataformaRoute,
+} as any);
+const PlataformaSegurancaRoute = PlataformaSegurancaRouteImport.update({
+  id: "/seguranca",
+  path: "/seguranca",
+  getParentRoute: () => PlataformaRoute,
+} as any);
 const SeloCodigoSeloRoute = SeloCodigoSeloRouteImport.update({
   id: "/selo/$codigoSelo",
   path: "/selo/$codigoSelo",
@@ -115,6 +148,17 @@ const AlunoJornadasJornadaIdRoute = AlunoJornadasJornadaIdRouteImport.update({
   path: "/jornadas/$jornadaId",
   getParentRoute: () => AlunoRoute,
 } as any);
+const PlataformaEventosIndexRoute = PlataformaEventosIndexRouteImport.update({
+  id: "/eventos/",
+  path: "/eventos/",
+  getParentRoute: () => PlataformaRoute,
+} as any);
+const PlataformaEventosEventoIdRoute =
+  PlataformaEventosEventoIdRouteImport.update({
+    id: "/eventos/$eventoId",
+    path: "/eventos/$eventoId",
+    getParentRoute: () => PlataformaRoute,
+  } as any);
 const AlunoEventosEventoIdIndexRoute =
   AlunoEventosEventoIdIndexRouteImport.update({
     id: "/eventos/$eventoId/",
@@ -132,6 +176,7 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
+  "/plataforma": typeof PlataformaRouteWithChildren;
   "/sala": typeof SalaRoute;
   "/sem-acesso": typeof SemAcessoRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
@@ -141,11 +186,17 @@ export interface FileRoutesByFullPath {
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
+  "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/plataforma/": typeof PlataformaIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/eventos/": typeof AlunoEventosIndexRoute;
+  "/plataforma/eventos/": typeof PlataformaEventosIndexRoute;
   "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
   "/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
 }
@@ -162,11 +213,17 @@ export interface FileRoutesByTo {
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
+  "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/plataforma": typeof PlataformaIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/eventos": typeof AlunoEventosIndexRoute;
+  "/plataforma/eventos": typeof PlataformaEventosIndexRoute;
   "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
   "/eventos/$eventoId": typeof AlunoEventosEventoIdIndexRoute;
 }
@@ -176,6 +233,7 @@ export interface FileRoutesById {
   "/_aluno": typeof AlunoRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
+  "/plataforma": typeof PlataformaRouteWithChildren;
   "/sala": typeof SalaRoute;
   "/sem-acesso": typeof SemAcessoRoute;
   "/_aluno/catalogo": typeof AlunoCatalogoRoute;
@@ -185,11 +243,17 @@ export interface FileRoutesById {
   "/_aluno/privacidade": typeof AlunoPrivacidadeRoute;
   "/_aluno/progresso": typeof AlunoProgressoRoute;
   "/_aluno/tutor": typeof AlunoTutorRoute;
+  "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
+  "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/plataforma/": typeof PlataformaIndexRoute;
   "/_aluno/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/_aluno/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/_aluno/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/_aluno/eventos/": typeof AlunoEventosIndexRoute;
+  "/plataforma/eventos/": typeof PlataformaEventosIndexRoute;
   "/_aluno/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
   "/_aluno/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
 }
@@ -199,6 +263,7 @@ export interface FileRouteTypes {
     | "/"
     | "/entrar"
     | "/esqueci-a-senha"
+    | "/plataforma"
     | "/sala"
     | "/sem-acesso"
     | "/catalogo"
@@ -208,11 +273,17 @@ export interface FileRouteTypes {
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/plataforma/credenciamento"
+    | "/plataforma/empresas"
+    | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/plataforma/"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId"
+    | "/plataforma/eventos/$eventoId"
     | "/eventos/"
+    | "/plataforma/eventos/"
     | "/eventos/$eventoId/ingresso"
     | "/eventos/$eventoId/";
   fileRoutesByTo: FileRoutesByTo;
@@ -229,11 +300,17 @@ export interface FileRouteTypes {
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/plataforma/credenciamento"
+    | "/plataforma/empresas"
+    | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/plataforma"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId"
+    | "/plataforma/eventos/$eventoId"
     | "/eventos"
+    | "/plataforma/eventos"
     | "/eventos/$eventoId/ingresso"
     | "/eventos/$eventoId";
   id:
@@ -242,6 +319,7 @@ export interface FileRouteTypes {
     | "/_aluno"
     | "/entrar"
     | "/esqueci-a-senha"
+    | "/plataforma"
     | "/sala"
     | "/sem-acesso"
     | "/_aluno/catalogo"
@@ -251,11 +329,17 @@ export interface FileRouteTypes {
     | "/_aluno/privacidade"
     | "/_aluno/progresso"
     | "/_aluno/tutor"
+    | "/plataforma/credenciamento"
+    | "/plataforma/empresas"
+    | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/plataforma/"
     | "/_aluno/aulas/$aulaId"
     | "/_aluno/cursos/$cursoId"
     | "/_aluno/jornadas/$jornadaId"
+    | "/plataforma/eventos/$eventoId"
     | "/_aluno/eventos/"
+    | "/plataforma/eventos/"
     | "/_aluno/eventos/$eventoId/ingresso"
     | "/_aluno/eventos/$eventoId/";
   fileRoutesById: FileRoutesById;
@@ -265,6 +349,7 @@ export interface RootRouteChildren {
   AlunoRoute: typeof AlunoRouteWithChildren;
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
+  PlataformaRoute: typeof PlataformaRouteWithChildren;
   SalaRoute: typeof SalaRoute;
   SemAcessoRoute: typeof SemAcessoRoute;
   SeloCodigoSeloRoute: typeof SeloCodigoSeloRoute;
@@ -298,6 +383,13 @@ declare module "@tanstack/react-router" {
       path: "/esqueci-a-senha";
       fullPath: "/esqueci-a-senha";
       preLoaderRoute: typeof EsqueciASenhaRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/plataforma": {
+      id: "/plataforma";
+      path: "/plataforma";
+      fullPath: "/plataforma";
+      preLoaderRoute: typeof PlataformaRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sala": {
@@ -363,6 +455,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoTutorRouteImport;
       parentRoute: typeof AlunoRoute;
     };
+    "/plataforma/": {
+      id: "/plataforma/";
+      path: "/";
+      fullPath: "/plataforma/";
+      preLoaderRoute: typeof PlataformaIndexRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
+    "/plataforma/credenciamento": {
+      id: "/plataforma/credenciamento";
+      path: "/credenciamento";
+      fullPath: "/plataforma/credenciamento";
+      preLoaderRoute: typeof PlataformaCredenciamentoRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
+    "/plataforma/empresas": {
+      id: "/plataforma/empresas";
+      path: "/empresas";
+      fullPath: "/plataforma/empresas";
+      preLoaderRoute: typeof PlataformaEmpresasRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
+    "/plataforma/seguranca": {
+      id: "/plataforma/seguranca";
+      path: "/seguranca";
+      fullPath: "/plataforma/seguranca";
+      preLoaderRoute: typeof PlataformaSegurancaRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
     "/selo/$codigoSelo": {
       id: "/selo/$codigoSelo";
       path: "/selo/$codigoSelo";
@@ -397,6 +517,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/jornadas/$jornadaId";
       preLoaderRoute: typeof AlunoJornadasJornadaIdRouteImport;
       parentRoute: typeof AlunoRoute;
+    };
+    "/plataforma/eventos/": {
+      id: "/plataforma/eventos/";
+      path: "/eventos";
+      fullPath: "/plataforma/eventos/";
+      preLoaderRoute: typeof PlataformaEventosIndexRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
+    "/plataforma/eventos/$eventoId": {
+      id: "/plataforma/eventos/$eventoId";
+      path: "/eventos/$eventoId";
+      fullPath: "/plataforma/eventos/$eventoId";
+      preLoaderRoute: typeof PlataformaEventosEventoIdRouteImport;
+      parentRoute: typeof PlataformaRoute;
     };
     "/_aluno/eventos/$eventoId/": {
       id: "/_aluno/eventos/$eventoId/";
@@ -449,11 +583,34 @@ const AlunoRouteChildren: AlunoRouteChildren = {
 
 const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
 
+interface PlataformaRouteChildren {
+  PlataformaCredenciamentoRoute: typeof PlataformaCredenciamentoRoute;
+  PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute;
+  PlataformaSegurancaRoute: typeof PlataformaSegurancaRoute;
+  PlataformaIndexRoute: typeof PlataformaIndexRoute;
+  PlataformaEventosEventoIdRoute: typeof PlataformaEventosEventoIdRoute;
+  PlataformaEventosIndexRoute: typeof PlataformaEventosIndexRoute;
+}
+
+const PlataformaRouteChildren: PlataformaRouteChildren = {
+  PlataformaCredenciamentoRoute: PlataformaCredenciamentoRoute,
+  PlataformaEmpresasRoute: PlataformaEmpresasRoute,
+  PlataformaSegurancaRoute: PlataformaSegurancaRoute,
+  PlataformaIndexRoute: PlataformaIndexRoute,
+  PlataformaEventosEventoIdRoute: PlataformaEventosEventoIdRoute,
+  PlataformaEventosIndexRoute: PlataformaEventosIndexRoute,
+};
+
+const PlataformaRouteWithChildren = PlataformaRoute._addFileChildren(
+  PlataformaRouteChildren,
+);
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunoRoute: AlunoRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
+  PlataformaRoute: PlataformaRouteWithChildren,
   SalaRoute: SalaRoute,
   SemAcessoRoute: SemAcessoRoute,
   SeloCodigoSeloRoute: SeloCodigoSeloRoute,
