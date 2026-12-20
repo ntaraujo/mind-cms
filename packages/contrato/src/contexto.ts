@@ -15,6 +15,14 @@ export const contextoAutenticadoSchema = z.strictObject({
 });
 export type ContextoAutenticado = z.infer<typeof contextoAutenticadoSchema>;
 
+export const identidadeServicoRecomendacaoSchema = z.strictObject({
+  tipo: z.literal("recomendacao"),
+  usuarioId: usuarioIdSchema,
+});
+export type IdentidadeServicoRecomendacao = z.infer<
+  typeof identidadeServicoRecomendacaoSchema
+>;
+
 export const escopoChaveApiSchema = z.enum([
   configuracaoEscoposApi.ler,
   configuracaoEscoposApi.alterar,

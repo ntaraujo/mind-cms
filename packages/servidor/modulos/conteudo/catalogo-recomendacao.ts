@@ -1,5 +1,6 @@
 import type {
   AlvoPacoteAluno,
+  IdentidadeServicoRecomendacao,
   JornadaElegivelParaRecomendacao,
   JornadaId,
   PacoteContratado,
@@ -15,6 +16,7 @@ import {
 export const criarLeitorDoCatalogoElegivel =
   (
     banco: BancoComContexto,
+    ator: IdentidadeServicoRecomendacao,
     pacoteDoAluno: (
       alvo: AlvoPacoteAluno,
     ) => Effect.Effect<PacoteContratado, Error>,
@@ -23,7 +25,7 @@ export const criarLeitorDoCatalogoElegivel =
     Effect.gen(function* () {
       const pacote = yield* pacoteDoAluno(alvo);
       return yield* banco.executar(
-        { empresaId: alvo.empresaId, usuarioId: null },
+        { empresaId: alvo.empresaId, usuarioId: ator.usuarioId },
         (tx) =>
           Effect.gen(function* () {
             yield* prepararEscopoConteudo(tx, false, pacote);

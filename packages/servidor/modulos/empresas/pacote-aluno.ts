@@ -1,4 +1,7 @@
-import type { AlvoPacoteAluno } from "@mind/contrato";
+import type {
+  AlvoPacoteAluno,
+  IdentidadeServicoRecomendacao,
+} from "@mind/contrato";
 import { eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
@@ -7,6 +10,7 @@ import { EmpresaNaoEncontrada } from "./operacoes";
 import { pacotesContratados } from "./schema";
 
 export type ConsultarVinculoAtivoParaPacote = (
+  ator: IdentidadeServicoRecomendacao,
   alvo: AlvoPacoteAluno,
 ) => Effect.Effect<AlvoPacoteAluno | null, Error>;
 
@@ -18,11 +22,12 @@ export class VinculoInvalidoParaPacote extends Data.TaggedError(
 export const criarLeitorDoPacoteDoAlunoAtivo =
   (
     banco: BancoComContexto,
+    ator: IdentidadeServicoRecomendacao,
     consultarVinculo: ConsultarVinculoAtivoParaPacote,
   ) =>
   (alvo: AlvoPacoteAluno) =>
     Effect.gen(function* () {
-      const vinculo = yield* consultarVinculo(alvo);
+      const vinculo = yield* consultarVinculo(ator, alvo);
       if (
         vinculo === null ||
         vinculo.empresaId !== alvo.empresaId ||
@@ -31,7 +36,7 @@ export const criarLeitorDoPacoteDoAlunoAtivo =
         return yield* new VinculoInvalidoParaPacote();
 
       return yield* banco.executar(
-        { empresaId: alvo.empresaId, usuarioId: null },
+        { empresaId: alvo.empresaId, usuarioId: ator.usuarioId },
         ({ consultas }) =>
           Effect.gen(function* () {
             const [pacote] = yield* consultas

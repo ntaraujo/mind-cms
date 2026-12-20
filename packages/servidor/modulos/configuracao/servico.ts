@@ -13,6 +13,7 @@ import {
   type ContextoConfiguracao,
   type FiltroSobrescritas,
   type GravarSobrescrita,
+  type IdentidadeServicoRecomendacao,
   type RemoverSobrescrita,
   type LerConfiguracao,
   type OrigemSobrescrita,
@@ -138,6 +139,7 @@ type VinculoAtivoParaConfiguracao = AlunoDaConfiguracao & {
 };
 
 type ConsultarVinculoAtivoParaConfiguracao = (
+  ator: IdentidadeServicoRecomendacao,
   alvo: AlunoDaConfiguracao,
 ) => Effect.Effect<VinculoAtivoParaConfiguracao | null, Error>;
 
@@ -149,11 +151,12 @@ class VinculoInvalidoParaConfiguracao extends Data.TaggedError(
 export const criarLeitorDeAtribuicoesEfetivas =
   (
     banco: BancoComContexto,
+    ator: IdentidadeServicoRecomendacao,
     consultarVinculoAtivo: ConsultarVinculoAtivoParaConfiguracao,
   ) =>
   (alvo: AlunoDaConfiguracao) =>
     Effect.gen(function* () {
-      const vinculo = yield* consultarVinculoAtivo(alvo);
+      const vinculo = yield* consultarVinculoAtivo(ator, alvo);
       if (
         vinculo === null ||
         vinculo.empresaId !== alvo.empresaId ||
@@ -162,7 +165,7 @@ export const criarLeitorDeAtribuicoesEfetivas =
         return yield* new VinculoInvalidoParaConfiguracao();
 
       const { obrigatorios, prioridades } = yield* lerConfiguracaoEfetiva(
-        { empresaId: alvo.empresaId, usuarioId: null },
+        { empresaId: alvo.empresaId, usuarioId: ator.usuarioId },
         {
           ...contextoMinhaConfiguracao(alvo),
           recorte:

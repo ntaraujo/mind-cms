@@ -36,3 +36,9 @@ operação; empresa ausente ou indisponibilidade da fonte não viram catálogo v
 O contrato HTTP existente não mudou. A composição não foi ligada ao Worker
 ou à fila e ainda precisa do leitor real de vínculo ativo de Identidade.
 Não usa `empresas.configuracao` porque essa rota exige sessão real.
+
+A composição de recálculo do Worker emite a identidade de serviço tipada de
+Recomendação e a passa às capacidades de vínculo, enumeração e progresso.
+Configuração, Empresas, Conteúdo e Recomendação usam o identificador do
+serviço no contexto transacional da empresa alvo. A composição ainda não é
+instalada no consumidor da fila.
