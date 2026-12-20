@@ -1,6 +1,7 @@
 import {
   checkinIdSchema,
   eventoDominioIdSchema,
+  type ConsentimentoId,
   type ContextoAutenticado,
   type JornadaId,
   type PerguntaBemEstarId,
@@ -14,6 +15,7 @@ import { Clock, Data, Effect } from "effect";
 
 import {
   ServicoBanco,
+  type ErroBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
 import {
@@ -29,6 +31,15 @@ export class CheckinConflito extends Data.TaggedError("CheckinConflito")<{}> {}
 export class RespostasInvalidas extends Data.TaggedError(
   "RespostasInvalidas",
 )<{}> {}
+export class ConsentimentoNaoConcedido extends Data.TaggedError(
+  "ConsentimentoNaoConcedido",
+)<{}> {}
+
+export type VerificarConsentimentoCheckin = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+  consentimentoId: ConsentimentoId,
+) => Effect.Effect<boolean, ErroBanco>;
 
 const questionarioDaEmpresa = (
   tx: TransacaoComContexto,
@@ -173,11 +184,20 @@ export const auditarNegacaoBemEstar = (
 export const responderCheckin = (
   contexto: ContextoAutenticado,
   entrada: ResponderCheckin,
+  verificarConsentimento: VerificarConsentimentoCheckin,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
+        if (
+          !(yield* verificarConsentimento(
+            tx,
+            contexto,
+            entrada.consentimentoId,
+          ))
+        )
+          return yield* new ConsentimentoNaoConcedido();
         const questionario = yield* questionarioDaEmpresa(tx, contexto);
         if (entrada.questionarioId !== questionario.id)
           return yield* new CheckinConflito();

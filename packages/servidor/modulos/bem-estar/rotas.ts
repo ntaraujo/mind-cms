@@ -1,9 +1,4 @@
-import {
-  contrato,
-  finalidadeCheckinBemEstar,
-  type ClienteContrato,
-  type LerBemEstarLigado,
-} from "@mind/contrato";
+import { contrato, type LerBemEstarLigado } from "@mind/contrato";
 import { implement } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -15,13 +10,14 @@ import {
   lerMinhaEvolucao,
   lerQuestionarioAtivo,
   responderCheckin,
+  type VerificarConsentimentoCheckin,
 } from "./servico";
 
 export const criarRotasBemEstar = (
   resolver: ResolvedorContextos,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
   lerBemEstarLigado: LerBemEstarLigado,
-  minhaPrivacidade: ClienteContrato["privacidade"]["minhaPrivacidade"],
+  verificarConsentimento: VerificarConsentimentoCheckin,
 ) => {
   const rotas = implement(contrato.bemEstar).use(async ({ errors, next }) => {
     const contexto = await resolver.autenticado();
@@ -61,25 +57,23 @@ export const criarRotasBemEstar = (
           throw errors.CONFLITO({
             message: "O check-in está desligado na sua empresa",
           });
-        const { consentimentos } = await minhaPrivacidade();
-        if (
-          !consentimentos.some(
-            (item) =>
-              item.id === input.consentimentoId &&
-              item.finalidade === finalidadeCheckinBemEstar &&
-              item.decisao === "concedido",
-          )
-        ) {
-          await rodar(
-            auditarNegacaoBemEstar(context, "bemEstar.responderCheckin"),
-          );
-          throw errors.SEM_PERMISSAO({
-            message: "O check-in exige consentimento",
-          });
-        }
         return rodar(
-          responderCheckin(context, input).pipe(
+          responderCheckin(context, input, verificarConsentimento).pipe(
             Effect.catchTags({
+              ConsentimentoNaoConcedido: (cause) =>
+                auditarNegacaoBemEstar(
+                  context,
+                  "bemEstar.responderCheckin",
+                ).pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      errors.SEM_PERMISSAO({
+                        message: "O check-in exige consentimento",
+                        cause,
+                      }),
+                    ),
+                  ),
+                ),
               QuestionarioNaoConfigurado: (cause) =>
                 Effect.fail(
                   errors.CONFLITO({
