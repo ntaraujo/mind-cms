@@ -7,12 +7,14 @@ import {
 
 import type { ContextoAutenticado, ContextoChaveApi } from "./contexto";
 import { errosBase } from "./erros";
+import type { EventoDominio } from "./eventos";
 
 export const requisitosContexto = [
   "publico",
   "autenticado",
   "chave-api",
   "sessao-ou-chave-api",
+  "indexacao-conteudo",
 ] as const;
 export type RequisitoContexto = (typeof requisitosContexto)[number];
 
@@ -25,6 +27,14 @@ export interface ContextosPorRequisito {
   readonly autenticado: ContextoAutenticado;
   readonly "chave-api": ContextoChaveApi;
   readonly "sessao-ou-chave-api": CredencialGestao;
+  readonly "indexacao-conteudo": EventoPublicacaoParaIndice;
+}
+export type EventoPublicacaoParaIndice = Extract<
+  EventoDominio,
+  { tipo: "aula.publicada" | "documento_apoio.publicado" }
+>;
+export interface ContextoIndexacaoConteudo {
+  readonly publicacaoParaIndexacao: EventoPublicacaoParaIndice | null;
 }
 export type ContextoRequisitado<R extends RequisitoContexto> =
   ContextosPorRequisito[R];

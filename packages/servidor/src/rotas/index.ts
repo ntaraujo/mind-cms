@@ -1,5 +1,10 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import {
+  contrato,
+  type ClienteContrato,
+  type EmpresaId,
+  type EventoPublicacaoParaIndice,
+} from "@mind/contrato";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
@@ -9,6 +14,7 @@ import {
 import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
 import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
+import { criarRotasIndexacaoConteudo } from "../../modulos/conteudo/indice";
 
 import {
   criarRotasMidia,
@@ -21,6 +27,14 @@ import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+
+export const criarClienteIndexacaoConteudo = (
+  abrirBanco: Parameters<typeof criarRotasIndexacaoConteudo>[0],
+  publicacao: EventoPublicacaoParaIndice,
+) =>
+  createRouterClient(criarRotasIndexacaoConteudo(abrirBanco), {
+    context: { publicacaoParaIndexacao: publicacao },
+  });
 
 export const criarRouter = (
   resolver: ResolvedorContextos,
