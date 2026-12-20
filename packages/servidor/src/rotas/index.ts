@@ -87,6 +87,17 @@ export const criarRouter = (
       executar,
       prazos,
       removerTitular,
+      (empresaId) =>
+        Effect.tryPromise({
+          try: async () =>
+            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na consulta de empresa para auditoria", {
+                  cause,
+                }),
+        }),
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
