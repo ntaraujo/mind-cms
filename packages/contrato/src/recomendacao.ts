@@ -164,7 +164,15 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
+export const erroBloqueioRecomendacao = {
+  RECOMENDACAO_BLOQUEIO_INDISPONIVEL: {
+    status: 503,
+    message: "Bloqueio de recomendação indisponível",
+  },
+} as const;
+
 export const errosLeituraRecomendacao = {
+  ...erroBloqueioRecomendacao,
   RECOMENDACAO_INDISPONIVEL: {
     status: 503,
     message: "Recomendação indisponível",
@@ -305,7 +313,9 @@ export const recomendacaoContrato = {
       .input(visaoAlunoSchema)
       .output(ordemCatalogoSchema),
   ),
-  perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
+  perfilInicial: rotaAutenticada((base) =>
+    base.errors(erroBloqueioRecomendacao).output(perfilInicialSchema),
+  ),
   responderPerfilInicial: rotaAutenticada((base) =>
     base
       .errors(errosRecomendacao)

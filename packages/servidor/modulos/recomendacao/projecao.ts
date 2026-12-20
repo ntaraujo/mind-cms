@@ -5,7 +5,10 @@ import type {
 } from "@mind/contrato";
 import { Cause, Effect } from "effect";
 
-import type { BancoComContexto } from "../../src/banco/servico";
+import {
+  FalhaBloqueioBanco,
+  type BancoComContexto,
+} from "../../src/banco/servico";
 import {
   decidirRecomendacao,
   type CursoRecomendacao,
@@ -45,8 +48,10 @@ export const projetarRecomendacao = (
 ) =>
   Effect.gen(function* () {
     const fonte = yield* fontes.ler(contexto, aluno).pipe(
-      Effect.mapError(
-        (causa) => new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
+      Effect.mapError((causa) =>
+        causa instanceof FalhaBloqueioBanco
+          ? causa
+          : new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
       ),
       Effect.timeout("10 seconds"),
       Effect.catchIf(Cause.isTimeoutError, (causa) =>

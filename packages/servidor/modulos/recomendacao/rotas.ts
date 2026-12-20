@@ -15,9 +15,10 @@ import {
 import { implement } from "@orpc/server";
 import { Cause, Effect } from "effect";
 
-import type {
-  BancoComContexto,
-  TransacaoComContexto,
+import {
+  FalhaBloqueioBanco,
+  type BancoComContexto,
+  type TransacaoComContexto,
 } from "../../src/banco/servico";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import {
@@ -107,9 +108,10 @@ export const criarRotasRecomendacao = (
     );
   const alunoAtivo = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
     fontes.alunoAtivo(contexto, aluno).pipe(
-      Effect.mapError(
-        (causa) =>
-          new FalhaDependenciaRecomendacao({ etapa: "vinculo", causa }),
+      Effect.mapError((causa) =>
+        causa instanceof FalhaBloqueioBanco
+          ? causa
+          : new FalhaDependenciaRecomendacao({ etapa: "vinculo", causa }),
       ),
       Effect.timeout("10 seconds"),
       Effect.catchIf(Cause.isTimeoutError, (causa) =>
@@ -122,6 +124,13 @@ export const criarRotasRecomendacao = (
       return (
         await Effect.runPromise(
           projetar(context, context.usuarioId).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaBloqueioBanco,
+              (cause) =>
+                Effect.fail(
+                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                ),
+            ),
             Effect.catchIf(
               (cause) => cause instanceof PrazoRecomendacao,
               (cause) =>
@@ -141,6 +150,13 @@ export const criarRotasRecomendacao = (
       return (
         await Effect.runPromise(
           projetar(context, context.usuarioId).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaBloqueioBanco,
+              (cause) =>
+                Effect.fail(
+                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                ),
+            ),
             Effect.catchIf(
               (cause) => cause instanceof PrazoRecomendacao,
               (cause) =>
@@ -162,13 +178,32 @@ export const criarRotasRecomendacao = (
           !context.papeis.includes("plataforma")
         ) {
           await Effect.runPromise(
-            auditar(context, "acesso_negado", "recomendacao.inicioDoAluno"),
+            auditar(
+              context,
+              "acesso_negado",
+              "recomendacao.inicioDoAluno",
+            ).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
+            ),
           );
           throw errors.SEM_PERMISSAO();
         }
         if (
           !(await Effect.runPromise(
             alunoAtivo(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
               Effect.catchIf(
                 (cause) => cause instanceof PrazoRecomendacao,
                 (cause) =>
@@ -183,16 +218,47 @@ export const criarRotasRecomendacao = (
           ))
         ) {
           await Effect.runPromise(
-            auditar(context, "acesso_negado", "recomendacao.inicioDoAluno"),
+            auditar(
+              context,
+              "acesso_negado",
+              "recomendacao.inicioDoAluno",
+            ).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
+            ),
           );
           throw errors.NAO_ENCONTRADO();
         }
         await Effect.runPromise(
-          auditar(context, "leitura_sensivel", "recomendacao.inicioDoAluno"),
+          auditar(
+            context,
+            "leitura_sensivel",
+            "recomendacao.inicioDoAluno",
+          ).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaBloqueioBanco,
+              (cause) =>
+                Effect.fail(
+                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                ),
+            ),
+          ),
         );
         return (
           await Effect.runPromise(
             projetar(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
               Effect.catchIf(
                 (cause) => cause instanceof PrazoRecomendacao,
                 (cause) =>
@@ -219,6 +285,14 @@ export const criarRotasRecomendacao = (
               context,
               "acesso_negado",
               "recomendacao.ordemCatalogoDoAluno",
+            ).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
             ),
           );
           throw errors.SEM_PERMISSAO();
@@ -226,6 +300,13 @@ export const criarRotasRecomendacao = (
         if (
           !(await Effect.runPromise(
             alunoAtivo(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
               Effect.catchIf(
                 (cause) => cause instanceof PrazoRecomendacao,
                 (cause) =>
@@ -244,6 +325,14 @@ export const criarRotasRecomendacao = (
               context,
               "acesso_negado",
               "recomendacao.ordemCatalogoDoAluno",
+            ).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
             ),
           );
           throw errors.NAO_ENCONTRADO();
@@ -253,11 +342,26 @@ export const criarRotasRecomendacao = (
             context,
             "leitura_sensivel",
             "recomendacao.ordemCatalogoDoAluno",
+          ).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaBloqueioBanco,
+              (cause) =>
+                Effect.fail(
+                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                ),
+            ),
           ),
         );
         return (
           await Effect.runPromise(
             projetar(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
               Effect.catchIf(
                 (cause) => cause instanceof PrazoRecomendacao,
                 (cause) =>
@@ -283,6 +387,12 @@ export const criarRotasRecomendacao = (
               lerPerfil(tx, context),
             );
           }),
+        ).pipe(
+          Effect.catchIf(
+            (cause) => cause instanceof FalhaBloqueioBanco,
+            (cause) =>
+              Effect.fail(errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause })),
+          ),
         ),
       );
       return perfil === null
@@ -341,12 +451,13 @@ export const criarRotasRecomendacao = (
                   const fonte = yield* fontes
                     .ler(context, context.usuarioId)
                     .pipe(
-                      Effect.mapError(
-                        (causa) =>
-                          new FalhaDependenciaRecomendacao({
-                            etapa: "fontes",
-                            causa,
-                          }),
+                      Effect.mapError((causa) =>
+                        causa instanceof FalhaBloqueioBanco
+                          ? causa
+                          : new FalhaDependenciaRecomendacao({
+                              etapa: "fontes",
+                              causa,
+                            }),
                       ),
                       Effect.timeout("10 seconds"),
                       Effect.catchIf(Cause.isTimeoutError, (causa) =>
@@ -420,6 +531,13 @@ export const criarRotasRecomendacao = (
               );
             }),
           ).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaBloqueioBanco,
+              (cause) =>
+                Effect.fail(
+                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                ),
+            ),
             Effect.catchIf(
               (cause) => cause instanceof PrazoRecomendacao,
               (cause) =>
