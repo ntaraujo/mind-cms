@@ -771,13 +771,9 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       }),
     daAula: (contexto: ContextoAutenticado, id: AulaId) =>
       Effect.gen(function* () {
-        const { cursoId } = yield* anteciparPrazo(
-          dependencias.aula(contexto, id),
+        const aula = yield* anteciparPrazo(
+          dependencias.aulaPublicada(contexto, id),
         );
-        const curso = yield* anteciparPrazo(
-          dependencias.curso(contexto, cursoId),
-        );
-        const { aula } = yield* acharAula(curso, id);
         const limite =
           aula.tipo === "video"
             ? yield* limiteVideo(contexto)

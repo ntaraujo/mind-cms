@@ -1,5 +1,6 @@
 import type {
   AulaId,
+  AulaPublicada,
   AulaResumo,
   ClienteContrato,
   ContextoAutenticado,
@@ -19,7 +20,7 @@ import {
 type Conteudo = ClienteContrato["conteudo"];
 type PortasCatalogoProgresso = Pick<
   DependenciasProgresso,
-  "cursos" | "curso" | "aula" | "jornada"
+  "cursos" | "curso" | "aula" | "aulaPublicada" | "jornada"
 >;
 
 class ConteudoNaoEncontradoNoProgresso extends ProgressoNaoEncontrado {
@@ -77,33 +78,33 @@ const lerAula = (conteudo: Conteudo, aulaId: AulaId) =>
     conteudo.aula({ aulaId }, { signal }),
   );
 
-const projetarAula = (
-  conteudo: Conteudo,
-  resumo: AulaResumo,
-): Effect.Effect<
-  AulaNoProgresso,
-  FalhaDependenciaProgresso | ProgressoNaoEncontrado
-> => {
+const projetarPublicada = (
+  aula: AulaPublicada,
+): Effect.Effect<AulaNoProgresso, FalhaDependenciaProgresso> => {
+  const { id, tipo, duracaoMinutos } = aula;
+  if (tipo !== "video") return Effect.succeed({ id, tipo, duracaoMinutos });
+  const [video, segundo] = aula.blocos.filter(
+    (bloco) => bloco.tipo === "video",
+  );
+  if (video === undefined) return projecaoInvalida(id, "video_ausente");
+  if (segundo !== undefined) return projecaoInvalida(id, "videos_ambiguos");
+  return Effect.succeed({
+    id,
+    tipo,
+    duracaoMinutos,
+    duracaoSegundos: video.duracaoSegundos,
+  });
+};
+
+const projetarAula = (conteudo: Conteudo, resumo: AulaResumo) => {
   const { id, tipo, duracaoMinutos } = resumo;
   if (tipo !== "video") return Effect.succeed({ id, tipo, duracaoMinutos });
-
   return lerAula(conteudo, id).pipe(
-    Effect.flatMap(({ aula }) => {
-      if (aula.tipo !== "video") {
-        return projecaoInvalida(id, "video_ausente");
-      }
-      const [video, segundo] = aula.blocos.filter(
-        (bloco) => bloco.tipo === "video",
-      );
-      if (video === undefined) return projecaoInvalida(id, "video_ausente");
-      if (segundo !== undefined) return projecaoInvalida(id, "videos_ambiguos");
-      return Effect.succeed({
-        id,
-        tipo,
-        duracaoMinutos: aula.duracaoMinutos,
-        duracaoSegundos: video.duracaoSegundos,
-      });
-    }),
+    Effect.flatMap(({ aula }) =>
+      aula.tipo === "video"
+        ? projetarPublicada(aula)
+        : projecaoInvalida(id, "video_ausente"),
+    ),
   );
 };
 
@@ -143,6 +144,10 @@ export const criarCatalogoProgresso = (
       );
       return yield* Effect.forEach(ids, (id) => lerCurso(conteudo, id));
     }),
+  aulaPublicada: (contexto, aulaId) =>
+    lerAula(cliente(contexto), aulaId).pipe(
+      Effect.flatMap(({ aula }) => projetarPublicada(aula)),
+    ),
   aula: (contexto, aulaId) =>
     lerAula(cliente(contexto), aulaId).pipe(
       Effect.flatMap(({ aula, curso }) => {
