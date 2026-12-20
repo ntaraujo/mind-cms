@@ -347,3 +347,16 @@ export const carregarCatalogo = (arquivos: ArquivosConteudo): Catalogo => {
     ),
   };
 };
+
+/** A primeira frase do "aplique isso", sem marcas, para o lembrete. */
+export const acaoDoAplique = (aula: AulaCatalogo): string | null => {
+  const aplique = aula.publicada.blocos.find(
+    (bloco) => bloco.tipo === "aplique",
+  );
+  if (aplique === undefined || aplique.tipo !== "aplique") return null;
+  const primeiro = aplique.conteudo.find((no) => no.tipo === "paragrafo");
+  if (primeiro === undefined || primeiro.tipo !== "paragrafo") return null;
+  const texto = primeiro.trechos.map((trecho) => trecho.texto).join("");
+  const frase = /^.+?[.!?](?=\s|$)/.exec(texto)?.[0];
+  return frase === undefined ? texto : frase;
+};

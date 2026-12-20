@@ -1,12 +1,13 @@
 import {
-  arquivoMidiaIdSchema,
   aulaIdSchema,
   codigoQrSchema,
   cursoIdSchema,
+  empresaIdSchema,
   eventoAoVivoIdSchema,
   jornadaIdSchema,
   sessaoIdSchema,
   usuarioIdSchema,
+  type EmpresaId,
   type EventoAoVivoResumo,
   type IngressoAoVivo,
   type PresencaAoVivo,
@@ -14,115 +15,268 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
-export type SessaoMock = SessaoAoVivo & { readonly link: string | null };
-export type IngressoMock = {
+const MINUTO_MS = 60_000;
+const DIA_MS = 24 * 60 * MINUTO_MS;
+
+export interface SessaoMock {
+  readonly empresaId: EmpresaId;
+  sessao: SessaoAoVivo;
+  readonly link: string | null;
+}
+
+export interface EventoMock {
+  readonly empresaId: EmpresaId;
+  readonly resumo: EventoAoVivoResumo;
+}
+
+export interface IngressoMock {
+  readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId;
   ingresso: IngressoAoVivo;
-};
-export type PresencaMock = {
+}
+
+export interface PresencaMock {
+  readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId;
   presenca: PresencaAoVivo;
+}
+
+const lumen = empresaIdSchema.parse("empresa-lumen");
+const ponte = empresaIdSchema.parse("empresa-ponte");
+const marina = usuarioIdSchema.parse("usuario-marina");
+
+const proximaOcorrencia = (agora: Date, diaDaSemana: number, hora: number) => {
+  const data = new Date(agora);
+  data.setUTCHours(hora, 0, 0, 0);
+  data.setUTCDate(
+    data.getUTCDate() + ((diaDaSemana - data.getUTCDay() + 7) % 7),
+  );
+  if (data.getTime() <= agora.getTime()) data.setUTCDate(data.getUTCDate() + 7);
+  return data;
 };
 
-export const historiaAoVivo = (hoje: number) => {
-  const dia = 86_400_000;
-  const minuto = 60_000;
-  const jornadaId = jornadaIdSchema.parse("flow");
-  const cursoId = cursoIdSchema.parse("flow-conversas-dificeis");
-  const aluno = usuarioIdSchema.parse("aluno-demonstracao");
+const somar = (data: Date, ms: number) => new Date(data.getTime() + ms);
 
-  const passado = {
-    id: eventoAoVivoIdSchema.parse("live-feedback-sem-pressa"),
-    titulo: "Live: feedback sem pressa",
-    inicio: new Date(hoje - 7 * dia).toISOString(),
-    duracaoMinutos: 45,
-    modalidade: "online",
-    local: "Sala online",
-    jornadaId,
-  } satisfies EventoAoVivoResumo;
-  const futuro = {
-    id: eventoAoVivoIdSchema.parse("live-conversas-dificeis"),
-    titulo: "Live: um roteiro para conversas difíceis",
-    inicio: new Date(hoje + 7 * dia).toISOString(),
-    duracaoMinutos: 45,
-    modalidade: "online",
-    local: "Sala online",
-    jornadaId,
-  } satisfies EventoAoVivoResumo;
-  const summit = {
-    id: eventoAoVivoIdSchema.parse("summit-demonstracao"),
-    titulo: "Encontro: aprendizado e confiança",
-    inicio: new Date(hoje - 5 * minuto).toISOString(),
-    duracaoMinutos: 60,
-    modalidade: "presencial",
-    local: "Centro de encontros fictício",
-    jornadaId,
-  } satisfies EventoAoVivoResumo;
+/**
+ * A agenda com que o mock sobe, nos ids do catálogo e de Empresas: um
+ * encontro online e uma oficina presencial acontecendo agora na Lumen, uma
+ * live passada com presença; na Ponte, uma sessão presencial e um encontro
+ * híbrido. As datas são relativas a quando o mock sobe.
+ */
+export const historiaEventosAoVivo = (agora: Date) => {
+  type Dados = {
+    empresaId: EmpresaId;
+    id: string;
+    titulo: string;
+    jornada: string;
+    inicio: Date;
+    duracaoMinutos: number;
+    local: string;
+    sessoes: {
+      id: string;
+      titulo: string;
+      curso: string;
+      aula: string;
+      inicio: Date;
+      minutos: number;
+      modalidade: SessaoAoVivo["modalidade"];
+      sala: string | null;
+      link: string | null;
+    }[];
+  };
+  const quinta = proximaOcorrencia(agora, 4, 22);
+  const oficina = new Date(agora.getTime() - 20 * MINUTO_MS);
+  const passada = new Date(agora.getTime() - 9 * DIA_MS);
+  passada.setUTCHours(21, 30, 0, 0);
+  const terca = proximaOcorrencia(agora, 2, 9);
+  const hibrido = somar(agora, -10 * MINUTO_MS);
 
-  const sessaoPassada = sessaoIdSchema.parse("sessao-feedback-sem-pressa");
-  const sessoes: SessaoMock[] = [
+  const dados: Dados[] = [
     {
-      id: sessaoPassada,
-      eventoId: passado.id,
-      jornadaId,
-      cursoId,
-      aulaId: aulaIdSchema.parse("flow-conversas-dificeis-aula-1"),
-      titulo: passado.titulo,
-      modalidade: "online",
-      inicio: passado.inicio,
-      fim: new Date(Date.parse(passado.inicio) + 45 * minuto).toISOString(),
-      sala: null,
-      link: "https://aovivo.example.invalid/feedback",
-      gravacaoId: arquivoMidiaIdSchema.parse("gravacao-demo-feedback"),
+      empresaId: lumen,
+      id: "evento-conversas-ao-vivo",
+      titulo: "Encontro ao vivo: conversas difíceis na prática",
+      jornada: "flow",
+      inicio: quinta,
+      duracaoMinutos: 60,
+      local: "Sala online da plataforma",
+      sessoes: [
+        {
+          id: "sessao-conversas-ao-vivo",
+          titulo: "Roteiro para a conversa que você está adiando",
+          curso: "conversas-dificeis",
+          aula: "conversas-dificeis-01",
+          inicio: quinta,
+          minutos: 60,
+          modalidade: "online",
+          sala: null,
+          link: "https://example.com/#sala-demo-conversas",
+        },
+      ],
     },
     {
-      id: sessaoIdSchema.parse("sessao-conversas-dificeis"),
-      eventoId: futuro.id,
-      jornadaId,
-      cursoId,
-      aulaId: aulaIdSchema.parse("flow-conversas-dificeis-aula-2"),
-      titulo: futuro.titulo,
-      modalidade: "online",
-      inicio: futuro.inicio,
-      fim: new Date(Date.parse(futuro.inicio) + 45 * minuto).toISOString(),
-      sala: null,
-      link: "https://aovivo.example.invalid/conversas",
-      gravacaoId: null,
+      empresaId: lumen,
+      id: "evento-oficina-foco",
+      titulo: "Oficina presencial: foco no trabalho híbrido",
+      jornada: "flow",
+      inicio: oficina,
+      duracaoMinutos: 130,
+      local: "Sede da Lumen Energia, 4º andar",
+      sessoes: [
+        {
+          id: "sessao-oficina-foco-abertura",
+          titulo: "Abertura: o custo das interrupções",
+          curso: "foco-e-atencao-no-trabalho-hibrido",
+          aula: "foco-e-atencao-no-trabalho-hibrido-01",
+          inicio: oficina,
+          minutos: 60,
+          modalidade: "presencial",
+          sala: "Sala Ipê",
+          link: null,
+        },
+        {
+          id: "sessao-oficina-foco-pratica",
+          titulo: "Prática: montar blocos de foco na agenda",
+          curso: "foco-e-atencao-no-trabalho-hibrido",
+          aula: "foco-e-atencao-no-trabalho-hibrido-02",
+          inicio: somar(oficina, 70 * MINUTO_MS),
+          minutos: 60,
+          modalidade: "presencial",
+          sala: "Sala Jatobá",
+          link: null,
+        },
+      ],
     },
     {
-      id: sessaoIdSchema.parse("sessao-summit-demonstracao"),
-      eventoId: summit.id,
-      jornadaId,
-      cursoId,
-      aulaId: aulaIdSchema.parse("flow-conversas-dificeis-aula-3"),
-      titulo: "Escuta e segurança nas equipes",
-      modalidade: "presencial",
-      inicio: summit.inicio,
-      fim: new Date(Date.parse(summit.inicio) + 60 * minuto).toISOString(),
-      sala: "Sala Ipê",
-      link: null,
-      gravacaoId: null,
+      empresaId: lumen,
+      id: "evento-decidir-incompleto",
+      titulo: "Live: decidir com informação incompleta",
+      jornada: "flow",
+      inicio: passada,
+      duracaoMinutos: 45,
+      local: "Sala online da plataforma",
+      sessoes: [
+        {
+          id: "sessao-decidir-incompleto",
+          titulo: "Perguntas e respostas com a turma",
+          curso: "decisao-sob-pressao",
+          aula: "decisao-sob-pressao-02",
+          inicio: passada,
+          minutos: 45,
+          modalidade: "online",
+          sala: null,
+          link: "https://example.com/#sala-demo-decidir",
+        },
+      ],
+    },
+    {
+      empresaId: ponte,
+      id: "evento-seguranca-presencial",
+      titulo: "Sessão presencial: segurança psicológica no time",
+      jornada: "mastery",
+      inicio: terca,
+      duracaoMinutos: 120,
+      local: "Sede da Ponte Seguros, São Paulo",
+      sessoes: [
+        {
+          id: "sessao-seguranca-presencial",
+          titulo: "Como o time fala cedo",
+          curso: "seguranca-psicologica-na-pratica",
+          aula: "seguranca-psicologica-na-pratica-01",
+          inicio: terca,
+          minutos: 120,
+          modalidade: "presencial",
+          sala: "Auditório do 3º andar",
+          link: null,
+        },
+      ],
+    },
+    {
+      empresaId: ponte,
+      id: "evento-riscos-conversa-aberta",
+      titulo: "Riscos psicossociais: conversa aberta com a liderança",
+      jornada: "focus",
+      inicio: hibrido,
+      duracaoMinutos: 60,
+      local: "Sede da Ponte Seguros e sala online",
+      sessoes: [
+        {
+          id: "sessao-riscos-conversa-aberta",
+          titulo: "O que a liderança faz com o que ouve",
+          curso: "riscos-psicossociais-no-trabalho",
+          aula: "riscos-psicossociais-no-trabalho-01",
+          inicio: hibrido,
+          minutos: 60,
+          modalidade: "hibrido",
+          sala: "Sala Aroeira, 2º andar",
+          link: "https://example.com/#sala-demo-riscos",
+        },
+      ],
     },
   ];
-  const ingressos: IngressoMock[] = [passado, futuro, summit].map((evento) => ({
-    usuarioId: aluno,
+
+  const eventos: EventoMock[] = dados.map((item) => {
+    const [primeira] = item.sessoes;
+    if (primeira === undefined) {
+      throw new Error(`Evento ${item.id} sem sessão na história do mock`);
+    }
+    return {
+      empresaId: item.empresaId,
+      resumo: {
+        id: eventoAoVivoIdSchema.parse(item.id),
+        jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
+        titulo: item.titulo,
+        inicio: item.inicio.toISOString(),
+        duracaoMinutos: item.duracaoMinutos,
+        modalidade: primeira.modalidade,
+        local: item.local,
+      },
+    };
+  });
+  const sessoes: SessaoMock[] = dados.flatMap((item) =>
+    item.sessoes.map((sessao) => ({
+      empresaId: item.empresaId,
+      link: sessao.link,
+      sessao: {
+        id: sessaoIdSchema.parse(sessao.id),
+        eventoId: eventoAoVivoIdSchema.parse(item.id),
+        titulo: sessao.titulo,
+        inicio: sessao.inicio.toISOString(),
+        fim: somar(sessao.inicio, sessao.minutos * MINUTO_MS).toISOString(),
+        jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
+        cursoId: cursoIdSchema.parse(`curso-${sessao.curso}`),
+        aulaId: aulaIdSchema.parse(`aula-${sessao.aula}`),
+        modalidade: sessao.modalidade,
+        sala: sessao.sala,
+        gravacaoId: null,
+      },
+    })),
+  );
+  const confirmadoEm = somar(agora, -12 * DIA_MS).toISOString();
+  const ingressos: IngressoMock[] = [
+    "evento-oficina-foco",
+    "evento-decidir-incompleto",
+  ].map((id) => ({
+    empresaId: lumen,
+    usuarioId: marina,
     ingresso: {
-      eventoId: evento.id,
+      eventoId: eventoAoVivoIdSchema.parse(id),
       codigoQr: codigoQrSchema.parse(crypto.randomUUID()),
-      confirmadoEm: new Date(hoje - 14 * dia).toISOString(),
-      credenciadoEm: evento.id === summit.id ? summit.inicio : null,
+      confirmadoEm,
+      credenciadoEm: null,
     },
   }));
   const presencas: PresencaMock[] = [
     {
-      usuarioId: aluno,
+      empresaId: lumen,
+      usuarioId: marina,
       presenca: {
-        sessaoId: sessaoPassada,
-        registradaEm: passado.inicio,
-        origem: "webhook",
-        duracaoSegundos: 2_400,
+        sessaoId: sessaoIdSchema.parse("sessao-decidir-incompleto"),
+        registradaEm: somar(passada, 2 * MINUTO_MS).toISOString(),
+        origem: "link",
+        duracaoSegundos: 41 * 60,
       },
     },
   ];
-  return { eventos: [passado, futuro, summit], sessoes, ingressos, presencas };
+  return { eventos, sessoes, ingressos, presencas };
 };
