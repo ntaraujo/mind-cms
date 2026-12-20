@@ -1,12 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
-  foreignKey,
   index,
   integer,
   pgPolicy,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -131,6 +129,16 @@ export const verificacaoIdentidade = pgTable.withRLS(
   ],
 );
 
+/**
+ * O nome confirmado para certificado vive no próprio vínculo, só para
+ * aluno (admin fica nulo): quem cria o vínculo grava o nome na mesma
+ * transação, pela policy de empresa já existente, e remover usuário ou
+ * vínculo apaga o nome junto. A única policy nova é a leitura estreita
+ * de serviço autorizada: papel aluno, nome não-nulo e escopo exato do
+ * alvo em `app.escopo`, codificado com o comprimento da empresa para
+ * pares com `:` nos IDs não colidirem, sem variável transacional nova.
+ * No contexto de serviço nenhuma outra tabela de identidade é legível.
+ */
 export const membroIdentidade = pgTable.withRLS(
   "identidade_membro",
   {
@@ -142,6 +150,7 @@ export const membroIdentidade = pgTable.withRLS(
       .notNull()
       .references(() => usuarioIdentidade.id, { onDelete: "cascade" }),
     role: text("papel", { enum: ["aluno", "admin"] }).notNull(),
+    nomeCertificado: text("nome_certificado"),
     createdAt: data("criado_em").notNull(),
   },
   (tabela) => [
@@ -154,72 +163,17 @@ export const membroIdentidade = pgTable.withRLS(
       to: papelAplicacao,
       using: sql`${credenciais} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
     }),
+    pgPolicy("identidade_membro_nome_certificado_servico", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${tabela.role} = 'aluno' and ${tabela.nomeCertificado} is not null and current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', length(${tabela.organizationId}), ':', ${tabela.organizationId}, ':', ${tabela.userId})`,
+    }),
     uniqueIndex("identidade_membro_empresa_usuario_idx").on(
       tabela.organizationId,
       tabela.userId,
     ),
     index("identidade_membro_usuario_idx").on(tabela.userId),
   ],
-);
-
-/**
- * Projeção mínima para certificado: só o nome do aluno vinculado.
- * A fonte é `identidade_usuario.nome`; quem cria o vínculo grava a projeção
- * na mesma transação. O serviço lê esta relação, nunca o perfil completo.
- * Empresa e usuário do alvo vão em configurações transacionais dedicadas e
- * separadas (sem concatenação): IDs aceitam qualquer texto não vazio,
- * inclusive `:`; codificar o par numa string só colidiria pares distintos.
- */
-export const nomeCertificadoIdentidade = pgTable.withRLS(
-  "identidade_nome_certificado",
-  {
-    empresaId: text("empresa_id").notNull(),
-    usuarioId: text("usuario_id").notNull(),
-    nome: text("nome").notNull(),
-  },
-  (tabela) => {
-    const escrita = sql`${credenciais} and ${tabela.empresaId} = current_setting('app.empresa_id', true)`;
-    return [
-      primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
-      foreignKey({
-        name: "identidade_nome_certificado_vinculo",
-        columns: [tabela.empresaId, tabela.usuarioId],
-        foreignColumns: [
-          membroIdentidade.organizationId,
-          membroIdentidade.userId,
-        ],
-      }).onDelete("cascade"),
-      pgPolicy("identidade_nome_certificado_servico", {
-        for: "select",
-        to: papelAplicacao,
-        using: sql`current_setting('app.escopo', true) = 'identidade-servico:eventos-ao-vivo' and ${tabela.empresaId} = current_setting('app.identidade_servico_empresa_id', true) and ${tabela.usuarioId} = current_setting('app.identidade_servico_usuario_id', true)`,
-      }),
-      // Sem esta leitura estreita do dono, UPDATE/DELETE futuros com WHERE
-      // não enxergam a linha (rowCount 0): só a projeção do próprio titular
-      // na empresa do contexto, padrão de `identidade_membro_proprio`.
-      pgPolicy("identidade_nome_certificado_proprio", {
-        for: "select",
-        to: papelAplicacao,
-        using: sql`${credenciais} and ${tabela.empresaId} = current_setting('app.empresa_id', true) and ${tabela.usuarioId} = current_setting('app.usuario_id', true)`,
-      }),
-      pgPolicy("identidade_nome_certificado_criacao", {
-        for: "insert",
-        to: papelAplicacao,
-        withCheck: escrita,
-      }),
-      pgPolicy("identidade_nome_certificado_atualizacao", {
-        for: "update",
-        to: papelAplicacao,
-        using: escrita,
-        withCheck: escrita,
-      }),
-      pgPolicy("identidade_nome_certificado_remocao", {
-        for: "delete",
-        to: papelAplicacao,
-        using: escrita,
-      }),
-    ];
-  },
 );
 
 export const conviteIdentidade = pgTable.withRLS(

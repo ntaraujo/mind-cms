@@ -44,7 +44,6 @@ import type { WorkerEnv } from "../../../../alchemy.run";
 import {
   chaveIdentidade,
   membroIdentidade,
-  nomeCertificadoIdentidade,
   schemaBetterAuth,
   sessaoIdentidade,
   usuarioIdentidade,
@@ -120,6 +119,21 @@ const criarBetterAuth = (
         allowUserToCreateOrganization: false,
         roles: { aluno: memberAc, admin: papelEmpresa },
         creatorRole: "admin",
+        schema: {
+          member: {
+            additionalFields: {
+              // Nome do vínculo só para a leitura interna de certificado:
+              // nunca é entrada nem saída do Better Auth.
+              nomeCertificado: {
+                type: "string",
+                required: false,
+                input: false,
+                returned: false,
+                fieldName: "nome_certificado",
+              },
+            },
+          },
+        },
       }),
       apiKey({
         references: "organization",
@@ -151,24 +165,30 @@ const aplicarContextoIdentidade = async (
   switch (contexto.tipo) {
     case "credenciais":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
+        sql`select set_config('app.identidade_credenciais', 'sim', true)`,
       );
       return;
     case "empresa":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.escopo', 'empresa', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
+        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.escopo', 'empresa', true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true)`,
       );
       return;
     case "chave-api":
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true), set_config('app.identidade_servico_empresa_id', '', true), set_config('app.identidade_servico_usuario_id', '', true)`,
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true)`,
       );
       return;
-    case "servico-certificado":
+    case "servico-certificado": {
+      // Só app.escopo, sem variável nova: o comprimento (pontos de
+      // código, como length() no PostgreSQL) fixa onde a empresa
+      // termina, então pares com ":" nos IDs não colidem.
+      const { empresaId, usuarioId } = contexto.contexto.alvo;
+      const escopo = `identidade-servico:eventos-ao-vivo:${[...empresaId].length}:${empresaId}:${usuarioId}`;
       await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', 'identidade-servico:eventos-ao-vivo', true), set_config('app.identidade_servico_empresa_id', ${contexto.contexto.alvo.empresaId}, true), set_config('app.identidade_servico_usuario_id', ${contexto.contexto.alvo.usuarioId}, true)`,
+        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', ${escopo}, true)`,
       );
       return;
+    }
   }
 };
 
@@ -201,9 +221,10 @@ export const transacaoIdentidade = <A>(
 
 /**
  * Porta interna de nome para certificado: só a composição do Worker chama,
- * sem rota pública HTTP e sem fabricar sessão. Lê só a projeção de nome do
- * aluno vinculado; vínculo ausente/revogado ou de outra empresa é
- * `sem_vinculo`, e falha de forma/banco é `ErroIdentidade` com a causa.
+ * sem rota pública HTTP e sem fabricar sessão. Lê só o nome gravado no
+ * vínculo do aluno; vínculo ausente/revogado, de outra empresa ou sem
+ * nome é `sem_vinculo`, e falha de forma/banco é `ErroIdentidade` com
+ * a causa.
  */
 export const criarLeituraNomeCertificado =
   (url: string) =>
@@ -220,22 +241,17 @@ export const criarLeituraNomeCertificado =
           { tipo: "servico-certificado", contexto },
           async (tx) => {
             const [linha] = await tx
-              .select({ nome: nomeCertificadoIdentidade.nome })
-              .from(nomeCertificadoIdentidade)
+              .select({ nome: membroIdentidade.nomeCertificado })
+              .from(membroIdentidade)
               .where(
                 and(
-                  eq(
-                    nomeCertificadoIdentidade.empresaId,
-                    contexto.alvo.empresaId,
-                  ),
-                  eq(
-                    nomeCertificadoIdentidade.usuarioId,
-                    contexto.alvo.usuarioId,
-                  ),
+                  eq(membroIdentidade.organizationId, contexto.alvo.empresaId),
+                  eq(membroIdentidade.userId, contexto.alvo.usuarioId),
+                  eq(membroIdentidade.role, "aluno"),
                 ),
               );
             return nomeCertificadoSchema.parse(
-              linha === undefined
+              linha === undefined || linha.nome === null
                 ? { situacao: "sem_vinculo" }
                 : { situacao: "confirmado", nome: linha.nome },
             );
@@ -377,12 +393,8 @@ export const criarOperacoesIdentidade = (
           organizationId: contexto.empresaId,
           userId: usuarioId,
           role: "aluno",
+          nomeCertificado: entrada.nome,
           createdAt: agora,
-        });
-        await tx.insert(nomeCertificadoIdentidade).values({
-          empresaId: contexto.empresaId,
-          usuarioId,
-          nome: entrada.nome,
         });
         const evento = {
           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
