@@ -25,7 +25,9 @@ export interface DependenciasAcoesProgresso {
   ) => Effect.Effect<{ readonly cursoId: CursoId }, FalhaProgresso>;
   readonly curso: DependenciasLeituraProgresso["curso"];
   readonly limiteVideo: DependenciasLeituraProgresso["limiteVideo"];
-  readonly conclusao: DependenciasConclusaoProgresso;
+  readonly conclusao: (
+    contexto: ContextoAutenticado,
+  ) => DependenciasConclusaoProgresso;
 }
 
 export const criarAcoesProgresso = ({
@@ -66,7 +68,7 @@ export const criarAcoesProgresso = ({
             aulaId,
             acao,
             limite,
-            conclusao,
+            conclusao(contexto),
           ),
         );
       }).pipe(
