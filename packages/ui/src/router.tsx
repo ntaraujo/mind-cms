@@ -1,11 +1,19 @@
 import { createRouter } from "@tanstack/react-router";
 
 import { Carregando, TelaErro, TelaNaoEncontrada } from "./componentes/estados";
+import { criarCliente } from "./contrato/cliente";
 import { routeTree } from "./routeTree.gen";
 
-export const getRouter = () =>
-  createRouter({
+export const getRouter = () => {
+  let cliente: ReturnType<typeof criarCliente> | null = null;
+  return createRouter({
     routeTree,
+    context: {
+      obterCliente: () => {
+        if (cliente === null) cliente = criarCliente();
+        return cliente;
+      },
+    },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPendingMs: 150,
@@ -13,6 +21,7 @@ export const getRouter = () =>
     defaultErrorComponent: TelaErro,
     defaultNotFoundComponent: TelaNaoEncontrada,
   });
+};
 
 declare module "@tanstack/react-router" {
   interface Register {
