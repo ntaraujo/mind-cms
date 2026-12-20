@@ -17,6 +17,7 @@ import {
 } from "@mind/contrato";
 
 import type { criarDefinidores } from "./contexto";
+import type { SaidaEventos } from "./saida";
 
 const indexar = ({ chave, alvo }: IdentificadorSobrescrita) => {
   switch (alvo.camada) {
@@ -73,6 +74,7 @@ export const sobrescritasConfiguracaoDemo = [
 
 export const criarMockConfiguracao = (
   { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  saida: Pick<SaidaEventos, "registrar">,
   iniciais: readonly SobrescritaConfiguracao[] = [],
 ) => {
   const sobrescritas = new Map(
@@ -136,6 +138,18 @@ export const criarMockConfiguracao = (
     return vencedora.dado;
   };
 
+  const registrarAlteracaoDaEmpresa = (
+    { alvo, chave }: IdentificadorSobrescrita,
+    acao: "gravada" | "removida",
+  ) => {
+    // A alteração global precisa de um envelope global, não do tenant da sessão.
+    if (alvo.camada === "global") return;
+    saida.registrar(alvo.empresaId, new Date(), {
+      tipo: "configuracao.alterada",
+      payload: { alvo, chave, acao },
+    });
+  };
+
   const router = {
     ler: comSessaoOuChaveApi(configuracaoContrato.ler).handler(
       ({ context, input, errors }) => {
@@ -160,7 +174,9 @@ export const criarMockConfiguracao = (
           throw errors.SEM_PERMISSAO();
         }
         const registro: SobrescritaConfiguracao = { ...input, origem };
-        sobrescritas.set(indexar({ chave: dado.chave, alvo }), registro);
+        const entrada = { chave: dado.chave, alvo };
+        sobrescritas.set(indexar(entrada), registro);
+        registrarAlteracaoDaEmpresa(entrada, "gravada");
         return registro;
       },
     ),
@@ -176,7 +192,9 @@ export const criarMockConfiguracao = (
         ) {
           throw errors.SEM_PERMISSAO();
         }
-        return { removida: sobrescritas.delete(indexar(input)) };
+        const removida = sobrescritas.delete(indexar(input));
+        if (removida) registrarAlteracaoDaEmpresa(input, "removida");
+        return { removida };
       },
     ),
   };

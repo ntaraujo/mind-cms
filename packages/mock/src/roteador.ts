@@ -166,6 +166,7 @@ export const criarMock = (
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
   const mockConfiguracao = criarMockConfiguracao(
     definidores,
+    saida,
     sobrescritasConfiguracaoDemo,
   );
   const mockPrivacidade = criarMockPrivacidade(
