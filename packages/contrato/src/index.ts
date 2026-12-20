@@ -22,7 +22,6 @@ import { recomendacaoContrato } from "./recomendacao";
 export * from "./configuracao";
 export * from "./agendamento";
 export * from "./bem-estar";
-export * from "./bem-estar-demonstracao";
 export * from "./notificacoes";
 export * from "./tutor";
 export * from "./conteudo";

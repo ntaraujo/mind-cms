@@ -3,7 +3,6 @@ import {
   contrato,
   finalidadeCheckinBemEstar,
   sinalDeCheckinConfirmado,
-  questionarioBemEstarDemonstracao as questionario,
   calcularRespostasBemEstar,
   type CheckinRegistrado,
   type ClienteContrato,
@@ -14,6 +13,7 @@ import {
   type EventoDominioId,
   type JornadaId,
   type LerBemEstarLigado,
+  type QuestionarioBemEstar,
   type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
@@ -43,6 +43,7 @@ export const criarMockBemEstar = (
   { autenticada }: Definidores,
   dependencias: {
     readonly saida: SaidaEventos;
+    readonly questionario: QuestionarioBemEstar;
     readonly lerBemEstarLigado: LerBemEstarLigado;
     readonly privacidade: Pick<
       ClienteContrato["privacidade"],
@@ -50,7 +51,7 @@ export const criarMockBemEstar = (
     >;
   },
 ) => {
-  const { saida, privacidade, lerBemEstarLigado } = dependencias;
+  const { saida, privacidade, lerBemEstarLigado, questionario } = dependencias;
   const checkins: CheckinMock[] = [];
   const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
   /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */

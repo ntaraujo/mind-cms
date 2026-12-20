@@ -10,6 +10,7 @@ import {
   eventoEncerrado,
   encontrosDosCursos,
   eventoNoPacote,
+  questionarioBemEstarSchema,
   sessaoNoPacote,
   type ContextoAutenticado,
   type RemoverTitularCliente,
@@ -125,6 +126,19 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
   textoVisivel,
 });
 
+const carregarQuestionario = (arquivos: ArquivosConteudo) => {
+  const caminho = "bem-estar/questionario.json";
+  const bruto = arquivos.get(caminho);
+  if (bruto === undefined) {
+    throw new Error(`Questionário demonstrativo ausente: ${caminho}`);
+  }
+  try {
+    return questionarioBemEstarSchema.parse(JSON.parse(bruto));
+  } catch (cause) {
+    throw new Error(`Questionário demonstrativo inválido: ${caminho}`, { cause });
+  }
+};
+
 /**
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
@@ -135,6 +149,7 @@ export const criarMock = (
   resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
   lerCredencialChaveApi: () => string | null,
 ) => {
+  const questionario = carregarQuestionario(arquivos);
   const acervo = criarAcervoMock(arquivos);
   const { catalogo } = acervo;
   const empresas = new Map(
@@ -689,6 +704,7 @@ export const criarMock = (
     }),
     integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
+      questionario,
       lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
       privacidade: createRouterClient(mockPrivacidade),
