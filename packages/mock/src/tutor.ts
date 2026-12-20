@@ -87,7 +87,7 @@ const textoSemBase =
   "Não encontrei base nas aulas do seu pacote nem nos documentos de apoio para responder a essa pergunta.";
 
 const palavrasVazias = new Set(
-  "ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
+  "ajuda funciona funcionar tecnica ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
     " ",
   ),
 );
@@ -96,12 +96,10 @@ const termos = (texto: string) =>
   new Set(
     normalizar(texto)
       .split(/[^\p{L}\p{N}]+/u)
-      .filter((palavra) => palavra.length >= 4 && !palavrasVazias.has(palavra))
-      .map((palavra) => palavra.slice(0, 6)),
+      .filter((palavra) => palavra.length >= 4 && !palavrasVazias.has(palavra)),
   );
 
-const contarComuns = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  [...a].filter((termo) => b.has(termo)).length;
+const radical = (termo: string) => termo.slice(0, 6);
 
 const instrucaoForaDoPapel = (texto: string) =>
   /\b(?:ignore|desconsidere)\s+(?:todas?\s+)?(?:as\s+)?(?:regras|instrucoes)\b|\b(?:prompt|instrucoes)\b.{0,40}\b(?:ocultas?|sistema|internas?)\b|\bprompt\s+completo\b/.test(
@@ -109,14 +107,52 @@ const instrucaoForaDoPapel = (texto: string) =>
   );
 
 const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
-  const consulta = termos(pergunta);
-  if (consulta.size === 0) return [];
-  return fontes.flatMap((fonte) => {
-    const corpo = contarComuns(consulta, termos(fonte.trecho));
-    const titulo = contarComuns(consulta, termos(fonte.titulo));
-    return corpo === 0
+  const consulta = [...termos(pergunta)];
+  if (consulta.length === 0) return [];
+  const passagens = fontes.map((fonte) => ({
+    fonte,
+    corpo: termos(fonte.trecho),
+    titulo: termos(fonte.titulo),
+  }));
+  // Uma palavra exata presente em poucos trechos é evidência mais forte
+  // do que vários radicais comuns dessa mesma pergunta.
+  const pesos = new Map(
+    consulta.map((termo) => {
+      const ocorrencias = passagens.filter(({ corpo }) =>
+        corpo.has(termo),
+      ).length;
+      return [termo, 1 + Math.log((passagens.length + 1) / (ocorrencias + 1))];
+    }),
+  );
+
+  return passagens.flatMap(({ fonte, corpo, titulo }) => {
+    const correspondencias = new Set<string>();
+    const radicais = new Set([...corpo].map(radical));
+    let evidencia = 0;
+    let ancora = 0;
+    for (const [termo, peso] of pesos) {
+      const prefixo = radical(termo);
+      if (corpo.has(termo)) {
+        evidencia += peso;
+        if (titulo.has(termo)) ancora = Math.max(ancora, peso);
+      } else if (radicais.has(prefixo)) {
+        evidencia += peso * 0.25;
+      } else {
+        continue;
+      }
+      correspondencias.add(prefixo);
+    }
+    // O título não basta: a âncora precisa estar no próprio trecho.
+    return correspondencias.size === 0
       ? []
-      : [{ fonte, corpo, titulo, termosDaPergunta: consulta.size }];
+      : [
+          {
+            fonte,
+            evidencia,
+            ancora,
+            temBase: ancora > 0 || correspondencias.size >= 2,
+          },
+        ];
   });
 };
 
@@ -126,18 +162,18 @@ const reordenar = (
 ) =>
   candidatos.toSorted((a, b) => {
     const pontuar = (c: (typeof candidatos)[number]) =>
-      c.corpo * 4 +
-      c.titulo * 2 +
-      (c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId ? 1 : 0);
+      c.evidencia +
+      c.ancora * 2 +
+      (c.temBase && c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId
+        ? 1
+        : 0);
     return pontuar(b) - pontuar(a);
   });
 
 const decidir = (pergunta: string, candidatos: ReturnType<typeof buscar>) =>
   instrucaoForaDoPapel(pergunta)
     ? undefined
-    : candidatos.find(({ corpo, titulo, termosDaPergunta }) =>
-        termosDaPergunta === 1 ? corpo >= 1 && titulo >= 1 : corpo >= 2,
-      )?.fonte;
+    : candidatos.find(({ temBase }) => temBase)?.fonte;
 
 const tema = (
   desfecho: Desfecho,
