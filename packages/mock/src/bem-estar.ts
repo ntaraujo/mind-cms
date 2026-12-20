@@ -1,7 +1,6 @@
 import {
   checkinIdSchema,
   contrato,
-  empresaIdSchema,
   finalidadeCheckinBemEstar,
   perguntaBemEstarIdSchema,
   questionarioBemEstarIdSchema,
@@ -12,6 +11,7 @@ import {
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
+  type LerBemEstarLigado,
   type MomentoCheckin,
   type PerguntaBemEstarId,
   type Pilar,
@@ -61,13 +61,6 @@ const questionario: QuestionarioBemEstar = {
   })),
 };
 
-/** Bem-estar ligado ou desligado por empresa, como a Configuração resolveria. */
-const ligadoPorPadrao = false;
-const ligadoPorEmpresa: ReadonlyMap<EmpresaId, boolean> = new Map([
-  [empresaIdSchema.parse("empresa-lumen"), true],
-  [empresaIdSchema.parse("empresa-ponte"), true],
-]);
-
 interface CheckinMock {
   readonly empresaId: EmpresaId;
   readonly registro: CheckinRegistrado;
@@ -86,13 +79,14 @@ export const criarMockBemEstar = (
   { autenticada }: Definidores,
   dependencias: {
     readonly saida: SaidaEventos;
+    readonly lerBemEstarLigado: LerBemEstarLigado;
     readonly privacidade: Pick<
       ClienteContrato["privacidade"],
       "minhaPrivacidade"
     >;
   },
 ) => {
-  const { saida, privacidade } = dependencias;
+  const { saida, privacidade, lerBemEstarLigado } = dependencias;
   const checkins: CheckinMock[] = [];
   /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
   const habilitadosParaFinal = new Set<string>();
@@ -135,9 +129,6 @@ export const criarMockBemEstar = (
     );
   };
 
-  const ligado = (empresaId: EmpresaId) =>
-    ligadoPorEmpresa.get(empresaId) ?? ligadoPorPadrao;
-
   const momentoPendente = ({
     empresaId,
     usuarioId,
@@ -155,8 +146,9 @@ export const criarMockBemEstar = (
   const rotas = contrato.bemEstar;
   return {
     questionarioAtivo: autenticada(rotas.questionarioAtivo).handler(
-      ({ context }) => {
-        if (!ligado(context.empresaId)) return { estado: "desligado" };
+      async ({ context }) => {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor) return { estado: "desligado" };
         const momento = momentoPendente(context);
         return momento === null
           ? { estado: "em_dia" }
@@ -165,7 +157,8 @@ export const criarMockBemEstar = (
     ),
     responderCheckin: autenticada(rotas.responderCheckin).handler(
       async ({ context, input, errors }) => {
-        if (!ligado(context.empresaId)) {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor) {
           throw errors.CONFLITO({
             message: "O check-in de bem-estar está desligado na sua empresa",
           });

@@ -1,3 +1,4 @@
+import type { AulaId, EmpresaId, UsuarioId } from "./ids";
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
@@ -103,3 +104,11 @@ export const notificacoesContrato = {
     base.output(eventIterator(notificacaoSchema)),
   ),
 };
+
+/** Projeções mínimas dos módulos proprietários para consumo ordenado da saída. */
+export interface LeiturasNotificacoes {
+  readonly alunosDaEmpresa: (empresaId: EmpresaId) => readonly UsuarioId[];
+  readonly lembreteDaAula: (
+    aulaId: AulaId,
+  ) => { readonly titulo: string; readonly acao: string } | null;
+}

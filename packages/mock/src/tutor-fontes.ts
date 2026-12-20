@@ -34,7 +34,9 @@ export const fontesDasAulasTutorMock = (
         case "citacao":
           return [fonte(bloco.texto)];
         case "imagem":
-          return [fonte(bloco.legenda ?? bloco.descricao)];
+          // A descrição acessível não substitui uma legenda citável.
+          if (bloco.legenda === null) return [];
+          return [fonte(bloco.legenda)];
         case "reflita":
         case "material":
           return [];
