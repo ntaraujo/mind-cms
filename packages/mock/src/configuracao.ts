@@ -3,6 +3,7 @@ import {
   cursoIdSchema,
   empresaIdSchema,
   sobrescritaIdSchema,
+  type CadeiaAtribuicao,
   type ContextoAutenticado,
   type EmpresaId,
   type GravarSobrescrita,
@@ -71,8 +72,8 @@ const semear = (inicio: Date): readonly Sobrescrita[] =>
 export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
   const registros = new Map(semear(inicio).map((reg) => [reg.id, reg]));
   let sequencia = 0;
-  const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
-    const vencedoras = new Map<string, Sobrescrita>();
+  const resolver = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
+    const porObjeto = new Map<string, CadeiaAtribuicao>();
     for (const reg of registros.values()) {
       if (
         reg.alvo.empresaId !== empresaId ||
@@ -82,13 +83,25 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
         continue;
       }
       const chave = identidadeObjeto(reg);
-      const anterior = vencedoras.get(chave);
-      if (anterior?.alvo.camada !== "aluno" || reg.alvo.camada === "aluno") {
-        vencedoras.set(chave, reg);
+      const anterior = porObjeto.get(chave);
+      if (anterior === undefined) {
+        porObjeto.set(chave, { vencedora: reg, cadeia: [reg] });
+      } else if (reg.alvo.camada === "aluno") {
+        porObjeto.set(chave, {
+          vencedora: reg,
+          cadeia: [...anterior.cadeia, reg],
+        });
+      } else {
+        porObjeto.set(chave, {
+          vencedora: anterior.vencedora,
+          cadeia: [reg, ...anterior.cadeia],
+        });
       }
     }
-    return [...vencedoras.values()];
+    return [...porObjeto.values()];
   };
+  const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) =>
+    resolver(empresaId, alunoId, agora).map(({ vencedora }) => vencedora);
 
   const rotas = (
     { autenticada }: Definidores,
@@ -115,6 +128,22 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
       });
     };
     return {
+      cadeia: autenticada(configuracaoContrato.cadeia).handler(
+        ({ context, input, errors }) => {
+          if (!podeAdministrar(context)) {
+            registrarNegacao(context, "cadeia");
+            throw errors.SEM_PERMISSAO();
+          }
+          if (!alunoDaEmpresa(context.empresaId, input.usuarioId)) {
+            throw errors.NAO_ENCONTRADO();
+          }
+          return resolver(
+            context.empresaId,
+            input.usuarioId,
+            new Date(),
+          ).filter(({ vencedora }) => vencedora.dado.chave === input.chave);
+        },
+      ),
       sobrescritas: autenticada(configuracaoContrato.sobrescritas).handler(
         ({ context, input, errors }) => {
           if (

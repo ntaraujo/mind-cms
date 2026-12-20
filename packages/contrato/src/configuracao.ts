@@ -101,6 +101,12 @@ const sobrescritaSchema = gravarSobrescritaSchema.extend({
 });
 export type Sobrescrita = z.infer<typeof sobrescritaSchema>;
 
+const cadeiaAtribuicaoSchema = z.strictObject({
+  vencedora: sobrescritaSchema,
+  cadeia: z.array(sobrescritaSchema).min(1).readonly(),
+});
+export type CadeiaAtribuicao = z.infer<typeof cadeiaAtribuicaoSchema>;
+
 export const configuracaoAlteradaPayloadSchema = z.strictObject({
   id: sobrescritaIdSchema,
   chave: chaveAtribuicaoSchema,
@@ -108,6 +114,16 @@ export const configuracaoAlteradaPayloadSchema = z.strictObject({
 });
 
 export const configuracaoContrato = {
+  cadeia: rotaAutenticada((base) =>
+    base
+      .input(
+        z.strictObject({
+          chave: chaveAtribuicaoSchema,
+          usuarioId: usuarioIdSchema,
+        }),
+      )
+      .output(z.array(cadeiaAtribuicaoSchema).readonly()),
+  ),
   sobrescritas: rotaAutenticada((base) =>
     base
       .input(
