@@ -7,7 +7,7 @@ import {
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { Clock, Effect, Redacted } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import { destinosWebhook, entregasWebhook } from "./schema";
+import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
 import type { ProtecaoWebhook } from "./segredo";
 
 const dados = {
@@ -134,8 +134,17 @@ export const historicoDestino = (
         tentativas: entregasWebhook.tentativas,
         ultimaTentativaEm: entregasWebhook.ultimaTentativaEm,
         codigoResposta: entregasWebhook.codigoResposta,
+        resultadoUltimaTentativa: tentativasWebhook.resultado,
       })
       .from(entregasWebhook)
+      .leftJoin(
+        tentativasWebhook,
+        and(
+          eq(tentativasWebhook.empresaId, entregasWebhook.empresaId),
+          eq(tentativasWebhook.entregaId, entregasWebhook.id),
+          eq(tentativasWebhook.numero, entregasWebhook.tentativas),
+        ),
+      )
       .where(eq(entregasWebhook.destinoId, destinoId))
       .orderBy(
         desc(entregasWebhook.ultimaTentativaEm),

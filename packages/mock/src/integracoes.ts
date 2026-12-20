@@ -96,6 +96,7 @@ export const criarMockIntegracoes = (
             tentativas: 3,
             ultimaTentativaEm: minutosAtras(15),
             codigoResposta: null,
+            resultadoUltimaTentativa: "transporte",
           },
           {
             id: entregaWebhookIdSchema.parse(
@@ -107,6 +108,7 @@ export const criarMockIntegracoes = (
             tentativas: 1,
             ultimaTentativaEm: minutosAtras(45),
             codigoResposta: 204,
+            resultadoUltimaTentativa: "entregue",
           },
         ],
       },

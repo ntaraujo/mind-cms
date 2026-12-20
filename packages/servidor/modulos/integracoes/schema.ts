@@ -105,9 +105,8 @@ export const tentativasWebhook = pgTable.withRLS(
     iniciadaEm: instante("iniciada_em").notNull(),
     finalizadaEm: instante("finalizada_em"),
     codigoResposta: integer("codigo_resposta"),
-    resultado: text("resultado").$type<
-      "entregue" | "http" | "transporte" | "cancelada"
-    >(),
+    resultado:
+      text("resultado").$type<EntregaWebhook["resultadoUltimaTentativa"]>(),
   },
   (t) => [
     primaryKey({ columns: [t.empresaId, t.entregaId, t.numero] }),

@@ -483,6 +483,7 @@ const corDaSituacao: Record<EntregaWebhook["situacao"], string> = {
   falhou: "bg-amarelo",
   tentando: "bg-muted",
   cancelada: "bg-muted",
+  esgotada: "bg-amarelo",
 };
 const rotuloDaSituacao: Record<EntregaWebhook["situacao"], string> = {
   aguardando: "Aguardando",
@@ -490,6 +491,17 @@ const rotuloDaSituacao: Record<EntregaWebhook["situacao"], string> = {
   falhou: "Falhou",
   tentando: "Tentando",
   cancelada: "Cancelada",
+  esgotada: "Tentativas esgotadas",
+};
+const rotuloDoResultado: Record<
+  NonNullable<EntregaWebhook["resultadoUltimaTentativa"]>,
+  string
+> = {
+  entregue: "Entregue",
+  http: "Resposta HTTP de falha",
+  transporte: "Falha de transporte",
+  cancelada: "Cancelada",
+  sem_confirmacao: "Sem confirmação",
 };
 
 function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
@@ -509,6 +521,7 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
           <TableHead>Tentativas</TableHead>
           <TableHead>Última tentativa</TableHead>
           <TableHead>Resposta</TableHead>
+          <TableHead>Resultado da tentativa</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -535,6 +548,11 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
               {entrega.codigoResposta === null
                 ? "Sem resposta"
                 : `HTTP ${entrega.codigoResposta}`}
+            </TableCell>
+            <TableCell>
+              {entrega.resultadoUltimaTentativa === null
+                ? "Sem resultado"
+                : rotuloDoResultado[entrega.resultadoUltimaTentativa]}
             </TableCell>
           </TableRow>
         ))}
