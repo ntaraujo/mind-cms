@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ContextoAutenticado } from "./contexto";
 
 /** As camadas da configuração, da mais geral para a mais específica. */
 export const camadaConfiguracaoSchema = z.enum([
@@ -21,3 +22,15 @@ export const origemSchema = z.strictObject({
   textoVisivel: z.string().min(1).nullable(),
 });
 export type Origem = z.infer<typeof origemSchema>;
+
+/** Chave de Configuração compartilhada com o contrato de gestão da #8. */
+export const valorBemEstarLigadoSchema = z.strictObject({
+  chave: z.literal("bemEstarLigado"),
+  valor: z.boolean(),
+});
+export type ValorBemEstarLigado = z.infer<typeof valorBemEstarLigadoSchema>;
+
+/** Leitura interna para os módulos; não expõe a gestão de Configuração ao aluno. */
+export type LerBemEstarLigado = (
+  contexto: Pick<ContextoAutenticado, "empresaId">,
+) => Promise<ValorBemEstarLigado>;
