@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ecf8240a-24b7-4638-b9f2-786ed897eb1b",
+  "prevIds": ["139541c9-263a-499e-aec7-e6426d57b756"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "eventos_recebidos",
+        "eventos_recebidos_saida_empresa_escopo_idx"
+      ],
+      "writes": [
+        "s|idx|public.eventos_recebidos_saida_empresa_escopo_idx",
+        "n|idx|public.eventos_recebidos_saida_empresa_escopo_idx",
+        "e|idx|public.eventos_recebidos_saida_empresa_escopo_idx",
+        "n|rel|public.eventos_recebidos_saida_empresa_escopo_idx"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.empresa_id",
+        "n|col|public.eventos_recebidos.escopo"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "eventos_recebidos_saida_empresa_escopo_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "escopo",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "(\"saida_id\" is not null)",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

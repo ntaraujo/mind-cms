@@ -1,7 +1,8 @@
 import type { EmpresaId, EventoDominio, EventoDominioId } from "@mind/contrato";
-import { sql } from "drizzle-orm";
+import { isNotNull, sql } from "drizzle-orm";
 import {
   check,
+  index,
   integer,
   jsonb,
   pgPolicy,
@@ -78,6 +79,9 @@ export const eventosRecebidos = pgTable.withRLS(
   },
   (tabela) => [
     primaryKey({ columns: [tabela.id, tabela.escopo] }),
+    index("eventos_recebidos_saida_empresa_escopo_idx")
+      .on(tabela.empresaId, tabela.escopo)
+      .where(isNotNull(tabela.saidaId)),
     check(
       "eventos_recebidos_global_so_configuracao",
       sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,
