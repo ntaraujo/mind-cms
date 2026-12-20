@@ -4,6 +4,12 @@ import type { ProtecaoWebhook } from "./segredo";
 
 export class FalhaAssinaturaWebhook extends Error {
   readonly _tag = "FalhaAssinaturaWebhook";
+  constructor(
+    readonly etapa: "importar_chave" | "assinar" | "preparar_requisicao",
+    options: ErrorOptions,
+  ) {
+    super("Falha ao preparar webhook assinado", options);
+  }
 }
 export class FalhaTransporteWebhook extends Error {
   readonly _tag = "FalhaTransporteWebhook";
@@ -20,24 +26,36 @@ export const criarEnvioWebhook =
         { empresaId, destinoId, url },
         segredoProtegido,
       );
-      const pedido = yield* Effect.tryPromise({
+      const material = Redacted.value(segredo);
+      const chave = yield* Effect.tryPromise({
         try: async () => {
-          const material = Redacted.value(segredo);
-          const chave = await crypto.subtle
-            .importKey(
+          try {
+            return await crypto.subtle.importKey(
               "raw",
               material,
               { name: "HMAC", hash: "SHA-256" },
               false,
               ["sign"],
-            )
-            .finally(() => material.fill(0));
-          const bytes = new TextEncoder().encode(corpo);
-          const mac = await crypto.subtle.sign("HMAC", chave, bytes);
-          const assinatura = Array.from(new Uint8Array(mac), (byte) =>
-            byte.toString(16).padStart(2, "0"),
-          ).join("");
-          return new Request(url, {
+            );
+          } finally {
+            material.fill(0);
+          }
+        },
+        catch: (causa) =>
+          new FalhaAssinaturaWebhook("importar_chave", { cause: causa }),
+      });
+      const bytes = new TextEncoder().encode(corpo);
+      const mac = yield* Effect.tryPromise({
+        try: () => crypto.subtle.sign("HMAC", chave, bytes),
+        catch: (causa) =>
+          new FalhaAssinaturaWebhook("assinar", { cause: causa }),
+      });
+      const assinatura = Array.from(new Uint8Array(mac), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const pedido = yield* Effect.try({
+        try: () =>
+          new Request(url, {
             method: "POST",
             redirect: "error",
             credentials: "omit",
@@ -48,12 +66,9 @@ export const criarEnvioWebhook =
               "x-mind-assinatura": `sha256=${assinatura}`,
             },
             body: bytes,
-          });
-        },
-        catch: (causa) =>
-          new FalhaAssinaturaWebhook("Falha ao preparar webhook assinado", {
-            cause: causa,
           }),
+        catch: (causa) =>
+          new FalhaAssinaturaWebhook("preparar_requisicao", { cause: causa }),
       });
       return yield* Effect.tryPromise({
         try: async () => {
