@@ -66,8 +66,20 @@ const trechosDe = (no: JSONContent): Trecho[] =>
     ];
   });
 
-const linhaDoItem = (item: JSONContent): Trecho[] =>
-  (item.content === undefined ? [] : item.content).flatMap(trechosDe);
+/**
+ * O contrato só tem listas de um nível, mas o editor deixa recuar um item
+ * (Tab) e colar listas dentro de listas. Cada parágrafo de um item, e cada
+ * item de uma lista interna, vira uma linha da lista, na ordem em que
+ * aparece, para nenhum texto se perder ao salvar.
+ */
+const linhasDaLista = (lista: JSONContent): Trecho[][] =>
+  (lista.content === undefined ? [] : lista.content).flatMap((item) =>
+    (item.content === undefined ? [] : item.content).flatMap((filho) =>
+      filho.type === "bulletList" || filho.type === "orderedList"
+        ? linhasDaLista(filho)
+        : [trechosDe(filho)],
+    ),
+  );
 
 /** Devolve null quando o editor não tem texto: o contrato não aceita vazio. */
 export const textoDoEditor = (documento: JSONContent): TextoRico | null => {
@@ -87,9 +99,7 @@ export const textoDoEditor = (documento: JSONContent): TextoRico | null => {
           : { tipo: "titulo", nivel: 2, trechos };
       }
       if (no.type === "bulletList" || no.type === "orderedList") {
-        const itens = (no.content === undefined ? [] : no.content)
-          .map(linhaDoItem)
-          .filter((linha) => linha.length > 0);
+        const itens = linhasDaLista(no).filter((linha) => linha.length > 0);
         return itens.length === 0
           ? null
           : { tipo: "lista", ordenada: no.type === "orderedList", itens };
