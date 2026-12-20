@@ -21,9 +21,12 @@ import { indicaCrise, textoDeCrise } from "./crise";
 import { FalhaModeloTutor, ModelosTutor } from "./modelos";
 import {
   ArmazenamentoTutor,
+  ConversaTutorNaoEncontrada,
+  FalhaArmazenamentoTutor,
   type AgendamentoRetencaoTutor,
   type AutorizacaoIndiceTutor,
 } from "./portas";
+import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 
 type Etapa = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
 type CodigoFalha = Extract<MensagemTutor, { tipo: "falhou" }>["causa"];
@@ -40,6 +43,15 @@ class PrazoTutor extends Data.TaggedError("PrazoTutor")<{}> {}
 class ModeloSemFonteTutor extends Data.TaggedError("ModeloSemFonteTutor")<{
   readonly causa: Error;
 }> {}
+
+type ErroPerguntaTutor =
+  | FalhaFronteiraTutor
+  | FalhaModeloTutor
+  | FalhaArmazenamentoTutor
+  | ConversaTutorNaoEncontrada
+  | LimiteTutor
+  | PrazoTutor
+  | ModeloSemFonteTutor;
 
 export interface Fronteiras {
   readonly mascarar: (
@@ -61,6 +73,13 @@ export interface Fronteiras {
   readonly agendarRetencao: (
     registro: AgendamentoRetencaoTutor,
   ) => Effect.Effect<void, FalhaFronteiraTutor>;
+  readonly relatarFalhaPergunta: (
+    fase: Etapa,
+    causa: Cause.Cause<ErroPerguntaTutor>,
+  ) => Effect.Effect<void>;
+  readonly relatarFalhaNotificacao: (
+    causa: FalhaPublicacaoEventos,
+  ) => Effect.Effect<void>;
 }
 
 export class FronteirasTutor extends Context.Service<
@@ -321,6 +340,7 @@ export const perguntarTutor = (
           retencao,
         );
         if (gravada.resultado.notificacao === "falhou") {
+          yield* fronteiras.relatarFalhaNotificacao(gravada.resultado.causa);
           yield* publicar({ tipo: "notificacao_falhou" });
         }
         yield* publicar({
@@ -338,9 +358,11 @@ export const perguntarTutor = (
           Effect.gen(function* () {
             if (Cause.hasInterruptsOnly(causa)) return;
             const erro = Cause.findErrorOption(causa);
+            const fase = yield* Ref.get(etapa);
+            yield* fronteiras.relatarFalhaPergunta(fase, causa);
             yield* publicar({
               tipo: "falhou",
-              fase: yield* Ref.get(etapa),
+              fase,
               causa: Option.isSome(erro)
                 ? codificarFalha(erro.value)
                 : "servico_indisponivel",

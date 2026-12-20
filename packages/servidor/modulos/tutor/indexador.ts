@@ -1,6 +1,5 @@
 import {
   usuarioIdSchema,
-  type AulaPublicada,
   type AulaId,
   type DocumentoApoio,
   type DocumentoApoioId,
@@ -44,7 +43,11 @@ const linhasPublicadas = (no: NoTexto) =>
     linha.map(({ texto }) => texto).join(""),
   );
 
-const fontesDaAula = ({ id, titulo, blocos }: AulaPublicada) =>
+const fontesDaAula = ({
+  id,
+  titulo,
+  blocos,
+}: PublicacaoAtualAulaParaIndice["aula"]) =>
   blocos.flatMap((bloco): FonteTutor[] => {
     const fonte = (trecho: string): FonteTutor => ({
       tipo: "aula",
