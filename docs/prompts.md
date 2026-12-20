@@ -61,6 +61,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Revisão independente do PR #41 (resumo fiel)**: juntar a base atual da #4 sem force-push; o mock deve recusar jornada fora do pacote com NAO_ENCONTRADO e o catálogo não pode trazer jornada vazia; o certificado de jornada conta os cursos dela que estão no pacote da empresa, com a mesma régua no mock e na tela; ids de Métricas iguais aos de Empresas e do catálogo; sem `??` e `||` de valor padrão, inclusive nos componentes do shadcn; árvore de rotas sem `@ts-nocheck`; meta semanal na faixa inteira do contrato; foco visível no menu.
 - **Correções da revisão**: tudo acima foi feito. O cabeçalho da árvore de rotas agora é configurado no plugin; o `as any` dentro dela é escrito pelo próprio gerador do TanStack Router e só sai com `disableTypes`, que apagaria a tipagem das rotas.
 
+## 2026-12-19 · Eventos ao vivo (#21)
+
+- **Ferramenta**: OpenAI Codex.
+- **Objetivo**: cumprir a #21 sobre o servidor base da #4, sem tela, CI ou testes automatizados.
+- **Prompt (resumo fiel)**: implementar agenda, inscrições, ingressos, credenciamento, presença híbrida e gravação no contrato, no servidor e no mock; publicar os fatos na mesma transação e só entregar depois do commit; preservar as formas esperadas por Progresso, Métricas e Conteúdo; testar o fluxo real local.
+- **Saída**: módulo com RLS no Postgres, coordenação de QR por sessão no Durable Object, webhook com chave de API escopada e demonstração fictícia no mock.
+
 ## 2026-12-20 · App do aluno complementar: tutor, encontros, privacidade e avisos (#15)
 
 - **Ferramenta**: Claude Code, na mesma lane do front do aluno, depois do PR #41.
