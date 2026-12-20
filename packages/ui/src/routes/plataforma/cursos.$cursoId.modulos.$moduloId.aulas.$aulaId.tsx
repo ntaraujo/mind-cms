@@ -420,7 +420,11 @@ function TelaAula() {
   const [edicao, setEdicao] = useState(0);
   const [edicaoSalva, setEdicaoSalva] = useState(0);
   const alterado = edicao !== edicaoSalva;
-  const marcarAlterado = () => setEdicao((atual) => atual + 1);
+  // Uma mudança nova apaga o aviso anterior, que fala da versão de antes.
+  const marcarAlterado = () => {
+    setEdicao((atual) => atual + 1);
+    setAviso(null);
+  };
   const [novoTipo, setNovoTipo] = useState<TipoBloco>("texto");
   const [ocupado, setOcupado] = useState<"salvando" | "publicando" | null>(
     null,
@@ -673,9 +677,9 @@ function TelaAula() {
           tabIndex={-1}
           className="text-sm font-bold"
         >
-          {alterado
-            ? "Há mudanças não salvas. Salve antes de publicar."
-            : aviso}
+          {aviso}
+          {aviso !== null && alterado ? " " : null}
+          {alterado ? "Há mudanças não salvas. Salve antes de publicar." : null}
         </p>
       </div>
     </div>
