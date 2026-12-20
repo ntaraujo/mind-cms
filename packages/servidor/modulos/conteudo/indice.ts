@@ -1,11 +1,12 @@
 import {
   empresaIdSchema,
   usuarioIdSchema,
-  type AulaPublicadaParaIndice,
+  type AulaId,
   type ContextoAutenticado,
+  type DocumentoApoioId,
   type FontesPublicadas,
-  type VersaoAulaPublicadaRef,
-  type VersaoDocumentoPublicadoRef,
+  type PublicacaoAtualAulaParaIndice,
+  type PublicacaoAtualDocumentoParaIndice,
 } from "@mind/contrato";
 import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
@@ -15,11 +16,7 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { exigirLinha, SemPermissaoConteudo } from "./gestao";
-import {
-  leitura,
-  prepararEscopoConteudo,
-  type ResolverPacoteConteudo,
-} from "./leitura";
+import { prepararEscopoConteudo, type ResolverPacoteConteudo } from "./leitura";
 import {
   aulasConteudo,
   cursosPublicados,
@@ -27,6 +24,7 @@ import {
   modulosConteudo,
   modulosPublicados,
   versoesAula,
+  versoesDocumento,
 } from "./schema";
 
 const sistema = {
@@ -53,17 +51,24 @@ export const criarLeitorConteudoPublicado = (
     }).pipe(Effect.scoped);
 
   return {
-    aula: ({ aulaId, versaoId }: VersaoAulaPublicadaRef) =>
+    aulaAtual: (aulaId: AulaId) =>
       global((tx) =>
         Effect.gen(function* () {
           const linhas = yield* tx.consultas
             .select({
+              versaoId: versoesAula.id,
               dados: versoesAula.dados,
               cursoId: modulosConteudo.cursoId,
               jornadaId: cursosPublicados.jornadaId,
             })
-            .from(versoesAula)
-            .innerJoin(aulasConteudo, eq(aulasConteudo.id, versoesAula.aulaId))
+            .from(aulasConteudo)
+            .innerJoin(
+              versoesAula,
+              and(
+                eq(versoesAula.aulaId, aulasConteudo.id),
+                eq(versoesAula.id, aulasConteudo.versaoPublicadaId),
+              ),
+            )
             .innerJoin(
               modulosConteudo,
               eq(modulosConteudo.id, aulasConteudo.moduloId),
@@ -74,26 +79,50 @@ export const criarLeitorConteudoPublicado = (
             )
             .where(
               and(
-                eq(versoesAula.aulaId, aulaId),
-                eq(versoesAula.id, versaoId),
+                eq(aulasConteudo.id, aulaId),
                 eq(versoesAula.publicada, true),
               ),
             );
-          const { dados, cursoId, jornadaId } = yield* exigirLinha(
+          const { versaoId, dados, cursoId, jornadaId } = yield* exigirLinha(
             linhas,
-            "versão publicada de aula",
-            versaoId,
+            "publicação atual de aula",
+            aulaId,
           );
           return {
+            versaoId,
             aula: { id: aulaId, ...dados },
             cursoId,
             jornadaId,
-          } satisfies AulaPublicadaParaIndice;
+          } satisfies PublicacaoAtualAulaParaIndice;
         }),
       ),
-    documento: ({ documentoId, versaoId }: VersaoDocumentoPublicadoRef) =>
+    documentoAtual: (documentoId: DocumentoApoioId) =>
       global((tx) =>
-        leitura(tx, new Map()).documentoVersao(documentoId, versaoId),
+        Effect.gen(function* () {
+          const linhas = yield* tx.consultas
+            .select({
+              versaoId: versoesDocumento.id,
+              dados: versoesDocumento.dados,
+            })
+            .from(documentosConteudo)
+            .innerJoin(
+              versoesDocumento,
+              and(
+                eq(versoesDocumento.documentoId, documentosConteudo.id),
+                eq(versoesDocumento.id, documentosConteudo.versaoPublicadaId),
+              ),
+            )
+            .where(eq(documentosConteudo.id, documentoId));
+          const { versaoId, dados } = yield* exigirLinha(
+            linhas,
+            "publicação atual de documento",
+            documentoId,
+          );
+          return {
+            versaoId,
+            documento: { id: documentoId, ...dados },
+          } satisfies PublicacaoAtualDocumentoParaIndice;
+        }),
       ),
     fontesAutorizadas: (contexto: ContextoAutenticado) =>
       Effect.gen(function* () {
