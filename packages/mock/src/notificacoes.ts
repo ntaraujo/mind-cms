@@ -16,6 +16,7 @@ import {
   type LeiturasNotificacoes,
   type InscricaoPush,
   type Notificacao,
+  type NotificacaoId,
   type PreferenciasNotificacao,
   type UsuarioId,
 } from "@mind/contrato";
@@ -51,6 +52,7 @@ interface CaixaDoAluno {
   readonly itens: Notificacao[];
   preferencias: PreferenciasNotificacao;
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
+  readonly acoesOriginais: Set<NotificacaoId>;
   readonly aparelhos: Map<
     string,
     { id: AparelhoNotificacaoId; inscricao: InscricaoPush }
@@ -100,6 +102,7 @@ export const criarMockNotificacoes = (
       itens: [],
       preferencias: PREFERENCIAS_PADRAO,
       ouvintes: new Set(),
+      acoesOriginais: new Set(),
       aparelhos: new Map(),
     };
     caixas.set(chave, nova);
@@ -126,6 +129,8 @@ export const criarMockNotificacoes = (
           : null,
     };
     caixa.itens.push(notificacao);
+    if (notificacao.acaoRapida !== null)
+      caixa.acoesOriginais.add(notificacao.id);
     saida.registrar(evento.empresa, agora, {
       tipo: "notificacao.enviada",
       payload: { notificacaoId: notificacao.id, usuarioId, tipo: dados.tipo },
@@ -329,6 +334,12 @@ export const criarMockNotificacoes = (
         if (notificacao === undefined) throw errors.NAO_ENCONTRADO();
         const { acaoRapida } = notificacao;
         if (acaoRapida === null) {
+          if (
+            caixaDe(context.empresaId, context.usuarioId).acoesOriginais.has(
+              notificacao.id,
+            )
+          )
+            return marcar(context, notificacao);
           throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
         }
         try {

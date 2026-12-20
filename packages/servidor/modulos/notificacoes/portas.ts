@@ -1,5 +1,6 @@
 import type {
   AparelhoNotificacaoId,
+  AcaoRapida,
   CaixaNotificacoes,
   ContextoAutenticado,
   EmpresaId,
@@ -36,7 +37,13 @@ export interface RepositorioNotificacoes {
   readonly ler: (
     contexto: ContextoAutenticado,
     id: NotificacaoId,
-  ) => Effect.Effect<Notificacao | null, Error>;
+  ) => Effect.Effect<
+    {
+      readonly acaoOriginal: AcaoRapida | null;
+      readonly concluida: boolean;
+    } | null,
+    Error
+  >;
   readonly marcarLida: (
     contexto: ContextoAutenticado,
     id: NotificacaoId,

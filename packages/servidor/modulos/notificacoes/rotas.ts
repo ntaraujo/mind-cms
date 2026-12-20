@@ -72,18 +72,20 @@ export const criarRotasNotificacoes = (
           repositorio.ler(context, input.notificacaoId),
         );
         if (notificacao === null) throw errors.NAO_ENCONTRADO();
-        if (notificacao.acaoRapida === null)
+        if (notificacao.acaoOriginal === null)
           throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
-        try {
-          await confirmarPresenca(context, {
-            eventoId: notificacao.acaoRapida.eventoId,
-          });
-        } catch (causa) {
-          if (causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO")
-            throw errors.NAO_ENCONTRADO({ cause: causa });
-          if (causa instanceof ORPCError && causa.code === "CONFLITO")
-            throw errors.CONFLITO({ cause: causa, message: causa.message });
-          throw causa;
+        if (!notificacao.concluida) {
+          try {
+            await confirmarPresenca(context, {
+              eventoId: notificacao.acaoOriginal.eventoId,
+            });
+          } catch (causa) {
+            if (causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO")
+              throw errors.NAO_ENCONTRADO({ cause: causa });
+            if (causa instanceof ORPCError && causa.code === "CONFLITO")
+              throw errors.CONFLITO({ cause: causa, message: causa.message });
+            throw causa;
+          }
         }
         const lida = await Effect.runPromise(
           repositorio.marcarLida(context, input.notificacaoId, true),
