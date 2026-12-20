@@ -74,13 +74,24 @@ interface OperacoesTransacao {
   ) => Effect.Effect<A, E | ErroBanco, R>;
 }
 
+export interface AutorizacaoTransacao {
+  readonly capacidade: object;
+  readonly autenticar: (capacidade: object) => TransacaoComContexto | null;
+}
+
 class TransacaoContextualizada {
   readonly #contexto: ContextoExecucaoBanco;
   readonly #operacoes: OperacoesTransacao;
+  readonly #autorizacao: AutorizacaoTransacao;
 
-  constructor(contexto: ContextoExecucaoBanco, operacoes: OperacoesTransacao) {
+  constructor(
+    contexto: ContextoExecucaoBanco,
+    operacoes: OperacoesTransacao,
+    autorizacao: AutorizacaoTransacao,
+  ) {
     this.#contexto = contexto;
     this.#operacoes = operacoes;
+    this.#autorizacao = autorizacao;
     Object.freeze(this);
   }
 
@@ -90,6 +101,10 @@ class TransacaoContextualizada {
 
   get consultas() {
     return this.#operacoes.consultas;
+  }
+
+  get autorizacao() {
+    return this.#autorizacao;
   }
 
   get registrarEvento() {
@@ -145,49 +160,66 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
 
         const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
 
-        const transacao = new TransacaoContextualizada(contexto, {
-          consultas: tx,
-          registrarEvento: (evento) =>
-            Effect.gen(function* () {
-              yield* tx.insert(eventosSaida).values({
-                id: evento.id,
-                tipo: evento.tipo,
-                versao: evento.versao,
-                empresaId: evento.empresa,
-                ocorridoEm: evento.ocorridoEm,
-                payload: evento.payload,
-              });
-              yield* Ref.update(eventos, (atuais) => [...atuais, evento]);
-            }),
-          registrarRecebimento: (evento) =>
-            Effect.gen(function* () {
-              const inseridos = yield* tx
-                .insert(eventosRecebidos)
-                .values({
-                  id: evento.id,
-                  tipo: evento.tipo,
-                  empresaId: evento.empresa,
-                })
-                .onConflictDoNothing()
-                .returning({ id: eventosRecebidos.id });
-              return inseridos.length === 1;
-            }),
-          transacaoAninhada: (corpoFilho) =>
-            Effect.gen(function* () {
-              const filho = yield* tx
-                .transaction((txFilho) =>
-                  executarNivel(txFilho, contexto, corpoFilho),
-                )
-                .pipe(Effect.mapError(classificarErroBanco));
-              yield* Ref.update(eventos, (atuais) => [
-                ...atuais,
-                ...filho.eventos,
-              ]);
-              return filho.valor;
-            }),
-        });
+        let ativa = true;
+        const capacidade = {};
+        const transacao: TransacaoContextualizada =
+          new TransacaoContextualizada(
+            contexto,
+            {
+              consultas: tx,
+              registrarEvento: (evento) =>
+                Effect.gen(function* () {
+                  yield* tx.insert(eventosSaida).values({
+                    id: evento.id,
+                    tipo: evento.tipo,
+                    versao: evento.versao,
+                    empresaId: evento.empresa,
+                    ocorridoEm: evento.ocorridoEm,
+                    payload: evento.payload,
+                  });
+                  yield* Ref.update(eventos, (atuais) => [...atuais, evento]);
+                }),
+              registrarRecebimento: (evento) =>
+                Effect.gen(function* () {
+                  const inseridos = yield* tx
+                    .insert(eventosRecebidos)
+                    .values({
+                      id: evento.id,
+                      tipo: evento.tipo,
+                      empresaId: evento.empresa,
+                    })
+                    .onConflictDoNothing()
+                    .returning({ id: eventosRecebidos.id });
+                  return inseridos.length === 1;
+                }),
+              transacaoAninhada: (corpoFilho) =>
+                Effect.gen(function* () {
+                  const filho = yield* tx
+                    .transaction((txFilho) =>
+                      executarNivel(txFilho, contexto, corpoFilho),
+                    )
+                    .pipe(Effect.mapError(classificarErroBanco));
+                  yield* Ref.update(eventos, (atuais) => [
+                    ...atuais,
+                    ...filho.eventos,
+                  ]);
+                  return filho.valor;
+                }),
+            },
+            {
+              capacidade,
+              autenticar: (apresentada) =>
+                ativa && apresentada === capacidade ? transacao : null,
+            },
+          );
 
-        const valor = yield* corpo(transacao);
+        const valor = yield* Effect.suspend(() => corpo(transacao)).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              ativa = false;
+            }),
+          ),
+        );
         const coletados = yield* Ref.get(eventos);
         return { valor, eventos: coletados };
       });

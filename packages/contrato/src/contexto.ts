@@ -44,3 +44,7 @@ export interface ContextoServico {
 export interface ContextoInicialServico {
   readonly capacidadeServico: object | null;
 }
+
+export interface ContextoInicialTransacaoTitular {
+  readonly capacidadeTransacao: object | null;
+}
