@@ -494,12 +494,13 @@ const rotuloDaSituacao: Record<EntregaWebhook["situacao"], string> = {
   esgotada: "Tentativas esgotadas",
 };
 const rotuloDoResultado: Record<
-  NonNullable<EntregaWebhook["resultadoUltimaTentativa"]>,
+  NonNullable<EntregaWebhook["historicoTentativas"][number]["resultado"]>,
   string
 > = {
   entregue: "Entregue",
   http: "Resposta HTTP de falha",
   transporte: "Falha de transporte",
+  prazo: "Prazo esgotado",
   cancelada: "Cancelada",
   sem_confirmacao: "Sem confirmação",
 };
@@ -521,7 +522,7 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
           <TableHead>Tentativas</TableHead>
           <TableHead>Última tentativa</TableHead>
           <TableHead>Resposta</TableHead>
-          <TableHead>Resultado da tentativa</TableHead>
+          <TableHead>Histórico das tentativas</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -550,9 +551,19 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
                 : `HTTP ${entrega.codigoResposta}`}
             </TableCell>
             <TableCell>
-              {entrega.resultadoUltimaTentativa === null
-                ? "Sem resultado"
-                : rotuloDoResultado[entrega.resultadoUltimaTentativa]}
+              <ul>
+                {entrega.historicoTentativas.map((tentativa) => (
+                  <li key={tentativa.numero}>
+                    {tentativa.numero}:{" "}
+                    {tentativa.resultado === null
+                      ? "Em andamento"
+                      : rotuloDoResultado[tentativa.resultado]}
+                    {tentativa.codigoResposta === null
+                      ? ""
+                      : ` (HTTP ${tentativa.codigoResposta})`}
+                  </li>
+                ))}
+              </ul>
             </TableCell>
           </TableRow>
         ))}

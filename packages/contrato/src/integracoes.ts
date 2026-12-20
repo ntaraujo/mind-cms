@@ -70,9 +70,18 @@ export const resultadoTentativaWebhookSchema = z.enum([
   "entregue",
   "http",
   "transporte",
+  "prazo",
   "cancelada",
   "sem_confirmacao",
 ]);
+
+const tentativaWebhookSchema = z.strictObject({
+  numero: z.int().positive(),
+  iniciadaEm: z.iso.datetime(),
+  finalizadaEm: z.iso.datetime().nullable(),
+  resultado: resultadoTentativaWebhookSchema.nullable(),
+  codigoResposta: z.int().min(100).max(599).nullable(),
+});
 
 export const entregaWebhookSchema = z.strictObject({
   id: entregaWebhookIdSchema,
@@ -89,7 +98,7 @@ export const entregaWebhookSchema = z.strictObject({
   tentativas: z.int().nonnegative(),
   ultimaTentativaEm: z.iso.datetime().nullable(),
   codigoResposta: z.int().min(100).max(599).nullable(),
-  resultadoUltimaTentativa: resultadoTentativaWebhookSchema.nullable(),
+  historicoTentativas: z.array(tentativaWebhookSchema).readonly(),
 });
 export type EntregaWebhook = z.infer<typeof entregaWebhookSchema>;
 

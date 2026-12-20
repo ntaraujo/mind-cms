@@ -134,27 +134,49 @@ export const historicoDestino = (
         tentativas: entregasWebhook.tentativas,
         ultimaTentativaEm: entregasWebhook.ultimaTentativaEm,
         codigoResposta: entregasWebhook.codigoResposta,
-        resultadoUltimaTentativa: tentativasWebhook.resultado,
       })
       .from(entregasWebhook)
-      .leftJoin(
-        tentativasWebhook,
-        and(
-          eq(tentativasWebhook.empresaId, entregasWebhook.empresaId),
-          eq(tentativasWebhook.entregaId, entregasWebhook.id),
-          eq(tentativasWebhook.numero, entregasWebhook.tentativas),
-        ),
-      )
       .where(eq(entregasWebhook.destinoId, destinoId))
       .orderBy(
         desc(entregasWebhook.ultimaTentativaEm),
         asc(entregasWebhook.id),
       );
+    const tentativas = yield* consultas
+      .select({
+        entregaId: tentativasWebhook.entregaId,
+        numero: tentativasWebhook.numero,
+        iniciadaEm: tentativasWebhook.iniciadaEm,
+        finalizadaEm: tentativasWebhook.finalizadaEm,
+        resultado: tentativasWebhook.resultado,
+        codigoResposta: tentativasWebhook.codigoResposta,
+      })
+      .from(tentativasWebhook)
+      .innerJoin(
+        entregasWebhook,
+        and(
+          eq(tentativasWebhook.empresaId, entregasWebhook.empresaId),
+          eq(tentativasWebhook.entregaId, entregasWebhook.id),
+        ),
+      )
+      .where(eq(entregasWebhook.destinoId, destinoId))
+      .orderBy(asc(tentativasWebhook.numero));
     return linhas.map((linha): EntregaWebhook => ({
       ...linha,
       ultimaTentativaEm:
         linha.ultimaTentativaEm === null
           ? null
           : new Date(linha.ultimaTentativaEm).toISOString(),
+      historicoTentativas: tentativas
+        .filter((tentativa) => tentativa.entregaId === linha.id)
+        .map((tentativa) => ({
+          numero: tentativa.numero,
+          iniciadaEm: new Date(tentativa.iniciadaEm).toISOString(),
+          finalizadaEm:
+            tentativa.finalizadaEm === null
+              ? null
+              : new Date(tentativa.finalizadaEm).toISOString(),
+          resultado: tentativa.resultado,
+          codigoResposta: tentativa.codigoResposta,
+        })),
     }));
   });
