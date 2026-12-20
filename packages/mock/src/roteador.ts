@@ -224,8 +224,11 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
     );
     const lista: InicioAluno["recomendados"][number][] = [];
     const perfil = perfis.get(usuario.id);
-    const objetivos =
-      perfil === undefined || perfil === null ? [] : perfil.objetivos;
+    if (perfil === undefined) {
+      throw new Error(`Aluno ${usuario.id} sem registro de perfil no mock`);
+    }
+    // Sem perfil respondido não há objetivo, então nenhuma regra de objetivo vale.
+    const objetivos = perfil === null ? [] : perfil.objetivos;
     for (const regra of regrasRecomendacao) {
       if (!objetivos.includes(regra.objetivo)) continue;
       const curso = candidatos.find((item) => item.slug === regra.cursoSlug);
@@ -695,7 +698,12 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
         ({ context }) => {
           const perfil = perfis.get(context.usuarioId);
-          return perfil === undefined || perfil === null
+          if (perfil === undefined) {
+            throw new Error(
+              `Aluno ${context.usuarioId} sem registro de perfil`,
+            );
+          }
+          return perfil === null
             ? { estado: "pendente" }
             : { estado: "respondido", perfil };
         },
