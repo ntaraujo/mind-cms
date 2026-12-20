@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarDays,
   FileText,
+  Gauge,
   LogOut,
   QrCode,
   ScanLine,
@@ -52,6 +53,12 @@ const itens = [
     rotulo: "Empresas",
     Icone: Building2,
     prefixo: "/plataforma/empresas",
+  },
+  {
+    para: "/plataforma/qualidade",
+    rotulo: "Qualidade do tutor",
+    Icone: Gauge,
+    prefixo: "/plataforma/qualidade",
   },
   {
     para: "/plataforma/seguranca",

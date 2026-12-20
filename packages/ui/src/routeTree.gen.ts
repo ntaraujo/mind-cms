@@ -29,6 +29,7 @@ import { Route as PlataformaIndexRouteImport } from "./routes/plataforma/index";
 import { Route as PlataformaCredenciamentoRouteImport } from "./routes/plataforma/credenciamento";
 import { Route as PlataformaDocumentosRouteImport } from "./routes/plataforma/documentos";
 import { Route as PlataformaEmpresasRouteImport } from "./routes/plataforma/empresas";
+import { Route as PlataformaQualidadeRouteImport } from "./routes/plataforma/qualidade";
 import { Route as PlataformaSegurancaRouteImport } from "./routes/plataforma/seguranca";
 import { Route as SeloCodigoSeloRouteImport } from "./routes/selo.$codigoSelo";
 import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aulaId";
@@ -166,6 +167,11 @@ const PlataformaEmpresasRoute = PlataformaEmpresasRouteImport.update({
   path: "/empresas",
   getParentRoute: () => PlataformaRoute,
 } as any);
+const PlataformaQualidadeRoute = PlataformaQualidadeRouteImport.update({
+  id: "/qualidade",
+  path: "/qualidade",
+  getParentRoute: () => PlataformaRoute,
+} as any);
 const PlataformaSegurancaRoute = PlataformaSegurancaRouteImport.update({
   id: "/seguranca",
   path: "/seguranca",
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/admin/": typeof AdminIndexRoute;
@@ -315,6 +322,7 @@ export interface FileRoutesByTo {
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/admin": typeof AdminIndexRoute;
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
+  "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/admin/": typeof AdminIndexRoute;
@@ -401,6 +410,7 @@ export interface FileRouteTypes {
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
+    | "/plataforma/qualidade"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
     | "/admin/"
@@ -440,6 +450,7 @@ export interface FileRouteTypes {
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
+    | "/plataforma/qualidade"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
     | "/admin"
@@ -482,6 +493,7 @@ export interface FileRouteTypes {
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
+    | "/plataforma/qualidade"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
     | "/admin/"
@@ -684,6 +696,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PlataformaEmpresasRouteImport;
       parentRoute: typeof PlataformaRoute;
     };
+    "/plataforma/qualidade": {
+      id: "/plataforma/qualidade";
+      path: "/qualidade";
+      fullPath: "/plataforma/qualidade";
+      preLoaderRoute: typeof PlataformaQualidadeRouteImport;
+      parentRoute: typeof PlataformaRoute;
+    };
     "/plataforma/seguranca": {
       id: "/plataforma/seguranca";
       path: "/seguranca";
@@ -861,6 +880,7 @@ interface PlataformaRouteChildren {
   PlataformaCredenciamentoRoute: typeof PlataformaCredenciamentoRoute;
   PlataformaDocumentosRoute: typeof PlataformaDocumentosRoute;
   PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute;
+  PlataformaQualidadeRoute: typeof PlataformaQualidadeRoute;
   PlataformaSegurancaRoute: typeof PlataformaSegurancaRoute;
   PlataformaIndexRoute: typeof PlataformaIndexRoute;
   PlataformaEventosEventoIdRoute: typeof PlataformaEventosEventoIdRoute;
@@ -874,6 +894,7 @@ const PlataformaRouteChildren: PlataformaRouteChildren = {
   PlataformaCredenciamentoRoute: PlataformaCredenciamentoRoute,
   PlataformaDocumentosRoute: PlataformaDocumentosRoute,
   PlataformaEmpresasRoute: PlataformaEmpresasRoute,
+  PlataformaQualidadeRoute: PlataformaQualidadeRoute,
   PlataformaSegurancaRoute: PlataformaSegurancaRoute,
   PlataformaIndexRoute: PlataformaIndexRoute,
   PlataformaEventosEventoIdRoute: PlataformaEventosEventoIdRoute,
