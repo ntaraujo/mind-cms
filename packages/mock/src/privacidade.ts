@@ -13,6 +13,8 @@ import {
   limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
+  type EventoDominio,
+  type EventoDominioId,
   type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
@@ -72,6 +74,27 @@ export const criarMockPrivacidade = (
   const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria = [auditoriaDemo];
+
+  const consumidos = new Set<EventoDominioId>();
+  const consumirAuditoria = (evento: EventoDominio) => {
+    if (
+      evento.tipo !== "auditoria.registro_solicitado" ||
+      consumidos.has(evento.id)
+    )
+      return;
+    consumidos.add(evento.id);
+    auditoria.push({
+      id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
+      empresaId: evento.empresa,
+      usuarioId: evento.payload.usuarioId,
+      acao: evento.payload.acao,
+      recurso: evento.payload.recurso,
+      origem: "evento_dominio",
+      ocorridoEm: evento.ocorridoEm,
+    });
+  };
+  for (const evento of saida.eventos) consumirAuditoria(evento);
+  saida.ouvir(consumirAuditoria);
 
   const auditar = (
     contexto: ContextoAutenticado,
