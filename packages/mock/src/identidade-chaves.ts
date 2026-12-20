@@ -25,7 +25,11 @@ export const criarChavesApiMock = (saida: Pick<SaidaEventos, "registrar">) => {
     const chave = chaves.get(id);
     if (chave === undefined) return null;
     chave.dados = { ...chave.dados, ultimoUsoEm: new Date().toISOString() };
-    return { empresaId: chave.empresaId, escopos: chave.dados.escopos };
+    return {
+      empresaId: chave.empresaId,
+      chaveApiId: id,
+      escopos: chave.dados.escopos,
+    };
   };
 
   const autorizado = (contexto: ContextoAutenticado, recurso: string) => {

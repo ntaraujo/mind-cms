@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { origemSchema } from "./configuracao";
+
 import {
   consentimentoIdSchema,
   empresaIdSchema,
@@ -189,21 +191,9 @@ export const lerAuditoriaSaidaSchema = z.strictObject({
 });
 export type LerAuditoriaSaida = z.infer<typeof lerAuditoriaSaidaSchema>;
 
-export const camadaOrigemSchema = z.enum([
-  "padrao",
-  "global",
-  "empresa",
-  "turma",
-  "trilha",
-  "aluno",
-]);
-export type CamadaOrigem = z.infer<typeof camadaOrigemSchema>;
-
-export const explicarItemEntradaSchema = z.strictObject({
-  itemId: z.string().min(1),
-  camada: camadaOrigemSchema,
-  textoVisivel: z.string().min(1).nullable(),
-});
+export const explicarItemEntradaSchema = origemSchema
+  .pick({ camada: true, textoVisivel: true })
+  .extend({ itemId: z.string().min(1) });
 export type ExplicarItemEntrada = z.infer<typeof explicarItemEntradaSchema>;
 
 export const explicarItemSaidaSchema = z.strictObject({
