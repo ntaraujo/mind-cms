@@ -11,6 +11,7 @@ import {
   apagarConversaTutor,
   avaliarRespostaTutor,
   buscarTrechos,
+  confirmarIndexacaoAula,
   gravarResposta,
   lerHistoricoTutor,
 } from "./repositorio";
@@ -20,6 +21,11 @@ export const camadaArmazenamentoTutor = Layer.effect(
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     return ArmazenamentoTutor.of({
+      confirmarIndexacaoAula: (contexto, referencia) =>
+        confirmarIndexacaoAula(contexto, referencia).pipe(
+          Effect.provideService(ServicoBanco, banco),
+          Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
+        ),
       buscarTrechos: (contexto, autorizacao, vetor, aulaAberta) =>
         buscarTrechos(contexto, autorizacao, vetor, aulaAberta).pipe(
           Effect.provideService(ServicoBanco, banco),

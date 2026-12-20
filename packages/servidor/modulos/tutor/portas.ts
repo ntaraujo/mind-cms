@@ -10,11 +10,26 @@ import type {
   RespostaTutorId,
   TrechoRespostaTutor,
   TutorExpiracao,
+  SituacaoIndexacaoAula,
+  VersaoAulaPublicadaRef,
 } from "@mind/contrato";
 import { Context, Data, Effect } from "effect";
 
 import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 import type { FalhaFronteiraTutor } from "./fluxo";
+
+const autorizacaoPlataforma = Symbol("confirmacao de indexacao");
+
+export const autorizarConfirmacaoIndexacaoTutor = (
+  contexto: ContextoAutenticado,
+) =>
+  contexto.papeis.includes("plataforma")
+    ? { contexto, [autorizacaoPlataforma]: true }
+    : null;
+
+export type AutorizacaoConfirmacaoIndexacaoTutor = NonNullable<
+  ReturnType<typeof autorizarConfirmacaoIndexacaoTutor>
+>;
 
 export class FalhaArmazenamentoTutor extends Data.TaggedError(
   "FalhaArmazenamentoTutor",
@@ -42,6 +57,10 @@ export type AgendamentoRetencaoTutor = Omit<TutorExpiracao, "tipo"> & {
 };
 
 export interface ArmazenamentoTutorPorta {
+  readonly confirmarIndexacaoAula: (
+    autorizacao: AutorizacaoConfirmacaoIndexacaoTutor,
+    referencia: VersaoAulaPublicadaRef,
+  ) => Effect.Effect<SituacaoIndexacaoAula, FalhaArmazenamentoTutor>;
   readonly buscarTrechos: (
     contexto: ContextoAutenticado,
     autorizacao: AutorizacaoIndiceTutor,

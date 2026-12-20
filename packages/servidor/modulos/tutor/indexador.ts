@@ -11,6 +11,7 @@ import {
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
+import type { ContextoBanco } from "../../src/banco/servico";
 import { ModelosTutor } from "./modelos";
 import { indexarPublicacao, type IndicePublicacaoTutor } from "./repositorio";
 
@@ -107,76 +108,74 @@ const fracionar = (fonte: FonteTutor): FonteTutor[] => {
 };
 
 const indexarFontesPublicadas = (
-  evento: EventoPublicacaoTutor,
+  contexto: ContextoBanco,
   fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
   lerVersao: Effect.Effect<
     { chave: IndicePublicacaoTutor; material: MaterialIndexavelTutor },
     FalhaCargaTutor
   >,
 ) =>
-  indexarPublicacao(
-    { empresaId: evento.empresa, usuarioId: usuarioSistema },
-    evento,
-    fonte,
-    lerVersao,
-    (material) =>
-      Effect.gen(function* () {
-        const fontes = material.fontes.flatMap(fracionar);
-        if (fontes.length === 0) {
-          return [];
-        }
-        const modelos = yield* ModelosTutor;
-        const lotes: FonteTutor[][] = [];
-        for (let inicio = 0; inicio < fontes.length; inicio += 16) {
-          lotes.push(fontes.slice(inicio, inicio + 16));
-        }
-        const indexados = yield* Effect.forEach(lotes, (lote) =>
-          Effect.gen(function* () {
-            const vetores = yield* modelos.embeddings(
-              lote.map(({ titulo, trecho }) => `${titulo}\n${trecho}`),
-            );
-            return yield* Effect.forEach(lote, (fonte, posicao) => {
-              const vetor = vetores[posicao];
-              if (vetor === undefined) {
-                return Effect.fail(
-                  new FalhaCargaTutor({
-                    causa: new Error("A posição do trecho não tem vetor"),
-                  }),
-                );
-              }
-              return Effect.succeed({ fonte, vetor });
-            });
-          }),
-        );
-        return indexados.flat();
-      }),
+  indexarPublicacao(contexto, fonte, lerVersao, (material) =>
+    Effect.gen(function* () {
+      const fontes = material.fontes.flatMap(fracionar);
+      if (fontes.length === 0) {
+        return [];
+      }
+      const modelos = yield* ModelosTutor;
+      const lotes: FonteTutor[][] = [];
+      for (let inicio = 0; inicio < fontes.length; inicio += 16) {
+        lotes.push(fontes.slice(inicio, inicio + 16));
+      }
+      const indexados = yield* Effect.forEach(lotes, (lote) =>
+        Effect.gen(function* () {
+          const vetores = yield* modelos.embeddings(
+            lote.map(({ titulo, trecho }) => `${titulo}\n${trecho}`),
+          );
+          return yield* Effect.forEach(lote, (fonte, posicao) => {
+            const vetor = vetores[posicao];
+            if (vetor === undefined) {
+              return Effect.fail(
+                new FalhaCargaTutor({
+                  causa: new Error("A posição do trecho não tem vetor"),
+                }),
+              );
+            }
+            return Effect.succeed({ fonte, vetor });
+          });
+        }),
+      );
+      return indexados.flat();
+    }),
   ).pipe(Effect.timeout("100 seconds"));
 
-export const consumirPublicacaoTutor = (
+export const indexarAulaPublicadaTutor = (
+  contexto: ContextoBanco,
   leitor: LeitorPublicacaoTutor,
-  evento: EventoPublicacaoTutor,
-) => {
-  if (evento.tipo === "aula.publicada") {
-    const { aulaId } = evento.payload;
-    return indexarFontesPublicadas(
-      evento,
-      { tipo: "aula", fonteId: aulaId },
-      Effect.tryPromise({
-        try: () => leitor.aulaAtual({ aulaId }),
-        catch: (causa) => new FalhaCargaTutor({ causa }),
-      }).pipe(
-        Effect.map(({ aula, cursoId, versaoId }) => ({
-          chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
-          material: {
-            fontes: fontesDaAula(aula),
-          },
-        })),
-      ),
-    );
-  }
-  const { documentoId } = evento.payload;
-  return indexarFontesPublicadas(
-    evento,
+  aulaId: AulaId,
+) =>
+  indexarFontesPublicadas(
+    contexto,
+    { tipo: "aula", fonteId: aulaId },
+    Effect.tryPromise({
+      try: () => leitor.aulaAtual({ aulaId }),
+      catch: (causa) => new FalhaCargaTutor({ causa }),
+    }).pipe(
+      Effect.map(({ aula, cursoId, versaoId }) => ({
+        chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
+        material: {
+          fontes: fontesDaAula(aula),
+        },
+      })),
+    ),
+  );
+
+export const indexarDocumentoPublicadoTutor = (
+  contexto: ContextoBanco,
+  leitor: LeitorPublicacaoTutor,
+  documentoId: DocumentoApoioId,
+) =>
+  indexarFontesPublicadas(
+    contexto,
     { tipo: "documento", fonteId: documentoId },
     Effect.tryPromise({
       try: () => leitor.documentoAtual({ documentoId }),
@@ -192,5 +191,19 @@ export const consumirPublicacaoTutor = (
         material: { fontes: fontesDoDocumento(documento) },
       })),
     ),
+  );
+
+export const consumirPublicacaoTutor = (
+  leitor: LeitorPublicacaoTutor,
+  evento: EventoPublicacaoTutor,
+) => {
+  const contexto = { empresaId: evento.empresa, usuarioId: usuarioSistema };
+  if (evento.tipo === "aula.publicada") {
+    return indexarAulaPublicadaTutor(contexto, leitor, evento.payload.aulaId);
+  }
+  return indexarDocumentoPublicadoTutor(
+    contexto,
+    leitor,
+    evento.payload.documentoId,
   );
 };
