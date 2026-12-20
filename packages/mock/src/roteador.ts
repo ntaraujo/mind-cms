@@ -363,9 +363,8 @@ export const criarMockComUpload = (
     const cursosPriorizados = new Set(
       prioridades.map(({ cursoId }) => cursoId),
     );
-    const lista: InicioAluno["recomendados"][number][] = prioridades.flatMap(
-      ({ cursoId, motivo, origem }) =>
-        motivo === null ? [] : [{ cursoId, motivo, origem }],
+    const lista: InicioAluno["recomendados"][number][] = prioridades.map(
+      ({ cursoId, motivo, origem }) => ({ cursoId, motivo, origem }),
     );
     const objetivos = perfis.objetivos(usuario.id);
     for (const regra of regrasRecomendacao) {

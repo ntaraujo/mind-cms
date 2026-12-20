@@ -63,7 +63,13 @@ export interface ModeloRecomendacao {
   readonly classificar: (
     textoMascarado: string,
   ) => Effect.Effect<TemaDesafio | null, Error>;
-  readonly justificar: (textoMascarado: string) => Effect.Effect<string, Error>;
+  readonly justificar: (dados: {
+    readonly cargoMascarado: string;
+    readonly lidera: PerfilAluno["lidera"];
+    readonly objetivos: PerfilAluno["objetivos"];
+    readonly tema: PerfilAluno["tema"];
+    readonly motivoMascarado: string;
+  }) => Effect.Effect<string, Error>;
 }
 
 export interface DependenciasRecomendacao {
@@ -267,7 +273,6 @@ export const criarRotasRecomendacao = (
                 objetivos: input.objetivos,
                 tema: temaDecodificado.data,
               };
-              const fonte = yield* fontes.ler(context, context.usuarioId);
               return yield* executarPerfil(context, (tx) =>
                 Effect.gen(function* () {
                   yield* bloquearPrioridade(
@@ -275,6 +280,9 @@ export const criarRotasRecomendacao = (
                     context,
                     new Date().toISOString(),
                   );
+                  const fonte = yield* fontes
+                    .ler(context, context.usuarioId)
+                    .pipe(Effect.timeout("10 seconds"));
                   const regras = yield* lerRegras(tx, context.empresaId);
                   const sugestao = selecionarTrilhaParaPerfil(
                     perfil,
@@ -286,9 +294,15 @@ export const criarRotasRecomendacao = (
                       errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
                     );
                   const texto = yield* modelo
-                    .justificar(
-                      aplicarMascaramento(sugestao.motivo).saida.texto,
-                    )
+                    .justificar({
+                      cargoMascarado: aplicarMascaramento(perfil.cargo).saida
+                        .texto,
+                      lidera: perfil.lidera,
+                      objetivos: perfil.objetivos,
+                      tema: perfil.tema,
+                      motivoMascarado: aplicarMascaramento(sugestao.motivo)
+                        .saida.texto,
+                    })
                     .pipe(Effect.timeout("10 seconds"));
                   const motivo = justificativaPerfilSchema.safeParse(texto);
                   if (!motivo.success) return yield* Effect.fail(motivo.error);

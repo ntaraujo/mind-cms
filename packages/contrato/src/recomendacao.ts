@@ -6,6 +6,7 @@ import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  eventoDominioIdSchema,
   jornadaIdSchema,
   moduloIdSchema,
   usuarioIdSchema,
@@ -44,7 +45,7 @@ export const inicioAlunoSchema = z.strictObject({
     .array(
       z.strictObject({
         cursoId: cursoIdSchema,
-        motivo: z.string().min(1),
+        motivo: z.string().min(1).nullable(),
         origem: origemSchema,
       }),
     )
@@ -131,9 +132,28 @@ export const trilhaSugeridaSchema = z.strictObject({
 });
 export type TrilhaSugerida = z.infer<typeof trilhaSugeridaSchema>;
 
-export const recomendacaoCalculadaSchema = trilhaSugeridaSchema.omit({
-  motivo: true,
-});
+export const provenienciaRecomendacaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("atribuicao") }),
+  z.strictObject({ tipo: z.literal("regra"), regraId: z.string().min(1) }),
+  z.strictObject({
+    tipo: z.literal("sinal"),
+    sinalId: eventoDominioIdSchema,
+    regraId: z.string().min(1).nullable(),
+  }),
+]);
+export const recomendacaoCalculadaSchema = trilhaSugeridaSchema
+  .omit({ motivo: true })
+  .extend({
+    proveniencia: provenienciaRecomendacaoSchema,
+    proveniencias: z
+      .array(
+        z.strictObject({
+          cursoId: cursoIdSchema,
+          proveniencia: provenienciaRecomendacaoSchema,
+        }),
+      )
+      .readonly(),
+  });
 export type RecomendacaoCalculada = z.infer<typeof recomendacaoCalculadaSchema>;
 
 export const resultadoPerfilInicialSchema = z.strictObject({
