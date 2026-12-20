@@ -48,21 +48,22 @@ const dadosSessao = {
   cursoId: cursoIdSchema,
   aulaId: aulaIdSchema,
 };
+const alvoCriarSessao = { ...dadosSessao, empresaId: empresaIdSchema };
 const criarSessaoDados = z.discriminatedUnion("modalidade", [
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("online"),
     sala: z.null(),
     link: linkVideo,
   }),
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("presencial"),
     sala,
     link: z.null(),
   }),
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("hibrido"),
     sala,
     link: linkVideo,
@@ -158,6 +159,7 @@ export const webhookVideoSchema = porSessao.extend({
 });
 export type WebhookVideo = z.infer<typeof webhookVideoSchema>;
 export const anexarGravacaoSchema = porSessao.extend({
+  empresaId: empresaIdSchema,
   arquivoId: arquivoMidiaIdSchema,
 });
 export type AnexarGravacao = z.infer<typeof anexarGravacaoSchema>;
@@ -248,7 +250,9 @@ export const eventosAoVivoContrato = {
   detalhe: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/detalhe" })
-      .input(porEvento)
+      .input(
+        z.union([porEvento, porEvento.extend({ empresaId: empresaIdSchema })]),
+      )
       .output(eventoAoVivoDetalheSchema),
   ),
   criarEvento: rotaAutenticada((r) =>

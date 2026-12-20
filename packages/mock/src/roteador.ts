@@ -208,6 +208,14 @@ export const criarMock = (
     removerTitularNaoIntegrado,
     saida,
   );
+  const empresaExiste = (empresaId: EmpresaId) =>
+    clienteEmpresas.existe({ empresaId });
+  const mockMidia = criarMidiaMock(
+    definidores,
+    () => "indisponivel",
+    empresaExiste,
+  );
+  const clienteMidia = createRouterClient(mockMidia);
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
     lerPacoteDaEmpresa,
@@ -219,8 +227,8 @@ export const criarMock = (
           usuario.id === usuarioId &&
           usuario.papeis.includes("aluno"),
       ),
-    async (id) =>
-      (await clienteEmpresas.listar()).some((empresa) => empresa.id === id),
+    empresaExiste,
+    clienteMidia.verificarGravacao,
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
@@ -710,7 +718,7 @@ export const criarMock = (
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
-    midia: criarMidiaMock(definidores, () => "indisponivel"),
+    midia: mockMidia,
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
         ({ input, context, errors }) => {
