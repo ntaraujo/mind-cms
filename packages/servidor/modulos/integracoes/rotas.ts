@@ -1,10 +1,12 @@
 import {
   eventoDominioIdSchema,
+  errosSegredoWebhook,
   integracoesContrato,
   integracoesEscoposApi,
   type CredencialGestao,
   type EventoDaEmpresa,
 } from "@mind/contrato";
+import { ORPCError } from "@orpc/server";
 import { Clock, Effect } from "effect";
 import {
   type BancoComContexto,
@@ -19,7 +21,9 @@ import {
   historicoDestino,
   listarDestinos,
   removerDestino,
+  rotacionarSegredoDestino,
 } from "./destinos";
+import type { ProtecaoWebhook } from "./segredo";
 
 const contextoDaCredencial = (credencial: CredencialGestao) => ({
   empresaId: credencial.contexto.empresaId,
@@ -36,8 +40,13 @@ const permitida = (
     : credencial.contexto.escopos.includes(integracoesEscoposApi[escopo]);
 
 export const criarRotasIntegracoes = (
-  { comChaveApi, comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  {
+    autenticada,
+    comChaveApi,
+    comSessaoOuChaveApi,
+  }: ReturnType<typeof criarDefinidores>,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
+  protecao: ProtecaoWebhook,
 ) => {
   const executar: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
@@ -119,15 +128,66 @@ export const criarRotasIntegracoes = (
           return operar(credencial, listarDestinos);
         },
       ),
-      cadastrar: comSessaoOuChaveApi(r.destinos.cadastrar).handler(
-        async ({ context: { credencial }, input, errors }) => {
+      cadastrar: autenticada(r.destinos.cadastrar).handler(
+        async ({ context, input, errors }) => {
+          const credencial: CredencialGestao = {
+            tipo: "sessao",
+            contexto: context,
+          };
           if (!permitida(credencial, "gerenciar")) {
             await auditar(credencial, "integracoes.destinos.cadastrar");
             throw errors.SEM_PERMISSAO();
           }
           return operar(credencial, (tx) =>
-            cadastrarDestino(tx, credencial.contexto.empresaId, input),
+            cadastrarDestino(tx, context.empresaId, input, protecao).pipe(
+              Effect.catchTag("ProtecaoWebhookIndisponivel", (cause) =>
+                Effect.fail(
+                  new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
+                    ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
+                    defined: true,
+                    cause,
+                  }),
+                ),
+              ),
+            ),
           );
+        },
+      ),
+      rotacionarSegredo: autenticada(r.destinos.rotacionarSegredo).handler(
+        async ({ context, input, errors }) => {
+          const credencial: CredencialGestao = {
+            tipo: "sessao",
+            contexto: context,
+          };
+          const recurso = "integracoes.destinos.rotacionarSegredo";
+          if (!permitida(credencial, "gerenciar")) {
+            await auditar(credencial, recurso);
+            throw errors.SEM_PERMISSAO();
+          }
+          const [destino] = await operar(credencial, (tx) =>
+            rotacionarSegredoDestino(
+              tx,
+              context.empresaId,
+              input.destinoId,
+              input.segredo,
+              protecao,
+            ).pipe(
+              Effect.catchTag("ProtecaoWebhookIndisponivel", (cause) =>
+                Effect.fail(
+                  new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
+                    ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
+                    defined: true,
+                    cause,
+                  }),
+                ),
+              ),
+            ),
+          );
+          if (destino === undefined) {
+            await auditar(credencial, recurso);
+            throw errors.NAO_ENCONTRADO();
+          }
+          return destino;
         },
       ),
       alterarEventos: comSessaoOuChaveApi(r.destinos.alterarEventos).handler(

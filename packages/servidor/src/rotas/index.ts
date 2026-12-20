@@ -1,4 +1,5 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import { contrato } from "@mind/contrato";
 import {
@@ -27,6 +28,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -55,7 +57,11 @@ export const criarRouter = (
               : new Error("Falha na leitura do pacote", { cause }),
         }),
     }),
-    integracoes: criarRotasIntegracoes(definidores, midia.abrirBanco),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,

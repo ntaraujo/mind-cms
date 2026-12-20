@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { EventoDominio } from "./eventos";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import { receberSinalIntegracaoSchema } from "./recomendacao";
-import { rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
+import { rotaAutenticada, rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
 export const tipoEventoSaidaSchema = z.enum([
@@ -40,12 +40,27 @@ const urlDestinoWebhook = z.url({ protocol: /^https$/ }).pipe(
 const eventosEscolhidos = z.array(tipoEventoSaidaSchema).readonly();
 const porDestino = z.strictObject({ destinoId: destinoWebhookIdSchema });
 
-const cadastrarDestinoWebhookSchema = z.strictObject({
+const dadosDestinoWebhookSchema = z.strictObject({
   url: urlDestinoWebhook,
   eventos: eventosEscolhidos,
 });
 
-export const destinoWebhookSchema = cadastrarDestinoWebhookSchema.extend({
+// Chave HMAC de 32 bytes em base64url canônico, sem padding.
+export const chaveWebhookSchema = z
+  .base64url()
+  .length(43)
+  .refine(
+    (texto) => /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(texto),
+    "A chave do webhook deve codificar 32 bytes aleatórios em base64url sem padding.",
+  );
+const cadastrarDestinoWebhookSchema = dadosDestinoWebhookSchema.extend({
+  segredo: chaveWebhookSchema,
+});
+export type CadastrarDestinoWebhook = z.infer<
+  typeof cadastrarDestinoWebhookSchema
+>;
+
+export const destinoWebhookSchema = dadosDestinoWebhookSchema.extend({
   id: destinoWebhookIdSchema,
   criadoEm: z.iso.datetime(),
 });
@@ -68,6 +83,13 @@ export const integracoesEscoposApi = {
   sinais: "integracoes:sinais",
 } as const;
 
+export const errosSegredoWebhook = {
+  PROTECAO_WEBHOOK_INDISPONIVEL: {
+    status: 503,
+    message: "A proteção do segredo de webhook está indisponível",
+  },
+} as const;
+
 export const integracoesContrato = {
   receberSinal: rotaChaveApi((r) =>
     r
@@ -80,8 +102,17 @@ export const integracoesContrato = {
         .input(z.strictObject({}))
         .output(z.array(destinoWebhookSchema).readonly()),
     ),
-    cadastrar: rotaSessaoOuChaveApi((r) =>
-      r.input(cadastrarDestinoWebhookSchema).output(destinoWebhookSchema),
+    cadastrar: rotaAutenticada((r) =>
+      r
+        .errors(errosSegredoWebhook)
+        .input(cadastrarDestinoWebhookSchema)
+        .output(destinoWebhookSchema),
+    ),
+    rotacionarSegredo: rotaAutenticada((r) =>
+      r
+        .errors(errosSegredoWebhook)
+        .input(porDestino.extend({ segredo: chaveWebhookSchema }))
+        .output(destinoWebhookSchema),
     ),
     alterarEventos: rotaSessaoOuChaveApi((r) =>
       r
