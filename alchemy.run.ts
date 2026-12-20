@@ -90,6 +90,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
     FILA_EVENTOS: FilaEventos,
     INTEGRACOES_CHAVE_PROTECAO: Config.Redacted("INTEGRACOES_CHAVE_PROTECAO"),
     MIDIA: Midia,
+    SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
     QR_SESSAO: Cloudflare.DurableObject<QrSessao>("QrSessao"),
     MIDIA_UPLOAD: Cloudflare.R2.S3Credentials(Midia, { access: "write" }),
     MIDIA_ORIGEM: Cloudflare.Worker.URL,

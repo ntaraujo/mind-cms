@@ -7,26 +7,86 @@ import {
   papelSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
+import {
+  empresaIdSchema,
+  eventoDominioIdSchema,
+  pedidoTitularIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
+export const senhaMinima = 8;
+export const senhaMaxima = 128;
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
 
+/** Contexto interno fornecido pela composição da fila, não credencial HTTP. */
+export const contextoServicoCertificadoSchema = z
+  .strictObject({
+    ator: z
+      .strictObject({
+        servico: z.literal("eventos-ao-vivo"),
+        recebimentoId: eventoDominioIdSchema,
+      })
+      .readonly(),
+    alvo: z
+      .strictObject({
+        empresaId: empresaIdSchema,
+        usuarioId: usuarioIdSchema,
+      })
+      .readonly(),
+  })
+  .readonly();
+export type ContextoServicoCertificado = z.infer<
+  typeof contextoServicoCertificadoSchema
+>;
+
+export const nomeCertificadoSchema = z.discriminatedUnion("situacao", [
+  z.strictObject({
+    situacao: z.literal("confirmado"),
+    nome: z.string().trim().min(1),
+  }),
+  z.strictObject({ situacao: z.literal("sem_vinculo") }),
+]);
+export type NomeCertificado = z.infer<typeof nomeCertificadoSchema>;
+
+export const credenciaisSchema = z.strictObject({
+  email: z.email(),
+  senha: z.string().min(1).max(senhaMaxima),
+});
+export type Credenciais = z.infer<typeof credenciaisSchema>;
+
+export const trocaSenhaSchema = z.strictObject({
+  senhaAtual: credenciaisSchema.shape.senha,
+  novaSenha: z.string().min(senhaMinima).max(senhaMaxima),
+});
+export type TrocaSenha = z.infer<typeof trocaSenhaSchema>;
+
+export const cadastroAlunoSchema = credenciaisSchema.extend({
+  nome: z.string().min(1),
+  senha: trocaSenhaSchema.shape.novaSenha,
+});
+export type CadastroAluno = z.infer<typeof cadastroAlunoSchema>;
+
+const modoAlunoSchema = z.strictObject({ ativo: z.boolean() });
 export const removerTitularContrato = rotaAutenticada((base) =>
   base
     .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
     .output(z.null()),
 );
+
 export type RemoverTitularCliente = ContractRouterClient<
   typeof removerTitularContrato
 >;
 
-export const credenciaisSchema = z.strictObject({
-  email: z.email(),
-  senha: z.string().min(1),
-});
-export type Credenciais = z.infer<typeof credenciaisSchema>;
+export const alunoPertenceAMinhaEmpresaContrato = rotaAutenticada((base) =>
+  base
+    .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+    .output(z.boolean()),
+);
+export type AlunoPertenceAMinhaEmpresaCliente = ContractRouterClient<
+  typeof alunoPertenceAMinhaEmpresaContrato
+>;
 
 /** Quem é a pessoa da sessão, como ela aparece para si mesma. */
 export const perfilSchema = z.strictObject({
@@ -68,6 +128,14 @@ export const chaveApiCriadaSchema = chaveApiSchema.extend({
 export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 export const identidadeContrato = {
+  alunoPertenceAMinhaEmpresa: alunoPertenceAMinhaEmpresaContrato,
+  nomeParaSelo: rotaAutenticada((base) => base.output(z.string().min(1))),
+  cadastrarAluno: rotaAutenticada((base) =>
+    base
+      .input(cadastroAlunoSchema)
+      .output(z.strictObject({ usuarioId: usuarioIdSchema })),
+  ),
+  removerTitular: removerTitularContrato,
   membrosDaEmpresa: rotaAutenticada((base) =>
     base.output(z.array(membroDaEmpresaSchema).readonly()),
   ),
@@ -87,11 +155,15 @@ export const identidadeContrato = {
   ),
   sair: rotaAutenticada((base) => base.output(z.null())),
   sessaoAtual: rotaAutenticada((base) => base.output(sessaoAtualSchema)),
+  trocarSenha: rotaAutenticada((base) =>
+    base.input(trocaSenhaSchema).output(z.null()),
+  ),
+  modoAlunoAtual: rotaAutenticada((base) => base.output(modoAlunoSchema)),
+  verComoAluno: rotaAutenticada((base) =>
+    base.input(modoAlunoSchema).output(modoAlunoSchema),
+  ),
   perfil: rotaAutenticada((base) => base.output(perfilSchema)),
-  /**
-   * Pede o link de redefinição de senha. A resposta é a mesma exista ou não
-   * a conta, para não revelar quem está cadastrado.
-   */
+  /** A resposta não revela se a conta existe. */
   pedirRedefinicaoSenha: rotaPublica((base) =>
     base.input(z.strictObject({ email: z.email() })).output(z.null()),
   ),

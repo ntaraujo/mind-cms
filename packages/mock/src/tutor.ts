@@ -1,3 +1,4 @@
+import type { SaidaEventos } from "./saida";
 import {
   contrato,
   conversaTutorIdSchema,
@@ -19,6 +20,7 @@ type EventoRespondido = Extract<EventoDominio, { tipo: "tutor.respondido" }>;
 type Fase = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
 
 export interface FronteirasTutorMock {
+  readonly ouvir: SaidaEventos["ouvir"];
   readonly mascarar: (
     contexto: ContextoAutenticado,
     texto: string,
@@ -193,6 +195,12 @@ export const criarRotasTutorMock = (
 ) => {
   const historicos = new Map<string, Map<ConversaTutorId, ConversaEmMemoria>>();
   const perguntasPorTitular = new Map<string, readonly number[]>();
+  fronteiras.ouvir((evento) => {
+    if (evento.tipo !== "privacidade.exclusao_solicitada") return;
+    const chave = JSON.stringify([evento.empresa, evento.payload.usuarioId]);
+    historicos.delete(chave);
+    perguntasPorTitular.delete(chave);
+  });
 
   const conversasDe = (contexto: ContextoAutenticado) => {
     const chave = chaveDoTitular(contexto);

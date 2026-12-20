@@ -32,11 +32,13 @@ export const criarRotasPrivacidade = (
   removerTitular: RemoverTitularCliente,
   empresaExiste: ConsultarEmpresaParaAuditoria,
 ) => {
-  const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
-    const contexto = resolver.autenticado();
-    if (contexto === null) throw errors.NAO_AUTENTICADO();
-    return next({ context: contexto });
-  });
+  const rotas = implement(contrato.privacidade).use(
+    async ({ errors, next }) => {
+      const contexto = await resolver.autenticado();
+      if (contexto === null) throw errors.NAO_AUTENTICADO();
+      return next({ context: contexto });
+    },
+  );
   return {
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
       executar(mascararTexto(context, input)),
