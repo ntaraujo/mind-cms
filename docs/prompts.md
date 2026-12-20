@@ -64,6 +64,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: contrato tipado, mock, sobrescritas com RLS, registro transacional de `configuracao.alterada` e leitura com cadeia.
 - **Revisão do PR #38 (resumo fiel)**: separar o escopo global do tenant da sessão, manter Configuração e seu evento na mesma transação e restringir o escopo global à plataforma. Compartilhar a camada de origem com Privacidade e o tipo de meta semanal com Progresso. Verificar operação isolada, após a sucessora e repetida com outra entrada; o coordenador aprovou a mudança compartilhada em eventos e RLS nesta issue.
 
+## 2026-12-19 · Eventos ao vivo (#21)
+
+- **Ferramenta**: OpenAI Codex.
+- **Objetivo**: cumprir a #21 sobre o servidor base da #4, sem tela, CI ou testes automatizados.
+- **Prompt (resumo fiel)**: implementar agenda, inscrições, ingressos, credenciamento, presença híbrida e gravação no contrato, no servidor e no mock; publicar os fatos na mesma transação e só entregar depois do commit; preservar as formas esperadas por Progresso, Métricas e Conteúdo; testar o fluxo real local.
+- **Saída**: módulo com RLS no Postgres, coordenação de QR por sessão no Durable Object, webhook com chave de API escopada e demonstração fictícia no mock.
+
 ## 2026-12-20 · App do aluno complementar: tutor, encontros, privacidade e avisos (#15)
 
 - **Ferramenta**: Claude Code, na mesma lane do front do aluno, depois do PR #41.
