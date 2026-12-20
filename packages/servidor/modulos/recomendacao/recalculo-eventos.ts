@@ -146,53 +146,75 @@ export const criarRecalculoDepoisDoCommit =
       if (escopo === null) return;
       const alunos = yield* fontes.identidade
         .alunosAtivos(ator, escopo)
-        .pipe(Effect.timeout("10 seconds"));
-      const sinal: EventoSinal | null =
-        evento.tipo === "sinal.recebido" ? evento : null;
-      const resultados = yield* Effect.forEach(alunoUnico(alunos), (aluno) =>
-        Effect.gen(function* () {
-          if (!alunoNoEscopo(escopo, aluno))
-            return yield* Effect.fail(
+        .pipe(Effect.timeout("10 seconds"), Effect.result);
+      const causas: Error[] = [];
+      const alvos: RecorteAluno[] = [];
+      if (Result.isFailure(alunos)) {
+        causas.push(alunos.failure);
+      } else {
+        for (const aluno of alunoUnico(alunos.success)) {
+          if (alunoNoEscopo(escopo, aluno)) {
+            alvos.push(aluno);
+          } else {
+            causas.push(
               new Error("Identidade retornou aluno fora do escopo do fato"),
             );
-          yield* banco
-            .executar(
-              { empresaId: aluno.empresaId, usuarioId: ator.usuarioId },
-              (tx) =>
+          }
+        }
+      }
+      const empresas =
+        evento.empresa === null
+          ? yield* banco
+              .registrarEmpresasDoRecalculoGlobal(
+                evento,
+                ator.usuarioId,
+                alvos.map(({ empresaId }) => empresaId),
+              )
+              .pipe(Effect.timeout("10 seconds"))
+          : [evento.empresa];
+      const sinal: EventoSinal | null =
+        evento.tipo === "sinal.recebido" ? evento : null;
+      const resultados = yield* Effect.forEach(alvos, (aluno) =>
+        banco
+          .executarRecebimentoComSaida(
+            { empresaId: aluno.empresaId, usuarioId: ator.usuarioId },
+            evento,
+            aluno.usuarioId,
+            (tx) =>
+              recalcularPrioridade(tx, aluno, () =>
                 Effect.gen(function* () {
-                  const primeiroRecebimento = yield* tx.registrarRecebimento(
-                    evento,
-                    { tipo: "recomendacao", ...aluno },
-                  );
-                  if (!primeiroRecebimento) return;
-
-                  yield* recalcularPrioridade(tx, aluno, () =>
-                    Effect.gen(function* () {
-                      const [configuracao, jornadas, progresso] =
-                        yield* Effect.all([
-                          fontes.configuracao.efetiva(aluno),
-                          fontes.conteudo.catalogoElegivel(aluno),
-                          fontes.progresso.situacaoDosCursos(ator, aluno),
-                        ]).pipe(Effect.timeout("10 seconds"));
-                      if (sinal !== null) yield* gravarSinal(tx, sinal);
-                      return {
-                        jornadas,
-                        atribuicoes: atribuicoesParaRecomendacao(
-                          configuracao,
-                          jornadas.flatMap(({ cursos }) => cursos),
-                        ),
-                        ...progresso,
-                      };
-                    }),
-                  );
+                  const [configuracao, jornadas, progresso] = yield* Effect.all(
+                    [
+                      fontes.configuracao.efetiva(aluno),
+                      fontes.conteudo.catalogoElegivel(aluno),
+                      fontes.progresso.situacaoDosCursos(ator, aluno),
+                    ],
+                  ).pipe(Effect.timeout("10 seconds"));
+                  if (sinal !== null) yield* gravarSinal(tx, sinal);
+                  return {
+                    jornadas,
+                    atribuicoes: atribuicoesParaRecomendacao(
+                      configuracao,
+                      jornadas.flatMap(({ cursos }) => cursos),
+                    ),
+                    ...progresso,
+                  };
                 }),
-            )
-            .pipe(Effect.timeout("20 seconds"));
-        }).pipe(Effect.result),
+              ),
+          )
+          .pipe(Effect.timeout("20 seconds"), Effect.result),
       );
-      const causas = resultados.flatMap((resultado) =>
-        Result.isFailure(resultado) ? [resultado.failure] : [],
+      const publicacoes = yield* Effect.forEach(empresas, (empresaId) =>
+        banco
+          .publicarSaidasDoRecebimento(
+            { empresaId, usuarioId: ator.usuarioId },
+            evento.id,
+          )
+          .pipe(Effect.timeout("20 seconds"), Effect.result),
       );
+      for (const resultado of [...resultados, ...publicacoes]) {
+        if (Result.isFailure(resultado)) causas.push(resultado.failure);
+      }
       if (causas.length > 0)
         return yield* Effect.fail(
           new AggregateError(

@@ -1,0 +1,103 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "523727b2-da80-4b12-a212-467f5a784503",
+  "prevIds": ["8d70f961-8e55-431f-8cd5-88a0409fd132"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "eventos_recebidos", "saida_id"],
+      "writes": [
+        "s|col|public.eventos_recebidos.saida_id",
+        "n|col|public.eventos_recebidos.saida_id",
+        "e|col|public.eventos_recebidos.saida_id"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "publicado_em"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.publicado_em",
+        "n|col|public.eventos_recebidos.publicado_em",
+        "e|col|public.eventos_recebidos.publicado_em"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "eventos_recebidos"],
+      "writes": [
+        "s|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "n|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "e|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "n|con|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.saida_id",
+        "n|col|public.eventos_saida.id",
+        "e|uniqueness|public.eventos_saida.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "saida_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "publicado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "nameExplicit": false,
+        "columns": ["saida_id"],
+        "schemaTo": "public",
+        "tableTo": "eventos_saida",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

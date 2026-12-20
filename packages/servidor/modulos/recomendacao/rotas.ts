@@ -497,21 +497,25 @@ export const criarRotasRecomendacao = (
             });
             yield* banco.executar(context, (tx) =>
               Effect.gen(function* () {
-                yield* recalcularPrioridade(tx, context, () =>
-                  Effect.gen(function* () {
-                    const { entradas, atribuicoes } =
-                      yield* carregarPropria(context);
-                    const respondidoEm = new Date(
-                      yield* Clock.currentTimeMillis,
-                    ).toISOString();
-                    yield* gravarPerfil(tx, context, respondidoEm, perfil);
-                    return {
-                      jornadas: entradas.jornadas,
-                      atribuicoes,
-                      ...dadosDeOrdenacao(entradas),
-                    };
-                  }),
+                const prioridade = yield* recalcularPrioridade(
+                  tx,
+                  context,
+                  () =>
+                    Effect.gen(function* () {
+                      const { entradas, atribuicoes } =
+                        yield* carregarPropria(context);
+                      const respondidoEm = new Date(
+                        yield* Clock.currentTimeMillis,
+                      ).toISOString();
+                      yield* gravarPerfil(tx, context, respondidoEm, perfil);
+                      return {
+                        jornadas: entradas.jornadas,
+                        atribuicoes,
+                        ...dadosDeOrdenacao(entradas),
+                      };
+                    }),
                 );
+                if (prioridade !== null) yield* tx.registrarEvento(prioridade);
               }),
             );
             return {
