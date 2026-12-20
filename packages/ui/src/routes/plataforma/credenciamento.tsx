@@ -30,17 +30,33 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
         ? Promise.resolve([])
         : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
     ]);
+    // O contrato não fecha o credenciamento no fim do evento, então nenhum
+    // evento sai da lista: os que já terminaram pelo horário vão para o fim,
+    // marcados.
     const agora = new Date();
+    const comSituacao = agenda.map((evento) => ({
+      ...evento,
+      encerrado: situacaoDoEvento(evento, agora) === "encerrado",
+    }));
     return {
       empresas,
-      eventos: agenda.filter(
-        (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
-      ),
+      eventos: [
+        ...comSituacao.filter((evento) => !evento.encerrado),
+        ...comSituacao.filter((evento) => evento.encerrado),
+      ],
     };
   },
   head: () => ({ meta: [{ title: "Credenciamento · Plataforma · Trilhas" }] }),
   component: TelaCredenciamento,
 });
+
+/**
+ * O contrato devolve o mesmo ingresso na primeira entrada e nas seguintes.
+ * Uma entrada é repetida quando já apareceu nesta tela ou quando o horário
+ * do servidor é bem anterior à leitura; a folga cobre relógios diferentes
+ * entre o aparelho e o servidor. O horário mostrado é sempre o do servidor.
+ */
+const folgaRelogioMs = 5 * 60 * 1000;
 
 /** O que a entrada viu em cada leitura, a mais recente primeiro. */
 type Leitura = { readonly numero: number } & (
@@ -107,7 +123,14 @@ function TelaCredenciamento() {
       registrar({
         tipo: "credenciado",
         ingresso: resultado.valor,
-        jaEstava: credenciadoEm !== null && Date.parse(credenciadoEm) < antes,
+        jaEstava:
+          credenciadoEm !== null &&
+          (leituras.some(
+            (leitura) =>
+              leitura.tipo === "credenciado" &&
+              leitura.ingresso.codigoQr === resultado.valor.codigoQr,
+          ) ||
+            Date.parse(credenciadoEm) < antes - folgaRelogioMs),
       });
     } catch (erro) {
       registrar({
@@ -142,7 +165,7 @@ function TelaCredenciamento() {
         </EstadoVazio>
       ) : eventos.length === 0 ? (
         <EstadoVazio titulo="Nenhum evento agendado" nivel="h2">
-          O credenciamento abre para os eventos que ainda não terminaram.
+          Esta empresa não tem eventos na agenda.
         </EstadoVazio>
       ) : (
         <Card className="gap-5 md:p-8">
@@ -163,6 +186,7 @@ function TelaCredenciamento() {
               {eventos.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.titulo} · {formatarDiaEHora(item.inicio)}
+                  {item.encerrado ? " · já terminou" : ""}
                 </option>
               ))}
             </select>
