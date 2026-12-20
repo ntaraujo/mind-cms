@@ -1,23 +1,59 @@
 ﻿import type {
   ContextoAutenticado,
   ContextoChaveApi,
+  ContextoInicialServico,
+  ContextoServico,
   CredencialGestao,
-  RotaImplementavel,
+  AnySchema,
+  ContractProcedure,
+  Meta,
+  RotaMarcada,
+  errosBase,
 } from "@mind/contrato";
 import { implement } from "@orpc/server";
 
 export interface ResolvedorContextos {
   readonly autenticado: () => ContextoAutenticado | null;
   readonly chaveApi: () => ContextoChaveApi | null;
+  readonly servico: (capacidade: object) => ContextoServico | null;
 }
 
 export type Definidores = ReturnType<typeof criarDefinidores>;
 
 export const criarDefinidores = (resolver: ResolvedorContextos) => ({
-  publica: <T extends RotaImplementavel<"publico">>(rota: T) =>
-    implement(rota).$context<Record<never, never>>(),
+  comServico: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"servico">,
+  ) =>
+    implement(rota)
+      .$context<ContextoInicialServico>()
+      .use(({ context, errors, next }) => {
+        if (context.capacidadeServico === null) throw errors.NAO_AUTENTICADO();
+        const servico = resolver.servico(context.capacidadeServico);
+        if (servico === null) throw errors.NAO_AUTENTICADO();
+        return next({ context: servico });
+      }),
+  publica: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"publico">,
+  ) => implement(rota).$context<Record<never, never>>(),
 
-  autenticada: <T extends RotaImplementavel<"autenticado">>(rota: T) =>
+  autenticada: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"autenticado">,
+  ) =>
     implement(rota)
       .$context<Record<never, never>>()
       .use(({ errors, next }) => {
@@ -28,7 +64,14 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
         return next({ context: contexto });
       }),
 
-  comChaveApi: <T extends RotaImplementavel<"chave-api">>(rota: T) =>
+  comChaveApi: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"chave-api">,
+  ) =>
     implement(rota)
       .$context<Record<never, never>>()
       .use(({ errors, next }) => {
@@ -39,8 +82,13 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
         return next({ context: contexto });
       }),
 
-  comSessaoOuChaveApi: <T extends RotaImplementavel<"sessao-ou-chave-api">>(
-    rota: T,
+  comSessaoOuChaveApi: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"sessao-ou-chave-api">,
   ) =>
     implement(rota)
       .$context<Record<never, never>>()

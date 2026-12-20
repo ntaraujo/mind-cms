@@ -17,7 +17,7 @@ import {
   type BancoComContexto,
   type TransacaoComContexto,
 } from "../banco/servico";
-import { registrarRecebimentos } from "./consumidor";
+import { registrarRecebimentos, type ExecutarComoServico } from "./consumidor";
 
 export type CorpoFilaCompartilhada = EventoDominio | TarefaWebhook;
 export type MensagemFilaCompartilhada = Pick<
@@ -31,6 +31,7 @@ export interface DependenciasFilaCompartilhada {
   readonly processarEvento: (
     transacao: TransacaoComContexto,
     evento: EventoDominio,
+    executarComoServico: ExecutarComoServico,
   ) => Effect.Effect<void, Error>;
   readonly aposCommit: (evento: EventoDominio) => Effect.Effect<void, Error>;
   readonly enviarWebhook: EnviarWebhook;
@@ -75,8 +76,8 @@ export const criarConsumidorFilaCompartilhada = ({
   const dominio = (mensagem: MensagemFilaCompartilhada) =>
     registrarRecebimentos(
       [mensagem.body],
-      (tx, evento) =>
-        processarEvento(tx, evento).pipe(
+      (tx, evento, executarComoServico) =>
+        processarEvento(tx, evento, executarComoServico).pipe(
           Effect.andThen(gravarEntregasDoEvento(tx, evento)),
         ),
       (evento) =>
