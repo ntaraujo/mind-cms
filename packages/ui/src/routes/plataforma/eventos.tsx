@@ -3,6 +3,7 @@ import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import {
   criarSessaoAoVivoSchema,
+  duracaoSegundosSchema,
   modalidadeEventoSchema,
   sessaoNoPacote,
   type AulaEditor,
@@ -36,9 +37,49 @@ export const Route = createFileRoute("/plataforma/eventos")({
   component: Eventos,
 });
 
+function lerDuracao(arquivo: File, signal: AbortSignal) {
+  return new Promise<number>((resolve, reject) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(arquivo);
+    const limpar = () => {
+      signal.removeEventListener("abort", cancelar);
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(url);
+    };
+    const cancelar = () => {
+      limpar();
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", cancelar, { once: true });
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const duracao = video.duration;
+      limpar();
+      if (!Number.isFinite(duracao)) {
+        reject(new Error("O vídeo não informou uma duração finita."));
+        return;
+      }
+      resolve(Math.ceil(duracao));
+    };
+    video.onerror = () => {
+      const causa = video.error;
+      limpar();
+      reject(
+        new Error("Não foi possível ler os metadados do vídeo.", {
+          cause: causa,
+        }),
+      );
+    };
+    video.src = url;
+  });
+}
+
 function Eventos() {
   const { empresas, jornadas } = Route.useLoaderData();
-  const { cliente } = Route.useRouteContext();
+  const { cliente, enviarUpload } = Route.useRouteContext();
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [jornada, setJornada] = useState<Jornada | null>(null);
   const [agenda, setAgenda] = useState<readonly EventoAoVivoResumo[]>([]);
@@ -50,6 +91,7 @@ function Eventos() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
+  const [etapaUpload, setEtapaUpload] = useState("");
   const emOperacao = useRef(false);
   const [eventoSelecionado, setEventoSelecionado] =
     useState<EventoAoVivoResumo | null>(null);
@@ -261,6 +303,104 @@ function Eventos() {
     }
   }
 
+  async function anexarGravacao(
+    arquivo: File,
+    alvoEmpresa: Empresa,
+    alvoEvento: EventoAoVivoResumo,
+    alvoSessao: SessaoAoVivo,
+  ) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    setMensagem("");
+    const alvo = `${alvoEmpresa.nome} · ${alvoEvento.titulo} · ${alvoSessao.titulo}`;
+    let etapa = "leitura da duração";
+    const mostrarEtapa = (proxima: string) => {
+      etapa = proxima;
+      setEtapaUpload(`${proxima} · ${alvo}`);
+    };
+    try {
+      mostrarEtapa("leitura da duração");
+      const duracao = duracaoSegundosSchema.parse(
+        await comPrazo(
+          30_000,
+          "Prazo de leitura da duração do vídeo excedido",
+          (signal) => lerDuracao(arquivo, signal),
+        ),
+      );
+      mostrarEtapa("reserva de upload");
+      const reserva = await comPrazo(
+        120_000,
+        "O navegador não recebeu resposta da reserva de mídia em 2 minutos",
+        (signal) =>
+          cliente.midia.pedirUrlUpload(
+            {
+              nomeArquivo: arquivo.name,
+              escopo: "catalogo",
+              contentType: arquivo.type,
+            },
+            { signal },
+          ),
+      );
+      mostrarEtapa("envio da gravação");
+      const resposta = await comPrazo(
+        1_800_000,
+        "O navegador não recebeu resposta do envio em 30 minutos",
+        (signal) => enviarUpload(reserva, arquivo, signal),
+      );
+      if (!resposta.ok) {
+        throw new Error(
+          `O envio da gravação falhou com HTTP ${resposta.status}.`,
+          { cause: resposta },
+        );
+      }
+      mostrarEtapa("confirmação da gravação");
+      const confirmado = await comPrazo(
+        120_000,
+        "O navegador não recebeu resposta da confirmação da mídia em 2 minutos",
+        (signal) =>
+          cliente.midia.confirmarUpload(
+            {
+              arquivoId: reserva.arquivoId,
+              nomeArquivo: arquivo.name,
+              escopo: "catalogo",
+              tipo: "video",
+              tamanhoBytes: arquivo.size,
+              duracaoSegundos: duracao,
+            },
+            { signal },
+          ),
+      );
+      mostrarEtapa("anexação da gravação");
+      const atualizada = await comPrazo(
+        120_000,
+        "O navegador não recebeu resposta da anexação em 2 minutos",
+        (signal) =>
+          cliente.eventosAoVivo.anexarGravacao(
+            {
+              empresaId: alvoEmpresa.id,
+              sessaoId: alvoSessao.id,
+              arquivoId: confirmado.id,
+            },
+            { signal },
+          ),
+      );
+      setSessoes((atuais) =>
+        atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
+      );
+      setMensagem(`Gravação anexada · ${alvo}`);
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+      setMensagem(`Tentativa encerrada na etapa de ${etapa} · ${alvo}`);
+    } finally {
+      setEtapaUpload("");
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
   async function criar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (emOperacao.current || empresa === null || jornada === null) return;
@@ -324,6 +464,7 @@ function Eventos() {
       </select>
       {erro === null ? null : <p role="alert">{erro.message}</p>}
       {mensagem === "" ? null : <p role="status">{mensagem}</p>}
+      {etapaUpload === "" ? null : <p role="status">{etapaUpload}</p>}
       {empresa === null ? null : (
         <>
           <section className="flex flex-col gap-4">
@@ -362,6 +503,46 @@ function Eventos() {
                       ? "Sem gravação"
                       : "Gravação anexada"}
                   </p>
+                  <div
+                    className="flex flex-col gap-2"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const arquivo = e.dataTransfer.files.item(0);
+                      if (arquivo !== null && !emOperacao.current)
+                        void anexarGravacao(
+                          arquivo,
+                          empresa,
+                          eventoSelecionado,
+                          item,
+                        );
+                    }}
+                  >
+                    <Label htmlFor={`gravacao-${item.id}`}>
+                      Escolher ou arrastar gravação MP4
+                    </Label>
+                    <Input
+                      id={`gravacao-${item.id}`}
+                      type="file"
+                      accept="video/mp4"
+                      disabled={ocupado}
+                      onChange={(e) => {
+                        const arquivos = e.currentTarget.files;
+                        const arquivo =
+                          arquivos === null ? null : arquivos.item(0);
+                        e.currentTarget.value = "";
+                        if (arquivo !== null)
+                          void anexarGravacao(
+                            arquivo,
+                            empresa,
+                            eventoSelecionado,
+                            item,
+                          );
+                      }}
+                    />
+                  </div>
                 </Card>
               ))}
               <Card>
