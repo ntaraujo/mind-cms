@@ -35,7 +35,6 @@ export interface LeitorPublicacaoTutor {
 
 interface MaterialIndexavelTutor {
   readonly fontes: readonly FonteTutor[];
-  readonly temVideo: boolean;
 }
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
@@ -120,15 +119,6 @@ const indexarFontesPublicadas = (
     (material) =>
       Effect.gen(function* () {
         const fontes = material.fontes.flatMap(fracionar);
-        if (material.temVideo) {
-          return yield* Effect.fail(
-            new FalhaCargaTutor({
-              causa: new Error(
-                "A transcrição de vídeo não está disponível para indexação",
-              ),
-            }),
-          );
-        }
         if (fontes.length === 0) {
           return [];
         }
@@ -176,7 +166,6 @@ export const consumirPublicacaoTutor = (
           chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
           material: {
             fontes: fontesDaAula(aula),
-            temVideo: aula.blocos.some(({ tipo }) => tipo === "video"),
           },
         })),
       ),
@@ -197,7 +186,7 @@ export const consumirPublicacaoTutor = (
           versaoId,
           cursoId: null,
         },
-        material: { fontes: fontesDoDocumento(documento), temVideo: false },
+        material: { fontes: fontesDoDocumento(documento) },
       })),
     ),
   );
