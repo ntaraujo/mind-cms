@@ -37,7 +37,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { formatarDiaEHora } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
@@ -57,7 +57,7 @@ export const Route = createFileRoute(
     }),
   },
   loader: async ({ context: { cliente }, params }) => {
-    const aulas = await chamar(
+    const aulas = await enviarFormulario(
       cliente.conteudoGestao.listarAulas({ moduloId: params.moduloId }),
     );
     if (!aulas.ok && aulas.codigo === "NAO_ENCONTRADO") throw notFound();
@@ -453,7 +453,7 @@ function TelaAula() {
       return;
     }
     setOcupado("salvando");
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.salvarRascunho({
         aulaId: aula.id,
         dados: dadosDaAula(
@@ -478,7 +478,7 @@ function TelaAula() {
 
   const publicar = async () => {
     setOcupado("publicando");
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.publicarAula({ aulaId: aula.id }),
     );
     setOcupado(null);

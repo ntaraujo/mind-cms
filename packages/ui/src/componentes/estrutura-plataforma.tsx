@@ -221,10 +221,12 @@ export function EstruturaPlataforma({
 
 /** Rótulo, título e uma frase: o topo de toda tela do painel. */
 export function CabecalhoTela({
+  rotulo = "Equipe da plataforma",
   titulo,
   children,
   acao,
 }: {
+  rotulo?: string | undefined;
   titulo: string;
   children: ReactNode;
   acao?: ReactNode;
@@ -232,7 +234,7 @@ export function CabecalhoTela({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 py-6">
       <div className="flex flex-col gap-2">
-        <p className="rotulo">Equipe da plataforma</p>
+        <p className="rotulo">{rotulo}</p>
         <h1 className="text-titulo-2 md:text-titulo-1">{titulo}</h1>
         <p className="leitura text-muted-foreground">{children}</p>
       </div>

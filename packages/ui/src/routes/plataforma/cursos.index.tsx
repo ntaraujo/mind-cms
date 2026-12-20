@@ -9,7 +9,7 @@ import { corDoPilar } from "@/componentes/pilar";
 import { SeloSituacao } from "@/componentes/situacao-conteudo";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 import { cn } from "@/lib/utils";
@@ -72,7 +72,7 @@ function TelaCursos() {
               inicial={null}
               rotuloEnviar="Criar rascunho"
               aoEnviar={async (dados) => {
-                const resultado = await chamar(
+                const resultado = await enviarFormulario(
                   cliente.conteudoGestao.criarCurso(dados),
                 );
                 if (!resultado.ok)

@@ -10,6 +10,7 @@ import { ArrowLeft, Check, Film, LoaderCircle, Plus, X } from "lucide-react";
 import {
   eventoAoVivoIdSchema,
   modalidadeEventoSchema,
+  sessaoNoPacote,
   type AulaId,
   type ClienteContrato,
   type CriarSessaoAoVivo,
@@ -18,6 +19,7 @@ import {
   type JornadaId,
   type EventoAoVivoResumo,
   type ModalidadeEvento,
+  type PacoteContratado,
   type SessaoAoVivo,
 } from "@mind/contrato";
 
@@ -32,7 +34,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { obterEnvioUpload, type EnviarUpload } from "@/contrato/cliente";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
@@ -50,8 +52,8 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
   loader: async ({ context: { cliente, sessao }, params, deps }) => {
     // Sem empresa no endereço, o evento é lido na empresa da própria conta.
     const empresaId = deps.empresa === null ? sessao.empresaId : deps.empresa;
-    const [detalhe, cursos, enviarUpload] = await Promise.all([
-      chamar(
+    const [detalhe, cursos, empresas, enviarUpload] = await Promise.all([
+      enviarFormulario(
         cliente.eventosAoVivo.detalhe(
           deps.empresa === null
             ? { eventoId: params.eventoId }
@@ -59,12 +61,19 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
         ),
       ),
       cliente.conteudoGestao.listarCursos(),
+      cliente.empresas.listar(),
       obterEnvioUpload(),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    const empresa = empresas.find((item) => item.id === empresaId);
     return {
       empresaId,
+      // Nome e pacote da empresa dona do evento, para o topo e para a sessão.
+      empresa:
+        empresa === undefined
+          ? null
+          : { nome: empresa.nome, pacote: empresa.pacote },
       enviarUpload,
       evento: detalhe.valor,
       // A sessão liga o evento a uma aula publicada de um curso publicado.
@@ -153,7 +162,7 @@ const anexarGravacao = async (
   avisar("Lendo a duração do vídeo");
   const duracaoSegundos = await lerDuracaoDoVideo(arquivo);
   avisar("Pedindo o endereço de envio");
-  const pedido = await chamar(
+  const pedido = await enviarFormulario(
     cliente.midia.pedirUrlUpload({
       nomeArquivo: arquivo.name,
       escopo: "catalogo",
@@ -173,7 +182,7 @@ const anexarGravacao = async (
     return `O armazenamento recusou o vídeo (HTTP ${resposta.status}).`;
   }
   avisar("Confirmando o arquivo");
-  const confirmado = await chamar(
+  const confirmado = await enviarFormulario(
     cliente.midia.confirmarUpload({
       arquivoId: pedido.valor.arquivoId,
       nomeArquivo: arquivo.name,
@@ -187,7 +196,7 @@ const anexarGravacao = async (
     return `O vídeo subiu, mas não foi confirmado: ${confirmado.mensagem}`;
   }
   avisar("Anexando à sessão");
-  const anexado = await chamar(
+  const anexado = await enviarFormulario(
     cliente.eventosAoVivo.anexarGravacao({
       empresaId,
       sessaoId: sessao.id,
@@ -206,20 +215,33 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
   const router = useRouter();
   const idCampo = useId();
   const [envio, setEnvio] = useState<Envio>({ fase: "parado" });
+  const [arrastando, setArrastando] = useState(false);
+  // Fica no mesmo lugar antes e depois do envio, para o leitor de tela
+  // anunciar cada passo e o fim.
+  const [anuncio, setAnuncio] = useState("");
+  const regiaoAnuncio = (
+    <p role="status" className="sr-only">
+      {anuncio}
+    </p>
+  );
 
   if (sessao.gravacaoId !== null) {
     return (
-      <p className="inline-flex items-center gap-2 text-sm font-bold">
-        <span className="grid size-7 place-items-center rounded-redondo bg-check-16">
-          <Check aria-hidden className="size-4" />
-        </span>
-        Gravação anexada
-      </p>
+      <div className="flex flex-col gap-2">
+        {regiaoAnuncio}
+        <p className="inline-flex items-center gap-2 text-sm font-bold">
+          <span className="grid size-7 place-items-center rounded-redondo bg-check-16">
+            <Check aria-hidden className="size-4" />
+          </span>
+          Gravação anexada
+        </p>
+      </div>
     );
   }
 
   const aoEscolher = async (arquivo: File) => {
     setEnvio({ fase: "enviando", passo: "Preparando" });
+    setAnuncio("Preparando");
     try {
       const falha = await anexarGravacao(
         cliente,
@@ -227,13 +249,18 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         empresaId,
         sessao,
         arquivo,
-        (passo) => setEnvio({ fase: "enviando", passo }),
+        (passo) => {
+          setEnvio({ fase: "enviando", passo });
+          setAnuncio(passo);
+        },
       );
       if (falha !== null) {
+        setAnuncio("");
         setEnvio({ fase: "falhou", motivo: falha });
         return;
       }
     } catch (erro) {
+      setAnuncio("");
       setEnvio({
         fase: "falhou",
         motivo: `O envio parou: ${mensagemDe(erro)}`,
@@ -242,18 +269,23 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
     }
     setEnvio({ fase: "parado" });
     await router.invalidate();
+    setAnuncio("Gravação anexada");
   };
 
   return (
     <div className="flex flex-col gap-2">
+      {regiaoAnuncio}
       <label
         htmlFor={idCampo}
         onDragOver={(evento) => {
           evento.preventDefault();
           evento.dataTransfer.dropEffect = "copy";
+          setArrastando(true);
         }}
+        onDragLeave={() => setArrastando(false)}
         onDrop={(evento) => {
           evento.preventDefault();
+          setArrastando(false);
           const [arquivo] = evento.dataTransfer.files;
           if (arquivo !== undefined && envio.fase !== "enviando")
             void aoEscolher(arquivo);
@@ -261,6 +293,8 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         className={cn(
           buttonVariants({ variant: "outline" }),
           "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
+          arrastando &&
+            "border-dashed border-foreground bg-muted outline-3 outline-offset-2 outline-dashed outline-dark",
           envio.fase === "enviando" && "pointer-events-none opacity-50",
         )}
       >
@@ -269,9 +303,16 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         ) : (
           <Film aria-hidden />
         )}
-        {envio.fase === "enviando"
-          ? envio.passo
-          : "Anexar gravação (MP4): clique ou arraste"}
+        {envio.fase === "enviando" ? (
+          envio.passo
+        ) : arrastando ? (
+          "Solte o vídeo aqui"
+        ) : (
+          <span>
+            Anexar gravação (MP4)
+            <span className="hidden sm:inline">: clique ou arraste</span>
+          </span>
+        )}
         <input
           id={idCampo}
           type="file"
@@ -342,7 +383,7 @@ function NovaSessao({
   aoFechar: () => void;
 }) {
   const { cliente } = Route.useRouteContext();
-  const { empresaId } = Route.useLoaderData();
+  const { empresaId, empresa } = Route.useLoaderData();
   const router = useRouter();
   const id = useId();
   const [titulo, setTitulo] = useState("");
@@ -370,7 +411,7 @@ function NovaSessao({
     setAulas({ fase: "lendo" });
     setAulaId("");
     const lerAulas = async (): Promise<Aulas> => {
-      const modulos = await chamar(
+      const modulos = await enviarFormulario(
         cliente.conteudoGestao.listarModulos({ cursoId: curso.id }),
       );
       if (!modulos.ok) return { fase: "falhou", motivo: modulos.mensagem };
@@ -441,7 +482,9 @@ function NovaSessao({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await chamar(cliente.eventosAoVivo.criarSessao(entrada));
+    const resultado = await enviarFormulario(
+      cliente.eventosAoVivo.criarSessao(entrada),
+    );
     setEnviando(false);
     if (!resultado.ok) {
       setErro(`Não conseguimos criar a sessão: ${resultado.mensagem}`);
@@ -516,12 +559,19 @@ function NovaSessao({
               <option value="" disabled>
                 Escolha
               </option>
-              {cursos.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.titulo}
-                </option>
-              ))}
+              {empresa === null ? (
+                <OpcoesDeCurso cursos={cursos} />
+              ) : (
+                <GruposDeCurso cursos={cursos} empresa={empresa} />
+              )}
             </select>
+            {empresa !== null &&
+            cursoForaDoPacote(cursos, cursoId, empresa.pacote) ? (
+              <p className="text-sm text-muted-foreground">
+                Este curso não está no pacote de {empresa.nome}: os alunos da
+                empresa não verão a sessão.
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-aula`}>Aula</Label>
@@ -619,8 +669,58 @@ function NovaSessao({
   );
 }
 
+function OpcoesDeCurso({ cursos }: { cursos: readonly CursoDaSessao[] }) {
+  return cursos.map((item) => (
+    <option key={item.id} value={item.id}>
+      {item.titulo}
+    </option>
+  ));
+}
+
+const noPacote = (curso: CursoDaSessao, pacote: PacoteContratado) =>
+  sessaoNoPacote(pacote, { jornadaId: curso.jornadaId, cursoId: curso.id });
+
+const cursoForaDoPacote = (
+  cursos: readonly CursoDaSessao[],
+  cursoId: string,
+  pacote: PacoteContratado,
+) => {
+  const curso = cursos.find((item) => item.id === cursoId);
+  return curso !== undefined && !noPacote(curso, pacote);
+};
+
+/**
+ * Pelo contrato, a sessão de um curso fora do pacote é criada, mas só os
+ * alunos de empresas com esse curso no pacote a veem. Os cursos do pacote
+ * vêm primeiro.
+ */
+function GruposDeCurso({
+  cursos,
+  empresa,
+}: {
+  cursos: readonly CursoDaSessao[];
+  empresa: { readonly nome: string; readonly pacote: PacoteContratado };
+}) {
+  const dentro = cursos.filter((curso) => noPacote(curso, empresa.pacote));
+  const fora = cursos.filter((curso) => !noPacote(curso, empresa.pacote));
+  return (
+    <>
+      {dentro.length > 0 ? (
+        <optgroup label={`No pacote de ${empresa.nome}`}>
+          <OpcoesDeCurso cursos={dentro} />
+        </optgroup>
+      ) : null}
+      {fora.length > 0 ? (
+        <optgroup label="Fora do pacote (os alunos da empresa não verão)">
+          <OpcoesDeCurso cursos={fora} />
+        </optgroup>
+      ) : null}
+    </>
+  );
+}
+
 function TelaEvento() {
-  const { evento, cursos, empresaId } = Route.useLoaderData();
+  const { evento, cursos, empresaId, empresa } = Route.useLoaderData();
   const [criando, setCriando] = useState(false);
   const sessoes = [...evento.sessoes].sort(
     (a, b) => Date.parse(a.inicio) - Date.parse(b.inicio),
@@ -637,6 +737,11 @@ function TelaEvento() {
         Eventos
       </Link>
       <CabecalhoTela
+        rotulo={
+          empresa === null
+            ? undefined
+            : `Equipe da plataforma · ${empresa.nome}`
+        }
         titulo={evento.titulo}
         acao={
           criando ? null : (

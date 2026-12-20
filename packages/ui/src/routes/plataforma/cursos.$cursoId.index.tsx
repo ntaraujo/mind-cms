@@ -39,7 +39,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
@@ -201,7 +201,7 @@ function NovaAula({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.criarAula({ moduloId: modulo.id, dados }),
     );
     setEnviando(false);
@@ -329,7 +329,7 @@ function TituloModulo({
 
   const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.editarModulo({
         moduloId: modulo.id,
         dados: { titulo: titulo.trim() },
@@ -400,7 +400,7 @@ function CartaoModulo({
       passo,
     );
     if (ids === null) return;
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.reordenarAulas({ moduloId: modulo.id, ids }),
     );
     if (!resultado.ok) {
@@ -455,7 +455,7 @@ function CartaoModulo({
                 titulo={`Excluir o módulo ${modulo.titulo}?`}
                 rotuloAcao="Excluir módulo"
                 aoConfirmar={async () => {
-                  const resultado = await chamar(
+                  const resultado = await enviarFormulario(
                     cliente.conteudoGestao.excluirModulo({
                       moduloId: modulo.id,
                     }),
@@ -516,7 +516,7 @@ function CartaoModulo({
                   titulo={`Excluir a aula ${aula.rascunho.titulo}?`}
                   rotuloAcao="Excluir aula"
                   aoConfirmar={async () => {
-                    const resultado = await chamar(
+                    const resultado = await enviarFormulario(
                       cliente.conteudoGestao.excluirAula({ aulaId: aula.id }),
                     );
                     if (!resultado.ok)
@@ -567,7 +567,7 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.criarModulo({
         cursoId,
         dados: { titulo: titulo.trim() },
@@ -622,7 +622,7 @@ function TelaCurso() {
 
   const publicar = async () => {
     setPublicando(true);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.publicarCurso({ cursoId: curso.id }),
     );
     setPublicando(false);
@@ -641,7 +641,7 @@ function TelaCurso() {
       passo,
     );
     if (ids === null) return;
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.reordenarModulos({ cursoId: curso.id, ids }),
     );
     if (!resultado.ok) {
@@ -735,7 +735,7 @@ function TelaCurso() {
             inicial={curso.rascunho}
             rotuloEnviar="Salvar rascunho"
             aoEnviar={async (dados) => {
-              const resultado = await chamar(
+              const resultado = await enviarFormulario(
                 cliente.conteudoGestao.editarCurso({
                   cursoId: curso.id,
                   dados,
@@ -768,7 +768,7 @@ function TelaCurso() {
           titulo={`Excluir ${curso.rascunho.titulo}?`}
           rotuloAcao="Excluir curso"
           aoConfirmar={async () => {
-            const resultado = await chamar(
+            const resultado = await enviarFormulario(
               cliente.conteudoGestao.excluirCurso({ cursoId: curso.id }),
             );
             if (!resultado.ok)
