@@ -868,6 +868,7 @@ export const criarMockComUpload = (
               metaSemanalPadrao,
             ),
             cursos,
+            conclusoesAulas: estado.conclusoesDasAulas(usuario.id, cursos),
             certificados: [...aluno.certificados].reverse(),
             reflexoes: [...aluno.reflexoes].sort((a, b) =>
               b.enviadaEm.localeCompare(a.enviadaEm),
