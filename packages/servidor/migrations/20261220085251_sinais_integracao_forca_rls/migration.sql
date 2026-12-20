@@ -1,1 +1,0 @@
-ALTER TABLE "sinais_integracao" FORCE ROW LEVEL SECURITY;

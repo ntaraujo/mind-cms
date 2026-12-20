@@ -5,6 +5,10 @@ import { eventosAoVivoContrato } from "./eventos-ao-vivo";
 import { notificacoesContrato } from "./notificacoes";
 import { tutorContrato } from "./tutor";
 import { conteudoContrato } from "./conteudo";
+import {
+  conteudoGestaoContrato,
+  conteudoVersoesContrato,
+} from "./conteudo-gestao";
 import { configuracaoContrato } from "./configuracao";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
@@ -21,6 +25,7 @@ export * from "./bem-estar";
 export * from "./notificacoes";
 export * from "./tutor";
 export * from "./conteudo";
+export * from "./conteudo-gestao";
 export * from "./contexto";
 export * from "./empresas";
 export * from "./erros";
@@ -48,6 +53,8 @@ export const contrato = {
   privacidade: privacidadeContrato,
   midia: midiaContrato,
   conteudo: conteudoContrato,
+  conteudoGestao: conteudoGestaoContrato,
+  conteudoVersoes: conteudoVersoesContrato,
   progresso: progressoContrato,
   recomendacao: recomendacaoContrato,
   bemEstar: bemEstarContrato,
@@ -59,4 +66,4 @@ export const contrato = {
 export type Contrato = typeof contrato;
 
 /** O cliente público é inferido do contrato completo. */
-export type ClienteContrato = ContractRouterClient<Contrato>;
+export interface ClienteContrato extends ContractRouterClient<Contrato> {}

@@ -1,1 +1,0 @@
-ALTER TABLE "destinos_webhook" ADD COLUMN "segredo_protegido" jsonb NOT NULL;

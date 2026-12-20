@@ -1,0 +1,1906 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "812393a3-9ca5-4f67-a660-cc776de327db",
+  "prevIds": [
+    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_aulas"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_aulas",
+        "n|tbl|public.conteudo_aulas",
+        "e|tbl|public.conteudo_aulas",
+        "n|rel|public.conteudo_aulas",
+        "n|type|public.conteudo_aulas",
+        "n|rel|public.conteudo_aulas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_cursos",
+        "n|tbl|public.conteudo_cursos",
+        "e|tbl|public.conteudo_cursos",
+        "n|rel|public.conteudo_cursos",
+        "n|type|public.conteudo_cursos",
+        "n|rel|public.conteudo_cursos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos_publicados"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_cursos_publicados",
+        "n|tbl|public.conteudo_cursos_publicados",
+        "e|tbl|public.conteudo_cursos_publicados",
+        "n|rel|public.conteudo_cursos_publicados",
+        "n|type|public.conteudo_cursos_publicados",
+        "n|rel|public.conteudo_cursos_publicados_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_documentos"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_documentos",
+        "n|tbl|public.conteudo_documentos",
+        "e|tbl|public.conteudo_documentos",
+        "n|rel|public.conteudo_documentos",
+        "n|type|public.conteudo_documentos",
+        "n|rel|public.conteudo_documentos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_jornadas"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_jornadas",
+        "n|tbl|public.conteudo_jornadas",
+        "e|tbl|public.conteudo_jornadas",
+        "n|rel|public.conteudo_jornadas",
+        "n|type|public.conteudo_jornadas",
+        "n|rel|public.conteudo_jornadas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_modulos"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_modulos",
+        "n|tbl|public.conteudo_modulos",
+        "e|tbl|public.conteudo_modulos",
+        "n|rel|public.conteudo_modulos",
+        "n|type|public.conteudo_modulos",
+        "n|rel|public.conteudo_modulos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_aula"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_versoes_aula",
+        "n|tbl|public.conteudo_versoes_aula",
+        "e|tbl|public.conteudo_versoes_aula",
+        "n|rel|public.conteudo_versoes_aula",
+        "n|type|public.conteudo_versoes_aula",
+        "n|rel|public.conteudo_versoes_aula_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_documento"
+      ],
+      "writes": [
+        "s|tbl|public.conteudo_versoes_documento",
+        "n|tbl|public.conteudo_versoes_documento",
+        "e|tbl|public.conteudo_versoes_documento",
+        "n|rel|public.conteudo_versoes_documento",
+        "n|type|public.conteudo_versoes_documento",
+        "n|rel|public.conteudo_versoes_documento_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_aulas",
+        "conteudo_aulas_modulo_id_posicao_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_aulas_modulo_id_posicao_index",
+        "n|idx|public.conteudo_aulas_modulo_id_posicao_index",
+        "e|idx|public.conteudo_aulas_modulo_id_posicao_index",
+        "n|rel|public.conteudo_aulas_modulo_id_posicao_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_aulas",
+        "n|sch|public",
+        "n|col|public.conteudo_aulas.modulo_id",
+        "n|col|public.conteudo_aulas.posicao"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_cursos",
+        "conteudo_cursos_jornada_id_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_cursos_jornada_id_index",
+        "n|idx|public.conteudo_cursos_jornada_id_index",
+        "e|idx|public.conteudo_cursos_jornada_id_index",
+        "n|rel|public.conteudo_cursos_jornada_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|col|public.conteudo_cursos.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_cursos_publicados",
+        "conteudo_cursos_publicados_jornada_id_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_cursos_publicados_jornada_id_index",
+        "n|idx|public.conteudo_cursos_publicados_jornada_id_index",
+        "e|idx|public.conteudo_cursos_publicados_jornada_id_index",
+        "n|rel|public.conteudo_cursos_publicados_jornada_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos_publicados",
+        "n|sch|public",
+        "n|col|public.conteudo_cursos_publicados.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_modulos",
+        "conteudo_modulos_curso_id_posicao_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_modulos_curso_id_posicao_index",
+        "n|idx|public.conteudo_modulos_curso_id_posicao_index",
+        "e|idx|public.conteudo_modulos_curso_id_posicao_index",
+        "n|rel|public.conteudo_modulos_curso_id_posicao_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_modulos",
+        "n|sch|public",
+        "n|col|public.conteudo_modulos.curso_id",
+        "n|col|public.conteudo_modulos.posicao"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_versoes_aula",
+        "conteudo_versoes_aula_aula_id_publicada_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_versoes_aula_aula_id_publicada_index",
+        "n|idx|public.conteudo_versoes_aula_aula_id_publicada_index",
+        "e|idx|public.conteudo_versoes_aula_aula_id_publicada_index",
+        "n|rel|public.conteudo_versoes_aula_aula_id_publicada_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_aula",
+        "n|sch|public",
+        "n|col|public.conteudo_versoes_aula.aula_id",
+        "n|col|public.conteudo_versoes_aula.publicada"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "conteudo_versoes_documento",
+        "conteudo_versoes_documento_documento_id_index"
+      ],
+      "writes": [
+        "s|idx|public.conteudo_versoes_documento_documento_id_index",
+        "n|idx|public.conteudo_versoes_documento_documento_id_index",
+        "e|idx|public.conteudo_versoes_documento_documento_id_index",
+        "n|rel|public.conteudo_versoes_documento_documento_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_documento",
+        "n|sch|public",
+        "n|col|public.conteudo_versoes_documento.documento_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_aulas"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_aulas.conteudo_aulas_modulo_id_conteudo_modulos_id_fkey",
+        "n|fk|public.conteudo_aulas.conteudo_aulas_modulo_id_conteudo_modulos_id_fkey",
+        "e|fk|public.conteudo_aulas.conteudo_aulas_modulo_id_conteudo_modulos_id_fkey",
+        "n|con|public.conteudo_aulas.conteudo_aulas_modulo_id_conteudo_modulos_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_aulas",
+        "n|sch|public",
+        "n|tbl|public.conteudo_modulos",
+        "n|sch|public",
+        "n|col|public.conteudo_aulas.modulo_id",
+        "n|col|public.conteudo_modulos.id",
+        "e|uniqueness|public.conteudo_modulos.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_cursos.conteudo_cursos_jornada_id_conteudo_jornadas_id_fkey",
+        "n|fk|public.conteudo_cursos.conteudo_cursos_jornada_id_conteudo_jornadas_id_fkey",
+        "e|fk|public.conteudo_cursos.conteudo_cursos_jornada_id_conteudo_jornadas_id_fkey",
+        "n|con|public.conteudo_cursos.conteudo_cursos_jornada_id_conteudo_jornadas_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|tbl|public.conteudo_jornadas",
+        "n|sch|public",
+        "n|col|public.conteudo_cursos.jornada_id",
+        "n|col|public.conteudo_jornadas.id",
+        "e|uniqueness|public.conteudo_jornadas.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos_publicados"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_id_conteudo_cursos_id_fkey",
+        "n|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_id_conteudo_cursos_id_fkey",
+        "e|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_id_conteudo_cursos_id_fkey",
+        "n|con|public.conteudo_cursos_publicados.conteudo_cursos_publicados_id_conteudo_cursos_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos_publicados",
+        "n|sch|public",
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|col|public.conteudo_cursos_publicados.id",
+        "n|col|public.conteudo_cursos.id",
+        "e|uniqueness|public.conteudo_cursos.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos_publicados"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_jornada_id_conteudo_jornadas_id_fkey",
+        "n|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_jornada_id_conteudo_jornadas_id_fkey",
+        "e|fk|public.conteudo_cursos_publicados.conteudo_cursos_publicados_jornada_id_conteudo_jornadas_id_fkey",
+        "n|con|public.conteudo_cursos_publicados.conteudo_cursos_publicados_jornada_id_conteudo_jornadas_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos_publicados",
+        "n|sch|public",
+        "n|tbl|public.conteudo_jornadas",
+        "n|sch|public",
+        "n|col|public.conteudo_cursos_publicados.jornada_id",
+        "n|col|public.conteudo_jornadas.id",
+        "e|uniqueness|public.conteudo_jornadas.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_modulos"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_modulos.conteudo_modulos_curso_id_conteudo_cursos_id_fkey",
+        "n|fk|public.conteudo_modulos.conteudo_modulos_curso_id_conteudo_cursos_id_fkey",
+        "e|fk|public.conteudo_modulos.conteudo_modulos_curso_id_conteudo_cursos_id_fkey",
+        "n|con|public.conteudo_modulos.conteudo_modulos_curso_id_conteudo_cursos_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_modulos",
+        "n|sch|public",
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|col|public.conteudo_modulos.curso_id",
+        "n|col|public.conteudo_cursos.id",
+        "e|uniqueness|public.conteudo_cursos.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_aula"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_versoes_aula.conteudo_versoes_aula_aula_id_conteudo_aulas_id_fkey",
+        "n|fk|public.conteudo_versoes_aula.conteudo_versoes_aula_aula_id_conteudo_aulas_id_fkey",
+        "e|fk|public.conteudo_versoes_aula.conteudo_versoes_aula_aula_id_conteudo_aulas_id_fkey",
+        "n|con|public.conteudo_versoes_aula.conteudo_versoes_aula_aula_id_conteudo_aulas_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_aula",
+        "n|sch|public",
+        "n|tbl|public.conteudo_aulas",
+        "n|sch|public",
+        "n|col|public.conteudo_versoes_aula.aula_id",
+        "n|col|public.conteudo_aulas.id",
+        "e|uniqueness|public.conteudo_aulas.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_documento"
+      ],
+      "writes": [
+        "s|fk|public.conteudo_versoes_documento.conteudo_versoes_documento_nRB8od8mcWPp_fkey",
+        "n|fk|public.conteudo_versoes_documento.conteudo_versoes_documento_nRB8od8mcWPp_fkey",
+        "e|fk|public.conteudo_versoes_documento.conteudo_versoes_documento_nRB8od8mcWPp_fkey",
+        "n|con|public.conteudo_versoes_documento.conteudo_versoes_documento_nRB8od8mcWPp_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_documento",
+        "n|sch|public",
+        "n|tbl|public.conteudo_documentos",
+        "n|sch|public",
+        "n|col|public.conteudo_versoes_documento.documento_id",
+        "n|col|public.conteudo_documentos.id",
+        "e|uniqueness|public.conteudo_documentos.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_aulas"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_aulas.conteudo_aulas_plataforma",
+        "n|pol|public.conteudo_aulas.conteudo_aulas_plataforma",
+        "e|pol|public.conteudo_aulas.conteudo_aulas_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_aulas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_aulas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_aulas"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_aulas.conteudo_aulas_leitura",
+        "n|pol|public.conteudo_aulas.conteudo_aulas_leitura",
+        "e|pol|public.conteudo_aulas.conteudo_aulas_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_aulas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_aulas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_cursos.conteudo_cursos_plataforma",
+        "n|pol|public.conteudo_cursos.conteudo_cursos_plataforma",
+        "e|pol|public.conteudo_cursos.conteudo_cursos_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_cursos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_cursos.conteudo_cursos_leitura",
+        "n|pol|public.conteudo_cursos.conteudo_cursos_leitura",
+        "e|pol|public.conteudo_cursos.conteudo_cursos_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_cursos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos_publicados"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_plataforma",
+        "n|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_plataforma",
+        "e|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos_publicados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_cursos_publicados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_cursos_publicados"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_leitura",
+        "n|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_leitura",
+        "e|pol|public.conteudo_cursos_publicados.conteudo_cursos_publicados_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_cursos_publicados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_cursos_publicados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_documentos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_documentos.conteudo_documentos_plataforma",
+        "n|pol|public.conteudo_documentos.conteudo_documentos_plataforma",
+        "e|pol|public.conteudo_documentos.conteudo_documentos_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_documentos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_documentos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_documentos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_documentos.conteudo_documentos_leitura",
+        "n|pol|public.conteudo_documentos.conteudo_documentos_leitura",
+        "e|pol|public.conteudo_documentos.conteudo_documentos_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_documentos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_documentos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_jornadas"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_jornadas.conteudo_jornadas_plataforma",
+        "n|pol|public.conteudo_jornadas.conteudo_jornadas_plataforma",
+        "e|pol|public.conteudo_jornadas.conteudo_jornadas_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_jornadas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_jornadas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_jornadas"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_jornadas.conteudo_jornadas_leitura",
+        "n|pol|public.conteudo_jornadas.conteudo_jornadas_leitura",
+        "e|pol|public.conteudo_jornadas.conteudo_jornadas_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_jornadas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_jornadas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_modulos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_modulos.conteudo_modulos_plataforma",
+        "n|pol|public.conteudo_modulos.conteudo_modulos_plataforma",
+        "e|pol|public.conteudo_modulos.conteudo_modulos_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_modulos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_modulos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_modulos"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_modulos.conteudo_modulos_leitura",
+        "n|pol|public.conteudo_modulos.conteudo_modulos_leitura",
+        "e|pol|public.conteudo_modulos.conteudo_modulos_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_modulos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_modulos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_aula"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_plataforma",
+        "n|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_plataforma",
+        "e|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_aula",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_versoes_aula"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_aula"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_leitura",
+        "n|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_leitura",
+        "e|pol|public.conteudo_versoes_aula.conteudo_versoes_aula_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_aula",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_versoes_aula"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_documento"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_plataforma",
+        "n|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_plataforma",
+        "e|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_plataforma"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_documento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_versoes_documento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conteudo_versoes_documento"
+      ],
+      "writes": [
+        "s|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_leitura",
+        "n|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_leitura",
+        "e|pol|public.conteudo_versoes_documento.conteudo_versoes_documento_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.conteudo_versoes_documento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.conteudo_versoes_documento"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_aulas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_cursos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_cursos_publicados",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_documentos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_jornadas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_modulos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_versoes_aula",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "conteudo_versoes_documento",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "modulo_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "posicao",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "versao_publicada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "versao_publicada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_jornadas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_jornadas",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "titulo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "posicao",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "aula_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "publicada",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "documento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "conteudo_aulas_modulo_id_posicao_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "modulo_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "posicao",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "conteudo_cursos_jornada_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_jornada_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "conteudo_modulos_curso_id_posicao_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "posicao",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "conteudo_versoes_aula_aula_id_publicada_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "aula_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "publicada",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "conteudo_versoes_documento_documento_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "documento_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "conteudo_aulas_modulo_id_conteudo_modulos_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "modulo_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_modulos",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "conteudo_cursos_jornada_id_conteudo_jornadas_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "jornada_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_jornadas",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_id_conteudo_cursos_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_cursos",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_jornada_id_conteudo_jornadas_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "jornada_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_jornadas",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "conteudo_modulos_curso_id_conteudo_cursos_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "curso_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_cursos",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "conteudo_versoes_aula_aula_id_conteudo_aulas_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "aula_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_aulas",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "conteudo_versoes_documento_nRB8od8mcWPp_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "documento_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "conteudo_documentos",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "conteudo_aulas_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "conteudo_cursos_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "conteudo_documentos_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_jornadas",
+        "name": "conteudo_jornadas_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "conteudo_modulos_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "conteudo_versoes_aula_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "conteudo_versoes_documento_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "conteudo_aulas_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_aulas",
+        "name": "conteudo_aulas_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (\n      \"conteudo_aulas\".\"versao_publicada_id\" is not null and\n      exists (select 1 from conteudo_modulos m where m.id = \"conteudo_aulas\".\"modulo_id\")\n    )",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "conteudo_cursos_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos",
+        "name": "conteudo_cursos_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (false)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_cursos_publicados",
+        "name": "conteudo_cursos_publicados_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (\n  nullif(current_setting('app.conteudo_cursos', true), '')::jsonb ? \"conteudo_cursos_publicados\".\"id\"\n  or nullif(current_setting('app.conteudo_jornadas', true), '')::jsonb ? \"conteudo_cursos_publicados\".\"jornada_id\"\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "conteudo_documentos_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_documentos",
+        "name": "conteudo_documentos_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (false)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_jornadas",
+        "name": "conteudo_jornadas_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_jornadas",
+        "name": "conteudo_jornadas_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (\n    exists (select 1 from conteudo_cursos_publicados c where c.jornada_id = \"conteudo_jornadas\".\"id\")\n  )",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "conteudo_modulos_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_modulos",
+        "name": "conteudo_modulos_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (\n      exists (select 1 from conteudo_cursos_publicados c where c.id = \"conteudo_modulos\".\"curso_id\")\n    )",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "conteudo_versoes_aula_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_aula",
+        "name": "conteudo_versoes_aula_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (\n      \"conteudo_versoes_aula\".\"publicada\" and exists (select 1 from conteudo_aulas a where a.id = \"conteudo_versoes_aula\".\"aula_id\")\n    )",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "conteudo_versoes_documento_plataforma",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "withCheck": "nullif(current_setting('app.empresa_id', true), '') is not null and current_setting('app.conteudo_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "conteudo_versoes_documento",
+        "name": "conteudo_versoes_documento_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "nullif(current_setting('app.empresa_id', true), '') is not null and (false)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}
