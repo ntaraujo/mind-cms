@@ -5,6 +5,7 @@ import {
   minimoRespondentesBemEstar,
   pilarSchema,
   rotuloTemaBemEstar,
+  sinalDeCheckinConfirmado,
   type AgregadosBemEstar,
   type ContextoAutenticado,
   type EvolucaoBemEstar,
@@ -201,6 +202,14 @@ export const responderCheckin = (
             questionarioId: questionario.id,
             momento: momento.momento,
           },
+        });
+        yield* transacao.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "sinal.recebido",
+          versao: 1,
+          empresa: empresaId,
+          ocorridoEm: respondidoEm.toISOString(),
+          payload: sinalDeCheckinConfirmado(usuarioId, momento),
         });
         return {
           id,

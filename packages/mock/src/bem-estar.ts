@@ -2,6 +2,7 @@ import {
   checkinIdSchema,
   contrato,
   finalidadeCheckinBemEstar,
+  sinalDeCheckinConfirmado,
   questionarioBemEstarDemonstracao as questionario,
   calcularRespostasBemEstar,
   type CheckinRegistrado,
@@ -287,6 +288,10 @@ export const criarMockBemEstar = (
             questionarioId: questionario.id,
             momento,
           },
+        });
+        saida.registrar(empresaId, agora, {
+          tipo: "sinal.recebido",
+          payload: sinalDeCheckinConfirmado(usuarioId, pendente),
         });
         return registro;
       },

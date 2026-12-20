@@ -1,9 +1,14 @@
 import { z } from "zod";
 
 import { pilarSchema } from "./conteudo";
-import { consentimentoIdSchema, jornadaIdSchema, usuarioIdSchema } from "./ids";
+import {
+  consentimentoIdSchema,
+  jornadaIdSchema,
+  usuarioIdSchema,
+  type UsuarioId,
+} from "./ids";
 import { finalidadeConsentimentoSchema } from "./privacidade";
-import type { TemaDesafio } from "./recomendacao";
+import type { SinalCheckinConcluidoPayload, TemaDesafio } from "./recomendacao";
 import { rotaAutenticada } from "./rota";
 
 export const questionarioBemEstarIdSchema = z
@@ -110,6 +115,26 @@ export const checkinRespondidoPayloadSchema = z.strictObject({
 export type CheckinRespondidoPayload = z.infer<
   typeof checkinRespondidoPayloadSchema
 >;
+
+// A forma do fato neutro é a mesma para o outbox real e o mock.
+export const sinalDeCheckinConfirmado = (
+  usuarioId: UsuarioId,
+  oferta:
+    | Pick<
+        Extract<SinalCheckinConcluidoPayload["sinal"], { momento: "inicial" }>,
+        "momento" | "jornadaId"
+      >
+    | Pick<
+        Extract<SinalCheckinConcluidoPayload["sinal"], { momento: "final" }>,
+        "momento" | "jornadaId"
+      >,
+): SinalCheckinConcluidoPayload => ({
+  usuarioId,
+  origem: { tipo: "bem-estar" },
+  sinal: { tipo: "checkin-concluido", ...oferta },
+  validoAte: null,
+  textoVisivel: null,
+});
 
 export const minimoRespondentesBemEstar = 5;
 
