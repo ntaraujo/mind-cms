@@ -72,13 +72,14 @@ export const criarFluxoNotificacoes = (
             Effect.timeout("30 seconds"),
           ),
         ),
+        signal === undefined ? undefined : { signal },
       );
     let cursor = await consultar((tx) =>
       resolverCursor(tx, contexto, ultimoId),
     );
     const resposta = await Effect.runPromise(
       Effect.tryPromise({
-        try: () =>
+        try: (signalConexao) =>
           namespace
             .getByName(contexto.empresaId)
             .fetch(enderecoCanalNotificacoes, {
@@ -86,10 +87,12 @@ export const criarFluxoNotificacoes = (
                 upgrade: "websocket",
                 [cabecalhoUsuarioCanalNotificacoes]: contexto.usuarioId,
               },
+              signal: signalConexao,
             }),
         catch: (cause) =>
           new Error("Falha na conexão de Notificações", { cause }),
       }).pipe(Effect.timeout("30 seconds")),
+      signal === undefined ? undefined : { signal },
     );
     const socket = resposta.webSocket;
     if (socket === null) throw new Error("Durable Object não abriu WebSocket");
