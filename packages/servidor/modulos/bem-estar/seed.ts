@@ -1,7 +1,4 @@
-import {
-  questionarioBemEstarDemonstracao,
-  type EmpresaId,
-} from "@mind/contrato";
+import type { EmpresaId, QuestionarioBemEstar } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
@@ -11,13 +8,14 @@ import { bemEstarQuestionarios } from "./schema";
 export const gravarQuestionarioBemEstarDemonstracao = (
   transacao: TransacaoComContexto,
   empresaId: EmpresaId,
+  questionario: QuestionarioBemEstar,
 ) =>
   Effect.gen(function* () {
     yield* transacao.consultas
       .insert(bemEstarQuestionarios)
-      .values({ empresaId, questionario: questionarioBemEstarDemonstracao })
+      .values({ empresaId, questionario })
       .onConflictDoUpdate({
         target: bemEstarQuestionarios.empresaId,
-        set: { questionario: questionarioBemEstarDemonstracao },
+        set: { questionario },
       });
   });
