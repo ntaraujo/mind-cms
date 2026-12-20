@@ -104,8 +104,9 @@ function LinhaPedido({ pedido }: { pedido: ResumoPedidoTitular }) {
     <li className="flex flex-wrap items-center gap-3 rounded-quadro bg-background px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="font-bold">{rotuloPedido[pedido.tipo]}</p>
-        <p className="text-sm break-all text-muted-foreground">
-          Protocolo {pedido.id} · aberto em {quando(pedido.criadoEm)}
+        <p className="text-sm text-muted-foreground">
+          Protocolo <span className="break-all">{pedido.id}</span> · aberto em{" "}
+          <span className="whitespace-nowrap">{quando(pedido.criadoEm)}</span>
         </p>
         <p className="text-sm">
           {pedido.atendidoEm === null

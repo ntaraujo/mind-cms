@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Link,
   useRouter,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 
@@ -29,7 +30,7 @@ export function EstadoVazio({
   const Titulo = nivel;
   return (
     <Card className="items-start md:p-8">
-      <CardHeader>
+      <CardHeader className="w-full">
         <CardTitle asChild>
           <Titulo>{titulo}</Titulo>
         </CardTitle>
@@ -60,16 +61,24 @@ function TelaDeAviso({
   );
 }
 
+/** As telas da equipe da plataforma voltam ao painel, não ao app do aluno. */
+const usePainelDaPlataforma = () =>
+  useRouterState({
+    select: (estado) => estado.location.pathname.startsWith("/plataforma"),
+  });
+
 /** Falha explícita: mostra a causa original, sem tentar de novo escondido. */
 export function TelaErro({ error }: ErrorComponentProps) {
   const router = useRouter();
+  const plataforma = usePainelDaPlataforma();
   return (
     <TelaDeAviso
       rotulo="Algo falhou"
       titulo="Não conseguimos carregar esta tela."
     >
       <p className="leitura text-muted-foreground">
-        O motivo aparece abaixo. Você pode tentar de novo ou voltar ao início.
+        O motivo aparece abaixo. Você pode tentar de novo ou voltar{" "}
+        {plataforma ? "ao painel" : "ao início"}.
       </p>
       <pre className="overflow-x-auto rounded-quadro bg-card p-4 text-sm whitespace-pre-wrap text-muted-foreground">
         {error instanceof Error ? error.message : String(error)}
@@ -77,7 +86,11 @@ export function TelaErro({ error }: ErrorComponentProps) {
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => void router.invalidate()}>Tentar de novo</Button>
         <Button variant="outline" asChild>
-          <Link to="/inicio">Ir para o início</Link>
+          {plataforma ? (
+            <Link to="/plataforma">Voltar ao painel</Link>
+          ) : (
+            <Link to="/inicio">Ir para o início</Link>
+          )}
         </Button>
       </div>
     </TelaDeAviso>
@@ -85,6 +98,24 @@ export function TelaErro({ error }: ErrorComponentProps) {
 }
 
 export function TelaNaoEncontrada() {
+  const plataforma = usePainelDaPlataforma();
+  if (plataforma) {
+    return (
+      <TelaDeAviso
+        rotulo="Não encontrado"
+        titulo="Não achamos este item no painel."
+      >
+        <p className="leitura text-muted-foreground">
+          Ele pode ter sido excluído ou o endereço está incompleto.
+        </p>
+        <div>
+          <Button asChild>
+            <Link to="/plataforma">Voltar ao painel</Link>
+          </Button>
+        </div>
+      </TelaDeAviso>
+    );
+  }
   return (
     <TelaDeAviso
       rotulo="Não encontrado"

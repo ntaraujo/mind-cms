@@ -1,12 +1,12 @@
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export const formatarDuracao = (minutos: number): string => {
-  if (minutos < 60) return `${minutos} min`;
+  if (minutos < 60) return `${minutos}\u00a0min`;
   const horas = Math.floor(minutos / 60);
   const resto = minutos % 60;
   return resto === 0
-    ? `${horas} h`
-    : `${horas} h ${String(resto).padStart(2, "0")} min`;
+    ? `${horas}\u00a0h`
+    : `${horas}\u00a0h ${String(resto).padStart(2, "0")}\u00a0min`;
 };
 
 const dataCurta = new Intl.DateTimeFormat("pt-BR", {

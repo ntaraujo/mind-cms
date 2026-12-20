@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -99,6 +99,14 @@ export function EstruturaPlataforma({
   });
   const [erro, setErro] = useState<string | null>(null);
   const ativo = (prefixo: string) => caminho.startsWith(prefixo);
+  const abas = useRef<HTMLElement>(null);
+
+  // No celular a faixa de abas rola: a aba da tela atual fica à vista.
+  useEffect(() => {
+    abas.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [caminho]);
 
   const sair = async () => {
     const resultado = await chamar(cliente.identidade.sair());
@@ -110,7 +118,7 @@ export function EstruturaPlataforma({
   };
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[288px_minmax(0,1fr)]">
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -163,8 +171,9 @@ export function EstruturaPlataforma({
             </div>
           </div>
           <nav
+            ref={abas}
             aria-label="Painel da plataforma"
-            className="overflow-x-auto px-5 pb-3 md:hidden"
+            className="scroll-px-5 overflow-x-auto px-5 pt-2 pb-3 md:hidden"
           >
             <ul className="flex w-max gap-2">
               {itens.map(({ para, rotulo, Icone, prefixo }) => (

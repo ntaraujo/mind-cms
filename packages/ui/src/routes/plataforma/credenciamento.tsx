@@ -197,6 +197,11 @@ function TelaCredenciamento() {
               }}
             />
           </label>
+          {evento === undefined ? (
+            <p className="text-sm font-bold">
+              Escolha o evento para fotografar o ingresso.
+            </p>
+          ) : null}
           <p className="text-sm text-muted-foreground">
             A foto é lida neste aparelho e não é enviada; só o código do
             ingresso vai para o servidor.
