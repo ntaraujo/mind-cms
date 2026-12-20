@@ -538,6 +538,7 @@ export class EstadoProgresso {
       metaSemanal: usuario.metaSemanal,
     };
     this.#alunos.set(usuario.id, aluno);
+    if (!usuario.papeis.includes("aluno")) return;
     const agora = Date.now();
     const quando = (diasAtras: number) => new Date(agora - diasAtras * DIA_MS);
     const cursoDaHistoria = (cursoSlug: string) => {
