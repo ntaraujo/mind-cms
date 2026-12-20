@@ -5,7 +5,7 @@ import {
   type RecomendacaoCalculada,
   type UsuarioId,
 } from "@mind/contrato";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
@@ -90,11 +90,23 @@ export const registrarPrioridade = (
           recomendacoesCalculadas.empresaId,
           recomendacoesCalculadas.usuarioId,
         ],
-        set: { decisao, calculadaEm: agora },
+        set: { decisao, calculadaEm: agora, invalidadaEm: null },
         setWhere: ne(recomendacoesCalculadas.decisao, decisao),
       })
       .returning({ usuarioId: recomendacoesCalculadas.usuarioId });
-    if (alteradas.length === 0) return;
+    if (alteradas.length === 0) {
+      yield* tx.consultas
+        .update(recomendacoesCalculadas)
+        .set({ invalidadaEm: null, calculadaEm: agora })
+        .where(
+          and(
+            eq(recomendacoesCalculadas.empresaId, empresaId),
+            eq(recomendacoesCalculadas.usuarioId, usuarioId),
+            isNotNull(recomendacoesCalculadas.invalidadaEm),
+          ),
+        );
+      return;
+    }
 
     yield* tx.registrarEvento({
       id: eventoDominioIdSchema.parse(crypto.randomUUID()),

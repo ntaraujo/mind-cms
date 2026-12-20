@@ -821,6 +821,25 @@ export const criarMock = (
       }),
     },
     recomendacao: {
+      porQue: autenticada(contrato.recomendacao.porQue).handler(
+        async ({ context, input, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          const agora = new Date();
+          const ordem = ordemCatalogo(
+            usuarioDe(context.usuarioId),
+            agora,
+            await agendaFutura(agora),
+          );
+          const curso = ordem.cursos.find(
+            ({ cursoId }) => cursoId === input.cursoId,
+          );
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          return {
+            cursoId: curso.cursoId,
+            textoVisivel: curso.origem.textoVisivel,
+          };
+        },
+      ),
       inicio: autenticada(contrato.recomendacao.inicio).handler(
         async ({ context }) => {
           const agora = new Date();

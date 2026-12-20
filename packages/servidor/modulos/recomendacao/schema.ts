@@ -74,6 +74,7 @@ export const recomendacoesCalculadas = pgTable.withRLS(
     empresaId: empresa(),
     usuarioId: usuario(),
     calculadaEm: data("calculada_em").notNull(),
+    invalidadaEm: data("invalidada_em"),
     decisao: jsonb("decisao").notNull().$type<RecomendacaoCalculada>(),
   },
   (tabela) => [

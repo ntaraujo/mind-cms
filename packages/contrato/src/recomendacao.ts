@@ -254,6 +254,11 @@ export type JustificativaRecomendacao = z.infer<
 
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
+  porQue: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ cursoId: cursoIdSchema }))
+      .output(justificativaRecomendacaoSchema),
+  ),
   ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
