@@ -1,0 +1,1 @@
+ALTER TABLE "privacidade_pedidos_titular" ADD COLUMN "aprovado_por" text;

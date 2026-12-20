@@ -230,8 +230,11 @@ export const criarRotasConteudo = (
     },
     conteudoVersoes: {
       aula: autenticada(v.aula).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) =>
-          op.aulaVersao(input.aulaId, input.versaoId),
+        executar(
+          context,
+          errors,
+          context.papeis.includes("plataforma") ? "gestao" : "leitura",
+          (tx) => leitura(tx).aulaVersao(input.aulaId, input.versaoId),
         ),
       ),
       documento: autenticada(v.documento).handler(
