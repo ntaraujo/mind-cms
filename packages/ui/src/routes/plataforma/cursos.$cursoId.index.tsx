@@ -422,7 +422,7 @@ function CartaoModulo({
             />
           ) : (
             <>
-              <h3 className="min-w-0 flex-1 text-lg font-black">
+              <h3 className="min-w-0 basis-full text-lg font-black sm:basis-0 sm:flex-1">
                 <span className="text-muted-foreground">
                   Módulo {indice + 1} ·{" "}
                 </span>
@@ -486,7 +486,7 @@ function CartaoModulo({
                 <Link
                   to="/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId"
                   params={{ cursoId, moduloId: modulo.id, aulaId: aula.id }}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col justify-center font-bold underline-offset-4 hover:underline"
+                  className="flex min-h-11 min-w-0 basis-full flex-col justify-center font-bold underline-offset-4 hover:underline sm:basis-0 sm:flex-1"
                 >
                   {aula.rascunho.titulo}
                   <span className="text-sm font-normal text-muted-foreground">
