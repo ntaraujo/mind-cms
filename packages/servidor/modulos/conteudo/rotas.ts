@@ -1,8 +1,4 @@
-import {
-  contrato,
-  type ClienteContrato,
-  type ContextoAutenticado,
-} from "@mind/contrato";
+import { contrato, type ContextoAutenticado } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type {
@@ -25,10 +21,6 @@ import {
 export interface DependenciasConteudo {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly resolverPacote: ResolverPacoteConteudo;
-  readonly eventos: Pick<
-    ClienteContrato["eventosAoVivo"],
-    "agenda" | "detalhe"
-  >;
 }
 
 interface ErrosConteudo {

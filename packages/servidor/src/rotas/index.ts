@@ -81,7 +81,6 @@ export const criarRouter = (
     ...criarRotasConteudo(autenticada, {
       abrirBanco: midia.abrirBanco,
       resolverPacote,
-      eventos: createRouterClient(eventosAoVivo),
     }),
     integracoes: criarRotasIntegracoes(
       definidores,
