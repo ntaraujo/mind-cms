@@ -22,6 +22,16 @@ export type RemoverTitularCliente = ContractRouterClient<
   typeof removerTitularContrato
 >;
 
+/** Consulta mínima da própria empresa, por administrador. Não devolve perfil. */
+export const alunoPertenceAMinhaEmpresaContrato = rotaAutenticada((base) =>
+  base
+    .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+    .output(z.boolean()),
+);
+export type AlunoPertenceAMinhaEmpresaCliente = ContractRouterClient<
+  typeof alunoPertenceAMinhaEmpresaContrato
+>;
+
 export const credenciaisSchema = z.strictObject({
   email: z.email(),
   senha: z.string().min(1),
