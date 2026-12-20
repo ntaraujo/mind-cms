@@ -11,6 +11,7 @@ import type {
   JornadaComCursos,
   JornadaId,
   ModuloId,
+  PacoteContratado,
   VersaoConteudoId,
 } from "@mind/contrato";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -27,10 +28,7 @@ import {
   versoesDocumento,
 } from "./schema";
 
-export interface EscopoCatalogo {
-  readonly jornadas: readonly JornadaId[];
-  readonly cursos: readonly CursoId[];
-}
+export type EscopoCatalogo = PacoteContratado;
 
 export class PacoteConteudoIndisponivel extends Data.TaggedError(
   "PacoteConteudoIndisponivel",
@@ -52,71 +50,70 @@ export const prepararEscopoConteudo = (
          set_config('app.conteudo_jornadas', ${JSON.stringify(escopo.jornadas)}, true)
 `);
 
+export const lerLinhasDoCatalogoPublicado = (
+  { consultas: db }: TransacaoComContexto,
+  filtro:
+    | { readonly cursoId: CursoId }
+    | { readonly aulaId: AulaId }
+    | { readonly jornadaId: JornadaId }
+    | null,
+) => {
+  const condicao =
+    filtro === null
+      ? undefined
+      : "cursoId" in filtro
+        ? eq(cursosPublicados.id, filtro.cursoId)
+        : "jornadaId" in filtro
+          ? eq(jornadasConteudo.id, filtro.jornadaId)
+          : eq(
+              cursosPublicados.id,
+              db
+                .select({ cursoId: modulosPublicados.cursoId })
+                .from(modulosPublicados)
+                .innerJoin(
+                  aulasConteudo,
+                  eq(aulasConteudo.moduloId, modulosPublicados.id),
+                )
+                .where(eq(aulasConteudo.id, filtro.aulaId)),
+            );
+
+  return db
+    .select({
+      jornada: jornadasConteudo,
+      curso: cursosPublicados,
+      modulo: modulosPublicados,
+      aulaId: aulasConteudo.id,
+      dadosAula: versoesAula.dados,
+    })
+    .from(cursosPublicados)
+    .innerJoin(
+      jornadasConteudo,
+      eq(jornadasConteudo.id, cursosPublicados.jornadaId),
+    )
+    .innerJoin(
+      modulosPublicados,
+      eq(modulosPublicados.cursoId, cursosPublicados.id),
+    )
+    .innerJoin(aulasConteudo, eq(aulasConteudo.moduloId, modulosPublicados.id))
+    .innerJoin(versoesAula, eq(versoesAula.id, aulasConteudo.versaoPublicadaId))
+    .where(condicao)
+    .orderBy(
+      asc(jornadasConteudo.id),
+      asc(sql`${cursosPublicados.dados}->>'titulo'`),
+      asc(cursosPublicados.id),
+      asc(modulosPublicados.posicao),
+      asc(aulasConteudo.posicaoPublicada),
+    );
+};
+
 export const leitura = (
   tx: TransacaoComContexto,
   encontros: ReadonlyMap<CursoId, EventoAoVivoResumo>,
 ) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
-    filtro:
-      | { readonly cursoId: CursoId }
-      | { readonly aulaId: AulaId }
-      | { readonly jornadaId: JornadaId }
-      | null,
-  ) => {
-    const condicao =
-      filtro === null
-        ? undefined
-        : "cursoId" in filtro
-          ? eq(cursosPublicados.id, filtro.cursoId)
-          : "jornadaId" in filtro
-            ? eq(jornadasConteudo.id, filtro.jornadaId)
-            : eq(
-                cursosPublicados.id,
-                db
-                  .select({ cursoId: modulosPublicados.cursoId })
-                  .from(modulosPublicados)
-                  .innerJoin(
-                    aulasConteudo,
-                    eq(aulasConteudo.moduloId, modulosPublicados.id),
-                  )
-                  .where(eq(aulasConteudo.id, filtro.aulaId)),
-              );
-
-    return db
-      .select({
-        jornada: jornadasConteudo,
-        curso: cursosPublicados,
-        modulo: modulosPublicados,
-        aulaId: aulasConteudo.id,
-        dadosAula: versoesAula.dados,
-      })
-      .from(cursosPublicados)
-      .innerJoin(
-        jornadasConteudo,
-        eq(jornadasConteudo.id, cursosPublicados.jornadaId),
-      )
-      .innerJoin(
-        modulosPublicados,
-        eq(modulosPublicados.cursoId, cursosPublicados.id),
-      )
-      .innerJoin(
-        aulasConteudo,
-        eq(aulasConteudo.moduloId, modulosPublicados.id),
-      )
-      .innerJoin(
-        versoesAula,
-        eq(versoesAula.id, aulasConteudo.versaoPublicadaId),
-      )
-      .where(condicao)
-      .orderBy(
-        asc(jornadasConteudo.id),
-        asc(sql`${cursosPublicados.dados}->>'titulo'`),
-        asc(cursosPublicados.id),
-        asc(modulosPublicados.posicao),
-        asc(aulasConteudo.posicaoPublicada),
-      );
-  };
+    filtro: Parameters<typeof lerLinhasDoCatalogoPublicado>[1],
+  ) => lerLinhasDoCatalogoPublicado(tx, filtro);
 
   const montar = (
     linhas: Effect.Success<ReturnType<typeof linhasDoCatalogo>>,
