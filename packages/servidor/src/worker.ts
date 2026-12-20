@@ -1,5 +1,5 @@
 import type { EventoDominio } from "@mind/contrato";
-import { Effect } from "effect";
+import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
@@ -9,6 +9,10 @@ import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
+import type { ResolvedorContextos } from "./rotas/contexto";
+import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
+import type { AutorizarCatalogo } from "../modulos/midia/servico";
+import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
@@ -64,48 +68,78 @@ const consumirLote = (
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
-export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    const rpcHandler = new RPCHandler(
-      criarRouter(
-        {
-          autenticado: () => null,
-          chaveApi: () => null,
-        },
-        (operacao) =>
-          Effect.runPromise(
-            Effect.scoped(
-              Effect.gen(function* () {
-                const banco = yield* criarServicoBanco(
-                  env.CONEXAO_BANCO.connectionString,
-                  criarPublicadorFila(env.FILA_EVENTOS),
-                );
-                return yield* operacao.pipe(
-                  Effect.provideService(ServicoBanco, banco),
-                );
-              }),
-            ),
-          ),
-        env.PRAZOS_TITULAR,
-        () =>
-          Promise.reject(
-            new Error(
-              "O contrato de remoção de Identidade ainda não está integrado neste Worker",
-            ),
-          ),
-        criarServicoBanco(
-          env.CONEXAO_BANCO.connectionString,
-          criarPublicadorFila(env.FILA_EVENTOS),
-        ),
-      ),
-    );
-    const { matched, response } = await rpcHandler.handle(request, {
-      prefix: "/rpc",
-    });
-    if (matched) {
-      return response;
+export const atenderWorker = async (
+  request: Request,
+  env: WorkerEnv,
+  resolver: ResolvedorContextos,
+  autorizarCatalogo: AutorizarCatalogo,
+  removerTitular: Parameters<typeof criarRouter>[3],
+): Promise<Response> => {
+  const url = new URL(request.url);
+  const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
+  if (url.pathname === caminhoLeituraMidia) {
+    if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
+      return new Response(null, { status: 404 });
     }
-    return new Response("Not Found", { status: 404 });
+    return Effect.runPromise(
+      entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
+    );
+  }
+  const rpcHandler = new RPCHandler(
+    criarRouter(
+      resolver,
+      (operacao) =>
+        Effect.runPromise(
+          Effect.scoped(
+            Effect.flatMap(criarBancoWorker(env), (banco) =>
+              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            ),
+          ),
+        ),
+      env.PRAZOS_TITULAR,
+      removerTitular,
+      {
+        abrirBanco: criarBancoWorker(env),
+        autorizarCatalogo,
+        armazenamento: criarArmazenamentoR2(
+          env.MIDIA,
+          env.MIDIA_UPLOAD,
+          env.MIDIA_ORIGEM,
+          segredo,
+        ),
+      },
+    ),
+  );
+  const { matched, response } = await rpcHandler.handle(request, {
+    prefix: "/rpc",
+  });
+  if (matched) {
+    return response;
+  }
+  return new Response("Not Found", { status: 404 });
+};
+
+// Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
+const autorizarCatalogoSemConsumidor: AutorizarCatalogo = () =>
+  Effect.succeed("indisponivel");
+
+export default {
+  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    return atenderWorker(
+      request,
+      env,
+      {
+        autenticado: () => null,
+        chaveApi: () => null,
+      },
+      autorizarCatalogoSemConsumidor,
+      () =>
+        Promise.reject(
+          new Error(
+            "O contrato de remoção de Identidade ainda não está integrado neste Worker",
+          ),
+        ),
+    );
   },
 
   async queue(

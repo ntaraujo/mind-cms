@@ -1,3 +1,4 @@
+import { midiaContrato } from "./midia";
 import { metricasContrato } from "./metricas";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
@@ -17,11 +18,14 @@ export * from "./mascaramento-privacidade";
 export * from "./prazos-privacidade";
 export * from "./explicacao-privacidade";
 
+export * from "./midia";
+
 export const contrato = {
   metricas: metricasContrato,
   empresas: empresasContrato,
   identidade: identidadeContrato,
   privacidade: privacidadeContrato,
+  midia: midiaContrato,
 };
 
 export type Contrato = typeof contrato;
