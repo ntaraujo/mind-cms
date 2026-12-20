@@ -11,14 +11,18 @@ import {
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
+  type JornadaId,
   type LerBemEstarLigado,
-  type MomentoCheckin,
   type PerguntaBemEstarId,
   type Pilar,
   type QuestionarioBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
+import {
+  agregarBemEstarMock,
+  semearAgregadosBemEstarMock,
+} from "./bem-estar-agregados";
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
@@ -88,8 +92,9 @@ export const criarMockBemEstar = (
 ) => {
   const { saida, privacidade, lerBemEstarLigado } = dependencias;
   const checkins: CheckinMock[] = [];
+  const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
   /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
-  const habilitadosParaFinal = new Set<string>();
+  const habilitadosParaFinal = new Map<string, JornadaId>();
   const processados = new Set<EventoDominioId>();
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
@@ -106,13 +111,16 @@ export const criarMockBemEstar = (
     const {
       empresa,
       ocorridoEm,
-      payload: { usuarioId },
+      payload: { usuarioId, jornadaId },
     } = evento;
     const inicial = checkinsDe(empresa, usuarioId).find(
       (item) => item.registro.momento === "inicial",
     );
     if (inicial !== undefined && ocorridoEm >= inicial.registro.respondidoEm) {
-      habilitadosParaFinal.add(chave(empresa, usuarioId));
+      const pessoa = chave(empresa, usuarioId);
+      if (!habilitadosParaFinal.has(pessoa)) {
+        habilitadosParaFinal.set(pessoa, jornadaId);
+      }
     }
   };
   for (const evento of saida.eventos) consumir(evento);
@@ -132,27 +140,48 @@ export const criarMockBemEstar = (
   const momentoPendente = ({
     empresaId,
     usuarioId,
-  }: ContextoAutenticado): MomentoCheckin | null => {
+  }: ContextoAutenticado):
+    | { momento: "inicial"; jornadaId: null }
+    | { momento: "final"; jornadaId: JornadaId }
+    | null => {
     const meus = checkinsDe(empresaId, usuarioId);
     if (!meus.some((item) => item.registro.momento === "inicial")) {
-      return "inicial";
+      return { momento: "inicial", jornadaId: null };
     }
     if (meus.some((item) => item.registro.momento === "final")) return null;
-    return habilitadosParaFinal.has(chave(empresaId, usuarioId))
-      ? "final"
-      : null;
+    const jornadaId = habilitadosParaFinal.get(chave(empresaId, usuarioId));
+    return jornadaId === undefined ? null : { momento: "final", jornadaId };
   };
 
   const rotas = contrato.bemEstar;
   return {
+    agregados: autenticada(rotas.agregados).handler(
+      async ({ context, input, errors }) => {
+        if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+        if (Date.parse(input.inicio) > Date.parse(input.fim)) {
+          throw errors.ENTRADA_INVALIDA({
+            message: "O início do período não pode ser depois do fim",
+          });
+        }
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor)
+          return agregarBemEstarMock(context.empresaId, input, [], []);
+        return agregarBemEstarMock(
+          context.empresaId,
+          input,
+          observacoes,
+          temas,
+        );
+      },
+    ),
     questionarioAtivo: autenticada(rotas.questionarioAtivo).handler(
       async ({ context }) => {
         const { valor } = await lerBemEstarLigado(context);
         if (!valor) return { estado: "desligado" };
-        const momento = momentoPendente(context);
-        return momento === null
+        const pendente = momentoPendente(context);
+        return pendente === null
           ? { estado: "em_dia" }
-          : { estado: "pendente", questionario, momento };
+          : { estado: "pendente", questionario, momento: pendente.momento };
       },
     ),
     responderCheckin: autenticada(rotas.responderCheckin).handler(
@@ -173,13 +202,18 @@ export const criarMockBemEstar = (
             message: "Este questionário não está ativo",
           });
         }
-        const momento = momentoPendente(context);
-        if (momento === null) {
+        const pendente = momentoPendente(context);
+        if (pendente === null) {
           throw errors.CONFLITO({
             message: "Não há check-in para responder agora",
           });
         }
         const respostas = new Map<PerguntaBemEstarId, number>();
+        const totais: Record<Pilar, { soma: number; quantidade: number }> = {
+          flow: { soma: 0, quantidade: 0 },
+          focus: { soma: 0, quantidade: 0 },
+          mastery: { soma: 0, quantidade: 0 },
+        };
         for (const resposta of input.respostas) {
           const pergunta = questionario.perguntas.find(
             (item) => item.id === resposta.perguntaId,
@@ -195,18 +229,36 @@ export const criarMockBemEstar = (
             });
           }
           respostas.set(resposta.perguntaId, resposta.valor);
+          const pilar = totais[pergunta.pilar];
+          pilar.soma += resposta.valor;
+          pilar.quantidade += 1;
         }
         if (respostas.size !== questionario.perguntas.length) {
           throw errors.ENTRADA_INVALIDA({
             message: "Responda todas as perguntas do check-in",
           });
         }
+        const { empresaId, usuarioId } = context;
+        const { momento, jornadaId } = pendente;
+        const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
+          soma / quantidade;
         const agora = new Date();
         const registro: CheckinRegistrado = {
           id: checkinIdSchema.parse(crypto.randomUUID()),
           momento,
           respondidoEm: agora.toISOString(),
         };
+        observacoes.push({
+          empresaId,
+          usuarioId,
+          jornadaId,
+          em: registro.respondidoEm,
+          resultadoPorPilar: {
+            flow: media(totais.flow),
+            focus: media(totais.focus),
+            mastery: media(totais.mastery),
+          },
+        });
         checkins.push({
           empresaId: context.empresaId,
           usuarioId: context.usuarioId,

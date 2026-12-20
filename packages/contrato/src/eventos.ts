@@ -1,4 +1,5 @@
 import { checkinRespondidoPayloadSchema } from "./bem-estar";
+import { configuracaoAlteradaPayloadSchema } from "./configuracao";
 import {
   eventoAgendadoPayloadSchema,
   gravacaoAnexadaPayloadSchema,
@@ -124,6 +125,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
   eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
+  eventoComPayload("configuracao.alterada", configuracaoAlteradaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),
     payload: empresaCriadaPayloadSchema,

@@ -11,6 +11,7 @@ import {
   type MetaSemanal,
   type ProgressoAula,
   type ProgressoCurso,
+  type ProgressoDoAluno,
   type Reflexao,
   type SituacaoAula,
   type TrechoAssistido,
@@ -23,8 +24,6 @@ import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
-  empresasMock,
-  type EmpresaMock,
   type UsuarioMock,
 } from "./dados/contas";
 
@@ -39,7 +38,6 @@ interface RegistroAula {
 
 interface DadosAluno {
   readonly usuario: UsuarioMock;
-  readonly empresa: EmpresaMock;
   readonly matriculas: Map<
     CursoId,
     { readonly id: MatriculaId; readonly em: Date }
@@ -124,11 +122,13 @@ export class EstadoProgresso {
     empresas: EmpresasMock,
     usuarios: readonly UsuarioMock[],
     saida: SaidaEventos,
+    obrigatoriosIniciais: (usuario: UsuarioMock) => readonly CursoId[],
   ) {
     this.#saida = saida;
     this.#catalogo = catalogo;
     this.#empresas = empresas;
-    for (const usuario of usuarios) this.#semear(usuario);
+    for (const usuario of usuarios)
+      this.#semear(usuario, obrigatoriosIniciais(usuario));
   }
 
   /**
@@ -146,10 +146,6 @@ export class EstadoProgresso {
 
   nomeDaEmpresa(empresaId: EmpresaId): string {
     return this.#cadastro(empresaId).nome;
-  }
-
-  empresa(empresaId: EmpresaId): EmpresaMock {
-    return this.#empresa(empresaId);
   }
 
   aluno(usuarioId: UsuarioId): DadosAluno {
@@ -219,6 +215,41 @@ export class EstadoProgresso {
           ? null
           : new Date(Math.max(...atividades)).toISOString(),
     };
+  }
+
+  progressoDoAluno(
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+  ): ProgressoDoAluno | null {
+    const aluno = this.#alunos.get(usuarioId);
+    if (
+      aluno === undefined ||
+      aluno.usuario.empresaId !== empresaId ||
+      !aluno.usuario.papeis.includes("aluno")
+    )
+      return null;
+
+    const cursos = this.cursosDaEmpresa(empresaId).flatMap((curso) => {
+      const {
+        cursoId,
+        matricula,
+        aulasConcluidas,
+        totalAulas,
+        ultimaAtividadeEm,
+      } = this.progressoCurso(usuarioId, curso);
+      return matricula === null
+        ? []
+        : [
+            {
+              cursoId,
+              matriculadoEm: matricula.matriculadoEm,
+              aulasConcluidas,
+              totalAulas,
+              ultimaAtividadeEm,
+            },
+          ];
+    });
+    return { usuarioId, cursos };
   }
 
   /** Matricular de novo não muda nada: a matrícula já existe. */
@@ -368,16 +399,8 @@ export class EstadoProgresso {
     };
   }
 
-  #empresa(empresaId: EmpresaId): EmpresaMock {
-    const empresa = empresasMock.find((item) => item.id === empresaId);
-    if (empresa === undefined) {
-      throw new Error(`Empresa ${empresaId} não existe no mock`);
-    }
-    return empresa;
-  }
-
   #emitir(aluno: DadosAluno, agora: Date, conteudo: ConteudoEvento): void {
-    this.#saida.registrar(aluno.empresa.id, agora, conteudo);
+    this.#saida.registrar(aluno.usuario.empresaId, agora, conteudo);
   }
 
   /** A primeira atividade numa aula matricula no curso e inicia a aula. */
@@ -457,7 +480,7 @@ export class EstadoProgresso {
     });
     // O certificado da jornada considera os cursos dela que estão no pacote
     // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
-    const daJornada = this.cursosDaEmpresa(aluno.empresa.id).filter(
+    const daJornada = this.cursosDaEmpresa(aluno.usuario.empresaId).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
     if (daJornada.every(concluido)) {
@@ -503,11 +526,9 @@ export class EstadoProgresso {
   }
 
   /** O histórico inicial passa pelas mesmas ações do aluno. */
-  #semear(usuario: UsuarioMock): void {
-    const empresa = this.#empresa(usuario.empresaId);
+  #semear(usuario: UsuarioMock, obrigatorios: readonly CursoId[]): void {
     const aluno: DadosAluno = {
       usuario,
-      empresa,
       matriculas: new Map(),
       aulas: new Map(),
       certificados: [],
@@ -537,12 +558,11 @@ export class EstadoProgresso {
       return aula;
     };
 
-    for (const obrigatorio of empresa.obrigatorios) {
-      this.matricular(
-        usuario.id,
-        cursoDaHistoria(obrigatorio.cursoSlug),
-        quando(30),
-      );
+    for (const cursoId of obrigatorios) {
+      const curso = this.#catalogo.cursos.get(cursoId);
+      if (curso === undefined)
+        throw new Error(`Atribuição cita curso inexistente: ${cursoId}`);
+      this.matricular(usuario.id, curso, quando(30));
     }
     for (const matricula of usuario.matriculas) {
       this.matricular(
