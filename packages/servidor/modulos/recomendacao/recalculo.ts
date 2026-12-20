@@ -31,12 +31,11 @@ export const recalcularPrioridade = <E, R>(
     const dados = yield* lerDadosRecomendacao(tx, recorte);
     const perfil = yield* lerPerfil(tx, recorte);
     const decisao = decidirRecomendacao({ ...fontes, ...dados, perfil, agora });
-    yield* registrarPrioridade(
+    return yield* registrarPrioridade(
       tx,
       recorte,
       agora,
       anterior,
       decisao.primeiraPrioridade,
     );
-    return decisao;
   });

@@ -1,0 +1,1 @@
+ALTER TABLE "eventos_recebidos" ADD COLUMN "empresas_do_recalculo" text[];

@@ -116,7 +116,7 @@ export const registrarPrioridade = (
       .set({ decisao, calculadaEm: agora, invalidadaEm: null })
       .where(chaveDaProjecao(recorte));
 
-    if (decisao === null) return;
+    if (decisao === null) return null;
     const {
       cursoId,
       jornadaId,
@@ -128,16 +128,16 @@ export const registrarPrioridade = (
       anterior.jornadaId === jornadaId &&
       anterior.origem.textoVisivel === textoVisivel
     )
-      return;
+      return null;
 
-    yield* tx.registrarEvento({
+    return {
       id: eventoDominioIdSchema.parse(crypto.randomUUID()),
       tipo: "prioridade.definida",
       versao: 1,
       empresa: empresaId,
       ocorridoEm: agora,
       payload: { usuarioId, cursoId, jornadaId, textoVisivel },
-    });
+    } satisfies EventoDominio;
   });
 
 export const lerPerfil = (

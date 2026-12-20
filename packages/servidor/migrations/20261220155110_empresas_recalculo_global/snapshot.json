@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "139541c9-263a-499e-aec7-e6426d57b756",
+  "prevIds": ["523727b2-da80-4b12-a212-467f5a784503"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "empresas_do_recalculo"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.empresas_do_recalculo",
+        "n|col|public.eventos_recebidos.empresas_do_recalculo",
+        "e|col|public.eventos_recebidos.empresas_do_recalculo"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "empresas_do_recalculo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

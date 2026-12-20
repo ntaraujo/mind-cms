@@ -65,6 +65,16 @@ export const eventosRecebidos = pgTable.withRLS(
     })
       .notNull()
       .defaultNow(),
+    saidaId: text("saida_id")
+      .$type<EventoDominioId>()
+      .references(() => eventosSaida.id),
+    publicadoEm: timestamp("publicado_em", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    empresasDoRecalculo: text("empresas_do_recalculo")
+      .$type<EmpresaId>()
+      .array(),
   },
   (tabela) => [
     primaryKey({ columns: [tabela.id, tabela.escopo] }),
