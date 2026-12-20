@@ -1,17 +1,25 @@
 import {
+  alvosDaConfiguracao,
+  chavesMinhaConfiguracao,
+  contextoMinhaConfiguracao,
+  escopoDoAlvo,
   eventoDominioIdSchema,
-  padroesConfiguracao,
+  objetoDaSobrescrita,
+  resolverCadeiasConfiguracao,
+  resolverMinhaConfiguracao,
+  sobrescritaIdSchema,
   type AlvoConfiguracao,
-  type ConfiguracaoResolvida,
+  type ContextoAutenticado,
+  type FiltroSobrescritas,
   type GravarSobrescrita,
-  type IdentificadorSobrescrita,
+  type RemoverSobrescrita,
   type LerConfiguracao,
   type OrigemSobrescrita,
-  type PassoConfiguracao,
+  type RegistroSobrescrita,
   type SobrescritaConfiguracao,
 } from "@mind/contrato";
-import { and, eq, isNull, or } from "drizzle-orm";
-import { Clock, Effect } from "effect";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { Clock, Data, Effect } from "effect";
 
 import {
   ServicoBanco,
@@ -22,92 +30,131 @@ import {
 import { sobrescritasConfiguracao as tabela } from "./banco";
 
 const mesmoAlvo = (alvo: AlvoConfiguracao) => {
-  if (alvo.camada === "global") {
-    return and(eq(tabela.camada, alvo.camada), isNull(tabela.empresaId));
-  }
-
-  const id =
-    alvo.camada === "turma"
-      ? alvo.turmaId
-      : alvo.camada === "trilha"
-        ? alvo.trilhaId
-        : alvo.camada === "aluno"
-          ? alvo.alunoId
-          : null;
+  const { empresaId, alvoId } = escopoDoAlvo(alvo);
   return and(
     eq(tabela.camada, alvo.camada),
-    eq(tabela.empresaId, alvo.empresaId),
-    id === null ? isNull(tabela.alvoId) : eq(tabela.alvoId, id),
+    empresaId === null
+      ? isNull(tabela.empresaId)
+      : eq(tabela.empresaId, empresaId),
+    alvoId === null ? isNull(tabela.alvoId) : eq(tabela.alvoId, alvoId),
   );
 };
 
-const ordem = {
-  global: 1,
-  empresa: 2,
-  turma: 3,
-  trilha: 3,
-  aluno: 4,
-} satisfies Record<AlvoConfiguracao["camada"], number>;
+const camposRegistro = { id: tabela.id, registro: tabela.registro };
 
 export const lerConfiguracao = (
   contexto: ContextoBanco,
-  chave: LerConfiguracao["chave"],
-  recorte: LerConfiguracao["contexto"]["recorte"],
-  alunoId: LerConfiguracao["contexto"]["alunoId"],
+  entrada: LerConfiguracao,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
         const agora = yield* Clock.currentTimeMillis;
-        const { empresaId } = contexto;
-        const alvos: AlvoConfiguracao[] = [
-          { camada: "global" },
-          { camada: "empresa", empresaId },
-        ];
-        if (recorte?.camada === "turma") {
-          alvos.push({ camada: "turma", empresaId, turmaId: recorte.id });
-        }
-        if (recorte?.camada === "trilha") {
-          alvos.push({ camada: "trilha", empresaId, trilhaId: recorte.id });
-        }
-        if (alunoId !== null) {
-          alvos.push({ camada: "aluno", empresaId, alunoId });
-        }
-
         const linhas = yield* transacao.consultas
-          .select({ registro: tabela.registro })
+          .select(camposRegistro)
           .from(tabela)
-          .where(and(eq(tabela.chave, chave), or(...alvos.map(mesmoAlvo))));
-        const vigentes = linhas
-          .map(({ registro }) => registro)
-          .filter(
-            ({ expiraEm }) => expiraEm === null || Date.parse(expiraEm) > agora,
-          )
-          .sort((a, b) => ordem[a.alvo.camada] - ordem[b.alvo.camada]);
+          .where(
+            and(
+              eq(tabela.chave, entrada.chave),
+              or(...alvosDaConfiguracao(entrada.contexto).map(mesmoAlvo)),
+            ),
+          );
+        return resolverCadeiasConfiguracao(
+          entrada.chave,
+          linhas.map(({ id, registro }) => ({ id, ...registro })),
+          agora,
+        );
+      }),
+    );
+  });
 
-        const padrao: PassoConfiguracao = {
-          dado: padroesConfiguracao[chave],
-          alvo: { camada: "padrao" },
-          origem: { tipo: "codigo" },
-          expiraEm: null,
-          textoVisivel: null,
-        };
-        const cadeia = [padrao, ...vigentes];
-        return {
-          vencedora: vigentes.reduce<PassoConfiguracao>(
-            (_, passo) => passo,
-            padrao,
-          ),
-          cadeia,
-        } satisfies ConfiguracaoResolvida;
+export const registrarNegacaoMinhaConfiguracao = (
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        yield* transacao.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: new Date(agora).toISOString(),
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "acesso_negado",
+            recurso: "configuracao.minhaConfiguracao",
+          },
+        });
+      }),
+    );
+  });
+
+export const lerMinhaConfiguracao = (
+  credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(credencial, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        const alvos = alvosDaConfiguracao(
+          contextoMinhaConfiguracao(credencial),
+        );
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              inArray(tabela.chave, chavesMinhaConfiguracao),
+              or(...alvos.map(mesmoAlvo)),
+            ),
+          );
+        return resolverMinhaConfiguracao(
+          linhas.map(({ id, registro }) => ({ id, ...registro })),
+          agora,
+        );
+      }),
+    );
+  });
+
+export const listarSobrescritas = (
+  contexto: ContextoExecucaoBanco,
+  filtro: FiltroSobrescritas,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        const escopo =
+          filtro.alvo !== null
+            ? mesmoAlvo(filtro.alvo)
+            : "empresaId" in contexto
+              ? eq(tabela.empresaId, contexto.empresaId)
+              : eq(tabela.camada, "global");
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              escopo,
+              filtro.chave === null
+                ? undefined
+                : eq(tabela.chave, filtro.chave),
+            ),
+          )
+          .orderBy(asc(tabela.id));
+        return linhas.map(({ id, registro }) => ({ id, ...registro }));
       }),
     );
   });
 
 const registrarAlteracao = (
   transacao: TransacaoComContexto,
-  { alvo, chave }: IdentificadorSobrescrita,
+  { id, alvo, dado }: SobrescritaConfiguracao,
   acao: "gravada" | "removida",
 ) =>
   Effect.gen(function* () {
@@ -117,22 +164,27 @@ const registrarAlteracao = (
       versao: 1,
       ocorridoEm: new Date(agora).toISOString(),
     };
+    const chave = dado.chave;
     if (alvo.camada === "global") {
       yield* transacao.registrarEvento({
         ...envelope,
         tipo: "configuracao.alterada",
         empresa: null,
-        payload: { alvo, chave, acao },
+        payload: { id, alvo, chave, acao },
       });
     } else {
       yield* transacao.registrarEvento({
         ...envelope,
         tipo: "configuracao.alterada",
         empresa: alvo.empresaId,
-        payload: { alvo, chave, acao },
+        payload: { id, alvo, chave, acao },
       });
     }
   });
+
+class SobrescritaNaoRetornada extends Data.TaggedError(
+  "SobrescritaNaoRetornada",
+)<{ chave: GravarSobrescrita["dado"]["chave"] }> {}
 
 export const gravarSobrescrita = (
   contexto: ContextoExecucaoBanco,
@@ -141,48 +193,86 @@ export const gravarSobrescrita = (
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    const registro: SobrescritaConfiguracao = { ...entrada, origem };
+    const registro: RegistroSobrescrita = { ...entrada, origem };
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        yield* transacao.consultas
+        const [gravada] = yield* transacao.consultas
           .insert(tabela)
-          .values({ registro })
+          .values({
+            id: sobrescritaIdSchema.parse(crypto.randomUUID()),
+            registro,
+          })
           .onConflictDoUpdate({
             target: [
               tabela.chave,
               tabela.camada,
               tabela.empresaId,
               tabela.alvoId,
+              tabela.objeto,
             ],
             set: { registro },
+            setWhere: ne(tabela.registro, registro),
+          })
+          .returning(camposRegistro);
+        if (gravada !== undefined) {
+          const resultado: SobrescritaConfiguracao = {
+            id: gravada.id,
+            ...gravada.registro,
+          };
+          yield* registrarAlteracao(transacao, resultado, "gravada");
+          return resultado;
+        }
+        const objeto = objetoDaSobrescrita(entrada.dado);
+        // Escrita idêntica: o upsert reteve o lock da linha, sem modificar nem publicar.
+        const [existente] = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              eq(tabela.chave, entrada.dado.chave),
+              mesmoAlvo(entrada.alvo),
+              objeto === null
+                ? isNull(tabela.objeto)
+                : eq(tabela.objeto, objeto),
+            ),
+          );
+        if (existente === undefined)
+          return yield* new SobrescritaNaoRetornada({
+            chave: entrada.dado.chave,
           });
-        yield* registrarAlteracao(
-          transacao,
-          { alvo: entrada.alvo, chave: entrada.dado.chave },
-          "gravada",
-        );
-        return registro;
+        return { id: existente.id, ...existente.registro };
       }),
     );
   });
 
 export const removerSobrescrita = (
   contexto: ContextoExecucaoBanco,
-  entrada: IdentificadorSobrescrita,
+  entrada: RemoverSobrescrita,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        const removidas = yield* transacao.consultas
+        const [removida] = yield* transacao.consultas
           .delete(tabela)
-          .where(and(eq(tabela.chave, entrada.chave), mesmoAlvo(entrada.alvo)))
-          .returning({ chave: tabela.chave });
-        const removida = removidas.length > 0;
-        if (removida) {
-          yield* registrarAlteracao(transacao, entrada, "removida");
-        }
-        return { removida };
+          .where(
+            and(
+              eq(tabela.id, entrada.id),
+              "alvo" in entrada
+                ? mesmoAlvo(entrada.alvo)
+                : "empresaId" in contexto
+                  ? eq(tabela.empresaId, contexto.empresaId)
+                  : eq(tabela.camada, "global"),
+            ),
+          )
+          .returning(camposRegistro);
+        if (removida === undefined) return { removida: false };
+        yield* registrarAlteracao(
+          transacao,
+          { id: removida.id, ...removida.registro },
+          "removida",
+        );
+        return { removida: true };
       }),
     );
   });

@@ -2,6 +2,7 @@ import type {
   AlvoConfiguracao,
   ChaveConfiguracao,
   EmpresaId,
+  RegistroSobrescrita,
   SobrescritaConfiguracao,
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
@@ -19,7 +20,13 @@ import { papelAplicacao } from "../../src/banco/papel";
 export const sobrescritasConfiguracao = pgTable.withRLS(
   "sobrescritas_configuracao",
   {
-    registro: jsonb("registro").$type<SobrescritaConfiguracao>().notNull(),
+    id: text("id").$type<SobrescritaConfiguracao["id"]>().primaryKey(),
+    registro: jsonb("registro").$type<RegistroSobrescrita>().notNull(),
+    objeto: text("objeto")
+      .generatedAlwaysAs(sql`case registro -> 'dado' -> 'valor' -> 'objeto' ->> 'tipo'
+      when 'curso' then 'curso:' || (registro -> 'dado' -> 'valor' -> 'objeto' ->> 'cursoId')
+      when 'jornada' then 'jornada:' || (registro -> 'dado' -> 'valor' -> 'objeto' ->> 'jornadaId')
+      else null end`),
     chave: text("chave")
       .$type<ChaveConfiguracao>()
       .notNull()
@@ -43,7 +50,13 @@ export const sobrescritasConfiguracao = pgTable.withRLS(
     const alteracaoGlobal = sql`(${global}) and (${escopoGlobal})`;
     return [
       unique("sobrescritas_configuracao_alvo_unico")
-        .on(tabela.chave, tabela.camada, tabela.empresaId, tabela.alvoId)
+        .on(
+          tabela.chave,
+          tabela.camada,
+          tabela.empresaId,
+          tabela.alvoId,
+          tabela.objeto,
+        )
         .nullsNotDistinct(),
       index("sobrescritas_configuracao_empresa_chave").on(
         tabela.empresaId,
