@@ -16,15 +16,24 @@ bun run alchemy dev --stage dev_issue_6
 Entre em `/rpc/identidade/entrar` como
 `marina.duarte@lumenenergia.com.br`, `admin@lumenenergia.com.br` ou
 `plataforma@mind.example`. Preserve o cookie retornado para as rotas
-autenticadas. Primeiro tente listar chaves como aluno (403 com evento de
-auditoria); depois, como admin, crie uma chave com escopos, use-a em
-`/rpc/identidade/chaveApiAtual` no cabeçalho `x-api-key` e revogue-a.
-Repetir a revogação deve dar 404; usar a chave revogada deve dar 401.
+autenticadas. O runtime Workerd atual limita o PBKDF2 nativo e não executa a
+configuração de 210.000 iterações. Uma conferência local pelo oRPC/Bun com
+as mesmas funções de hash não prova que o login hospedado foi destravado.
+
+A família pública de gestão de chaves é `identidade.chavesApi`. O mock
+implementa sua listagem, criação e revogação e devolve o segredo só no
+momento da emissão. O servidor ainda não monta essas rotas: o contrato
+exige prefixo público não nulo e a configuração atual de Better Auth não
+armazena os caracteres iniciais nem configura prefixo. As operações
+existentes de emissão, listagem e revogação no serviço de Identidade
+continuam internas, sem expor o roteador nativo do Better Auth.
+A verificação de chave existente preserva o algoritmo e projeta o ID
+público, empresa e escopos para as rotas de domínio; cada rota decide
+qual escopo exige. A listagem de membros da empresa está no mock e ainda
+não tem rota real neste PR.
 
 `rotaAutenticada` resolve papéis efetivos da sessão, inclusive quando
-o modo aluno está ativado, e `rotaChaveApi` resolve a empresa e os
-escopos da própria chave. A rota de domínio que consome um escopo decide
-qual escopo exige. O Worker não expõe o roteador nativo do Better Auth.
+o modo aluno está ativado.
 
 A confirmação de exclusão do titular chama `/rpc/identidade/removerTitular`,
 com `{ pedidoId }`, pela sessão efetiva da plataforma. O resolvedor de

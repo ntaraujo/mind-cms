@@ -1,0 +1,77 @@
+import { z } from "zod";
+
+import type { EventoDominio } from "./eventos";
+import { eventoDominioIdSchema } from "./ids";
+import { rotaAutenticada } from "./rota";
+
+/** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
+export const tipoEventoSaidaSchema = z.enum([
+  "aula.publicada",
+  "matricula.criada",
+  "aula.iniciada",
+  "aula.concluida",
+  "trilha.concluida",
+  "reflexao.enviada",
+  "presenca.registrada",
+  "checkin.respondido",
+] satisfies readonly EventoDominio["tipo"][]);
+export type TipoEventoSaida = z.infer<typeof tipoEventoSaidaSchema>;
+
+export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
+export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
+
+const urlDestinoWebhook = z.url({ protocol: /^https$/ }).pipe(
+  z.string().refine((texto) => {
+    const { username, password, hash } = new URL(texto);
+    return username === "" && password === "" && hash === "";
+  }, "Use uma URL HTTPS sem credenciais ou fragmento."),
+);
+
+const eventosEscolhidos = z.array(tipoEventoSaidaSchema).readonly();
+const porDestino = z.strictObject({ destinoId: destinoWebhookIdSchema });
+
+const cadastrarDestinoWebhookSchema = z.strictObject({
+  url: urlDestinoWebhook,
+  eventos: eventosEscolhidos,
+});
+
+export const destinoWebhookSchema = cadastrarDestinoWebhookSchema.extend({
+  id: destinoWebhookIdSchema,
+  criadoEm: z.iso.datetime(),
+});
+export type DestinoWebhook = z.infer<typeof destinoWebhookSchema>;
+
+export const entregaWebhookSchema = z.strictObject({
+  id: entregaWebhookIdSchema,
+  eventoId: eventoDominioIdSchema,
+  tipo: tipoEventoSaidaSchema,
+  situacao: z.enum(["entregue", "falhou", "tentando"]),
+  tentativas: z.int().positive(),
+  ultimaTentativaEm: z.iso.datetime(),
+  codigoResposta: z.int().min(100).max(599).nullable(),
+});
+export type EntregaWebhook = z.infer<typeof entregaWebhookSchema>;
+
+export const integracoesContrato = {
+  destinos: {
+    listar: rotaAutenticada((r) =>
+      r
+        .input(z.strictObject({}))
+        .output(z.array(destinoWebhookSchema).readonly()),
+    ),
+    cadastrar: rotaAutenticada((r) =>
+      r.input(cadastrarDestinoWebhookSchema).output(destinoWebhookSchema),
+    ),
+    alterarEventos: rotaAutenticada((r) =>
+      r
+        .input(porDestino.extend({ eventos: eventosEscolhidos }))
+        .output(destinoWebhookSchema),
+    ),
+    remover: rotaAutenticada((r) =>
+      r.input(porDestino).output(destinoWebhookSchema),
+    ),
+  },
+  entregas: rotaAutenticada((r) =>
+    r.input(porDestino).output(z.array(entregaWebhookSchema).readonly()),
+  ),
+};

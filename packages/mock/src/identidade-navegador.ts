@@ -1,11 +1,7 @@
 import {
-  chaveApiIdSchema,
   contrato,
   usuarioIdSchema,
-  type ChaveApiCriada,
-  type ChaveApiId,
   type ContextoAutenticado,
-  type ContextoChaveApi,
   type ResolverExclusaoTitular,
   type UsuarioId,
 } from "@mind/contrato";
@@ -17,11 +13,6 @@ import type { SaidaEventos } from "./saida";
 export interface CookieSessao {
   ler(): string | null;
   gravar(token: string | null): void;
-}
-
-export interface CredenciaisApiMock {
-  readonly lerChaveGerida: () => string | null;
-  readonly resolverChaveDoProvedor: ResolvedorContextos["chaveApi"];
 }
 
 /** Mesma representação das credenciais fictícias do app do aluno. */
@@ -41,17 +32,13 @@ export const pessoaMock = ({ senhaHash: _senhaHash, ...pessoa }: UsuarioMock) =>
 export const criarIdentidadeNavegador = (
   contasIniciais: readonly UsuarioMock[],
   cookie: CookieSessao,
-  credenciaisApi: CredenciaisApiMock,
+  resolverChaveApi: ResolvedorContextos["chaveApi"],
   saida: SaidaEventos,
 ) => {
   const contas = new Map(contasIniciais.map((conta) => [conta.id, conta]));
   const sessoes = new Map<
     string,
     { readonly usuarioId: UsuarioId; modoAluno: boolean }
-  >();
-  const chaves = new Map<
-    ChaveApiId,
-    ChaveApiCriada & Pick<ContextoChaveApi, "empresaId">
   >();
   const porEmail = (email: string) =>
     [...contas.values()].find((conta) => conta.email === email);
@@ -73,16 +60,7 @@ export const criarIdentidadeNavegador = (
       const contexto = sessaoDaConta(conta);
       return sessao.modoAluno ? { ...contexto, papeis: ["aluno"] } : contexto;
     },
-    chaveApi: () => {
-      const credencial = credenciaisApi.lerChaveGerida();
-      if (credencial === null) return credenciaisApi.resolverChaveDoProvedor();
-      const chave = [...chaves.values()].find(
-        (item) => item.chave === credencial,
-      );
-      return chave === undefined
-        ? null
-        : { empresaId: chave.empresaId, escopos: chave.escopos };
-    },
+    chaveApi: resolverChaveApi,
   };
   const pessoa = (usuarioId: UsuarioId) => {
     const conta = contas.get(usuarioId);
@@ -113,7 +91,7 @@ export const criarIdentidadeNavegador = (
     return false;
   };
   const criarRotas = (resolverExclusao: ResolverExclusaoTitular) => {
-    const { publica, autenticada, comChaveApi } = criarDefinidores(resolver);
+    const { publica, autenticada } = criarDefinidores(resolver);
     const rotas = contrato.identidade;
     return {
       entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {
@@ -258,47 +236,13 @@ export const criarIdentidadeNavegador = (
           return input;
         },
       ),
-      criarChaveApi: autenticada(rotas.criarChaveApi).handler(
-        ({ context, input, errors }) => {
-          if (!admin(context, "identidade.criarChaveApi"))
-            throw errors.SEM_PERMISSAO();
-          const criada = {
-            ...input,
-            id: chaveApiIdSchema.parse(crypto.randomUUID()),
-            chave: crypto.randomUUID(),
-          };
-          chaves.set(criada.id, { ...criada, empresaId: context.empresaId });
-          return criada;
-        },
-      ),
-      listarChavesApi: autenticada(rotas.listarChavesApi).handler(
-        ({ context, errors }) => {
-          if (!admin(context, "identidade.listarChavesApi"))
-            throw errors.SEM_PERMISSAO();
-          return [...chaves.values()]
-            .filter((chave) => chave.empresaId === context.empresaId)
-            .map(({ id, nome, escopos }) => ({ id, nome, escopos }));
-        },
-      ),
-      revogarChaveApi: autenticada(rotas.revogarChaveApi).handler(
-        ({ context, input, errors }) => {
-          if (!admin(context, "identidade.revogarChaveApi"))
-            throw errors.SEM_PERMISSAO();
-          if (chaves.get(input.id)?.empresaId !== context.empresaId)
-            throw errors.NAO_ENCONTRADO();
-          chaves.delete(input.id);
-          return null;
-        },
-      ),
-      chaveApiAtual: comChaveApi(rotas.chaveApiAtual).handler(
-        ({ context }) => context,
-      ),
     };
   };
   return {
     resolver,
     criarRotas,
     pessoa,
+    pessoas: () => [...contas.values()].map(pessoaMock),
     alunosDaEmpresa: (empresaId: ContextoAutenticado["empresaId"]) =>
       [...contas.values()]
         .filter(
