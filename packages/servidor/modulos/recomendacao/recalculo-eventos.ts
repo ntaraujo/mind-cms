@@ -1,10 +1,10 @@
 import {
   atribuicoesParaRecomendacao,
-  usuarioIdSchema,
   type AlvoConfiguracao,
   type CursoId,
   type EmpresaId,
   type EventoDominio,
+  type IdentidadeServicoRecomendacao,
   type JornadaElegivelParaRecomendacao,
   type MinhaConfiguracao,
   type UsuarioId,
@@ -37,6 +37,7 @@ type EstadoDosCursos = {
 export interface FontesDoRecalculoPorEventos {
   readonly identidade: {
     readonly alunosAtivos: (
+      ator: IdentidadeServicoRecomendacao,
       escopo: EscopoRecalculo,
     ) => Effect.Effect<readonly RecorteAluno[], Error>;
   };
@@ -55,6 +56,7 @@ export interface FontesDoRecalculoPorEventos {
   };
   readonly progresso: {
     readonly situacaoDosCursos: (
+      ator: IdentidadeServicoRecomendacao,
       alvo: RecorteAluno,
     ) => Effect.Effect<EstadoDosCursos, Error>;
   };
@@ -128,20 +130,22 @@ const alunoUnico = (alunos: readonly RecorteAluno[]) => {
   });
 };
 
-const atorDoServico = usuarioIdSchema.parse("sistema");
-
 /**
  * Fronteira pós-commit. Uma falha é informada depois das demais tentativas,
  * sem desfazer o recibo dos outros consumidores. Nenhum Worker a instala aqui.
  */
 export const criarRecalculoDepoisDoCommit =
-  (banco: BancoComContexto, fontes: FontesDoRecalculoPorEventos) =>
+  (
+    banco: BancoComContexto,
+    ator: IdentidadeServicoRecomendacao,
+    fontes: FontesDoRecalculoPorEventos,
+  ) =>
   (evento: EventoDominio): Effect.Effect<void, Error> =>
     Effect.gen(function* () {
       const escopo = classificacao(evento);
       if (escopo === null) return;
       const alunos = yield* fontes.identidade
-        .alunosAtivos(escopo)
+        .alunosAtivos(ator, escopo)
         .pipe(Effect.timeout("10 seconds"));
       const sinal: EventoSinal | null =
         evento.tipo === "sinal.recebido" ? evento : null;
@@ -153,7 +157,7 @@ export const criarRecalculoDepoisDoCommit =
             );
           yield* banco
             .executar(
-              { empresaId: aluno.empresaId, usuarioId: atorDoServico },
+              { empresaId: aluno.empresaId, usuarioId: ator.usuarioId },
               (tx) =>
                 recalcularPrioridade(tx, aluno, () =>
                   Effect.gen(function* () {
@@ -161,7 +165,7 @@ export const criarRecalculoDepoisDoCommit =
                       yield* Effect.all([
                         fontes.configuracao.efetiva(aluno),
                         fontes.conteudo.catalogoElegivel(aluno),
-                        fontes.progresso.situacaoDosCursos(aluno),
+                        fontes.progresso.situacaoDosCursos(ator, aluno),
                       ]).pipe(Effect.timeout("10 seconds"));
                     if (sinal !== null) yield* gravarSinal(tx, sinal);
                     return {

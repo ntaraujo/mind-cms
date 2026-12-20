@@ -1,4 +1,7 @@
-import type { EventoDominio } from "@mind/contrato";
+import {
+  identidadeServicoRecomendacaoSchema,
+  type EventoDominio,
+} from "@mind/contrato";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
@@ -20,11 +23,47 @@ import type { ResolvedorContextos } from "./rotas/contexto";
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
 import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
+import { criarLeitorDeAtribuicoesEfetivas } from "../modulos/configuracao/servico";
+import {
+  criarRecalculoDepoisDoCommit,
+  type FontesDoRecalculoPorEventos,
+} from "../modulos/recomendacao/recalculo-eventos";
+import { comporCatalogoElegivelDaRecomendacao } from "./rotas/catalogo-recomendacao";
+import type { BancoComContexto } from "./banco/servico";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
 
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
+
+export const comporRecalculoRecomendacao = (
+  banco: BancoComContexto,
+  fontes: Pick<FontesDoRecalculoPorEventos, "identidade" | "progresso">,
+  vinculoConfiguracao: Parameters<typeof criarLeitorDeAtribuicoesEfetivas>[2],
+  vinculoPacote: Parameters<typeof comporCatalogoElegivelDaRecomendacao>[2],
+) => {
+  const ator = identidadeServicoRecomendacaoSchema.parse({
+    tipo: "recomendacao",
+    usuarioId: "servico:recomendacao",
+  });
+  return criarRecalculoDepoisDoCommit(banco, ator, {
+    ...fontes,
+    configuracao: {
+      efetiva: criarLeitorDeAtribuicoesEfetivas(
+        banco,
+        ator,
+        vinculoConfiguracao,
+      ),
+    },
+    conteudo: {
+      catalogoElegivel: comporCatalogoElegivelDaRecomendacao(
+        banco,
+        ator,
+        vinculoPacote,
+      ),
+    },
+  });
+};
 
 const agendarExpurgoPrivacidade = (
   env: WorkerEnv,
