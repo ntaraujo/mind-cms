@@ -27,6 +27,7 @@ import {
 import { Clock, Data, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
+import { iniciarPresenca } from "./presenca";
 import {
   AoVivoNaoEncontrado,
   mostrarPresenca,
@@ -116,27 +117,41 @@ const registrarPresenca = (repo: Repo, sessao: Sessao, dados: DadosPresenca) =>
       id: sessaoId,
     } = sessao;
     const { usuarioId, registradaEm, duracaoSegundos } = dados;
+    const estado = iniciarPresenca();
     const [inserida] = yield* repo.inserirPresenca({
       empresaId,
       sessaoId,
       ...dados,
     });
     if (inserida !== undefined) {
+      const publicacao = yield* estado.inserida();
       yield* publicar(repo, empresaId, registradaEm, {
         tipo: "presenca.registrada",
         payload: { eventoId, jornadaId, cursoId, aulaId, usuarioId },
       });
+      yield* publicacao.publicada();
       return mostrarPresenca(inserida);
     }
     if (duracaoSegundos !== undefined && duracaoSegundos !== null) {
+      const complemento = yield* estado.existenteComDuracao();
       const [atualizada] = yield* repo.complementarDuracao(
         sessaoId,
         usuarioId,
         duracaoSegundos,
       );
-      if (atualizada !== undefined) return mostrarPresenca(atualizada);
+      if (atualizada !== undefined) {
+        yield* complemento.complementada();
+        return mostrarPresenca(atualizada);
+      }
+      const consulta = yield* complemento.inalterada();
+      const presenca = yield* repo.presenca(sessaoId, usuarioId);
+      yield* consulta.consultada();
+      return mostrarPresenca(presenca);
     }
-    return mostrarPresenca(yield* repo.presenca(sessaoId, usuarioId));
+    const consulta = yield* estado.existente();
+    const presenca = yield* repo.presenca(sessaoId, usuarioId);
+    yield* consulta.consultada();
+    return mostrarPresenca(presenca);
   });
 
 const abrirJanelaQr = ({ empresaId, id, inicio, fim, sala }: Sessao) =>

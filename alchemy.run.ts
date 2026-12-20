@@ -59,8 +59,9 @@ export const Midia = Cloudflare.R2.Bucket("Midia", {
   }),
 });
 
-export const Worker = Cloudflare.Worker("Servidor", {
-  main: "./packages/servidor/src/worker.ts",
+export const Worker = Cloudflare.Website.Vite("Servidor", {
+  rootDir: "./packages/ui",
+  main: "../../worker.ts",
   domain: Effect.gen(function* () {
     if (yield* Alchemy.ALCHEMY_DEV) {
       return undefined;
@@ -72,6 +73,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
     date: "2026-11-24",
   },
   env: {
+    VITE_CONTRATO: "servidor",
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
@@ -98,6 +100,11 @@ export const Worker = Cloudflare.Worker("Servidor", {
     MIDIA_IMAGENS: Cloudflare.Images.Images("MIDIA_IMAGENS"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
     AGENDA: Cloudflare.DurableObject<AgendaMind>("AgendaMind"),
+    IA_TUTOR: Cloudflare.Workers.AI("IA_TUTOR"),
+    LIMITE_TUTOR: Cloudflare.Workers.RateLimit("LIMITE_TUTOR", {
+      namespaceId: 14,
+      simple: { limit: 10, period: 60 },
+    }),
   },
 });
 
