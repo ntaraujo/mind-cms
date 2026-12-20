@@ -3,9 +3,10 @@ import { z } from "zod";
 
 import {
   contextoAutenticadoSchema,
+  papelSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { pedidoTitularIdSchema } from "./ids";
+import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
@@ -33,7 +34,18 @@ export const perfilSchema = z.strictObject({
 });
 export type Perfil = z.infer<typeof perfilSchema>;
 
+export const papelMembroEmpresaSchema = papelSchema.exclude(["plataforma"]);
+export const membroDaEmpresaSchema = perfilSchema.extend({
+  usuarioId: usuarioIdSchema,
+  papeis: z.array(papelMembroEmpresaSchema).min(1).readonly(),
+  cargo: z.string().min(1).nullable(),
+});
+export type MembroDaEmpresa = z.infer<typeof membroDaEmpresaSchema>;
+
 export const identidadeContrato = {
+  membrosDaEmpresa: rotaAutenticada((base) =>
+    base.output(z.array(membroDaEmpresaSchema).readonly()),
+  ),
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
