@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
-const ITERACOES = 210_000;
+const ITERACOES = 100_000;
 
 const paraBase64 = (bytes: Uint8Array) => {
   let binario = "";
