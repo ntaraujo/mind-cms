@@ -195,7 +195,7 @@ const anexarGravacao = async (
   );
   avisar("Pedindo o endereço de envio");
   const pedido = await chamarComPrazo(
-    "O navegador não recebeu resposta do pedido do endereço de envio em 2 minutos. O vídeo não foi enviado.",
+    "O navegador não recebeu resposta do pedido do endereço de envio em 2 minutos e parou de esperar. O vídeo não foi enviado.",
     (signal) =>
       cliente.midia.pedirUrlUpload(
         {
@@ -213,7 +213,7 @@ const anexarGravacao = async (
   try {
     resposta = await comPrazo(
       prazoEnvioMs,
-      "O envio do vídeo passou de 30 minutos e foi cancelado.",
+      "O navegador parou de esperar o envio do vídeo depois de 30 minutos. O vídeo não foi confirmado nem anexado.",
       (sinal) => enviarUpload(pedido.valor, arquivo, sinal),
     );
   } catch (erro) {
@@ -225,7 +225,7 @@ const anexarGravacao = async (
   }
   avisar("Confirmando o arquivo");
   const confirmado = await chamarComPrazo(
-    "O navegador não recebeu resposta da confirmação do arquivo em 2 minutos. O vídeo subiu, e o servidor pode ter registrado a confirmação.",
+    "O navegador não recebeu resposta da confirmação do arquivo em 2 minutos e parou de esperar. O vídeo subiu, e o servidor pode ter registrado a confirmação.",
     (signal) =>
       cliente.midia.confirmarUpload(
         {
@@ -244,7 +244,7 @@ const anexarGravacao = async (
   }
   avisar("Anexando à sessão");
   const anexado = await chamarComPrazo(
-    "O navegador não recebeu resposta da anexação à sessão em 2 minutos. O servidor pode ter anexado a gravação.",
+    "O navegador não recebeu resposta da anexação à sessão em 2 minutos e parou de esperar. O servidor pode ter anexado a gravação.",
     (signal) =>
       cliente.eventosAoVivo.anexarGravacao(
         { empresaId, sessaoId: sessao.id, arquivoId: confirmado.valor.id },
