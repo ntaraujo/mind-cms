@@ -9,15 +9,8 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
-import {
-  finalidadeConsentimentoSchema,
-  type Consentimento,
-} from "./privacidade";
+import { finalidadeTemasReflexao, type Consentimento } from "./privacidade";
 import type { TemaDesafio } from "./recomendacao";
-
-export const finalidadeTemasReflexao = finalidadeConsentimentoSchema.parse(
-  "bem-estar.reflexoes-temas",
-);
 
 export const consentiuTemasReflexao = (
   consentimentosVigentes: readonly Consentimento[],
