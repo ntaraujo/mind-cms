@@ -101,12 +101,18 @@ export const lerMinhaConfiguracao = (
     return yield* banco.executar(credencial, (transacao) =>
       Effect.gen(function* () {
         const agora = yield* Clock.currentTimeMillis;
-        const alvos = alvosDaConfiguracao(contextoMinhaConfiguracao(credencial));
-        const linhas = yield* transacao.consultas.select(camposRegistro).from(tabela)
-          .where(and(
-            inArray(tabela.chave, chavesMinhaConfiguracao),
-            or(...alvos.map(mesmoAlvo)),
-          ));
+        const alvos = alvosDaConfiguracao(
+          contextoMinhaConfiguracao(credencial),
+        );
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              inArray(tabela.chave, chavesMinhaConfiguracao),
+              or(...alvos.map(mesmoAlvo)),
+            ),
+          );
         return resolverMinhaConfiguracao(
           linhas.map(({ id, registro }) => ({ id, ...registro })),
           agora,
