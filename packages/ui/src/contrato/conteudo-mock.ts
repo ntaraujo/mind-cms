@@ -9,6 +9,7 @@ const brutos = import.meta.glob<string>(
     "../../../seed/conteudo/aulas/*.md",
     "../../../seed/conteudo/cursos/*.md",
     "../../../seed/conteudo/jornadas.md",
+    "../../../seed/conteudo/documentos/*.md",
   ],
   { query: "?raw", import: "default", eager: true },
 );

@@ -72,3 +72,9 @@ export const formatarHoras = (minutos: number): string => {
   const horas = minutos / 60;
   return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: horas < 10 ? 1 : 0 }).format(horas)} h`;
 };
+
+const hora = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+export const formatarHora = (iso: string) => hora.format(new Date(iso));

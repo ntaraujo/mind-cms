@@ -1,0 +1,132 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { CalendarDays, MapPin } from "lucide-react";
+
+import type { EventoAoVivoResumo, Jornada } from "@mind/contrato";
+
+import { EstadoVazio } from "@/componentes/estados";
+import { EtiquetaJornada } from "@/componentes/pilar";
+import { Badge } from "@/componentes/ui/badge";
+import { Card } from "@/componentes/ui/card";
+import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
+import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
+
+export const Route = createFileRoute("/_aluno/eventos/")({
+  loader: async ({ context: { cliente } }) => {
+    const [agenda, catalogo] = await Promise.all([
+      cliente.eventosAoVivo.agenda({}),
+      cliente.conteudo.catalogo(),
+    ]);
+    return {
+      agenda,
+      jornadas: catalogo.jornadas.map((item) => item.jornada),
+    };
+  },
+  head: () => ({ meta: [{ title: "Encontros · Trilhas" }] }),
+  component: TelaAgenda,
+});
+
+function CartaoEncontro({
+  evento,
+  jornada,
+  encerrado,
+}: {
+  evento: EventoAoVivoResumo;
+  jornada: Jornada | undefined;
+  encerrado: boolean;
+}) {
+  return (
+    <Card asChild className="gap-3 p-5 transition-colors hover:bg-light">
+      <Link to="/eventos/$eventoId" params={{ eventoId: evento.id }}>
+        <div className="flex flex-wrap items-center gap-2">
+          {jornada === undefined ? null : (
+            <EtiquetaJornada
+              pilar={jornada.pilar}
+              nome={jornada.nome}
+              tema={jornada.tema}
+            />
+          )}
+          <Badge variant="outline">{rotuloModalidade[evento.modalidade]}</Badge>
+          {encerrado ? <Badge variant="outline">Encerrado</Badge> : null}
+        </div>
+        <h3 className="text-titulo-3">{evento.titulo}</h3>
+        <p className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 first-letter:uppercase">
+            <CalendarDays aria-hidden className="size-4" />
+            {formatarDiaEHora(evento.inicio)} ·{" "}
+            {formatarDuracao(evento.duracaoMinutos)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin aria-hidden className="size-4" />
+            {evento.local}
+          </span>
+        </p>
+      </Link>
+    </Card>
+  );
+}
+
+function TelaAgenda() {
+  const { agenda, jornadas } = Route.useLoaderData();
+  const agora = new Date();
+  const jornadaDe = (evento: EventoAoVivoResumo) =>
+    jornadas.find((jornada) => jornada.id === evento.jornadaId);
+  const proximos = agenda.filter(
+    (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
+  );
+  const passados = agenda
+    .filter((evento) => situacaoDoEvento(evento, agora) === "encerrado")
+    .reverse();
+
+  return (
+    <div className="flex flex-col gap-10 pt-4 md:pt-6">
+      <header className="flex flex-col gap-2">
+        <p className="rotulo">Ao vivo</p>
+        <h1 className="text-titulo-2 md:text-titulo-1">Encontros</h1>
+        <p className="leitura text-corpo text-muted-foreground">
+          Lives e sessões presenciais ligadas às jornadas da sua empresa.
+        </p>
+      </header>
+      <section className="flex flex-col gap-4" aria-labelledby="proximos">
+        <h2 id="proximos" className="text-titulo-3">
+          Próximos
+        </h2>
+        {proximos.length === 0 ? (
+          <EstadoVazio titulo="Nenhum encontro marcado">
+            Quando a sua empresa marcar uma live ou sessão presencial, ela
+            aparece aqui e no sino de avisos.
+          </EstadoVazio>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {proximos.map((evento) => (
+              <li key={evento.id} className="flex *:flex-1">
+                <CartaoEncontro
+                  evento={evento}
+                  jornada={jornadaDe(evento)}
+                  encerrado={false}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {passados.length === 0 ? null : (
+        <section className="flex flex-col gap-4" aria-labelledby="passados">
+          <h2 id="passados" className="text-titulo-3">
+            Já aconteceram
+          </h2>
+          <ul className="grid gap-4 md:grid-cols-2">
+            {passados.map((evento) => (
+              <li key={evento.id} className="flex *:flex-1">
+                <CartaoEncontro
+                  evento={evento}
+                  jornada={jornadaDe(evento)}
+                  encerrado
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
