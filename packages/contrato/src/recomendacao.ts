@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
-import { aulaIdSchema, cursoIdSchema, jornadaIdSchema } from "./ids";
+import {
+  aulaIdSchema,
+  cursoIdSchema,
+  jornadaIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 import { rotaAutenticada } from "./rota";
 
 export const obrigatorioSchema = z.strictObject({
@@ -122,9 +127,19 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
+export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
+export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
+
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
   ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
+  /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
+  inicioDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+  ),
+  ordemCatalogoDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+  ),
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
     base

@@ -1,8 +1,12 @@
-import { createRouterClient } from "@orpc/server";
+import { ORPCError, createRouterClient } from "@orpc/server";
 
 import {
   aplicarMascaramento,
   contrato,
+  errosBase,
+  eventoEncerrado,
+  eventoNoPacote,
+  sessaoNoPacote,
   type ContextoAutenticado,
   type RemoverTitularCliente,
   type AulaId,
@@ -10,12 +14,14 @@ import {
   type CursoId,
   type CursoResumo,
   type EventoAoVivoResumo,
+  type EmpresaId,
   type InicioAluno,
   type Jornada,
   type JornadaComCursos,
   type Origem,
   type PerfilAluno,
   type SessaoAtual,
+  type Sobrescrita,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -40,10 +46,7 @@ import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import {
-  criarMockConfiguracao,
-  sobrescritasConfiguracaoDemo,
-} from "./configuracao";
+import { criarMockConfiguracao } from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -51,6 +54,7 @@ import { criarMockPrivacidade } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
 import { SaidaEventos } from "./saida";
 import { criarRotasTutorMock } from "./tutor";
+import { criarRotasVisaoAluno } from "./visao-aluno";
 import {
   fontesDasAulasTutorMock,
   fontesDosDocumentosTutorMock,
@@ -97,9 +101,6 @@ const DIA_MS = 24 * 60 * 60 * 1000;
 const JANELA_LEMBRETE_DIAS = 10;
 const MAXIMO_RECOMENDADOS = 3;
 
-const isoData = (data: Date): string =>
-  `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
-
 /** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
 const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
   const bytes = new TextEncoder().encode(`${email}:${senha}`);
@@ -135,10 +136,25 @@ export const criarMock = (
   const empresas = new Map(
     empresasIniciais.map((empresa) => [empresa.id, empresa]),
   );
+  const lerPacoteDaEmpresa = (empresaId: EmpresaId) =>
+    empresas.get(empresaId)?.pacote;
   const saida = new SaidaEventos(({ eventoId, tipo }) => {
     console.error("Falha de entrega na saída do mock", { eventoId, tipo });
   });
+  const partida = new Date();
   const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
+  const origemConfigurada = (reg: Sobrescrita): Origem => ({
+    camada: reg.alvo.camada,
+    definidaPor:
+      reg.origem.tipo === "usuario"
+        ? estado.aluno(reg.origem.usuarioId).usuario.nome
+        : reg.origem.tipo === "chaveApi"
+          ? "Integração da empresa"
+          : reg.alvo.camada === "global"
+            ? "Configuração da plataforma"
+            : estado.nomeDaEmpresa(reg.alvo.empresaId),
+    textoVisivel: reg.textoVisivel,
+  });
   const perfis = criarMockPerfilInicial(
     catalogo,
     usuariosMock.map((usuario): [UsuarioId, PerfilAluno | null] => [
@@ -178,11 +194,7 @@ export const criarMock = (
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(mockEmpresas);
-  const mockConfiguracao = criarMockConfiguracao(
-    definidores,
-    saida,
-    sobrescritasConfiguracaoDemo,
-  );
+  const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
     removerTitularNaoIntegrado,
@@ -190,7 +202,7 @@ export const criarMock = (
   );
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
-    (empresaId) => empresas.get(empresaId)?.pacote,
+    lerPacoteDaEmpresa,
     (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
     (empresaId, usuarioId) =>
       usuariosMock.some(
@@ -217,14 +229,38 @@ export const criarMock = (
     const resumos = await clienteEventosAoVivo.agenda({});
     return Promise.all(
       resumos
-        .filter(
-          (resumo) =>
-            Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 >
-            agora.getTime(),
-        )
+        .filter((resumo) => !eventoEncerrado(resumo, agora.getTime()))
         .map((resumo) => clienteEventosAoVivo.detalhe({ eventoId: resumo.id })),
     );
   };
+  const agendaFuturaDoAluno = async (
+    empresaId: EmpresaId,
+    agora: Date,
+  ): Promise<AgendaFutura> => {
+    const pacote = lerPacoteDaEmpresa(empresaId);
+    if (pacote === undefined) {
+      throw new ORPCError("NAO_ENCONTRADO", {
+        ...errosBase.NAO_ENCONTRADO,
+        defined: true,
+      });
+    }
+    // As rotas de Eventos usam o mesmo ator. A projeção não reutiliza
+    // a visibilidade ampliada da plataforma nem troca os papéis do cookie.
+    const agenda = await agendaFutura(agora);
+    return agenda.flatMap((evento) =>
+      eventoNoPacote(pacote, evento, evento.sessoes)
+        ? [
+            {
+              ...evento,
+              sessoes: evento.sessoes.filter((sessao) =>
+                sessaoNoPacote(pacote, sessao),
+              ),
+            },
+          ]
+        : [],
+    );
+  };
+
   const semSessoes = ({
     sessoes: _sessoes,
     ...resumo
@@ -300,9 +336,50 @@ export const criarMock = (
     return progresso.aulasConcluidas === progresso.totalAulas;
   };
 
+  const priorizados = (
+    candidatos: readonly CursoCatalogo[],
+    atribuicoes: readonly Sobrescrita[],
+  ) => {
+    const lista: { cursoId: CursoId; motivo: string | null; origem: Origem }[] =
+      [];
+    const prioridades = atribuicoes
+      .flatMap((reg) =>
+        reg.dado.chave === "prioridadeTrilha"
+          ? [
+              {
+                reg,
+                objeto: reg.dado.valor.objeto,
+                prioridade: reg.dado.valor.prioridade,
+              },
+            ]
+          : [],
+      )
+      .sort((a, b) => b.prioridade - a.prioridade);
+    for (const { reg, objeto } of prioridades) {
+      for (const curso of candidatos) {
+        const corresponde =
+          objeto.tipo === "curso"
+            ? objeto.cursoId === curso.base.id
+            : objeto.jornadaId === curso.base.jornadaId;
+        if (
+          !corresponde ||
+          lista.some((item) => item.cursoId === curso.base.id)
+        )
+          continue;
+        lista.push({
+          cursoId: curso.base.id,
+          motivo: reg.textoVisivel,
+          origem: origemConfigurada(reg),
+        });
+      }
+    }
+    return lista;
+  };
+
   const recomendados = (
     usuario: UsuarioMock,
     excluir: ReadonlySet<CursoId>,
+    atribuicoes: readonly Sobrescrita[],
   ) => {
     const registros = estado.registros(usuario.id);
     const naoIniciado = (curso: CursoCatalogo) =>
@@ -310,13 +387,21 @@ export const criarMock = (
     const candidatos = cursosVisiveis(usuario).filter(
       (curso) => naoIniciado(curso) && !excluir.has(curso.base.id),
     );
-    const lista: InicioAluno["recomendados"][number][] = [];
+    const prioridades = priorizados(candidatos, atribuicoes);
+    const cursosPriorizados = new Set(
+      prioridades.map(({ cursoId }) => cursoId),
+    );
+    const lista: InicioAluno["recomendados"][number][] = prioridades.flatMap(
+      ({ cursoId, motivo, origem }) =>
+        motivo === null ? [] : [{ cursoId, motivo, origem }],
+    );
     const objetivos = perfis.objetivos(usuario.id);
     for (const regra of regrasRecomendacao) {
       if (!objetivos.includes(regra.objetivo)) continue;
       const curso = candidatos.find((item) => item.slug === regra.cursoSlug);
       if (
         curso === undefined ||
+        cursosPriorizados.has(curso.base.id) ||
         lista.some((item) => item.cursoId === curso.base.id)
       ) {
         continue;
@@ -333,6 +418,7 @@ export const criarMock = (
       );
       if (
         curso === undefined ||
+        cursosPriorizados.has(curso.base.id) ||
         lista.some((item) => item.cursoId === curso.base.id)
       ) {
         continue;
@@ -355,28 +441,22 @@ export const criarMock = (
     usuario: UsuarioMock,
     agora: Date,
     agenda: AgendaFutura,
+    atribuicoes: readonly Sobrescrita[],
   ): InicioAluno => {
-    const empresa = estado.empresa(usuario.empresaId);
     const visiveis = cursosVisiveis(usuario);
     const registros = estado.registros(usuario.id);
 
-    const obrigatorios = empresa.obrigatorios.flatMap(
-      (obrigatorio): InicioAluno["obrigatorios"][number][] => {
-        const curso = visiveis.find(
-          (item) => item.slug === obrigatorio.cursoSlug,
-        );
+    const obrigatorios = atribuicoes.flatMap(
+      (reg): InicioAluno["obrigatorios"][number][] => {
+        if (reg.dado.chave !== "trilhaObrigatoria") return [];
+        const { objeto, prazoEm } = reg.dado.valor;
+        const curso = visiveis.find((item) => item.base.id === objeto.cursoId);
         if (curso === undefined || concluido(usuario, curso)) return [];
         return [
           {
-            cursoId: curso.base.id,
-            prazo: isoData(
-              new Date(agora.getTime() + obrigatorio.prazoEmDias * DIA_MS),
-            ),
-            origem: {
-              camada: "empresa",
-              definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
-              textoVisivel: obrigatorio.textoVisivel,
-            },
+            cursoId: objeto.cursoId,
+            prazo: prazoEm,
+            origem: origemConfigurada(reg),
           },
         ];
       },
@@ -466,17 +546,23 @@ export const criarMock = (
       recomendados: recomendados(
         usuario,
         new Set(obrigatorios.map((item) => item.cursoId)),
+        atribuicoes,
       ).slice(0, MAXIMO_RECOMENDADOS),
     };
   };
 
-  /** Obrigatórios primeiro, depois recomendados, depois a ordem da jornada. */
+  /** Obrigatórios, prioridades, recomendados e por fim a ordem da jornada. */
   const ordemCatalogo = (
     usuario: UsuarioMock,
     agora: Date,
     agenda: AgendaFutura,
   ) => {
-    const dados = inicio(usuario, agora, agenda);
+    const atribuicoes = mockConfiguracao.efetivas(
+      usuario.empresaId,
+      usuario.id,
+      agora,
+    );
+    const dados = inicio(usuario, agora, agenda, atribuicoes);
     const vistos = new Set<CursoId>();
     const ordem: { cursoId: CursoId; origem: Origem }[] = [];
     const incluir = (cursoId: CursoId, origem: Origem) => {
@@ -485,7 +571,10 @@ export const criarMock = (
       ordem.push({ cursoId, origem });
     };
     for (const item of dados.obrigatorios) incluir(item.cursoId, item.origem);
-    for (const item of recomendados(usuario, vistos)) {
+    for (const item of priorizados(cursosVisiveis(usuario), atribuicoes)) {
+      incluir(item.cursoId, item.origem);
+    }
+    for (const item of recomendados(usuario, vistos, [])) {
       incluir(item.cursoId, item.origem);
     }
     for (const curso of cursosVisiveis(usuario)) {
@@ -497,6 +586,21 @@ export const criarMock = (
     }
     return { cursos: ordem };
   };
+
+  // A visão própria e a administrativa usam a mesma projeção do aluno.
+  const projetarInicio = async (usuario: UsuarioMock, agora: Date) =>
+    inicio(
+      usuario,
+      agora,
+      await agendaFuturaDoAluno(usuario.empresaId, agora),
+      mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
+    );
+  const projetarOrdem = async (usuario: UsuarioMock, agora: Date) =>
+    ordemCatalogo(
+      usuario,
+      agora,
+      await agendaFuturaDoAluno(usuario.empresaId, agora),
+    );
 
   return {
     identidade: {
@@ -542,6 +646,7 @@ export const criarMock = (
       ).handler(() => null),
     },
     empresas: mockEmpresas,
+    configuracao: mockConfiguracao.router,
     privacidade: mockPrivacidade,
     eventosAoVivo: mockEventosAoVivo,
     tutor: criarRotasTutorMock(definidores, {
@@ -598,7 +703,6 @@ export const criarMock = (
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
-    configuracao: mockConfiguracao.router,
     midia: criarMidiaMock(definidores, () => "indisponivel"),
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
@@ -825,25 +929,18 @@ export const criarMock = (
       }),
     },
     recomendacao: {
-      inicio: autenticada(contrato.recomendacao.inicio).handler(
-        async ({ context }) => {
-          const agora = new Date();
-          return inicio(
-            usuarioDe(context.usuarioId),
-            agora,
-            await agendaFutura(agora),
-          );
-        },
+      ...criarRotasVisaoAluno(autenticada, {
+        usuarios: () => usuariosMock,
+        inicio: projetarInicio,
+        ordemCatalogo: projetarOrdem,
+        saida,
+      }),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
+        projetarInicio(usuarioDe(context.usuarioId), new Date()),
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-        async ({ context }) => {
-          const agora = new Date();
-          return ordemCatalogo(
-            usuarioDe(context.usuarioId),
-            agora,
-            await agendaFutura(agora),
-          );
-        },
+        ({ context }) =>
+          projetarOrdem(usuarioDe(context.usuarioId), new Date()),
       ),
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
         ({ context }) => perfis.ler(context.usuarioId),
