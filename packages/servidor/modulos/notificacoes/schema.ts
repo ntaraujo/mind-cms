@@ -11,7 +11,7 @@ import type {
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import {
-  bigserial,
+  bigint,
   boolean,
   index,
   jsonb,
@@ -68,6 +68,7 @@ export const preferenciasNotificacao = pgTable.withRLS(
   "notificacao_preferencias",
   {
     ...dadosDono(),
+    sequencia: bigint("sequencia", { mode: "bigint" }).notNull().default(0n),
     preferencias: jsonb("preferencias")
       .notNull()
       .$type<PreferenciasNotificacao>(),
@@ -91,11 +92,11 @@ export const notificacoesEnviadas = pgTable.withRLS(
   {
     ...dadosDono(),
     id: text("id").primaryKey().$type<NotificacaoId>(),
-    sequencia: bigserial("sequencia", { mode: "bigint" }).notNull(),
+    sequencia: bigint("sequencia", { mode: "bigint" }).notNull(),
     origem: text("evento_origem").notNull().$type<EventoDominioId>(),
     encontro: text("encontro").$type<EventoAoVivoId>(),
     dados: jsonb("dados").notNull().$type<Omit<Notificacao, "lidaEm">>(),
-    lidaEm: timestamp("lida_em", { withTimezone: true, mode: "string" }),
+    lidaEm: timestamp("lida_em", { withTimezone: true, mode: "date" }),
     acaoConcluida: boolean("acao_concluida").default(false).notNull(),
   },
   (t) => {

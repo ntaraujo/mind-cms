@@ -114,11 +114,11 @@ export const montarNotificacao = ({
   acaoConcluida,
 }: {
   readonly dados: Omit<Notificacao, "lidaEm">;
-  readonly lidaEm: string | null;
+  readonly lidaEm: Date | null;
   readonly acaoConcluida: boolean;
 }): Notificacao => ({
   ...dados,
-  lidaEm,
+  lidaEm: lidaEm === null ? null : lidaEm.toISOString(),
   acaoRapida: acaoConcluida ? null : dados.acaoRapida,
 });
 
@@ -158,7 +158,7 @@ const marcar = (
   concluirAcao: boolean,
 ) =>
   Effect.gen(function* () {
-    const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const agora = new Date(yield* Clock.currentTimeMillis);
     const alvo = and(
       mesmoDono(dono),
       id === null ? undefined : eq(notificacoesEnviadas.id, id),
