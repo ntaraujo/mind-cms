@@ -6,6 +6,7 @@ import {
   cursoIdSchema,
   jornadaIdSchema,
   reflexaoIdSchema,
+  usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
@@ -91,6 +92,23 @@ export const progressoCursoSchema = z.strictObject({
 });
 export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
 
+/** Visão administrativa: apenas progresso agregado por curso do próprio tenant. */
+export const progressoDoAlunoSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  cursos: z
+    .array(
+      matriculaSchema.extend(
+        progressoCursoSchema.pick({
+          aulasConcluidas: true,
+          totalAulas: true,
+          ultimaAtividadeEm: true,
+        }).shape,
+      ),
+    )
+    .readonly(),
+});
+export type ProgressoDoAluno = z.infer<typeof progressoDoAlunoSchema>;
+
 /** Faixa de aulas por semana que a meta aceita; a tela oferece a faixa toda. */
 export const META_SEMANAL_MINIMA = 1;
 export const META_SEMANAL_MAXIMA = 20;
@@ -171,6 +189,11 @@ export const progressoContrato = {
       .output(progressoCursoSchema),
   ),
   meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  doAluno: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+      .output(progressoDoAlunoSchema),
+  ),
   doCurso: rotaAutenticada((base) =>
     base
       .input(z.strictObject({ cursoId: cursoIdSchema }))

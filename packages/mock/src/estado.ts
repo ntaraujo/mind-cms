@@ -11,6 +11,7 @@ import {
   type MetaSemanal,
   type ProgressoAula,
   type ProgressoCurso,
+  type ProgressoDoAluno,
   type Reflexao,
   type SituacaoAula,
   type TrechoAssistido,
@@ -18,6 +19,7 @@ import {
 } from "@mind/contrato";
 
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
+import { cursosDashboardMock } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
@@ -219,6 +221,41 @@ export class EstadoProgresso {
           ? null
           : new Date(Math.max(...atividades)).toISOString(),
     };
+  }
+
+  progressoDoAluno(
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+  ): ProgressoDoAluno | null {
+    const aluno = this.#alunos.get(usuarioId);
+    if (
+      aluno === undefined ||
+      aluno.usuario.empresaId !== empresaId ||
+      !aluno.usuario.papeis.includes("aluno")
+    )
+      return null;
+
+    const cursos = this.cursosDaEmpresa(empresaId).flatMap((curso) => {
+      const {
+        cursoId,
+        matricula,
+        aulasConcluidas,
+        totalAulas,
+        ultimaAtividadeEm,
+      } = this.progressoCurso(usuarioId, curso);
+      return matricula === null
+        ? []
+        : [
+            {
+              cursoId,
+              matriculadoEm: matricula.matriculadoEm,
+              aulasConcluidas,
+              totalAulas,
+              ultimaAtividadeEm,
+            },
+          ];
+    });
+    return { usuarioId, cursos };
   }
 
   /** Matricular de novo não muda nada: a matrícula já existe. */
@@ -502,6 +539,51 @@ export class EstadoProgresso {
     return `TRL-${agora.getFullYear()}-${sufixo}`;
   }
 
+  /** Matrícula e atividade da coorte usam os mesmos fatos que o dashboard. */
+  #semearFatosDashboard(
+    { id, empresaId }: UsuarioMock,
+    cursoDaHistoria: (slug: string) => CursoCatalogo,
+    aulaDaHistoria: (slug: string, ordem: number) => AulaCatalogo,
+  ): void {
+    const pertence = (fato: { alunoId: string; empresaId: string }) =>
+      fato.alunoId === id && fato.empresaId === empresaId;
+    const slug = (cursoId: string) => cursoId.replace(/^curso-/, "");
+    for (const fato of cursosDashboardMock.matriculas.filter(pertence)) {
+      this.matricular(
+        id,
+        cursoDaHistoria(slug(fato.cursoId)),
+        new Date(fato.data),
+      );
+    }
+
+    const atividades = [
+      ...cursosDashboardMock.inicios
+        .filter(pertence)
+        .map((fato) => ({ ...fato, acao: "iniciar" as const })),
+      ...cursosDashboardMock.conclusoesAula
+        .filter(pertence)
+        .map((fato) => ({ ...fato, acao: "concluir" as const })),
+    ].sort((a, b) => a.data.localeCompare(b.data));
+    for (const fato of atividades) {
+      const aula = aulaDaHistoria(slug(fato.cursoId), fato.ordemAula);
+      const em = new Date(fato.data);
+      if (fato.acao === "iniciar") {
+        this.#iniciar(id, aula, em);
+      } else if (aula.publicada.tipo === "texto") {
+        this.concluirTexto(id, aula, em);
+      } else {
+        const ate = duracaoDoVideo(aula);
+        this.registrarVideo(
+          id,
+          aula,
+          ate,
+          [{ inicioSegundos: 0, fimSegundos: ate }],
+          em,
+        );
+      }
+    }
+  }
+
   /** O histórico inicial passa pelas mesmas ações do aluno. */
   #semear(usuario: UsuarioMock): void {
     const empresa = this.#empresa(usuario.empresaId);
@@ -537,13 +619,8 @@ export class EstadoProgresso {
       return aula;
     };
 
-    for (const obrigatorio of empresa.obrigatorios) {
-      this.matricular(
-        usuario.id,
-        cursoDaHistoria(obrigatorio.cursoSlug),
-        quando(30),
-      );
-    }
+    this.#semearFatosDashboard(usuario, cursoDaHistoria, aulaDaHistoria);
+
     for (const matricula of usuario.matriculas) {
       this.matricular(
         usuario.id,
