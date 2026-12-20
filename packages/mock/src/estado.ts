@@ -384,6 +384,27 @@ export class EstadoProgresso {
     this.aluno(usuarioId).metaSemanal = aulasPorSemana;
   }
 
+  conclusoesDasAulas(
+    usuarioId: UsuarioId,
+    cursos: readonly {
+      readonly aulas: readonly { readonly aulaId: AulaId }[];
+    }[],
+  ) {
+    const registros = this.registros(usuarioId);
+    return cursos.flatMap(({ aulas }) =>
+      aulas.flatMap(({ aulaId }) => {
+        const registro = registros.get(aulaId);
+        if (
+          registro === undefined ||
+          registro.situacao !== "concluida" ||
+          registro.concluidaEm === null
+        )
+          return [];
+        return [{ aulaId, concluidaEm: registro.concluidaEm.toISOString() }];
+      }),
+    );
+  }
+
   registros(usuarioId: UsuarioId): ReadonlyMap<AulaId, Readonly<RegistroAula>> {
     return this.aluno(usuarioId).aulas;
   }

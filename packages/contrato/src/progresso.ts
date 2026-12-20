@@ -148,6 +148,13 @@ export const reflexaoSchema = z.strictObject({
 });
 export type Reflexao = z.infer<typeof reflexaoSchema>;
 
+/** Instante real da conclusão, sem conteúdo de reflexão ou estado de sessão. */
+export const conclusaoAulaSchema = z.strictObject({
+  aulaId: aulaIdSchema,
+  concluidaEm: z.iso.datetime(),
+});
+export type ConclusaoAula = z.infer<typeof conclusaoAulaSchema>;
+
 export const meuProgressoSchema = z.strictObject({
   totais: z.strictObject({
     aulasConcluidas: z.int().nonnegative(),
@@ -158,6 +165,7 @@ export const meuProgressoSchema = z.strictObject({
   cursos: z.array(progressoCursoSchema).readonly(),
   certificados: z.array(certificadoSchema).readonly(),
   reflexoes: z.array(reflexaoSchema).readonly(),
+  conclusoesAulas: z.array(conclusaoAulaSchema).readonly(),
 });
 export type MeuProgresso = z.infer<typeof meuProgressoSchema>;
 
