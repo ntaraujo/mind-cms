@@ -13,6 +13,21 @@ import { rotaAutenticada } from "./rota";
 export const notificacaoIdSchema = z.string().min(1).brand<"NotificacaoId">();
 export type NotificacaoId = z.infer<typeof notificacaoIdSchema>;
 
+export const inscricaoPushSchema = z.strictObject({
+  endpoint: z.url({ protocol: /^https$/ }),
+  expirationTime: z.number().int().nonnegative().nullable(),
+  keys: z.strictObject({
+    p256dh: z.base64url(),
+    auth: z.base64url(),
+  }),
+});
+export type InscricaoPush = z.infer<typeof inscricaoPushSchema>;
+
+export const aparelhoNotificacaoIdSchema = z
+  .uuid()
+  .brand<"AparelhoNotificacaoId">();
+export type AparelhoNotificacaoId = z.infer<typeof aparelhoNotificacaoIdSchema>;
+
 /**
  * Cada tipo nasce de um evento: agenda e inscrição viram aviso de encontro;
  * aula concluída com "aplique isso" vira lembrete de reflexão.
@@ -64,6 +79,10 @@ export const preferenciasNotificacaoSchema = z.strictObject({
 export type PreferenciasNotificacao = z.infer<
   typeof preferenciasNotificacaoSchema
 >;
+export const preferenciasNotificacaoPadrao = {
+  evento: true,
+  lembrete_reflexao: true,
+} satisfies PreferenciasNotificacao;
 
 export const notificacaoEnviadaPayloadSchema = z.strictObject({
   notificacaoId: notificacaoIdSchema,
@@ -77,6 +96,11 @@ export type NotificacaoEnviadaPayload = z.infer<
 const porNotificacao = z.strictObject({ notificacaoId: notificacaoIdSchema });
 
 export const notificacoesContrato = {
+  registrarAparelho: rotaAutenticada((base) =>
+    base
+      .input(inscricaoPushSchema)
+      .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
+  ),
   caixa: rotaAutenticada((base) => base.output(caixaNotificacoesSchema)),
   marcarLida: rotaAutenticada((base) =>
     base.input(porNotificacao).output(notificacaoSchema),
