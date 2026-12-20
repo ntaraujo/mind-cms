@@ -1,5 +1,9 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
+import { bemEstarContrato } from "./bem-estar";
+import { eventosAoVivoContrato } from "./eventos-ao-vivo";
+import { notificacoesContrato } from "./notificacoes";
+import { tutorContrato } from "./tutor";
 import { conteudoContrato } from "./conteudo";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
@@ -10,6 +14,9 @@ import { progressoContrato } from "./progresso";
 import { recomendacaoContrato } from "./recomendacao";
 
 export * from "./agendamento";
+export * from "./bem-estar";
+export * from "./notificacoes";
+export * from "./tutor";
 export * from "./configuracao";
 export * from "./conteudo";
 export * from "./contexto";
@@ -38,9 +45,26 @@ export const contrato = {
   conteudo: conteudoContrato,
   progresso: progressoContrato,
   recomendacao: recomendacaoContrato,
+  bemEstar: bemEstarContrato,
+  notificacoes: notificacoesContrato,
+  eventosAoVivo: eventosAoVivoContrato,
+  tutor: tutorContrato,
 };
 
 export type Contrato = typeof contrato;
 
-/** O cliente tipado do contrato, o que a UI usa contra qualquer implementação. */
-export type ClienteContrato = ContractRouterClient<Contrato>;
+/** O protótipo só inclui as operações de Eventos usadas pela interface do aluno. */
+export type ClienteContrato = ContractRouterClient<
+  Omit<Contrato, "eventosAoVivo"> & {
+    eventosAoVivo: Pick<
+      Contrato["eventosAoVivo"],
+      | "agenda"
+      | "detalhe"
+      | "inscrever"
+      | "ingresso"
+      | "qrSala"
+      | "registrarPresencaQr"
+      | "abrirLink"
+    >;
+  }
+>;
