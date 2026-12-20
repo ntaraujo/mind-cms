@@ -367,7 +367,9 @@ function Resultado({ resultado }: { resultado: ResultadoPerfilInicial }) {
 }
 
 function TelaPerfilInicial() {
-  const { perfilInicial, questionario } = Route.useLoaderData();
+  const { perfilInicial, questionario: questionarioCarregado } =
+    Route.useLoaderData();
+  const [questionario, setQuestionario] = useState(questionarioCarregado);
   const { cliente } = Route.useRouteContext();
   const anterior =
     perfilInicial.estado === "respondido" ? perfilInicial.perfil : null;
@@ -420,8 +422,7 @@ function TelaPerfilInicial() {
       setErro(`Não conseguimos guardar o tempo por semana: ${meta.mensagem}`);
       return;
     }
-    // Retomável: numa nova tentativa depois de falhar no perfil, o check-in
-    // pode já estar guardado. Relê o estado antes de gravar de novo.
+    // As respostas pertencem ao formulário exibido, não a uma nova oferta.
     const estadoCheckin =
       checkinPendente !== null && consentido && checkinCompleto
         ? await chamar(cliente.bemEstar.questionarioAtivo())
@@ -431,11 +432,23 @@ function TelaPerfilInicial() {
       setErro(`Não conseguimos conferir o check-in: ${estadoCheckin.mensagem}`);
       return;
     }
-    if (
-      checkinPendente !== null &&
-      estadoCheckin !== null &&
-      estadoCheckin.valor.estado === "pendente"
-    ) {
+    if (checkinPendente !== null && estadoCheckin !== null) {
+      const ofertaAtual = estadoCheckin.valor;
+      if (
+        ofertaAtual.estado !== "pendente" ||
+        ofertaAtual.momento !== checkinPendente.momento ||
+        ofertaAtual.questionario.id !== checkinPendente.questionario.id
+      ) {
+        setQuestionario(ofertaAtual);
+        setRespostas(new Map());
+        setConsentido(false);
+        setPasso("checkin");
+        setEnviando(false);
+        setErro(
+          "O check-in mudou. Suas respostas anteriores não foram enviadas.",
+        );
+        return;
+      }
       const consentimento = await chamar(
         cliente.privacidade.registrarConsentimento({
           finalidade: finalidadeCheckinBemEstar,
@@ -451,6 +464,7 @@ function TelaPerfilInicial() {
       }
       const checkin = await chamar(
         cliente.bemEstar.responderCheckin({
+          momento: checkinPendente.momento,
           questionarioId: checkinPendente.questionario.id,
           consentimentoId: consentimento.valor.id,
           respostas: checkinPendente.questionario.perguntas.flatMap(
