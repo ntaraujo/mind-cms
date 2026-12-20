@@ -1,5 +1,5 @@
 import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
-import { and, eq, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
@@ -46,6 +46,9 @@ export class TentativaWebhookRepetida extends Error {
     readonly numero: number,
     readonly numeroAtual: number,
     readonly situacao: typeof entregasWebhook.$inferSelect.situacao,
+    readonly motivo:
+      "sem_registro" | "em_andamento" | "encerrada" | "concluida",
+    readonly resultado: ResultadoTentativa | null,
   ) {
     super("Tentativa de webhook já registrada");
   }
@@ -70,10 +73,42 @@ const iniciarTentativa = (
       return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
     const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
     if (situacao === null) return null;
-    if (numero <= atual.tentativas)
+    if (numero <= atual.tentativas) {
+      const [tentativa] = yield* consultas
+        .select({ resultado: tentativasWebhook.resultado })
+        .from(tentativasWebhook)
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            eq(tentativasWebhook.numero, numero),
+          ),
+        );
+      if (tentativa === undefined)
+        return yield* Effect.fail(
+          new TentativaWebhookRepetida(
+            numero,
+            atual.tentativas,
+            atual.situacao,
+            "sem_registro",
+            null,
+          ),
+        );
       return yield* Effect.fail(
-        new TentativaWebhookRepetida(numero, atual.tentativas, atual.situacao),
+        new TentativaWebhookRepetida(
+          numero,
+          atual.tentativas,
+          atual.situacao,
+          tentativa.resultado === null
+            ? "em_andamento"
+            : tentativa.resultado === "encerrada_por_nova_tentativa" ||
+                tentativa.resultado === "encerrada_por_entrega" ||
+                tentativa.resultado === "esgotada"
+              ? "encerrada"
+              : "concluida",
+          tentativa.resultado,
+        ),
       );
+    }
     const [gravada] = yield* consultas
       .update(entregasWebhook)
       .set({
@@ -101,7 +136,7 @@ const iniciarTentativa = (
       );
     yield* consultas
       .update(tentativasWebhook)
-      .set({ resultado: "sem_confirmacao", finalizadaEm: agora })
+      .set({ resultado: "encerrada_por_nova_tentativa", finalizadaEm: agora })
       .where(
         and(
           eq(tentativasWebhook.entregaId, tarefa.entregaId),
@@ -191,10 +226,26 @@ const fecharTentativa = (
           eq(tentativasWebhook.numero, numero),
           or(
             isNull(tentativasWebhook.finalizadaEm),
-            eq(tentativasWebhook.resultado, "sem_confirmacao"),
+            inArray(tentativasWebhook.resultado, [
+              "encerrada_por_nova_tentativa",
+              "encerrada_por_entrega",
+              "esgotada",
+            ]),
           ),
         ),
       );
+    if (resultado === "entregue") {
+      yield* consultas
+        .update(tentativasWebhook)
+        .set({ resultado: "encerrada_por_entrega", finalizadaEm: agora })
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            ne(tentativasWebhook.numero, numero),
+            isNull(tentativasWebhook.finalizadaEm),
+          ),
+        );
+    }
   });
 
 export const esgotarEntregaWebhook = (
@@ -217,29 +268,35 @@ export const esgotarEntregaWebhook = (
           new Error("Entrega de webhook não encontrada"),
         );
       const situacao = transicionarEntrega(atual.situacao, { type: "esgotar" });
-      if (situacao === null) return;
-      const [gravada] = yield* consultas
-        .update(entregasWebhook)
-        .set({ situacao })
-        .where(
-          and(
-            eq(entregasWebhook.id, tarefa.entregaId),
-            eq(entregasWebhook.situacao, atual.situacao),
-            eq(entregasWebhook.tentativas, atual.tentativas),
-          ),
-        )
-        .returning({ id: entregasWebhook.id });
-      if (gravada === undefined)
-        return yield* Effect.fail(
-          new Error("O esgotamento concorreu com outra execução da entrega"),
-        );
+      if (situacao !== null) {
+        const [gravada] = yield* consultas
+          .update(entregasWebhook)
+          .set({ situacao })
+          .where(
+            and(
+              eq(entregasWebhook.id, tarefa.entregaId),
+              eq(entregasWebhook.situacao, atual.situacao),
+              eq(entregasWebhook.tentativas, atual.tentativas),
+            ),
+          )
+          .returning({ id: entregasWebhook.id });
+        if (gravada === undefined)
+          return yield* Effect.fail(
+            new Error("O esgotamento concorreu com outra execução da entrega"),
+          );
+      }
       yield* consultas
         .update(tentativasWebhook)
-        .set({ resultado: "sem_confirmacao", finalizadaEm: agora })
+        .set({
+          resultado:
+            atual.situacao === "entregue"
+              ? "encerrada_por_entrega"
+              : "esgotada",
+          finalizadaEm: agora,
+        })
         .where(
           and(
             eq(tentativasWebhook.entregaId, tarefa.entregaId),
-            eq(tentativasWebhook.numero, atual.tentativas),
             isNull(tentativasWebhook.finalizadaEm),
           ),
         );

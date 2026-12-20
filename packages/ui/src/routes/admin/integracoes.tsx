@@ -505,7 +505,9 @@ const rotuloDoResultado: Record<
   protecao_indisponivel: "Proteção indisponível",
   segredo_invalido: "Segredo inválido",
   cancelada: "Cancelada",
-  sem_confirmacao: "Sem confirmação",
+  encerrada_por_nova_tentativa: "Encerrada por nova tentativa",
+  encerrada_por_entrega: "Encerrada por entrega confirmada",
+  esgotada: "Tentativas esgotadas",
 };
 
 function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {

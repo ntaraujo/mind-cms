@@ -75,7 +75,9 @@ export const resultadoTentativaWebhookSchema = z.enum([
   "protecao_indisponivel",
   "segredo_invalido",
   "cancelada",
-  "sem_confirmacao",
+  "encerrada_por_nova_tentativa",
+  "encerrada_por_entrega",
+  "esgotada",
 ]);
 
 const tentativaWebhookSchema = z.strictObject({
