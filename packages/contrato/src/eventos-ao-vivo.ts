@@ -165,6 +165,12 @@ export const eventosAoVivoContrato = {
       .input(z.strictObject({}))
       .output(z.array(eventoAoVivoResumoSchema)),
   ),
+  daEmpresa: rotaAutenticada((r) =>
+    r
+      .route({ method: "GET", path: "/eventos/empresa" })
+      .input(z.strictObject({}))
+      .output(z.array(eventoAoVivoResumoSchema).readonly()),
+  ),
   detalhe: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/detalhe" })
