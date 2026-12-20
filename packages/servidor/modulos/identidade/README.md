@@ -94,7 +94,7 @@ conta, sessão, verificação, empresa, convite e chave de API ficam
 inacessíveis no serviço; a única linha alcançável é a do vínculo alvo
 (IDs já conhecidos pelo chamador, papel, data e nome), e a aplicação
 seleciona só o nome. `transacaoIdentidade` exige contexto tipado
-discriminado; só contextos do Better Auth recebem a flag ampla de
+discriminado; só o modo `credenciais` recebe a flag ampla de
 credenciais. No Better Auth o campo do membro é declarado com
 `input: false` e `returned: false`: nunca é entrada nem saída dele.
 
@@ -121,6 +121,10 @@ integração ao consumidor de presença é do branch de integração com o
 
 ## Composição das frentes de Identidade (#30 + #70 + #73)
 
-Esta branch compõe, a partir de `main`, a base do PR #30 (com os ajustes locais de equivalência do mock), chaves e membros do PR #70 e o nome para certificado do PR #73. A costura de código é o contexto transacional tipado: `transacaoIdentidade` exige contexto discriminado e chaves/membros rodam no contexto `empresa-restrita` (empresa, usuário e flag própria `app.identidade_contexto_empresa`, sem a flag ampla de credenciais, escopo/chave limpos), preservando o isolamento do PR #70 dentro da tipagem do PR #73. Os demais contextos limpam essa flag.
+Esta branch compõe, a partir de `main`, a base do PR #30 (com os ajustes locais de equivalência do mock), chaves e membros do PR #70 e o nome para certificado do PR #73. O modo `empresa` usa empresa, ator e a flag `app.identidade_contexto_empresa` do #70 para verificar vínculo e administrar chaves e membros.
 
-A cadeia de migrations do nome foi consolidada nesta branch (decisão técnica delegada, A/B do PR #73): manter as cinco migrations intermediárias executaria no rebuild policies fora da exceção da #11. Nada mesclado e banco dev refeito pelo seed (AGENTS.md §2.10): as cinco pastas saíram só desta branch nova (originais preservados) e o ORM gerou uma única migration (`20261220184106_identidade_nome_no_vinculo`) com só `ADD COLUMN nome_certificado` e a `CREATE POLICY` de leitura de serviço autorizada. Sem SQL manual nem policy nova além da autorizada. Bancos dev existentes devem ser refeitos pelo seed.
+O cadastro usa esse mesmo contexto restrito e acrescenta o escopo do novo ID gerado pelo servidor. As policies permitem inserir o usuário e sua conta de senha, e ler essas duas linhas para o `RETURNING` do Better Auth. O índice único de e-mail preserva o conflito mesmo quando a conta de outra empresa está invisível.
+
+Na exclusão autorizada, o escopo vincula a leitura dos vínculos e a remoção ao ID resolvido por Privacidade. A exclusão da conta global dispara as cascatas de banco; somente a transação cujo `DELETE` retorna a linha grava os fatos, um por empresa afetada.
+
+A cadeia de migrations do nome foi consolidada nesta branch (decisão técnica delegada, A/B do PR #73): manter as cinco migrations intermediárias executaria no rebuild policies fora da exceção da #11. Nada mesclado e banco dev refeito pelo seed (AGENTS.md §2.10): as cinco pastas saíram só desta branch nova (originais preservados) e o ORM gerou uma única migration (`20261220184106_identidade_nome_no_vinculo`) com `ADD COLUMN nome_certificado` e a policy de leitura de serviço autorizada. As policies de cadastro e exclusão têm autorização específica posterior. Bancos dev existentes devem ser refeitos pelo seed.

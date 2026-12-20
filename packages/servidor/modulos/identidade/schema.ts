@@ -19,10 +19,13 @@ const datas = () => ({
   updatedAt: data("atualizado_em").notNull().defaultNow(),
 });
 const credenciais = sql`current_setting('app.identidade_credenciais', true) = 'sim'`;
-// Contexto restrito das operações de empresa da identidade (chaves e
-// membros): flag própria do módulo, sem liberar credenciais. Transações
-// de outros módulos definem empresa/usuário, mas não esta flag.
 const contextoEmpresaIdentidade = sql`current_setting('app.identidade_contexto_empresa', true) = 'sim'`;
+export const escopoCadastro = "identidade-cadastro-aluno:";
+export const escopoExclusao = "identidade-exclusao-titular:";
+const cadastroDe = (usuario: SQL) =>
+  sql`${contextoEmpresaIdentidade} and current_setting('app.escopo', true) = concat('identidade-cadastro-aluno:', ${usuario})`;
+const exclusaoDe = (usuario: SQL) =>
+  sql`current_setting('app.escopo', true) = concat('identidade-exclusao-titular:', ${usuario})`;
 const empresa = (coluna: SQL) =>
   sql`${coluna} = current_setting('app.empresa_id', true)`;
 const politica = (nome: string, filtro: SQL) =>
@@ -57,6 +60,26 @@ export const usuarioIdentidade = pgTable.withRLS(
       for: "select",
       to: papelAplicacao,
       using: sql`${contextoEmpresaIdentidade} and exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = ${tabela.id})`,
+    }),
+    pgPolicy("identidade_usuario_cadastro_leitura", {
+      for: "select",
+      to: papelAplicacao,
+      using: cadastroDe(sql`${tabela.id}`),
+    }),
+    pgPolicy("identidade_usuario_cadastro_insercao", {
+      for: "insert",
+      to: papelAplicacao,
+      withCheck: sql`${cadastroDe(sql`${tabela.id}`)} and ${tabela.role} = 'usuario'`,
+    }),
+    pgPolicy("identidade_usuario_titular_leitura", {
+      for: "select",
+      to: papelAplicacao,
+      using: exclusaoDe(sql`${tabela.id}`),
+    }),
+    pgPolicy("identidade_usuario_titular_exclusao", {
+      for: "delete",
+      to: papelAplicacao,
+      using: exclusaoDe(sql`${tabela.id}`),
     }),
   ],
 );
@@ -132,14 +155,27 @@ export const contaIdentidade = pgTable.withRLS(
     password: text("senha_hash"),
     ...datas(),
   },
-  (tabela) => [
-    politica("identidade_conta_credenciais", credenciais),
-    index("identidade_conta_usuario_idx").on(tabela.userId),
-    uniqueIndex("identidade_conta_provedor_conta_idx").on(
-      tabela.providerId,
-      tabela.accountId,
-    ),
-  ],
+  (tabela) => {
+    const contaDoCadastro = sql`${cadastroDe(sql`${tabela.userId}`)} and ${tabela.providerId} = 'credential' and ${tabela.accountId} = ${tabela.userId}`;
+    return [
+      politica("identidade_conta_credenciais", credenciais),
+      pgPolicy("identidade_conta_cadastro_leitura", {
+        for: "select",
+        to: papelAplicacao,
+        using: contaDoCadastro,
+      }),
+      pgPolicy("identidade_conta_cadastro_insercao", {
+        for: "insert",
+        to: papelAplicacao,
+        withCheck: contaDoCadastro,
+      }),
+      index("identidade_conta_usuario_idx").on(tabela.userId),
+      uniqueIndex("identidade_conta_provedor_conta_idx").on(
+        tabela.providerId,
+        tabela.accountId,
+      ),
+    ];
+  },
 );
 
 export const verificacaoIdentidade = pgTable.withRLS(
@@ -190,6 +226,11 @@ export const membroIdentidade = pgTable.withRLS(
       for: "select",
       to: papelAplicacao,
       using: sql`${credenciais} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
+    }),
+    pgPolicy("identidade_membro_titular_leitura", {
+      for: "select",
+      to: papelAplicacao,
+      using: exclusaoDe(sql`${tabela.userId}`),
     }),
     pgPolicy("identidade_membro_nome_certificado_servico", {
       for: "select",
