@@ -213,10 +213,19 @@ export const justificativaRecomendacaoSchema = z.strictObject({
 export type JustificativaRecomendacao = z.infer<
   typeof justificativaRecomendacaoSchema
 >;
+export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
+export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
   ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
+  /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
+  inicioDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+  ),
+  ordemCatalogoDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+  ),
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
     base

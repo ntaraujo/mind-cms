@@ -2,10 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "92cde5f6-435f-44ea-92ee-a3517f16cb8b",
+  "id": "7e2d5930-10e8-4e9c-b9ae-9e4f65e2c07b",
   "prevIds": [
-    "31749118-a394-4885-92a6-0f4a932cd639",
-    "be40f696-1a39-40ef-9ad6-8c01d9ba1a24"
+    "87e11e6b-2061-4f38-bd79-7e7e1a5f75e1"
   ],
   "footprints": [
     {
@@ -42,6 +41,25 @@
         "n|type|public.entregas_webhook",
         "n|rel|public.entregas_webhook_pkey",
         "n|rel|public.webhook_um_envio_por_evento_destino"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sinais_integracao"
+      ],
+      "writes": [
+        "s|tbl|public.sinais_integracao",
+        "n|tbl|public.sinais_integracao",
+        "e|tbl|public.sinais_integracao",
+        "n|rel|public.sinais_integracao",
+        "n|type|public.sinais_integracao",
+        "n|rel|public.sinais_integracao_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -108,6 +126,27 @@
         "n|col|public.entregas_webhook.empresa_id",
         "n|col|public.entregas_webhook.destino_id",
         "n|col|public.entregas_webhook.ultima_tentativa_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sinais_integracao",
+        "sinais_integracao_por_validade"
+      ],
+      "writes": [
+        "s|idx|public.sinais_integracao_por_validade",
+        "n|idx|public.sinais_integracao_por_validade",
+        "e|idx|public.sinais_integracao_por_validade",
+        "n|rel|public.sinais_integracao_por_validade"
+      ],
+      "reads": [
+        "n|tbl|public.sinais_integracao",
+        "n|sch|public",
+        "n|col|public.sinais_integracao.empresa_id",
+        "n|col|public.sinais_integracao.validade_ate"
       ]
     },
     {
@@ -203,6 +242,25 @@
       "statementTarget": [
         "table",
         "public",
+        "sinais_integracao"
+      ],
+      "writes": [
+        "s|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls",
+        "n|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls",
+        "e|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls"
+      ],
+      "reads": [
+        "n|tbl|public.sinais_integracao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.sinais_integracao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
         "tentativas_webhook"
       ],
       "writes": [
@@ -233,6 +291,15 @@
       "row": {
         "schema": "public",
         "name": "entregas_webhook",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sinais_integracao",
         "isRlsEnabled": true,
         "entityType": "tables"
       }
@@ -285,6 +352,22 @@
         "table": "destinos_webhook",
         "name": "url",
         "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "segredo_protegido",
+        "type": "jsonb",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
@@ -506,6 +589,86 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "sinais_integracao",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "recebido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "validade_ate",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "tentativas_webhook",
         "name": "empresa_id",
         "type": "text",
@@ -694,6 +857,37 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_por_validade",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "validade_ate",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "entregas_webhook",
         "name": "webhook_destino_da_empresa",
         "nameExplicit": true,
@@ -766,6 +960,20 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_pkey",
+        "columns": [
+          "empresa_id",
+          "evento_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "tentativas_webhook",
         "name": "tentativas_webhook_pkey",
         "columns": [
@@ -822,6 +1030,22 @@
         ],
         "using": "\"entregas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
         "withCheck": "\"entregas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_por_empresa_rls",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"sinais_integracao\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"sinais_integracao\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
         "entityType": "policies"
       }
     },
