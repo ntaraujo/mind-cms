@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { configuracaoEscoposApi } from "./configuracao";
+import { escopoPresencaVideo } from "./eventos-ao-vivo";
+import { integracoesEscoposApi } from "./integracoes";
 import { empresaIdSchema, usuarioIdSchema } from "./ids";
 
 export const papelSchema = z.enum(["aluno", "admin", "plataforma"]);
@@ -12,8 +15,19 @@ export const contextoAutenticadoSchema = z.strictObject({
 });
 export type ContextoAutenticado = z.infer<typeof contextoAutenticadoSchema>;
 
+export const escopoChaveApiSchema = z.enum([
+  configuracaoEscoposApi.ler,
+  configuracaoEscoposApi.alterar,
+  escopoPresencaVideo,
+  integracoesEscoposApi.ler,
+  integracoesEscoposApi.gerenciar,
+  integracoesEscoposApi.sinais,
+]);
+export type EscopoChaveApi = z.infer<typeof escopoChaveApiSchema>;
+
 export const contextoChaveApiSchema = z.strictObject({
   empresaId: empresaIdSchema,
-  escopos: z.array(z.string()).readonly(),
+  chaveApiId: z.string().min(1),
+  escopos: z.array(escopoChaveApiSchema).readonly(),
 });
 export type ContextoChaveApi = z.infer<typeof contextoChaveApiSchema>;

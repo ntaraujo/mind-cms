@@ -1,2 +1,7 @@
 node_modules/
 *.tsbuildinfo
+.alchemy/
+dist/
+.output/
+.tanstack/
+packages/ui/public/midia/

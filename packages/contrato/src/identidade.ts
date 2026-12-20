@@ -1,12 +1,98 @@
+import type { ContractRouterClient } from "@orpc/contract";
+import { z } from "zod";
+
 import {
   contextoAutenticadoSchema,
+  contextoChaveApiSchema,
+  papelSchema,
   type ContextoAutenticado,
 } from "./contexto";
-import { rotaAutenticada } from "./rota";
+import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
+import { rotaAutenticada, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
 
+export const removerTitularContrato = rotaAutenticada((base) =>
+  base
+    .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
+    .output(z.null()),
+);
+export type RemoverTitularCliente = ContractRouterClient<
+  typeof removerTitularContrato
+>;
+
+export const credenciaisSchema = z.strictObject({
+  email: z.email(),
+  senha: z.string().min(1),
+});
+export type Credenciais = z.infer<typeof credenciaisSchema>;
+
+/** Quem é a pessoa da sessão, como ela aparece para si mesma. */
+export const perfilSchema = z.strictObject({
+  nome: z.string().min(1),
+  email: z.email(),
+});
+export type Perfil = z.infer<typeof perfilSchema>;
+
+export const papelMembroEmpresaSchema = papelSchema.exclude(["plataforma"]);
+export const membroDaEmpresaSchema = perfilSchema.extend({
+  usuarioId: usuarioIdSchema,
+  papeis: z.array(papelMembroEmpresaSchema).min(1).readonly(),
+  cargo: z.string().min(1).nullable(),
+});
+export type MembroDaEmpresa = z.infer<typeof membroDaEmpresaSchema>;
+
+export const nomeChaveApiMaximo = 100;
+export const chaveApiIdSchema = z.string().min(1).brand<"ChaveApiId">();
+export type ChaveApiId = z.infer<typeof chaveApiIdSchema>;
+export const escoposChaveSchema = contextoChaveApiSchema.shape.escopos;
+
+export const entradaChaveApiSchema = z.strictObject({
+  nome: z.string().min(1).max(nomeChaveApiMaximo),
+  escopos: escoposChaveSchema.unwrap().min(1).readonly(),
+});
+export type EntradaChaveApi = z.infer<typeof entradaChaveApiSchema>;
+
+export const chaveApiSchema = entradaChaveApiSchema.extend({
+  id: chaveApiIdSchema,
+  prefixo: z.string().min(1),
+  criadaEm: z.iso.datetime(),
+  ultimoUsoEm: z.iso.datetime().nullable(),
+});
+export type ChaveApi = z.infer<typeof chaveApiSchema>;
+
+export const chaveApiCriadaSchema = chaveApiSchema.extend({
+  chave: z.string().min(1),
+});
+export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
+
 export const identidadeContrato = {
-  sessaoAtual: rotaAutenticada.output(sessaoAtualSchema),
+  membrosDaEmpresa: rotaAutenticada((base) =>
+    base.output(z.array(membroDaEmpresaSchema).readonly()),
+  ),
+  chavesApi: {
+    listar: rotaAutenticada((base) =>
+      base.output(z.array(chaveApiSchema).readonly()),
+    ),
+    criar: rotaAutenticada((base) =>
+      base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
+    ),
+    revogar: rotaAutenticada((base) =>
+      base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
+    ),
+  },
+  entrar: rotaPublica((base) =>
+    base.input(credenciaisSchema).output(sessaoAtualSchema),
+  ),
+  sair: rotaAutenticada((base) => base.output(z.null())),
+  sessaoAtual: rotaAutenticada((base) => base.output(sessaoAtualSchema)),
+  perfil: rotaAutenticada((base) => base.output(perfilSchema)),
+  /**
+   * Pede o link de redefinição de senha. A resposta é a mesma exista ou não
+   * a conta, para não revelar quem está cadastrado.
+   */
+  pedirRedefinicaoSenha: rotaPublica((base) =>
+    base.input(z.strictObject({ email: z.email() })).output(z.null()),
+  ),
 };
