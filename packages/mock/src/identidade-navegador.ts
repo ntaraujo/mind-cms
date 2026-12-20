@@ -60,6 +60,7 @@ export const criarIdentidadeNavegador = (
     papeis: conta.papeis,
   });
   const resolver: ResolvedorContextos = {
+    servico: () => null,
     autenticado: () => {
       const sessao = sessaoAtual();
       if (sessao === undefined) return null;
