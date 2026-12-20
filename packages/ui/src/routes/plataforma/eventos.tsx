@@ -2,11 +2,16 @@ import { useRef, useState, type FormEvent } from "react";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import {
+  criarSessaoAoVivoSchema,
   modalidadeEventoSchema,
+  sessaoNoPacote,
+  type AulaEditor,
+  type CursoEditor,
   type Empresa,
   type EventoAoVivoResumo,
   type Jornada,
   type ModalidadeEvento,
+  type SessaoAoVivo,
 } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
@@ -46,13 +51,49 @@ function Eventos() {
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
   const emOperacao = useRef(false);
+  const [eventoSelecionado, setEventoSelecionado] =
+    useState<EventoAoVivoResumo | null>(null);
+  const [sessoes, setSessoes] = useState<readonly SessaoAoVivo[]>([]);
+  const [cursos, setCursos] = useState<readonly CursoEditor[]>([]);
+  const [curso, setCurso] = useState<CursoEditor | null>(null);
+  const [aulas, setAulas] = useState<readonly AulaEditor[]>([]);
+  const [aula, setAula] = useState<AulaEditor | null>(null);
+  const [tituloSessao, setTituloSessao] = useState("");
+  const [inicioSessao, setInicioSessao] = useState("");
+  const [fimSessao, setFimSessao] = useState("");
+  const [modalidadeSessao, setModalidadeSessao] =
+    useState<ModalidadeEvento>("online");
+  const [sala, setSala] = useState("");
+  const [link, setLink] = useState("");
+  const sessaoAlterada =
+    tituloSessao !== "" ||
+    inicioSessao !== "" ||
+    fimSessao !== "" ||
+    sala !== "" ||
+    link !== "" ||
+    curso !== null ||
+    aula !== null;
+  const eventoAlterado =
+    titulo !== "" ||
+    inicio !== "" ||
+    duracao !== "" ||
+    local !== "" ||
+    jornada !== null;
   useBlocker({
-    shouldBlockFn: () => ocupado,
-    enableBeforeUnload: ocupado,
+    shouldBlockFn: () =>
+      ocupado ||
+      ((sessaoAlterada || eventoAlterado) &&
+        !window.confirm("Descartar os dados em edição?")),
+    enableBeforeUnload: ocupado || sessaoAlterada || eventoAlterado,
   });
 
   async function selecionar(alvo: Empresa) {
     if (emOperacao.current) return;
+    if (
+      (sessaoAlterada || eventoAlterado) &&
+      !window.confirm("Descartar os dados em edição?")
+    )
+      return;
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
@@ -65,7 +106,152 @@ function Eventos() {
       );
       setEmpresa(alvo);
       setAgenda(eventos);
+      setEventoSelecionado(null);
+      setTituloSessao("");
+      setInicioSessao("");
+      setFimSessao("");
+      setSala("");
+      setLink("");
+      setCurso(null);
+      setAula(null);
+      setTitulo("");
+      setInicio("");
+      setDuracao("");
+      setLocal("");
+      setJornada(null);
       setMensagem("");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function abrirEvento(alvo: EventoAoVivoResumo) {
+    if (emOperacao.current || empresa === null) return;
+    if (sessaoAlterada && !window.confirm("Descartar a sessão em edição?"))
+      return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      const [detalhe, catalogo] = await Promise.all([
+        comPrazo(120_000, "Prazo do evento excedido", (signal) =>
+          cliente.eventosAoVivo.detalhe(
+            { empresaId: empresa.id, eventoId: alvo.id },
+            { signal },
+          ),
+        ),
+        comPrazo(120_000, "Prazo do catálogo excedido", (signal) =>
+          cliente.conteudoGestao.listarCursos(undefined, { signal }),
+        ),
+      ]);
+      setEventoSelecionado(alvo);
+      setSessoes(detalhe.sessoes);
+      setCursos(catalogo.filter((item) => item.publicado !== null));
+      setCurso(null);
+      setAulas([]);
+      setAula(null);
+      setTituloSessao("");
+      setInicioSessao("");
+      setFimSessao("");
+      setSala("");
+      setLink("");
+      setMensagem("");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function selecionarCurso(alvo: CursoEditor) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      const modulos = await comPrazo(
+        120_000,
+        "Prazo dos módulos excedido",
+        (signal) =>
+          cliente.conteudoGestao.listarModulos(
+            { cursoId: alvo.id },
+            { signal },
+          ),
+      );
+      const grupos = await Promise.all(
+        modulos.map((modulo) =>
+          comPrazo(120_000, "Prazo das aulas excedido", (signal) =>
+            cliente.conteudoGestao.listarAulas(
+              { moduloId: modulo.id },
+              { signal },
+            ),
+          ),
+        ),
+      );
+      setCurso(alvo);
+      setAulas(grupos.flat().filter((item) => item.publicada !== null));
+      setAula(null);
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function criarSessao(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (
+      emOperacao.current ||
+      empresa === null ||
+      eventoSelecionado === null ||
+      curso === null ||
+      curso.publicado === null ||
+      aula === null
+    )
+      return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    setMensagem("");
+    try {
+      const dados = criarSessaoAoVivoSchema.parse({
+        empresaId: empresa.id,
+        eventoId: eventoSelecionado.id,
+        titulo: tituloSessao,
+        inicio: new Date(inicioSessao).toISOString(),
+        fim: new Date(fimSessao).toISOString(),
+        jornadaId: curso.publicado.jornadaId,
+        cursoId: curso.id,
+        aulaId: aula.id,
+        modalidade: modalidadeSessao,
+        sala: modalidadeSessao === "online" ? null : sala,
+        link: modalidadeSessao === "presencial" ? null : link,
+      });
+      const criada = await comPrazo(
+        120_000,
+        "Prazo de criação excedido; confira as sessões antes de repetir",
+        (signal) => cliente.eventosAoVivo.criarSessao(dados, { signal }),
+      );
+      setSessoes((atuais) => [...atuais, criada]);
+      setTituloSessao("");
+      setInicioSessao("");
+      setFimSessao("");
+      setSala("");
+      setLink("");
+      setCurso(null);
+      setAulas([]);
+      setAula(null);
+      setMensagem(
+        `Sessão ${criada.titulo} criada para ${eventoSelecionado.titulo}.`,
+      );
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -105,6 +291,7 @@ function Eventos() {
       setInicio("");
       setDuracao("");
       setLocal("");
+      setJornada(null);
       setMensagem(`Evento ${evento.titulo} criado para ${empresa.nome}.`);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
@@ -148,9 +335,154 @@ function Eventos() {
                 <p>
                   {formatarDiaEHora(evento.inicio)} · {evento.local}
                 </p>
+                <Button
+                  variant="outline"
+                  disabled={ocupado}
+                  onClick={() => void abrirEvento(evento)}
+                >
+                  Ver sessões
+                </Button>
               </Card>
             ))}
           </section>
+          {eventoSelecionado === null ? null : (
+            <section className="flex flex-col gap-4">
+              <h2 className="text-titulo-3">
+                Sessões · {eventoSelecionado.titulo}
+              </h2>
+              {sessoes.length === 0 ? <p>Nenhuma sessão cadastrada.</p> : null}
+              {sessoes.map((item) => (
+                <Card key={item.id}>
+                  <p className="font-bold">{item.titulo}</p>
+                  <p>
+                    {formatarDiaEHora(item.inicio)} · {item.modalidade}
+                  </p>
+                  <p>
+                    {item.gravacaoId === null
+                      ? "Sem gravação"
+                      : "Gravação anexada"}
+                  </p>
+                </Card>
+              ))}
+              <Card>
+                <h3 className="font-bold">Criar sessão</h3>
+                <form onSubmit={(e) => void criarSessao(e)}>
+                  <fieldset disabled={ocupado} className="flex flex-col gap-4">
+                    <Label htmlFor="sessao-titulo">Título</Label>
+                    <Input
+                      id="sessao-titulo"
+                      required
+                      value={tituloSessao}
+                      onChange={(e) => setTituloSessao(e.target.value)}
+                    />
+                    <Label htmlFor="sessao-inicio">Início</Label>
+                    <Input
+                      id="sessao-inicio"
+                      type="datetime-local"
+                      required
+                      value={inicioSessao}
+                      onChange={(e) => setInicioSessao(e.target.value)}
+                    />
+                    <Label htmlFor="sessao-fim">Fim</Label>
+                    <Input
+                      id="sessao-fim"
+                      type="datetime-local"
+                      required
+                      value={fimSessao}
+                      onChange={(e) => setFimSessao(e.target.value)}
+                    />
+                    <Label htmlFor="sessao-curso">Curso publicado</Label>
+                    <select
+                      id="sessao-curso"
+                      required
+                      value={curso === null ? "" : curso.id}
+                      onChange={(e) => {
+                        const escolhido = cursos.find(
+                          (item) => item.id === e.target.value,
+                        );
+                        if (escolhido !== undefined)
+                          void selecionarCurso(escolhido);
+                      }}
+                    >
+                      <option value="">Escolha o curso</option>
+                      {cursos.map((item) =>
+                        item.publicado === null ? null : (
+                          <option key={item.id} value={item.id}>
+                            {item.publicado.titulo} ·{" "}
+                            {sessaoNoPacote(empresa.pacote, {
+                              cursoId: item.id,
+                              jornadaId: item.publicado.jornadaId,
+                            })
+                              ? "No pacote"
+                              : "Fora do pacote"}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                    <Label htmlFor="sessao-aula">Aula publicada</Label>
+                    <select
+                      id="sessao-aula"
+                      required
+                      value={aula === null ? "" : aula.id}
+                      onChange={(e) => {
+                        const escolhida = aulas.find(
+                          (item) => item.id === e.target.value,
+                        );
+                        if (escolhida !== undefined) setAula(escolhida);
+                      }}
+                    >
+                      <option value="">Escolha a aula</option>
+                      {aulas.map((item) =>
+                        item.publicada === null ? null : (
+                          <option key={item.id} value={item.id}>
+                            {item.publicada.titulo}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                    <Label htmlFor="sessao-modalidade">Modalidade</Label>
+                    <select
+                      id="sessao-modalidade"
+                      value={modalidadeSessao}
+                      onChange={(e) =>
+                        setModalidadeSessao(
+                          modalidadeEventoSchema.parse(e.target.value),
+                        )
+                      }
+                    >
+                      <option value="online">Online</option>
+                      <option value="presencial">Presencial</option>
+                      <option value="hibrido">Híbrido</option>
+                    </select>
+                    {modalidadeSessao === "online" ? null : (
+                      <>
+                        <Label htmlFor="sessao-sala">Sala</Label>
+                        <Input
+                          id="sessao-sala"
+                          required
+                          value={sala}
+                          onChange={(e) => setSala(e.target.value)}
+                        />
+                      </>
+                    )}
+                    {modalidadeSessao === "presencial" ? null : (
+                      <>
+                        <Label htmlFor="sessao-link">Link</Label>
+                        <Input
+                          id="sessao-link"
+                          type="url"
+                          required
+                          value={link}
+                          onChange={(e) => setLink(e.target.value)}
+                        />
+                      </>
+                    )}
+                    <Button type="submit">Criar sessão</Button>
+                  </fieldset>
+                </form>
+              </Card>
+            </section>
+          )}
           <Card>
             <h2 className="text-titulo-3">Criar evento</h2>
             <form onSubmit={(e) => void criar(e)}>
