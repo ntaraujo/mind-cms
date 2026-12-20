@@ -1,0 +1,1 @@
+CREATE POLICY "identidade_nome_certificado_proprio" ON "identidade_nome_certificado" AS PERMISSIVE FOR SELECT TO "mind_app" USING (current_setting('app.identidade_credenciais', true) = 'sim' and "identidade_nome_certificado"."empresa_id" = current_setting('app.empresa_id', true) and "identidade_nome_certificado"."usuario_id" = current_setting('app.usuario_id', true));

@@ -157,6 +157,16 @@ export const verificacaoIdentidade = pgTable.withRLS(
   ],
 );
 
+/**
+ * O nome confirmado para certificado vive no próprio vínculo, só para
+ * aluno (admin fica nulo): quem cria o vínculo grava o nome na mesma
+ * transação, pela policy de empresa já existente, e remover usuário ou
+ * vínculo apaga o nome junto. A única policy nova é a leitura estreita
+ * de serviço autorizada: papel aluno, nome não-nulo e escopo exato do
+ * alvo em `app.escopo`, codificado com o comprimento da empresa para
+ * pares com `:` nos IDs não colidirem, sem variável transacional nova.
+ * No contexto de serviço nenhuma outra tabela de identidade é legível.
+ */
 export const membroIdentidade = pgTable.withRLS(
   "identidade_membro",
   {
@@ -168,6 +178,7 @@ export const membroIdentidade = pgTable.withRLS(
       .notNull()
       .references(() => usuarioIdentidade.id, { onDelete: "cascade" }),
     role: text("papel", { enum: ["aluno", "admin"] }).notNull(),
+    nomeCertificado: text("nome_certificado"),
     createdAt: data("criado_em").notNull(),
   },
   (tabela) => [
@@ -179,6 +190,11 @@ export const membroIdentidade = pgTable.withRLS(
       for: "select",
       to: papelAplicacao,
       using: sql`${credenciais} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
+    }),
+    pgPolicy("identidade_membro_nome_certificado_servico", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${tabela.role} = 'aluno' and ${tabela.nomeCertificado} is not null and current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', length(${tabela.organizationId}), ':', ${tabela.organizationId}, ':', ${tabela.userId})`,
     }),
     uniqueIndex("identidade_membro_empresa_usuario_idx").on(
       tabela.organizationId,
