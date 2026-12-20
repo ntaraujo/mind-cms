@@ -54,6 +54,9 @@ export const tutorPublicacoes = pgTable.withRLS(
     tipo: text("tipo").notNull().$type<FonteTutor["tipo"]>(),
     fonteId: text("fonte_id").notNull(),
     versaoId: text("versao_id").notNull(),
+    transcricao: text("transcricao", {
+      enum: ["nao_necessaria", "indisponivel"],
+    }).notNull(),
   },
   (tabela) => [
     primaryKey({ columns: [tabela.tipo, tabela.fonteId] }),
