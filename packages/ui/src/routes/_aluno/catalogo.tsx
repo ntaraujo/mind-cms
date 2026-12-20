@@ -10,7 +10,7 @@ import { corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
-import { indexarAvanco } from "../../lib/catalogo";
+import { avancoDoCurso } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 
 export interface BuscaCatalogo {
@@ -63,7 +63,6 @@ function TelaCatalogo() {
   };
   const { busca, pilar } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const avanco = indexarAvanco(progresso);
   // O campo responde ao teclado na hora; a URL acompanha para o filtro ser compartilhável.
   const [textoBusca, setTextoBusca] = useState(
     busca === undefined ? "" : busca,
@@ -154,6 +153,7 @@ function TelaCatalogo() {
             });
           }}
           variant="outline"
+          size="default"
           spacing={2}
           className="flex-wrap"
         >
@@ -245,7 +245,7 @@ function TelaCatalogo() {
                   <CartaoCurso
                     curso={curso}
                     jornada={jornada}
-                    avanco={avanco.get(curso.id) ?? null}
+                    avanco={avancoDoCurso(progresso, curso.id)}
                     className="flex-1"
                   />
                 </li>
