@@ -10,6 +10,7 @@ import type {
 } from "@mind/contrato";
 
 import { CabecalhoTela } from "@/componentes/estrutura-plataforma";
+import { corDoPilar, EtiquetaJornada } from "@/componentes/pilar";
 import { EstadoVazio } from "@/componentes/estados";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
@@ -18,6 +19,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
 import { plural } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/empresas")({
   loader: async ({ context: { cliente } }) => {
@@ -76,7 +78,17 @@ function EscolhaPacote({
                   })
                 }
               />
-              <Label htmlFor={`${id}-${jornada.id}`} className="font-bold">
+              <Label
+                htmlFor={`${id}-${jornada.id}`}
+                className="flex items-center gap-2 font-bold"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-3 rounded-redondo",
+                    corDoPilar[jornada.pilar].preenchimento,
+                  )}
+                />
                 Jornada {jornada.nome} inteira
               </Label>
             </div>
@@ -239,9 +251,9 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const nomesJornadas = jornadas
-    .filter((jornada) => empresa.pacote.jornadas.includes(jornada.id))
-    .map((jornada) => jornada.nome);
+  const jornadasDoPacote = jornadas.filter((jornada) =>
+    empresa.pacote.jornadas.includes(jornada.id),
+  );
   const nomesCursos = cursos
     .filter((curso) => empresa.pacote.cursos.includes(curso.id))
     .map((curso) => curso.rascunho.titulo);
@@ -314,9 +326,21 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
                 Jornadas inteiras
               </dt>
               <dd className="font-bold">
-                {nomesJornadas.length === 0
-                  ? "Nenhuma"
-                  : nomesJornadas.join(", ")}
+                {jornadasDoPacote.length === 0 ? (
+                  "Nenhuma"
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {jornadasDoPacote.map((jornada) => (
+                      <li key={jornada.id}>
+                        <EtiquetaJornada
+                          pilar={jornada.pilar}
+                          nome={jornada.nome}
+                          tema={jornada.tema}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </dd>
             </div>
             <div className="flex flex-col gap-1">

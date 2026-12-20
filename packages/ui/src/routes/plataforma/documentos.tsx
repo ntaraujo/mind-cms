@@ -173,7 +173,14 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
             </Button>
           </div>
         )}
-        {aviso === null ? null : (
+        {aviso === null ? (
+          situacao === "publicado" && !editando ? (
+            <p className="text-sm text-muted-foreground">
+              A versão publicada é igual ao rascunho. Edite o rascunho para
+              publicar de novo.
+            </p>
+          ) : null
+        ) : (
           <p role="status" className="text-sm font-bold">
             {aviso}
           </p>
