@@ -1,6 +1,7 @@
 import type { ContractRouterClient } from "@orpc/contract";
 
 import { bemEstarContrato } from "./bem-estar";
+import { configuracaoContrato } from "./configuracao";
 import { eventosAoVivoContrato } from "./eventos-ao-vivo";
 import { notificacoesContrato } from "./notificacoes";
 import { tutorContrato } from "./tutor";
@@ -45,6 +46,7 @@ export const contrato = {
   conteudo: conteudoContrato,
   progresso: progressoContrato,
   recomendacao: recomendacaoContrato,
+  configuracao: configuracaoContrato,
   bemEstar: bemEstarContrato,
   notificacoes: notificacoesContrato,
   eventosAoVivo: eventosAoVivoContrato,
