@@ -2,10 +2,15 @@ import {
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
+  type EventoDominio,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
-import { ServicoBanco, type ContextoBanco } from "../banco/servico";
+import {
+  ServicoBanco,
+  type ContextoBanco,
+  type TransacaoComContexto,
+} from "../banco/servico";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -13,7 +18,13 @@ export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
-export const registrarRecebimentos = (corpos: ReadonlyArray<unknown>) =>
+export const registrarRecebimentos = <E, R>(
+  corpos: ReadonlyArray<unknown>,
+  consumir: (
+    transacao: TransacaoComContexto,
+    evento: EventoDominio,
+  ) => Effect.Effect<void, E, R>,
+) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     yield* Effect.forEach(corpos, (corpo) =>
@@ -30,7 +41,11 @@ export const registrarRecebimentos = (corpos: ReadonlyArray<unknown>) =>
           usuarioId: usuarioSistema,
         };
         yield* banco.executar(contexto, (transacao) =>
-          transacao.registrarRecebimento(evento),
+          Effect.gen(function* () {
+            if (yield* transacao.registrarRecebimento(evento)) {
+              yield* consumir(transacao, evento);
+            }
+          }),
         );
       }),
     );
