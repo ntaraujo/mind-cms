@@ -53,18 +53,5 @@ export const contrato = {
 
 export type Contrato = typeof contrato;
 
-/** O protótipo só inclui as operações de Eventos usadas pela interface do aluno. */
-export type ClienteContrato = ContractRouterClient<
-  Omit<Contrato, "eventosAoVivo"> & {
-    eventosAoVivo: Pick<
-      Contrato["eventosAoVivo"],
-      | "agenda"
-      | "detalhe"
-      | "inscrever"
-      | "ingresso"
-      | "qrSala"
-      | "registrarPresencaQr"
-      | "abrirLink"
-    >;
-  }
->;
+/** O cliente público é inferido do contrato completo. */
+export type ClienteContrato = ContractRouterClient<Contrato>;

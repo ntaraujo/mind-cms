@@ -20,7 +20,7 @@ const DIA_MS = 24 * 60 * MINUTO_MS;
 
 export interface SessaoMock {
   readonly empresaId: EmpresaId;
-  readonly sessao: SessaoAoVivo;
+  sessao: SessaoAoVivo;
   readonly link: string | null;
 }
 

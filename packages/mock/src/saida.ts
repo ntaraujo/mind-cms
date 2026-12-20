@@ -13,6 +13,26 @@ export type ConteudoEvento = EventoDominio extends infer E
 
 type Ouvinte = (evento: EventoDominio) => void;
 
+export interface FalhaEntregaMock {
+  readonly eventoId: EventoDominio["id"];
+  readonly tipo: EventoDominio["tipo"];
+  readonly etapa: "consumo" | "registro_da_falha";
+  readonly causa: Error;
+}
+
+const comoErro = (causa: unknown): Error =>
+  causa instanceof Error
+    ? causa
+    : new Error("Valor lançado não é Error", { cause: causa });
+
+export type ResultadoSaidaMock =
+  | { readonly estado: "entregue"; readonly evento: EventoDominio }
+  | {
+      readonly estado: "falha_de_consumidor";
+      readonly evento: EventoDominio;
+      readonly falhas: readonly FalhaEntregaMock[];
+    };
+
 /**
  * A tabela de saída do mock: cada ação grava o fato e registra o evento na
  * mesma operação; só depois de registrado ele é entregue a quem consome.
@@ -21,19 +41,30 @@ type Ouvinte = (evento: EventoDominio) => void;
  */
 export class SaidaEventos {
   readonly #eventos: EventoDominio[] = [];
+  readonly #falhas: FalhaEntregaMock[] = [];
   readonly #ouvintes = new Set<Ouvinte>();
   #sequencia = 0;
+  readonly #reportar: (falha: FalhaEntregaMock) => void;
+
+  constructor(reportar: (falha: FalhaEntregaMock) => void) {
+    this.#reportar = reportar;
+  }
 
   /** Os eventos registrados, do mais antigo ao mais novo. */
   get eventos(): readonly EventoDominio[] {
     return this.#eventos;
   }
 
+  /** Falhas retidas no mock para diagnóstico, sem desfazer fatos já registrados. */
+  get falhas(): readonly FalhaEntregaMock[] {
+    return this.#falhas.slice();
+  }
+
   registrar(
     empresa: EmpresaId,
     agora: Date,
     conteudo: ConteudoEvento,
-  ): EventoDominio {
+  ): ResultadoSaidaMock {
     this.#sequencia += 1;
     const evento: EventoDominio = {
       id: eventoDominioIdSchema.parse(`evento-${this.#sequencia}`),
@@ -43,24 +74,35 @@ export class SaidaEventos {
       ...conteudo,
     };
     this.#eventos.push(evento);
-    const falhas: unknown[] = [];
+    const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
       try {
         ouvinte(evento);
       } catch (falha) {
-        falhas.push(falha);
+        falhas.push({
+          eventoId: evento.id,
+          tipo: evento.tipo,
+          etapa: "consumo",
+          causa: comoErro(falha),
+        });
       }
     }
-    if (falhas.length > 0) {
-      // O fato já está gravado; a falha é do consumidor e sobe com a causa.
-      queueMicrotask(() => {
-        throw new AggregateError(
-          falhas,
-          `Consumidor do evento ${evento.tipo} falhou`,
-        );
-      });
+    if (falhas.length === 0) return { estado: "entregue", evento };
+    const falhasDeRegistro: FalhaEntregaMock[] = [];
+    for (const falha of falhas) {
+      try {
+        this.#reportar(falha);
+      } catch (causa) {
+        falhasDeRegistro.push({
+          ...falha,
+          etapa: "registro_da_falha",
+          causa: comoErro(causa),
+        });
+      }
     }
-    return evento;
+    const recebidas = [...falhas, ...falhasDeRegistro];
+    this.#falhas.push(...recebidas);
+    return { estado: "falha_de_consumidor", evento, falhas: recebidas };
   }
 
   /**

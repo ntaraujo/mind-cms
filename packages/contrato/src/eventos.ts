@@ -124,8 +124,6 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
   eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
-  evento("sinal.recebido"),
-  evento("prioridade.definida"),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),
     payload: empresaCriadaPayloadSchema,
