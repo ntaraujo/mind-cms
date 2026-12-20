@@ -1,12 +1,8 @@
-import {
-  decidirRecomendacao,
-  type DadosRecomendacao,
-  type EventoDominio,
-  type EventoDominioId,
-} from "@mind/contrato";
+import { type EventoDominio, type EventoDominioId } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
+import { decidirRecomendacao, type DadosRecomendacao } from "./decisao";
 import {
   bloquearPrioridade,
   gravarSinal,

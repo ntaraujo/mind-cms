@@ -1,15 +1,11 @@
 import {
   aplicarMascaramento,
   contrato,
-  decidirRecomendacao,
   eventoDominioIdSchema,
   justificativaPerfilSchema,
-  selecionarTrilhaParaPerfil,
   temaDesafioSchema,
   type ContextoAutenticado,
   type AcaoAuditoria,
-  type CursoRecomendacao,
-  type DadosRecomendacao,
   type EventoDominioId,
   type InicioAluno,
   type PerfilAluno,
@@ -25,6 +21,12 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import {
+  decidirRecomendacao,
+  selecionarTrilhaParaPerfil,
+  type CursoRecomendacao,
+  type DadosRecomendacao,
+} from "./decisao";
 import {
   bloquearPrioridade,
   gravarPerfil,
@@ -280,7 +282,9 @@ export const criarRotasRecomendacao = (
                     fonte.cursos,
                   );
                   if (sugestao === null)
-                    return yield* Effect.fail(errors.CONFLITO());
+                    return yield* Effect.fail(
+                      errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
+                    );
                   const texto = yield* modelo
                     .justificar(
                       aplicarMascaramento(sugestao.motivo).saida.texto,

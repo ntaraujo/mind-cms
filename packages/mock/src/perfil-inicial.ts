@@ -1,14 +1,13 @@
 import {
   aplicarMascaramento,
-  errosBase,
-  selecionarTrilhaParaPerfil,
+  errosRecomendacao,
   type ObjetivoAluno,
+  type Origem,
   type PerfilAluno,
   type PerfilInicial,
   type ResponderPerfilInicial,
   type ResultadoPerfilInicial,
   type TemaDesafio,
-  type RegraRecomendacao,
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
@@ -80,17 +79,15 @@ const classificarDesafio = (texto: string): TemaDesafio | null => {
   return melhor;
 };
 
-/**
- * A trilha sugerida pelo perfil: a primeira regra cujo objetivo a pessoa
- * marcou e cujo curso está no pacote; sem regra, o tema puxa a jornada; sem
- * tema, o primeiro curso do pacote. O porquê cita as respostas.
- */
 const sugerirTrilha = (
   perfil: PerfilAluno,
   visiveis: readonly CursoCatalogo[],
   catalogo: Catalogo,
 ) => {
-  const cursos = visiveis.map((curso) => {
+  for (const [ordem, regra] of regrasRecomendacao.entries()) {
+    if (!perfil.objetivos.includes(regra.objetivo)) continue;
+    const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
+    if (curso === undefined) continue;
     const jornada = catalogo.jornadas.find(
       (item) => item.id === curso.base.jornadaId,
     );
@@ -99,32 +96,18 @@ const sugerirTrilha = (
     return {
       cursoId: curso.base.id,
       jornadaId: jornada.id,
-      pilar: jornada.pilar,
+      motivo: regra.motivo,
+      origem: {
+        camada: "aluno",
+        definidaPor: `regra de recomendação: objetivo-${ordem}`,
+        textoVisivel: regra.motivo,
+      } satisfies Origem,
     };
-  });
-  const regras: RegraRecomendacao[] = regrasRecomendacao.flatMap(
-    (regra, ordem) => {
-      const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
-      if (curso === undefined) return [];
-      return [
-        {
-          id: `objetivo-${ordem}`,
-          ordem,
-          condicao: { tipo: "objetivo", objetivo: regra.objetivo },
-          alvo: { tipo: "curso", cursoId: curso.base.id },
-          textoVisivel: regra.motivo,
-        },
-      ];
-    },
-  );
-  const sugestao = selecionarTrilhaParaPerfil(perfil, regras, cursos);
-  if (sugestao === null) {
-    throw new ORPCError("CONFLITO", {
-      ...errosBase.CONFLITO,
-      message: "A empresa não tem nenhum curso no pacote",
-    });
   }
-  return sugestao;
+  throw new ORPCError("REGRA_RECOMENDACAO_INDISPONIVEL", {
+    ...errosRecomendacao.REGRA_RECOMENDACAO_INDISPONIVEL,
+    defined: true,
+  });
 };
 
 /** O perfil pertence ao aluno; a instância do mock delimita seu estado. */
