@@ -11,7 +11,9 @@ import {
 
 import { papelAplicacao } from "./papel";
 
-export { papelAplicacao } from "./papel";
+export { papelAplicacao };
+export * from "../../modulos/privacidade/schema";
+export * from "../../modulos/metricas/schema";
 export * from "../../modulos/tutor/schema";
 
 export const eventosSaida = pgTable.withRLS(

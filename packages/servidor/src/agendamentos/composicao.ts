@@ -1,10 +1,12 @@
 import type {
+  AcaoExpurgoMarcador,
   AgendamentoDuravel,
   EventoDominio,
   TutorExpiracao,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
+import { expurgarMarcador } from "../../modulos/privacidade/exclusao";
 import { apagarConversaExpirada } from "../../modulos/tutor/repositorio";
 import { ServicoBanco, criarServicoBanco } from "../banco/servico";
 import { criarPublicadorFila } from "../eventos/fila";
@@ -15,7 +17,7 @@ interface AmbienteAgendaMind {
   readonly FILA_EVENTOS: Pick<Queue<EventoDominio>, "sendBatch">;
 }
 
-export type AcaoAgendadaMind = TutorExpiracao;
+export type AcaoAgendadaMind = AcaoExpurgoMarcador | TutorExpiracao;
 
 export class AgendaMind extends AgendaDuravel<
   AmbienteAgendaMind,
@@ -34,11 +36,17 @@ export class AgendaMind extends AgendaDuravel<
             criarPublicadorFila(FILA_EVENTOS),
           );
           switch (acao.tipo) {
+            case "privacidade.expurgar_marcador":
+              yield* banco.executar(acao, (transacao) =>
+                expurgarMarcador(transacao, acao, executarEm),
+              );
+              break;
             case "tutor.expirar":
               yield* apagarConversaExpirada({
                 ...acao,
                 expiraEm: executarEm,
               }).pipe(Effect.provideService(ServicoBanco, banco));
+              break;
           }
         }),
       ).pipe(Effect.timeout("30 seconds")),

@@ -1,20 +1,43 @@
-import { contrato } from "@mind/contrato";
-import type { Effect } from "effect";
-
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import type { BancoComContexto } from "../banco/servico";
+import { contrato } from "@mind/contrato";
+import { Effect } from "effect";
 
 import { criarRotasTutor } from "../../modulos/tutor/rotas";
 
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
+
+import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
+import { criarRotaDashboard } from "../../modulos/metricas/rota";
+import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
 export const criarRouter = (
   resolver: ResolvedorContextos,
-  abrirBanco: Effect.Effect<BancoComContexto>,
+  executar: Parameters<typeof criarRotasPrivacidade>[1],
+  prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
+  midia: DependenciasMidia,
 ) => {
   const { autenticada } = criarDefinidores(resolver);
 
+  const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
+    Effect.scoped(
+      midia.abrirBanco.pipe(
+        Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+      ),
+    );
+
   return {
+    privacidade: criarRotasPrivacidade(
+      resolver,
+      executar,
+      prazos,
+      removerTitular,
+    ),
+    metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
@@ -24,7 +47,8 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas: criarRotasEmpresas(autenticada, abrirBanco),
+    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    midia: criarRotasMidia(autenticada, midia),
   };
 };
 
@@ -33,11 +57,10 @@ export const criarRouter = (
  * e retenção pelas fronteiras reais. A base isolada não simula esses serviços.
  */
 export const criarRouterComTutor = (
-  resolver: ResolvedorContextos,
+  base: Parameters<typeof criarRouter>,
   env: Parameters<typeof criarRotasTutor>[1],
   fronteiras: Parameters<typeof criarRotasTutor>[2],
-  abrirBanco: Effect.Effect<BancoComContexto>,
 ) => ({
-  ...criarRouter(resolver, abrirBanco),
-  tutor: criarRotasTutor(criarDefinidores(resolver), env, fronteiras),
+  ...criarRouter(...base),
+  tutor: criarRotasTutor(criarDefinidores(base[0]), env, fronteiras),
 });

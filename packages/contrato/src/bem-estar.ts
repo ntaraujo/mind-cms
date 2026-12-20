@@ -1,0 +1,119 @@
+import { z } from "zod";
+
+import { pilarSchema } from "./conteudo";
+import { consentimentoIdSchema, usuarioIdSchema } from "./ids";
+import { finalidadeConsentimentoSchema } from "./privacidade";
+import { rotaAutenticada } from "./rota";
+
+export const questionarioBemEstarIdSchema = z
+  .string()
+  .min(1)
+  .brand<"QuestionarioBemEstarId">();
+export type QuestionarioBemEstarId = z.infer<
+  typeof questionarioBemEstarIdSchema
+>;
+
+export const perguntaBemEstarIdSchema = z
+  .string()
+  .min(1)
+  .brand<"PerguntaBemEstarId">();
+export type PerguntaBemEstarId = z.infer<typeof perguntaBemEstarIdSchema>;
+
+export const checkinIdSchema = z.string().min(1).brand<"CheckinId">();
+export type CheckinId = z.infer<typeof checkinIdSchema>;
+
+/**
+ * A finalidade com que a Privacidade registra o consentimento do check-in.
+ * O check-in só é aceito com um consentimento concedido para ela.
+ */
+export const finalidadeCheckinBemEstar =
+  finalidadeConsentimentoSchema.parse("checkin_bem_estar");
+
+/** Antes da primeira trilha ou ao concluir uma, para comparar. */
+export const momentoCheckinSchema = z.enum(["inicial", "final"]);
+export type MomentoCheckin = z.infer<typeof momentoCheckinSchema>;
+
+const escalaSchema = z
+  .strictObject({
+    minimo: z.int(),
+    maximo: z.int(),
+    rotuloMinimo: z.string().min(1),
+    rotuloMaximo: z.string().min(1),
+  })
+  .refine(({ minimo, maximo }) => maximo > minimo, {
+    message: "A escala precisa ir do menor para o maior valor",
+    path: ["maximo"],
+  });
+
+/** As perguntas são dado: texto, escala e o pilar que cada uma mede. */
+export const perguntaBemEstarSchema = z.strictObject({
+  id: perguntaBemEstarIdSchema,
+  texto: z.string().min(1),
+  pilar: pilarSchema,
+  escala: escalaSchema,
+});
+export type PerguntaBemEstar = z.infer<typeof perguntaBemEstarSchema>;
+
+export const questionarioBemEstarSchema = z.strictObject({
+  id: questionarioBemEstarIdSchema,
+  titulo: z.string().min(1),
+  perguntas: z.array(perguntaBemEstarSchema).min(1).readonly(),
+});
+export type QuestionarioBemEstar = z.infer<typeof questionarioBemEstarSchema>;
+
+/**
+ * O módulo pode estar desligado pela configuração da empresa; ligado, ou
+ * há um check-in para responder agora, ou o aluno está em dia.
+ */
+export const questionarioAtivoSchema = z.discriminatedUnion("estado", [
+  z.strictObject({ estado: z.literal("desligado") }),
+  z.strictObject({ estado: z.literal("em_dia") }),
+  z.strictObject({
+    estado: z.literal("pendente"),
+    questionario: questionarioBemEstarSchema,
+    momento: momentoCheckinSchema,
+  }),
+]);
+export type QuestionarioAtivo = z.infer<typeof questionarioAtivoSchema>;
+
+export const responderCheckinSchema = z.strictObject({
+  questionarioId: questionarioBemEstarIdSchema,
+  consentimentoId: consentimentoIdSchema,
+  respostas: z
+    .array(
+      z.strictObject({
+        perguntaId: perguntaBemEstarIdSchema,
+        valor: z.int(),
+      }),
+    )
+    .min(1)
+    .readonly(),
+});
+export type ResponderCheckin = z.infer<typeof responderCheckinSchema>;
+
+export const checkinRegistradoSchema = z.strictObject({
+  id: checkinIdSchema,
+  momento: momentoCheckinSchema,
+  respondidoEm: z.iso.datetime(),
+});
+export type CheckinRegistrado = z.infer<typeof checkinRegistradoSchema>;
+
+/** O evento não leva as respostas, só que houve um check-in. */
+export const checkinRespondidoPayloadSchema = z.strictObject({
+  checkinId: checkinIdSchema,
+  usuarioId: usuarioIdSchema,
+  questionarioId: questionarioBemEstarIdSchema,
+  momento: momentoCheckinSchema,
+});
+export type CheckinRespondidoPayload = z.infer<
+  typeof checkinRespondidoPayloadSchema
+>;
+
+export const bemEstarContrato = {
+  questionarioAtivo: rotaAutenticada((base) =>
+    base.output(questionarioAtivoSchema),
+  ),
+  responderCheckin: rotaAutenticada((base) =>
+    base.input(responderCheckinSchema).output(checkinRegistradoSchema),
+  ),
+};
