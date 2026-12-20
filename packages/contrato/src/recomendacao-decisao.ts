@@ -29,8 +29,19 @@ export const origemDeProgressoNoInicio: Origem = {
 export const recomendadosParaInicio = (recomendados: readonly Recomendado[]) =>
   recomendados.slice(0, 3);
 
+type AulaParaContinuacao = Pick<
+  MeuProgresso["cursos"][number]["aulas"][number],
+  "aulaId" | "situacao"
+>;
+
+export interface CursoParaContinuacao {
+  readonly cursoId: CursoId;
+  readonly ultimaAtividadeEm: MeuProgresso["cursos"][number]["ultimaAtividadeEm"];
+  readonly aulas: readonly AulaParaContinuacao[];
+}
+
 export const selecionarContinuacaoDoInicio = (
-  cursos: MeuProgresso["cursos"],
+  cursos: readonly CursoParaContinuacao[],
   cursosVisiveis: ReadonlySet<CursoId>,
 ): InicioAluno["continuar"] => {
   const recentes = cursos
