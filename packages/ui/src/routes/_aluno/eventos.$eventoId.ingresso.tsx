@@ -1,0 +1,258 @@
+import { useId, useState, type ChangeEvent } from "react";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
+import jsQR from "jsqr";
+
+import {
+  codigoQrSchema,
+  eventoAoVivoIdSchema,
+  type PresencaAoVivo,
+  type SessaoAoVivo,
+} from "@mind/contrato";
+
+import { QrDesenhado } from "@/componentes/qr";
+import { Card } from "@/componentes/ui/card";
+import { chamar } from "@/contrato/erros";
+import { buttonVariants } from "@/componentes/ui/button";
+import { sessaoAcontecendo } from "@/lib/eventos";
+import { formatarDiaEHora } from "@/lib/formato";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
+  params: {
+    parse: (params) => ({
+      eventoId: eventoAoVivoIdSchema.parse(params.eventoId),
+    }),
+    stringify: (params) => ({ eventoId: params.eventoId }),
+  },
+  loader: async ({ context: { cliente }, params }) => {
+    const [detalhe, ingresso] = await Promise.all([
+      chamar(cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId })),
+      chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
+    ]);
+    if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
+    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
+      throw new Error(ingresso.mensagem);
+    }
+    return {
+      evento: detalhe.valor,
+      ingresso: ingresso.ok ? ingresso.valor : null,
+    };
+  },
+  head: () => ({ meta: [{ title: "Ingresso · Trilhas" }] }),
+  component: TelaIngresso,
+});
+
+type Leitura =
+  | { readonly fase: "parada" }
+  | { readonly fase: "lendo" }
+  | { readonly fase: "registrada"; readonly presenca: PresencaAoVivo }
+  | { readonly fase: "falhou"; readonly motivo: string };
+
+/** Lê o código de uma foto do QR que está na tela da sala. */
+const lerQrDaFoto = async (arquivo: File): Promise<string | null> => {
+  const bitmap = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const largura = Math.round(bitmap.width * escala);
+  const altura = Math.round(bitmap.height * escala);
+  const tela = new OffscreenCanvas(largura, altura);
+  const contexto = tela.getContext("2d");
+  if (contexto === null) throw new Error("O aparelho não desenha a foto");
+  contexto.drawImage(bitmap, 0, 0, largura, altura);
+  bitmap.close();
+  const pixels = contexto.getImageData(0, 0, largura, altura);
+  const achado = jsQR(pixels.data, largura, altura);
+  return achado === null ? null : achado.data;
+};
+
+/** O leitor de QR da sala: a foto vira presença na sessão presencial. */
+function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
+  const { cliente } = Route.useRouteContext();
+  const [leitura, setLeitura] = useState<Leitura>({ fase: "parada" });
+  const idCampo = useId();
+
+  const aoEscolher = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const [arquivo] = evento.target.files === null ? [] : evento.target.files;
+    evento.target.value = "";
+    if (arquivo === undefined) return;
+    setLeitura({ fase: "lendo" });
+    let texto: string | null;
+    try {
+      texto = await lerQrDaFoto(arquivo);
+    } catch (erro) {
+      setLeitura({
+        fase: "falhou",
+        motivo: `Não conseguimos abrir a foto: ${erro instanceof Error ? erro.message : String(erro)}`,
+      });
+      return;
+    }
+    const codigo = codigoQrSchema.safeParse(texto);
+    if (texto === null || !codigo.success) {
+      setLeitura({
+        fase: "falhou",
+        motivo:
+          "Não achamos o QR da sala na foto. Enquadre só o QR, com boa luz.",
+      });
+      return;
+    }
+    const resultado = await chamar(
+      cliente.eventosAoVivo.registrarPresencaQr({
+        sessaoId: sessao.id,
+        codigoQr: codigo.data,
+      }),
+    );
+    setLeitura(
+      resultado.ok
+        ? { fase: "registrada", presenca: resultado.valor }
+        : { fase: "falhou", motivo: resultado.mensagem },
+    );
+  };
+
+  return (
+    <Card className="gap-3">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-bold text-muted-foreground">
+          {sessao.sala} · agora
+        </p>
+        <h3 className="text-lg font-black">{sessao.titulo}</h3>
+      </div>
+      {leitura.fase === "registrada" ? (
+        <p role="status" className="inline-flex items-center gap-2 font-bold">
+          <span className="grid size-8 place-items-center rounded-redondo bg-check">
+            <Check aria-hidden className="size-4 text-dark" />
+          </span>
+          Presença registrada às{" "}
+          {new Intl.DateTimeFormat("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(new Date(leitura.presenca.registradaEm))}
+          .
+        </p>
+      ) : (
+        <>
+          <label
+            htmlFor={idCampo}
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "w-full cursor-pointer sm:w-fit",
+              leitura.fase === "lendo" && "pointer-events-none opacity-50",
+            )}
+          >
+            {leitura.fase === "lendo" ? (
+              <LoaderCircle aria-hidden className="animate-spin" />
+            ) : (
+              <Camera aria-hidden />
+            )}
+            Fotografar o QR da sala
+          </label>
+          <input
+            id={idCampo}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(evento) => void aoEscolher(evento)}
+          />
+          <p className="text-sm text-muted-foreground">
+            O QR fica na tela da sala e muda a cada poucos minutos. A foto é
+            lida neste aparelho e não é enviada.
+          </p>
+        </>
+      )}
+      {leitura.fase === "falhou" ? (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {leitura.motivo}
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
+function TelaIngresso() {
+  const { evento, ingresso } = Route.useLoaderData();
+  const agora = new Date();
+  const salasAgora = evento.sessoes.filter(
+    (sessao) => sessao.sala !== null && sessaoAcontecendo(sessao, agora),
+  );
+
+  if (ingresso === null) {
+    return (
+      <div className="flex max-w-xl flex-col gap-4 py-12">
+        <p className="rotulo">Ingresso</p>
+        <h1 className="text-titulo-2">Você ainda não confirmou presença.</h1>
+        <p className="text-muted-foreground">
+          Confirme na página do encontro para receber o ingresso.
+        </p>
+        <Link
+          to="/eventos/$eventoId"
+          params={{ eventoId: evento.id }}
+          className={cn(buttonVariants({ variant: "default" }), "w-fit")}
+        >
+          Ir para o encontro
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8 pt-4 md:pt-6">
+      <header className="flex flex-col gap-2">
+        <Link
+          to="/eventos/$eventoId"
+          params={{ eventoId: evento.id }}
+          className="w-fit text-sm font-bold underline-offset-4 hover:underline"
+        >
+          {evento.titulo}
+        </Link>
+        <h1 className="text-titulo-2 md:text-titulo-1">Seu ingresso</h1>
+      </header>
+
+      <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-start">
+        <Card className="items-center gap-4 text-center">
+          <QrDesenhado
+            codigo={ingresso.codigoQr}
+            descricao="QR do seu ingresso para a entrada"
+            className="aspect-square w-full max-w-72 rounded-quadro"
+          />
+          <div className="flex flex-col gap-1">
+            <p className="font-bold">Mostre este QR na entrada</p>
+            <p className="text-sm text-muted-foreground first-letter:uppercase">
+              {formatarDiaEHora(evento.inicio)} · {evento.local}
+            </p>
+          </div>
+          {ingresso.credenciadoEm === null ? (
+            <p className="rounded-pilula bg-cinza-50 px-4 py-2 text-sm font-bold">
+              Ainda não credenciado
+            </p>
+          ) : (
+            <p className="inline-flex items-center gap-2 rounded-pilula bg-check-16 px-4 py-2 text-sm font-bold">
+              <Check aria-hidden className="size-4" />
+              Entrada registrada
+            </p>
+          )}
+        </Card>
+
+        <section className="flex flex-col gap-4" aria-labelledby="presenca">
+          <h2
+            id="presenca"
+            className="inline-flex items-center gap-2 text-titulo-3"
+          >
+            <ScanLine aria-hidden className="size-6" />
+            Presença na sala
+          </h2>
+          {salasAgora.length === 0 ? (
+            <p className="text-muted-foreground">
+              Nenhuma sessão presencial está acontecendo agora. O leitor do QR
+              da sala aparece aqui no horário de cada sessão.
+            </p>
+          ) : (
+            salasAgora.map((sessao) => (
+              <LeitorQrSala key={sessao.id} sessao={sessao} />
+            ))
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

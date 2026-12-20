@@ -1,0 +1,101 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+/**
+ * O pedido de instalação que o Chrome e o Edge mandam quando o app pode ser
+ * instalado. O tipo não está na biblioteca DOM, então só o que usamos.
+ */
+interface PedidoInstalacao extends Event {
+  prompt(): Promise<void>;
+  readonly userChoice: Promise<{ readonly outcome: "accepted" | "dismissed" }>;
+}
+
+const ehPedidoInstalacao = (evento: Event): evento is PedidoInstalacao =>
+  "prompt" in evento && "userChoice" in evento;
+
+let pedido: PedidoInstalacao | null = null;
+let instalado = false;
+/** A causa, quando o service worker não registrou: sem ele, nada instala. */
+let falhaServiceWorker: string | null = null;
+const ouvintes = new Set<() => void>();
+let formaAtual: FormaInstalacao | null = null;
+const avisar = () => {
+  formaAtual = lerForma();
+  for (const ouvinte of ouvintes) ouvinte();
+};
+
+/**
+ * Registra o service worker e guarda o pedido de instalação, que pode chegar
+ * antes de a tela de login montar. Chamado uma vez, na raiz do app.
+ */
+export const prepararInstalacao = () => {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch((erro: unknown) => {
+      // Sem service worker o app funciona, mas não instala: a falha aparece
+      // na tela de login, com a causa.
+      falhaServiceWorker = erro instanceof Error ? erro.message : String(erro);
+      avisar();
+    });
+  }
+  addEventListener("beforeinstallprompt", (evento) => {
+    if (!ehPedidoInstalacao(evento)) return;
+    evento.preventDefault();
+    pedido = evento;
+    avisar();
+  });
+  addEventListener("appinstalled", () => {
+    pedido = null;
+    instalado = true;
+    avisar();
+  });
+};
+
+export type FormaInstalacao =
+  | { readonly forma: "indisponivel" }
+  | { readonly forma: "instalado" }
+  | { readonly forma: "botao"; readonly instalar: () => Promise<void> }
+  | { readonly forma: "ios" }
+  | { readonly forma: "falhou"; readonly motivo: string };
+
+const instalar = async () => {
+  if (pedido === null) return;
+  const atual = pedido;
+  await atual.prompt();
+  const escolha = await atual.userChoice;
+  if (escolha.outcome === "accepted") {
+    pedido = null;
+    instalado = true;
+  }
+  avisar();
+};
+
+const lerForma = (): FormaInstalacao => {
+  if (instalado || matchMedia("(display-mode: standalone)").matches) {
+    return { forma: "instalado" };
+  }
+  if (falhaServiceWorker !== null) {
+    return { forma: "falhou", motivo: falhaServiceWorker };
+  }
+  if (pedido !== null) return { forma: "botao", instalar };
+  // O Safari do iPhone não manda o pedido: instala pelo menu Compartilhar.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return { forma: "ios" };
+  return { forma: "indisponivel" };
+};
+
+const INDISPONIVEL: FormaInstalacao = { forma: "indisponivel" };
+
+export const useInstalacao = (): FormaInstalacao => {
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const assinar = (ouvinte: () => void) => {
+    ouvintes.add(ouvinte);
+    return () => {
+      ouvintes.delete(ouvinte);
+    };
+  };
+  const lerInstantaneo = () => {
+    if (!montado) return INDISPONIVEL;
+    if (formaAtual === null) formaAtual = lerForma();
+    return formaAtual;
+  };
+  return useSyncExternalStore(assinar, lerInstantaneo, () => INDISPONIVEL);
+};

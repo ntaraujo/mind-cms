@@ -9,13 +9,21 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AlunoRouteImport } from "./routes/_aluno";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
+import { Route as SalaRouteImport } from "./routes/sala";
 import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
 import { Route as AlunoInicioRouteImport } from "./routes/_aluno/inicio";
+import { Route as AlunoNotificacoesRouteImport } from "./routes/_aluno/notificacoes";
+import { Route as AlunoPerfilInicialRouteImport } from "./routes/_aluno/perfil-inicial";
+import { Route as AlunoPrivacidadeRouteImport } from "./routes/_aluno/privacidade";
 import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
+import { Route as AlunoTutorRouteImport } from "./routes/_aluno/tutor";
 import { Route as SeloCodigoSeloRouteImport } from "./routes/selo.$codigoSelo";
 import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aulaId";
 import { Route as AlunoCursosCursoIdRouteImport } from "./routes/_aluno/cursos.$cursoId";
+import { Route as AlunoEventosIndexRouteImport } from "./routes/_aluno/eventos.index";
 import { Route as AlunoJornadasJornadaIdRouteImport } from "./routes/_aluno/jornadas.$jornadaId";
+import { Route as AlunoEventosEventoIdIndexRouteImport } from "./routes/_aluno/eventos.$eventoId.index";
+import { Route as AlunoEventosEventoIdIngressoRouteImport } from "./routes/_aluno/eventos.$eventoId.ingresso";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -36,6 +44,11 @@ const EsqueciASenhaRoute = EsqueciASenhaRouteImport.update({
   path: "/esqueci-a-senha",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SalaRoute = SalaRouteImport.update({
+  id: "/sala",
+  path: "/sala",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const AlunoCatalogoRoute = AlunoCatalogoRouteImport.update({
   id: "/catalogo",
   path: "/catalogo",
@@ -46,9 +59,29 @@ const AlunoInicioRoute = AlunoInicioRouteImport.update({
   path: "/inicio",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AlunoNotificacoesRoute = AlunoNotificacoesRouteImport.update({
+  id: "/notificacoes",
+  path: "/notificacoes",
+  getParentRoute: () => AlunoRoute,
+} as any);
+const AlunoPerfilInicialRoute = AlunoPerfilInicialRouteImport.update({
+  id: "/perfil-inicial",
+  path: "/perfil-inicial",
+  getParentRoute: () => AlunoRoute,
+} as any);
+const AlunoPrivacidadeRoute = AlunoPrivacidadeRouteImport.update({
+  id: "/privacidade",
+  path: "/privacidade",
+  getParentRoute: () => AlunoRoute,
+} as any);
 const AlunoProgressoRoute = AlunoProgressoRouteImport.update({
   id: "/progresso",
   path: "/progresso",
+  getParentRoute: () => AlunoRoute,
+} as any);
+const AlunoTutorRoute = AlunoTutorRouteImport.update({
+  id: "/tutor",
+  path: "/tutor",
   getParentRoute: () => AlunoRoute,
 } as any);
 const SeloCodigoSeloRoute = SeloCodigoSeloRouteImport.update({
@@ -66,35 +99,68 @@ const AlunoCursosCursoIdRoute = AlunoCursosCursoIdRouteImport.update({
   path: "/cursos/$cursoId",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AlunoEventosIndexRoute = AlunoEventosIndexRouteImport.update({
+  id: "/eventos/",
+  path: "/eventos/",
+  getParentRoute: () => AlunoRoute,
+} as any);
 const AlunoJornadasJornadaIdRoute = AlunoJornadasJornadaIdRouteImport.update({
   id: "/jornadas/$jornadaId",
   path: "/jornadas/$jornadaId",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AlunoEventosEventoIdIndexRoute =
+  AlunoEventosEventoIdIndexRouteImport.update({
+    id: "/eventos/$eventoId/",
+    path: "/eventos/$eventoId/",
+    getParentRoute: () => AlunoRoute,
+  } as any);
+const AlunoEventosEventoIdIngressoRoute =
+  AlunoEventosEventoIdIngressoRouteImport.update({
+    id: "/eventos/$eventoId/ingresso",
+    path: "/eventos/$eventoId/ingresso",
+    getParentRoute: () => AlunoRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
+  "/sala": typeof SalaRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
+  "/notificacoes": typeof AlunoNotificacoesRoute;
+  "/perfil-inicial": typeof AlunoPerfilInicialRoute;
+  "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
+  "/tutor": typeof AlunoTutorRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/eventos/": typeof AlunoEventosIndexRoute;
+  "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
+  "/sala": typeof SalaRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
+  "/notificacoes": typeof AlunoNotificacoesRoute;
+  "/perfil-inicial": typeof AlunoPerfilInicialRoute;
+  "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
+  "/tutor": typeof AlunoTutorRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/eventos": typeof AlunoEventosIndexRoute;
+  "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/eventos/$eventoId": typeof AlunoEventosEventoIdIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -102,13 +168,21 @@ export interface FileRoutesById {
   "/_aluno": typeof AlunoRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
+  "/sala": typeof SalaRoute;
   "/_aluno/catalogo": typeof AlunoCatalogoRoute;
   "/_aluno/inicio": typeof AlunoInicioRoute;
+  "/_aluno/notificacoes": typeof AlunoNotificacoesRoute;
+  "/_aluno/perfil-inicial": typeof AlunoPerfilInicialRoute;
+  "/_aluno/privacidade": typeof AlunoPrivacidadeRoute;
   "/_aluno/progresso": typeof AlunoProgressoRoute;
+  "/_aluno/tutor": typeof AlunoTutorRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
   "/_aluno/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/_aluno/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/_aluno/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
+  "/_aluno/eventos/": typeof AlunoEventosIndexRoute;
+  "/_aluno/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/_aluno/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -116,38 +190,62 @@ export interface FileRouteTypes {
     | "/"
     | "/entrar"
     | "/esqueci-a-senha"
+    | "/sala"
     | "/catalogo"
     | "/inicio"
+    | "/notificacoes"
+    | "/perfil-inicial"
+    | "/privacidade"
     | "/progresso"
+    | "/tutor"
     | "/selo/$codigoSelo"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
-    | "/jornadas/$jornadaId";
+    | "/jornadas/$jornadaId"
+    | "/eventos/"
+    | "/eventos/$eventoId/ingresso"
+    | "/eventos/$eventoId/";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
     | "/entrar"
     | "/esqueci-a-senha"
+    | "/sala"
     | "/catalogo"
     | "/inicio"
+    | "/notificacoes"
+    | "/perfil-inicial"
+    | "/privacidade"
     | "/progresso"
+    | "/tutor"
     | "/selo/$codigoSelo"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
-    | "/jornadas/$jornadaId";
+    | "/jornadas/$jornadaId"
+    | "/eventos"
+    | "/eventos/$eventoId/ingresso"
+    | "/eventos/$eventoId";
   id:
     | "__root__"
     | "/"
     | "/_aluno"
     | "/entrar"
     | "/esqueci-a-senha"
+    | "/sala"
     | "/_aluno/catalogo"
     | "/_aluno/inicio"
+    | "/_aluno/notificacoes"
+    | "/_aluno/perfil-inicial"
+    | "/_aluno/privacidade"
     | "/_aluno/progresso"
+    | "/_aluno/tutor"
     | "/selo/$codigoSelo"
     | "/_aluno/aulas/$aulaId"
     | "/_aluno/cursos/$cursoId"
-    | "/_aluno/jornadas/$jornadaId";
+    | "/_aluno/jornadas/$jornadaId"
+    | "/_aluno/eventos/"
+    | "/_aluno/eventos/$eventoId/ingresso"
+    | "/_aluno/eventos/$eventoId/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -155,6 +253,7 @@ export interface RootRouteChildren {
   AlunoRoute: typeof AlunoRouteWithChildren;
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
+  SalaRoute: typeof SalaRoute;
   SeloCodigoSeloRoute: typeof SeloCodigoSeloRoute;
 }
 
@@ -188,6 +287,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof EsqueciASenhaRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/sala": {
+      id: "/sala";
+      path: "/sala";
+      fullPath: "/sala";
+      preLoaderRoute: typeof SalaRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/_aluno/catalogo": {
       id: "/_aluno/catalogo";
       path: "/catalogo";
@@ -202,11 +308,39 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoInicioRouteImport;
       parentRoute: typeof AlunoRoute;
     };
+    "/_aluno/notificacoes": {
+      id: "/_aluno/notificacoes";
+      path: "/notificacoes";
+      fullPath: "/notificacoes";
+      preLoaderRoute: typeof AlunoNotificacoesRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/perfil-inicial": {
+      id: "/_aluno/perfil-inicial";
+      path: "/perfil-inicial";
+      fullPath: "/perfil-inicial";
+      preLoaderRoute: typeof AlunoPerfilInicialRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/privacidade": {
+      id: "/_aluno/privacidade";
+      path: "/privacidade";
+      fullPath: "/privacidade";
+      preLoaderRoute: typeof AlunoPrivacidadeRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
     "/_aluno/progresso": {
       id: "/_aluno/progresso";
       path: "/progresso";
       fullPath: "/progresso";
       preLoaderRoute: typeof AlunoProgressoRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/tutor": {
+      id: "/_aluno/tutor";
+      path: "/tutor";
+      fullPath: "/tutor";
+      preLoaderRoute: typeof AlunoTutorRouteImport;
       parentRoute: typeof AlunoRoute;
     };
     "/selo/$codigoSelo": {
@@ -230,11 +364,32 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoCursosCursoIdRouteImport;
       parentRoute: typeof AlunoRoute;
     };
+    "/_aluno/eventos/": {
+      id: "/_aluno/eventos/";
+      path: "/eventos";
+      fullPath: "/eventos/";
+      preLoaderRoute: typeof AlunoEventosIndexRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
     "/_aluno/jornadas/$jornadaId": {
       id: "/_aluno/jornadas/$jornadaId";
       path: "/jornadas/$jornadaId";
       fullPath: "/jornadas/$jornadaId";
       preLoaderRoute: typeof AlunoJornadasJornadaIdRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/eventos/$eventoId/": {
+      id: "/_aluno/eventos/$eventoId/";
+      path: "/eventos/$eventoId";
+      fullPath: "/eventos/$eventoId/";
+      preLoaderRoute: typeof AlunoEventosEventoIdIndexRouteImport;
+      parentRoute: typeof AlunoRoute;
+    };
+    "/_aluno/eventos/$eventoId/ingresso": {
+      id: "/_aluno/eventos/$eventoId/ingresso";
+      path: "/eventos/$eventoId/ingresso";
+      fullPath: "/eventos/$eventoId/ingresso";
+      preLoaderRoute: typeof AlunoEventosEventoIdIngressoRouteImport;
       parentRoute: typeof AlunoRoute;
     };
   }
@@ -243,19 +398,33 @@ declare module "@tanstack/react-router" {
 interface AlunoRouteChildren {
   AlunoCatalogoRoute: typeof AlunoCatalogoRoute;
   AlunoInicioRoute: typeof AlunoInicioRoute;
+  AlunoNotificacoesRoute: typeof AlunoNotificacoesRoute;
+  AlunoPerfilInicialRoute: typeof AlunoPerfilInicialRoute;
+  AlunoPrivacidadeRoute: typeof AlunoPrivacidadeRoute;
   AlunoProgressoRoute: typeof AlunoProgressoRoute;
+  AlunoTutorRoute: typeof AlunoTutorRoute;
   AlunoAulasAulaIdRoute: typeof AlunoAulasAulaIdRoute;
   AlunoCursosCursoIdRoute: typeof AlunoCursosCursoIdRoute;
   AlunoJornadasJornadaIdRoute: typeof AlunoJornadasJornadaIdRoute;
+  AlunoEventosIndexRoute: typeof AlunoEventosIndexRoute;
+  AlunoEventosEventoIdIngressoRoute: typeof AlunoEventosEventoIdIngressoRoute;
+  AlunoEventosEventoIdIndexRoute: typeof AlunoEventosEventoIdIndexRoute;
 }
 
 const AlunoRouteChildren: AlunoRouteChildren = {
   AlunoCatalogoRoute: AlunoCatalogoRoute,
   AlunoInicioRoute: AlunoInicioRoute,
+  AlunoNotificacoesRoute: AlunoNotificacoesRoute,
+  AlunoPerfilInicialRoute: AlunoPerfilInicialRoute,
+  AlunoPrivacidadeRoute: AlunoPrivacidadeRoute,
   AlunoProgressoRoute: AlunoProgressoRoute,
+  AlunoTutorRoute: AlunoTutorRoute,
   AlunoAulasAulaIdRoute: AlunoAulasAulaIdRoute,
   AlunoCursosCursoIdRoute: AlunoCursosCursoIdRoute,
   AlunoJornadasJornadaIdRoute: AlunoJornadasJornadaIdRoute,
+  AlunoEventosIndexRoute: AlunoEventosIndexRoute,
+  AlunoEventosEventoIdIngressoRoute: AlunoEventosEventoIdIngressoRoute,
+  AlunoEventosEventoIdIndexRoute: AlunoEventosEventoIdIndexRoute,
 };
 
 const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
@@ -265,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlunoRoute: AlunoRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
+  SalaRoute: SalaRoute,
   SeloCodigoSeloRoute: SeloCodigoSeloRoute,
 };
 export const routeTree = rootRouteImport

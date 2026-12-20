@@ -1,15 +1,22 @@
-import type { ReactNode } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   ArrowRight,
+  CalendarCheck,
   CalendarDays,
+  LoaderCircle,
+  Ticket,
   MapPin,
   PlayCircle,
   Video,
   FileText,
 } from "lucide-react";
 
-import type { CursoId, ProgressoAula } from "@mind/contrato";
+import type { CursoId, EventoAoVivoId, ProgressoAula } from "@mind/contrato";
+
+import { PorQueEstouVendo } from "@/componentes/por-que";
+import { Button } from "@/componentes/ui/button";
+import { chamar } from "@/contrato/erros";
 
 import { CartaoCurso } from "../../componentes/curso";
 import { EstadoVazio } from "../../componentes/estados";
@@ -36,11 +43,25 @@ import { Card } from "@/componentes/ui/card";
 
 export const Route = createFileRoute("/_aluno/inicio")({
   loader: async ({ context: { cliente } }) => {
-    const [inicio, catalogo, progresso] = await Promise.all([
+    const [inicio, catalogo, progresso, perfilInicial] = await Promise.all([
       cliente.recomendacao.inicio(),
       cliente.conteudo.catalogo(),
       cliente.progresso.meu(),
+      cliente.recomendacao.perfilInicial(),
     ]);
+    const ingresso =
+      inicio.proximoEvento === null
+        ? null
+        : await chamar(
+            cliente.eventosAoVivo.ingresso({
+              eventoId: inicio.proximoEvento.evento.id,
+            }),
+          ).then((resultado) => {
+            if (resultado.ok) return resultado.valor;
+            // Sem presença confirmada, o Eventos ao vivo responde que não há ingresso.
+            if (resultado.codigo === "NAO_ENCONTRADO") return null;
+            throw new Error(resultado.mensagem);
+          });
     const continuar =
       inicio.continuar === null
         ? null
@@ -54,7 +75,15 @@ export const Route = createFileRoute("/_aluno/inicio")({
         : await cliente.conteudo.aula({
             aulaId: inicio.lembreteReflexao.aulaId,
           });
-    return { inicio, catalogo, progresso, continuar, lembrete };
+    return {
+      inicio,
+      catalogo,
+      progresso,
+      continuar,
+      lembrete,
+      perfilInicial,
+      ingresso,
+    };
   },
   head: () => ({ meta: [{ title: "Início · Trilhas" }] }),
   component: TelaInicio,
@@ -99,9 +128,19 @@ const textoAndamento = (progresso: ProgressoAula): string => {
 };
 
 function TelaInicio() {
-  const { inicio, catalogo, progresso, continuar, lembrete } =
-    Route.useLoaderData();
-  const { perfil } = Route.useRouteContext();
+  const {
+    inicio,
+    catalogo,
+    progresso,
+    continuar,
+    lembrete,
+    perfilInicial,
+    ingresso,
+  } = Route.useLoaderData();
+  const { perfil, cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [confirmando, setConfirmando] = useState(false);
+  const [erroPresenca, setErroPresenca] = useState<string | null>(null);
   const cursos = indexarCatalogo(catalogo.jornadas);
   const cursoDe = (cursoId: CursoId): CursoComJornada => {
     const item = cursos.get(cursoId);
@@ -110,6 +149,23 @@ function TelaInicio() {
     return item;
   };
   const primeiroNome = perfil.nome.split(" ")[0];
+
+  const confirmarPresenca = async (eventoId: EventoAoVivoId) => {
+    setConfirmando(true);
+    setErroPresenca(null);
+    const resultado = await chamar(
+      cliente.eventosAoVivo.inscrever({ eventoId }),
+    );
+    setConfirmando(false);
+    if (!resultado.ok) {
+      setErroPresenca(`Não conseguimos confirmar: ${resultado.mensagem}`);
+      return;
+    }
+    await router.navigate({
+      to: "/eventos/$eventoId/ingresso",
+      params: { eventoId },
+    });
+  };
   const nadaEmAndamento =
     inicio.obrigatorios.length === 0 && continuar === null;
 
@@ -128,6 +184,28 @@ function TelaInicio() {
               : "Escolha um curso no catálogo para começar. Uma aula por vez já conta."}
         </p>
       </header>
+
+      {perfilInicial.estado === "pendente" ? (
+        <section className="flex animate-revelar flex-col gap-4 rounded-cartao bg-coral-8 p-6 md:flex-row md:items-center md:justify-between md:p-8">
+          <div className="flex flex-col gap-2">
+            <p className="rotulo">Opcional · 3 minutos</p>
+            <h2 className="text-titulo-3">
+              Conte um pouco de você para a gente sugerir uma trilha
+            </h2>
+            <p className="leitura text-sm text-muted-foreground">
+              Cargo, objetivos e o tempo que você tem por semana. O check-in de
+              bem-estar só entra se você consentir.
+            </p>
+          </div>
+          <Link
+            to="/perfil-inicial"
+            className={buttonVariants({ variant: "default" })}
+          >
+            Responder o perfil
+            <ArrowRight aria-hidden />
+          </Link>
+        </section>
+      ) : null}
 
       {inicio.obrigatorios.length > 0 ? (
         <Secao rotulo="Da sua empresa" titulo="Obrigatórios com prazo">
@@ -157,6 +235,12 @@ function TelaInicio() {
                         {obrigatorio.origem.textoVisivel}
                       </p>
                     )}
+                    <PorQueEstouVendo
+                      cliente={cliente}
+                      itemId={`obrigatorio:${obrigatorio.cursoId}`}
+                      origem={obrigatorio.origem}
+                      assunto={`o curso ${curso.titulo} como obrigatório`}
+                    />
                   </CartaoCurso>
                 </li>
               );
@@ -268,6 +352,54 @@ function TelaInicio() {
                         · {evento.local}
                       </span>
                     </p>
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      {ingresso === null ? (
+                        <Button
+                          onClick={() => void confirmarPresenca(evento.id)}
+                          disabled={confirmando}
+                        >
+                          {confirmando ? (
+                            <LoaderCircle
+                              aria-hidden
+                              className="animate-spin"
+                            />
+                          ) : (
+                            <CalendarCheck aria-hidden />
+                          )}
+                          Confirmar presença
+                        </Button>
+                      ) : (
+                        <Link
+                          to="/eventos/$eventoId/ingresso"
+                          params={{ eventoId: evento.id }}
+                          className={buttonVariants({ variant: "default" })}
+                        >
+                          <Ticket aria-hidden />
+                          Ver ingresso
+                        </Link>
+                      )}
+                      <Link
+                        to="/eventos/$eventoId"
+                        params={{ eventoId: evento.id }}
+                        className={buttonVariants({ variant: "outline" })}
+                      >
+                        Ver sessões
+                      </Link>
+                      <PorQueEstouVendo
+                        cliente={cliente}
+                        itemId={`evento:${evento.id}`}
+                        origem={inicio.proximoEvento.origem}
+                        assunto="este encontro"
+                      />
+                    </div>
+                    {erroPresenca === null ? null : (
+                      <p
+                        role="alert"
+                        className="text-sm font-bold text-destructive"
+                      >
+                        {erroPresenca}
+                      </p>
+                    )}
                   </div>
                 </article>
               </Card>
@@ -338,6 +470,12 @@ function TelaInicio() {
                       <span className="font-bold">Por que este? </span>
                       {recomendado.motivo}
                     </p>
+                    <PorQueEstouVendo
+                      cliente={cliente}
+                      itemId={`recomendado:${recomendado.cursoId}`}
+                      origem={recomendado.origem}
+                      assunto={`a recomendação de ${curso.titulo}`}
+                    />
                   </CartaoCurso>
                 </li>
               );

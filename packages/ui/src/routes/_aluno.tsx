@@ -12,6 +12,9 @@ export const Route = createFileRoute("/_aluno")({
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
     if (!resultado.ok) throw new Error(resultado.mensagem);
+    // A equipe da plataforma não é aluna: a tela dela é a da sala.
+    if (!resultado.valor.papeis.includes("aluno"))
+      throw redirect({ to: "/sala" });
     const perfil = await context.cliente.identidade.perfil();
     return { sessao: resultado.valor, perfil };
   },
