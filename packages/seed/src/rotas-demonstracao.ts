@@ -43,7 +43,7 @@ type EventoDemonstracaoParaRotas = {
   readonly evento: CriarEventoAoVivo;
   readonly sessoes: readonly (CriarSessaoAoVivo extends infer Sessao
     ? Sessao extends CriarSessaoAoVivo
-      ? Omit<Sessao, "eventoId">
+      ? Omit<Sessao, "eventoId" | "empresaId">
       : never
     : never)[];
 };
@@ -287,12 +287,16 @@ export const materializarEventosDemonstracao = async (
         chave,
       );
     }
-    const detalhe = await cliente.detalhe({ eventoId: atual.id });
+    const detalhe = await cliente.detalhe({
+      eventoId: atual.id,
+      empresaId: esperado.empresaId,
+    });
     const existentes = [...detalhe.sessoes];
     for (const sessao of sessoes) {
       const desejada = criarSessaoAoVivoSchema.parse({
         ...sessao,
         eventoId: atual.id,
+        empresaId: esperado.empresaId,
       });
       const chaveSessao = `${chave}/${desejada.titulo}/${desejada.inicio}`;
       const encontrada = unico(
@@ -306,7 +310,7 @@ export const materializarEventosDemonstracao = async (
         existentes.push(await cliente.criarSessao(desejada));
       } else {
         const { id: _id, gravacaoId: _gravacao, ...visivel } = encontrada;
-        const { link: _link, ...comparavel } = desejada;
+        const { link: _link, empresaId: _alvo, ...comparavel } = desejada;
         const schemaVisivel = sessaoAoVivoSchema.omit({
           id: true,
           gravacaoId: true,

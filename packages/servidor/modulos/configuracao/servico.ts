@@ -1,11 +1,15 @@
 import {
   alvosDaConfiguracao,
+  chavesMinhaConfiguracao,
+  contextoMinhaConfiguracao,
   escopoDoAlvo,
   eventoDominioIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverMinhaConfiguracao,
   sobrescritaIdSchema,
   type AlvoConfiguracao,
+  type ContextoAutenticado,
   type FiltroSobrescritas,
   type GravarSobrescrita,
   type RemoverSobrescrita,
@@ -14,7 +18,7 @@ import {
   type RegistroSobrescrita,
   type SobrescritaConfiguracao,
 } from "@mind/contrato";
-import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { Clock, Data, Effect } from "effect";
 
 import {
@@ -58,6 +62,58 @@ export const lerConfiguracao = (
           );
         return resolverCadeiasConfiguracao(
           entrada.chave,
+          linhas.map(({ id, registro }) => ({ id, ...registro })),
+          agora,
+        );
+      }),
+    );
+  });
+
+export const registrarNegacaoMinhaConfiguracao = (
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        yield* transacao.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: new Date(agora).toISOString(),
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "acesso_negado",
+            recurso: "configuracao.minhaConfiguracao",
+          },
+        });
+      }),
+    );
+  });
+
+export const lerMinhaConfiguracao = (
+  credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(credencial, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        const alvos = alvosDaConfiguracao(
+          contextoMinhaConfiguracao(credencial),
+        );
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              inArray(tabela.chave, chavesMinhaConfiguracao),
+              or(...alvos.map(mesmoAlvo)),
+            ),
+          );
+        return resolverMinhaConfiguracao(
           linhas.map(({ id, registro }) => ({ id, ...registro })),
           agora,
         );
