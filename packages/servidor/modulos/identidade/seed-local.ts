@@ -13,7 +13,6 @@ import {
   contaIdentidade,
   empresaIdentidade,
   membroIdentidade,
-  nomeCertificadoIdentidade,
   usuarioIdentidade,
 } from "./schema";
 
@@ -110,15 +109,9 @@ await Effect.runPromise(
         organizationId: membro.empresaId,
         userId: membro.id,
         role: membro.papel,
+        nomeCertificado: membro.papel === "aluno" ? membro.nome : null,
         createdAt: agora,
       });
-      if (membro.papel === "aluno") {
-        await tx.insert(nomeCertificadoIdentidade).values({
-          empresaId: membro.empresaId,
-          usuarioId: membro.id,
-          nome: membro.nome,
-        });
-      }
     }
     await tx.execute(
       sql`select set_config('app.empresa_id', 'empresa-ponte', true)`,
@@ -128,12 +121,8 @@ await Effect.runPromise(
       organizationId: "empresa-ponte",
       userId: "usuario-marina",
       role: "aluno",
+      nomeCertificado: "Marina Duarte",
       createdAt: new Date(agora.getTime() + 1),
-    });
-    await tx.insert(nomeCertificadoIdentidade).values({
-      empresaId: "empresa-ponte",
-      usuarioId: "usuario-marina",
-      nome: "Marina Duarte",
     });
   }),
 );
