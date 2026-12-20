@@ -37,10 +37,11 @@ const chaveConfiguracaoSchema = z.union(
   valorConfiguracaoSchema.options.map((schema) => schema.shape.chave),
 );
 
-const globalSchema = z.strictObject({ camada: z.literal("global") });
+export const alvoGlobalConfiguracaoSchema = z.strictObject({
+  camada: z.literal("global"),
+});
 
-export const alvoConfiguracaoSchema = z.discriminatedUnion("camada", [
-  globalSchema,
+export const alvoDaEmpresaConfiguracaoSchema = z.discriminatedUnion("camada", [
   z.strictObject({ camada: z.literal("empresa"), empresaId: empresaIdSchema }),
   z.strictObject({
     camada: z.literal("turma"),
@@ -57,6 +58,10 @@ export const alvoConfiguracaoSchema = z.discriminatedUnion("camada", [
     empresaId: empresaIdSchema,
     alunoId: usuarioIdSchema,
   }),
+]);
+export const alvoConfiguracaoSchema = z.discriminatedUnion("camada", [
+  alvoGlobalConfiguracaoSchema,
+  alvoDaEmpresaConfiguracaoSchema,
 ]);
 export type AlvoConfiguracao = z.infer<typeof alvoConfiguracaoSchema>;
 

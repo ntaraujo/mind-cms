@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import {
   ServicoBanco,
   type ContextoBanco,
+  type ContextoGlobalConfiguracao,
   type criarServicoBanco,
 } from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
@@ -19,20 +20,19 @@ import {
   removerSobrescrita,
 } from "./servico";
 
-type Autorizacao = {
-  readonly banco: ContextoBanco;
+type Autorizacao<Banco> = {
+  readonly banco: Banco;
   readonly origem: OrigemSobrescrita;
 };
 
-const autorizar = (
+const autorizarEmpresa = (
   credencial: CredencialGestao,
   escopo: keyof typeof configuracaoEscoposApi,
-  empresaAlvo: EmpresaId | null,
-): Autorizacao | null => {
-  const empresaId = empresaAlvo ?? credencial.contexto.empresaId;
+  empresaId: EmpresaId,
+): Autorizacao<ContextoBanco> | null => {
   if (credencial.tipo === "chave-api") {
     const { contexto } = credencial;
-    return empresaAlvo === contexto.empresaId &&
+    return empresaId === contexto.empresaId &&
       contexto.escopos.includes(configuracaoEscoposApi[escopo])
       ? {
           banco: { empresaId, usuarioId: null },
@@ -45,13 +45,29 @@ const autorizar = (
   const plataforma = contexto.papeis.includes("plataforma");
   if (
     !plataforma &&
-    !(contexto.papeis.includes("admin") && empresaAlvo === contexto.empresaId)
+    !(contexto.papeis.includes("admin") && empresaId === contexto.empresaId)
   ) {
     return null;
   }
   return {
     banco: { empresaId, usuarioId: contexto.usuarioId },
     origem: { tipo: "usuario", usuarioId: contexto.usuarioId },
+  };
+};
+
+const autorizarGlobal = (
+  credencial: CredencialGestao,
+): Autorizacao<ContextoGlobalConfiguracao> | null => {
+  if (
+    credencial.tipo !== "sessao" ||
+    !credencial.contexto.papeis.includes("plataforma")
+  ) {
+    return null;
+  }
+  const { usuarioId } = credencial.contexto;
+  return {
+    banco: { escopo: "configuracao-global", usuarioId },
+    origem: { tipo: "usuario", usuarioId },
   };
 };
 
@@ -73,7 +89,7 @@ export const criarRotasConfiguracao = (
   return {
     ler: comSessaoOuChaveApi(configuracaoContrato.ler).handler(
       ({ context, input, errors }) => {
-        const acesso = autorizar(
+        const acesso = autorizarEmpresa(
           context.credencial,
           "ler",
           input.contexto.empresaId,
@@ -93,11 +109,14 @@ export const criarRotasConfiguracao = (
     ),
     gravar: comSessaoOuChaveApi(configuracaoContrato.gravar).handler(
       ({ context, input, errors }) => {
-        const acesso = autorizar(
-          context.credencial,
-          "alterar",
-          input.alvo.camada === "global" ? null : input.alvo.empresaId,
-        );
+        const acesso =
+          input.alvo.camada === "global"
+            ? autorizarGlobal(context.credencial)
+            : autorizarEmpresa(
+                context.credencial,
+                "alterar",
+                input.alvo.empresaId,
+              );
         if (acesso === null) {
           throw errors.SEM_PERMISSAO();
         }
@@ -106,11 +125,14 @@ export const criarRotasConfiguracao = (
     ),
     remover: comSessaoOuChaveApi(configuracaoContrato.remover).handler(
       ({ context, input, errors }) => {
-        const acesso = autorizar(
-          context.credencial,
-          "alterar",
-          input.alvo.camada === "global" ? null : input.alvo.empresaId,
-        );
+        const acesso =
+          input.alvo.camada === "global"
+            ? autorizarGlobal(context.credencial)
+            : autorizarEmpresa(
+                context.credencial,
+                "alterar",
+                input.alvo.empresaId,
+              );
         if (acesso === null) {
           throw errors.SEM_PERMISSAO();
         }

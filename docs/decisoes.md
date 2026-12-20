@@ -20,6 +20,7 @@ Formato: decisão · por quê · alternativas descartadas.
 
 - **Better Auth para identidade; autorização no domínio (Effect) e no banco (RLS)**. O Better Auth não aplica RLS; a ponte é nossa (`SET LOCAL` por transação).
 - **Um banco com isolamento por empresa**, não banco por empresa: suficiente para o case, desenho permite evoluir.
+- **Escopo global explícito para sobrescritas de Configuração** (#38): só sessão com papel plataforma grava ou remove esse alvo. A transação não assume empresa; o evento global de Configuração usa `empresa: null` na mesma saída transacional, com políticas próprias de RLS. Os demais eventos continuam vinculados a uma empresa. Descartado: atribuir a alteração global à empresa da sessão ou inventar uma empresa global.
 - **Filtro de dados pessoais no navegador e regras fixas no servidor**. Descartado: filtro só no servidor (o dado sairia do aparelho); filtro só no navegador (servidor confiaria no cliente).
 
 ## IA

@@ -10,12 +10,13 @@ import {
   type PassoConfiguracao,
   type SobrescritaConfiguracao,
 } from "@mind/contrato";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { Clock, Effect } from "effect";
 
 import {
   ServicoBanco,
   type ContextoBanco,
+  type ContextoExecucaoBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
 import { sobrescritasConfiguracao as tabela } from "./banco";
@@ -104,36 +105,37 @@ export const lerConfiguracao = (
     );
   });
 
-const habilitarAlteracaoGlobal = (
-  transacao: TransacaoComContexto,
-  alvo: AlvoConfiguracao,
-) =>
-  alvo.camada === "global"
-    ? transacao.consultas
-        .execute(sql`select set_config('app.configuracao_global', 'sim', true)`)
-        .pipe(Effect.asVoid)
-    : Effect.void;
-
 const registrarAlteracao = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
-  entrada: IdentificadorSobrescrita,
+  { alvo, chave }: IdentificadorSobrescrita,
   acao: "gravada" | "removida",
 ) =>
   Effect.gen(function* () {
     const agora = yield* Clock.currentTimeMillis;
-    yield* transacao.registrarEvento({
+    const envelope = {
       id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-      tipo: "configuracao.alterada",
       versao: 1,
-      empresa: contexto.empresaId,
       ocorridoEm: new Date(agora).toISOString(),
-      payload: { ...entrada, acao },
-    });
+    };
+    if (alvo.camada === "global") {
+      yield* transacao.registrarEvento({
+        ...envelope,
+        tipo: "configuracao.alterada",
+        empresa: null,
+        payload: { alvo, chave, acao },
+      });
+    } else {
+      yield* transacao.registrarEvento({
+        ...envelope,
+        tipo: "configuracao.alterada",
+        empresa: alvo.empresaId,
+        payload: { alvo, chave, acao },
+      });
+    }
   });
 
 export const gravarSobrescrita = (
-  contexto: ContextoBanco,
+  contexto: ContextoExecucaoBanco,
   entrada: GravarSobrescrita,
   origem: OrigemSobrescrita,
 ) =>
@@ -142,7 +144,6 @@ export const gravarSobrescrita = (
     const registro: SobrescritaConfiguracao = { ...entrada, origem };
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        yield* habilitarAlteracaoGlobal(transacao, entrada.alvo);
         yield* transacao.consultas
           .insert(tabela)
           .values({ registro })
@@ -157,7 +158,6 @@ export const gravarSobrescrita = (
           });
         yield* registrarAlteracao(
           transacao,
-          contexto,
           { alvo: entrada.alvo, chave: entrada.dado.chave },
           "gravada",
         );
@@ -167,21 +167,20 @@ export const gravarSobrescrita = (
   });
 
 export const removerSobrescrita = (
-  contexto: ContextoBanco,
+  contexto: ContextoExecucaoBanco,
   entrada: IdentificadorSobrescrita,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
     return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        yield* habilitarAlteracaoGlobal(transacao, entrada.alvo);
         const removidas = yield* transacao.consultas
           .delete(tabela)
           .where(and(eq(tabela.chave, entrada.chave), mesmoAlvo(entrada.alvo)))
           .returning({ chave: tabela.chave });
         const removida = removidas.length > 0;
         if (removida) {
-          yield* registrarAlteracao(transacao, contexto, entrada, "removida");
+          yield* registrarAlteracao(transacao, entrada, "removida");
         }
         return { removida };
       }),
