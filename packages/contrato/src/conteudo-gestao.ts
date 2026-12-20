@@ -23,6 +23,7 @@ export const dadosCursoSchema = cursoDetalheSchema.omit({
   totalAulas: true,
   tipos: true,
   modulos: true,
+  encontro: true,
 });
 export const dadosModuloSchema = moduloCursoSchema.omit({
   id: true,

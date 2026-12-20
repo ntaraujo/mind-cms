@@ -4,6 +4,7 @@ import type {
   AulaPublicada,
   ContextoAutenticado,
   CursoDetalhe,
+  EventoAoVivoResumo,
   CursoId,
   DocumentoApoioId,
   Jornada,
@@ -21,7 +22,7 @@ import {
   aulasConteudo,
   cursosPublicados,
   jornadasConteudo,
-  modulosConteudo,
+  modulosPublicados,
   versoesAula,
   versoesDocumento,
 } from "./schema";
@@ -51,7 +52,10 @@ export const prepararEscopoConteudo = (
          set_config('app.conteudo_jornadas', ${JSON.stringify(escopo.jornadas)}, true)
 `);
 
-export const leitura = (tx: TransacaoComContexto) => {
+export const leitura = (
+  tx: TransacaoComContexto,
+  encontros: ReadonlyMap<CursoId, EventoAoVivoResumo>,
+) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
     filtro:
@@ -70,11 +74,11 @@ export const leitura = (tx: TransacaoComContexto) => {
             : eq(
                 cursosPublicados.id,
                 db
-                  .select({ cursoId: modulosConteudo.cursoId })
-                  .from(modulosConteudo)
+                  .select({ cursoId: modulosPublicados.cursoId })
+                  .from(modulosPublicados)
                   .innerJoin(
                     aulasConteudo,
-                    eq(aulasConteudo.moduloId, modulosConteudo.id),
+                    eq(aulasConteudo.moduloId, modulosPublicados.id),
                   )
                   .where(eq(aulasConteudo.id, filtro.aulaId)),
               );
@@ -83,7 +87,7 @@ export const leitura = (tx: TransacaoComContexto) => {
       .select({
         jornada: jornadasConteudo,
         curso: cursosPublicados,
-        modulo: modulosConteudo,
+        modulo: modulosPublicados,
         aulaId: aulasConteudo.id,
         dadosAula: versoesAula.dados,
       })
@@ -93,10 +97,13 @@ export const leitura = (tx: TransacaoComContexto) => {
         eq(jornadasConteudo.id, cursosPublicados.jornadaId),
       )
       .innerJoin(
-        modulosConteudo,
-        eq(modulosConteudo.cursoId, cursosPublicados.id),
+        modulosPublicados,
+        eq(modulosPublicados.cursoId, cursosPublicados.id),
       )
-      .innerJoin(aulasConteudo, eq(aulasConteudo.moduloId, modulosConteudo.id))
+      .innerJoin(
+        aulasConteudo,
+        eq(aulasConteudo.moduloId, modulosPublicados.id),
+      )
       .innerJoin(
         versoesAula,
         eq(versoesAula.id, aulasConteudo.versaoPublicadaId),
@@ -106,8 +113,8 @@ export const leitura = (tx: TransacaoComContexto) => {
         asc(jornadasConteudo.id),
         asc(sql`${cursosPublicados.dados}->>'titulo'`),
         asc(cursosPublicados.id),
-        asc(modulosConteudo.posicao),
-        asc(aulasConteudo.posicao),
+        asc(modulosPublicados.posicao),
+        asc(aulasConteudo.posicaoPublicada),
       );
   };
 
@@ -167,8 +174,10 @@ export const leitura = (tx: TransacaoComContexto) => {
           },
         })),
       );
+      const encontro = encontros.get(linha.id);
       const curso: CursoDetalhe = {
         id: linha.id,
+        encontro: encontro === undefined ? null : encontro,
         ...linha.dados,
         modulos: modulosComAulas,
         tipos: [...new Set(aulas.map(({ aula }) => aula.tipo))],

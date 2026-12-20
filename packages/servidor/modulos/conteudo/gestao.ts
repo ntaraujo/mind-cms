@@ -18,7 +18,7 @@ import {
   type JornadaId,
   type ModuloId,
 } from "@mind/contrato";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Data, Effect } from "effect";
 
@@ -30,6 +30,7 @@ import {
   documentosConteudo,
   jornadasConteudo,
   modulosConteudo,
+  modulosPublicados,
   versoesAula,
   versoesDocumento,
 } from "./schema";
@@ -90,6 +91,30 @@ export const gestao = (
   tx: TransacaoComContexto,
 ) => {
   const db = tx.consultas;
+  const verificarJornada = (id: JornadaId) =>
+    db
+      .select({ id: jornadasConteudo.id })
+      .from(jornadasConteudo)
+      .where(eq(jornadasConteudo.id, id))
+      .for("key share")
+      .pipe(Effect.flatMap((linhas) => exigirLinha(linhas, "jornada", id)));
+  const moduloAtivo = (id: ModuloId) =>
+    and(eq(modulosConteudo.id, id), eq(modulosConteudo.rascunhoAtivo, true));
+  const modulosAtivos = (id: CursoId) =>
+    and(
+      eq(modulosConteudo.cursoId, id),
+      eq(modulosConteudo.rascunhoAtivo, true),
+    );
+  const aulaAtiva = (id: AulaId) =>
+    and(eq(aulasConteudo.id, id), eq(aulasConteudo.rascunhoAtivo, true));
+  const aulasAtivas = (id: ModuloId) =>
+    and(eq(aulasConteudo.moduloId, id), eq(aulasConteudo.rascunhoAtivo, true));
+  const camposModulo = {
+    id: modulosConteudo.id,
+    cursoId: modulosConteudo.cursoId,
+    titulo: modulosConteudo.titulo,
+    posicao: modulosConteudo.posicao,
+  };
   const travarCurso = (id: CursoId) =>
     db
       .select({ id: cursosConteudo.id })
@@ -101,14 +126,14 @@ export const gestao = (
     db
       .select()
       .from(modulosConteudo)
-      .where(eq(modulosConteudo.id, id))
+      .where(moduloAtivo(id))
       .for("update")
       .pipe(Effect.flatMap((linhas) => exigirLinha(linhas, "módulo", id)));
   const travarAula = (id: AulaId) =>
     db
       .select()
       .from(aulasConteudo)
-      .where(eq(aulasConteudo.id, id))
+      .where(aulaAtiva(id))
       .for("update")
       .pipe(Effect.flatMap((linhas) => exigirLinha(linhas, "aula", id)));
 
@@ -125,7 +150,7 @@ export const gestao = (
       .pipe(Effect.flatMap((linhas) => exigirLinha(linhas, "curso", id)));
 
   const publicadas = alias(versoesAula, "versoes_publicadas");
-  const aulasEditor = (condicao: ReturnType<typeof eq>) =>
+  const aulasEditor = (condicao: SQL | undefined) =>
     db
       .select({
         id: aulasConteudo.id,
@@ -158,7 +183,7 @@ export const gestao = (
       );
 
   const aulaEditor = (id: AulaId) =>
-    aulasEditor(eq(aulasConteudo.id, id)).pipe(
+    aulasEditor(aulaAtiva(id)).pipe(
       Effect.flatMap((linhas) => exigirLinha(linhas, "aula", id)),
     );
 
@@ -216,6 +241,7 @@ export const gestao = (
         .orderBy(asc(cursosConteudo.id)),
     criarCurso: (dados: DadosCurso) =>
       Effect.gen(function* () {
+        yield* verificarJornada(dados.jornadaId);
         const id = cursoIdSchema.parse(crypto.randomUUID());
         yield* db
           .insert(cursosConteudo)
@@ -224,6 +250,7 @@ export const gestao = (
       }),
     editarCurso: (id: CursoId, dados: DadosCurso) =>
       Effect.gen(function* () {
+        yield* verificarJornada(dados.jornadaId);
         yield* exigirLinha(
           yield* db
             .update(cursosConteudo)
@@ -255,6 +282,39 @@ export const gestao = (
           .insert(cursosPublicados)
           .values(snapshot)
           .onConflictDoUpdate({ target: cursosPublicados.id, set: snapshot });
+        // A topologia pertence ao curso publicado, independentemente dos rascunhos.
+        const modulos = yield* db
+          .select(camposModulo)
+          .from(modulosConteudo)
+          .where(modulosAtivos(id))
+          .for("update");
+        const todosIds = db
+          .select({ id: modulosConteudo.id })
+          .from(modulosConteudo)
+          .where(eq(modulosConteudo.cursoId, id));
+        const ativosIds = modulos.map(({ id }) => id);
+        yield* db
+          .delete(modulosPublicados)
+          .where(eq(modulosPublicados.cursoId, id));
+        yield* db
+          .update(aulasConteudo)
+          .set({ posicaoPublicada: null })
+          .where(inArray(aulasConteudo.moduloId, todosIds));
+        if (modulos.length > 0)
+          yield* db.insert(modulosPublicados).values(modulos);
+        if (ativosIds.length > 0) {
+          yield* db
+            .update(aulasConteudo)
+            .set({
+              posicaoPublicada: sql`${aulasConteudo.posicao}`,
+            })
+            .where(
+              and(
+                inArray(aulasConteudo.moduloId, ativosIds),
+                eq(aulasConteudo.rascunhoAtivo, true),
+              ),
+            );
+        }
         yield* tx.registrarEvento({
           ...dadosEvento(contexto),
           tipo: "curso.publicado",
@@ -264,18 +324,21 @@ export const gestao = (
       }),
 
     listarModulos: (cursoId: CursoId) =>
-      db
-        .select()
-        .from(modulosConteudo)
-        .where(eq(modulosConteudo.cursoId, cursoId))
-        .orderBy(asc(modulosConteudo.posicao)),
+      Effect.gen(function* () {
+        yield* travarCurso(cursoId);
+        return yield* db
+          .select(camposModulo)
+          .from(modulosConteudo)
+          .where(modulosAtivos(cursoId))
+          .orderBy(asc(modulosConteudo.posicao));
+      }),
     criarModulo: (cursoId: CursoId, dados: DadosModulo) =>
       Effect.gen(function* () {
         yield* travarCurso(cursoId);
         const [ultimo] = yield* db
           .select({ posicao: modulosConteudo.posicao })
           .from(modulosConteudo)
-          .where(eq(modulosConteudo.cursoId, cursoId))
+          .where(modulosAtivos(cursoId))
           .orderBy(desc(modulosConteudo.posicao))
           .limit(1);
         const linha = {
@@ -291,15 +354,21 @@ export const gestao = (
       db
         .update(modulosConteudo)
         .set(dados)
-        .where(eq(modulosConteudo.id, id))
-        .returning()
+        .where(moduloAtivo(id))
+        .returning(camposModulo)
         .pipe(Effect.flatMap((linhas) => exigirLinha(linhas, "módulo", id))),
     excluirModulo: (id: ModuloId) =>
       Effect.gen(function* () {
+        yield* travarModulo(id);
+        yield* db
+          .update(aulasConteudo)
+          .set({ rascunhoAtivo: false })
+          .where(aulasAtivas(id));
         yield* exigirLinha(
           yield* db
-            .delete(modulosConteudo)
-            .where(eq(modulosConteudo.id, id))
+            .update(modulosConteudo)
+            .set({ rascunhoAtivo: false })
+            .where(moduloAtivo(id))
             .returning({ id: modulosConteudo.id }),
           "módulo",
           id,
@@ -311,7 +380,7 @@ export const gestao = (
         const atuais = yield* db
           .select({ id: modulosConteudo.id })
           .from(modulosConteudo)
-          .where(eq(modulosConteudo.cursoId, cursoId))
+          .where(modulosAtivos(cursoId))
           .for("update");
         const ordem = yield* verificarOrdem(atuais, ids, cursoId);
         yield* Effect.forEach(
@@ -326,14 +395,17 @@ export const gestao = (
       }),
 
     listarAulas: (moduloId: ModuloId) =>
-      aulasEditor(eq(aulasConteudo.moduloId, moduloId)),
+      Effect.gen(function* () {
+        yield* travarModulo(moduloId);
+        return yield* aulasEditor(aulasAtivas(moduloId));
+      }),
     criarAula: (moduloId: ModuloId, dados: DadosAula) =>
       Effect.gen(function* () {
         yield* travarModulo(moduloId);
         const [ultimo] = yield* db
           .select({ posicao: aulasConteudo.posicao })
           .from(aulasConteudo)
-          .where(eq(aulasConteudo.moduloId, moduloId))
+          .where(aulasAtivas(moduloId))
           .orderBy(desc(aulasConteudo.posicao))
           .limit(1);
         const posicao = ultimo === undefined ? 1 : ultimo.posicao + 1;
@@ -376,7 +448,7 @@ export const gestao = (
           yield* db
             .select({ cursoId: modulosConteudo.cursoId })
             .from(modulosConteudo)
-            .where(eq(modulosConteudo.id, aula.moduloId)),
+            .where(moduloAtivo(aula.moduloId)),
           "módulo",
           aula.moduloId,
         );
@@ -412,8 +484,9 @@ export const gestao = (
       Effect.gen(function* () {
         yield* exigirLinha(
           yield* db
-            .delete(aulasConteudo)
-            .where(eq(aulasConteudo.id, id))
+            .update(aulasConteudo)
+            .set({ rascunhoAtivo: false })
+            .where(aulaAtiva(id))
             .returning({ id: aulasConteudo.id }),
           "aula",
           id,
@@ -425,7 +498,7 @@ export const gestao = (
         const atuais = yield* db
           .select({ id: aulasConteudo.id })
           .from(aulasConteudo)
-          .where(eq(aulasConteudo.moduloId, moduloId))
+          .where(aulasAtivas(moduloId))
           .for("update");
         const ordem = yield* verificarOrdem(atuais, ids, moduloId);
         yield* Effect.forEach(

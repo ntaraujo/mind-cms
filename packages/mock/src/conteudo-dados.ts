@@ -33,6 +33,54 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
   const cursos = new Map<CursoEditor["id"], CursoEditor>();
   const modulos = new Map<ModuloEditor["id"], ModuloEditor>();
   const aulas = new Map<AulaEditor["id"], AulaEditor>();
+  const aulasPublicadasAtuais = new Map<
+    AulaEditor["id"],
+    AulaEditor["publicada"]
+  >();
+  const topologias = new Map<
+    CursoEditor["id"],
+    readonly {
+      readonly modulo: ModuloEditor;
+      readonly aulas: readonly {
+        readonly id: AulaEditor["id"];
+        readonly posicao: number;
+      }[];
+    }[]
+  >();
+  const fotografarTopologia = (id: CursoEditor["id"]) => {
+    const modulosDoCurso = [...modulos.values()].filter(
+      (item) => item.cursoId === id,
+    );
+    const aulasDoModulo = new Map(
+      modulosDoCurso.map((modulo) => [modulo.id, new Array<AulaEditor>()]),
+    );
+    for (const aula of aulas.values()) {
+      const modulo = modulos.get(aula.moduloId);
+      if (modulo === undefined)
+        throw new Error(`Aula sem módulo no acervo: ${aula.id}`);
+      if (modulo.cursoId !== id) continue;
+      const grupo = aulasDoModulo.get(modulo.id);
+      if (grupo === undefined)
+        throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
+      grupo.push(aula);
+    }
+    topologias.set(
+      id,
+      modulosDoCurso
+        .sort((a, b) => a.posicao - b.posicao)
+        .map((modulo) => {
+          const grupo = aulasDoModulo.get(modulo.id);
+          if (grupo === undefined)
+            throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
+          return {
+            modulo,
+            aulas: grupo
+              .sort((a, b) => a.posicao - b.posicao)
+              .map(({ id, posicao }) => ({ id, posicao })),
+          };
+        }),
+    );
+  };
   const versoes = new Map<
     ReturnType<typeof versaoConteudoIdSchema.parse>,
     NonNullable<AulaEditor["publicada"]>
@@ -52,9 +100,8 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       totalAulas: _total,
       tipos: _tipos,
       modulos: _modulos,
-      ...publicado
+      ...dados
     } = base;
-    const dados = { ...publicado, encontro: null };
     cursos.set(id, { id, rascunho: dados, publicado: dados });
     for (const modulo of base.modulos) {
       modulos.set(modulo.id, {
@@ -75,12 +122,14 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
           rascunho: publicada,
           publicada,
         });
+        aulasPublicadasAtuais.set(resumo.id, publicada);
         versoes.set(
           versaoConteudoIdSchema.parse(`semente-${resumo.id}`),
           publicada,
         );
       }
     }
+    fotografarTopologia(id);
     if (aulasCurso.length !== base.totalAulas) {
       throw new Error(`Quantidade de aulas divergente no seed: ${id}`);
     }
@@ -132,23 +181,11 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
     const cursosPublicados = new Map<CursoEditor["id"], CursoCatalogo>();
     const cursosPorSlug = new Map<string, CursoCatalogo>();
     const aulasPublicadas = new Map<AulaEditor["id"], AulaCatalogo>();
-    const modulosDoCurso = new Map<CursoEditor["id"], ModuloEditor[]>();
-    const aulasDoModulo = new Map<ModuloEditor["id"], AulaEditor[]>();
-    for (const modulo of modulos.values()) {
-      const lista = modulosDoCurso.get(modulo.cursoId);
-      if (lista === undefined) modulosDoCurso.set(modulo.cursoId, [modulo]);
-      else lista.push(modulo);
-    }
-    for (const aula of aulas.values()) {
-      const lista = aulasDoModulo.get(aula.moduloId);
-      if (lista === undefined) aulasDoModulo.set(aula.moduloId, [aula]);
-      else lista.push(aula);
-    }
-
     for (const [posicao, curso] of [...cursos.values()].entries()) {
-      if (curso.publicado === null || !jornadas.has(curso.publicado.jornadaId))
-        continue;
-      const { encontro: _encontro, ...dados } = curso.publicado;
+      if (curso.publicado === null) continue;
+      if (!jornadas.has(curso.publicado.jornadaId))
+        throw new Error(`Curso publicado sem jornada: ${curso.id}`);
+      const dados = curso.publicado;
       const cursoOriginal = semente.cursos.get(curso.id);
       const slug = cursoOriginal === undefined ? curso.id : cursoOriginal.slug;
       const ordemNaJornada =
@@ -158,14 +195,15 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       const listaAulas: AulaCatalogo[] = [];
       const listaModulos: CursoCatalogo["base"]["modulos"][number][] = [];
 
-      for (const modulo of (modulosDoCurso.get(curso.id) ?? []).sort(
-        (a, b) => a.posicao - b.posicao,
-      )) {
+      const topologia = topologias.get(curso.id);
+      if (topologia === undefined)
+        throw new Error(`Curso sem topologia publicada: ${curso.id}`);
+      for (const { modulo, aulas: membros } of topologia) {
         const resumos: AulaCatalogo["resumo"][] = [];
-        for (const aula of (aulasDoModulo.get(modulo.id) ?? []).sort(
-          (a, b) => a.posicao - b.posicao,
-        )) {
-          const publicada = aula.publicada;
+        for (const { id: membroId } of membros) {
+          const publicada = aulasPublicadasAtuais.get(membroId);
+          if (publicada === undefined)
+            throw new Error(`Membro sem identidade no acervo: ${membroId}`);
           if (publicada === null) continue;
           const { id, tipo, titulo, duracaoMinutos } = publicada;
           const original = semente.aulas.get(id);
@@ -248,6 +286,8 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
     cursos,
     modulos,
     aulas,
+    aulasPublicadasAtuais,
+    fotografarTopologia,
     versoes,
     documentos,
     versoesDocs,

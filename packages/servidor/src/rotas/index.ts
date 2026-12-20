@@ -58,17 +58,19 @@ export const criarRouter = (
     });
   };
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
+  const eventosAoVivo = criarRotasAoVivo(definidores, {
+    banco: midia.abrirBanco,
+    qr,
+    resolverPacote,
+  });
   return {
     ...criarRotasConteudo(autenticada, {
       abrirBanco: midia.abrirBanco,
       resolverPacote,
+      eventos: createRouterClient(eventosAoVivo),
     }),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
-    eventosAoVivo: criarRotasAoVivo(definidores, {
-      banco: midia.abrirBanco,
-      qr,
-      resolverPacote,
-    }),
+    eventosAoVivo,
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,

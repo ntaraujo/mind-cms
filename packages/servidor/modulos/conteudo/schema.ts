@@ -104,15 +104,31 @@ export const modulosConteudo = pgTable.withRLS(
       .notNull()
       .references(() => cursosConteudo.id, { onDelete: "cascade" }),
     titulo: text("titulo").notNull(),
+    rascunhoAtivo: boolean("rascunho_ativo").notNull().default(true),
+    posicao: integer("posicao").notNull(),
+  },
+  (t) => [
+    index().on(t.cursoId, t.posicao),
+    ...politicas("conteudo_modulos", sql`false`),
+  ],
+);
+
+export const modulosPublicados = pgTable.withRLS(
+  "conteudo_modulos_publicados",
+  {
+    id: text("id").$type<ModuloId>().primaryKey(),
+    cursoId: text("curso_id")
+      .$type<CursoId>()
+      .notNull()
+      .references(() => cursosPublicados.id, { onDelete: "cascade" }),
+    titulo: text("titulo").notNull(),
     posicao: integer("posicao").notNull(),
   },
   (t) => [
     index().on(t.cursoId, t.posicao),
     ...politicas(
-      "conteudo_modulos",
-      sql`
-      exists (select 1 from conteudo_cursos_publicados c where c.id = ${t.cursoId})
-    `,
+      "conteudo_modulos_publicados",
+      sql`exists (select 1 from conteudo_cursos_publicados c where c.id = ${t.cursoId})`,
     ),
   ],
 );
@@ -126,6 +142,8 @@ export const aulasConteudo = pgTable.withRLS(
       .notNull()
       .references(() => modulosConteudo.id, { onDelete: "cascade" }),
     posicao: integer("posicao").notNull(),
+    rascunhoAtivo: boolean("rascunho_ativo").notNull().default(true),
+    posicaoPublicada: integer("posicao_publicada"),
     versaoPublicadaId: text("versao_publicada_id").$type<VersaoConteudoId>(),
   },
   (t) => [
@@ -133,8 +151,8 @@ export const aulasConteudo = pgTable.withRLS(
     ...politicas(
       "conteudo_aulas",
       sql`
-      ${t.versaoPublicadaId} is not null and
-      exists (select 1 from conteudo_modulos m where m.id = ${t.moduloId})
+      ${t.versaoPublicadaId} is not null and ${t.posicaoPublicada} is not null and
+      exists (select 1 from conteudo_modulos_publicados m where m.id = ${t.moduloId})
     `,
     ),
   ],
