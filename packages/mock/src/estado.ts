@@ -11,6 +11,7 @@ import {
   type MetaSemanal,
   type ProgressoAula,
   type ProgressoCurso,
+  type ProgressoDoAluno,
   type Reflexao,
   type SituacaoAula,
   type TrechoAssistido,
@@ -219,6 +220,41 @@ export class EstadoProgresso {
           ? null
           : new Date(Math.max(...atividades)).toISOString(),
     };
+  }
+
+  progressoDoAluno(
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+  ): ProgressoDoAluno | null {
+    const aluno = this.#alunos.get(usuarioId);
+    if (
+      aluno === undefined ||
+      aluno.usuario.empresaId !== empresaId ||
+      !aluno.usuario.papeis.includes("aluno")
+    )
+      return null;
+
+    const cursos = this.cursosDaEmpresa(empresaId).flatMap((curso) => {
+      const {
+        cursoId,
+        matricula,
+        aulasConcluidas,
+        totalAulas,
+        ultimaAtividadeEm,
+      } = this.progressoCurso(usuarioId, curso);
+      return matricula === null
+        ? []
+        : [
+            {
+              cursoId,
+              matriculadoEm: matricula.matriculadoEm,
+              aulasConcluidas,
+              totalAulas,
+              ultimaAtividadeEm,
+            },
+          ];
+    });
+    return { usuarioId, cursos };
   }
 
   /** Matricular de novo não muda nada: a matrícula já existe. */

@@ -34,6 +34,8 @@ import {
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
+import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
 import { criarMockBemEstar } from "./bem-estar";
@@ -462,6 +464,11 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
 
   return {
     identidade: {
+      membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
+        autenticada,
+        usuariosMock,
+        saida,
+      ),
       entrar: publica(contrato.identidade.entrar).handler(
         async ({ input, errors }) => {
           const email = input.email.trim().toLowerCase();
@@ -617,6 +624,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       ),
     },
     progresso: {
+      doAluno: criarRotaProgressoDoAluno(autenticada, estado),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);

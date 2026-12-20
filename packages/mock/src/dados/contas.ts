@@ -8,6 +8,11 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import {
+  cursosDashboardMock,
+  gruposMembrosDashboard,
+} from "./membros-dashboard";
+
 /**
  * Empresas, pessoas e o histórico com que o mock sobe. As datas são relativas
  * ao momento em que ele sobe, para o Início e a meta semanal mostrarem a
@@ -38,8 +43,8 @@ export interface UsuarioMock {
   readonly empresaId: EmpresaId;
   readonly nome: string;
   readonly email: string;
-  /** SHA-256 de `email:senha`, em hexadecimal. A senha não fica no repositório. */
-  readonly senhaHash: string;
+  /** Hash do login de demonstração, ou `null` para membros sem login. */
+  readonly senhaHash: string | null;
   readonly papeis: readonly Papel[];
   /** O perfil inicial, ou `null` se a pessoa ainda não respondeu. */
   readonly perfil: PerfilAluno | null;
@@ -83,6 +88,43 @@ export const empresasMock: readonly EmpresaMock[] = [
     ],
   },
 ];
+
+const usuariosDashboardMock: readonly UsuarioMock[] =
+  gruposMembrosDashboard.flatMap(({ id: empresaId, membros }) =>
+    membros.map(({ id, nome, email }): UsuarioMock => {
+      const agora = Date.now();
+      const diasAtras = (data: string) =>
+        (agora - Date.parse(data)) / 86_400_000;
+
+      return {
+        id,
+        empresaId,
+        nome,
+        email,
+        senhaHash: null,
+        papeis: ["aluno"],
+        perfil: null,
+        metaSemanal: null,
+        matriculas: cursosDashboardMock.matriculas
+          .filter((registro) => registro.alunoId === id)
+          .map((registro) => ({
+            cursoSlug: registro.cursoId.replace(/^curso-/, ""),
+            diasAtras: diasAtras(registro.data),
+          })),
+        // O histórico existente suporta conclusões e vídeos pausados, mas
+        // não um simples início de aula de texto. Nunca o converta em conclusão.
+        atividades: cursosDashboardMock.conclusoesAula
+          .filter((registro) => registro.alunoId === id)
+          .map((registro) => ({
+            cursoSlug: registro.cursoId.replace(/^curso-/, ""),
+            aula: registro.ordemAula,
+            diasAtras: diasAtras(registro.data),
+            fracaoVideo: null,
+          })),
+        reflexoes: [],
+      };
+    }),
+  );
 
 export const usuariosMock: readonly UsuarioMock[] = [
   {
@@ -278,6 +320,7 @@ export const usuariosMock: readonly UsuarioMock[] = [
     atividades: [],
     reflexoes: [],
   },
+  ...usuariosDashboardMock,
 ];
 
 /** Meta semanal quando o aluno ainda não escolheu (camada padrão). */
