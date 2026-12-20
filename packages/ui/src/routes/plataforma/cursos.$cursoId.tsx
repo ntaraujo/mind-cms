@@ -3,6 +3,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import {
   cursoIdSchema,
+  type AulaEditor,
   type DadosCurso,
   type ModuloEditor,
 } from "@mind/contrato";
@@ -181,6 +182,45 @@ function Curso() {
     }
   }
 
+  async function moverAula(
+    modulo: ModuloEditor,
+    aula: AulaEditor,
+    direcao: -1 | 1,
+  ) {
+    if (emOperacao.current) return;
+    const grupo = aulas.find((item) => item.moduloId === modulo.id);
+    if (grupo === undefined)
+      throw new Error("Aulas do módulo não foram carregadas");
+    const ordenadas = [...grupo.itens].sort((a, b) => a.posicao - b.posicao);
+    const origem = ordenadas.findIndex((item) => item.id === aula.id);
+    const destino = origem + direcao;
+    const vizinha = ordenadas[destino];
+    if (vizinha === undefined) return;
+    ordenadas[origem] = vizinha;
+    ordenadas[destino] = aula;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      await comPrazo(
+        120_000,
+        "Prazo de reordenação excedido; confira a ordem antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.reordenarAulas(
+            { moduloId: modulo.id, ids: ordenadas.map((item) => item.id) },
+            { signal },
+          ),
+      );
+      await router.invalidate();
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-titulo-2">{curso.rascunho.titulo}</h1>
@@ -294,9 +334,32 @@ function Curso() {
                 {aulas
                   .filter((item) => item.moduloId === modulo.id)
                   .flatMap((item) =>
-                    item.itens.map((aula) => (
-                      <li key={aula.id}>{aula.rascunho.titulo}</li>
-                    )),
+                    [...item.itens]
+                      .sort((a, b) => a.posicao - b.posicao)
+                      .map((aula, indiceAula, ordenadas) => (
+                        <li
+                          key={aula.id}
+                          className="flex flex-wrap items-center gap-3"
+                        >
+                          <span>{aula.rascunho.titulo}</span>
+                          <Button
+                            variant="outline"
+                            disabled={ocupado || indiceAula === 0}
+                            onClick={() => void moverAula(modulo, aula, -1)}
+                          >
+                            Subir aula
+                          </Button>
+                          <Button
+                            variant="outline"
+                            disabled={
+                              ocupado || indiceAula === ordenadas.length - 1
+                            }
+                            onClick={() => void moverAula(modulo, aula, 1)}
+                          >
+                            Descer aula
+                          </Button>
+                        </li>
+                      )),
                   )}
               </ul>
             </Card>
