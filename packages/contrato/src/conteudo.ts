@@ -8,6 +8,7 @@ import {
   jornadaIdSchema,
   moduloIdSchema,
 } from "./ids";
+import { arquivoMidiaIdSchema } from "./midia";
 import { rotaAutenticada } from "./rota";
 
 /** Os três pilares da Mind. O pilar dá a cor da jornada em toda a interface. */
@@ -95,66 +96,95 @@ export type TextoRico = z.infer<typeof textoRicoSchema>;
  * A aula é a lista de blocos na ordem em que o editor gravou. Cada bloco
  * tem id próprio, para o tutor apontar a fonte no ponto certo.
  */
-export const blocoAulaSchema = z.discriminatedUnion("tipo", [
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("texto"),
-    conteudo: textoRicoSchema,
+const blocoTextoSchema = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("texto"),
+  conteudo: textoRicoSchema,
+});
+const blocoVideoBase = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("video"),
+  duracaoSegundos: z.int().positive(),
+});
+const blocoImagemBase = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("imagem"),
+  descricao: z.string().min(1),
+  legenda: z.string().min(1).nullable(),
+});
+const blocoCitacaoSchema = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("citacao"),
+  texto: z.string().min(1),
+  autoria: z.string().min(1),
+});
+const blocoApliqueSchema = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("aplique"),
+  conteudo: textoRicoSchema,
+});
+const blocoReflitaSchema = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("reflita"),
+  pergunta: z.string().min(1),
+});
+const blocoMaterialBase = z.strictObject({
+  id: blocoIdSchema,
+  tipo: z.literal("material"),
+  titulo: z.string().min(1),
+});
+
+/** Referências da autoria: nenhuma URL temporária ou de Blob vai ao acervo. */
+export const blocoAulaPersistidoSchema = z.discriminatedUnion("tipo", [
+  blocoTextoSchema,
+  blocoVideoBase.extend({
+    arquivoId: arquivoMidiaIdSchema,
+    legendaId: arquivoMidiaIdSchema,
   }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("video"),
+  blocoImagemBase.extend({ arquivoId: arquivoMidiaIdSchema }),
+  blocoCitacaoSchema,
+  blocoApliqueSchema,
+  blocoReflitaSchema,
+  blocoMaterialBase.extend({ arquivoId: arquivoMidiaIdSchema }),
+]);
+export type BlocoAulaPersistido = z.infer<typeof blocoAulaPersistidoSchema>;
+
+/** Projeção de leitura: somente URLs resolvidas para a sessão do aluno. */
+export const blocoAulaSchema = z.discriminatedUnion("tipo", [
+  blocoTextoSchema,
+  blocoVideoBase.extend({
     url: z.string().min(1),
     legendasUrl: z.string().min(1),
-    duracaoSegundos: z.int().positive(),
   }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("imagem"),
-    url: z.string().min(1),
-    descricao: z.string().min(1),
-    legenda: z.string().min(1).nullable(),
-  }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("citacao"),
-    texto: z.string().min(1),
-    autoria: z.string().min(1),
-  }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("aplique"),
-    conteudo: textoRicoSchema,
-  }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("reflita"),
-    pergunta: z.string().min(1),
-  }),
-  z.strictObject({
-    id: blocoIdSchema,
-    tipo: z.literal("material"),
-    titulo: z.string().min(1),
-    url: z.string().min(1),
-  }),
+  blocoImagemBase.extend({ url: z.string().min(1) }),
+  blocoCitacaoSchema,
+  blocoApliqueSchema,
+  blocoReflitaSchema,
+  blocoMaterialBase.extend({ url: z.string().min(1) }),
 ]);
 export type BlocoAula = z.infer<typeof blocoAulaSchema>;
 
-const aulaPublicadaBase = z.strictObject({
+const aulaBase = z.strictObject({
   id: aulaIdSchema,
   titulo: z.string().min(1),
   duracaoMinutos: z.int().positive(),
-  blocos: z.array(blocoAulaSchema).min(1).readonly(),
 });
 
-export const aulaPublicadaSchema = z.discriminatedUnion("tipo", [
-  aulaPublicadaBase.extend({ tipo: z.literal("texto") }),
-  aulaPublicadaBase.extend({ tipo: z.literal("video") }),
-  aulaPublicadaBase.extend({
-    tipo: z.literal("ao_vivo"),
-    encontro: eventoAoVivoResumoSchema,
-  }),
-]);
+const aulaComBlocos = <Bloco extends z.ZodType>(bloco: Bloco) => {
+  const base = aulaBase.extend({ blocos: z.array(bloco).min(1).readonly() });
+  return z.discriminatedUnion("tipo", [
+    base.extend({ tipo: z.literal("texto") }),
+    base.extend({ tipo: z.literal("video") }),
+    base.extend({
+      tipo: z.literal("ao_vivo"),
+      encontro: eventoAoVivoResumoSchema,
+    }),
+  ]);
+};
+
+export const aulaPersistidaSchema = aulaComBlocos(blocoAulaPersistidoSchema);
+export type AulaPersistida = z.infer<typeof aulaPersistidaSchema>;
+export const aulaPublicadaSchema = aulaComBlocos(blocoAulaSchema);
 export type AulaPublicada = z.infer<typeof aulaPublicadaSchema>;
 
 export const aulaComContextoSchema = z.strictObject({

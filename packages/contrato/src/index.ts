@@ -25,6 +25,7 @@ export * from "./bem-estar";
 export * from "./notificacoes";
 export * from "./tutor";
 export * from "./conteudo";
+export * from "./conteudo-midia";
 export * from "./conteudo-gestao";
 export * from "./contexto";
 export * from "./empresas";
