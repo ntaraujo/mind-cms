@@ -30,7 +30,7 @@ export const respostaFiltroSchema = z.discriminatedUnion("tipo", [
   }),
   z.strictObject({
     tipo: z.literal("pronto"),
-    dispositivo: z.enum(["webgpu", "wasm"]),
+    dispositivo: z.literal("wasm"),
   }),
   z.strictObject({ tipo: z.literal("falhou"), motivo: z.string().min(1) }),
   z.strictObject({
@@ -47,7 +47,13 @@ export const respostaFiltroSchema = z.discriminatedUnion("tipo", [
 export type RespostaFiltro = z.infer<typeof respostaFiltroSchema>;
 
 /**
- * O modelo de detecção que roda no aparelho, o candidato principal de
- * docs/modulos/privacidade.md. Trocar de modelo é trocar esta constante.
+ * O modelo de detecção que roda no aparelho: a alternativa multilíngue em
+ * ONNX de docs/modulos/privacidade.md, escolhida pelo coordenador depois do
+ * teste no navegador (o openai/privacy-filter q4 baixava 945 MB, usava
+ * ~3 GB e não rodava sem WebGPU). Acha nomes (PER) e lugares (LOC) em
+ * português; CPF, CNPJ, e-mail, telefone e chaves ficam com as regras fixas
+ * do contrato.
  */
-export const MODELO_FILTRO = "openai/privacy-filter";
+export const MODELO_FILTRO = "Xenova/bert-base-multilingual-cased-ner-hrl";
+/** Quantização em 8 bits: 179 MB, roda em WebAssembly em qualquer aparelho. */
+export const PRECISAO_FILTRO = "q8";

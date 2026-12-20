@@ -4,6 +4,7 @@ import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 
 import {
   MODELO_FILTRO,
+  PRECISAO_FILTRO,
   pedidoFiltroSchema,
   type EntidadeDetectada,
   type RespostaFiltro,
@@ -24,33 +25,15 @@ if (onnx.wasm === undefined) {
 }
 onnx.wasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
 
-/**
- * WebGPU só quando o navegador entrega um adaptador de verdade; ter
- * `navigator.gpu` não basta (o Chrome expõe o objeto mesmo sem GPU útil).
- * O dispositivo escolhido aparece na tela junto com o estado do filtro.
- */
-const temAdaptadorWebGpu = async (): Promise<boolean> => {
-  if (!("gpu" in navigator)) return false;
-  const gpu: unknown = navigator.gpu;
-  if (
-    typeof gpu !== "object" ||
-    gpu === null ||
-    !("requestAdapter" in gpu) ||
-    typeof gpu.requestAdapter !== "function"
-  ) {
-    return false;
-  }
-  const adaptador: unknown = await gpu.requestAdapter();
-  return adaptador !== null;
-};
-
 const carregarDetector = async (
   porta: MessagePort,
 ): Promise<(texto: string) => Promise<readonly EntidadeDetectada[]>> => {
-  const dispositivo = (await temAdaptadorWebGpu()) ? "webgpu" : "wasm";
+  // WebAssembly em todo aparelho: o modelo é pequeno o bastante para a CPU,
+  // e o resultado não depende de o navegador ter GPU.
+  const dispositivo = "wasm";
   const detector = await pipeline("token-classification", MODELO_FILTRO, {
     device: dispositivo,
-    dtype: "q4",
+    dtype: PRECISAO_FILTRO,
     progress_callback: (andamento) => {
       if (andamento.status === "progress") {
         responder(porta, {
