@@ -149,8 +149,14 @@ export const criarRotasAoVivo = (
       ({ context, errors, input }) =>
         executar(errors, (s) => s.criarSessao(context, input)),
     ),
-    inscrever: autenticada(a.inscrever).handler(({ context, errors, input }) =>
-      executar(errors, (s) => s.inscrever(context, input.eventoId)),
+    inscrever: autenticada(a.inscrever).handler(
+      ({ context, errors, input, signal }) =>
+        Effect.runPromise(
+          executarServico((s) => s.inscrever(context, input.eventoId)).pipe(
+            Effect.mapError((causa) => traduzir(errors, causa)),
+          ),
+          { signal },
+        ),
     ),
     ingresso: autenticada(a.ingresso).handler(({ context, errors, input }) =>
       executar(errors, (s) => s.ingresso(context, input.eventoId)),
