@@ -9,13 +9,15 @@ import {
   type AulaEditor,
   type AulaId,
   type ContextoAutenticado,
-  type Empresa,
   type EmpresaId,
   type CursoId,
+  type JornadaComCursos,
   type ModuloId,
+  type PacoteContratado,
 } from "@mind/contrato";
 
 import type { AcervoMock } from "./conteudo-dados";
+import type { CursoCatalogo } from "./dados/catalogo";
 import type { ConteudoEvento } from "./saida";
 import type { criarDefinidores } from "./contexto";
 
@@ -58,10 +60,76 @@ const reordenar = <I, T extends { id: I; posicao: number }>(
   }
 };
 
+const cursoNoPacote = ({ base }: CursoCatalogo, pacote: PacoteContratado) =>
+  pacote.jornadas.includes(base.jornadaId) || pacote.cursos.includes(base.id);
+
+export const criarLeiturasMockConteudo = (
+  autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
+  catalogo: AcervoMock["catalogo"],
+  lerPacote: () => Promise<PacoteContratado>,
+) => {
+  const cursosVisiveis = async (
+    contexto: ContextoAutenticado,
+    erros: ErrosMock,
+  ) => {
+    if (contexto.papeis.length === 0) throw erros.SEM_PERMISSAO();
+    const pacote = await lerPacote();
+    return [...catalogo.cursos.values()].filter((curso) =>
+      cursoNoPacote(curso, pacote),
+    );
+  };
+  const agruparPorJornada = (visiveis: readonly CursoCatalogo[]) =>
+    catalogo.jornadas.flatMap((jornada) => {
+      const cursos = visiveis
+        .filter(({ base }) => base.jornadaId === jornada.id)
+        .map(({ base }) => {
+          const { descricao, objetivos, modulos, ...resumo } = base;
+          return { ...resumo, encontro: null };
+        });
+      return cursos.length === 0
+        ? []
+        : [{ jornada, cursos } satisfies JornadaComCursos];
+    });
+
+  const rotas = contrato.conteudo;
+  return {
+    catalogo: autenticada(rotas.catalogo).handler(
+      async ({ context, errors }) => ({
+        jornadas: agruparPorJornada(await cursosVisiveis(context, errors)),
+      }),
+    ),
+    jornada: autenticada(rotas.jornada).handler(
+      async ({ input, context, errors }) =>
+        exigir(
+          agruparPorJornada(await cursosVisiveis(context, errors)).find(
+            ({ jornada }) => jornada.id === input.jornadaId,
+          ),
+          errors,
+        ),
+    ),
+    curso: autenticada(rotas.curso).handler(
+      async ({ input, context, errors }) => {
+        const visiveis = await cursosVisiveis(context, errors);
+        const { base } = exigir(
+          visiveis.find(({ base }) => base.id === input.cursoId),
+          errors,
+        );
+        const jornada = catalogo.jornadas.find(
+          ({ id }) => id === base.jornadaId,
+        );
+        if (jornada === undefined) {
+          throw new Error(`Curso ${base.id} aponta para jornada inexistente`);
+        }
+        return { curso: { ...base, encontro: null }, jornada };
+      },
+    ),
+  };
+};
+
 export const criarMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   acervo: AcervoMock,
-  lerPacote: () => Promise<Empresa["pacote"]>,
+  lerPacote: () => Promise<PacoteContratado>,
   registrar: (empresaId: EmpresaId, em: Date, fato: ConteudoEvento) => void,
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
@@ -346,10 +414,7 @@ export const criarMockConteudo = (
             errors,
           );
           const pacote = await lerPacote();
-          if (
-            !pacote.jornadas.includes(curso.base.jornadaId) &&
-            !pacote.cursos.includes(curso.base.id)
-          ) {
+          if (!cursoNoPacote(curso, pacote)) {
             throw errors.NAO_ENCONTRADO();
           }
         }

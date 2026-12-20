@@ -4,7 +4,6 @@ import type {
   AulaPublicada,
   ContextoAutenticado,
   CursoDetalhe,
-  EventoAoVivoResumo,
   CursoId,
   DocumentoApoioId,
   Jornada,
@@ -52,10 +51,7 @@ export const prepararEscopoConteudo = (
          set_config('app.conteudo_jornadas', ${JSON.stringify(escopo.jornadas)}, true)
 `);
 
-export const leitura = (
-  tx: TransacaoComContexto,
-  encontros: ReadonlyMap<CursoId, EventoAoVivoResumo>,
-) => {
+export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
     filtro:
@@ -174,10 +170,9 @@ export const leitura = (
           },
         })),
       );
-      const encontro = encontros.get(linha.id);
       const curso: CursoDetalhe = {
         id: linha.id,
-        encontro: encontro === undefined ? null : encontro,
+        encontro: null,
         ...linha.dados,
         modulos: modulosComAulas,
         tipos: [...new Set(aulas.map(({ aula }) => aula.tipo))],
