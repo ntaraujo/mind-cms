@@ -1,7 +1,11 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
-import { Effect } from "effect";
+import {
+  criarRotasAoVivo,
+  type DependenciasAoVivo,
+} from "../../modulos/eventos-ao-vivo/rotas";
 import { createRouterClient } from "@orpc/server";
+import { Effect } from "effect";
 import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
 import {
@@ -20,8 +24,10 @@ export const criarRouter = (
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
+  qr: DependenciasAoVivo["qr"],
 ) => {
-  const { autenticada } = criarDefinidores(resolver);
+  const definidores = criarDefinidores(resolver);
+  const { autenticada } = definidores;
 
   const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
@@ -33,7 +39,7 @@ export const criarRouter = (
   const resolverPacote: Parameters<
     typeof criarRotasConteudo
   >[1]["resolverPacote"] = (contexto) => {
-    // Conteúdo conhece só a operação pública de Empresas; a empresa vem da sessão.
+    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
     const { autenticada } = criarDefinidores({
       autenticado: () => contexto,
       chaveApi: () => null,
@@ -49,9 +55,15 @@ export const criarRouter = (
           : new Error("Falha na leitura do pacote de Empresas", { cause }),
     });
   };
+  const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   return {
     ...criarRotasConteudo(autenticada, {
       abrirBanco: midia.abrirBanco,
+      resolverPacote,
+    }),
+    eventosAoVivo: criarRotasAoVivo(definidores, {
+      banco: midia.abrirBanco,
+      qr,
       resolverPacote,
     }),
     privacidade: criarRotasPrivacidade(
@@ -70,7 +82,7 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    empresas,
     midia: criarRotasMidia(autenticada, midia),
   };
 };
