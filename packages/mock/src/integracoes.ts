@@ -96,7 +96,29 @@ export const criarMockIntegracoes = (
             tentativas: 3,
             ultimaTentativaEm: minutosAtras(15),
             codigoResposta: null,
-            resultadoUltimaTentativa: "transporte",
+            historicoTentativas: [
+              {
+                numero: 1,
+                iniciadaEm: minutosAtras(17),
+                finalizadaEm: minutosAtras(17),
+                resultado: "transporte",
+                codigoResposta: null,
+              },
+              {
+                numero: 2,
+                iniciadaEm: minutosAtras(16),
+                finalizadaEm: minutosAtras(16),
+                resultado: "transporte",
+                codigoResposta: null,
+              },
+              {
+                numero: 3,
+                iniciadaEm: minutosAtras(15),
+                finalizadaEm: minutosAtras(15),
+                resultado: "transporte",
+                codigoResposta: null,
+              },
+            ],
           },
           {
             id: entregaWebhookIdSchema.parse(
@@ -108,7 +130,15 @@ export const criarMockIntegracoes = (
             tentativas: 1,
             ultimaTentativaEm: minutosAtras(45),
             codigoResposta: 204,
-            resultadoUltimaTentativa: "entregue",
+            historicoTentativas: [
+              {
+                numero: 1,
+                iniciadaEm: minutosAtras(45),
+                finalizadaEm: minutosAtras(45),
+                resultado: "entregue",
+                codigoResposta: 204,
+              },
+            ],
           },
         ],
       },

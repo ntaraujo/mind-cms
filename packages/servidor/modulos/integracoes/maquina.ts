@@ -22,7 +22,10 @@ const maquina = createMachine({
     entregue: { type: "final" },
     cancelada: { type: "final" },
     esgotada: { type: "final" },
-  },
+  } satisfies Record<
+    EntregaWebhook["situacao"],
+    { on: object } | { type: "final" }
+  >,
 });
 
 type EventoEntrega =
@@ -39,10 +42,15 @@ export const transicionarEntrega = (
   const atual = maquina.resolveState({ value: situacao, context: {} });
   if (!atual.can(evento)) return null;
   const [proximo] = transition(maquina, atual, evento);
-  if (proximo.matches("aguardando")) return "aguardando";
-  if (proximo.matches("tentando")) return "tentando";
-  if (proximo.matches("falhou")) return "falhou";
-  if (proximo.matches("entregue")) return "entregue";
-  if (proximo.matches("cancelada")) return "cancelada";
-  return "esgotada";
+  switch (proximo.value) {
+    case "aguardando":
+    case "tentando":
+    case "falhou":
+    case "entregue":
+    case "cancelada":
+    case "esgotada":
+      return proximo.value;
+    default:
+      throw new Error("Estado de entrega não reconhecido");
+  }
 };

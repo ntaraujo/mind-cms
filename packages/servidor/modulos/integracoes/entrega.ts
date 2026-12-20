@@ -1,6 +1,6 @@
 import type { TarefaWebhook } from "@mind/contrato";
-import { and, eq, isNull, lt } from "drizzle-orm";
-import { Clock, Effect, Result } from "effect";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { Cause, Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
   TransacaoComContexto,
@@ -118,7 +118,7 @@ const fecharTentativa = (
           ? transicionarEntrega("tentando", { type: "cancelar" })
           : transicionarEntrega("tentando", { type: "falhar" });
     if (situacao === null) return;
-    const [gravada] = yield* consultas
+    yield* consultas
       .update(entregasWebhook)
       .set({
         situacao,
@@ -130,9 +130,7 @@ const fecharTentativa = (
           eq(entregasWebhook.tentativas, numero),
           eq(entregasWebhook.situacao, "tentando"),
         ),
-      )
-      .returning({ id: entregasWebhook.id });
-    if (gravada === undefined) return;
+      );
     yield* consultas
       .update(tentativasWebhook)
       .set({
@@ -144,7 +142,10 @@ const fecharTentativa = (
         and(
           eq(tentativasWebhook.entregaId, tarefa.entregaId),
           eq(tentativasWebhook.numero, numero),
-          isNull(tentativasWebhook.finalizadaEm),
+          or(
+            isNull(tentativasWebhook.finalizadaEm),
+            eq(tentativasWebhook.resultado, "sem_confirmacao"),
+          ),
         ),
       );
   });
@@ -231,7 +232,13 @@ export const executarTentativaWebhook = (
       eventoId: entrega.eventoId,
     }).pipe(Effect.timeout("15 seconds"), Effect.result);
     if (Result.isFailure(resultado)) {
-      yield* concluir("transporte", null);
+      const causa = resultado.failure;
+      const prazo =
+        Cause.isTimeoutError(causa) ||
+        (causa instanceof Error &&
+          causa.cause instanceof DOMException &&
+          causa.cause.name === "TimeoutError");
+      yield* concluir(prazo ? "prazo" : "transporte", null);
       return yield* Effect.fail(resultado.failure);
     }
     const codigo = resultado.success;
