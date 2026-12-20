@@ -1,6 +1,13 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent } from "react";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 
+import type { Jornada } from "@mind/contrato";
+
+import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { Input } from "@/componentes/ui/input";
+import { Label } from "@/componentes/ui/label";
+import { Textarea } from "@/componentes/ui/textarea";
 import { comPrazo } from "@/lib/prazo";
 
 export const Route = createFileRoute("/plataforma/")({
@@ -20,6 +27,59 @@ export const Route = createFileRoute("/plataforma/")({
 
 function Cursos() {
   const { cursos, jornadas } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [jornada, setJornada] = useState<Jornada | null>(null);
+  const [titulo, setTitulo] = useState("");
+  const [subtitulo, setSubtitulo] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [objetivos, setObjetivos] = useState("");
+  const [duracao, setDuracao] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<Error | null>(null);
+  const [mensagem, setMensagem] = useState("");
+  const criando = useRef(false);
+
+  async function criar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (criando.current || jornada === null) return;
+    criando.current = true;
+    setOcupado(true);
+    setErro(null);
+    setMensagem("");
+    try {
+      const curso = await comPrazo(
+        120_000,
+        "Prazo de criação excedido; confira os cursos antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.criarCurso(
+            {
+              jornadaId: jornada.id,
+              titulo,
+              subtitulo,
+              descricao,
+              objetivos: objetivos.split("\n"),
+              duracaoMinutos: Number(duracao),
+            },
+            { signal },
+          ),
+      );
+      await router.invalidate();
+      setTitulo("");
+      setSubtitulo("");
+      setDescricao("");
+      setObjetivos("");
+      setDuracao("");
+      setMensagem(`Curso ${curso.rascunho.titulo} criado.`);
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      criando.current = false;
+      setOcupado(false);
+    }
+  }
+
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-titulo-2">Cursos e jornadas</h1>
@@ -54,6 +114,74 @@ function Cursos() {
           </ul>
         </section>
       ))}
+      <Card>
+        <h2 className="text-titulo-3">Criar curso</h2>
+        {erro === null ? null : <p role="alert">{erro.message}</p>}
+        {mensagem === "" ? null : <p role="status">{mensagem}</p>}
+        <form onSubmit={(evento) => void criar(evento)}>
+          <fieldset disabled={ocupado} className="flex flex-col gap-4">
+            <Label htmlFor="novo-curso-jornada">Jornada</Label>
+            <select
+              id="novo-curso-jornada"
+              required
+              value={jornada === null ? "" : jornada.id}
+              onChange={(evento) => {
+                const escolhida = jornadas.find(
+                  (item) => item.id === evento.target.value,
+                );
+                if (escolhida !== undefined) setJornada(escolhida);
+              }}
+            >
+              <option value="">Escolha a jornada</option>
+              {jornadas.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nome}
+                </option>
+              ))}
+            </select>
+            <Label htmlFor="novo-curso-titulo">Título</Label>
+            <Input
+              id="novo-curso-titulo"
+              required
+              value={titulo}
+              onChange={(evento) => setTitulo(evento.target.value)}
+            />
+            <Label htmlFor="novo-curso-subtitulo">Subtítulo</Label>
+            <Input
+              id="novo-curso-subtitulo"
+              required
+              value={subtitulo}
+              onChange={(evento) => setSubtitulo(evento.target.value)}
+            />
+            <Label htmlFor="novo-curso-descricao">Descrição</Label>
+            <Textarea
+              id="novo-curso-descricao"
+              required
+              value={descricao}
+              onChange={(evento) => setDescricao(evento.target.value)}
+            />
+            <Label htmlFor="novo-curso-objetivos">
+              Objetivos, um por linha
+            </Label>
+            <Textarea
+              id="novo-curso-objetivos"
+              required
+              value={objetivos}
+              onChange={(evento) => setObjetivos(evento.target.value)}
+            />
+            <Label htmlFor="novo-curso-duracao">Duração em minutos</Label>
+            <Input
+              id="novo-curso-duracao"
+              type="number"
+              min="1"
+              required
+              value={duracao}
+              onChange={(evento) => setDuracao(evento.target.value)}
+            />
+            <Button type="submit">Criar curso</Button>
+          </fieldset>
+        </form>
+      </Card>
     </section>
   );
 }
