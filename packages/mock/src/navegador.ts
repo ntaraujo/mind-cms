@@ -1,17 +1,15 @@
 import { createRouterClient } from "@orpc/server";
 
-import type { ClienteContrato } from "@mind/contrato";
+import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
 
 import type { ArquivosConteudo } from "./dados/catalogo";
-import { criarMock, type CookieSessao } from "./roteador";
+import { criarMockComUpload, type CookieSessao } from "./roteador";
 
 /**
- * O mock rodando dentro do navegador: o "servidor" e o "cookie" ficam na
- * memória da aba. Recarregar a página volta ao estado inicial.
+ * Sessão, arquivos e rotas ficam na mesma instância em memória da aba.
+ * O transporte de upload só aceita PUTs previamente reservados nela.
  */
-export const criarClienteMockNoNavegador = (
-  arquivos: ArquivosConteudo,
-): ClienteContrato => {
+export const criarTransporteMockNoNavegador = (arquivos: ArquivosConteudo) => {
   let token: string | null = null;
   const cookie: CookieSessao = {
     ler: () => token,
@@ -20,12 +18,28 @@ export const criarClienteMockNoNavegador = (
     },
   };
   // A aba não envia credenciais de API nem do provedor de vídeo.
-  return createRouterClient(
-    criarMock(
-      arquivos,
-      cookie,
-      () => null,
-      () => null,
-    ),
+  const { roteador, receberUpload } = criarMockComUpload(
+    arquivos,
+    cookie,
+    () => null,
+    () => null,
   );
+  const cliente: ClienteContrato = createRouterClient(roteador);
+  const enviarUpload = (
+    { urlUpload, cabecalhosUpload }: PedirUrlUploadSaida,
+    arquivo: Blob,
+  ) =>
+    receberUpload(
+      new Request(urlUpload, {
+        method: "PUT",
+        headers: cabecalhosUpload,
+        body: arquivo,
+      }),
+    );
+  return { cliente, enviarUpload };
 };
+
+/** Recarregar a página volta ao estado inicial. */
+export const criarClienteMockNoNavegador = (
+  arquivos: ArquivosConteudo,
+): ClienteContrato => criarTransporteMockNoNavegador(arquivos).cliente;

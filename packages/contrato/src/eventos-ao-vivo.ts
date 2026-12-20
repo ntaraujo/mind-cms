@@ -5,6 +5,7 @@ import type { PacoteContratado } from "./empresas";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   eventoAoVivoIdSchema,
   jornadaIdSchema,
   sessaoIdSchema,
@@ -47,21 +48,22 @@ const dadosSessao = {
   cursoId: cursoIdSchema,
   aulaId: aulaIdSchema,
 };
+const alvoCriarSessao = { ...dadosSessao, empresaId: empresaIdSchema };
 const criarSessaoDados = z.discriminatedUnion("modalidade", [
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("online"),
     sala: z.null(),
     link: linkVideo,
   }),
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("presencial"),
     sala,
     link: z.null(),
   }),
   z.strictObject({
-    ...dadosSessao,
+    ...alvoCriarSessao,
     modalidade: z.literal("hibrido"),
     sala,
     link: linkVideo,
@@ -91,6 +93,7 @@ export const criarEventoAoVivoSchema = eventoAoVivoResumoSchema
   })
   .extend({
     duracaoMinutos: z.int32().positive(),
+    empresaId: empresaIdSchema,
   });
 export type CriarEventoAoVivo = z.infer<typeof criarEventoAoVivoSchema>;
 export const eventoAoVivoDetalheSchema = eventoAoVivoResumoSchema.extend({
@@ -101,6 +104,14 @@ export const codigoQrSchema = z.uuid();
 export type CodigoQr = z.infer<typeof codigoQrSchema>;
 const porEvento = z.strictObject({ eventoId: eventoAoVivoIdSchema });
 const porSessao = z.strictObject({ sessaoId: sessaoIdSchema });
+const agendaAoVivoEntrada = z.union([
+  z.strictObject({}),
+  z.strictObject({ empresaId: empresaIdSchema }),
+]);
+const qrSalaEntrada = z.union([
+  porSessao,
+  porSessao.extend({ empresaId: empresaIdSchema }),
+]);
 export const ingressoAoVivoSchema = porEvento.extend({
   codigoQr: codigoQrSchema,
   confirmadoEm: instante,
@@ -148,6 +159,7 @@ export const webhookVideoSchema = porSessao.extend({
 });
 export type WebhookVideo = z.infer<typeof webhookVideoSchema>;
 export const anexarGravacaoSchema = porSessao.extend({
+  empresaId: empresaIdSchema,
   arquivoId: arquivoMidiaIdSchema,
 });
 export type AnexarGravacao = z.infer<typeof anexarGravacaoSchema>;
@@ -168,6 +180,28 @@ export const eventoEncerrado = (
   }: Pick<EventoAoVivoResumo, "inicio" | "duracaoMinutos">,
   agoraMs: number,
 ) => agoraMs >= Date.parse(inicio) + duracaoMinutos * minutoMs;
+
+/** Projeta um encontro por curso apenas a partir das sessões autorizadas de Eventos. */
+export const encontrosDosCursos = (
+  agenda: readonly (EventoAoVivoResumo & {
+    readonly sessoes: readonly Pick<SessaoAoVivo, "cursoId" | "fim">[];
+  })[],
+  agoraMs: number,
+) => {
+  const encontros = new Map<SessaoAoVivo["cursoId"], EventoAoVivoResumo>();
+  const ordenar = (a: EventoAoVivoResumo, b: EventoAoVivoResumo) =>
+    Date.parse(a.inicio) - Date.parse(b.inicio) || a.id.localeCompare(b.id);
+  for (const { sessoes, ...evento } of agenda) {
+    if (eventoEncerrado(evento, agoraMs)) continue;
+    for (const sessao of sessoes) {
+      if (Date.parse(sessao.fim) <= agoraMs) continue;
+      const atual = encontros.get(sessao.cursoId);
+      if (atual === undefined || ordenar(evento, atual) < 0)
+        encontros.set(sessao.cursoId, evento);
+    }
+  }
+  return encontros;
+};
 
 export const linkEmHorario = (
   { inicio, fim }: Pick<SessaoAoVivo, "inicio" | "fim">,
@@ -204,7 +238,7 @@ export const eventosAoVivoContrato = {
   agenda: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos" })
-      .input(z.strictObject({}))
+      .input(agendaAoVivoEntrada)
       .output(z.array(eventoAoVivoResumoSchema)),
   ),
   daEmpresa: rotaAutenticada((r) =>
@@ -216,7 +250,9 @@ export const eventosAoVivoContrato = {
   detalhe: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/detalhe" })
-      .input(porEvento)
+      .input(
+        z.union([porEvento, porEvento.extend({ empresaId: empresaIdSchema })]),
+      )
       .output(eventoAoVivoDetalheSchema),
   ),
   criarEvento: rotaAutenticada((r) =>
@@ -246,14 +282,19 @@ export const eventosAoVivoContrato = {
   credenciar: rotaAutenticada((r) =>
     r
       .route({ method: "POST", path: "/eventos/credenciamento" })
-      .input(porEvento.extend({ codigoQr: codigoQrSchema }))
+      .input(
+        porEvento.extend({
+          empresaId: empresaIdSchema,
+          codigoQr: codigoQrSchema,
+        }),
+      )
       .output(ingressoAoVivoSchema),
   ),
   qrSala: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/sessoes/qr" })
       .errors(errosCoordenacaoQr)
-      .input(porSessao)
+      .input(qrSalaEntrada)
       .output(qrSalaSchema),
   ),
   registrarPresencaQr: rotaAutenticada((r) =>

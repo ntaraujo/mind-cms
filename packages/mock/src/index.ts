@@ -1,3 +1,13 @@
 export type { ArquivosConteudo } from "./dados/catalogo";
-export { criarClienteMockNoNavegador } from "./navegador";
-export { criarMock, type CookieSessao, type RoteadorMock } from "./roteador";
+export {
+  criarClienteMockNoNavegador,
+  criarTransporteMockNoNavegador,
+} from "./navegador";
+export {
+  criarMock,
+  criarMockComUpload,
+  type CookieSessao,
+  type RoteadorMock,
+} from "./roteador";
+export { criarMockConteudo } from "./conteudo";
+export { criarAcervoMock, type AcervoMock } from "./conteudo-dados";

@@ -1,9 +1,14 @@
 import { z } from "zod";
 import type { ContextoAutenticado } from "./contexto";
 
-import { empresaIdSchema, usuarioIdSchema } from "./ids";
+import {
+  cursoIdSchema,
+  empresaIdSchema,
+  jornadaIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 import { aulasPorSemanaSchema } from "./progresso";
-import { rotaSessaoOuChaveApi } from "./rota";
+import { rotaAutenticada, rotaSessaoOuChaveApi } from "./rota";
 
 const identificadorConfiguravel = z.string().min(1);
 
@@ -14,12 +19,17 @@ const valorDaChave = <const Chave extends string, Valor extends z.ZodType>(
   valor: Valor,
 ) => z.strictObject({ chave: z.literal(chave), valor });
 
-export const valorConfiguracaoSchema = z.discriminatedUnion("chave", [
-  valorDaChave("prioridadeTrilha", z.number().nullable()),
-  valorDaChave(
-    "trilhaObrigatoria",
-    z.strictObject({ prazoEm: z.iso.datetime() }).nullable(),
-  ),
+const objetoCursoSchema = z.strictObject({
+  tipo: z.literal("curso"),
+  cursoId: cursoIdSchema,
+});
+const objetoPrioridadeSchema = z.discriminatedUnion("tipo", [
+  objetoCursoSchema,
+  z.strictObject({ tipo: z.literal("jornada"), jornadaId: jornadaIdSchema }),
+]);
+export type ObjetoPrioridade = z.infer<typeof objetoPrioridadeSchema>;
+
+const valorEscalarSchema = z.discriminatedUnion("chave", [
   valorDaChave(
     "questionarioPerfilInicial",
     identificadorConfiguravel.nullable(),
@@ -29,13 +39,27 @@ export const valorConfiguracaoSchema = z.discriminatedUnion("chave", [
   valorDaChave("metaSemanalPadrao", aulasPorSemanaSchema),
   valorDaChave("limiteConclusaoVideo", limiteConclusaoVideoSchema),
 ]);
-
+const valorPrioridadeSchema = valorDaChave(
+  "prioridadeTrilha",
+  z.strictObject({ objeto: objetoPrioridadeSchema, prioridade: z.number() }),
+);
+const valorObrigatoriaSchema = valorDaChave(
+  "trilhaObrigatoria",
+  z.strictObject({ objeto: objetoCursoSchema, prazoEm: z.iso.date() }),
+);
+export const valorConfiguracaoSchema = z.discriminatedUnion("chave", [
+  valorPrioridadeSchema,
+  valorObrigatoriaSchema,
+  valorEscalarSchema,
+]);
 export type ValorConfiguracao = z.infer<typeof valorConfiguracaoSchema>;
 export type ChaveConfiguracao = ValorConfiguracao["chave"];
 
-const chaveConfiguracaoSchema = z.union(
-  valorConfiguracaoSchema.options.map((schema) => schema.shape.chave),
-);
+const chaveConfiguracaoSchema = z.union([
+  valorPrioridadeSchema.shape.chave,
+  valorObrigatoriaSchema.shape.chave,
+  ...valorEscalarSchema.options.map((esquema) => esquema.shape.chave),
+]);
 
 export const alvoGlobalConfiguracaoSchema = z.strictObject({
   camada: z.literal("global"),
@@ -83,15 +107,22 @@ const contextoConfiguracaoSchema = z.strictObject({
 });
 export type ContextoConfiguracao = z.infer<typeof contextoConfiguracaoSchema>;
 
+export const sobrescritaIdSchema = z.string().min(1).brand<"SobrescritaId">();
 const identificadorSobrescritaSchema = z.strictObject({
-  chave: chaveConfiguracaoSchema,
+  id: sobrescritaIdSchema,
   alvo: alvoConfiguracaoSchema,
 });
 export type IdentificadorSobrescrita = z.infer<
   typeof identificadorSobrescritaSchema
 >;
+const removerSobrescritaSchema = z.union([
+  identificadorSobrescritaSchema,
+  z.strictObject({ id: sobrescritaIdSchema }),
+]);
+export type RemoverSobrescrita = z.infer<typeof removerSobrescritaSchema>;
 
 const origemSobrescritaSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("codigo") }),
   z.strictObject({ tipo: z.literal("usuario"), usuarioId: usuarioIdSchema }),
   z.strictObject({
     tipo: z.literal("chaveApi"),
@@ -104,21 +135,27 @@ const gravarSobrescritaSchema = z.strictObject({
   dado: valorConfiguracaoSchema,
   alvo: alvoConfiguracaoSchema,
   expiraEm: z.iso.datetime().nullable(),
-  textoVisivel: z.string().nullable(),
+  textoVisivel: z.string().trim().min(1).nullable(),
 });
 export type GravarSobrescrita = z.infer<typeof gravarSobrescritaSchema>;
 
-const sobrescritaConfiguracaoSchema = gravarSobrescritaSchema.extend({
+const registroSobrescritaSchema = gravarSobrescritaSchema.extend({
   origem: origemSobrescritaSchema,
+});
+export type RegistroSobrescrita = z.infer<typeof registroSobrescritaSchema>;
+const sobrescritaConfiguracaoSchema = registroSobrescritaSchema.extend({
+  id: sobrescritaIdSchema,
 });
 export type SobrescritaConfiguracao = z.infer<
   typeof sobrescritaConfiguracaoSchema
 >;
 
+export type Sobrescrita = SobrescritaConfiguracao;
+
 const passoConfiguracaoSchema = z.union([
   sobrescritaConfiguracaoSchema,
   z.strictObject({
-    dado: valorConfiguracaoSchema,
+    dado: valorEscalarSchema,
     alvo: z.strictObject({ camada: z.literal("padrao") }),
     origem: z.strictObject({ tipo: z.literal("codigo") }),
     expiraEm: z.null(),
@@ -132,6 +169,18 @@ const lerConfiguracaoSchema = z.strictObject({
   contexto: contextoConfiguracaoSchema,
 });
 export type LerConfiguracao = z.infer<typeof lerConfiguracaoSchema>;
+const entradaCadeiaSchema = z.union([
+  lerConfiguracaoSchema,
+  z.strictObject({
+    chave: chaveConfiguracaoSchema,
+    usuarioId: usuarioIdSchema,
+  }),
+]);
+export const filtroSobrescritasSchema = z.strictObject({
+  chave: chaveConfiguracaoSchema.nullable(),
+  alvo: alvoConfiguracaoSchema.nullable(),
+});
+export type FiltroSobrescritas = z.infer<typeof filtroSobrescritasSchema>;
 
 const configuracaoResolvidaSchema = z.strictObject({
   vencedora: passoConfiguracaoSchema,
@@ -144,29 +193,77 @@ export const configuracaoEscoposApi = {
   alterar: "configuracao:alterar",
 } as const;
 
+const textoConfiguracaoVisivel = gravarSobrescritaSchema.shape.textoVisivel;
+const minhaConfiguracaoSchema = z.strictObject({
+  metaSemanalPadrao: aulasPorSemanaSchema,
+  limiteConclusaoVideo: limiteConclusaoVideoSchema,
+  obrigatorios: z
+    .array(
+      valorObrigatoriaSchema.shape.valor.extend({
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+  prioridades: z
+    .array(
+      valorPrioridadeSchema.shape.valor.extend({
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+});
+export type MinhaConfiguracao = z.infer<typeof minhaConfiguracaoSchema>;
+
+export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
+  "metaSemanalPadrao",
+  "limiteConclusaoVideo",
+  "trilhaObrigatoria",
+  "prioridadeTrilha",
+];
+
+export const contextoMinhaConfiguracao = ({
+  empresaId,
+  usuarioId,
+}: Pick<
+  ContextoAutenticado,
+  "empresaId" | "usuarioId"
+>): ContextoConfiguracao => ({ empresaId, recorte: null, alunoId: usuarioId });
+
 export const configuracaoContrato = {
-  ler: rotaSessaoOuChaveApi((base) =>
-    base.input(lerConfiguracaoSchema).output(configuracaoResolvidaSchema),
+  minhaConfiguracao: rotaAutenticada((base) =>
+    base.input(z.strictObject({})).output(minhaConfiguracaoSchema),
   ),
-  gravar: rotaSessaoOuChaveApi((base) =>
+  cadeia: rotaSessaoOuChaveApi((base) =>
+    base
+      .input(entradaCadeiaSchema)
+      .output(z.array(configuracaoResolvidaSchema).readonly()),
+  ),
+  sobrescritas: rotaSessaoOuChaveApi((base) =>
+    base
+      .input(filtroSobrescritasSchema)
+      .output(z.array(sobrescritaConfiguracaoSchema).readonly()),
+  ),
+  gravarSobrescrita: rotaSessaoOuChaveApi((base) =>
     base.input(gravarSobrescritaSchema).output(sobrescritaConfiguracaoSchema),
   ),
-  remover: rotaSessaoOuChaveApi((base) =>
+  removerSobrescrita: rotaSessaoOuChaveApi((base) =>
     base
-      .input(identificadorSobrescritaSchema)
+      .input(removerSobrescritaSchema)
       .output(z.strictObject({ removida: z.boolean() })),
   ),
 };
 
 export const configuracaoAlteradaPayloadSchema =
   identificadorSobrescritaSchema.extend({
+    chave: chaveConfiguracaoSchema,
     acao: z.enum(["gravada", "removida"]),
   });
 
-/** Padrões explícitos: `null` representa ausência de atribuição ou regra. */
-export const padroesConfiguracao = {
-  prioridadeTrilha: { chave: "prioridadeTrilha", valor: null },
-  trilhaObrigatoria: { chave: "trilhaObrigatoria", valor: null },
+type ValorEscalar = z.infer<typeof valorEscalarSchema>;
+type ChaveEscalar = ValorEscalar["chave"];
+export const padroesConfiguracao: {
+  [C in ChaveEscalar]: Extract<ValorEscalar, { chave: C }>;
+} = {
   questionarioPerfilInicial: {
     chave: "questionarioPerfilInicial",
     valor: null,
@@ -175,11 +272,152 @@ export const padroesConfiguracao = {
   bemEstarLigado: { chave: "bemEstarLigado", valor: false },
   metaSemanalPadrao: { chave: "metaSemanalPadrao", valor: 2 },
   limiteConclusaoVideo: { chave: "limiteConclusaoVideo", valor: 0.8 },
-} as const satisfies {
-  readonly [Chave in ChaveConfiguracao]: Extract<
-    ValorConfiguracao,
-    { chave: Chave }
-  >;
+};
+
+export const objetoDaSobrescrita = (dado: ValorConfiguracao): string | null => {
+  if (dado.chave !== "prioridadeTrilha" && dado.chave !== "trilhaObrigatoria")
+    return null;
+  const { objeto } = dado.valor;
+  return objeto.tipo === "curso"
+    ? `curso:${objeto.cursoId}`
+    : `jornada:${objeto.jornadaId}`;
+};
+
+export const escopoDoAlvo = (alvo: AlvoConfiguracao) => {
+  switch (alvo.camada) {
+    case "global":
+      return { empresaId: null, alvoId: null };
+    case "empresa":
+      return { empresaId: alvo.empresaId, alvoId: null };
+    case "turma":
+      return { empresaId: alvo.empresaId, alvoId: alvo.turmaId };
+    case "trilha":
+      return { empresaId: alvo.empresaId, alvoId: alvo.trilhaId };
+    case "aluno":
+      return { empresaId: alvo.empresaId, alvoId: alvo.alunoId };
+  }
+};
+
+export const alvosDaConfiguracao = ({
+  empresaId,
+  recorte,
+  alunoId,
+}: ContextoConfiguracao) => {
+  const alvos: AlvoConfiguracao[] = [
+    { camada: "global" },
+    { camada: "empresa", empresaId },
+  ];
+  if (recorte?.camada === "turma")
+    alvos.push({ camada: "turma", empresaId, turmaId: recorte.id });
+  if (recorte?.camada === "trilha")
+    alvos.push({ camada: "trilha", empresaId, trilhaId: recorte.id });
+  if (alunoId !== null) alvos.push({ camada: "aluno", empresaId, alunoId });
+  return alvos;
+};
+export const chaveDoAlvoConfiguracao = (alvo: AlvoConfiguracao) => {
+  const { empresaId, alvoId } = escopoDoAlvo(alvo);
+  return JSON.stringify([alvo.camada, empresaId, alvoId]);
+};
+
+const ordemDaCamada = {
+  global: 1,
+  empresa: 2,
+  turma: 3,
+  trilha: 3,
+  aluno: 4,
+} satisfies Record<AlvoConfiguracao["camada"], number>;
+const ordenarSobrescritasVigentes = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+) =>
+  registros
+    .filter(
+      (registro) =>
+        registro.expiraEm === null || Date.parse(registro.expiraEm) > agora,
+    )
+    .sort(
+      (a, b) => ordemDaCamada[a.alvo.camada] - ordemDaCamada[b.alvo.camada],
+    );
+
+type DadoEscalarDaChave<Chave extends ChaveEscalar> = Extract<
+  ValorEscalar,
+  { chave: Chave }
+>;
+
+const ehDadoEscalarDaChave = <Chave extends ChaveEscalar>(
+  dado: ValorConfiguracao,
+  chave: Chave,
+): dado is DadoEscalarDaChave<Chave> => dado.chave === chave;
+
+const resolverEscalar = <Chave extends ChaveEscalar>(
+  chave: Chave,
+  vigentes: readonly SobrescritaConfiguracao[],
+): DadoEscalarDaChave<Chave> =>
+  vigentes.reduce<DadoEscalarDaChave<Chave>>(
+    (vencedora, { dado }) =>
+      ehDadoEscalarDaChave(dado, chave) ? dado : vencedora,
+    padroesConfiguracao[chave],
+  );
+
+export const resolverCadeiasConfiguracao = (
+  chave: ChaveConfiguracao,
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): readonly ConfiguracaoResolvida[] => {
+  const grupos = new Map<string | null, ConfiguracaoResolvida>();
+  if (chave !== "prioridadeTrilha" && chave !== "trilhaObrigatoria") {
+    const padrao: PassoConfiguracao = {
+      dado: padroesConfiguracao[chave],
+      alvo: { camada: "padrao" },
+      origem: { tipo: "codigo" },
+      expiraEm: null,
+      textoVisivel: null,
+    };
+    grupos.set(null, { vencedora: padrao, cadeia: [padrao] });
+  }
+  for (const registro of ordenarSobrescritasVigentes(registros, agora)) {
+    const objeto = objetoDaSobrescrita(registro.dado);
+    const grupo = grupos.get(objeto);
+    grupos.set(objeto, {
+      vencedora: registro,
+      cadeia: grupo === undefined ? [registro] : [...grupo.cadeia, registro],
+    });
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) =>
+      a === b ? 0 : a === null || (b !== null && a < b) ? -1 : 1,
+    )
+    .map(([, cadeia]) => cadeia);
+};
+
+export const resolverMinhaConfiguracao = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): MinhaConfiguracao => {
+  const vigentes = ordenarSobrescritasVigentes(registros, agora);
+  const vencedoras = (chave: ChaveConfiguracao) =>
+    resolverCadeiasConfiguracao(
+      chave,
+      registros.filter((registro) => registro.dado.chave === chave),
+      agora,
+    ).map(({ vencedora }) => vencedora);
+  return {
+    metaSemanalPadrao: resolverEscalar("metaSemanalPadrao", vigentes).valor,
+    limiteConclusaoVideo: resolverEscalar("limiteConclusaoVideo", vigentes)
+      .valor,
+    obrigatorios: vencedoras("trilhaObrigatoria").flatMap(
+      ({ dado, textoVisivel }) =>
+        dado.chave === "trilhaObrigatoria"
+          ? [{ ...dado.valor, textoVisivel }]
+          : [],
+    ),
+    prioridades: vencedoras("prioridadeTrilha").flatMap(
+      ({ dado, textoVisivel }) =>
+        dado.chave === "prioridadeTrilha"
+          ? [{ ...dado.valor, textoVisivel }]
+          : [],
+    ),
+  };
 };
 
 /** As camadas da configuração, da mais geral para a mais específica. */

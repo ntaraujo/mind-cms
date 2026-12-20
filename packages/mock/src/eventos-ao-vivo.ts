@@ -9,6 +9,7 @@ import {
   sessaoIdSchema,
   eventosAoVivoContrato,
   type ContextoAutenticado,
+  type ClienteContrato,
   type Empresa,
   type EmpresaId,
   type EventoAoVivoId,
@@ -85,6 +86,8 @@ export const criarMockEventosAoVivo = (
   lerPacote: LerPacote,
   registrarFato: RegistrarFato,
   alunoDaEmpresa: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
+  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
+  verificarGravacao: ClienteContrato["midia"]["verificarGravacao"],
 ) => {
   const inicioDemo = new Date();
   const { eventos, sessoes, ingressos, presencas } =
@@ -235,14 +238,32 @@ export const criarMockEventosAoVivo = (
     return { sessaoId, codigoQr, expiraEm: new Date(validade).toISOString() };
   };
 
+  const autorizarAlvo = async (
+    contexto: ContextoAutenticado,
+    empresaId: EmpresaId,
+    errors: { SEM_PERMISSAO: () => Error; NAO_ENCONTRADO: () => Error },
+  ) => {
+    if (!contexto.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+    if (!(await empresaExiste(empresaId))) throw errors.NAO_ENCONTRADO();
+  };
+
   const rotas = eventosAoVivoContrato;
   const router = {
-    agenda: autenticada(rotas.agenda).handler(({ context, errors }) => {
-      if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
-      return eventosVisiveis(context, "leitura", errors.NAO_ENCONTRADO)
-        .map(({ evento }) => evento.resumo)
-        .sort(ordenar);
-    }),
+    agenda: autenticada(rotas.agenda).handler(
+      async ({ context, errors, input }) => {
+        if ("empresaId" in input) {
+          await autorizarAlvo(context, input.empresaId, errors);
+          return eventos
+            .filter(({ empresaId }) => empresaId === input.empresaId)
+            .map(({ resumo }) => resumo)
+            .sort(ordenar);
+        }
+        if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
+        return eventosVisiveis(context, "leitura", errors.NAO_ENCONTRADO)
+          .map(({ evento }) => evento.resumo)
+          .sort(ordenar);
+      },
+    ),
     daEmpresa: autenticada(rotas.daEmpresa).handler(({ context, errors }) => {
       if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
       return eventos
@@ -251,14 +272,22 @@ export const criarMockEventosAoVivo = (
         .sort(ordenar);
     }),
     detalhe: autenticada(rotas.detalhe).handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
-        const dados = eventoVisivel(
-          context,
-          input.eventoId,
-          "leitura",
-          errors.NAO_ENCONTRADO,
-        );
+        const dados =
+          "empresaId" in input
+            ? await autorizarAlvo(context, input.empresaId, errors).then(() => {
+                const evento = eventoDaEmpresa(input.empresaId, input.eventoId);
+                return evento === undefined
+                  ? undefined
+                  : { evento, sessoes: sessoesDoEvento(evento) };
+              })
+            : eventoVisivel(
+                context,
+                input.eventoId,
+                "leitura",
+                errors.NAO_ENCONTRADO,
+              );
         if (dados === undefined) throw errors.NAO_ENCONTRADO();
         return {
           ...dados.evento.resumo,
@@ -267,15 +296,15 @@ export const criarMockEventosAoVivo = (
       },
     ),
     criarEvento: autenticada(rotas.criarEvento).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma"))
-          throw errors.SEM_PERMISSAO();
+      async ({ context, input, errors }) => {
+        const { empresaId, ...dados } = input;
+        await autorizarAlvo(context, empresaId, errors);
         const resumo = {
-          ...input,
+          ...dados,
           id: eventoAoVivoIdSchema.parse(crypto.randomUUID()),
         };
-        eventos.push({ empresaId: context.empresaId, resumo });
-        registrarFato(context.empresaId, new Date(), {
+        eventos.push({ empresaId, resumo });
+        registrarFato(empresaId, new Date(), {
           tipo: "evento.agendado",
           payload: resumo,
         });
@@ -283,19 +312,18 @@ export const criarMockEventosAoVivo = (
       },
     ),
     criarSessao: autenticada(rotas.criarSessao).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma"))
-          throw errors.SEM_PERMISSAO();
-        if (eventoDaEmpresa(context.empresaId, input.eventoId) === undefined) {
+      async ({ context, input, errors }) => {
+        const { empresaId, link, ...dados } = input;
+        await autorizarAlvo(context, empresaId, errors);
+        if (eventoDaEmpresa(empresaId, input.eventoId) === undefined) {
           throw errors.NAO_ENCONTRADO();
         }
-        const { link, ...dados } = input;
         const sessao: SessaoAoVivo = {
           ...dados,
           id: sessaoIdSchema.parse(crypto.randomUUID()),
           gravacaoId: null,
         };
-        sessoes.push({ empresaId: context.empresaId, sessao, link });
+        sessoes.push({ empresaId, sessao, link });
         return sessao;
       },
     ),
@@ -350,12 +378,11 @@ export const criarMockEventosAoVivo = (
       },
     ),
     credenciar: autenticada(rotas.credenciar).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma"))
-          throw errors.SEM_PERMISSAO();
+      async ({ context, input, errors }) => {
+        await autorizarAlvo(context, input.empresaId, errors);
         const registro = ingressos.find(
           ({ empresaId, ingresso }) =>
-            empresaId === context.empresaId &&
+            empresaId === input.empresaId &&
             ingresso.eventoId === input.eventoId &&
             ingresso.codigoQr === input.codigoQr,
         );
@@ -371,9 +398,14 @@ export const criarMockEventosAoVivo = (
     ),
     qrSala: autenticada(rotas.qrSala).handler(
       async ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma"))
+        const empresaAlvo =
+          "empresaId" in input ? input.empresaId : context.empresaId;
+        if ("empresaId" in input) {
+          await autorizarAlvo(context, empresaAlvo, errors);
+        } else if (!context.papeis.includes("plataforma")) {
           throw errors.SEM_PERMISSAO();
-        const sessao = sessaoDaEmpresa(context.empresaId, input.sessaoId);
+        }
+        const sessao = sessaoDaEmpresa(empresaAlvo, input.sessaoId);
         if (sessao === undefined) throw errors.NAO_ENCONTRADO();
         const qr = await qrDaSala(sessao, Date.now());
         if (qr === null)
@@ -453,10 +485,14 @@ export const criarMockEventosAoVivo = (
       },
     ),
     anexarGravacao: autenticada(rotas.anexarGravacao).handler(
-      ({ context, input, errors }) => {
+      async ({ context, input, errors }) => {
         if (!context.papeis.includes("plataforma"))
           throw errors.SEM_PERMISSAO();
-        const item = sessaoDaEmpresa(context.empresaId, input.sessaoId);
+        await verificarGravacao({
+          empresaId: input.empresaId,
+          arquivoId: input.arquivoId,
+        });
+        const item = sessaoDaEmpresa(input.empresaId, input.sessaoId);
         if (item === undefined) throw errors.NAO_ENCONTRADO();
         if (item.sessao.gravacaoId === input.arquivoId) return item.sessao;
         const sessao = { ...item.sessao, gravacaoId: input.arquivoId };
@@ -469,7 +505,7 @@ export const criarMockEventosAoVivo = (
           aulaId,
           titulo,
         } = sessao;
-        registrarFato(context.empresaId, new Date(), {
+        registrarFato(input.empresaId, new Date(), {
           tipo: "gravacao.anexada",
           payload: {
             sessaoId,
