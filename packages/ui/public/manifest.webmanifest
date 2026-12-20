@@ -1,0 +1,21 @@
+{
+  "name": "Trilhas",
+  "short_name": "Trilhas",
+  "description": "Trilhas de aprendizagem: aprender, aplicar e refletir.",
+  "lang": "pt-BR",
+  "start_url": "/inicio",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f9",
+  "theme_color": "#f6f6f9",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icones/icone-mascaravel-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
