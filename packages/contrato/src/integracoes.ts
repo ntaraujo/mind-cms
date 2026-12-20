@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { EventoDominio } from "./eventos";
 import { eventoDominioIdSchema } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
 export const tipoEventoSaidaSchema = z.enum([
@@ -52,26 +52,32 @@ export const entregaWebhookSchema = z.strictObject({
 });
 export type EntregaWebhook = z.infer<typeof entregaWebhookSchema>;
 
+export const integracoesEscoposApi = {
+  ler: "integracoes:ler",
+  gerenciar: "integracoes:gerenciar",
+  sinais: "integracoes:sinais",
+} as const;
+
 export const integracoesContrato = {
   destinos: {
-    listar: rotaAutenticada((r) =>
+    listar: rotaSessaoOuChaveApi((r) =>
       r
         .input(z.strictObject({}))
         .output(z.array(destinoWebhookSchema).readonly()),
     ),
-    cadastrar: rotaAutenticada((r) =>
+    cadastrar: rotaSessaoOuChaveApi((r) =>
       r.input(cadastrarDestinoWebhookSchema).output(destinoWebhookSchema),
     ),
-    alterarEventos: rotaAutenticada((r) =>
+    alterarEventos: rotaSessaoOuChaveApi((r) =>
       r
         .input(porDestino.extend({ eventos: eventosEscolhidos }))
         .output(destinoWebhookSchema),
     ),
-    remover: rotaAutenticada((r) =>
+    remover: rotaSessaoOuChaveApi((r) =>
       r.input(porDestino).output(destinoWebhookSchema),
     ),
   },
-  entregas: rotaAutenticada((r) =>
+  entregas: rotaSessaoOuChaveApi((r) =>
     r.input(porDestino).output(z.array(entregaWebhookSchema).readonly()),
   ),
 };
