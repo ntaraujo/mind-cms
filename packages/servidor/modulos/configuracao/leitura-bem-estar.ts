@@ -8,15 +8,16 @@ import { lerConfiguracao } from "./servico";
 export const criarLeituraBemEstarLigado =
   (abrirBanco: ReturnType<typeof criarServicoBanco>): LerBemEstarLigado =>
   async ({ empresaId }) => {
-    const { vencedora } = await Effect.runPromise(
+    const [resolucao] = await Effect.runPromise(
       Effect.scoped(
         Effect.flatMap(abrirBanco, (banco) =>
           Effect.provideService(
             lerConfiguracao(
               { empresaId, usuarioId: null },
-              "bemEstarLigado",
-              null,
-              null,
+              {
+                chave: "bemEstarLigado",
+                contexto: { empresaId, recorte: null, alunoId: null },
+              },
             ),
             ServicoBanco,
             banco,
@@ -24,6 +25,11 @@ export const criarLeituraBemEstarLigado =
         ),
       ),
     );
+    if (resolucao === undefined)
+      throw new Error(
+        "Configuração de bem-estar não devolveu a cadeia escalar",
+      );
+    const { vencedora } = resolucao;
     if (vencedora.dado.chave !== "bemEstarLigado") {
       throw new Error("Resolução de bem-estar retornou outra chave");
     }
