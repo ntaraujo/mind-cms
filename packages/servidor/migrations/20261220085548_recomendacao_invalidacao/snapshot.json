@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6c1d079c-9767-4b29-b12f-003db7557218",
+  "prevIds": [
+    "a5e8bb45-2977-46cc-8647-0ff6a0005e38"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "recomendacao_calculadas",
+        "invalidada_em"
+      ],
+      "writes": [
+        "s|col|public.recomendacao_calculadas.invalidada_em",
+        "n|col|public.recomendacao_calculadas.invalidada_em",
+        "e|col|public.recomendacao_calculadas.invalidada_em"
+      ],
+      "reads": [
+        "n|tbl|public.recomendacao_calculadas",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "recomendacao_calculadas",
+        "name": "invalidada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

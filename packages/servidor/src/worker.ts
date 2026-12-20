@@ -3,6 +3,7 @@ import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
+import { consumirEventoRecomendacao } from "../modulos/recomendacao/consumidor";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
@@ -62,6 +63,7 @@ const consumirLote = (
       (transacao, evento) =>
         Effect.gen(function* () {
           yield* consumirEventoPrivacidade(transacao, evento);
+          yield* consumirEventoRecomendacao(transacao, evento);
           yield* projetarEvento(transacao.consultas, evento);
         }),
       (evento) =>

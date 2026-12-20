@@ -1,0 +1,1 @@
+ALTER TABLE "recomendacao_calculadas" ADD COLUMN "invalidada_em" timestamp with time zone;

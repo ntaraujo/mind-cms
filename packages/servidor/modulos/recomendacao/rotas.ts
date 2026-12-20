@@ -181,6 +181,20 @@ export const criarRotasRecomendacao = (
     );
 
   return {
+    porQue: autenticada(recomendacaoContrato.porQue).handler(
+      async ({ context, input, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        const { decisao } = await Effect.runPromise(calcular(context));
+        const curso = decisao.ordem.cursos.find(
+          ({ cursoId }) => cursoId === input.cursoId,
+        );
+        if (curso === undefined) throw errors.NAO_ENCONTRADO();
+        return {
+          cursoId: curso.cursoId,
+          textoVisivel: curso.origem.textoVisivel,
+        };
+      },
+    ),
     inicio: autenticada(recomendacaoContrato.inicio).handler(
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
