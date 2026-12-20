@@ -199,7 +199,14 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
       Effect.gen(function* () {
         const contextoTransacao = Object.freeze({ ...contexto });
         const resultado = yield* db
-          .transaction((tx) => executarNivel(tx, contextoTransacao, corpo))
+          .transaction((tx) =>
+            Effect.gen(function* () {
+              yield* tx.execute(
+                sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`,
+              );
+              return yield* executarNivel(tx, contextoTransacao, corpo);
+            }),
+          )
           .pipe(Effect.mapError(classificarErroBanco));
         yield* publicarEventosPosCommit(publicador, resultado.eventos);
         return resultado.valor;
