@@ -212,6 +212,7 @@ function NovaAula({
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (enviando) return;
     const dados = montar();
     if (typeof dados === "string") {
       setErro(dados);
@@ -244,6 +245,7 @@ function NovaAula({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-titulo`}>Título da aula</Label>
         <Input
+          readOnly={enviando}
           id={`${id}-titulo`}
           required
           value={titulo}
@@ -274,6 +276,7 @@ function NovaAula({
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-duracao`}>Duração em minutos</Label>
         <Input
+          readOnly={enviando}
           id={`${id}-duracao`}
           type="number"
           inputMode="numeric"
@@ -314,6 +317,7 @@ function NovaAula({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-abertura`}>Primeiro parágrafo</Label>
         <Textarea
+          readOnly={enviando}
           id={`${id}-abertura`}
           required
           rows={3}
@@ -334,7 +338,7 @@ function NovaAula({
         {erro}
       </p>
       <div className="flex flex-wrap gap-2 md:col-span-2">
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" aria-disabled={enviando}>
           {enviando ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}
@@ -394,6 +398,7 @@ function TituloModulo({
       <Label htmlFor={`${id}-titulo`}>Título do módulo</Label>
       <div className="flex flex-wrap gap-2">
         <Input
+          readOnly={salvando}
           id={`${id}-titulo`}
           className="min-w-48 flex-1"
           value={titulo}
@@ -402,7 +407,7 @@ function TituloModulo({
             setTitulo(campo.target.value);
           }}
         />
-        <Button type="submit" disabled={salvando}>
+        <Button type="submit" aria-disabled={salvando}>
           {salvando ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}
@@ -657,6 +662,7 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
         <Label htmlFor={`${id}-titulo`}>Título do novo módulo</Label>
         <div className="flex flex-wrap gap-2">
           <Input
+            readOnly={enviando}
             id={`${id}-titulo`}
             className="min-w-48 flex-1"
             value={titulo}
@@ -665,7 +671,7 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
               setTitulo(campo.target.value);
             }}
           />
-          <Button type="submit" disabled={enviando}>
+          <Button type="submit" aria-disabled={enviando}>
             {enviando ? (
               <LoaderCircle aria-hidden className="animate-spin" />
             ) : null}

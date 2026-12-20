@@ -161,6 +161,7 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (enviando) return;
     setEnviando(true);
     setErro(null);
     const resultado = await enviarFormulario((signal) =>
@@ -207,6 +208,7 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-nome`}>Nome</Label>
               <Input
+                readOnly={enviando}
                 id={`${id}-nome`}
                 required
                 value={nome}
@@ -221,6 +223,7 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
                 Dias que as conversas do tutor ficam guardadas
               </Label>
               <Input
+                readOnly={enviando}
                 id={`${id}-dias`}
                 type="number"
                 inputMode="numeric"
@@ -250,7 +253,7 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
           >
             {erro}
           </p>
-          <Button type="submit" className="w-fit" disabled={enviando}>
+          <Button type="submit" className="w-fit" aria-disabled={enviando}>
             {enviando ? (
               <LoaderCircle aria-hidden className="animate-spin" />
             ) : null}
@@ -289,6 +292,7 @@ function Retencao({ empresa }: { empresa: Empresa }) {
 
   const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (salvando) return;
     setSalvando(true);
     setErro(null);
     const resultado = await enviarFormulario((signal) =>
@@ -339,6 +343,7 @@ function Retencao({ empresa }: { empresa: Empresa }) {
     >
       <Label htmlFor={`${id}-dias`}>Dias guardadas</Label>
       <Input
+        readOnly={salvando}
         ref={campoDias}
         id={`${id}-dias`}
         required
@@ -358,7 +363,7 @@ function Retencao({ empresa }: { empresa: Empresa }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={salvando}>
+        <Button type="submit" aria-disabled={salvando}>
           {salvando ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}
@@ -389,6 +394,7 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
     .map((curso) => curso.rascunho.titulo);
 
   const salvar = async () => {
+    if (salvando) return;
     setSalvando(true);
     setErro(null);
     const resultado = await enviarFormulario((signal) =>
@@ -444,7 +450,7 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button disabled={salvando} onClick={() => void salvar()}>
+              <Button aria-disabled={salvando} onClick={() => void salvar()}>
                 {salvando ? (
                   <LoaderCircle aria-hidden className="animate-spin" />
                 ) : null}

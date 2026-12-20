@@ -35,6 +35,7 @@ export function Confirmar({
   const [erro, setErro] = useState<string | null>(null);
 
   const confirmar = async () => {
+    if (enviando) return;
     setEnviando(true);
     setErro(null);
     const falha = await aoConfirmar();
@@ -68,7 +69,7 @@ export function Confirmar({
           </DialogClose>
           <Button
             variant="destructive"
-            disabled={enviando}
+            aria-disabled={enviando}
             onClick={() => void confirmar()}
           >
             {enviando ? (

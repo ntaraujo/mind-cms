@@ -137,7 +137,7 @@ function LinhaPedido({ pedido }: { pedido: ResumoPedidoTitular }) {
       {pedido.estado === "aberto" ? (
         <Confirmar
           gatilho={
-            <Button variant="outline" disabled={enviando}>
+            <Button variant="outline" aria-disabled={enviando}>
               {enviando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
               ) : null}
