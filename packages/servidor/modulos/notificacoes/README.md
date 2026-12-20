@@ -25,6 +25,12 @@ já entregue. Uma conexão com erro não impede o despertar das outras.
 
 ## Limites do candidato
 
+O Worker entrega `inscricao.confirmada` à caixa na mesma transação do
+recibo da fila compartilhada, sem portas de Identidade/Conteúdo nesse caminho.
+A fila e DLQ continuam compartilhadas com Integrações. O aviso do Durable
+Object é pós-commit em `notificacao.enviada`. A prova local usa o consumidor
+real da fila com transporte simulado, não uma aplicação publicada.
+
 O cadastro de um aparelho armazena a inscrição de Push, não comprova um envio
 externo. O plano interno usa uma mensagem tipada por aparelho na fila existente,
 sem URL, chaves ou texto na mensagem. Preferências e expiração são relidas

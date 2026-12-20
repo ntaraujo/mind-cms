@@ -1,11 +1,14 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato } from "@mind/contrato";
+import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
 } from "../../modulos/eventos-ao-vivo/rotas";
 import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
+import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
 import {
   criarRotasMidia,
@@ -30,6 +33,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
   acompanharNotificacoes: AcompanharNotificacoes,
 ) => {
   const definidores = criarDefinidores(resolver);
@@ -42,29 +46,67 @@ export const criarRouter = (
       ),
     );
 
+  const resolverPacote: Parameters<
+    typeof criarRotasConteudo
+  >[1]["resolverPacote"] = (contexto) => {
+    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
+    const { autenticada } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+    });
+    const empresas = createRouterClient(
+      criarRotasEmpresas(autenticada, midia.abrirBanco),
+    );
+    return Effect.tryPromise({
+      try: async () => (await empresas.configuracao()).pacote,
+      catch: (cause) =>
+        cause instanceof Error
+          ? cause
+          : new Error("Falha na leitura do pacote de Empresas", { cause }),
+    });
+  };
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
-  const clienteEmpresas = createRouterClient(empresas);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(empresas);
+  const resolverEmpresa = (empresaId: EmpresaId) =>
+    Effect.tryPromise({
+      try: () => clienteEmpresas.existe({ empresaId }),
+      catch: (cause) =>
+        new Error("Falha na consulta da empresa selecionada", { cause }),
+    });
+  const rotasMidia = criarRotasMidia(autenticada, midia, resolverEmpresa);
+  const clienteMidia = createRouterClient(rotasMidia);
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
-    // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
-    resolverPacote: () =>
+    resolverEmpresa,
+    resolverPacote,
+    verificarGravacao: (entrada) =>
       Effect.tryPromise({
-        try: async () => (await clienteEmpresas.configuracao()).pacote,
+        try: () => clienteMidia.verificarGravacao(entrada),
         catch: (cause) =>
           cause instanceof Error
             ? cause
-            : new Error("Falha na leitura do pacote", { cause }),
+            : new Error("Falha ao confirmar gravação em Mídia", { cause }),
       }),
   });
-  const clienteEventosAoVivo = createRouterClient(eventosAoVivo);
   return {
+    ...criarRotasConteudo(autenticada, {
+      abrirBanco: midia.abrirBanco,
+      resolverPacote,
+      eventos: createRouterClient(eventosAoVivo),
+    }),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
     notificacoes: criarRotasNotificacoes(
       definidores,
       midia.abrirBanco,
-      clienteEventosAoVivo.inscrever,
+      createRouterClient(eventosAoVivo).inscrever,
       acompanharNotificacoes,
     ),
     privacidade: criarRotasPrivacidade(
@@ -72,6 +114,17 @@ export const criarRouter = (
       executar,
       prazos,
       removerTitular,
+      (empresaId) =>
+        Effect.tryPromise({
+          try: async () =>
+            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na consulta de empresa para auditoria", {
+                  cause,
+                }),
+        }),
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
@@ -84,6 +137,6 @@ export const criarRouter = (
       ),
     },
     empresas,
-    midia: criarRotasMidia(autenticada, midia),
+    midia: rotasMidia,
   };
 };

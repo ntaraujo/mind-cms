@@ -139,12 +139,51 @@ const estadoEmOrdem = (
     return { preferencias: linha.preferencias, sequencia };
   });
 
+/** A inscrição já contém todos os dados necessários; não consulta outro módulo. */
+export const consumirInscricaoConfirmada = (
+  transacao: TransacaoComContexto,
+  evento: Extract<EventoDominio, { tipo: "inscricao.confirmada" }>,
+) =>
+  Effect.gen(function* () {
+    const agora = yield* Clock.currentTimeMillis;
+    const { usuarioId, eventoId } = evento.payload;
+    const dono = { empresaId: evento.empresa, usuarioId };
+    const { preferencias, sequencia } = yield* estadoEmOrdem(transacao, dono);
+    yield* transacao.consultas
+      .insert(encontrosConfirmadosNotificacao)
+      .values({ ...dono, eventoId })
+      .onConflictDoNothing();
+    yield* transacao.consultas
+      .update(notificacoesEnviadas)
+      .set({ acaoConcluida: true })
+      .where(and(mesmoDono(dono), eq(notificacoesEnviadas.encontro, eventoId)));
+    if (!preferencias.evento) return;
+    yield* gravar(
+      transacao,
+      dono,
+      sequencia,
+      evento.id,
+      evento.ocorridoEm,
+      agora,
+      {
+        tipo: "evento",
+        titulo: "Presença confirmada",
+        texto: "Seu ingresso para o encontro está pronto.",
+        destino: { tipo: "evento", eventoId },
+        acaoRapida: null,
+      },
+      eventoId,
+    );
+  });
+
 export const consumirNotificacao = (
   transacao: TransacaoComContexto,
   evento: EventoDominio,
   fontes: FontesNotificacao,
 ) =>
   Effect.gen(function* () {
+    if (evento.tipo === "inscricao.confirmada")
+      return yield* consumirInscricaoConfirmada(transacao, evento);
     const agora = yield* Clock.currentTimeMillis;
     switch (evento.tipo) {
       case "evento.agendado": {
@@ -192,42 +231,6 @@ export const consumirNotificacao = (
             resumo.id,
           );
         }
-        return;
-      }
-      case "inscricao.confirmada": {
-        const { usuarioId, eventoId } = evento.payload;
-        const dono = { empresaId: evento.empresa, usuarioId };
-        const { preferencias, sequencia } = yield* estadoEmOrdem(
-          transacao,
-          dono,
-        );
-        yield* transacao.consultas
-          .insert(encontrosConfirmadosNotificacao)
-          .values({ ...dono, eventoId })
-          .onConflictDoNothing();
-        yield* transacao.consultas
-          .update(notificacoesEnviadas)
-          .set({ acaoConcluida: true })
-          .where(
-            and(mesmoDono(dono), eq(notificacoesEnviadas.encontro, eventoId)),
-          );
-        if (!preferencias.evento) return;
-        yield* gravar(
-          transacao,
-          dono,
-          sequencia,
-          evento.id,
-          evento.ocorridoEm,
-          agora,
-          {
-            tipo: "evento",
-            titulo: "Presença confirmada",
-            texto: "Seu ingresso para o encontro está pronto.",
-            destino: { tipo: "evento", eventoId },
-            acaoRapida: null,
-          },
-          eventoId,
-        );
         return;
       }
       case "aula.concluida": {
