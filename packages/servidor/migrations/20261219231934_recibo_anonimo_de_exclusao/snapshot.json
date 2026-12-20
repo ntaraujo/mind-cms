@@ -1,0 +1,103 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "179438a1-ff8e-4d54-8a59-e9bb9caf2646",
+  "prevIds": [
+    "5ef62958-3d0e-446e-9ad0-e5d49c3b6f1e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_pedidos_titular",
+        "remocao_confirmada_em"
+      ],
+      "writes": [
+        "s|col|public.privacidade_pedidos_titular.remocao_confirmada_em",
+        "n|col|public.privacidade_pedidos_titular.remocao_confirmada_em",
+        "e|col|public.privacidade_pedidos_titular.remocao_confirmada_em"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_pedidos_titular",
+        "usuario_id"
+      ],
+      "writes": [
+        "s|colprop|public.privacidade_pedidos_titular.usuario_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public",
+        "n|col|public.privacidade_pedidos_titular.usuario_id"
+      ],
+      "sqlHash": "325e6fd14ba90597"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_pedidos_titular"
+      ],
+      "writes": [
+        "s|ck|public.privacidade_pedidos_titular.privacidade_pedido_recibo_anonimo",
+        "n|ck|public.privacidade_pedidos_titular.privacidade_pedido_recibo_anonimo",
+        "e|ck|public.privacidade_pedidos_titular.privacidade_pedido_recibo_anonimo",
+        "n|con|public.privacidade_pedidos_titular.privacidade_pedido_recibo_anonimo"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public",
+        "n|col|public.privacidade_pedidos_titular.usuario_id",
+        "n|col|public.privacidade_pedidos_titular.remocao_confirmada_em",
+        "n|col|public.privacidade_pedidos_titular.tipo"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "remocao_confirmada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "privacidade_pedido_recibo_anonimo",
+        "value": "(\"usuario_id\" IS NOT NULL AND \"remocao_confirmada_em\" IS NULL)\n        OR (\"tipo\" = 'exclusao' AND \"usuario_id\" IS NULL AND \"remocao_confirmada_em\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"privacidade_pedidos_titular\",\"usuario_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
