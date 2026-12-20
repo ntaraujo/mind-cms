@@ -10,6 +10,7 @@ import {
   sobrescritaIdSchema,
   type AlvoConfiguracao,
   type ContextoAutenticado,
+  type ContextoConfiguracao,
   type FiltroSobrescritas,
   type GravarSobrescrita,
   type RemoverSobrescrita,
@@ -23,6 +24,7 @@ import { Clock, Data, Effect } from "effect";
 
 import {
   ServicoBanco,
+  type BancoComContexto,
   type ContextoBanco,
   type ContextoExecucaoBanco,
   type TransacaoComContexto,
@@ -93,17 +95,16 @@ export const registrarNegacaoMinhaConfiguracao = (
     );
   });
 
-export const lerMinhaConfiguracao = (
-  credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+const lerConfiguracaoEfetiva = (
+  contexto: ContextoBanco,
+  alvo: ContextoConfiguracao,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    return yield* banco.executar(credencial, (transacao) =>
+    return yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
         const agora = yield* Clock.currentTimeMillis;
-        const alvos = alvosDaConfiguracao(
-          contextoMinhaConfiguracao(credencial),
-        );
+        const alvos = alvosDaConfiguracao(alvo);
         const linhas = yield* transacao.consultas
           .select(camposRegistro)
           .from(tabela)
@@ -120,6 +121,58 @@ export const lerMinhaConfiguracao = (
       }),
     );
   });
+
+export const lerMinhaConfiguracao = (
+  credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) => lerConfiguracaoEfetiva(credencial, contextoMinhaConfiguracao(credencial));
+
+type AlunoDaConfiguracao = Pick<ContextoAutenticado, "empresaId" | "usuarioId">;
+
+type VinculoAtivoParaConfiguracao = AlunoDaConfiguracao & {
+  readonly turmaId:
+    | Extract<
+        NonNullable<ContextoConfiguracao["recorte"]>,
+        { camada: "turma" }
+      >["id"]
+    | null;
+};
+
+type ConsultarVinculoAtivoParaConfiguracao = (
+  alvo: AlunoDaConfiguracao,
+) => Effect.Effect<VinculoAtivoParaConfiguracao | null, Error>;
+
+class VinculoInvalidoParaConfiguracao extends Data.TaggedError(
+  "VinculoInvalidoParaConfiguracao",
+)<{}> {}
+
+/** Porta interna de Configuração; a composição fornece o leitor de Identidade. */
+export const criarLeitorDeAtribuicoesEfetivas =
+  (
+    banco: BancoComContexto,
+    consultarVinculoAtivo: ConsultarVinculoAtivoParaConfiguracao,
+  ) =>
+  (alvo: AlunoDaConfiguracao) =>
+    Effect.gen(function* () {
+      const vinculo = yield* consultarVinculoAtivo(alvo);
+      if (
+        vinculo === null ||
+        vinculo.empresaId !== alvo.empresaId ||
+        vinculo.usuarioId !== alvo.usuarioId
+      )
+        return yield* new VinculoInvalidoParaConfiguracao();
+
+      const { obrigatorios, prioridades } = yield* lerConfiguracaoEfetiva(
+        { empresaId: alvo.empresaId, usuarioId: null },
+        {
+          ...contextoMinhaConfiguracao(alvo),
+          recorte:
+            vinculo.turmaId === null
+              ? null
+              : { camada: "turma", id: vinculo.turmaId },
+        },
+      ).pipe(Effect.provideService(ServicoBanco, banco));
+      return { obrigatorios, prioridades };
+    });
 
 export const listarSobrescritas = (
   contexto: ContextoExecucaoBanco,

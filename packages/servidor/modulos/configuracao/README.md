@@ -10,3 +10,17 @@ Módulo documentado em [docs/modulos/configuracao.md](../../../../docs/modulos/c
 - `configuracao.minhaConfiguracao({})` resolve somente para o aluno autenticado, na sua empresa e sem recorte indicado pelo chamador. Progresso e Recomendação recebem os dois escalares e as atribuições efetivas com seu texto visível, sem cadeia, origem ou identificadores de gestão. A consulta não altera estado nem publica evento de negócio.
 - A composição fornece as portas tipadas aos consumidores sem que outro módulo leia esta tabela. Progresso decide como usar os padrões de limite de vídeo de 0,8 e duas aulas semanais definidos em `@mind/contrato`.
 - A migração gerada é para um banco de desenvolvimento recriado, como exige o projeto. Não há backfill de registros do modelo anterior: ele não identificava o objeto nas chaves de atribuição.
+
+## Leitura interna para o recálculo de Recomendação (#22)
+
+[Análise §1 na issue #22](https://github.com/ntaraujo/mind-cms/issues/22#issuecomment-7886831337).
+A composição interna fornece a porta de Identidade que devolve o vínculo ativo
+do aluno na empresa e a turma, quando houver. Entrada: empresa e aluno opacos;
+vínculo ausente ou divergente é erro explícito. Configuração consulta somente
+suas sobrescritas globais e os alvos efetivos da empresa, turma e aluno com o
+mesmo resolvedor de `minhaConfiguracao`. A saída para Recomendação são apenas
+as atribuições vigentes (obrigatórios e prioridades), sem cadeia ou histórico.
+A consulta não publica evento, não escreve e não depende da ordem de chegada
+de fatos: repetição, atraso e expiração são resolvidos lendo o estado vigente.
+A porta não é uma rota HTTP e não cria sessão de aluno. A composição no Worker
+ainda depende do produtor real de vínculo ativo de Identidade.
