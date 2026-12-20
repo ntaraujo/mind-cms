@@ -15,7 +15,6 @@ import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
-import { situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { lerQrDaFoto } from "@/lib/qr-foto";
 import { cn } from "@/lib/utils";
@@ -30,40 +29,26 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
         ? Promise.resolve([])
         : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
     ]);
-    // O contrato não fecha o credenciamento no fim do evento, então nenhum
-    // evento sai da lista: os que já terminaram pelo horário ficam num grupo
-    // à parte, no fim.
-    const agora = new Date();
-    const comSituacao = agenda.map((evento) => ({
-      ...evento,
-      encerrado: situacaoDoEvento(evento, agora) === "encerrado",
-    }));
-    return {
-      empresas,
-      eventos: [
-        ...comSituacao.filter((evento) => !evento.encerrado),
-        ...comSituacao.filter((evento) => evento.encerrado),
-      ],
-    };
+    // O contrato não fecha o credenciamento no fim do evento, então a tela
+    // lista a agenda inteira, na ordem em que ela vem, sem julgar pelo relógio
+    // do aparelho quais eventos já terminaram.
+    return { empresas, eventos: agenda };
   },
   head: () => ({ meta: [{ title: "Credenciamento · Plataforma · Trilhas" }] }),
   component: TelaCredenciamento,
 });
-
-/**
- * O contrato devolve o mesmo ingresso na primeira entrada e nas seguintes.
- * Uma entrada é repetida quando já apareceu nesta tela ou quando o horário
- * do servidor é bem anterior à leitura; a folga cobre relógios diferentes
- * entre o aparelho e o servidor. O horário mostrado é sempre o do servidor.
- */
-const folgaRelogioMs = 5 * 60 * 1000;
 
 /** O que a entrada viu em cada leitura, a mais recente primeiro. */
 type Leitura = { readonly numero: number } & (
   | {
       readonly tipo: "credenciado";
       readonly ingresso: IngressoAoVivo;
-      readonly jaEstava: boolean;
+      /**
+       * O contrato devolve o mesmo ingresso na primeira entrada e nas
+       * seguintes, sem dizer qual foi. A tela só sabe se o ingresso já foi
+       * lido nela; o horário mostrado é sempre o que o servidor registrou.
+       */
+      readonly lidoNestaTela: boolean;
     }
   | { readonly tipo: "recusado"; readonly motivo: string }
 );
@@ -101,7 +86,6 @@ function TelaCredenciamento() {
         });
         return;
       }
-      const antes = Date.now();
       const resultado = await enviarFormulario(
         cliente.eventosAoVivo.credenciar({
           empresaId: empresa,
@@ -119,18 +103,14 @@ function TelaCredenciamento() {
         });
         return;
       }
-      const credenciadoEm = resultado.valor.credenciadoEm;
       registrar({
         tipo: "credenciado",
         ingresso: resultado.valor,
-        jaEstava:
-          credenciadoEm !== null &&
-          (leituras.some(
-            (leitura) =>
-              leitura.tipo === "credenciado" &&
-              leitura.ingresso.codigoQr === resultado.valor.codigoQr,
-          ) ||
-            Date.parse(credenciadoEm) < antes - folgaRelogioMs),
+        lidoNestaTela: leituras.some(
+          (leitura) =>
+            leitura.tipo === "credenciado" &&
+            leitura.ingresso.codigoQr === resultado.valor.codigoQr,
+        ),
       });
     } catch (erro) {
       registrar({
@@ -183,28 +163,11 @@ function TelaCredenciamento() {
               <option value="" disabled>
                 Escolha o evento
               </option>
-              {eventos.some((item) => !item.encerrado) ? (
-                <optgroup label="Agendados e acontecendo">
-                  {eventos
-                    .filter((item) => !item.encerrado)
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.titulo} · {formatarDiaEHora(item.inicio)}
-                      </option>
-                    ))}
-                </optgroup>
-              ) : null}
-              {eventos.some((item) => item.encerrado) ? (
-                <optgroup label="Já terminaram">
-                  {eventos
-                    .filter((item) => item.encerrado)
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.titulo} · {formatarDiaEHora(item.inicio)}
-                      </option>
-                    ))}
-                </optgroup>
-              ) : null}
+              {eventos.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.titulo} · {formatarDiaEHora(item.inicio)}
+                </option>
+              ))}
             </select>
           </div>
           <label
@@ -263,13 +226,13 @@ function TelaCredenciamento() {
                 key={leitura.numero}
                 className={cn(
                   "flex items-center gap-3 rounded-cartao p-4 font-bold",
-                  leitura.tipo === "credenciado" && !leitura.jaEstava
+                  leitura.tipo === "credenciado" && !leitura.lidoNestaTela
                     ? "bg-check-16"
                     : "bg-amarelo",
                 )}
               >
                 <span className="grid size-9 shrink-0 place-items-center rounded-redondo bg-card">
-                  {leitura.tipo === "credenciado" && !leitura.jaEstava ? (
+                  {leitura.tipo === "credenciado" && !leitura.lidoNestaTela ? (
                     <Check aria-hidden className="size-5" />
                   ) : (
                     <TriangleAlert aria-hidden className="size-5" />
@@ -279,8 +242,8 @@ function TelaCredenciamento() {
                   ? leitura.motivo
                   : leitura.ingresso.credenciadoEm === null
                     ? "O servidor não registrou a entrada deste ingresso."
-                    : leitura.jaEstava
-                      ? `Este ingresso já tinha entrado às ${formatarHora(leitura.ingresso.credenciadoEm)}.`
+                    : leitura.lidoNestaTela
+                      ? `Este ingresso já foi lido nesta tela. Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`
                       : `Entrada registrada às ${formatarHora(leitura.ingresso.credenciadoEm)}.`}
               </li>
             ))}
