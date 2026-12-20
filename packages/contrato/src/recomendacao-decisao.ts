@@ -10,7 +10,11 @@ import type {
   SinalRecebidoPayload,
 } from "./recomendacao";
 
-type Curso = JornadaComCursos["cursos"][number];
+type Curso = Pick<JornadaComCursos["cursos"][number], "id" | "jornadaId">;
+export interface JornadaElegivelParaRecomendacao {
+  readonly jornada: Pick<JornadaComCursos["jornada"], "id" | "pilar">;
+  readonly cursos: readonly Curso[];
+}
 type Obrigatorio = InicioAluno["obrigatorios"][number];
 type Recomendado = InicioAluno["recomendados"][number];
 
@@ -32,7 +36,7 @@ export interface AtribuicoesEfetivasDoAluno {
 }
 
 interface EntradasOrdenacao {
-  readonly jornadas: readonly JornadaComCursos[];
+  readonly jornadas: readonly JornadaElegivelParaRecomendacao[];
   readonly atribuicoes: AtribuicoesEfetivasDoAluno;
   readonly sinais: readonly SinalRegistrado[];
   readonly regras: readonly RegraRecomendacao[];
