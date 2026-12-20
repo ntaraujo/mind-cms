@@ -56,12 +56,12 @@ const rotuloSituacao = {
 
 function LinhaEvento({
   evento,
+  empresa,
   agora,
-  abreDetalhe,
 }: {
   evento: EventoAoVivoResumo;
+  empresa: EmpresaId;
   agora: Date;
-  abreDetalhe: boolean;
 }) {
   const situacao = situacaoDoEvento(evento, agora);
   const conteudo = (
@@ -91,23 +91,17 @@ function LinhaEvento({
       </Badge>
     </>
   );
-  // O detalhe, as sessões e a gravação ainda leem só a empresa da conta.
   return (
     <li>
-      {abreDetalhe ? (
-        <Link
-          to="/plataforma/eventos/$eventoId"
-          params={{ eventoId: evento.id }}
-          className="flex items-center gap-4 rounded-cartao bg-card p-5 transition-colors hover:bg-muted"
-        >
-          {conteudo}
-          <ChevronRight aria-hidden className="size-5 shrink-0" />
-        </Link>
-      ) : (
-        <div className="flex items-center gap-4 rounded-cartao bg-card p-5">
-          {conteudo}
-        </div>
-      )}
+      <Link
+        to="/plataforma/eventos/$eventoId"
+        params={{ eventoId: evento.id }}
+        search={{ empresa }}
+        className="flex items-center gap-4 rounded-cartao bg-card p-5 transition-colors hover:bg-muted"
+      >
+        {conteudo}
+        <ChevronRight aria-hidden className="size-5 shrink-0" />
+      </Link>
     </li>
   );
 }
@@ -117,12 +111,10 @@ const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
 
 function NovoEvento({
   empresaId,
-  abreDetalhe,
   jornadas,
   aoFechar,
 }: {
   empresaId: EmpresaId;
-  abreDetalhe: boolean;
   jornadas: readonly Jornada[];
   aoFechar: () => void;
 }) {
@@ -168,15 +160,11 @@ function NovoEvento({
       setErro(`Não conseguimos criar o evento: ${resultado.mensagem}`);
       return;
     }
-    if (abreDetalhe) {
-      await router.navigate({
-        to: "/plataforma/eventos/$eventoId",
-        params: { eventoId: resultado.valor.id },
-      });
-      return;
-    }
-    aoFechar();
-    await router.invalidate();
+    await router.navigate({
+      to: "/plataforma/eventos/$eventoId",
+      params: { eventoId: resultado.valor.id },
+      search: { empresa: empresaId },
+    });
   };
 
   return (
@@ -301,10 +289,8 @@ function NovoEvento({
 function TelaEventos() {
   const { empresas, agenda, jornadas } = Route.useLoaderData();
   const empresa = empresaEscolhida(Route.useSearch());
-  const { sessao } = Route.useRouteContext();
   const navegar = useNavigate({ from: Route.fullPath });
   const [criando, setCriando] = useState(false);
-  const abreDetalhe = empresa === sessao.empresaId;
   const agora = new Date();
   const abertos = agenda.filter(
     (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
@@ -348,18 +334,10 @@ function TelaEventos() {
           {criando ? (
             <NovoEvento
               empresaId={empresa}
-              abreDetalhe={abreDetalhe}
               jornadas={jornadas}
               aoFechar={() => setCriando(false)}
             />
           ) : null}
-
-          {abreDetalhe ? null : (
-            <p className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold">
-              Sessões e gravação dos eventos desta empresa ainda não abrem por
-              aqui; a agenda e a criação de eventos já funcionam.
-            </p>
-          )}
 
           <section
             className="flex flex-col gap-4"
@@ -378,8 +356,8 @@ function TelaEventos() {
                   <LinhaEvento
                     key={evento.id}
                     evento={evento}
+                    empresa={empresa}
                     agora={agora}
-                    abreDetalhe={abreDetalhe}
                   />
                 ))}
               </ul>
@@ -399,8 +377,8 @@ function TelaEventos() {
                   <LinhaEvento
                     key={evento.id}
                     evento={evento}
+                    empresa={empresa}
                     agora={agora}
-                    abreDetalhe={abreDetalhe}
                   />
                 ))}
               </ul>

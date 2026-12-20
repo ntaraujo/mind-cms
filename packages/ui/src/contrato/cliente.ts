@@ -1,7 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 
-import type { ClienteContrato } from "@mind/contrato";
+import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
 
 /**
  * A única peça da UI que sabe quem implementa o contrato. As telas recebem
@@ -19,29 +19,59 @@ const lerImplementacao = (): Implementacao => {
 
 export const implementacao = lerImplementacao();
 
-const criarCliente = async (): Promise<ClienteContrato> => {
+/**
+ * Envia os bytes de um arquivo para a URL assinada que a Mídia devolveu. No
+ * servidor real é um PUT direto ao armazenamento; no mock, a mesma instância
+ * em memória que reservou o envio recebe o PUT.
+ */
+export type EnviarUpload = (
+  envio: PedirUrlUploadSaida,
+  arquivo: Blob,
+) => Promise<Response>;
+
+interface Conexao {
+  readonly cliente: ClienteContrato;
+  readonly enviarUpload: EnviarUpload;
+}
+
+const criarConexao = async (): Promise<Conexao> => {
   switch (implementacao) {
     case "mock": {
       // Import dinâmico: o build com o servidor real não carrega o mock.
-      const [{ criarClienteMockNoNavegador }, { arquivosConteudo }] =
+      const [{ criarTransporteMockNoNavegador }, { arquivosConteudo }] =
         await Promise.all([import("@mind/mock"), import("./conteudo-mock")]);
-      return criarClienteMockNoNavegador(arquivosConteudo);
+      return criarTransporteMockNoNavegador(arquivosConteudo);
     }
     case "servidor":
-      return createORPCClient(
-        new RPCLink({
-          url: new URL("/rpc", window.location.origin),
-          fetch: (requisicao, opcoes) =>
-            fetch(requisicao, { ...opcoes, credentials: "include" }),
-        }),
-      );
+      return {
+        cliente: createORPCClient(
+          new RPCLink({
+            url: new URL("/rpc", window.location.origin),
+            fetch: (requisicao, opcoes) =>
+              fetch(requisicao, { ...opcoes, credentials: "include" }),
+          }),
+        ),
+        enviarUpload: ({ urlUpload, cabecalhosUpload }, arquivo) =>
+          fetch(urlUpload, {
+            method: "PUT",
+            headers: cabecalhosUpload,
+            body: arquivo,
+          }),
+      };
   }
 };
 
-let cliente: Promise<ClienteContrato> | null = null;
+let conexao: Promise<Conexao> | null = null;
+
+const obterConexao = (): Promise<Conexao> => {
+  if (conexao === null) conexao = criarConexao();
+  return conexao;
+};
 
 /** Um cliente por aba: no mock, é ele que guarda a sessão e o progresso. */
-export const obterCliente = (): Promise<ClienteContrato> => {
-  if (cliente === null) cliente = criarCliente();
-  return cliente;
-};
+export const obterCliente = async (): Promise<ClienteContrato> =>
+  (await obterConexao()).cliente;
+
+/** O envio de arquivos da mesma conexão do cliente. */
+export const obterEnvioUpload = async (): Promise<EnviarUpload> =>
+  (await obterConexao()).enviarUpload;
