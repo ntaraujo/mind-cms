@@ -4,6 +4,7 @@ import {
   type EventoAoVivoId,
   type IngressoAoVivo,
   type Notificacao,
+  type NotificacaoId,
 } from "@mind/contrato";
 import { implement, ORPCError } from "@orpc/server";
 import { Effect } from "effect";
@@ -18,7 +19,7 @@ export interface DependenciasNotificacoes {
   ) => Promise<IngressoAoVivo>;
   readonly acompanhar: (
     contexto: ContextoAutenticado,
-    lastEventId: string | undefined,
+    cursor: NotificacaoId | null,
     signal: AbortSignal | undefined,
   ) => AsyncGenerator<Notificacao, void, void>;
 }
@@ -91,9 +92,8 @@ export const criarRotasNotificacoes = (
         return lida;
       },
     ),
-    acompanhar: autenticada.acompanhar.handler(
-      ({ context, lastEventId, signal }) =>
-        acompanhar(context, lastEventId, signal),
+    acompanhar: autenticada.acompanhar.handler(({ context, input, signal }) =>
+      acompanhar(context, input.cursor, signal),
     ),
   };
 };

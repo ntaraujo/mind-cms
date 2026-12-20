@@ -1,11 +1,11 @@
 import {
-  notificacaoIdSchema,
   type ContextoAutenticado,
   type EmpresaId,
+  type NotificacaoId,
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError, withEventMeta } from "@orpc/server";
-import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { Effect } from "effect";
 import type {
   criarServicoBanco,
@@ -22,27 +22,14 @@ import {
 const resolverCursor = (
   tx: TransacaoComContexto,
   contexto: ContextoAutenticado,
-  ultimoId: string | undefined,
+  ultimoId: NotificacaoId | null,
 ) =>
   Effect.gen(function* () {
-    if (ultimoId === undefined) {
-      const [ultima] = yield* tx.consultas
-        .select({ sequencia: notificacoesEnviadas.sequencia })
-        .from(notificacoesEnviadas)
-        .where(doDono(contexto))
-        .orderBy(desc(notificacoesEnviadas.sequencia))
-        .limit(1);
-      return ultima === undefined ? 0n : ultima.sequencia;
-    }
-    const id = notificacaoIdSchema.safeParse(ultimoId);
-    if (!id.success)
-      return yield* Effect.fail(
-        new ORPCError("ENTRADA_INVALIDA", { status: 400, cause: id.error }),
-      );
+    if (ultimoId === null) return 0n;
     const [cursor] = yield* tx.consultas
       .select({ sequencia: notificacoesEnviadas.sequencia })
       .from(notificacoesEnviadas)
-      .where(and(doDono(contexto), eq(notificacoesEnviadas.id, id.data)));
+      .where(and(doDono(contexto), eq(notificacoesEnviadas.id, ultimoId)));
     if (cursor === undefined)
       return yield* Effect.fail(
         new ORPCError("ENTRADA_INVALIDA", {
@@ -70,7 +57,7 @@ export const criarFluxoNotificacoes = (
 ) =>
   async function* (
     contexto: ContextoAutenticado,
-    ultimoId: string | undefined,
+    ultimoId: NotificacaoId | null,
     signal: AbortSignal | undefined,
   ) {
     const cancelado = () => signal?.aborted === true;

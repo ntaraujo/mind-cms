@@ -79,7 +79,7 @@ function TelaNotificacoes() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const conexao = useNotificacoesNovas(cliente, (nova) =>
+  const conexao = useNotificacoesNovas(cliente, caixa.cursor, (nova) =>
     setItens((atuais) => [nova, ...atuais]),
   );
 
@@ -122,7 +122,13 @@ function TelaNotificacoes() {
       setErro(`Não conseguimos marcar como lidas: ${resultado.mensagem}`);
       return;
     }
-    setItens(resultado.valor.itens);
+    setItens((atuais) => {
+      const ids = new Set(resultado.valor.itens.map((item) => item.id));
+      return [
+        ...atuais.filter((item) => !ids.has(item.id)),
+        ...resultado.valor.itens,
+      ];
+    });
   };
 
   const naoLidas = itens.filter((item) => item.lidaEm === null).length;

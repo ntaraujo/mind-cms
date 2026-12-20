@@ -78,6 +78,7 @@ export type Notificacao = z.infer<typeof notificacaoSchema>;
 export const caixaNotificacoesSchema = z.strictObject({
   naoLidas: z.int().nonnegative(),
   itens: z.array(notificacaoSchema).readonly(),
+  cursor: notificacaoIdSchema.nullable(),
 });
 export type CaixaNotificacoes = z.infer<typeof caixaNotificacoesSchema>;
 
@@ -135,7 +136,9 @@ export const notificacoesContrato = {
    * consulta periódica. A conexão fica aberta enquanto a tela estiver.
    */
   acompanhar: rotaAutenticada((base) =>
-    base.output(eventIterator(notificacaoSchema)),
+    base
+      .input(z.strictObject({ cursor: notificacaoIdSchema.nullable() }))
+      .output(eventIterator(notificacaoSchema)),
   ),
 };
 
