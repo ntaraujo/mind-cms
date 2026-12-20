@@ -44,6 +44,15 @@ export type RemoverTitularCliente = ContractRouterClient<
   typeof removerTitularContrato
 >;
 
+export const alunoPertenceAMinhaEmpresaContrato = rotaAutenticada((base) =>
+  base
+    .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+    .output(z.boolean()),
+);
+export type AlunoPertenceAMinhaEmpresaCliente = ContractRouterClient<
+  typeof alunoPertenceAMinhaEmpresaContrato
+>;
+
 /** Quem é a pessoa da sessão, como ela aparece para si mesma. */
 export const perfilSchema = z.strictObject({
   nome: z.string().min(1),
@@ -84,6 +93,7 @@ export const chaveApiCriadaSchema = chaveApiSchema.extend({
 export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 export const identidadeContrato = {
+  alunoPertenceAMinhaEmpresa: alunoPertenceAMinhaEmpresaContrato,
   cadastrarAluno: rotaAutenticada((base) =>
     base
       .input(cadastroAlunoSchema)

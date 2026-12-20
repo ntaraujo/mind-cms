@@ -137,6 +137,14 @@ export const rotasIdentidade = (
   const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
     autorizar(contexto, recurso, contexto.papeis.includes("admin"));
   return {
+    alunoPertenceAMinhaEmpresa: autenticada(
+      procedimento.alunoPertenceAMinhaEmpresa,
+    ).handler(async ({ context, input }) => {
+      await papelAdmin(context, "identidade.alunoPertenceAMinhaEmpresa");
+      return executarIdentidade(
+        operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
+      );
+    }),
     cadastrarAluno: autenticada(procedimento.cadastrarAluno).handler(
       async ({ context, input }) => {
         await papelAdmin(context, "identidade.cadastrarAluno");
