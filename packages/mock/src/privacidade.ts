@@ -12,7 +12,9 @@ import {
   usuarioIdSchema,
   limiteRemocaoTitularMs,
   type Consentimento,
+  type ConsentimentoId,
   type ContextoAutenticado,
+  type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
   type RemoverTitularCliente,
@@ -57,18 +59,54 @@ const auditoriaDemo: RegistroAuditoria = {
   ocorridoEm: dataDemo,
 };
 
+/** Os registros da Privacidade em memória, lidos também pelas portas do mock. */
+export const criarRegistrosPrivacidade = () => ({
+  pedidos: new Map([[pedidoDemo.id, pedidoDemo]]),
+  consentimentos: new Map([[consentimentoDemo.id, consentimentoDemo]]),
+  auditoria: [auditoriaDemo],
+});
+export type RegistrosPrivacidade = ReturnType<typeof criarRegistrosPrivacidade>;
+
+/**
+ * A porta que outro módulo usa para saber se o titular concedeu, e não
+ * revogou depois, a finalidade do consentimento que apresentou.
+ */
+export const consentimentoVigente = (
+  registros: RegistrosPrivacidade,
+  contexto: ContextoAutenticado,
+  consentimentoId: ConsentimentoId,
+  finalidade: FinalidadeConsentimento,
+) => {
+  const registro = registros.consentimentos.get(consentimentoId);
+  if (
+    registro === undefined ||
+    registro.usuarioId !== contexto.usuarioId ||
+    registro.empresaId !== contexto.empresaId ||
+    registro.finalidade !== finalidade ||
+    registro.decisao !== "concedido"
+  ) {
+    return false;
+  }
+  return ![...registros.consentimentos.values()].some(
+    (outro) =>
+      outro.usuarioId === contexto.usuarioId &&
+      outro.empresaId === contexto.empresaId &&
+      outro.finalidade === finalidade &&
+      outro.registradoEm > registro.registradoEm,
+  );
+};
+
 export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
+  registros: RegistrosPrivacidade,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
     if (contexto === null) throw errors.NAO_AUTENTICADO();
     return next({ context: contexto });
   });
-  const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
-  const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
-  const auditoria = [auditoriaDemo];
+  const { pedidos, consentimentos, auditoria } = registros;
 
   const auditar = (
     contexto: ContextoAutenticado,
@@ -197,5 +235,22 @@ export const criarMockPrivacidade = (
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
     ),
+    minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) => {
+      const doTitular = <T extends Consentimento | PedidoTitular>(item: T) =>
+        item.usuarioId === context.usuarioId &&
+        item.empresaId === context.empresaId;
+      const ultimas = new Map<string, Consentimento>();
+      for (const consentimento of [...consentimentos.values()]
+        .filter(doTitular)
+        .sort((a, b) => a.registradoEm.localeCompare(b.registradoEm))) {
+        ultimas.set(consentimento.finalidade, consentimento);
+      }
+      return {
+        consentimentos: [...ultimas.values()],
+        pedidos: [...pedidos.values()]
+          .filter(doTitular)
+          .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)),
+      };
+    }),
   };
 };

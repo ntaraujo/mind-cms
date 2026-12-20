@@ -1,21 +1,23 @@
 import {
+  aplicarMascaramento,
   contrato,
   type ContextoAutenticado,
   type RemoverTitularCliente,
   type AulaId,
   type CursoId,
   type CursoResumo,
-  type EventoAoVivoResumo,
   type InicioAluno,
   type Jornada,
   type JornadaComCursos,
   type Origem,
+  type PerfilAluno,
   type SessaoAtual,
   type UsuarioId,
 } from "@mind/contrato";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import {
+  acaoDoAplique,
   carregarCatalogo,
   type ArquivosConteudo,
   type AulaCatalogo,
@@ -30,7 +32,13 @@ import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import { criarMockPrivacidade } from "./privacidade";
+import { criarMockBemEstar } from "./bem-estar";
+import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
+import { criarMockNotificacoes } from "./notificacoes";
+import { criarMockPrivacidade, criarRegistrosPrivacidade } from "./privacidade";
+import { classificarDesafio, sugerirTrilha } from "./perfil-inicial";
+import { SaidaEventos } from "./saida";
+import { criarMockTutor } from "./tutor";
 
 /** A remoção de titular é da Identidade (#6), que ainda não está neste mock. */
 const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
@@ -76,19 +84,6 @@ const MAXIMO_RECOMENDADOS = 3;
 const isoData = (data: Date): string =>
   `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
 
-const proximaOcorrencia = (
-  agora: Date,
-  diaDaSemana: number,
-  hora: number,
-): Date => {
-  const data = new Date(agora);
-  data.setHours(hora, 0, 0, 0);
-  const dias = (diaDaSemana - data.getDay() + 7) % 7;
-  data.setDate(data.getDate() + dias);
-  if (data.getTime() <= agora.getTime()) data.setDate(data.getDate() + 7);
-  return data;
-};
-
 /** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
 const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
   const bytes = new TextEncoder().encode(`${email}:${senha}`);
@@ -110,19 +105,6 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
   textoVisivel,
 });
 
-/** A primeira frase do "aplique isso", sem marcas, para o lembrete. */
-const acaoDoAplique = (aula: AulaCatalogo): string | null => {
-  const aplique = aula.publicada.blocos.find(
-    (bloco) => bloco.tipo === "aplique",
-  );
-  if (aplique === undefined || aplique.tipo !== "aplique") return null;
-  const primeiro = aplique.conteudo.find((no) => no.tipo === "paragrafo");
-  if (primeiro === undefined || primeiro.tipo !== "paragrafo") return null;
-  const texto = primeiro.trechos.map((trecho) => trecho.texto).join("");
-  const frase = /^.+?[.!?](?=\s|$)/.exec(texto)?.[0];
-  return frase === undefined ? texto : frase;
-};
-
 /**
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
@@ -132,7 +114,15 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
   const empresas = new Map(
     empresasIniciais.map((empresa) => [empresa.id, empresa]),
   );
-  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock);
+  const saida = new SaidaEventos();
+  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
+  const registrosPrivacidade = criarRegistrosPrivacidade();
+  const perfis = new Map(
+    usuariosMock.map((usuario): [UsuarioId, PerfilAluno | null] => [
+      usuario.id,
+      usuario.perfil,
+    ]),
+  );
   const sessoes = new Map<string, UsuarioId>();
 
   /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
@@ -152,6 +142,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
   };
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
+  const eventosAoVivo = criarMockEventosAoVivo(definidores, empresas, saida);
 
   const usuarioDe = (usuarioId: UsuarioId): UsuarioMock =>
     estado.aluno(usuarioId).usuario;
@@ -190,47 +181,18 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
     return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
   };
 
-  /** O próximo encontro da empresa, como Eventos ao vivo o resumiria. */
-  const encontroDaEmpresa = (
-    usuario: UsuarioMock,
-    agora: Date,
-  ): { cursoSlug: string; evento: EventoAoVivoResumo } => {
-    const evento = estado.empresa(usuario.empresaId).proximoEvento;
-    const jornada = catalogo.jornadas.find(
-      (item) => item.pilar === evento.pilar,
-    );
-    if (jornada === undefined) {
-      throw new Error(`Evento ${evento.id} cita uma jornada inexistente`);
-    }
-    return {
-      cursoSlug: evento.cursoSlug,
-      evento: {
-        id: evento.id,
-        jornadaId: jornada.id,
-        titulo: evento.titulo,
-        inicio: proximaOcorrencia(
-          agora,
-          evento.diaDaSemana,
-          evento.hora,
-        ).toISOString(),
-        duracaoMinutos: evento.duracaoMinutos,
-        modalidade: evento.modalidade,
-        local: evento.local,
-      },
-    };
-  };
-
   const resumoDe = (
     usuario: UsuarioMock,
     curso: CursoCatalogo,
     agora: Date,
   ): CursoResumo => {
-    const encontro = encontroDaEmpresa(usuario, agora);
+    const encontro = eventosAoVivo.encontroDoCurso(
+      usuario.empresaId,
+      curso.base.id,
+      agora,
+    );
     const { descricao: _d, objetivos: _o, modulos: _m, ...resumo } = curso.base;
-    return {
-      ...resumo,
-      encontro: encontro.cursoSlug === curso.slug ? encontro.evento : null,
-    };
+    return { ...resumo, encontro: encontro === undefined ? null : encontro };
   };
 
   const agruparPorJornada = (
@@ -261,8 +223,11 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       (curso) => naoIniciado(curso) && !excluir.has(curso.base.id),
     );
     const lista: InicioAluno["recomendados"][number][] = [];
+    const perfil = perfis.get(usuario.id);
+    const objetivos =
+      perfil === undefined || perfil === null ? [] : perfil.objetivos;
     for (const regra of regrasRecomendacao) {
-      if (!usuario.objetivos.includes(regra.objetivo)) continue;
+      if (!objetivos.includes(regra.objetivo)) continue;
       const curso = candidatos.find((item) => item.slug === regra.cursoSlug);
       if (
         curso === undefined ||
@@ -375,7 +340,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       })
       .sort((a, b) => b.quando - a.quando)[0];
 
-    const encontro = encontroDaEmpresa(usuario, agora);
+    const encontro = eventosAoVivo.proximoEvento(usuario.empresaId, agora);
 
     return {
       obrigatorios,
@@ -387,14 +352,17 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
               cursoId: continuarAula.cursoId,
               origem: ORIGEM_PROGRESSO,
             },
-      proximoEvento: {
-        evento: encontro.evento,
-        origem: {
-          camada: "empresa",
-          definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
-          textoVisivel: null,
-        },
-      },
+      proximoEvento:
+        encontro === undefined
+          ? null
+          : {
+              evento: encontro,
+              origem: {
+                camada: "empresa",
+                definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
+                textoVisivel: null,
+              },
+            },
       lembreteReflexao:
         lembrete === undefined
           ? null
@@ -473,7 +441,26 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       ).handler(() => null),
     },
     empresas: criarMockEmpresas(autenticada, empresas),
-    privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
+    privacidade: criarMockPrivacidade(
+      resolver,
+      removerTitularNaoIntegrado,
+      registrosPrivacidade,
+    ),
+    eventosAoVivo: eventosAoVivo.roteador,
+    tutor: criarMockTutor(definidores, {
+      catalogo,
+      arquivos,
+      estado,
+      empresas,
+      saida,
+    }),
+    bemEstar: criarMockBemEstar(definidores, saida, registrosPrivacidade),
+    notificacoes: criarMockNotificacoes(definidores, {
+      saida,
+      catalogo,
+      usuarios: usuariosMock,
+      eventosAoVivo,
+    }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
     midia: criarMidiaMock(definidores, () => "indisponivel"),
@@ -705,6 +692,36 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         ({ context }) =>
           ordemCatalogo(usuarioDe(context.usuarioId), new Date()),
       ),
+      perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
+        ({ context }) => {
+          const perfil = perfis.get(context.usuarioId);
+          return perfil === undefined || perfil === null
+            ? { estado: "pendente" }
+            : { estado: "respondido", perfil };
+        },
+      ),
+      responderPerfilInicial: autenticada(
+        contrato.recomendacao.responderPerfilInicial,
+      ).handler(({ context, input }) => {
+        const usuario = usuarioDe(context.usuarioId);
+        const perfil: PerfilAluno = {
+          cargo: input.cargo,
+          lidera: input.lidera,
+          objetivos: input.objetivos,
+          // O texto aberto só serve para escolher o tema; não fica guardado.
+          tema:
+            input.desafio === null
+              ? null
+              : classificarDesafio(
+                  aplicarMascaramento(input.desafio).saida.texto,
+                ),
+        };
+        perfis.set(usuario.id, perfil);
+        return {
+          perfil,
+          sugestao: sugerirTrilha(perfil, cursosVisiveis(usuario), catalogo),
+        };
+      }),
     },
   };
 };

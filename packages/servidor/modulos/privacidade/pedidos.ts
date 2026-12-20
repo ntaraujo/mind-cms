@@ -35,7 +35,7 @@ export class FalhaRemocaoTitular extends Data.TaggedError(
 }> {}
 
 type LinhaPedido = typeof pedidosTitular.$inferSelect;
-const paraContrato = ({
+export const paraContrato = ({
   remocaoConfirmadaEm: _remocaoConfirmadaEm,
   aprovadoPor: _aprovadoPor,
   tentativaAprovacao: _tentativaAprovacao,
