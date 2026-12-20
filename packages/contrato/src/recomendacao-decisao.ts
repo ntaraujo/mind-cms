@@ -105,6 +105,8 @@ const identidadeDoSinal = ({ origem, sinal }: SinalRecebidoPayload) => {
       ]);
     case "contexto-tutor":
       return JSON.stringify([origem.tipo, emissor, sinal.tipo]);
+    case "checkin-concluido":
+      return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.momento, sinal.jornadaId]);
     case "checkin":
       return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.moduloId]);
   }
@@ -116,6 +118,8 @@ const sinaisVigentes = (sinais: readonly SinalRegistrado[], agora: string) => {
     (a, b) =>
       b.ocorridoEm.localeCompare(a.ocorridoEm) || b.id.localeCompare(a.id),
   )) {
+    // Conclusão de check-in é factual: não entra na priorização.
+    if (payload.sinal.tipo === "checkin-concluido") continue;
     const identidade = identidadeDoSinal(payload);
     if (!ultimo.has(identidade)) ultimo.set(identidade, payload);
   }
