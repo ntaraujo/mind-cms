@@ -78,6 +78,8 @@ export const registroArquivoMidiaSchema = z.discriminatedUnion("escopo", [
 ]);
 export type RegistroArquivoMidia = z.infer<typeof registroArquivoMidiaSchema>;
 
+export type DecisaoCatalogoMidia = "aprovada" | "negada" | "indisponivel";
+
 export const pedirUrlLeituraEntradaSchema = z.strictObject({
   arquivoId: arquivoMidiaIdSchema,
   validadeSegundos: validadeSegundosSchema,
@@ -100,6 +102,13 @@ export const payloadMidiaEnviadaSchema = z.strictObject({
 });
 export type PayloadMidiaEnviada = z.infer<typeof payloadMidiaEnviadaSchema>;
 
+export const errosLeituraMidia = {
+  AUTORIZACAO_CATALOGO_INDISPONIVEL: {
+    status: 503,
+    message: "Autorização do catálogo indisponível",
+  },
+};
+
 export const midiaContrato = {
   pedirUrlUpload: rotaAutenticada((base) =>
     base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
@@ -108,6 +117,9 @@ export const midiaContrato = {
     base.input(confirmarUploadEntradaSchema).output(registroArquivoMidiaSchema),
   ),
   pedirUrlLeitura: rotaAutenticada((base) =>
-    base.input(pedirUrlLeituraEntradaSchema).output(pedirUrlLeituraSaidaSchema),
+    base
+      .errors(errosLeituraMidia)
+      .input(pedirUrlLeituraEntradaSchema)
+      .output(pedirUrlLeituraSaidaSchema),
   ),
 };
