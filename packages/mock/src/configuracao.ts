@@ -19,7 +19,6 @@ import {
   type LerConfiguracao,
   type OrigemSobrescrita,
   type Sobrescrita,
-  type UsuarioId,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
@@ -121,14 +120,6 @@ export const criarMockConfiguracao = (
     return resolverCadeiasConfiguracao(chave, candidatos(contexto).filter(
       (registro) => registro.dado.chave === chave,
     ), agora);
-  };
-
-  const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
-    const contexto = { empresaId, recorte: null, alunoId };
-    return [
-      ...resolver({ chave: "prioridadeTrilha", contexto }, agora.getTime()),
-      ...resolver({ chave: "trilhaObrigatoria", contexto }, agora.getTime()),
-    ].flatMap(({ vencedora }) => ("id" in vencedora ? [vencedora] : []));
   };
 
   const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
@@ -304,5 +295,5 @@ export const criarMockConfiguracao = (
       return { removida: true };
     }),
   };
-  return { router, lerBemEstarLigado, efetivas };
+  return { router, lerBemEstarLigado };
 };

@@ -1,8 +1,9 @@
 import {
   decidirRecomendacao,
+  atribuicoesParaRecomendacao,
   errosRecomendacao,
   recomendacaoContrato,
-  type AtribuicoesEfetivasDoAluno,
+  type ClienteContrato,
   type AulaComContexto,
   type AulaId,
   type ContextoAutenticado,
@@ -30,12 +31,14 @@ import {
 
 interface FontesDoAluno {
   readonly jornadas: readonly JornadaComCursos[];
-  readonly atribuicoes: AtribuicoesEfetivasDoAluno;
   readonly progresso: MeuProgresso;
   readonly agenda: readonly EventoAoVivoResumo[];
 }
 
 export interface FontesRecomendacao {
+  readonly configuracao: (
+    contexto: ContextoAutenticado,
+  ) => Pick<ClienteContrato["configuracao"], "minhaConfiguracao">;
   readonly ler: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<FontesDoAluno, Error>;
@@ -185,6 +188,17 @@ export const criarRotasRecomendacao = (
   fontes: FontesRecomendacao,
   modelo: ModeloRecomendacao,
 ) => {
+  const lerAtribuicoes = (contexto: ContextoAutenticado, entradas: FontesDoAluno) =>
+    Effect.tryPromise({
+      try: () => fontes.configuracao(contexto).minhaConfiguracao({}),
+      catch: (causa) => new Error("Falha na leitura da configuração do aluno", { cause: causa }),
+    }).pipe(
+      Effect.timeout("10 seconds"),
+      Effect.map((configuracao) =>
+        atribuicoesParaRecomendacao(configuracao, entradas.jornadas.flatMap(({ cursos }) => cursos)),
+      ),
+    );
+
   const calcular = (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -192,6 +206,7 @@ export const criarRotasRecomendacao = (
         const entradas = yield* fontes
           .ler(contexto)
           .pipe(Effect.timeout("10 seconds"));
+        const atribuicoes = yield* lerAtribuicoes(contexto, entradas);
         const banco = yield* abrirBanco;
         const decisao = yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
@@ -199,6 +214,7 @@ export const criarRotasRecomendacao = (
             const perfil = yield* lerPerfil(tx, contexto);
             return decidirRecomendacao({
               ...entradas,
+              atribuicoes,
               ...dados,
               ...dadosDeOrdenacao(entradas),
               perfil,
@@ -244,6 +260,7 @@ export const criarRotasRecomendacao = (
             const entradas = yield* fontes
               .ler(context)
               .pipe(Effect.timeout("10 seconds"));
+            const atribuicoes = yield* lerAtribuicoes(context, entradas);
             const tema =
               input.desafio === null
                 ? null
@@ -260,6 +277,7 @@ export const criarRotasRecomendacao = (
             );
             const decisao = decidirRecomendacao({
               ...entradas,
+              atribuicoes,
               ...dados,
               ...dadosDeOrdenacao(entradas),
               perfil,
@@ -300,7 +318,9 @@ export const criarRotasRecomendacao = (
                 cursoId: curso.id,
                 jornadaId: curso.jornadaId,
                 motivo,
-                origem: { ...escolhida.origem, textoVisivel: motivo },
+                origem: "tipo" in escolhida.origem
+                  ? escolhida.origem
+                  : { ...escolhida.origem, textoVisivel: motivo },
               },
             } satisfies ResultadoPerfilInicial;
           }),

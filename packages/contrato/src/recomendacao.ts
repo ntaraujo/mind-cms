@@ -12,10 +12,19 @@ import {
 } from "./ids";
 import { rotaAutenticada } from "./rota";
 
+export const origemRecomendacaoSchema = z.union([
+  origemSchema,
+  z.strictObject({
+    tipo: z.literal("configuracao"),
+    textoVisivel: z.string().min(1).nullable(),
+  }),
+]);
+export type OrigemRecomendacao = z.infer<typeof origemRecomendacaoSchema>;
+
 export const obrigatorioSchema = z.strictObject({
   cursoId: cursoIdSchema,
   prazo: z.iso.date(),
-  origem: origemSchema,
+  origem: origemRecomendacaoSchema,
 });
 export type Obrigatorio = z.infer<typeof obrigatorioSchema>;
 
@@ -45,7 +54,7 @@ export const inicioAlunoSchema = z.strictObject({
       z.strictObject({
         cursoId: cursoIdSchema,
         motivo: z.string().min(1),
-        origem: origemSchema,
+        origem: origemRecomendacaoSchema,
       }),
     )
     .readonly(),
@@ -55,7 +64,7 @@ export type InicioAluno = z.infer<typeof inicioAlunoSchema>;
 /** A ordem em que o catálogo aparece para o aluno, da maior prioridade. */
 export const ordemCatalogoSchema = z.strictObject({
   cursos: z
-    .array(z.strictObject({ cursoId: cursoIdSchema, origem: origemSchema }))
+    .array(z.strictObject({ cursoId: cursoIdSchema, origem: origemRecomendacaoSchema }))
     .readonly(),
 });
 export type OrdemCatalogo = z.infer<typeof ordemCatalogoSchema>;
@@ -134,7 +143,7 @@ export const trilhaSugeridaSchema = z.strictObject({
   jornadaId: jornadaIdSchema,
   cursoId: cursoIdSchema,
   motivo: z.string().min(1),
-  origem: origemSchema,
+  origem: origemRecomendacaoSchema,
 });
 export type TrilhaSugerida = z.infer<typeof trilhaSugeridaSchema>;
 
@@ -257,7 +266,7 @@ export type RegraRecomendacao = z.infer<typeof regraRecomendacaoSchema>;
 export const recomendacaoCalculadaSchema = z.strictObject({
   cursoId: cursoIdSchema,
   jornadaId: jornadaIdSchema,
-  origem: origemSchema,
+  origem: origemRecomendacaoSchema,
 });
 export type RecomendacaoCalculada = z.infer<typeof recomendacaoCalculadaSchema>;
 

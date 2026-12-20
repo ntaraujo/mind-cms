@@ -1,9 +1,10 @@
-import type { Origem } from "./configuracao";
+import type { MinhaConfiguracao, Origem } from "./configuracao";
 import type { JornadaComCursos } from "./conteudo";
 import type { CursoId, EventoDominioId } from "./ids";
 import type {
   InicioAluno,
   OrdemCatalogo,
+  OrigemRecomendacao,
   PerfilAluno,
   RecomendacaoCalculada,
   RegraRecomendacao,
@@ -31,9 +32,29 @@ export interface AtribuicoesEfetivasDoAluno {
   readonly priorizados: readonly {
     readonly cursoId: CursoId;
     readonly prioridade: number;
-    readonly origem: Origem;
+    readonly origem: OrigemRecomendacao;
   }[];
 }
+
+export const atribuicoesParaRecomendacao = (
+  configuracao: Pick<MinhaConfiguracao, "obrigatorios" | "prioridades">,
+  cursos: readonly Curso[],
+): AtribuicoesEfetivasDoAluno => {
+  const origem = (textoVisivel: string | null): OrigemRecomendacao => ({
+    tipo: "configuracao",
+    textoVisivel,
+  });
+  return {
+    obrigatorios: configuracao.obrigatorios.map(({ objeto, prazoEm, textoVisivel }) => ({
+      cursoId: objeto.cursoId, prazo: prazoEm, origem: origem(textoVisivel),
+    })),
+    priorizados: configuracao.prioridades.flatMap(({ objeto, prioridade, textoVisivel }) =>
+      cursos.filter(({ id, jornadaId }) =>
+        objeto.tipo === "curso" ? id === objeto.cursoId : jornadaId === objeto.jornadaId,
+      ).map(({ id }) => ({ cursoId: id, prioridade, origem: origem(textoVisivel) })),
+    ),
+  };
+};
 
 interface EntradasOrdenacao {
   readonly jornadas: readonly JornadaElegivelParaRecomendacao[];
@@ -165,9 +186,9 @@ export const decidirRecomendacao = ({
       a.prazo.localeCompare(b.prazo) || a.cursoId.localeCompare(b.cursoId),
   );
 
-  const ranqueados = new Map<CursoId, Origem>();
+  const ranqueados = new Map<CursoId, OrigemRecomendacao>();
   for (const item of obrigatorios) ranqueados.set(item.cursoId, item.origem);
-  const adicionar = (curso: Curso, origem: Origem) => {
+  const adicionar = (curso: Curso, origem: OrigemRecomendacao) => {
     if (!concluidos.has(curso.id) && !ranqueados.has(curso.id)) {
       ranqueados.set(curso.id, origem);
     }
