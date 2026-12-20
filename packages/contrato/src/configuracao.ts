@@ -2,11 +2,11 @@ import { z } from "zod";
 import type { ContextoAutenticado } from "./contexto";
 
 import { empresaIdSchema, usuarioIdSchema } from "./ids";
+import { aulasPorSemanaSchema } from "./progresso";
 import { rotaSessaoOuChaveApi } from "./rota";
 
 const identificadorConfiguravel = z.string().min(1);
 
-const metaSemanalPadraoSchema = z.int().positive();
 export const limiteConclusaoVideoSchema = z.number().min(0).max(1);
 
 const valorDaChave = <const Chave extends string, Valor extends z.ZodType>(
@@ -26,7 +26,7 @@ export const valorConfiguracaoSchema = z.discriminatedUnion("chave", [
   ),
   valorDaChave("regraRecomendacao", identificadorConfiguravel.nullable()),
   valorDaChave("bemEstarLigado", z.boolean()),
-  valorDaChave("metaSemanalPadrao", metaSemanalPadraoSchema),
+  valorDaChave("metaSemanalPadrao", aulasPorSemanaSchema),
   valorDaChave("limiteConclusaoVideo", limiteConclusaoVideoSchema),
 ]);
 
@@ -182,6 +182,7 @@ export const camadaConfiguracaoSchema = z.enum([
   "padrao",
   "global",
   "empresa",
+  "turma",
   "trilha",
   "aluno",
 ]);

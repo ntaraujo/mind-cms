@@ -19,7 +19,6 @@ export * from "./agendamento";
 export * from "./bem-estar";
 export * from "./notificacoes";
 export * from "./tutor";
-export * from "./configuracao";
 export * from "./conteudo";
 export * from "./contexto";
 export * from "./empresas";
