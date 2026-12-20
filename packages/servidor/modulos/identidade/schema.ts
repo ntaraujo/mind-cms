@@ -166,6 +166,9 @@ export const membroIdentidade = pgTable.withRLS(
  * Projeção mínima para certificado: só o nome do aluno vinculado.
  * A fonte é `identidade_usuario.nome`; quem cria o vínculo grava a projeção
  * na mesma transação. O serviço lê esta relação, nunca o perfil completo.
+ * Empresa e usuário do alvo vão em configurações transacionais dedicadas e
+ * separadas (sem concatenação): IDs aceitam qualquer texto não vazio,
+ * inclusive `:`; codificar o par numa string só colidiria pares distintos.
  */
 export const nomeCertificadoIdentidade = pgTable.withRLS(
   "identidade_nome_certificado",
@@ -189,7 +192,15 @@ export const nomeCertificadoIdentidade = pgTable.withRLS(
       pgPolicy("identidade_nome_certificado_servico", {
         for: "select",
         to: papelAplicacao,
-        using: sql`current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', ${tabela.empresaId}, ':', ${tabela.usuarioId})`,
+        using: sql`current_setting('app.escopo', true) = 'identidade-servico:eventos-ao-vivo' and ${tabela.empresaId} = current_setting('app.identidade_servico_empresa_id', true) and ${tabela.usuarioId} = current_setting('app.identidade_servico_usuario_id', true)`,
+      }),
+      // Sem esta leitura estreita do dono, UPDATE/DELETE futuros com WHERE
+      // não enxergam a linha (rowCount 0): só a projeção do próprio titular
+      // na empresa do contexto, padrão de `identidade_membro_proprio`.
+      pgPolicy("identidade_nome_certificado_proprio", {
+        for: "select",
+        to: papelAplicacao,
+        using: sql`${credenciais} and ${tabela.empresaId} = current_setting('app.empresa_id', true) and ${tabela.usuarioId} = current_setting('app.usuario_id', true)`,
       }),
       pgPolicy("identidade_nome_certificado_criacao", {
         for: "insert",
