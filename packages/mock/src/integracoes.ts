@@ -5,12 +5,12 @@ import {
   eventoDominioIdSchema,
   integracoesContrato,
   integracoesEscoposApi,
-  type ContextoAutenticado,
   type CredencialGestao,
   type DestinoWebhook,
   type EmpresaId,
   type EntregaWebhook,
   type EventoDaEmpresa,
+  type UsuarioId,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
@@ -27,11 +27,15 @@ export const criarMockIntegracoes = (
   { autenticada, comChaveApi, comSessaoOuChaveApi }: Definidores,
   saida: Pick<SaidaEventos, "registrar">,
 ) => {
-  const registrarNegacao = (contexto: ContextoAutenticado, recurso: string) =>
-    saida.registrar(contexto.empresaId, new Date(), {
+  const registrarNegacao = (
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId | null,
+    recurso: string,
+  ) =>
+    saida.registrar(empresaId, new Date(), {
       tipo: "auditoria.registro_solicitado",
       payload: {
-        usuarioId: contexto.usuarioId,
+        usuarioId,
         acao: "acesso_negado",
         recurso,
       },
@@ -42,20 +46,26 @@ export const criarMockIntegracoes = (
     recurso: string,
   ) => {
     if (credencial.tipo === "chave-api") {
-      return credencial.contexto.escopos.includes(
-        integracoesEscoposApi[escopo],
-      );
+      if (credencial.contexto.escopos.includes(integracoesEscoposApi[escopo]))
+        return true;
+      registrarNegacao(credencial.contexto.empresaId, null, recurso);
+      return false;
     }
     if (credencial.contexto.papeis.includes("admin")) return true;
-    registrarNegacao(credencial.contexto, recurso);
+    registrarNegacao(
+      credencial.contexto.empresaId,
+      credencial.contexto.usuarioId,
+      recurso,
+    );
     return false;
   };
   const registrarDestinoInexistente = (
     credencial: CredencialGestao,
     recurso: string,
   ) => {
-    if (credencial.tipo === "sessao")
-      registrarNegacao(credencial.contexto, recurso);
+    const usuarioId =
+      credencial.tipo === "sessao" ? credencial.contexto.usuarioId : null;
+    registrarNegacao(credencial.contexto.empresaId, usuarioId, recurso);
   };
   const minuto = 60_000;
   const agora = Date.now();
@@ -116,8 +126,10 @@ export const criarMockIntegracoes = (
   return {
     receberSinal: comChaveApi(rotas.receberSinal).handler(
       ({ context, input, errors }) => {
-        if (!context.escopos.includes(integracoesEscoposApi.sinais))
+        if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
+          registrarNegacao(context.empresaId, null, "integracoes.receberSinal");
           throw errors.SEM_PERMISSAO();
+        }
         const payload: Extract<
           EventoDaEmpresa,
           { tipo: "sinal.recebido" }
@@ -155,7 +167,11 @@ export const criarMockIntegracoes = (
       cadastrar: autenticada(rotas.destinos.cadastrar).handler(
         ({ context, input, errors }) => {
           if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, "integracoes.destinos.cadastrar");
+            registrarNegacao(
+              context.empresaId,
+              context.usuarioId,
+              "integracoes.destinos.cadastrar",
+            );
             throw errors.SEM_PERMISSAO();
           }
           const destino: DestinoWebhook = {
@@ -179,12 +195,12 @@ export const criarMockIntegracoes = (
         ({ context, input, errors }) => {
           const recurso = "integracoes.destinos.rotacionarSegredo";
           if (!context.papeis.includes("admin")) {
-            registrarNegacao(context, recurso);
+            registrarNegacao(context.empresaId, context.usuarioId, recurso);
             throw errors.SEM_PERMISSAO();
           }
           const registro = proprio(context.empresaId, input.destinoId);
           if (registro === undefined) {
-            registrarNegacao(context, recurso);
+            registrarNegacao(context.empresaId, context.usuarioId, recurso);
             throw errors.NAO_ENCONTRADO();
           }
           return registro.destino;
