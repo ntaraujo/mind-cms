@@ -35,9 +35,16 @@ import {
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { criarChavesApiMock } from "./identidade-chaves";
+import { criarMockIntegracoes } from "./integracoes";
+import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
+import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import { criarLeitorBemEstarLigadoMock } from "./configuracao-bem-estar";
+import {
+  criarMockConfiguracao,
+  sobrescritasConfiguracaoDemo,
+} from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -122,7 +129,8 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
 export const criarMock = (
   arquivos: ArquivosConteudo,
   cookie: CookieSessao,
-  resolverChaveApi: ResolvedorContextos["chaveApi"],
+  resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
+  lerCredencialChaveApi: () => string | null,
 ) => {
   const acervo = criarAcervoMock(arquivos);
   const { catalogo } = acervo;
@@ -141,6 +149,7 @@ export const criarMock = (
     ]),
   );
   const sessoes = new Map<string, UsuarioId>();
+  const chavesApi = criarChavesApiMock(saida);
 
   /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
   const resolver: ResolvedorContextos = {
@@ -155,18 +164,31 @@ export const criarMock = (
         papeis: usuario.papeis,
       };
     },
-    chaveApi: resolverChaveApi,
+    chaveApi: () => {
+      const credencial = lerCredencialChaveApi();
+      // Uma credencial informada é julgada por Identidade, sem outra via se falhar.
+      return credencial === null
+        ? resolverChaveApiDoHospedeiro()
+        : chavesApi.resolverChaveApi(credencial);
+    },
   };
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(mockEmpresas);
   const mockConteudo = criarMockConteudo(
     autenticada,
     acervo,
-    (empresaId) => empresas.get(empresaId)?.pacote,
+    async () => (await clienteEmpresas.configuracao()).pacote,
     (empresa, em, fato) => saida.registrar(empresa, em, fato),
+  );
+  const mockConfiguracao = criarMockConfiguracao(
+    definidores,
+    saida,
+    sobrescritasConfiguracaoDemo,
   );
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
@@ -177,6 +199,13 @@ export const criarMock = (
     definidores,
     (empresaId) => empresas.get(empresaId)?.pacote,
     (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
+    (empresaId, usuarioId) =>
+      usuariosMock.some(
+        (usuario) =>
+          usuario.empresaId === empresaId &&
+          usuario.id === usuarioId &&
+          usuario.papeis.includes("aluno"),
+      ),
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
@@ -476,6 +505,12 @@ export const criarMock = (
 
   return {
     identidade: {
+      chavesApi: chavesApi.criarRotas(definidores),
+      membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
+        autenticada,
+        usuariosMock,
+        saida,
+      ),
       entrar: publica(contrato.identidade.entrar).handler(
         async ({ input, errors }) => {
           const email = input.email.trim().toLowerCase();
@@ -542,8 +577,9 @@ export const criarMock = (
           payload,
         }),
     }),
+    integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
-      lerBemEstarLigado: criarLeitorBemEstarLigadoMock(),
+      lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
       privacidade: createRouterClient(mockPrivacidade),
     }),
@@ -568,6 +604,7 @@ export const criarMock = (
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+    configuracao: mockConfiguracao.router,
     midia: criarMidiaMock(definidores, () => "indisponivel"),
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
@@ -645,6 +682,7 @@ export const criarMock = (
       ),
     },
     progresso: {
+      doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);

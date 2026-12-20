@@ -61,7 +61,7 @@ const reordenar = <I, T extends { id: I; posicao: number }>(
 export const criarMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   acervo: AcervoMock,
-  lerPacote: (empresaId: EmpresaId) => Empresa["pacote"] | undefined,
+  lerPacote: () => Promise<Empresa["pacote"]>,
   registrar: (empresaId: EmpresaId, em: Date, fato: ConteudoEvento) => void,
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
@@ -336,7 +336,7 @@ export const criarMockConteudo = (
       ),
     },
     conteudoVersoes: {
-      aula: autenticada(v.aula).handler(({ context, input, errors }) => {
+      aula: autenticada(v.aula).handler(async ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
         const versao = exigir(versoes.get(input.versaoId), errors);
         if (versao.id !== input.aulaId) throw errors.NAO_ENCONTRADO();
@@ -346,11 +346,10 @@ export const criarMockConteudo = (
             acervo.catalogo.cursos.get(aula.cursoId),
             errors,
           );
-          const pacote = lerPacote(context.empresaId);
+          const pacote = await lerPacote();
           if (
-            pacote === undefined ||
-            (!pacote.jornadas.includes(curso.base.jornadaId) &&
-              !pacote.cursos.includes(curso.base.id))
+            !pacote.jornadas.includes(curso.base.jornadaId) &&
+            !pacote.cursos.includes(curso.base.id)
           ) {
             throw errors.NAO_ENCONTRADO();
           }
