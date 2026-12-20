@@ -1,5 +1,6 @@
 import { arquivoMidiaIdSchema } from "./midia";
 import { z } from "zod";
+import type { PacoteContratado } from "./empresas";
 
 import {
   aulaIdSchema,
@@ -158,6 +159,47 @@ export const qrSalaSchema = z.strictObject({
 });
 export type QrSala = z.infer<typeof qrSalaSchema>;
 
+const minutoMs = 60_000;
+
+export const eventoEncerrado = (
+  {
+    inicio,
+    duracaoMinutos,
+  }: Pick<EventoAoVivoResumo, "inicio" | "duracaoMinutos">,
+  agoraMs: number,
+) => agoraMs >= Date.parse(inicio) + duracaoMinutos * minutoMs;
+
+export const linkEmHorario = (
+  { inicio, fim }: Pick<SessaoAoVivo, "inicio" | "fim">,
+  agoraMs: number,
+) => agoraMs >= Date.parse(inicio) - 15 * minutoMs && agoraMs < Date.parse(fim);
+
+export const sessaoNoPacote = (
+  pacote: PacoteContratado,
+  sessao: Pick<SessaoAoVivo, "jornadaId" | "cursoId">,
+) =>
+  pacote.jornadas.includes(sessao.jornadaId) ||
+  pacote.cursos.includes(sessao.cursoId);
+
+export const eventoNoPacote = (
+  pacote: PacoteContratado,
+  evento: Pick<EventoAoVivoResumo, "jornadaId">,
+  sessoes: ReadonlyArray<Pick<SessaoAoVivo, "jornadaId" | "cursoId">>,
+) =>
+  pacote.jornadas.includes(evento.jornadaId) ||
+  sessoes.some((sessao) => sessaoNoPacote(pacote, sessao));
+
+export const errosCoordenacaoQr = {
+  QR_PRAZO_EXCEDIDO: {
+    status: 504,
+    message: "O coordenador do QR não respondeu a tempo",
+  },
+  QR_INDISPONIVEL: {
+    status: 503,
+    message: "Não foi possível coordenar o QR da sala",
+  },
+} as const;
+
 export const eventosAoVivoContrato = {
   agenda: rotaAutenticada((r) =>
     r
@@ -210,12 +252,14 @@ export const eventosAoVivoContrato = {
   qrSala: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/sessoes/qr" })
+      .errors(errosCoordenacaoQr)
       .input(porSessao)
       .output(qrSalaSchema),
   ),
   registrarPresencaQr: rotaAutenticada((r) =>
     r
       .route({ method: "POST", path: "/eventos/sessoes/presencas" })
+      .errors(errosCoordenacaoQr)
       .input(porSessao.extend({ codigoQr: codigoQrSchema }))
       .output(presencaAoVivoSchema),
   ),

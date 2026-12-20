@@ -2,6 +2,10 @@ import type { SaidaEventos } from "./saida";
 import {
   codigoQrSchema,
   escopoPresencaVideo,
+  eventoEncerrado,
+  eventoNoPacote,
+  linkEmHorario,
+  sessaoNoPacote,
   eventoAoVivoIdSchema,
   sessaoIdSchema,
   eventosAoVivoContrato,
@@ -111,31 +115,60 @@ export const criarMockEventosAoVivo = (
         item.empresaId === empresaId && item.sessao.eventoId === resumo.id,
     );
 
-  const sessoesDoPacote = (evento: EventoMock, pacote: Empresa["pacote"]) =>
-    sessoesDoEvento(evento).filter(
-      ({ sessao }) =>
-        pacote.jornadas.includes(sessao.jornadaId) ||
-        pacote.cursos.includes(sessao.cursoId),
+  const eventosVisiveis = (
+    contexto: ContextoAutenticado,
+    modo: "leitura" | "aluno",
+    empresaNaoEncontrada: () => Error,
+  ) => {
+    const daEmpresa = eventos.filter(
+      ({ empresaId }) => empresaId === contexto.empresaId,
     );
-
-  const eventosVisiveis = (empresaId: EmpresaId) => {
-    const pacote = lerPacote(empresaId);
-    if (pacote === undefined) return [];
-    return eventos.flatMap((evento) => {
-      if (evento.empresaId !== empresaId) return [];
-      const sessoes = sessoesDoPacote(evento, pacote);
-      return pacote.jornadas.includes(evento.resumo.jornadaId) ||
-        sessoes.length > 0
-        ? [{ evento, sessoes }]
-        : [];
+    if (modo === "leitura" && contexto.papeis.includes("plataforma")) {
+      return daEmpresa.map((evento) => ({
+        evento,
+        sessoes: sessoesDoEvento(evento),
+      }));
+    }
+    const pacote = lerPacote(contexto.empresaId);
+    if (pacote === undefined) throw empresaNaoEncontrada();
+    return daEmpresa.flatMap((evento) => {
+      const sessoes = sessoesDoEvento(evento);
+      if (
+        !eventoNoPacote(
+          pacote,
+          evento.resumo,
+          sessoes.map(({ sessao }) => sessao),
+        )
+      ) {
+        return [];
+      }
+      return [
+        {
+          evento,
+          sessoes: sessoes.filter(({ sessao }) =>
+            sessaoNoPacote(pacote, sessao),
+          ),
+        },
+      ];
     });
   };
 
-  const eventoVisivel = (empresaId: EmpresaId, id: EventoAoVivoId) =>
-    eventosVisiveis(empresaId).find(({ evento }) => evento.resumo.id === id);
+  const eventoVisivel = (
+    contexto: ContextoAutenticado,
+    id: EventoAoVivoId,
+    modo: "leitura" | "aluno",
+    empresaNaoEncontrada: () => Error,
+  ) =>
+    eventosVisiveis(contexto, modo, empresaNaoEncontrada).find(
+      ({ evento }) => evento.resumo.id === id,
+    );
 
-  const sessaoVisivel = (empresaId: EmpresaId, id: SessaoId) =>
-    eventosVisiveis(empresaId)
+  const sessaoVisivel = (
+    contexto: ContextoAutenticado,
+    id: SessaoId,
+    empresaNaoEncontrada: () => Error,
+  ) =>
+    eventosVisiveis(contexto, "aluno", empresaNaoEncontrada)
       .flatMap(({ sessoes }) => sessoes)
       .find(({ sessao }) => sessao.id === id);
 
@@ -219,7 +252,7 @@ export const criarMockEventosAoVivo = (
   const router = {
     agenda: autenticada(rotas.agenda).handler(({ context, errors }) => {
       if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
-      return eventosVisiveis(context.empresaId)
+      return eventosVisiveis(context, "leitura", errors.NAO_ENCONTRADO)
         .map(({ evento }) => evento.resumo)
         .sort(ordenar);
     }),
@@ -233,7 +266,12 @@ export const criarMockEventosAoVivo = (
     detalhe: autenticada(rotas.detalhe).handler(
       ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
-        const dados = eventoVisivel(context.empresaId, input.eventoId);
+        const dados = eventoVisivel(
+          context,
+          input.eventoId,
+          "leitura",
+          errors.NAO_ENCONTRADO,
+        );
         if (dados === undefined) throw errors.NAO_ENCONTRADO();
         return {
           ...dados.evento.resumo,
@@ -278,13 +316,18 @@ export const criarMockEventosAoVivo = (
       ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
         const { eventoId } = input;
-        const dados = eventoVisivel(context.empresaId, eventoId);
+        const dados = eventoVisivel(
+          context,
+          eventoId,
+          "aluno",
+          errors.NAO_ENCONTRADO,
+        );
         if (dados === undefined) throw errors.NAO_ENCONTRADO();
         const existente = ingressoDe(context, eventoId);
         if (existente !== undefined) return existente;
         const agora = new Date();
-        const { inicio, duracaoMinutos, jornadaId } = dados.evento.resumo;
-        if (agora.getTime() >= Date.parse(inicio) + duracaoMinutos * MINUTO) {
+        const { jornadaId } = dados.evento.resumo;
+        if (eventoEncerrado(dados.evento.resumo, agora.getTime())) {
           throw errors.CONFLITO({ message: "Este encontro já terminou" });
         }
         const ingresso: IngressoAoVivo = {
@@ -305,7 +348,14 @@ export const criarMockEventosAoVivo = (
     ingresso: autenticada(rotas.ingresso).handler(
       ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        if (eventoVisivel(context.empresaId, input.eventoId) === undefined)
+        if (
+          eventoVisivel(
+            context,
+            input.eventoId,
+            "aluno",
+            errors.NAO_ENCONTRADO,
+          ) === undefined
+        )
           throw errors.NAO_ENCONTRADO();
         const ingresso = ingressoDe(context, input.eventoId);
         if (ingresso === undefined) throw errors.NAO_ENCONTRADO();
@@ -336,7 +386,7 @@ export const criarMockEventosAoVivo = (
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("plataforma"))
           throw errors.SEM_PERMISSAO();
-        const sessao = sessaoVisivel(context.empresaId, input.sessaoId);
+        const sessao = sessaoDaEmpresa(context.empresaId, input.sessaoId);
         if (sessao === undefined) throw errors.NAO_ENCONTRADO();
         const qr = await qrDaSala(sessao, Date.now());
         if (qr === null)
@@ -349,7 +399,11 @@ export const criarMockEventosAoVivo = (
     registrarPresencaQr: autenticada(rotas.registrarPresencaQr).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const sessao = sessaoVisivel(context.empresaId, input.sessaoId);
+        const sessao = sessaoVisivel(
+          context,
+          input.sessaoId,
+          errors.NAO_ENCONTRADO,
+        );
         if (sessao === undefined) throw errors.NAO_ENCONTRADO();
         const agora = new Date();
         const qr = await qrDaSala(sessao, agora.getTime());
@@ -368,19 +422,17 @@ export const criarMockEventosAoVivo = (
     abrirLink: autenticada(rotas.abrirLink).handler(
       ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const item = sessaoVisivel(context.empresaId, input.sessaoId);
+        const item = sessaoVisivel(
+          context,
+          input.sessaoId,
+          errors.NAO_ENCONTRADO,
+        );
         if (item === undefined) throw errors.NAO_ENCONTRADO();
-        const {
-          link,
-          sessao: { inicio, fim },
-        } = item;
+        const { link, sessao } = item;
         if (link === null)
           throw errors.CONFLITO({ message: "Esta sessão não tem sala online" });
         const agora = new Date();
-        if (
-          agora.getTime() < Date.parse(inicio) - 15 * MINUTO ||
-          agora.getTime() >= Date.parse(fim)
-        ) {
+        if (!linkEmHorario(sessao, agora.getTime())) {
           throw errors.CONFLITO({
             message:
               "A sala online fica disponível dos 15 minutos antes do início até o fim da sessão",
