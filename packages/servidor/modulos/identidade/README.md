@@ -31,7 +31,7 @@ limite de requisições por chave: o estado final não o prevê. A
 verificação de chave existente preserva o algoritmo e projeta o ID
 público, empresa e escopos para as rotas de domínio; cada rota decide
 qual escopo exige. Revogar id inexistente ou de outra empresa devolve
-não encontrado. `identidade.membrosDaEmpresa` lista, sem liberar a flag de credenciais (policy SELECT só para usuários vinculados à empresa do contexto; sessão/conta fora do alcance da transação), os vínculos da
+não encontrado. Gestão de chaves e `identidade.membrosDaEmpresa` rodam no contexto restrito da identidade (empresa, usuário e flag própria do módulo), sem liberar a flag de credenciais: a transação alcança só as chaves/vínculos da empresa, os usuários vinculados a ela e as sessões do próprio ator (leitura e limpeza de sessão expirada); conta, verificação, usuários de outras empresas e sessões de terceiros ficam fora do alcance, e transações de outros módulos não ganham essa leitura só por definir a empresa. `identidade.membrosDaEmpresa` lista os vínculos da
 empresa do contexto para o `admin`, com auditoria de leitura sensível;
 `cargo` sai nulo porque é dado do perfil inicial, de outro módulo.
 
