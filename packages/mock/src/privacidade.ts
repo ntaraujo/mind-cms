@@ -21,6 +21,7 @@ import {
   type RegistroAuditoria,
   type ResumoPedidoTitular,
   type RemoverTitularCliente,
+  type ResolverExclusaoTitular,
 } from "@mind/contrato";
 
 import { implement } from "@orpc/server";
@@ -81,8 +82,20 @@ export const criarMockPrivacidade = (
   const pedidos = new Map(
     [pedidoDemo, ...pedidosDemoSeguranca].map((pedido) => [pedido.id, pedido]),
   );
+  const aprovacoes = new Map<
+    PedidoTitular["id"],
+    {
+      readonly ator: ContextoAutenticado["usuarioId"];
+      readonly venceEm: number;
+    }
+  >();
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria = [auditoriaDemo, ...auditoriaDemoSeguranca];
+
+  const removidos = new Map<
+    ContextoAutenticado["empresaId"],
+    Set<ContextoAutenticado["usuarioId"]>
+  >();
 
   const consumidos = new Set<EventoDominioId>();
   const consumirAuditoria = (evento: EventoDominio) => {
@@ -92,16 +105,18 @@ export const criarMockPrivacidade = (
     )
       return;
     consumidos.add(evento.id);
+    const usuarioEvento = evento.payload.usuarioId;
     auditoria.push({
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
       empresaId: evento.empresa,
-      usuarioId: evento.payload.usuarioId,
+      usuarioId:
+        usuarioEvento !== null &&
+        removidos.get(evento.empresa)?.has(usuarioEvento)
+          ? null
+          : usuarioEvento,
       acao: evento.payload.acao,
       recurso: evento.payload.recurso,
-      origem:
-        evento.payload.usuarioId === null
-          ? "evento_chave_api"
-          : "evento_dominio",
+      origem: usuarioEvento === null ? "evento_chave_api" : "evento_dominio",
       ocorridoEm: evento.ocorridoEm,
     });
   };
@@ -124,7 +139,80 @@ export const criarMockPrivacidade = (
     });
   };
 
-  return {
+  const resolverExclusao: ResolverExclusaoTitular = async (
+    contexto,
+    pedidoId,
+  ) => {
+    const pedido = pedidos.get(pedidoId);
+    if (
+      !contexto.papeis.includes("plataforma") ||
+      pedido?.tipo !== "exclusao" ||
+      pedido.empresaId !== contexto.empresaId
+    ) {
+      return { estado: "invalido" };
+    }
+    if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
+    const aprovacao = aprovacoes.get(pedidoId);
+    if (
+      aprovacao?.ator !== contexto.usuarioId ||
+      aprovacao.venceEm <= Date.now()
+    ) {
+      return { estado: "invalido" };
+    }
+    return { estado: "autorizado", usuarioId: pedido.usuarioId };
+  };
+
+  saida.ouvir((evento) => {
+    if (evento.tipo !== "usuario.removido") return;
+    const { usuarioId } = evento.payload;
+    const anteriores = removidos.get(evento.empresa);
+    if (anteriores?.has(usuarioId)) return;
+    const empresa =
+      anteriores === undefined
+        ? new Set<ContextoAutenticado["usuarioId"]>()
+        : anteriores;
+    empresa.add(usuarioId);
+    removidos.set(evento.empresa, empresa);
+    for (const [id, registro] of consentimentos) {
+      if (
+        registro.empresaId === evento.empresa &&
+        registro.usuarioId === usuarioId
+      )
+        consentimentos.delete(id);
+    }
+    for (const [id, registro] of pedidos) {
+      if (registro.empresaId !== evento.empresa) continue;
+      if (registro.usuarioId === usuarioId) {
+        aprovacoes.delete(id);
+        if (registro.tipo === "exclusao")
+          pedidos.set(id, { ...registro, usuarioId: null });
+        else pedidos.delete(id);
+      } else if (registro.atendidoPor === usuarioId) {
+        pedidos.set(id, { ...registro, atendidoPor: null });
+      }
+    }
+    for (const [id, aprovacao] of aprovacoes) {
+      if (
+        aprovacao.ator === usuarioId &&
+        pedidos.get(id)?.empresaId === evento.empresa
+      )
+        aprovacoes.delete(id);
+    }
+    auditoria.forEach((registro, indice) => {
+      if (
+        registro.empresaId === evento.empresa &&
+        registro.usuarioId === usuarioId
+      ) {
+        auditoria[indice] = { ...registro, usuarioId: null };
+      }
+    });
+    saida.registrar(evento.empresa, new Date(evento.ocorridoEm), {
+      tipo: "privacidade.exclusao_solicitada",
+      payload: { usuarioId },
+    });
+  });
+
+  const router = {
     mascararTexto: rotas.mascararTexto.handler(
       ({ input }) => aplicarMascaramento(input.texto).saida,
     ),
@@ -185,6 +273,11 @@ export const criarMockPrivacidade = (
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
         if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
+          const aprovacao = {
+            ator: context.usuarioId,
+            venceEm: Date.now() + limiteRemocaoTitularMs,
+          };
+          aprovacoes.set(pedido.id, aprovacao);
           let temporizador: ReturnType<typeof setTimeout> | undefined;
           const prazo = new Error("Prazo da remoção vencido");
           try {
@@ -212,6 +305,8 @@ export const criarMockPrivacidade = (
             throw errors.FALHA_REMOCAO_TITULAR({ cause: causa });
           } finally {
             if (temporizador !== undefined) clearTimeout(temporizador);
+            if (aprovacoes.get(pedido.id) === aprovacao)
+              aprovacoes.delete(pedido.id);
           }
         }
         const atual = pedidos.get(input.pedidoId);
@@ -351,4 +446,5 @@ export const criarMockPrivacidade = (
       };
     }),
   };
+  return { router, resolverExclusao };
 };

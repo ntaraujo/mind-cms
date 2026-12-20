@@ -1,0 +1,2818 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f25069b7-56d6-44e4-8107-cd689edf78dc",
+  "prevIds": [
+    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_chave_api"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_chave_api",
+        "n|tbl|public.identidade_chave_api",
+        "e|tbl|public.identidade_chave_api",
+        "n|rel|public.identidade_chave_api",
+        "n|type|public.identidade_chave_api",
+        "n|rel|public.identidade_chave_api_pkey",
+        "n|rel|public.identidade_chave_api_chave_hash_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_conta"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_conta",
+        "n|tbl|public.identidade_conta",
+        "e|tbl|public.identidade_conta",
+        "n|rel|public.identidade_conta",
+        "n|type|public.identidade_conta",
+        "n|rel|public.identidade_conta_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_convite"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_convite",
+        "n|tbl|public.identidade_convite",
+        "e|tbl|public.identidade_convite",
+        "n|rel|public.identidade_convite",
+        "n|type|public.identidade_convite",
+        "n|rel|public.identidade_convite_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_empresa"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_empresa",
+        "n|tbl|public.identidade_empresa",
+        "e|tbl|public.identidade_empresa",
+        "n|rel|public.identidade_empresa",
+        "n|type|public.identidade_empresa",
+        "n|rel|public.identidade_empresa_pkey",
+        "n|rel|public.identidade_empresa_slug_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_membro",
+        "n|tbl|public.identidade_membro",
+        "e|tbl|public.identidade_membro",
+        "n|rel|public.identidade_membro",
+        "n|type|public.identidade_membro",
+        "n|rel|public.identidade_membro_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_sessao",
+        "n|tbl|public.identidade_sessao",
+        "e|tbl|public.identidade_sessao",
+        "n|rel|public.identidade_sessao",
+        "n|type|public.identidade_sessao",
+        "n|rel|public.identidade_sessao_pkey",
+        "n|rel|public.identidade_sessao_token_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_usuario"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_usuario",
+        "n|tbl|public.identidade_usuario",
+        "e|tbl|public.identidade_usuario",
+        "n|rel|public.identidade_usuario",
+        "n|type|public.identidade_usuario",
+        "n|rel|public.identidade_usuario_pkey",
+        "n|rel|public.identidade_usuario_email_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_verificacao"
+      ],
+      "writes": [
+        "s|tbl|public.identidade_verificacao",
+        "n|tbl|public.identidade_verificacao",
+        "e|tbl|public.identidade_verificacao",
+        "n|rel|public.identidade_verificacao",
+        "n|type|public.identidade_verificacao",
+        "n|rel|public.identidade_verificacao_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_chave_api",
+        "identidade_chave_empresa_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_chave_empresa_idx",
+        "n|idx|public.identidade_chave_empresa_idx",
+        "e|idx|public.identidade_chave_empresa_idx",
+        "n|rel|public.identidade_chave_empresa_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_chave_api",
+        "n|sch|public",
+        "n|col|public.identidade_chave_api.empresa_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_conta",
+        "identidade_conta_usuario_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_conta_usuario_idx",
+        "n|idx|public.identidade_conta_usuario_idx",
+        "e|idx|public.identidade_conta_usuario_idx",
+        "n|rel|public.identidade_conta_usuario_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_conta",
+        "n|sch|public",
+        "n|col|public.identidade_conta.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_conta",
+        "identidade_conta_provedor_conta_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_conta_provedor_conta_idx",
+        "n|idx|public.identidade_conta_provedor_conta_idx",
+        "e|idx|public.identidade_conta_provedor_conta_idx",
+        "n|rel|public.identidade_conta_provedor_conta_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_conta",
+        "n|sch|public",
+        "n|col|public.identidade_conta.provedor_id",
+        "n|col|public.identidade_conta.conta_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_convite",
+        "identidade_convite_empresa_email_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_convite_empresa_email_idx",
+        "n|idx|public.identidade_convite_empresa_email_idx",
+        "e|idx|public.identidade_convite_empresa_email_idx",
+        "n|rel|public.identidade_convite_empresa_email_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_convite",
+        "n|sch|public",
+        "n|col|public.identidade_convite.empresa_id",
+        "n|col|public.identidade_convite.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_membro",
+        "identidade_membro_empresa_usuario_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_membro_empresa_usuario_idx",
+        "n|idx|public.identidade_membro_empresa_usuario_idx",
+        "e|idx|public.identidade_membro_empresa_usuario_idx",
+        "n|rel|public.identidade_membro_empresa_usuario_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|col|public.identidade_membro.empresa_id",
+        "n|col|public.identidade_membro.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_membro",
+        "identidade_membro_usuario_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_membro_usuario_idx",
+        "n|idx|public.identidade_membro_usuario_idx",
+        "e|idx|public.identidade_membro_usuario_idx",
+        "n|rel|public.identidade_membro_usuario_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|col|public.identidade_membro.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_sessao",
+        "identidade_sessao_usuario_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_sessao_usuario_idx",
+        "n|idx|public.identidade_sessao_usuario_idx",
+        "e|idx|public.identidade_sessao_usuario_idx",
+        "n|rel|public.identidade_sessao_usuario_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|col|public.identidade_sessao.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identidade_verificacao",
+        "identidade_verificacao_identificador_idx"
+      ],
+      "writes": [
+        "s|idx|public.identidade_verificacao_identificador_idx",
+        "n|idx|public.identidade_verificacao_identificador_idx",
+        "e|idx|public.identidade_verificacao_identificador_idx",
+        "n|rel|public.identidade_verificacao_identificador_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_verificacao",
+        "n|sch|public",
+        "n|col|public.identidade_verificacao.identificador"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_chave_api"
+      ],
+      "writes": [
+        "s|fk|public.identidade_chave_api.identidade_chave_api_empresa_id_identidade_empresa_id_fkey",
+        "n|fk|public.identidade_chave_api.identidade_chave_api_empresa_id_identidade_empresa_id_fkey",
+        "e|fk|public.identidade_chave_api.identidade_chave_api_empresa_id_identidade_empresa_id_fkey",
+        "n|con|public.identidade_chave_api.identidade_chave_api_empresa_id_identidade_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_chave_api",
+        "n|sch|public",
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|col|public.identidade_chave_api.empresa_id",
+        "n|col|public.identidade_empresa.id",
+        "e|uniqueness|public.identidade_empresa.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_conta"
+      ],
+      "writes": [
+        "s|fk|public.identidade_conta.identidade_conta_usuario_id_identidade_usuario_id_fkey",
+        "n|fk|public.identidade_conta.identidade_conta_usuario_id_identidade_usuario_id_fkey",
+        "e|fk|public.identidade_conta.identidade_conta_usuario_id_identidade_usuario_id_fkey",
+        "n|con|public.identidade_conta.identidade_conta_usuario_id_identidade_usuario_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_conta",
+        "n|sch|public",
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|col|public.identidade_conta.usuario_id",
+        "n|col|public.identidade_usuario.id",
+        "e|uniqueness|public.identidade_usuario.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_convite"
+      ],
+      "writes": [
+        "s|fk|public.identidade_convite.identidade_convite_empresa_id_identidade_empresa_id_fkey",
+        "n|fk|public.identidade_convite.identidade_convite_empresa_id_identidade_empresa_id_fkey",
+        "e|fk|public.identidade_convite.identidade_convite_empresa_id_identidade_empresa_id_fkey",
+        "n|con|public.identidade_convite.identidade_convite_empresa_id_identidade_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_convite",
+        "n|sch|public",
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|col|public.identidade_convite.empresa_id",
+        "n|col|public.identidade_empresa.id",
+        "e|uniqueness|public.identidade_empresa.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_convite"
+      ],
+      "writes": [
+        "s|fk|public.identidade_convite.identidade_convite_autor_id_identidade_usuario_id_fkey",
+        "n|fk|public.identidade_convite.identidade_convite_autor_id_identidade_usuario_id_fkey",
+        "e|fk|public.identidade_convite.identidade_convite_autor_id_identidade_usuario_id_fkey",
+        "n|con|public.identidade_convite.identidade_convite_autor_id_identidade_usuario_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_convite",
+        "n|sch|public",
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|col|public.identidade_convite.autor_id",
+        "n|col|public.identidade_usuario.id",
+        "e|uniqueness|public.identidade_usuario.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|fk|public.identidade_membro.identidade_membro_empresa_id_identidade_empresa_id_fkey",
+        "n|fk|public.identidade_membro.identidade_membro_empresa_id_identidade_empresa_id_fkey",
+        "e|fk|public.identidade_membro.identidade_membro_empresa_id_identidade_empresa_id_fkey",
+        "n|con|public.identidade_membro.identidade_membro_empresa_id_identidade_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|col|public.identidade_membro.empresa_id",
+        "n|col|public.identidade_empresa.id",
+        "e|uniqueness|public.identidade_empresa.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|fk|public.identidade_membro.identidade_membro_usuario_id_identidade_usuario_id_fkey",
+        "n|fk|public.identidade_membro.identidade_membro_usuario_id_identidade_usuario_id_fkey",
+        "e|fk|public.identidade_membro.identidade_membro_usuario_id_identidade_usuario_id_fkey",
+        "n|con|public.identidade_membro.identidade_membro_usuario_id_identidade_usuario_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|col|public.identidade_membro.usuario_id",
+        "n|col|public.identidade_usuario.id",
+        "e|uniqueness|public.identidade_usuario.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|fk|public.identidade_sessao.identidade_sessao_usuario_id_identidade_usuario_id_fkey",
+        "n|fk|public.identidade_sessao.identidade_sessao_usuario_id_identidade_usuario_id_fkey",
+        "e|fk|public.identidade_sessao.identidade_sessao_usuario_id_identidade_usuario_id_fkey",
+        "n|con|public.identidade_sessao.identidade_sessao_usuario_id_identidade_usuario_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|col|public.identidade_sessao.usuario_id",
+        "n|col|public.identidade_usuario.id",
+        "e|uniqueness|public.identidade_usuario.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|fk|public.identidade_sessao.identidade_sessao_empresa_ativa_id_identidade_empresa_id_fkey",
+        "n|fk|public.identidade_sessao.identidade_sessao_empresa_ativa_id_identidade_empresa_id_fkey",
+        "e|fk|public.identidade_sessao.identidade_sessao_empresa_ativa_id_identidade_empresa_id_fkey",
+        "n|con|public.identidade_sessao.identidade_sessao_empresa_ativa_id_identidade_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|col|public.identidade_sessao.empresa_ativa_id",
+        "n|col|public.identidade_empresa.id",
+        "e|uniqueness|public.identidade_empresa.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_chave_api"
+      ],
+      "writes": [
+        "s|pol|public.identidade_chave_api.identidade_chave_empresa",
+        "n|pol|public.identidade_chave_api.identidade_chave_empresa",
+        "e|pol|public.identidade_chave_api.identidade_chave_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_chave_api",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_chave_api"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_chave_api"
+      ],
+      "writes": [
+        "s|pol|public.identidade_chave_api.identidade_chave_verificar",
+        "n|pol|public.identidade_chave_api.identidade_chave_verificar",
+        "e|pol|public.identidade_chave_api.identidade_chave_verificar"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_chave_api",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_chave_api"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_chave_api"
+      ],
+      "writes": [
+        "s|pol|public.identidade_chave_api.identidade_chave_consumir",
+        "n|pol|public.identidade_chave_api.identidade_chave_consumir",
+        "e|pol|public.identidade_chave_api.identidade_chave_consumir"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_chave_api",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_chave_api"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_conta"
+      ],
+      "writes": [
+        "s|pol|public.identidade_conta.identidade_conta_credenciais",
+        "n|pol|public.identidade_conta.identidade_conta_credenciais",
+        "e|pol|public.identidade_conta.identidade_conta_credenciais"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_conta",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_conta"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_convite"
+      ],
+      "writes": [
+        "s|pol|public.identidade_convite.identidade_convite_empresa",
+        "n|pol|public.identidade_convite.identidade_convite_empresa",
+        "e|pol|public.identidade_convite.identidade_convite_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_convite",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_convite"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_empresa"
+      ],
+      "writes": [
+        "s|pol|public.identidade_empresa.identidade_empresa_contexto",
+        "n|pol|public.identidade_empresa.identidade_empresa_contexto",
+        "e|pol|public.identidade_empresa.identidade_empresa_contexto"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_empresa"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|pol|public.identidade_membro.identidade_membro_empresa",
+        "n|pol|public.identidade_membro.identidade_membro_empresa",
+        "e|pol|public.identidade_membro.identidade_membro_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_membro"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|pol|public.identidade_membro.identidade_membro_proprio",
+        "n|pol|public.identidade_membro.identidade_membro_proprio",
+        "e|pol|public.identidade_membro.identidade_membro_proprio"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_membro"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|pol|public.identidade_sessao.identidade_sessao_credenciais",
+        "n|pol|public.identidade_sessao.identidade_sessao_credenciais",
+        "e|pol|public.identidade_sessao.identidade_sessao_credenciais"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_sessao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_usuario"
+      ],
+      "writes": [
+        "s|pol|public.identidade_usuario.identidade_usuario_credenciais",
+        "n|pol|public.identidade_usuario.identidade_usuario_credenciais",
+        "e|pol|public.identidade_usuario.identidade_usuario_credenciais"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_usuario"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_verificacao"
+      ],
+      "writes": [
+        "s|pol|public.identidade_verificacao.identidade_verificacao_credenciais",
+        "n|pol|public.identidade_verificacao.identidade_verificacao_credenciais",
+        "e|pol|public.identidade_verificacao.identidade_verificacao_credenciais"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_verificacao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_verificacao"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_chave_api",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_conta",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_convite",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_empresa",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_membro",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_sessao",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_usuario",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "identidade_verificacao",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "configuracao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'default'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "nome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "inicio",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "prefixo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "chave_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "ativa",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "intervalo_recarga",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "quantidade_recarga",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "ultima_recarga",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "limite_ativo",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "janela_limite",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "maximo_limite",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "total_requisicoes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "restantes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "ultima_requisicao",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "escopos",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "metadados",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "conta_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "provedor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "token_acesso",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "token_renovacao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "token_identidade",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "acesso_expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "renovacao_expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "escopo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "senha_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "papel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "estado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "autor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "nome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "logo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "metadados",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "papel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "endereco_ip",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "agente_navegador",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_simulada_por",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "empresa_ativa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "ver_como_aluno",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "nome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "email_verificado",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "imagem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "papel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "banido",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "motivo_banimento",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "fim_banimento",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "identificador",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "valor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_empresa_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "identidade_conta_usuario_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "identidade_conta_provedor_conta_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "provedor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "conta_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "identidade_convite_empresa_email_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_empresa_usuario_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_usuario_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_usuario_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "identidade_verificacao_identificador_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "identificador",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_api_empresa_id_identidade_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_empresa",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "identidade_conta_usuario_id_identidade_usuario_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "usuario_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_usuario",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "identidade_convite_empresa_id_identidade_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_empresa",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "identidade_convite_autor_id_identidade_usuario_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "autor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_usuario",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_empresa_id_identidade_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_empresa",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_usuario_id_identidade_usuario_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "usuario_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_usuario",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_usuario_id_identidade_usuario_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "usuario_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_usuario",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_empresa_ativa_id_identidade_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "empresa_ativa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_empresa",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_api_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "identidade_conta_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "identidade_convite_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "identidade_empresa_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "identidade_usuario_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "identidade_verificacao_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_api_chave_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "chave_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "identidade_empresa_slug_key",
+        "nameExplicit": false,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_token_key",
+        "nameExplicit": false,
+        "columns": [
+          "token"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "identidade_usuario_email_key",
+        "nameExplicit": false,
+        "columns": [
+          "email"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_chave_api\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"identidade_chave_api\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_verificar",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_chave_api\".\"chave_hash\" = current_setting('app.identidade_chave_hash', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_chave_api",
+        "name": "identidade_chave_consumir",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_chave_api\".\"chave_hash\" = current_setting('app.identidade_chave_hash', true)",
+        "withCheck": "\"identidade_chave_api\".\"chave_hash\" = current_setting('app.identidade_chave_hash', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_conta",
+        "name": "identidade_conta_credenciais",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "withCheck": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_convite",
+        "name": "identidade_convite_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_convite\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"identidade_convite\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_empresa",
+        "name": "identidade_empresa_contexto",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_empresa\".\"id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"identidade_empresa\".\"id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_membro\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"identidade_membro\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_proprio",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim' and \"identidade_membro\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_credenciais",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "withCheck": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "identidade_usuario_credenciais",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "withCheck": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_verificacao",
+        "name": "identidade_verificacao_credenciais",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "withCheck": "current_setting('app.identidade_credenciais', true) = 'sim'",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

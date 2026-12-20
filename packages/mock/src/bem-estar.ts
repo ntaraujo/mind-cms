@@ -91,7 +91,7 @@ export const criarMockBemEstar = (
   },
 ) => {
   const { saida, privacidade, lerBemEstarLigado } = dependencias;
-  const checkins: CheckinMock[] = [];
+  let checkins: CheckinMock[] = [];
   const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
   /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
   const habilitadosParaFinal = new Map<string, JornadaId>();
@@ -104,9 +104,18 @@ export const criarMockBemEstar = (
     );
 
   const consumir = (evento: EventoDominio) => {
-    if (evento.tipo !== "trilha.concluida" || processados.has(evento.id)) {
+    if (processados.has(evento.id)) return;
+    if (evento.tipo === "privacidade.exclusao_solicitada") {
+      processados.add(evento.id);
+      const { usuarioId } = evento.payload;
+      checkins = checkins.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
+      habilitadosParaFinal.delete(chave(evento.empresa, usuarioId));
       return;
     }
+    if (evento.tipo !== "trilha.concluida") return;
     processados.add(evento.id);
     const {
       empresa,

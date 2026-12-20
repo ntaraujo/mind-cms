@@ -1,4 +1,4 @@
-import { contrato, errosLeituraMidia } from "@mind/contrato";
+import { contrato, errosLeituraMidia, type EmpresaId } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -12,6 +12,7 @@ import {
   MetadadosMidiaInvalidos,
   pedirLeitura,
   pedirUpload,
+  verificarGravacao,
   type ArmazenamentoMidia,
   type AutorizarCatalogo,
 } from "./servico";
@@ -25,7 +26,33 @@ export interface DependenciasMidia {
 export const criarRotasMidia = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   { abrirBanco, armazenamento, autorizarCatalogo }: DependenciasMidia,
+  resolverEmpresa: (empresaId: EmpresaId) => Effect.Effect<boolean, Error>,
 ) => ({
+  verificarGravacao: autenticada(contrato.midia.verificarGravacao).handler(
+    ({ context, input, errors }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      return Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            if (!(yield* resolverEmpresa(input.empresaId)))
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            const banco = yield* abrirBanco;
+            return yield* verificarGravacao(
+              banco,
+              context.usuarioId,
+              input,
+            ).pipe(
+              Effect.mapError((cause) =>
+                cause instanceof MidiaNaoEncontrada
+                  ? errors.NAO_ENCONTRADO({ cause })
+                  : new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+              ),
+            );
+          }),
+        ),
+      );
+    },
+  ),
   pedirUrlUpload: autenticada(contrato.midia.pedirUrlUpload).handler(
     ({ context, input, errors }) => {
       if (!context.papeis.includes("plataforma")) {

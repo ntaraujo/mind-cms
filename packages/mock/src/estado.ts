@@ -37,8 +37,10 @@ interface RegistroAula {
   trechos: [number, number][];
 }
 
+type PessoaMock = Omit<UsuarioMock, "senhaHash">;
+
 interface DadosAluno {
-  readonly usuario: UsuarioMock;
+  readonly usuario: PessoaMock;
   readonly matriculas: Map<
     CursoId,
     { readonly id: MatriculaId; readonly em: Date }
@@ -121,7 +123,7 @@ export class EstadoProgresso {
   constructor(
     catalogo: Catalogo,
     empresas: EmpresasMock,
-    usuarios: readonly UsuarioMock[],
+    usuarios: readonly PessoaMock[],
     saida: SaidaEventos,
   ) {
     this.#saida = saida;
@@ -150,6 +152,16 @@ export class EstadoProgresso {
       this.#iniciar(usuarioId, aula, agora);
       this.#concluir(usuarioId, aula, agora);
     });
+  }
+
+  adicionarUsuario(usuario: PessoaMock): void {
+    if (!this.#alunos.has(usuario.id)) this.#semear(usuario);
+  }
+
+  excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId): void {
+    if (this.#alunos.get(usuarioId)?.usuario.empresaId === empresaId) {
+      this.#alunos.delete(usuarioId);
+    }
   }
 
   /**
@@ -549,7 +561,7 @@ export class EstadoProgresso {
 
   /** Matrícula e atividade da coorte usam os mesmos fatos que o dashboard. */
   #semearFatosDashboard(
-    { id, empresaId }: UsuarioMock,
+    { id, empresaId }: PessoaMock,
     cursoDaHistoria: (slug: string) => CursoCatalogo,
     aulaDaHistoria: (slug: string, ordem: number) => AulaCatalogo,
   ): void {
@@ -593,7 +605,7 @@ export class EstadoProgresso {
   }
 
   /** O histórico inicial passa pelas mesmas ações do aluno. */
-  #semear(usuario: UsuarioMock): void {
+  #semear(usuario: PessoaMock): void {
     const aluno: DadosAluno = {
       usuario,
       matriculas: new Map(),
