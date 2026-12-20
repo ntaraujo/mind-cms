@@ -178,16 +178,17 @@ function NovaChave() {
     await router.invalidate();
   };
 
+  // Fechar por qualquer caminho tira a chave da tela: ela aparece uma vez só.
+  const fechar = () => {
+    setAberto(false);
+    setCriada(null);
+    setErro(null);
+  };
+
   return (
     <Dialog
       open={aberto}
-      onOpenChange={(valor) => {
-        setAberto(valor);
-        if (!valor) {
-          setCriada(null);
-          setErro(null);
-        }
-      }}
+      onOpenChange={(valor) => (valor ? setAberto(true) : fechar())}
     >
       <DialogTrigger asChild>
         <Button className="w-fit">
@@ -236,7 +237,7 @@ function NovaChave() {
           <>
             <ChaveCriadaUmaVez criada={criada} />
             <DialogFooter>
-              <Button onClick={() => setAberto(false)}>Já copiei</Button>
+              <Button onClick={fechar}>Já copiei</Button>
             </DialogFooter>
           </>
         )}
