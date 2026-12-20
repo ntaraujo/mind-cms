@@ -16,6 +16,7 @@ import {
   type PerguntaBemEstarId,
   type Pilar,
   type QuestionarioBemEstar,
+  type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -70,6 +71,7 @@ interface CheckinMock {
   readonly registro: CheckinRegistrado;
   readonly usuarioId: UsuarioId;
   readonly respostas: ReadonlyMap<PerguntaBemEstarId, number>;
+  readonly resultados: ResultadoPorPilarBemEstar;
 }
 
 /**
@@ -93,8 +95,10 @@ export const criarMockBemEstar = (
   const { saida, privacidade, lerBemEstarLigado } = dependencias;
   let checkins: CheckinMock[] = [];
   const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
-  /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
-  const habilitadosParaFinal = new Map<string, JornadaId>();
+  const conclusoes = new Map<
+    string,
+    { jornadaId: JornadaId; ocorridoEm: string }
+  >();
   const processados = new Set<EventoDominioId>();
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
@@ -112,7 +116,7 @@ export const criarMockBemEstar = (
         (item) =>
           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
       );
-      habilitadosParaFinal.delete(chave(evento.empresa, usuarioId));
+      conclusoes.delete(chave(evento.empresa, usuarioId));
       return;
     }
     if (evento.tipo !== "trilha.concluida") return;
@@ -122,14 +126,10 @@ export const criarMockBemEstar = (
       ocorridoEm,
       payload: { usuarioId, jornadaId },
     } = evento;
-    const inicial = checkinsDe(empresa, usuarioId).find(
-      (item) => item.registro.momento === "inicial",
-    );
-    if (inicial !== undefined && ocorridoEm >= inicial.registro.respondidoEm) {
-      const pessoa = chave(empresa, usuarioId);
-      if (!habilitadosParaFinal.has(pessoa)) {
-        habilitadosParaFinal.set(pessoa, jornadaId);
-      }
+    const pessoa = chave(empresa, usuarioId);
+    const anterior = conclusoes.get(pessoa);
+    if (anterior === undefined || anterior.ocorridoEm < ocorridoEm) {
+      conclusoes.set(pessoa, { jornadaId, ocorridoEm });
     }
   };
   for (const evento of saida.eventos) consumir(evento);
@@ -158,12 +158,37 @@ export const criarMockBemEstar = (
       return { momento: "inicial", jornadaId: null };
     }
     if (meus.some((item) => item.registro.momento === "final")) return null;
-    const jornadaId = habilitadosParaFinal.get(chave(empresaId, usuarioId));
-    return jornadaId === undefined ? null : { momento: "final", jornadaId };
+    const conclusao = conclusoes.get(chave(empresaId, usuarioId));
+    const inicial = meus.find((item) => item.registro.momento === "inicial");
+    return conclusao === undefined ||
+      inicial === undefined ||
+      conclusao.ocorridoEm < inicial.registro.respondidoEm
+      ? null
+      : { momento: "final", jornadaId: conclusao.jornadaId };
   };
 
   const rotas = contrato.bemEstar;
   return {
+    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
+      async ({ context, errors }) => {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor) {
+          throw errors.CONFLITO({
+            message: "O check-in de bem-estar está desligado na sua empresa",
+          });
+        }
+        const meus = checkinsDe(context.empresaId, context.usuarioId);
+        const ponto = (momento: "inicial" | "final") => {
+          const checkin = meus.find(
+            (item) => item.registro.momento === momento,
+          );
+          return checkin === undefined
+            ? null
+            : { ...checkin.registro, resultados: checkin.resultados };
+        };
+        return { inicial: ponto("inicial"), final: ponto("final") };
+      },
+    ),
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("admin")) {
@@ -283,6 +308,11 @@ export const criarMockBemEstar = (
           usuarioId: context.usuarioId,
           registro,
           respostas,
+          resultados: {
+            flow: media(totais.flow),
+            focus: media(totais.focus),
+            mastery: media(totais.mastery),
+          },
         });
         saida.registrar(context.empresaId, agora, {
           tipo: "checkin.respondido",
