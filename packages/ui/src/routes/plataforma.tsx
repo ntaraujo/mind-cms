@@ -13,8 +13,8 @@ import { destinoDaConta } from "@/lib/papeis";
  */
 export const Route = createFileRoute("/plataforma")({
   beforeLoad: async ({ context, location }) => {
-    const resultado = await enviarFormulario(
-      context.cliente.identidade.sessaoAtual(),
+    const resultado = await enviarFormulario((signal) =>
+      context.cliente.identidade.sessaoAtual({ signal }),
     );
     if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });

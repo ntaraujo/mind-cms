@@ -9,7 +9,7 @@ import { corDoPilar } from "@/componentes/pilar";
 import { SeloSituacao } from "@/componentes/situacao-conteudo";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 import { cn } from "@/lib/utils";
@@ -72,11 +72,11 @@ function TelaCursos() {
               inicial={null}
               rotuloEnviar="Criar rascunho"
               aoEnviar={async (dados) => {
-                const resultado = await enviarFormulario(
-                  cliente.conteudoGestao.criarCurso(dados),
+                const resultado = await enviarFormulario((signal) =>
+                  cliente.conteudoGestao.criarCurso(dados, { signal }),
                 );
                 if (!resultado.ok)
-                  return `Não conseguimos criar o curso: ${resultado.mensagem}`;
+                  return motivoDaFalha("criar o curso", resultado);
                 await router.navigate({
                   to: "/plataforma/cursos/$cursoId",
                   params: { cursoId: resultado.valor.id },

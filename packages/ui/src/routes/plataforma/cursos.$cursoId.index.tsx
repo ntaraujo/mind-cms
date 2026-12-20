@@ -39,7 +39,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
@@ -201,12 +201,15 @@ function NovaAula({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.criarAula({ moduloId: modulo.id, dados }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.criarAula(
+        { moduloId: modulo.id, dados },
+        { signal },
+      ),
     );
     setEnviando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos criar a aula: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("criar a aula", resultado));
       return;
     }
     aoFechar();
@@ -329,14 +332,17 @@ function TituloModulo({
 
   const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.editarModulo({
-        moduloId: modulo.id,
-        dados: { titulo: titulo.trim() },
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.editarModulo(
+        {
+          moduloId: modulo.id,
+          dados: { titulo: titulo.trim() },
+        },
+        { signal },
+      ),
     );
     if (!resultado.ok) {
-      setErro(`Não conseguimos renomear: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("renomear", resultado));
       return;
     }
     aoFechar();
@@ -400,11 +406,14 @@ function CartaoModulo({
       passo,
     );
     if (ids === null) return;
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.reordenarAulas({ moduloId: modulo.id, ids }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.reordenarAulas(
+        { moduloId: modulo.id, ids },
+        { signal },
+      ),
     );
     if (!resultado.ok) {
-      setErro(`Não conseguimos mudar a ordem: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("mudar a ordem", resultado));
       return;
     }
     setErro(null);
@@ -455,13 +464,15 @@ function CartaoModulo({
                 titulo={`Excluir o módulo ${modulo.titulo}?`}
                 rotuloAcao="Excluir módulo"
                 aoConfirmar={async () => {
-                  const resultado = await enviarFormulario(
-                    cliente.conteudoGestao.excluirModulo({
-                      moduloId: modulo.id,
-                    }),
+                  const resultado = await enviarFormulario((signal) =>
+                    cliente.conteudoGestao.excluirModulo(
+                      {
+                        moduloId: modulo.id,
+                      },
+                      { signal },
+                    ),
                   );
-                  if (!resultado.ok)
-                    return `Não conseguimos excluir: ${resultado.mensagem}`;
+                  if (!resultado.ok) return motivoDaFalha("excluir", resultado);
                   await router.invalidate();
                   return null;
                 }}
@@ -516,11 +527,14 @@ function CartaoModulo({
                   titulo={`Excluir a aula ${aula.rascunho.titulo}?`}
                   rotuloAcao="Excluir aula"
                   aoConfirmar={async () => {
-                    const resultado = await enviarFormulario(
-                      cliente.conteudoGestao.excluirAula({ aulaId: aula.id }),
+                    const resultado = await enviarFormulario((signal) =>
+                      cliente.conteudoGestao.excluirAula(
+                        { aulaId: aula.id },
+                        { signal },
+                      ),
                     );
                     if (!resultado.ok)
-                      return `Não conseguimos excluir: ${resultado.mensagem}`;
+                      return motivoDaFalha("excluir", resultado);
                     await router.invalidate();
                     return null;
                   }}
@@ -567,14 +581,17 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.criarModulo({
-        cursoId,
-        dados: { titulo: titulo.trim() },
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.criarModulo(
+        {
+          cursoId,
+          dados: { titulo: titulo.trim() },
+        },
+        { signal },
+      ),
     );
     if (!resultado.ok) {
-      setErro(`Não conseguimos criar o módulo: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("criar o módulo", resultado));
       return;
     }
     aoFechar();
@@ -622,14 +639,14 @@ function TelaCurso() {
 
   const publicar = async () => {
     setPublicando(true);
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.publicarCurso({ cursoId: curso.id }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.publicarCurso({ cursoId: curso.id }, { signal }),
     );
     setPublicando(false);
     setAviso(
       resultado.ok
         ? "Curso publicado. As aulas que ainda estão em rascunho continuam fora do catálogo até serem publicadas."
-        : `Não conseguimos publicar: ${resultado.mensagem}`,
+        : motivoDaFalha("publicar", resultado),
     );
     if (resultado.ok) await router.invalidate();
   };
@@ -641,11 +658,14 @@ function TelaCurso() {
       passo,
     );
     if (ids === null) return;
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.reordenarModulos({ cursoId: curso.id, ids }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.reordenarModulos(
+        { cursoId: curso.id, ids },
+        { signal },
+      ),
     );
     if (!resultado.ok) {
-      setAviso(`Não conseguimos mudar a ordem: ${resultado.mensagem}`);
+      setAviso(motivoDaFalha("mudar a ordem", resultado));
       return;
     }
     await router.invalidate();
@@ -735,14 +755,16 @@ function TelaCurso() {
             inicial={curso.rascunho}
             rotuloEnviar="Salvar rascunho"
             aoEnviar={async (dados) => {
-              const resultado = await enviarFormulario(
-                cliente.conteudoGestao.editarCurso({
-                  cursoId: curso.id,
-                  dados,
-                }),
+              const resultado = await enviarFormulario((signal) =>
+                cliente.conteudoGestao.editarCurso(
+                  {
+                    cursoId: curso.id,
+                    dados,
+                  },
+                  { signal },
+                ),
               );
-              if (!resultado.ok)
-                return `Não conseguimos salvar: ${resultado.mensagem}`;
+              if (!resultado.ok) return motivoDaFalha("salvar", resultado);
               setAviso("Rascunho do curso salvo.");
               await router.invalidate();
               return null;
@@ -768,11 +790,13 @@ function TelaCurso() {
           titulo={`Excluir ${curso.rascunho.titulo}?`}
           rotuloAcao="Excluir curso"
           aoConfirmar={async () => {
-            const resultado = await enviarFormulario(
-              cliente.conteudoGestao.excluirCurso({ cursoId: curso.id }),
+            const resultado = await enviarFormulario((signal) =>
+              cliente.conteudoGestao.excluirCurso(
+                { cursoId: curso.id },
+                { signal },
+              ),
             );
-            if (!resultado.ok)
-              return `Não conseguimos excluir: ${resultado.mensagem}`;
+            if (!resultado.ok) return motivoDaFalha("excluir", resultado);
             await router.navigate({ to: "/plataforma/cursos" });
             return null;
           }}

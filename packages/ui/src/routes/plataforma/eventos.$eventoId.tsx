@@ -34,7 +34,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { obterEnvioUpload, type EnviarUpload } from "@/contrato/cliente";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
@@ -54,11 +54,12 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
     // Sem empresa no endereço, o evento é lido na empresa da própria conta.
     const empresaId = deps.empresa === null ? sessao.empresaId : deps.empresa;
     const [detalhe, cursos, empresas, enviarUpload] = await Promise.all([
-      enviarFormulario(
+      enviarFormulario((signal) =>
         cliente.eventosAoVivo.detalhe(
           deps.empresa === null
             ? { eventoId: params.eventoId }
             : { empresaId: deps.empresa, eventoId: params.eventoId },
+          { signal },
         ),
       ),
       cliente.conteudoGestao.listarCursos(),
@@ -124,21 +125,19 @@ const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
  */
 const prazoLeituraMs = 30_000;
 const prazoEnvioMs = 30 * 60_000;
-/** Cada chamada ao contrato no meio da anexação também tem prazo local. */
-const prazoChamadaMs = 2 * 60_000;
-
 /**
- * Uma chamada ao contrato com prazo: ao vencer, o aparelho para de esperar e
- * cancela a requisição pelo sinal. O servidor pode já ter concluído, então
- * a mensagem diz só que a resposta não chegou e o que fazer.
+ * As chamadas ao contrato da anexação usam o prazo de enviarFormulario; sem
+ * resposta, a tela diz em que passo o navegador parou de esperar.
  */
-const chamarComPrazo = <T,>(
+const chamarComPrazo = async <T,>(
   semResposta: string,
   chamada: (sinal: AbortSignal) => Promise<T>,
-) =>
-  comPrazo(prazoChamadaMs, semResposta, (sinal) =>
-    enviarFormulario(chamada(sinal)),
-  );
+) => {
+  const resultado = await enviarFormulario(chamada);
+  if (!resultado.ok && resultado.codigo === "SEM_RESPOSTA")
+    throw new PrazoVencido(semResposta);
+  return resultado;
+};
 
 /** A duração vem do próprio arquivo, lida no aparelho antes do envio. */
 const lerDuracaoDoVideo = (arquivo: File, sinal: AbortSignal) =>
@@ -369,11 +368,13 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
           type="file"
           accept="video/mp4"
           className="sr-only"
+          disabled={envio.fase === "enviando"}
           onChange={(evento) => {
             const [arquivo] =
               evento.target.files === null ? [] : evento.target.files;
             evento.target.value = "";
-            if (arquivo !== undefined) void aoEscolher(arquivo);
+            if (arquivo !== undefined && envio.fase !== "enviando")
+              void aoEscolher(arquivo);
           }}
         />
       </label>
@@ -464,8 +465,8 @@ function NovaSessao({
     setAulas({ fase: "lendo" });
     setAulaId("");
     const lerAulas = async (): Promise<Aulas> => {
-      const modulos = await enviarFormulario(
-        cliente.conteudoGestao.listarModulos({ cursoId: curso.id }),
+      const modulos = await enviarFormulario((signal) =>
+        cliente.conteudoGestao.listarModulos({ cursoId: curso.id }, { signal }),
       );
       if (!modulos.ok) return { fase: "falhou", motivo: modulos.mensagem };
       const listas = await Promise.all(
@@ -535,12 +536,12 @@ function NovaSessao({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.eventosAoVivo.criarSessao(entrada),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.eventosAoVivo.criarSessao(entrada, { signal }),
     );
     setEnviando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos criar a sessão: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("criar a sessão", resultado));
       return;
     }
     aoFechar();

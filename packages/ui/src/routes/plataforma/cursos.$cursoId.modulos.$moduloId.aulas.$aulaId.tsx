@@ -37,7 +37,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { formatarDiaEHora } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
@@ -57,8 +57,11 @@ export const Route = createFileRoute(
     }),
   },
   loader: async ({ context: { cliente }, params }) => {
-    const aulas = await enviarFormulario(
-      cliente.conteudoGestao.listarAulas({ moduloId: params.moduloId }),
+    const aulas = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.listarAulas(
+        { moduloId: params.moduloId },
+        { signal },
+      ),
     );
     if (!aulas.ok && aulas.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!aulas.ok) throw aulas.erro;
@@ -460,20 +463,23 @@ function TelaAula() {
       return;
     }
     setOcupado("salvando");
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.salvarRascunho({
-        aulaId: aula.id,
-        dados: dadosDaAula(
-          aula.rascunho,
-          titulo.trim(),
-          Number(duracao),
-          convertidos,
-        ),
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.salvarRascunho(
+        {
+          aulaId: aula.id,
+          dados: dadosDaAula(
+            aula.rascunho,
+            titulo.trim(),
+            Number(duracao),
+            convertidos,
+          ),
+        },
+        { signal },
+      ),
     );
     setOcupado(null);
     if (!resultado.ok) {
-      setAviso(`Não conseguimos salvar: ${resultado.mensagem}`);
+      setAviso(motivoDaFalha("salvar", resultado));
       return;
     }
     setEdicaoSalva(enviada);
@@ -485,14 +491,12 @@ function TelaAula() {
 
   const publicar = async () => {
     setOcupado("publicando");
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.publicarAula({ aulaId: aula.id }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.publicarAula({ aulaId: aula.id }, { signal }),
     );
     setOcupado(null);
     setAviso(
-      resultado.ok
-        ? "Aula publicada."
-        : `Não conseguimos publicar: ${resultado.mensagem}`,
+      resultado.ok ? "Aula publicada." : motivoDaFalha("publicar", resultado),
     );
     if (resultado.ok) await router.invalidate();
   };

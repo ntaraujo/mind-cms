@@ -1,6 +1,7 @@
 import { ORPCError, safe } from "@orpc/client";
 
 import { ehCodigoBase, type CodigoErroBase } from "@/contrato/erros";
+import { comPrazo, PrazoVencido } from "@/lib/prazo";
 
 /**
  * A validação de entrada do oRPC manda em `data.issues` cada problema, com o
@@ -36,6 +37,16 @@ const problemasDaEntrada = (dados: unknown): string[] => {
 };
 
 /**
+ * Prazo técnico de espera do navegador por cada chamada ao contrato (decisão
+ * 7890163407 no PR #57). Não é prazo do contrato: ao vencer, o navegador
+ * para de esperar e cancela a requisição, sem repetir, e a operação pode ter
+ * sido concluída no servidor.
+ */
+const prazoChamadaMs = 2 * 60_000;
+const semResposta =
+  "o navegador não recebeu resposta em 2 minutos e parou de esperar; a operação pode ter sido concluída no servidor";
+
+/**
  * Para ações da tela (salvar, criar, publicar) e para os loaders do painel:
  * toda falha volta como resultado, para o botão sair do "enviando" e a tela
  * mostrar o motivo. Na entrada recusada, o motivo lista cada campo e o que o
@@ -44,18 +55,23 @@ const problemasDaEntrada = (dados: unknown): string[] => {
  * tentado de novo nem escondido.
  */
 export const enviarFormulario = async <T>(
-  promessa: Promise<T>,
+  chamada: (sinal: AbortSignal) => Promise<T>,
 ): Promise<
   | { ok: true; valor: T }
   | {
       ok: false;
-      codigo: CodigoErroBase | "FALHA";
+      codigo: CodigoErroBase | "FALHA" | "SEM_RESPOSTA";
       mensagem: string;
       erro: unknown;
     }
 > => {
-  const [erro, valor] = await safe(promessa);
+  const [erro, valor] = await safe(
+    comPrazo(prazoChamadaMs, semResposta, chamada),
+  );
   if (erro === null) return { ok: true, valor };
+  if (erro instanceof PrazoVencido) {
+    return { ok: false, codigo: "SEM_RESPOSTA", mensagem: erro.message, erro };
+  }
   if (erro instanceof ORPCError) {
     const codigo: unknown = erro.code;
     if (erro.defined && ehCodigoBase(codigo)) {
@@ -81,3 +97,15 @@ export const enviarFormulario = async <T>(
     erro,
   };
 };
+
+/**
+ * O texto de uma falha de `enviarFormulario` para a tela. Sem resposta, não
+ * afirma que a ação falhou: diz que o navegador parou de esperar.
+ */
+export const motivoDaFalha = (
+  acao: string,
+  falha: { readonly codigo: string; readonly mensagem: string },
+) =>
+  falha.codigo === "SEM_RESPOSTA"
+    ? `Ao ${acao}, o navegador não recebeu resposta em 2 minutos e parou de esperar. A operação pode ter sido concluída no servidor.`
+    : `Não conseguimos ${acao}: ${falha.mensagem}`;

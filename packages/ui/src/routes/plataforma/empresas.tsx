@@ -17,7 +17,7 @@ import { Card } from "@/componentes/ui/card";
 import { Checkbox } from "@/componentes/ui/checkbox";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -155,16 +155,19 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
     formulario.preventDefault();
     setEnviando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.empresas.criar({
-        nome: nome.trim(),
-        pacote: pacoteLimpo(pacote, cursos),
-        retencao: { conversasTutorDias: Number(dias) },
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.empresas.criar(
+        {
+          nome: nome.trim(),
+          pacote: pacoteLimpo(pacote, cursos),
+          retencao: { conversasTutorDias: Number(dias) },
+        },
+        { signal },
+      ),
     );
     setEnviando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos criar a empresa: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("criar a empresa", resultado));
       return;
     }
     aoFechar();
@@ -271,15 +274,18 @@ function Retencao({ empresa }: { empresa: Empresa }) {
     formulario.preventDefault();
     setSalvando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.empresas.alterarRetencao({
-        empresaId: empresa.id,
-        retencao: { conversasTutorDias: Number(dias) },
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.empresas.alterarRetencao(
+        {
+          empresaId: empresa.id,
+          retencao: { conversasTutorDias: Number(dias) },
+        },
+        { signal },
+      ),
     );
     setSalvando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos mudar a retenção: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("mudar a retenção", resultado));
       return;
     }
     await router.invalidate();
@@ -365,15 +371,18 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
   const salvar = async () => {
     setSalvando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.empresas.alterarPacote({
-        empresaId: empresa.id,
-        pacote: pacoteLimpo(pacote, cursos),
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.empresas.alterarPacote(
+        {
+          empresaId: empresa.id,
+          pacote: pacoteLimpo(pacote, cursos),
+        },
+        { signal },
+      ),
     );
     setSalvando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos mudar o pacote: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("mudar o pacote", resultado));
       return;
     }
     setEditando(false);
