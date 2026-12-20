@@ -24,5 +24,3 @@ Empresas (plataforma); cabeçalho do painel admin.
 - Cada transação faz `SET LOCAL` do contexto; papel de banco da aplicação sem `BYPASSRLS` e tabelas com `FORCE ROW LEVEL SECURITY`.
 - O catálogo que o aluno vê já vem filtrado pelo pacote no banco, não escondido na tela.
 - Silos físicos (banco ou subdomínio por empresa) ficam fora do escopo; o desenho permite chegar lá sem mudar os módulos.
-
-A operação `existe({empresaId})` confirma só a existência da empresa selecionada, sem metadados. É exclusiva da plataforma e não publica eventos.
