@@ -29,8 +29,8 @@ import { destinoDaConta } from "@/lib/papeis";
  */
 export const Route = createFileRoute("/sala")({
   beforeLoad: async ({ context, location }) => {
-    const sessao = await enviarFormulario(
-      context.cliente.identidade.sessaoAtual(),
+    const sessao = await enviarFormulario((signal) =>
+      context.cliente.identidade.sessaoAtual({ signal }),
     );
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });

@@ -13,7 +13,7 @@ import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { lerQrDaFoto } from "@/lib/qr-foto";
@@ -86,12 +86,15 @@ function TelaCredenciamento() {
         });
         return;
       }
-      const resultado = await enviarFormulario(
-        cliente.eventosAoVivo.credenciar({
-          empresaId: empresa,
-          eventoId: evento.id,
-          codigoQr: codigo.data,
-        }),
+      const resultado = await enviarFormulario((signal) =>
+        cliente.eventosAoVivo.credenciar(
+          {
+            empresaId: empresa,
+            eventoId: evento.id,
+            codigoQr: codigo.data,
+          },
+          { signal },
+        ),
       );
       if (!resultado.ok) {
         registrar({
@@ -99,7 +102,7 @@ function TelaCredenciamento() {
           motivo:
             resultado.codigo === "NAO_ENCONTRADO"
               ? `Este ingresso não é de ${evento.titulo}.`
-              : `Não conseguimos credenciar: ${resultado.mensagem}`,
+              : motivoDaFalha("credenciar", resultado),
         });
         return;
       }

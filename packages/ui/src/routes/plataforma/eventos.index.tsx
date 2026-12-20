@@ -26,7 +26,7 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
@@ -144,20 +144,23 @@ function NovoEvento({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.eventosAoVivo.criarEvento({
-        empresaId,
-        titulo: titulo.trim(),
-        jornadaId: jornada.id,
-        inicio: instanteDoCampo(inicio),
-        duracaoMinutos: Number(duracao),
-        modalidade,
-        local: local.trim(),
-      }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.eventosAoVivo.criarEvento(
+        {
+          empresaId,
+          titulo: titulo.trim(),
+          jornadaId: jornada.id,
+          inicio: instanteDoCampo(inicio),
+          duracaoMinutos: Number(duracao),
+          modalidade,
+          local: local.trim(),
+        },
+        { signal },
+      ),
     );
     setEnviando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos criar o evento: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("criar o evento", resultado));
       return;
     }
     await router.navigate({

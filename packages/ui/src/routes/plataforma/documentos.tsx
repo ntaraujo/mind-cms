@@ -12,7 +12,7 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
 export const Route = createFileRoute("/plataforma/documentos")({
@@ -64,19 +64,22 @@ function EdicaoDocumento({
     }
     setSalvando(true);
     setErro(null);
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.editarDocumento({
-        documentoId: documento.id,
-        dados: {
-          tipo: documento.rascunho.tipo,
-          titulo: titulo.trim(),
-          conteudo,
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.editarDocumento(
+        {
+          documentoId: documento.id,
+          dados: {
+            tipo: documento.rascunho.tipo,
+            titulo: titulo.trim(),
+            conteudo,
+          },
         },
-      }),
+        { signal },
+      ),
     );
     setSalvando(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos salvar: ${resultado.mensagem}`);
+      setErro(motivoDaFalha("salvar", resultado));
       return;
     }
     aoFechar();
@@ -129,14 +132,17 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
 
   const publicar = async () => {
     setPublicando(true);
-    const resultado = await enviarFormulario(
-      cliente.conteudoGestao.publicarDocumento({ documentoId: documento.id }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.conteudoGestao.publicarDocumento(
+        { documentoId: documento.id },
+        { signal },
+      ),
     );
     setPublicando(false);
     setAviso(
       resultado.ok
         ? "Documento publicado."
-        : `Não conseguimos publicar: ${resultado.mensagem}`,
+        : motivoDaFalha("publicar", resultado),
     );
     if (resultado.ok) await router.invalidate();
   };

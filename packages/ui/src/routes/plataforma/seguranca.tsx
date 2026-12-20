@@ -22,6 +22,7 @@ import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
+import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
 
 type Auditoria =
@@ -92,11 +93,14 @@ function LinhaPedido({ pedido }: { pedido: ResumoPedidoTitular }) {
 
   const atender = async () => {
     setEnviando(true);
-    const [erro] = await safe(
-      cliente.privacidade.atenderPedidoTitular({ pedidoId: pedido.id }),
+    const resultado = await enviarFormulario((signal) =>
+      cliente.privacidade.atenderPedidoTitular(
+        { pedidoId: pedido.id },
+        { signal },
+      ),
     );
     setEnviando(false);
-    if (erro !== null) return `Não conseguimos atender: ${erro.message}`;
+    if (!resultado.ok) return motivoDaFalha("atender", resultado);
     await router.invalidate();
     return null;
   };
