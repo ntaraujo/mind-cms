@@ -42,6 +42,11 @@ const alterarRetencaoSchema = z.strictObject({
 });
 
 export const empresasContrato = {
+  existe: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ empresaId: empresaIdSchema }))
+      .output(z.boolean()),
+  ),
   listar: rotaAutenticada((base) =>
     base.output(z.array(empresaSchema).readonly()),
   ),
