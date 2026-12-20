@@ -7,7 +7,7 @@ import {
 } from "@mind/contrato";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
-import type { UsuarioMock } from "./dados/contas";
+import type { UsuarioMock, VinculoMock } from "./dados/contas";
 import type { SaidaEventos } from "./saida";
 
 export interface CookieSessao {
@@ -28,6 +28,14 @@ export type PessoaMock = Omit<UsuarioMock, "senhaHash">;
 
 export const pessoaMock = ({ senhaHash: _senhaHash, ...pessoa }: UsuarioMock) =>
   pessoa;
+
+/** Todos os vínculos do titular: o da sessão e os adicionais. */
+export const vinculosDaPessoa = (
+  pessoa: Pick<UsuarioMock, "empresaId" | "papeis" | "vinculosAdicionais">,
+): readonly VinculoMock[] => [
+  { empresaId: pessoa.empresaId, papeis: pessoa.papeis },
+  ...pessoa.vinculosAdicionais,
+];
 
 export const criarIdentidadeNavegador = (
   contasIniciais: readonly UsuarioMock[],
@@ -113,8 +121,11 @@ export const criarIdentidadeNavegador = (
         const conta = contas.get(input.usuarioId);
         return (
           conta !== undefined &&
-          conta.empresaId === context.empresaId &&
-          conta.papeis.includes("aluno")
+          vinculosDaPessoa(conta).some(
+            (vinculo) =>
+              vinculo.empresaId === context.empresaId &&
+              vinculo.papeis.includes("aluno"),
+          )
         );
       }),
       entrar: publica(rotas.entrar).handler(async ({ input, errors }) => {
@@ -176,6 +187,7 @@ export const criarIdentidadeNavegador = (
             empresaId: context.empresaId,
             nome: input.nome,
             papeis: ["aluno"],
+            vinculosAdicionais: [],
             perfil: null,
             metaSemanal: null,
             matriculas: [],
@@ -203,12 +215,21 @@ export const criarIdentidadeNavegador = (
           }
           const conta = contas.get(decisao.usuarioId);
           if (conta === undefined) return null;
+          // Um fato por empresa com vínculo, como o servidor: o conjunto é
+          // capturado antes de apagar a conta global.
+          const empresas = [
+            ...new Set(
+              vinculosDaPessoa(conta).map((vinculo) => vinculo.empresaId),
+            ),
+          ];
           contas.delete(conta.id);
           revogarSessoes(conta.id, null);
-          saida.registrar(conta.empresaId, new Date(), {
-            tipo: "usuario.removido",
-            payload: { usuarioId: conta.id },
-          });
+          for (const empresaId of empresas) {
+            saida.registrar(empresaId, new Date(), {
+              tipo: "usuario.removido",
+              payload: { usuarioId: conta.id },
+            });
+          }
           return null;
         },
       ),
@@ -264,9 +285,12 @@ export const criarIdentidadeNavegador = (
     pessoas: () => [...contas.values()].map(pessoaMock),
     alunosDaEmpresa: (empresaId: ContextoAutenticado["empresaId"]) =>
       [...contas.values()]
-        .filter(
-          (conta) =>
-            conta.empresaId === empresaId && conta.papeis.includes("aluno"),
+        .filter((conta) =>
+          vinculosDaPessoa(conta).some(
+            (vinculo) =>
+              vinculo.empresaId === empresaId &&
+              vinculo.papeis.includes("aluno"),
+          ),
         )
         .map((conta) => conta.id),
   };
