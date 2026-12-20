@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   HeadContent,
   Outlet,
@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 
 import { obterCliente } from "../contrato/cliente";
+import { prepararInstalacao } from "../lib/instalacao";
 import estilos from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -19,6 +20,8 @@ export const Route = createRootRoute({
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
       { name: "theme-color", content: "#f6f6f9" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Trilhas" },
       { title: "Trilhas" },
     ],
     links: [
@@ -28,11 +31,20 @@ export const Route = createRootRoute({
         href: "https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap",
       },
       { rel: "stylesheet", href: estilos },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/icones/icone-192.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/icones/apple-touch-icon.png" },
     ],
   }),
   shellComponent: Documento,
-  component: Outlet,
+  component: Raiz,
 });
+
+/** O app instalável: registra o service worker uma vez, já no navegador. */
+function Raiz() {
+  useEffect(() => prepararInstalacao(), []);
+  return <Outlet />;
+}
 
 function Documento({ children }: { children: ReactNode }) {
   return (
