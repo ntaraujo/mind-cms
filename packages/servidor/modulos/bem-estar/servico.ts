@@ -149,7 +149,8 @@ export const responderCheckin = (
         if (entrada.questionarioId !== questionario.id)
           return yield* new CheckinConflito();
         const momento = yield* momentoPendente(transacao, contexto);
-        if (momento === null) return yield* new CheckinConflito();
+        if (momento === null || momento.momento !== entrada.momento)
+          return yield* new CheckinConflito();
         const resultados = calcularRespostasBemEstar(
           questionario,
           entrada.respostas,
