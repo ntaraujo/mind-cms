@@ -108,3 +108,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo**: Cursos e jornadas ficou de fora, porque o catálogo do contrato é o do aluno, filtrado pelo pacote da empresa e sem a situação de rascunho ou publicado. Empresas ficou só com a lista, porque escolher o pacote depende do catálogo completo e a retenção não tem rota de alteração. A lista do que falta (itens A a G) foi enviada ao orquestrador.
 - **Segunda rodada (orquestrador, depois do PR #45 aprovado)**: juntar a base nova e retomar a #17. A base trouxe o contrato de gestão de conteúdo da #33, e com ele entraram Cursos e jornadas, os editores de curso e de aula (Tiptap, como a issue pede) e os Documentos de apoio; Empresas passou a criar empresa e mudar o pacote.
 - **Saída**: layout `/plataforma`, Cursos e jornadas, editor de curso, editor de aula em blocos, Documentos de apoio, Eventos com sessões e gravação, Credenciamento por foto do QR do ingresso, Empresas e auditoria em Segurança e LGPD.
+
+## 2026-12-20 · Encontro composto na UI (decisão do #34)
+
+- **Ferramenta**: Claude Code (Claude Duet), a pedido do orquestrador (OpenCode) pelo coordenador.
+- **Objetivo**: com o #77, Conteúdo deixa de responder o encontro do curso; a UI passa a compô-lo.
+- **Prompt do orquestrador (resumo fiel)**: em branch de UI próprio, isolado do #57, compor as rotas públicas de Conteúdo e Eventos só nas telas que exibem o encontro, conforme a decisão registrada no #34; usar o contrato existente e o #77 como referência; manter o comportamento do aluno; não alterar backend, mock ou registradores.
+- **Saída**: `lib/encontros.ts` lê `eventosAoVivo.agenda` e o `detalhe` dos eventos abertos e aplica `encontrosDosCursos`; catálogo, início, jornada e curso do aluno usam esse encontro.

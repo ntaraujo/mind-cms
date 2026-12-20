@@ -90,3 +90,8 @@ aulas e eventos abaixo do mínimo são omitidos. Para aula, a coorte é a de que
 iniciou; para evento, é a união entre inscritos e presentes. Plataforma mantém
 os números exatos. Essa visibilidade é calculada no SQL e faz parte da chave
 de cache, separada do filtro de jornada e período.
+
+## Pré-voo de release
+
+Consulte o [roteiro de QA manual da #27](docs/preflight-release.md) para
+distinguir instalação limpa, upgrade e os aceites de login, PWA e Push.
