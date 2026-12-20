@@ -17,6 +17,11 @@ import type { Effect } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 
 export interface RepositorioNotificacoes {
+  readonly registrarFato: (
+    transacao: TransacaoComContexto,
+    evento: EventoDaEmpresa,
+    usuarioId: UsuarioId,
+  ) => Effect.Effect<boolean, Error>;
   readonly registrarAparelho: (
     contexto: ContextoAutenticado,
     inscricao: InscricaoPush,

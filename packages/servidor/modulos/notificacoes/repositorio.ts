@@ -18,6 +18,7 @@ import type { RepositorioNotificacoes } from "./portas";
 import {
   aparelhosNotificacao,
   encontrosConfirmadosNotificacao,
+  fatosProcessadosNotificacao,
   notificacoesEnviadas,
   preferenciasNotificacao,
 } from "./schema";
@@ -90,6 +91,15 @@ export const criarRepositorioNotificacoes = (
     );
 
   return {
+    registrarFato: (tx, evento, usuarioId) =>
+      Effect.map(
+        tx.consultas
+          .insert(fatosProcessadosNotificacao)
+          .values({ empresaId: evento.empresa, usuarioId, eventoId: evento.id })
+          .onConflictDoNothing()
+          .returning({ eventoId: fatosProcessadosNotificacao.eventoId }),
+        (linhas) => linhas.length === 1,
+      ),
     registrarAparelho: (contexto, inscricao) =>
       executar(contexto, (tx) =>
         Effect.gen(function* () {
