@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import type { EventoDominio } from "./eventos";
-import { eventoDominioIdSchema } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
+import { receberSinalIntegracaoSchema } from "./recomendacao";
+import { rotaAutenticada, rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
 export const tipoEventoSaidaSchema = z.enum([
@@ -20,6 +21,15 @@ export type TipoEventoSaida = z.infer<typeof tipoEventoSaidaSchema>;
 export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
 export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
 
+// A mensagem da fila carrega só uma referência; o fato permanece no banco.
+export const tipoTarefaWebhook = "integracoes.webhook_entregar";
+export const tarefaWebhookSchema = z.strictObject({
+  tipo: z.literal(tipoTarefaWebhook),
+  entregaId: entregaWebhookIdSchema,
+  empresaId: empresaIdSchema,
+});
+export type TarefaWebhook = z.infer<typeof tarefaWebhookSchema>;
+
 const urlDestinoWebhook = z.url({ protocol: /^https$/ }).pipe(
   z.string().refine((texto) => {
     const { username, password, hash } = new URL(texto);
@@ -30,12 +40,27 @@ const urlDestinoWebhook = z.url({ protocol: /^https$/ }).pipe(
 const eventosEscolhidos = z.array(tipoEventoSaidaSchema).readonly();
 const porDestino = z.strictObject({ destinoId: destinoWebhookIdSchema });
 
-const cadastrarDestinoWebhookSchema = z.strictObject({
+const dadosDestinoWebhookSchema = z.strictObject({
   url: urlDestinoWebhook,
   eventos: eventosEscolhidos,
 });
 
-export const destinoWebhookSchema = cadastrarDestinoWebhookSchema.extend({
+// Chave HMAC de 32 bytes em base64url canônico, sem padding.
+export const chaveWebhookSchema = z
+  .base64url()
+  .length(43)
+  .refine(
+    (texto) => /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(texto),
+    "A chave do webhook deve codificar 32 bytes aleatórios em base64url sem padding.",
+  );
+const cadastrarDestinoWebhookSchema = dadosDestinoWebhookSchema.extend({
+  segredo: chaveWebhookSchema,
+});
+export type CadastrarDestinoWebhook = z.infer<
+  typeof cadastrarDestinoWebhookSchema
+>;
+
+export const destinoWebhookSchema = dadosDestinoWebhookSchema.extend({
   id: destinoWebhookIdSchema,
   criadoEm: z.iso.datetime(),
 });
@@ -52,26 +77,53 @@ export const entregaWebhookSchema = z.strictObject({
 });
 export type EntregaWebhook = z.infer<typeof entregaWebhookSchema>;
 
+export const integracoesEscoposApi = {
+  ler: "integracoes:ler",
+  gerenciar: "integracoes:gerenciar",
+  sinais: "integracoes:sinais",
+} as const;
+
+export const errosSegredoWebhook = {
+  PROTECAO_WEBHOOK_INDISPONIVEL: {
+    status: 503,
+    message: "A proteção do segredo de webhook está indisponível",
+  },
+} as const;
+
 export const integracoesContrato = {
+  receberSinal: rotaChaveApi((r) =>
+    r
+      .input(receberSinalIntegracaoSchema)
+      .output(z.strictObject({ eventoId: eventoDominioIdSchema })),
+  ),
   destinos: {
-    listar: rotaAutenticada((r) =>
+    listar: rotaSessaoOuChaveApi((r) =>
       r
         .input(z.strictObject({}))
         .output(z.array(destinoWebhookSchema).readonly()),
     ),
     cadastrar: rotaAutenticada((r) =>
-      r.input(cadastrarDestinoWebhookSchema).output(destinoWebhookSchema),
+      r
+        .errors(errosSegredoWebhook)
+        .input(cadastrarDestinoWebhookSchema)
+        .output(destinoWebhookSchema),
     ),
-    alterarEventos: rotaAutenticada((r) =>
+    rotacionarSegredo: rotaAutenticada((r) =>
+      r
+        .errors(errosSegredoWebhook)
+        .input(porDestino.extend({ segredo: chaveWebhookSchema }))
+        .output(destinoWebhookSchema),
+    ),
+    alterarEventos: rotaSessaoOuChaveApi((r) =>
       r
         .input(porDestino.extend({ eventos: eventosEscolhidos }))
         .output(destinoWebhookSchema),
     ),
-    remover: rotaAutenticada((r) =>
+    remover: rotaSessaoOuChaveApi((r) =>
       r.input(porDestino).output(destinoWebhookSchema),
     ),
   },
-  entregas: rotaAutenticada((r) =>
+  entregas: rotaSessaoOuChaveApi((r) =>
     r.input(porDestino).output(z.array(entregaWebhookSchema).readonly()),
   ),
 };

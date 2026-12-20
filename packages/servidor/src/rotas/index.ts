@@ -1,4 +1,6 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import { contrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
@@ -6,6 +8,7 @@ import {
 } from "../../modulos/eventos-ao-vivo/rotas";
 import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
+import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
 import {
   criarRotasMidia,
@@ -26,6 +29,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -37,23 +41,44 @@ export const criarRouter = (
       ),
     );
 
+  const resolverPacote: Parameters<
+    typeof criarRotasConteudo
+  >[1]["resolverPacote"] = (contexto) => {
+    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
+    const { autenticada } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+    });
+    const empresas = createRouterClient(
+      criarRotasEmpresas(autenticada, midia.abrirBanco),
+    );
+    return Effect.tryPromise({
+      try: async () => (await empresas.configuracao()).pacote,
+      catch: (cause) =>
+        cause instanceof Error
+          ? cause
+          : new Error("Falha na leitura do pacote de Empresas", { cause }),
+    });
+  };
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
-  const clienteEmpresas = createRouterClient(empresas);
+  const eventosAoVivo = criarRotasAoVivo(definidores, {
+    banco: midia.abrirBanco,
+    qr,
+    resolverPacote,
+  });
   return {
-    configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
-    eventosAoVivo: criarRotasAoVivo(definidores, {
-      banco: midia.abrirBanco,
-      qr,
-      // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
-      resolverPacote: () =>
-        Effect.tryPromise({
-          try: async () => (await clienteEmpresas.configuracao()).pacote,
-          catch: (cause) =>
-            cause instanceof Error
-              ? cause
-              : new Error("Falha na leitura do pacote", { cause }),
-        }),
+    ...criarRotasConteudo(autenticada, {
+      abrirBanco: midia.abrirBanco,
+      resolverPacote,
+      eventos: createRouterClient(eventosAoVivo),
     }),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
+    configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
+    eventosAoVivo,
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,
