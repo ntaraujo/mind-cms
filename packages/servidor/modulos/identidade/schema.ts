@@ -1,10 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   pgPolicy,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -158,6 +160,55 @@ export const membroIdentidade = pgTable.withRLS(
     ),
     index("identidade_membro_usuario_idx").on(tabela.userId),
   ],
+);
+
+/**
+ * Projeção mínima para certificado: só o nome do aluno vinculado.
+ * A fonte é `identidade_usuario.nome`; quem cria o vínculo grava a projeção
+ * na mesma transação. O serviço lê esta relação, nunca o perfil completo.
+ */
+export const nomeCertificadoIdentidade = pgTable.withRLS(
+  "identidade_nome_certificado",
+  {
+    empresaId: text("empresa_id").notNull(),
+    usuarioId: text("usuario_id").notNull(),
+    nome: text("nome").notNull(),
+  },
+  (tabela) => {
+    const escrita = sql`${credenciais} and ${tabela.empresaId} = current_setting('app.empresa_id', true)`;
+    return [
+      primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
+      foreignKey({
+        name: "identidade_nome_certificado_vinculo",
+        columns: [tabela.empresaId, tabela.usuarioId],
+        foreignColumns: [
+          membroIdentidade.organizationId,
+          membroIdentidade.userId,
+        ],
+      }).onDelete("cascade"),
+      pgPolicy("identidade_nome_certificado_servico", {
+        for: "select",
+        to: papelAplicacao,
+        using: sql`current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', ${tabela.empresaId}, ':', ${tabela.usuarioId})`,
+      }),
+      pgPolicy("identidade_nome_certificado_criacao", {
+        for: "insert",
+        to: papelAplicacao,
+        withCheck: escrita,
+      }),
+      pgPolicy("identidade_nome_certificado_atualizacao", {
+        for: "update",
+        to: papelAplicacao,
+        using: escrita,
+        withCheck: escrita,
+      }),
+      pgPolicy("identidade_nome_certificado_remocao", {
+        for: "delete",
+        to: papelAplicacao,
+        using: escrita,
+      }),
+    ];
+  },
 );
 
 export const conviteIdentidade = pgTable.withRLS(
