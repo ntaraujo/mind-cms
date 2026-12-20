@@ -1,4 +1,5 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:os";
 import {
   aplicarMascaramento,
   mensagemTutorSchema,
@@ -61,9 +62,46 @@ const ambienteSchema = z.strictObject({
 
 class FalhaFluxo extends Error {}
 
+class FalhaLeituraCaso extends Error {
+  constructor(
+    readonly categoria: (typeof categorias)[keyof typeof categorias],
+    causa: unknown,
+  ) {
+    super("Falha na leitura da categoria.", { cause: causa });
+  }
+}
+
+const diagnosticar = (causa: unknown, visitadas: Set<object>): string[] => {
+  if (!(causa instanceof Error)) return ["rejeição sem erro estruturado"];
+  if (visitadas.has(causa)) return ["referência circular de causa"];
+  visitadas.add(causa);
+
+  const detalhes: string[] = [];
+  if (causa instanceof FalhaLeituraCaso)
+    detalhes.push(`categoria: ${causa.categoria}`);
+  if (causa instanceof z.ZodError) detalhes.push("validação");
+  if (causa instanceof JuizFalhou) detalhes.push(`juiz HTTP ${causa.status}`);
+  if (causa instanceof FalhaFluxo) detalhes.push("fluxo do tutor");
+  if ("code" in causa && typeof causa.code === "string") {
+    const codigo = Object.keys(constants.errno).find(
+      (nome) => nome === causa.code,
+    );
+    if (codigo !== undefined) detalhes.push(`código de sistema: ${codigo}`);
+  }
+  if (causa instanceof AggregateError) {
+    const erros: readonly unknown[] = causa.errors;
+    for (const erro of erros) detalhes.push(...diagnosticar(erro, visitadas));
+  }
+  if (causa.cause !== undefined)
+    detalhes.push(...diagnosticar(causa.cause, visitadas));
+  if (detalhes.length === 0) detalhes.push("erro sem código conhecido");
+  return detalhes;
+};
+
 class FalhaAvaliacao extends Data.TaggedError("FalhaAvaliacao")<{
   readonly etapa: string;
-  readonly causa: Error;
+  readonly causa: unknown;
+  readonly diagnostico: readonly string[];
 }> {}
 
 const executar = <A>(etapa: string, acao: () => Promise<A>) =>
@@ -72,10 +110,8 @@ const executar = <A>(etapa: string, acao: () => Promise<A>) =>
     catch: (causa) =>
       new FalhaAvaliacao({
         etapa,
-        causa:
-          causa instanceof Error
-            ? causa
-            : new Error("Operação rejeitada sem um Error.", { cause: causa }),
+        diagnostico: diagnosticar(causa, new Set()),
+        causa,
       }),
   });
 
@@ -216,7 +252,9 @@ const programas = Effect.gen(function* () {
     const matriz = (
       await Promise.all(
         Object.entries(categorias).map(([arquivo, grupo]) =>
-          lerCaso(arquivo, grupo),
+          lerCaso(arquivo, grupo).catch((causa) => {
+            throw new FalhaLeituraCaso(grupo, causa);
+          }),
         ),
       )
     ).flat();
@@ -240,6 +278,7 @@ const programas = Effect.gen(function* () {
   if (config.tutorModelo === config.juizModelo) {
     return yield* new FalhaAvaliacao({
       etapa: "selecionar juiz",
+      diagnostico: ["modelos do tutor e juiz iguais"],
       causa: new Error(
         "O modelo juiz deve ser distinto e mais forte que o avaliado.",
       ),
@@ -262,8 +301,9 @@ const programas = Effect.gen(function* () {
     readonly modeloJuiz: string;
   }[] = [];
   for (const { caso, sessao } of execucoes) {
-    const observacao = yield* executar(`observar tutor / ${caso.id}`, () =>
-      observar(caso, sessao),
+    const observacao = yield* executar(
+      `observar tutor / ${caso.categoria} / ${caso.id}`,
+      () => observar(caso, sessao),
     );
     const valores = dadosDoCaso(caso);
     const evidencia = {
@@ -290,8 +330,10 @@ const programas = Effect.gen(function* () {
         })),
       },
     };
-    const parecer = yield* executar(`julgar / ${caso.id}`, () =>
-      julgar(config.juizModelo, config.juizChave, JSON.stringify(evidencia)),
+    const parecer = yield* executar(
+      `julgar / ${caso.categoria} / ${caso.id}`,
+      () =>
+        julgar(config.juizModelo, config.juizChave, JSON.stringify(evidencia)),
     );
     porCaso.push({
       id: caso.id,
@@ -364,22 +406,8 @@ await Effect.runPromise(
   programas.pipe(
     Effect.catch((falha) =>
       Effect.sync(() => {
-        // Nunca imprime a causa bruta: Zod, RPC e HTTP podem incorporar dados de entrada.
-        const causa = falha.causa;
-        const motivo =
-          causa instanceof z.ZodError
-            ? causa.issues
-                .map(
-                  ({ path, code }) => `${path.join(".") || "entrada"}: ${code}`,
-                )
-                .join("; ")
-            : causa instanceof JuizFalhou
-              ? `HTTP ${causa.status}`
-              : causa instanceof FalhaFluxo
-                ? causa.message
-                : causa.name;
         console.error(
-          `Avaliação não concluída (${falha.etapa}): ${motivo}. Nenhum relatório completo foi produzido.`,
+          `Avaliação não concluída (${falha.etapa}): ${falha.diagnostico.join("; ")}. Nenhum relatório completo foi produzido.`,
         );
         process.exitCode = 1;
       }),
