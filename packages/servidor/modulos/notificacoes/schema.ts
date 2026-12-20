@@ -143,3 +143,23 @@ export const encontrosConfirmadosNotificacao = pgTable.withRLS(
     ];
   },
 );
+
+export const fatosProcessadosNotificacao = pgTable.withRLS(
+  "notificacao_fatos_processados",
+  {
+    ...dono(),
+    eventoId: text("evento_id").notNull().$type<EventoDominioId>(),
+  },
+  (t) => {
+    const regra = acesso(sql`${t.empresaId}`, sql`${t.usuarioId}`);
+    return [
+      primaryKey({ columns: [t.empresaId, t.usuarioId, t.eventoId] }),
+      pgPolicy("notificacao_fato_processado_dono", {
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
+      }),
+    ];
+  },
+);

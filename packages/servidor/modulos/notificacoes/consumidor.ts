@@ -21,6 +21,8 @@ export const consumirNotificacao = (
     switch (evento.tipo) {
       case "inscricao.confirmada": {
         const { usuarioId, eventoId } = evento.payload;
+        if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
+          return;
         yield* repositorio.confirmarInscricao(
           transacao,
           evento.empresa,
@@ -45,6 +47,8 @@ export const consumirNotificacao = (
           .alunosElegiveis(evento)
           .pipe(Effect.timeout("30 seconds"));
         for (const usuarioId of [...new Set(usuarios)].sort()) {
+          if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
+            continue;
           const aceita = yield* repositorio.aceita(
             transacao,
             evento.empresa,
@@ -71,6 +75,14 @@ export const consumirNotificacao = (
         return;
       }
       case "aula.concluida": {
+        if (
+          !(yield* repositorio.registrarFato(
+            transacao,
+            evento,
+            evento.payload.usuarioId,
+          ))
+        )
+          return;
         const aceita = yield* repositorio.aceita(
           transacao,
           evento.empresa,
