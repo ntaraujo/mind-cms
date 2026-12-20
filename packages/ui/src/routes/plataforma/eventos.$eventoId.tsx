@@ -392,6 +392,8 @@ function NovaSessao({
   const [cursoId, setCursoId] = useState("");
   const [aulaId, setAulaId] = useState("");
   const [aulas, setAulas] = useState<Aulas>({ fase: "sem_curso" });
+  const foraDoPacote =
+    empresa !== null && cursoForaDoPacote(cursos, cursoId, empresa.pacote);
   const [modalidade, setModalidade] = useState<ModalidadeEvento>(
     evento.modalidade,
   );
@@ -555,6 +557,7 @@ function NovaSessao({
               className={classeSelecao}
               value={cursoId}
               onChange={(campo) => setCursoId(campo.target.value)}
+              aria-describedby={foraDoPacote ? `${id}-pacote` : undefined}
             >
               <option value="" disabled>
                 Escolha
@@ -565,13 +568,17 @@ function NovaSessao({
                 <GruposDeCurso cursos={cursos} empresa={empresa} />
               )}
             </select>
-            {empresa !== null &&
-            cursoForaDoPacote(cursos, cursoId, empresa.pacote) ? (
-              <p className="text-sm text-muted-foreground">
-                Este curso não está no pacote de {empresa.nome}: os alunos da
-                empresa não verão a sessão.
-              </p>
-            ) : null}
+            {/* Fica na página desde o início, vazio, para o aviso ser anunciado
+                quando aparece depois da escolha do curso. */}
+            <p
+              id={`${id}-pacote`}
+              role="status"
+              className="text-sm text-muted-foreground empty:sr-only"
+            >
+              {foraDoPacote && empresa !== null
+                ? `Este curso não está no pacote de ${empresa.nome}: os alunos da empresa não verão a sessão.`
+                : null}
+            </p>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-aula`}>Aula</Label>
