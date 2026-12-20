@@ -5,7 +5,6 @@ import {
   type CursoId,
   type DesfechoTutor,
   type EmpresaId,
-  type EventoDominioId,
   type FonteTutor,
   type RespostaTutorId,
   type TrechoRespostaTutor,
@@ -55,15 +54,20 @@ export const tutorPublicacoes = pgTable.withRLS(
     tipo: text("tipo").notNull().$type<FonteTutor["tipo"]>(),
     fonteId: text("fonte_id").notNull(),
     versaoId: text("versao_id").notNull(),
-    eventoId: text("evento_id").notNull().$type<EventoDominioId>(),
-    publicadaEm: timestamp("publicada_em", {
-      withTimezone: true,
-      mode: "string",
-    }).notNull(),
   },
   (tabela) => [
     primaryKey({ columns: [tabela.tipo, tabela.fonteId] }),
     politicaIndexador("tutor_publicacoes_indexador", tabela),
+    pgPolicy("tutor_publicacoes_confirmacao_exata", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`current_setting('app.escopo', true) = 'tutor-confirmacao-plataforma'
+        and nullif(current_setting('app.empresa_id', true), '') is not null
+        and nullif(current_setting('app.usuario_id', true), '') is not null
+        and ${tabela.tipo} = 'aula'
+        and ${tabela.fonteId} = current_setting('app.tutor_confirmar_aula', true)
+        and ${tabela.versaoId} = current_setting('app.tutor_confirmar_versao', true)`,
+    }),
   ],
 );
 

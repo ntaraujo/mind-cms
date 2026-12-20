@@ -2,6 +2,7 @@ import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
 import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
+import { versaoAulaPublicadaRefSchema } from "./conteudo-gestao";
 import { rotaAutenticada } from "./rota";
 
 export * from "./tutor-modelos";
@@ -130,7 +131,17 @@ const conversaTutorSchema = z.strictObject({
 });
 export type ConversaTutor = z.infer<typeof conversaTutorSchema>;
 
+export const situacaoIndexacaoAulaSchema = z.strictObject({
+  situacao: z.enum(["indexada", "nao_confirmada"]),
+});
+export type SituacaoIndexacaoAula = z.infer<typeof situacaoIndexacaoAulaSchema>;
+
 export const tutorContrato = {
+  situacaoIndexacaoAula: rotaAutenticada((rota) =>
+    rota
+      .input(versaoAulaPublicadaRefSchema)
+      .output(situacaoIndexacaoAulaSchema),
+  ),
   perguntar: rotaAutenticada((rota) =>
     rota.input(perguntarTutorSchema).output(eventIterator(mensagemTutorSchema)),
   ),

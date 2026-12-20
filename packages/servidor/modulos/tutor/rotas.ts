@@ -14,7 +14,11 @@ import {
   type Fronteiras,
 } from "./fluxo";
 import { ModelosTutor } from "./modelos";
-import { ArmazenamentoTutor, type ArmazenamentoTutorPorta } from "./portas";
+import {
+  ArmazenamentoTutor,
+  autorizarConfirmacaoIndexacaoTutor,
+  type ArmazenamentoTutorPorta,
+} from "./portas";
 
 export interface DependenciasRotasTutor {
   readonly armazenamento: ArmazenamentoTutorPorta;
@@ -73,6 +77,18 @@ export const criarRotasTutor = (
   );
 
   return {
+    situacaoIndexacaoAula: autenticada(
+      contrato.tutor.situacaoIndexacaoAula,
+    ).handler(({ input, context, errors, signal }) => {
+      const autorizacao = autorizarConfirmacaoIndexacaoTutor(context);
+      if (autorizacao === null) throw errors.SEM_PERMISSAO();
+      return Effect.runPromise(
+        dependencias.armazenamento
+          .confirmarIndexacaoAula(autorizacao, input)
+          .pipe(Effect.timeout("20 seconds"), Effect.mapError(erroServidor)),
+        { signal },
+      );
+    }),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();

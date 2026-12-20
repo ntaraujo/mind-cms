@@ -14,6 +14,7 @@ import {
   type FonteTutor,
   type RespostaHistoricoTutor,
   type RespostaTutorId,
+  type VersaoAulaPublicadaRef,
   type TrechoRespostaTutor,
 } from "@mind/contrato";
 import { and, asc, cosineDistance, eq, sql } from "drizzle-orm";
@@ -26,6 +27,7 @@ import {
   RespostaTutorNaoEncontrada,
   type AutorizacaoIndiceTutor,
   type AgendamentoRetencaoTutor,
+  type AutorizacaoConfirmacaoIndexacaoTutor,
 } from "./portas";
 import {
   tutorAvaliacoes,
@@ -41,6 +43,36 @@ export interface IndicePublicacaoTutor {
   readonly versaoId: string;
   readonly cursoId: CursoId | null;
 }
+
+export const confirmarIndexacaoAula = (
+  autorizacao: AutorizacaoConfirmacaoIndexacaoTutor,
+  { aulaId, versaoId }: VersaoAulaPublicadaRef,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(autorizacao.contexto, ({ consultas }) =>
+      Effect.gen(function* () {
+        yield* consultas.execute(sql`select
+          set_config('app.escopo', ${"tutor-confirmacao-plataforma"}, true),
+          set_config('app.tutor_confirmar_aula', ${aulaId}, true),
+          set_config('app.tutor_confirmar_versao', ${versaoId}, true)`);
+        const [publicacao] = yield* consultas
+          .select({ versaoId: tutorPublicacoes.versaoId })
+          .from(tutorPublicacoes)
+          .where(
+            and(
+              eq(tutorPublicacoes.tipo, "aula"),
+              eq(tutorPublicacoes.fonteId, aulaId),
+              eq(tutorPublicacoes.versaoId, versaoId),
+            ),
+          )
+          .limit(1);
+        return {
+          situacao: publicacao === undefined ? "nao_confirmada" : "indexada",
+        } as const;
+      }),
+    );
+  });
 
 interface RespostaMascarada {
   readonly pergunta: string;
@@ -305,7 +337,6 @@ export const avaliarRespostaTutor = (
 
 export const indexarPublicacao = <E, R, E2, R2, A>(
   contexto: ContextoBanco,
-  evento: EventoDominio,
   fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
   lerAtual: Effect.Effect<
     { readonly chave: IndicePublicacaoTutor; readonly material: A },
@@ -351,16 +382,10 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
             tipo,
             fonteId,
             versaoId,
-            eventoId: evento.id,
-            publicadaEm: evento.ocorridoEm,
           })
           .onConflictDoUpdate({
             target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
-            set: {
-              eventoId: evento.id,
-              publicadaEm: evento.ocorridoEm,
-              versaoId,
-            },
+            set: { versaoId },
           });
         yield* consultas
           .delete(tutorTrechos)
