@@ -1,5 +1,10 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import {
+  contrato,
+  type ClienteContrato,
+  type ContextoAutenticado,
+  type EmpresaId,
+} from "@mind/contrato";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
@@ -24,6 +29,25 @@ import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 
+export const criarResolvedorPacote =
+  (abrirBanco: DependenciasMidia["abrirBanco"]) =>
+  (contexto: ContextoAutenticado) => {
+    const { autenticada } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+    });
+    const empresas = createRouterClient(
+      criarRotasEmpresas(autenticada, abrirBanco),
+    );
+    return Effect.tryPromise({
+      try: async () => (await empresas.configuracao()).pacote,
+      catch: (cause) =>
+        cause instanceof Error
+          ? cause
+          : new Error("Falha na leitura do pacote de Empresas", { cause }),
+    });
+  };
+
 export const criarRouter = (
   resolver: ResolvedorContextos,
   executar: Parameters<typeof criarRotasPrivacidade>[1],
@@ -43,25 +67,7 @@ export const criarRouter = (
       ),
     );
 
-  const resolverPacote: Parameters<
-    typeof criarRotasConteudo
-  >[1]["resolverPacote"] = (contexto) => {
-    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
-    const { autenticada } = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
-    });
-    const empresas = createRouterClient(
-      criarRotasEmpresas(autenticada, midia.abrirBanco),
-    );
-    return Effect.tryPromise({
-      try: async () => (await empresas.configuracao()).pacote,
-      catch: (cause) =>
-        cause instanceof Error
-          ? cause
-          : new Error("Falha na leitura do pacote de Empresas", { cause }),
-    });
-  };
+  const resolverPacote = criarResolvedorPacote(midia.abrirBanco);
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(empresas);

@@ -329,62 +329,55 @@ export const indexarPublicacao = <E, R>(
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    return yield* banco.executar(
-      contexto,
-      ({ consultas, registrarRecebimento }) =>
-        Effect.gen(function* () {
-          const novo = yield* registrarRecebimento(evento);
-          if (!novo) return { estado: "recebida" } as const;
-
-          const { tipo, fonteId, versaoId, cursoId } = chave;
-          yield* consultas.execute(sql`select
+    return yield* banco.executar(contexto, ({ consultas }) =>
+      Effect.gen(function* () {
+        const { tipo, fonteId, versaoId, cursoId } = chave;
+        yield* consultas.execute(sql`select
             set_config('app.tutor_indexar_tipo', ${tipo}, true),
             set_config('app.tutor_indexar_fonte', ${fonteId}, true)`);
-          const [ativa] = yield* consultas
-            .insert(tutorPublicacoes)
-            .values({
+        const [ativa] = yield* consultas
+          .insert(tutorPublicacoes)
+          .values({
+            tipo,
+            fonteId,
+            versaoId,
+            eventoId: evento.id,
+            publicadaEm: evento.ocorridoEm,
+          })
+          .onConflictDoUpdate({
+            target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
+            set: {
+              eventoId: evento.id,
+              publicadaEm: evento.ocorridoEm,
+              versaoId,
+            },
+            setWhere: sql`(${tutorPublicacoes.publicadaEm}, ${tutorPublicacoes.eventoId}) < (${evento.ocorridoEm}::timestamptz, ${evento.id})`,
+          })
+          .returning({ eventoId: tutorPublicacoes.eventoId });
+        if (ativa === undefined)
+          return { estado: "ja_processada_ou_substituida" } as const;
+
+        const preparada = yield* preparar;
+        yield* consultas
+          .delete(tutorTrechos)
+          .where(
+            and(eq(tutorTrechos.tipo, tipo), eq(tutorTrechos.fonteId, fonteId)),
+          );
+        if (preparada.length > 0) {
+          yield* consultas.insert(tutorTrechos).values(
+            preparada.map(({ fonte, vetor }, ordem) => ({
               tipo,
               fonteId,
               versaoId,
-              eventoId: evento.id,
-              publicadaEm: evento.ocorridoEm,
-            })
-            .onConflictDoUpdate({
-              target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
-              set: {
-                eventoId: evento.id,
-                publicadaEm: evento.ocorridoEm,
-                versaoId,
-              },
-              setWhere: sql`(${tutorPublicacoes.publicadaEm}, ${tutorPublicacoes.eventoId}) < (${evento.ocorridoEm}::timestamptz, ${evento.id})`,
-            })
-            .returning({ eventoId: tutorPublicacoes.eventoId });
-          if (ativa === undefined) return { estado: "substituida" } as const;
-
-          const preparada = yield* preparar;
-          yield* consultas
-            .delete(tutorTrechos)
-            .where(
-              and(
-                eq(tutorTrechos.tipo, tipo),
-                eq(tutorTrechos.fonteId, fonteId),
-              ),
-            );
-          if (preparada.length > 0) {
-            yield* consultas.insert(tutorTrechos).values(
-              preparada.map(({ fonte, vetor }, ordem) => ({
-                tipo,
-                fonteId,
-                versaoId,
-                ordem,
-                cursoId,
-                fonte,
-                vetor,
-              })),
-            );
-          }
-          return { estado: "indexada", trechos: preparada.length } as const;
-        }),
+              ordem,
+              cursoId,
+              fonte,
+              vetor,
+            })),
+          );
+        }
+        return { estado: "indexada", trechos: preparada.length } as const;
+      }),
     );
   });
 
