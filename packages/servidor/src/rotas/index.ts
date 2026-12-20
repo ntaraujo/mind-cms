@@ -6,6 +6,10 @@ import {
   rotasIdentidade,
 } from "../../modulos/identidade/rotas";
 import { verificarPedidoExclusao } from "../../modulos/privacidade/pedidos";
+import {
+  criarRotasAoVivo,
+  type DependenciasAoVivo,
+} from "../../modulos/eventos-ao-vivo/rotas";
 import { Effect } from "effect";
 
 import {
@@ -30,8 +34,10 @@ export const criarRouter = (
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   midia: DependenciasMidia,
+  qr: DependenciasAoVivo["qr"],
 ) => {
-  const { autenticada } = criarDefinidores(borda.resolver);
+  const definidores = criarDefinidores(borda.resolver);
+  const { autenticada } = definidores;
   const identidade = rotasIdentidade(
     borda,
     publicador,
@@ -48,7 +54,22 @@ export const criarRouter = (
       ),
     );
 
+  const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
+  const clienteEmpresas = createRouterClient(empresas);
   return {
+    eventosAoVivo: criarRotasAoVivo(definidores, {
+      banco: midia.abrirBanco,
+      qr,
+      // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
+      resolverPacote: () =>
+        Effect.tryPromise({
+          try: async () => (await clienteEmpresas.configuracao()).pacote,
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na leitura do pacote", { cause }),
+        }),
+    }),
     privacidade: criarRotasPrivacidade(
       borda.resolver,
       executar,
@@ -57,7 +78,7 @@ export const criarRouter = (
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade,
-    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    empresas,
     midia: criarRotasMidia(autenticada, midia),
   };
 };
