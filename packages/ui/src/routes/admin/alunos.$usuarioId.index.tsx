@@ -37,7 +37,6 @@ import {
 } from "@/lib/formato";
 import {
   autoriaDoPasso,
-  hojeNoCampoDeData,
   indexarMembros,
   rotuloDaCamada,
   textoOuNulo,
@@ -264,7 +263,6 @@ function AtribuirObrigatoria({
           <Input
             id="prazo-obrigatorio"
             type="date"
-            min={hojeNoCampoDeData()}
             value={prazo}
             onChange={(evento) => setPrazo(evento.target.value)}
             required

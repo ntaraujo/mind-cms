@@ -35,7 +35,6 @@ import {
   autoriaDoPasso,
   paraQuemVale,
   fimDoDia,
-  hojeNoCampoDeData,
   indexarMembros,
   textoOuNulo,
   type NomesDeMembros,
@@ -67,6 +66,8 @@ interface Contexto {
   readonly cursos: ReadonlyMap<CursoId, CursoComJornada>;
   readonly jornadas: readonly Jornada[];
   readonly membros: NomesDeMembros;
+  /** Aviso que fica na página: a linha que o mostraria pode sumir da lista. */
+  readonly aoAvisar: (mensagem: string) => void;
 }
 
 const cursoDe = (contexto: Contexto, cursoId: CursoId): CursoComJornada => {
@@ -81,9 +82,11 @@ function Remover({
   sobrescrita,
   titulo,
   paraQuem,
+  aoAvisar,
 }: {
   sobrescrita: Sobrescrita;
   paraQuem: string;
+  aoAvisar: (mensagem: string) => void;
   titulo: string;
 }) {
   const { cliente } = Route.useRouteContext();
@@ -107,7 +110,10 @@ function Remover({
       return;
     }
     if (!resultado.valor.removida) {
-      setErro("Esta atribuição já não existia. A lista foi atualizada.");
+      setAberto(false);
+      aoAvisar(
+        `“${titulo}” já não existia quando você pediu para remover. A lista foi atualizada.`,
+      );
       await router.invalidate();
       return;
     }
@@ -224,6 +230,7 @@ function LinhaSobrescrita({
           sobrescrita={sobrescrita}
           titulo={titulo}
           paraQuem={paraQuemVale(sobrescrita.alvo, contexto.membros)}
+          aoAvisar={contexto.aoAvisar}
         />
       )}
     </li>
@@ -337,7 +344,6 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
           <Input
             id="obrigatoria-prazo"
             type="date"
-            min={hojeNoCampoDeData()}
             value={prazo}
             onChange={(evento) => setPrazo(evento.target.value)}
             required
@@ -487,7 +493,6 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
           <Input
             id="prioridade-validade"
             type="date"
-            min={hojeNoCampoDeData()}
             value={validade}
             onChange={(evento) => setValidade(evento.target.value)}
           />
@@ -515,10 +520,12 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
 function TelaAtribuicoes() {
   const { obrigatorias, prioridades, catalogo, membros } =
     Route.useLoaderData();
+  const [aviso, setAviso] = useState<string | null>(null);
   const contexto: Contexto = {
     cursos: indexarCatalogo(catalogo.jornadas),
     jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
     membros: indexarMembros(membros),
+    aoAvisar: setAviso,
   };
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
@@ -531,6 +538,15 @@ function TelaAtribuicoes() {
           sobre ele. Para uma pessoa só, atribua pela tela dela em Alunos.
         </p>
       </header>
+
+      {aviso === null ? null : (
+        <p
+          role="status"
+          className="rounded-quadro bg-amarelo px-4 py-3 font-bold"
+        >
+          {aviso}
+        </p>
+      )}
 
       <Card className="gap-4 p-6 md:p-8">
         <h2 className="text-titulo-3">Trilhas obrigatórias</h2>

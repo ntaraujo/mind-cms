@@ -114,12 +114,6 @@ export const fimDoDia = (data: string): string => {
   ).toISOString();
 };
 
-/** Hoje, no formato que o campo de data usa. */
-export const hojeNoCampoDeData = (): string => {
-  const hoje = new Date();
-  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-};
-
 /** Texto livre opcional: em branco quer dizer que o aluno não vê motivo. */
 export const textoOuNulo = (texto: string): string | null => {
   const limpo = texto.trim();
