@@ -144,9 +144,24 @@ export const progressoCursoSchema = z.strictObject({
 });
 export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
 
-/** Visão administrativa: apenas progresso agregado por curso do próprio tenant. */
+export const atividadeAulaProgressoSchema = z.strictObject({
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+  situacao: situacaoAulaSchema,
+  atualizadaEm: z.iso.datetime(),
+  concluidaEm: z.iso.datetime().nullable(),
+});
+
+export const progressoRecomendacaoSchema = z.strictObject({
+  matriculas: z.array(matriculaSchema).readonly(),
+  aulas: z.array(atividadeAulaProgressoSchema).readonly(),
+  aulasComReflexao: z.array(aulaIdSchema).readonly(),
+});
+export type ProgressoRecomendacao = z.infer<typeof progressoRecomendacaoSchema>;
+
 export const progressoDoAlunoSchema = z.strictObject({
   usuarioId: usuarioIdSchema,
+  aulas: z.array(atividadeAulaProgressoSchema).readonly(),
   cursos: z
     .array(
       matriculaSchema.extend(
@@ -241,6 +256,9 @@ export const progressoContrato = {
       .output(progressoCursoSchema),
   ),
   meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  paraRecomendacao: rotaAutenticada((base) =>
+    base.output(progressoRecomendacaoSchema),
+  ),
   doAluno: rotaAutenticada((base) =>
     base
       .input(z.strictObject({ usuarioId: usuarioIdSchema }))

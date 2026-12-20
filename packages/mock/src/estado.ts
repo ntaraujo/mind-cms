@@ -283,7 +283,39 @@ export class EstadoProgresso {
             },
           ];
     });
-    return { usuarioId, cursos };
+    return { usuarioId, cursos, aulas: this.atividadesRecomendacao(usuarioId) };
+  }
+
+  atividadesRecomendacao(usuarioId: UsuarioId) {
+    return [...this.aluno(usuarioId).aulas].map(([aulaId, registro]) => {
+      const aula = this.#catalogo.aulas.get(aulaId);
+      if (aula === undefined)
+        throw new Error(`Aula ${aulaId} não existe no mock`);
+      return {
+        aulaId,
+        cursoId: aula.cursoId,
+        situacao: registro.situacao,
+        atualizadaEm: registro.atualizadaEm.toISOString(),
+        concluidaEm:
+          registro.concluidaEm === null
+            ? null
+            : registro.concluidaEm.toISOString(),
+      };
+    });
+  }
+
+  paraRecomendacao(usuarioId: UsuarioId) {
+    const aluno = this.aluno(usuarioId);
+    return {
+      matriculas: [...aluno.matriculas].map(([cursoId, matricula]) => ({
+        cursoId,
+        matriculadoEm: matricula.em.toISOString(),
+      })),
+      aulas: this.atividadesRecomendacao(usuarioId),
+      aulasComReflexao: [
+        ...new Set(aluno.reflexoes.map((reflexao) => reflexao.aulaId)),
+      ],
+    };
   }
 
   /** Matricular de novo não muda nada: a matrícula já existe. */
