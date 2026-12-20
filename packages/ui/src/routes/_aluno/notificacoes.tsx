@@ -80,7 +80,9 @@ function TelaNotificacoes() {
   const [erro, setErro] = useState<string | null>(null);
 
   const conexao = useNotificacoesNovas(cliente, caixa.cursor, (nova) =>
-    setItens((atuais) => [nova, ...atuais]),
+    setItens((atuais) =>
+      atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais],
+    ),
   );
 
   const trocar = (atualizada: Notificacao) =>
