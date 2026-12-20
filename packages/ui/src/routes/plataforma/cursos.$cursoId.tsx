@@ -2,10 +2,15 @@ import { useRef, useState, type FormEvent } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import {
+  blocoIdSchema,
   cursoIdSchema,
+  dadosAulaSchema,
+  tipoAulaSchema,
   type AulaEditor,
   type DadosCurso,
+  type EventoAoVivoResumo,
   type ModuloEditor,
+  type TipoAula,
 } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
@@ -57,6 +62,17 @@ function Curso() {
   );
   const [salvos, setSalvos] = useState<DadosCurso>(curso.rascunho);
   const [nomeModulo, setNomeModulo] = useState("");
+  const [moduloEditado, setModuloEditado] = useState<ModuloEditor | null>(null);
+  const [tituloModulo, setTituloModulo] = useState("");
+  const [moduloDaAula, setModuloDaAula] = useState<ModuloEditor | null>(null);
+  const [tituloAula, setTituloAula] = useState("");
+  const [duracaoAula, setDuracaoAula] = useState("");
+  const [textoAula, setTextoAula] = useState("");
+  const [tipoAula, setTipoAula] = useState<TipoAula>("texto");
+  const [agenda, setAgenda] = useState<readonly EventoAoVivoResumo[]>([]);
+  const [encontro, setEncontro] = useState<EventoAoVivoResumo | null>(null);
+  const [erroAgenda, setErroAgenda] = useState<Error | null>(null);
+  const [carregandoAgenda, setCarregandoAgenda] = useState(false);
   const emOperacao = useRef(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
@@ -141,6 +157,164 @@ function Curso() {
       );
       await router.invalidate();
       setNomeModulo("");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function salvarModulo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (emOperacao.current || moduloEditado === null) return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      await comPrazo(
+        120_000,
+        "Prazo de edição excedido; confira o módulo antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.editarModulo(
+            {
+              moduloId: moduloEditado.id,
+              dados: { titulo: tituloModulo },
+            },
+            { signal },
+          ),
+      );
+      await router.invalidate();
+      setModuloEditado(null);
+      setMensagem("Módulo atualizado.");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function excluirModulo(modulo: ModuloEditor) {
+    if (
+      emOperacao.current ||
+      !window.confirm(`Excluir o módulo ${modulo.titulo}?`)
+    )
+      return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      await comPrazo(
+        120_000,
+        "Prazo de exclusão excedido; confira os módulos antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.excluirModulo(
+            { moduloId: modulo.id },
+            { signal },
+          ),
+      );
+      await router.invalidate();
+      setMensagem("Módulo excluído.");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function carregarAgenda() {
+    setCarregandoAgenda(true);
+    setErroAgenda(null);
+    try {
+      const eventos = await comPrazo(
+        120_000,
+        "Prazo da agenda excedido",
+        (signal) => cliente.eventosAoVivo.agenda({}, { signal }),
+      );
+      setAgenda(eventos);
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErroAgenda(falha);
+    } finally {
+      setCarregandoAgenda(false);
+    }
+  }
+
+  async function criarAula(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (emOperacao.current || moduloDaAula === null) return;
+    if (tipoAula === "ao_vivo" && encontro === null) return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      const dados = dadosAulaSchema.parse({
+        tipo: tipoAula,
+        titulo: tituloAula,
+        duracaoMinutos: Number(duracaoAula),
+        blocos: [
+          {
+            id: blocoIdSchema.parse(crypto.randomUUID()),
+            tipo: "texto",
+            conteudo: [
+              {
+                tipo: "paragrafo",
+                trechos: [{ texto: textoAula, negrito: false, italico: false }],
+              },
+            ],
+          },
+        ],
+        ...(tipoAula === "ao_vivo" ? { encontro } : {}),
+      });
+      await comPrazo(
+        120_000,
+        "Prazo de criação excedido; confira as aulas antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.criarAula(
+            { moduloId: moduloDaAula.id, dados },
+            { signal },
+          ),
+      );
+      await router.invalidate();
+      setModuloDaAula(null);
+      setTituloAula("");
+      setDuracaoAula("");
+      setTextoAula("");
+      setEncontro(null);
+      setTipoAula("texto");
+      setMensagem("Aula criada em rascunho.");
+    } catch (falha) {
+      if (!(falha instanceof Error)) throw falha;
+      setErro(falha);
+    } finally {
+      emOperacao.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function excluirAula(aula: AulaEditor) {
+    if (
+      emOperacao.current ||
+      !window.confirm(`Excluir a aula ${aula.rascunho.titulo}?`)
+    )
+      return;
+    emOperacao.current = true;
+    setOcupado(true);
+    setErro(null);
+    try {
+      await comPrazo(
+        120_000,
+        "Prazo de exclusão excedido; confira as aulas antes de repetir",
+        (signal) =>
+          cliente.conteudoGestao.excluirAula({ aulaId: aula.id }, { signal }),
+      );
+      await router.invalidate();
+      setMensagem("Aula excluída.");
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -329,7 +503,52 @@ function Curso() {
                 >
                   Descer
                 </Button>
+                <Button
+                  variant="outline"
+                  disabled={ocupado}
+                  onClick={() => {
+                    setModuloEditado(modulo);
+                    setTituloModulo(modulo.titulo);
+                  }}
+                >
+                  Renomear
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={ocupado}
+                  onClick={() => void excluirModulo(modulo)}
+                >
+                  Excluir módulo
+                </Button>
               </div>
+              {moduloEditado !== null && moduloEditado.id === modulo.id ? (
+                <form
+                  onSubmit={(e) => void salvarModulo(e)}
+                  className="flex flex-col gap-3"
+                >
+                  <Label htmlFor={`modulo-${modulo.id}`}>Nome do módulo</Label>
+                  <Input
+                    id={`modulo-${modulo.id}`}
+                    required
+                    disabled={ocupado}
+                    value={tituloModulo}
+                    onChange={(e) => setTituloModulo(e.target.value)}
+                  />
+                  <div className="flex gap-3">
+                    <Button type="submit" disabled={ocupado}>
+                      Salvar nome
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={ocupado}
+                      onClick={() => setModuloEditado(null)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </form>
+              ) : null}
               <ul>
                 {aulas
                   .filter((item) => item.moduloId === modulo.id)
@@ -358,10 +577,135 @@ function Curso() {
                           >
                             Descer aula
                           </Button>
+                          <Button
+                            variant="outline"
+                            disabled={ocupado}
+                            onClick={() => void excluirAula(aula)}
+                          >
+                            Excluir aula
+                          </Button>
                         </li>
                       )),
                   )}
               </ul>
+              <Button
+                variant="outline"
+                disabled={ocupado}
+                onClick={() => {
+                  setModuloDaAula(modulo);
+                  setEncontro(null);
+                  setErroAgenda(null);
+                  setTipoAula("texto");
+                }}
+              >
+                Criar aula
+              </Button>
+              {moduloDaAula !== null && moduloDaAula.id === modulo.id ? (
+                <form
+                  onSubmit={(e) => void criarAula(e)}
+                  className="flex flex-col gap-3"
+                >
+                  <fieldset disabled={ocupado} className="flex flex-col gap-3">
+                    <Label htmlFor={`aula-titulo-${modulo.id}`}>
+                      Título da aula
+                    </Label>
+                    <Input
+                      id={`aula-titulo-${modulo.id}`}
+                      required
+                      value={tituloAula}
+                      onChange={(e) => setTituloAula(e.target.value)}
+                    />
+                    <Label htmlFor={`aula-duracao-${modulo.id}`}>
+                      Duração em minutos
+                    </Label>
+                    <Input
+                      id={`aula-duracao-${modulo.id}`}
+                      type="number"
+                      min="1"
+                      required
+                      value={duracaoAula}
+                      onChange={(e) => setDuracaoAula(e.target.value)}
+                    />
+                    <Label htmlFor={`aula-tipo-${modulo.id}`}>Tipo</Label>
+                    <select
+                      id={`aula-tipo-${modulo.id}`}
+                      value={tipoAula}
+                      onChange={(e) => {
+                        const tipo = tipoAulaSchema.parse(e.target.value);
+                        setTipoAula(tipo);
+                        setEncontro(null);
+                        if (tipo === "ao_vivo") void carregarAgenda();
+                      }}
+                    >
+                      <option value="texto">Texto</option>
+                      <option value="video">Vídeo</option>
+                      <option value="ao_vivo">Ao vivo</option>
+                    </select>
+                    {tipoAula === "ao_vivo" ? (
+                      <>
+                        <Label htmlFor={`aula-encontro-${modulo.id}`}>
+                          Encontro
+                        </Label>
+                        {carregandoAgenda ? (
+                          <p role="status">Carregando agenda.</p>
+                        ) : null}
+                        {erroAgenda === null ? null : (
+                          <p role="alert">{erroAgenda.message}</p>
+                        )}
+                        <select
+                          id={`aula-encontro-${modulo.id}`}
+                          required
+                          disabled={carregandoAgenda}
+                          value={encontro === null ? "" : encontro.id}
+                          onChange={(e) => {
+                            const escolhido = agenda.find(
+                              (item) => item.id === e.target.value,
+                            );
+                            if (escolhido !== undefined) setEncontro(escolhido);
+                          }}
+                        >
+                          <option value="">Escolha o encontro</option>
+                          {agenda.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.titulo}
+                            </option>
+                          ))}
+                        </select>
+                        {erroAgenda === null ? null : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void carregarAgenda()}
+                          >
+                            Carregar agenda
+                          </Button>
+                        )}
+                      </>
+                    ) : null}
+                    <Label htmlFor={`aula-texto-${modulo.id}`}>
+                      Texto inicial
+                    </Label>
+                    <Textarea
+                      id={`aula-texto-${modulo.id}`}
+                      required
+                      value={textoAula}
+                      onChange={(e) => setTextoAula(e.target.value)}
+                    />
+                    <div className="flex gap-3">
+                      <Button type="submit" disabled={carregandoAgenda}>
+                        Criar rascunho
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setModuloDaAula(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </fieldset>
+                </form>
+              ) : null}
             </Card>
           ))}
         <form
