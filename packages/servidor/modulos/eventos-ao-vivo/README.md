@@ -3,8 +3,8 @@ Módulo documentado em [docs/modulos/eventos-ao-vivo.md](../../../../docs/modulo
 ## Composição
 
 - A agenda e o detalhe têm contexto de empresa; as ações de aluno e plataforma exigem os respectivos papéis. O detalhe não revela o link do serviço de vídeo; o aluno o recebe no comando que registra presença.
-- `criarRotasAoVivo` recebe os definidores autenticados da aplicação o serviço de banco e a leitura autenticada de pacote pela rota pública de Empresas. No branch isolado sobre #4 o Worker ainda nega contextos não resolvidos; na integração use o resolvedor de sessão e chave da #6, sem cabeçalho de identidade alternativo.
-- A agenda do aluno e a inscrição respeitam o pacote da empresa (jornada ou curso). A agenda e o detalhe operacionais da plataforma e a emissão do QR não filtram por pacote, mas respeitam o próprio tenant. As ações de aluno sempre filtram por pacote, inclusive se a conta acumular papéis. `daEmpresa` só admite admin e retorna o histórico da própria empresa, mesmo que o pacote tenha mudado.
+- `criarRotasAoVivo` recebe os definidores autenticados da aplicação, o serviço de banco e as leituras autenticadas de pacote e empresa pelo contrato público de Empresas. No branch isolado sobre #4 o Worker ainda nega contextos não resolvidos; na integração use o resolvedor de sessão e chave da #6, sem cabeçalho de identidade alternativo.
+- A agenda do aluno e a inscrição respeitam o pacote da empresa (jornada ou curso). A agenda e o detalhe operacionais da plataforma e a emissão do QR não filtram por pacote, mas continuam limitados a uma empresa por operação. As ações de aluno sempre filtram por pacote, inclusive se a conta acumular papéis. `daEmpresa` só admite admin e retorna o histórico da própria empresa, mesmo que o pacote tenha mudado.
 - Servidor e mock adotam a regra que já existia no mock: novas inscrições param no encerramento, sem retirar ingressos existentes; o link abre 15 minutos antes do início e fecha no fim da sessão.
 - As rotas do QR distinguem timeout (`QR_PRAZO_EXCEDIDO`) de falha de coordenação (`QR_INDISPONIVEL`); falhas internas mantêm a causa para o diagnóstico, sem a expor como dado de resposta.
 - O webhook de vídeo usa a rota do contrato com chave escopada em `eventos:presenca`. O provedor deve associar cada entrada à sessão e ao ID do aluno na empresa da chave. A operação registra a duração informada sem duplicar a presença já criada pelo link ou pelo QR; não há adaptador específico de provedor neste módulo.
@@ -25,3 +25,9 @@ A gravação da live passada no mock aponta para o registro fictício de vídeo 
 O envelope informa a empresa; o serviço de banco grava a saída na transação do fato e publica depois da confirmação. Cada inscrição/presença tem chave única por empresa e titular. O segundo credenciamento preserva a hora original; anexar novamente o mesmo arquivo não gera outro fato. Na integração do catálogo, Progresso e Métricas importam da fonte do contrato deste módulo, sem redeclarar os payloads.
 
 As tabelas têm RLS obrigatória e referências compostas pela empresa. Na integração de migrations, gere novamente a sequência a partir do schema combinado; não reaproveite snapshots irmãos como se fossem uma sequência. O ID canônico de Mídia fica em `contrato/src/midia.ts`; o módulo de Eventos usa essa mesma definição.
+
+## Seleção de empresa pelo painel da plataforma
+
+- `agenda({empresaId})` e `qrSala({empresaId,sessaoId})` permitem à plataforma selecionar uma empresa. `agenda({})` e `qrSala({sessaoId})` continuam no recorte original da sessão; a emissão do QR continua exclusiva da plataforma.
+- `criarEvento({...dados,empresaId})` e `credenciar({empresaId,eventoId,codigoQr})` exigem alvo explícito. A rota pública `empresas.listar` confirma que o alvo existe; Eventos abre uma transação RLS comum para esse alvo e mantém o usuário autenticado como ator. O envelope de `evento.agendado` pertence ao alvo.
+- Não há listagem de todos os eventos de todos os tenants. `detalhe`, `criarSessao` e `anexarGravacao` continuam no recorte da empresa da sessão; não usar o alvo do painel como se ele mudasse a sessão.
