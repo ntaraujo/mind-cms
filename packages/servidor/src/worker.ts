@@ -88,12 +88,8 @@ const consumirMensagem = (
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const abrirBanco = criarBancoWorker(env);
-    const banco = yield* abrirBanco;
-    const leitorTutor = criarLeitorConteudoPublicado(
-      abrirBanco,
-      criarResolvedorPacote(abrirBanco),
-    );
+    const banco = yield* criarBancoWorker(env);
+    const protecao = protecaoWebhookWorker(env);
     const consumir = criarConsumidorFilaCompartilhada({
       banco,
       fila: env.FILA_EVENTOS,
@@ -106,12 +102,16 @@ const consumirMensagem = (
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
           : Effect.void,
-      enviarWebhook: (pedido) =>
-        criarEnvioWebhook(protecaoWebhookWorker(env).abrir, (requisicao) =>
-          fetch(requisicao),
-        )(pedido),
-      indexarTutor: (evento) =>
-        consumirPublicacaoTutor(leitorTutor, evento).pipe(
+      enviarWebhook: criarEnvioWebhook(protecao.abrir, (pedido) =>
+        fetch(pedido),
+      ),
+      indexarTutor: (evento) => {
+        const abrirBanco = criarBancoWorker(env);
+        const leitorTutor = criarLeitorConteudoPublicado(
+          abrirBanco,
+          criarResolvedorPacote(abrirBanco),
+        );
+        return consumirPublicacaoTutor(leitorTutor, evento).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.provide(camadaWorkersAI(env.IA_TUTOR)),
           Effect.mapError(
@@ -119,10 +119,13 @@ const consumirMensagem = (
               new FalhaTarefaIndexacaoTutor({ eventoId: evento.id, causa }),
           ),
           Effect.asVoid,
-        ),
+        );
+      },
     });
     const resultado = yield* consumir(mensagem);
     if (resultado.estado === "nova_tentativa") {
+      // O estado da tentativa e a DLQ são a fonte do diagnóstico. Não logue causa,
+      // payload, headers nem dados do destino aqui: podem conter dados privados.
       const falhaTutor =
         resultado.causa instanceof FalhaTarefaIndexacaoTutor
           ? {
