@@ -1,0 +1,159 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "adf1079d-8f07-4db3-9a6c-7a7c2064f7e8",
+  "prevIds": [
+    "31749118-a394-4885-92a6-0f4a932cd639",
+    "be40f696-1a39-40ef-9ad6-8c01d9ba1a24"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sobrescritas_configuracao",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.sobrescritas_configuracao.id",
+        "n|col|public.sobrescritas_configuracao.id",
+        "e|col|public.sobrescritas_configuracao.id"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sobrescritas_configuracao",
+        "objeto"
+      ],
+      "writes": [
+        "s|col|public.sobrescritas_configuracao.objeto",
+        "n|col|public.sobrescritas_configuracao.objeto",
+        "e|col|public.sobrescritas_configuracao.objeto"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sobrescritas_configuracao"
+      ],
+      "writes": [
+        "s|pk|public.sobrescritas_configuracao",
+        "n|pk|public.sobrescritas_configuracao",
+        "e|pk|public.sobrescritas_configuracao",
+        "n|con|public.sobrescritas_configuracao.sobrescritas_configuracao_pkey",
+        "n|rel|public.sobrescritas_configuracao_pkey"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public",
+        "n|col|public.sobrescritas_configuracao.id"
+      ]
+    },
+    {
+      "statementType": "alter_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "sobrescritas_configuracao"
+      ],
+      "writes": [
+        "s|uq|public.sobrescritas_configuracao.sobrescritas_configuracao_alvo_unico"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public",
+        "n|col|public.sobrescritas_configuracao.chave",
+        "n|col|public.sobrescritas_configuracao.camada",
+        "n|col|public.sobrescritas_configuracao.empresa_id",
+        "n|col|public.sobrescritas_configuracao.alvo_id",
+        "n|col|public.sobrescritas_configuracao.objeto",
+        "e|col|public.sobrescritas_configuracao.chave",
+        "e|col|public.sobrescritas_configuracao.camada",
+        "e|col|public.sobrescritas_configuracao.empresa_id",
+        "e|col|public.sobrescritas_configuracao.alvo_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.sobrescritas_configuracao.alvo_id.camada.chave.empresa_id"
+      ],
+      "sqlHash": "cad4157855534124"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sobrescritas_configuracao",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sobrescritas_configuracao",
+        "name": "objeto",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "case registro -> 'dado' -> 'valor' -> 'objeto' ->> 'tipo'\n      when 'curso' then 'curso:' || (registro -> 'dado' -> 'valor' -> 'objeto' ->> 'cursoId')\n      when 'jornada' then 'jornada:' || (registro -> 'dado' -> 'valor' -> 'objeto' ->> 'jornadaId')\n      else null end",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sobrescritas_configuracao",
+        "name": "sobrescritas_configuracao_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "uniques\u0000[\"public\",\"sobrescritas_configuracao\",\"sobrescritas_configuracao_alvo_unico\"]",
+      "set": {
+        "columns": [
+          "chave",
+          "camada",
+          "empresa_id",
+          "alvo_id",
+          "objeto"
+        ]
+      }
+    }
+  ]
+}
