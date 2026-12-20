@@ -261,7 +261,11 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           const atual = exigir(aulas.get(input.aulaId), errors);
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
-          aulas.set(atual.id, { ...atual, publicada: atual.rascunho, versaoPublicadaId: versaoId });
+          aulas.set(atual.id, {
+            ...atual,
+            publicada: atual.rascunho,
+            versaoPublicadaId: versaoId,
+          });
           versoes.set(versaoId, atual.rascunho);
           acervo.aulasPublicadasAtuais.set(atual.id, atual.rascunho);
           acervo.atualizarPublicados();

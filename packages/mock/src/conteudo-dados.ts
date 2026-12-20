@@ -115,7 +115,9 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
         if (origem === undefined)
           throw new Error(`Aula do módulo sem origem no seed: ${resumo.id}`);
         const publicada = origem.publicada;
-        const versaoPublicadaId = versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
+        const versaoPublicadaId = versaoConteudoIdSchema.parse(
+          `semente-${resumo.id}`,
+        );
         aulas.set(resumo.id, {
           id: resumo.id,
           moduloId: modulo.id,
