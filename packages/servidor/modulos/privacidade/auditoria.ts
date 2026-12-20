@@ -10,7 +10,6 @@ import { Data, Effect } from "effect";
 
 import {
   ServicoBanco,
-  type ContextoBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
 import { vincularAtorAuditoria } from "./exclusao";
@@ -20,7 +19,7 @@ export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
 
 export const gravarAuditoria = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
   entrada: Pick<RegistroAuditoria, "acao" | "recurso">,
   ocorridoEm: Date,
   origem: OrigemAuditoria,

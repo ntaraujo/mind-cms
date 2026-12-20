@@ -18,7 +18,10 @@ import {
   selosPublicos,
 } from "./banco";
 
-type FatiaEvento<E = EventoDominio> = E extends EventoDominio
+type FatiaEvento<E = Extract<EventoDominio, {
+  tipo: "matricula.criada" | "aula.iniciada" | "aula.concluida" | "curso.concluido"
+    | "trilha.concluida" | "reflexao.enviada" | "certificado.emitido";
+}>> = E extends EventoDominio
   ? Pick<E, "tipo" | "payload">
   : never;
 
