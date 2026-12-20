@@ -147,6 +147,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt do orquestrador (resumo fiel)**: merges locais da base `731b819`, #70 e #73 com conflitos resolvidos aditivamente (RLS estrita, contexto restrito, ator diferente de alvo, erros/eventos tipados, contrato único, sem `any`/`as`/`!`/`ts-ignore`/fallback novo); §1 registrada; typecheck integral + formatação antes do push; fluxo real conforme executável, bloqueio seed Empresas sem gambiarra; pendências sinalizadas.
 - **Mudança de rumo**: A/B de migrations delegado como decisão técnica à composição. Decisão B (consolidar): cadeia intermediária executaria policies fora da exceção #11; nada mesclado, banco dev pelo seed (§2.10), cinco pastas fora só da branch nova e migration única gerada pelo ORM. Costura de contextos: tipo `empresa-restrita` para chaves/membros, sem flag ampla.
 - **Saída**: branch de composição, um PR draft único p/ revisão independente; antigos abertos até coordenação confirmar.
+
+## 2026-12-20 · Revisão da Identidade (#81)
+
+- **Ferramenta**: OpenCode (GPT-6.1 Terra), sobre o trabalho preservado de GPT-6.2 Sol.
+- **Prompt**: integrar a main, aplicar o resolvedor canônico e restringir o modo empresa; SQL nas policies do schema autorizado exclusivamente para cadastro da nova conta e exclusão do titular autorizado, com migration gerada pelo ORM sem parâmetros DDL.
+- **Saída**: capacidades delimitadas por operação; QA prático integrado na #27.
+
 ## 2026-12-20 · Encontro composto na UI (decisão do #34)
 
 - **Ferramenta**: Claude Code (Claude Duet), a pedido do orquestrador (OpenCode) pelo coordenador.

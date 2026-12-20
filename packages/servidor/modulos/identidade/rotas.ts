@@ -2,12 +2,13 @@ import {
   contrato,
   errosBase,
   type ContextoAutenticado,
-  type PedidoTitularId,
-  type UsuarioId,
+  type ResolverExclusaoTitular,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { APIError } from "better-auth";
+import { DrizzleQueryError } from "drizzle-orm";
 import { Effect } from "effect";
+import { DatabaseError } from "pg";
 
 import {
   publicarEventosPosCommit,
@@ -29,6 +30,17 @@ export const executarIdentidade = <A>(
       onFailure: (erro) =>
         Effect.sync(() => {
           const { causa } = erro;
+          if (
+            causa instanceof DrizzleQueryError &&
+            causa.cause instanceof DatabaseError &&
+            causa.cause.code === "23505" &&
+            causa.cause.constraint === "identidade_usuario_email_key"
+          ) {
+            throw new ORPCError("CONFLITO", {
+              ...errosBase.CONFLITO,
+              cause: erro,
+            });
+          }
           if (causa instanceof APIError) {
             switch (causa.statusCode) {
               case 400:
@@ -104,15 +116,6 @@ export const criarBordaIdentidade = (
   };
   return { sessao, resolver, operacoes, cookies };
 };
-
-export type ResolverExclusaoTitular = (
-  contexto: ContextoAutenticado,
-  pedidoId: PedidoTitularId,
-) => Promise<
-  | { readonly estado: "autorizado"; readonly usuarioId: UsuarioId }
-  | { readonly estado: "ja_confirmado" }
-  | { readonly estado: "invalido" }
->;
 
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
