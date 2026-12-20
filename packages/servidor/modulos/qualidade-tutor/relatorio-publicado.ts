@@ -1,6 +1,9 @@
-import type { LeituraRelatorioTutor } from "@mind/contrato";
+import {
+  type LeituraRelatorioTutor,
+  leituraRelatorioTutorSchema,
+} from "@mind/contrato";
+import artefato from "../../../../avaliacao/relatorios/ultimo.json";
 
-/** Não há artefato real revisado e versionado do #20 nesta revisão. */
-export const lerRelatorioPublicado = (): LeituraRelatorioTutor => ({
-  situacao: "sem_relatorio",
-});
+/** O bundle leva apenas o artefato versionado de publicação, não o avaliador. */
+export const lerRelatorioPublicado = (): LeituraRelatorioTutor =>
+  leituraRelatorioTutorSchema.parse(artefato);

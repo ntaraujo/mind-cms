@@ -56,10 +56,12 @@ A Plataforma lê `qualidadeTutor.ultimoRelatorio({})`. Sem artefato real
 revisado, o servidor e o mock retornam `{ situacao: "sem_relatorio" }`;
 não apresente nota zero nem um relatório de exemplo como resultado.
 Depois de executar a avaliação integral, revisar a sanitização e versionar
-o artefato gerado, o responsável pela publicação liga o JSON aprovado em
-`packages/servidor/modulos/qualidade-tutor/relatorio-publicado.ts` pelo schema
-`leituraRelatorioTutorSchema`, no estado `publicado`, com o SHA completo do
-commit do artefato. Não inclua o relatório no bundle do mock/navegador.
+o artefato gerado, o responsável pela publicação atualiza
+`avaliacao/relatorios/ultimo.json` para o estado `publicado`, com o SHA
+completo do commit do relatório aprovado e seu conteúdo. O servidor inclui
+esse JSON versionado no build e lê pelo schema `leituraRelatorioTutorSchema`,
+sem alteração de código por publicação. Não inclua o relatório no bundle
+do mock/navegador.
 O painel só lê data, versões, resumo e casos aprovados para publicação;
 não chama o avaliador ou provedor. Os itens F2/F3 não fazem parte desta rota.
 
