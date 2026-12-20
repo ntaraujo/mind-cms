@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Link,
   createFileRoute,
@@ -23,7 +23,9 @@ import {
   type BlocoAula,
   type BlocoId,
   type DadosAula,
+  type SituacaoIndexacaoAula,
   type TextoRico,
+  type VersaoConteudoId,
 } from "@mind/contrato";
 
 import { EditorTextoRico } from "@/componentes/editor-texto";
@@ -32,6 +34,7 @@ import {
   classeSelecao,
 } from "@/componentes/estrutura-plataforma";
 import { SeloSituacao } from "@/componentes/situacao-conteudo";
+import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
@@ -399,6 +402,98 @@ const dadosDaAula = (
   }
 };
 
+type Indexacao =
+  | { readonly fase: "lendo" }
+  | {
+      readonly fase: "lida";
+      readonly situacao: SituacaoIndexacaoAula["situacao"];
+    }
+  | { readonly fase: "falhou"; readonly motivo: string };
+
+const textoIndexacao = {
+  indexada: "O tutor confirmou que esta versão publicada está no índice dele.",
+  nao_confirmada:
+    "O tutor ainda não confirmou esta versão publicada. Até confirmar, ele pode responder sem esta aula.",
+} as const;
+
+/**
+ * A situação no tutor é da versão publicada exata. O rascunho nunca é
+ * indexado, então aula sem publicação não pergunta nada ao tutor.
+ */
+function IndexacaoNoTutor({
+  aulaId,
+  versaoId,
+}: {
+  aulaId: AulaPublicada["id"];
+  versaoId: VersaoConteudoId | null;
+}) {
+  const { cliente } = Route.useRouteContext();
+  const [indexacao, setIndexacao] = useState<Indexacao>({ fase: "lendo" });
+
+  useEffect(() => {
+    if (versaoId === null) return;
+    let ativo = true;
+    setIndexacao({ fase: "lendo" });
+    void enviarFormulario(
+      cliente.tutor.situacaoIndexacaoAula({ aulaId, versaoId }),
+    ).then((resultado) => {
+      if (!ativo) return;
+      setIndexacao(
+        resultado.ok
+          ? { fase: "lida", situacao: resultado.valor.situacao }
+          : { fase: "falhou", motivo: resultado.mensagem },
+      );
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [cliente, aulaId, versaoId]);
+
+  return (
+    <section
+      aria-labelledby="indexacao-tutor"
+      className="flex flex-col gap-2 rounded-quadro bg-card p-5"
+    >
+      <h2 id="indexacao-tutor" className="text-sm font-bold">
+        No tutor
+      </h2>
+      <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+        {versaoId === null ? (
+          <>
+            <Badge variant="outline">Sem versão publicada</Badge>
+            <span className="text-muted-foreground">
+              O tutor só usa aulas publicadas. Publique a aula para ela entrar
+              no índice.
+            </span>
+          </>
+        ) : indexacao.fase === "lendo" ? (
+          <>
+            <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            <span>Perguntando ao tutor</span>
+          </>
+        ) : indexacao.fase === "falhou" ? (
+          <span className="font-bold text-destructive">
+            Não conseguimos ler a situação no tutor: {indexacao.motivo}
+          </span>
+        ) : (
+          <>
+            <Badge
+              variant={indexacao.situacao === "indexada" ? "sucesso" : "aviso"}
+            >
+              {indexacao.situacao === "indexada"
+                ? "Indexada"
+                : "Não confirmada"}
+            </Badge>
+            <span className="text-muted-foreground">
+              {textoIndexacao[indexacao.situacao]}
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function TelaAula() {
   const aula = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
@@ -508,6 +603,8 @@ function TelaAula() {
           ? `Aula ao vivo, ligada a ${aula.rascunho.encontro.titulo} (${formatarDiaEHora(aula.rascunho.encontro.inicio)}).`
           : `Aula de ${aula.rascunho.tipo === "video" ? "vídeo" : "texto"}, em blocos.`}
       </CabecalhoTela>
+
+      <IndexacaoNoTutor aulaId={aula.id} versaoId={aula.versaoPublicadaId} />
 
       <Card className="grid gap-5 md:grid-cols-2">
         <div className="flex flex-col gap-2">
