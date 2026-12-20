@@ -1,0 +1,712 @@
+import {
+  contrato,
+  type ContextoAutenticado,
+  type RemoverTitularCliente,
+  type AulaId,
+  type CursoId,
+  type CursoResumo,
+  type EventoAoVivoResumo,
+  type InicioAluno,
+  type Jornada,
+  type JornadaComCursos,
+  type Origem,
+  type SessaoAtual,
+  type UsuarioId,
+} from "@mind/contrato";
+
+import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import {
+  carregarCatalogo,
+  type ArquivosConteudo,
+  type AulaCatalogo,
+  type CursoCatalogo,
+} from "./dados/catalogo";
+import {
+  regrasRecomendacao,
+  usuariosMock,
+  type UsuarioMock,
+} from "./dados/contas";
+import { criarMockEmpresas, empresasIniciais } from "./empresas";
+import { EstadoProgresso } from "./estado";
+import { calcularDashboardMock } from "./metricas";
+import { criarMidiaMock } from "./midia";
+import { criarMockPrivacidade } from "./privacidade";
+
+/** A remoção de titular é da Identidade (#6), que ainda não está neste mock. */
+const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
+  Promise.reject(
+    new Error(
+      "O contrato de remoção de Identidade ainda não está integrado neste mock",
+    ),
+  );
+
+/** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
+const empresaDoDashboard = (
+  context: ContextoAutenticado,
+  empresaFiltro: string | null,
+) => {
+  if (
+    !context.papeis.includes("admin") &&
+    !context.papeis.includes("plataforma")
+  ) {
+    return null;
+  }
+  if (context.papeis.includes("plataforma")) {
+    return empresaFiltro === null ? context.empresaId : empresaFiltro;
+  }
+  if (empresaFiltro !== null && empresaFiltro !== context.empresaId) {
+    return null;
+  }
+  return context.empresaId;
+};
+
+/**
+ * O que um cookie de sessão faz num servidor: guardar e devolver o token.
+ * No navegador o mock guarda em memória; como servidor HTTP, num cookie real.
+ */
+export interface CookieSessao {
+  ler(): string | null;
+  gravar(token: string | null): void;
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+const JANELA_LEMBRETE_DIAS = 10;
+const MAXIMO_RECOMENDADOS = 3;
+
+const isoData = (data: Date): string =>
+  `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+
+const proximaOcorrencia = (
+  agora: Date,
+  diaDaSemana: number,
+  hora: number,
+): Date => {
+  const data = new Date(agora);
+  data.setHours(hora, 0, 0, 0);
+  const dias = (diaDaSemana - data.getDay() + 7) % 7;
+  data.setDate(data.getDate() + dias);
+  if (data.getTime() <= agora.getTime()) data.setDate(data.getDate() + 7);
+  return data;
+};
+
+/** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
+const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
+  const bytes = new TextEncoder().encode(`${email}:${senha}`);
+  const resumo = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(resumo, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+};
+
+/** Origens das decisões do Início, como a Configuração as registraria. */
+const ORIGEM_PROGRESSO: Origem = {
+  camada: "padrao",
+  definidaPor: "progresso do aluno",
+  textoVisivel: null,
+};
+const origemRegra = (regra: string, textoVisivel: string): Origem => ({
+  camada: "global",
+  definidaPor: `regra de recomendação: ${regra}`,
+  textoVisivel,
+});
+
+/** A primeira frase do "aplique isso", sem marcas, para o lembrete. */
+const acaoDoAplique = (aula: AulaCatalogo): string | null => {
+  const aplique = aula.publicada.blocos.find(
+    (bloco) => bloco.tipo === "aplique",
+  );
+  if (aplique === undefined || aplique.tipo !== "aplique") return null;
+  const primeiro = aplique.conteudo.find((no) => no.tipo === "paragrafo");
+  if (primeiro === undefined || primeiro.tipo !== "paragrafo") return null;
+  const texto = primeiro.trechos.map((trecho) => trecho.texto).join("");
+  const frase = /^.+?[.!?](?=\s|$)/.exec(texto)?.[0];
+  return frase === undefined ? texto : frase;
+};
+
+/**
+ * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
+ * #5 e o cookie de sessão de quem o hospeda.
+ */
+export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
+  const catalogo = carregarCatalogo(arquivos);
+  const empresas = new Map(
+    empresasIniciais.map((empresa) => [empresa.id, empresa]),
+  );
+  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock);
+  const sessoes = new Map<string, UsuarioId>();
+
+  /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
+  const resolver: ResolvedorContextos = {
+    autenticado: () => {
+      const token = cookie.ler();
+      const usuarioId = token === null ? undefined : sessoes.get(token);
+      if (usuarioId === undefined) return null;
+      const { usuario } = estado.aluno(usuarioId);
+      return {
+        usuarioId: usuario.id,
+        empresaId: usuario.empresaId,
+        papeis: usuario.papeis,
+      };
+    },
+    chaveApi: () => null,
+  };
+  const definidores = criarDefinidores(resolver);
+  const { publica, autenticada } = definidores;
+
+  const usuarioDe = (usuarioId: UsuarioId): UsuarioMock =>
+    estado.aluno(usuarioId).usuario;
+
+  const sessaoDe = (usuario: UsuarioMock): SessaoAtual => ({
+    usuarioId: usuario.id,
+    empresaId: usuario.empresaId,
+    papeis: usuario.papeis,
+  });
+
+  const jornadaDe = (curso: CursoCatalogo): Jornada => {
+    const jornada = catalogo.jornadas.find(
+      (item) => item.id === curso.base.jornadaId,
+    );
+    if (jornada === undefined) {
+      throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
+    }
+    return jornada;
+  };
+
+  const cursosVisiveis = (usuario: UsuarioMock) =>
+    estado.cursosDaEmpresa(usuario.empresaId);
+
+  const cursoVisivel = (
+    usuario: UsuarioMock,
+    cursoId: CursoId,
+  ): CursoCatalogo | undefined =>
+    cursosVisiveis(usuario).find((curso) => curso.base.id === cursoId);
+
+  const aulaVisivel = (
+    usuario: UsuarioMock,
+    aulaId: AulaId,
+  ): AulaCatalogo | undefined => {
+    const aula = catalogo.aulas.get(aulaId);
+    if (aula === undefined) return undefined;
+    return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
+  };
+
+  /** O próximo encontro da empresa, como Eventos ao vivo o resumiria. */
+  const encontroDaEmpresa = (
+    usuario: UsuarioMock,
+    agora: Date,
+  ): { cursoSlug: string; evento: EventoAoVivoResumo } => {
+    const evento = estado.empresa(usuario.empresaId).proximoEvento;
+    const jornada = catalogo.jornadas.find(
+      (item) => item.pilar === evento.pilar,
+    );
+    if (jornada === undefined) {
+      throw new Error(`Evento ${evento.id} cita uma jornada inexistente`);
+    }
+    return {
+      cursoSlug: evento.cursoSlug,
+      evento: {
+        id: evento.id,
+        jornadaId: jornada.id,
+        titulo: evento.titulo,
+        inicio: proximaOcorrencia(
+          agora,
+          evento.diaDaSemana,
+          evento.hora,
+        ).toISOString(),
+        duracaoMinutos: evento.duracaoMinutos,
+        modalidade: evento.modalidade,
+        local: evento.local,
+      },
+    };
+  };
+
+  const resumoDe = (
+    usuario: UsuarioMock,
+    curso: CursoCatalogo,
+    agora: Date,
+  ): CursoResumo => {
+    const encontro = encontroDaEmpresa(usuario, agora);
+    const { descricao: _d, objetivos: _o, modulos: _m, ...resumo } = curso.base;
+    return {
+      ...resumo,
+      encontro: encontro.cursoSlug === curso.slug ? encontro.evento : null,
+    };
+  };
+
+  const agruparPorJornada = (
+    usuario: UsuarioMock,
+    agora: Date,
+  ): JornadaComCursos[] =>
+    catalogo.jornadas.flatMap((jornada) => {
+      const cursos = cursosVisiveis(usuario)
+        .filter((curso) => curso.base.jornadaId === jornada.id)
+        .map((curso) => resumoDe(usuario, curso, agora));
+      // Jornada fora do pacote da empresa não aparece nem pode ser aberta.
+      return cursos.length === 0 ? [] : [{ jornada, cursos }];
+    });
+
+  const concluido = (usuario: UsuarioMock, curso: CursoCatalogo) => {
+    const progresso = estado.progressoCurso(usuario.id, curso);
+    return progresso.aulasConcluidas === progresso.totalAulas;
+  };
+
+  const recomendados = (
+    usuario: UsuarioMock,
+    excluir: ReadonlySet<CursoId>,
+  ) => {
+    const registros = estado.registros(usuario.id);
+    const naoIniciado = (curso: CursoCatalogo) =>
+      curso.aulas.every((aula) => !registros.has(aula.resumo.id));
+    const candidatos = cursosVisiveis(usuario).filter(
+      (curso) => naoIniciado(curso) && !excluir.has(curso.base.id),
+    );
+    const lista: InicioAluno["recomendados"][number][] = [];
+    for (const regra of regrasRecomendacao) {
+      if (!usuario.objetivos.includes(regra.objetivo)) continue;
+      const curso = candidatos.find((item) => item.slug === regra.cursoSlug);
+      if (
+        curso === undefined ||
+        lista.some((item) => item.cursoId === curso.base.id)
+      ) {
+        continue;
+      }
+      lista.push({
+        cursoId: curso.base.id,
+        motivo: regra.motivo,
+        origem: origemRegra(`objetivo ${regra.objetivo}`, regra.motivo),
+      });
+    }
+    for (const jornada of catalogo.jornadas) {
+      const curso = candidatos.find(
+        (item) => item.base.jornadaId === jornada.id,
+      );
+      if (
+        curso === undefined ||
+        lista.some((item) => item.cursoId === curso.base.id)
+      ) {
+        continue;
+      }
+      const motivo = `Um bom começo para a jornada ${jornada.nome} · ${jornada.tema}.`;
+      lista.push({
+        cursoId: curso.base.id,
+        motivo,
+        origem: {
+          camada: "padrao",
+          definidaPor: "primeiro curso de jornada não começada",
+          textoVisivel: motivo,
+        },
+      });
+    }
+    return lista;
+  };
+
+  const inicio = (usuario: UsuarioMock, agora: Date): InicioAluno => {
+    const empresa = estado.empresa(usuario.empresaId);
+    const visiveis = cursosVisiveis(usuario);
+    const registros = estado.registros(usuario.id);
+
+    const obrigatorios = empresa.obrigatorios.flatMap(
+      (obrigatorio): InicioAluno["obrigatorios"][number][] => {
+        const curso = visiveis.find(
+          (item) => item.slug === obrigatorio.cursoSlug,
+        );
+        if (curso === undefined || concluido(usuario, curso)) return [];
+        return [
+          {
+            cursoId: curso.base.id,
+            prazo: isoData(
+              new Date(agora.getTime() + obrigatorio.prazoEmDias * DIA_MS),
+            ),
+            origem: {
+              camada: "empresa",
+              definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
+              textoVisivel: obrigatorio.textoVisivel,
+            },
+          },
+        ];
+      },
+    );
+
+    const aulasVisiveis = visiveis.flatMap((curso) => curso.aulas);
+    const emAndamento = aulasVisiveis
+      .flatMap((aula) => {
+        const registro = registros.get(aula.resumo.id);
+        return registro !== undefined && registro.situacao === "em_andamento"
+          ? [{ aula, quando: registro.atualizadaEm.getTime() }]
+          : [];
+      })
+      .sort((a, b) => b.quando - a.quando);
+    const proximaDoCursoRecente = visiveis
+      .flatMap((curso) => {
+        const progresso = estado.progressoCurso(usuario.id, curso);
+        const proxima = curso.aulas.find(
+          (aula) => registros.get(aula.resumo.id)?.situacao !== "concluida",
+        );
+        return progresso.ultimaAtividadeEm === null || proxima === undefined
+          ? []
+          : [
+              {
+                aula: proxima,
+                quando: Date.parse(progresso.ultimaAtividadeEm),
+              },
+            ];
+      })
+      .sort((a, b) => b.quando - a.quando);
+    const [continuarCandidato] = [...emAndamento, ...proximaDoCursoRecente];
+    const continuarAula =
+      continuarCandidato === undefined ? undefined : continuarCandidato.aula;
+
+    const reflexoes = estado.aluno(usuario.id).reflexoes;
+    const lembrete = aulasVisiveis
+      .flatMap((aula) => {
+        const registro = registros.get(aula.resumo.id);
+        const acao = acaoDoAplique(aula);
+        if (
+          registro === undefined ||
+          registro.concluidaEm === null ||
+          acao === null ||
+          reflexoes.some((reflexao) => reflexao.aulaId === aula.resumo.id) ||
+          agora.getTime() - registro.concluidaEm.getTime() >
+            JANELA_LEMBRETE_DIAS * DIA_MS
+        ) {
+          return [];
+        }
+        return [{ aula, acao, quando: registro.concluidaEm.getTime() }];
+      })
+      .sort((a, b) => b.quando - a.quando)[0];
+
+    const encontro = encontroDaEmpresa(usuario, agora);
+
+    return {
+      obrigatorios,
+      continuar:
+        continuarAula === undefined
+          ? null
+          : {
+              aulaId: continuarAula.resumo.id,
+              cursoId: continuarAula.cursoId,
+              origem: ORIGEM_PROGRESSO,
+            },
+      proximoEvento: {
+        evento: encontro.evento,
+        origem: {
+          camada: "empresa",
+          definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
+          textoVisivel: null,
+        },
+      },
+      lembreteReflexao:
+        lembrete === undefined
+          ? null
+          : {
+              aulaId: lembrete.aula.resumo.id,
+              cursoId: lembrete.aula.cursoId,
+              acao: lembrete.acao,
+              origem: ORIGEM_PROGRESSO,
+            },
+      recomendados: recomendados(
+        usuario,
+        new Set(obrigatorios.map((item) => item.cursoId)),
+      ).slice(0, MAXIMO_RECOMENDADOS),
+    };
+  };
+
+  /** Obrigatórios primeiro, depois recomendados, depois a ordem da jornada. */
+  const ordemCatalogo = (usuario: UsuarioMock, agora: Date) => {
+    const dados = inicio(usuario, agora);
+    const vistos = new Set<CursoId>();
+    const ordem: { cursoId: CursoId; origem: Origem }[] = [];
+    const incluir = (cursoId: CursoId, origem: Origem) => {
+      if (vistos.has(cursoId)) return;
+      vistos.add(cursoId);
+      ordem.push({ cursoId, origem });
+    };
+    for (const item of dados.obrigatorios) incluir(item.cursoId, item.origem);
+    for (const item of recomendados(usuario, vistos)) {
+      incluir(item.cursoId, item.origem);
+    }
+    for (const curso of cursosVisiveis(usuario)) {
+      incluir(curso.base.id, {
+        camada: "padrao",
+        definidaPor: "ordem sugerida da jornada",
+        textoVisivel: null,
+      });
+    }
+    return { cursos: ordem };
+  };
+
+  return {
+    identidade: {
+      entrar: publica(contrato.identidade.entrar).handler(
+        async ({ input, errors }) => {
+          const email = input.email.trim().toLowerCase();
+          const hash = await resumoDaSenha(email, input.senha);
+          const usuario = usuariosMock.find(
+            (item) => item.email === email && item.senhaHash === hash,
+          );
+          if (usuario === undefined) {
+            throw errors.NAO_AUTENTICADO({
+              message: "E-mail ou senha incorretos",
+            });
+          }
+          const token = crypto.randomUUID();
+          sessoes.set(token, usuario.id);
+          cookie.gravar(token);
+          return sessaoDe(usuario);
+        },
+      ),
+      sair: autenticada(contrato.identidade.sair).handler(() => {
+        const token = cookie.ler();
+        if (token !== null) sessoes.delete(token);
+        cookie.gravar(null);
+        return null;
+      }),
+      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
+        ({ context }) => sessaoDe(usuarioDe(context.usuarioId)),
+      ),
+      perfil: autenticada(contrato.identidade.perfil).handler(({ context }) => {
+        const usuario = usuarioDe(context.usuarioId);
+        return { nome: usuario.nome, email: usuario.email };
+      }),
+      pedirRedefinicaoSenha: publica(
+        contrato.identidade.pedirRedefinicaoSenha,
+      ).handler(() => null),
+    },
+    empresas: criarMockEmpresas(autenticada, empresas),
+    privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
+    // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
+    // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+    midia: criarMidiaMock(definidores, () => "indisponivel"),
+    metricas: {
+      dashboard: autenticada(contrato.metricas.dashboard).handler(
+        ({ input, context, errors }) => {
+          const empresaId = empresaDoDashboard(context, input.empresaId);
+          if (empresaId === null) {
+            throw errors.SEM_PERMISSAO();
+          }
+          return calcularDashboardMock(
+            empresaId,
+            input,
+            context.papeis.includes("plataforma"),
+          );
+        },
+      ),
+    },
+    conteudo: {
+      catalogo: autenticada(contrato.conteudo.catalogo).handler(
+        ({ context }) => ({
+          jornadas: agruparPorJornada(usuarioDe(context.usuarioId), new Date()),
+        }),
+      ),
+      jornada: autenticada(contrato.conteudo.jornada).handler(
+        ({ input, context, errors }) => {
+          const jornada = agruparPorJornada(
+            usuarioDe(context.usuarioId),
+            new Date(),
+          ).find((item) => item.jornada.id === input.jornadaId);
+          if (jornada === undefined) throw errors.NAO_ENCONTRADO();
+          return jornada;
+        },
+      ),
+      curso: autenticada(contrato.conteudo.curso).handler(
+        ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.usuarioId);
+          const curso = cursoVisivel(usuario, input.cursoId);
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          return {
+            curso: {
+              ...curso.base,
+              encontro: resumoDe(usuario, curso, new Date()).encontro,
+            },
+            jornada: jornadaDe(curso),
+          };
+        },
+      ),
+      aula: autenticada(contrato.conteudo.aula).handler(
+        ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.usuarioId);
+          const aula = aulaVisivel(usuario, input.aulaId);
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
+          const curso = cursoVisivel(usuario, aula.cursoId);
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          const anterior = curso.aulas[aula.posicaoNoCurso - 1];
+          const proxima = curso.aulas[aula.posicaoNoCurso + 1];
+          return {
+            aula: aula.publicada,
+            curso: {
+              id: curso.base.id,
+              titulo: curso.base.titulo,
+              jornada: jornadaDe(curso),
+            },
+            modulo: {
+              id: aula.moduloId,
+              titulo: aula.moduloTitulo,
+              posicao: aula.moduloPosicao,
+            },
+            anterior: anterior === undefined ? null : anterior.resumo,
+            proxima: proxima === undefined ? null : proxima.resumo,
+          };
+        },
+      ),
+    },
+    progresso: {
+      matricular: autenticada(contrato.progresso.matricular).handler(
+        ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.usuarioId);
+          const curso = cursoVisivel(usuario, input.cursoId);
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          estado.matricular(usuario.id, curso, new Date());
+          return estado.progressoCurso(usuario.id, curso);
+        },
+      ),
+      meu: autenticada(contrato.progresso.meu).handler(({ context }) => {
+        const usuario = usuarioDe(context.usuarioId);
+        const agora = new Date();
+        const cursos = cursosVisiveis(usuario)
+          .map((curso) => estado.progressoCurso(usuario.id, curso))
+          .filter((progresso) => progresso.matricula !== null);
+        const registros = estado.registros(usuario.id);
+        const minutosEstudados = [...registros.entries()].reduce(
+          (total, [aulaId, registro]) => {
+            const aula = catalogo.aulas.get(aulaId);
+            return registro.situacao === "concluida" && aula !== undefined
+              ? total + aula.resumo.duracaoMinutos
+              : total;
+          },
+          0,
+        );
+        const aluno = estado.aluno(usuario.id);
+        return {
+          totais: {
+            aulasConcluidas: [...registros.values()].filter(
+              (registro) => registro.situacao === "concluida",
+            ).length,
+            cursosConcluidos: cursos.filter(
+              (progresso) => progresso.aulasConcluidas === progresso.totalAulas,
+            ).length,
+            minutosEstudados,
+          },
+          metaSemanal: estado.metaSemanal(usuario.id, agora),
+          cursos,
+          certificados: [...aluno.certificados].reverse(),
+          reflexoes: [...aluno.reflexoes].sort((a, b) =>
+            b.enviadaEm.localeCompare(a.enviadaEm),
+          ),
+        };
+      }),
+      doCurso: autenticada(contrato.progresso.doCurso).handler(
+        ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.usuarioId);
+          const curso = cursoVisivel(usuario, input.cursoId);
+          if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          return estado.progressoCurso(usuario.id, curso);
+        },
+      ),
+      daAula: autenticada(contrato.progresso.daAula).handler(
+        ({ input, context, errors }) => {
+          const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
+          return estado.progressoAula(context.usuarioId, aula);
+        },
+      ),
+      concluirAulaTexto: autenticada(
+        contrato.progresso.concluirAulaTexto,
+      ).handler(({ input, context, errors }) => {
+        const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+        if (aula === undefined) throw errors.NAO_ENCONTRADO();
+        if (aula.publicada.tipo !== "texto") {
+          throw errors.CONFLITO({
+            message: "Aula de vídeo conclui pela parte assistida",
+          });
+        }
+        const certificadosEmitidos = estado.concluirTexto(
+          context.usuarioId,
+          aula,
+          new Date(),
+        );
+        return {
+          progresso: estado.progressoAula(context.usuarioId, aula),
+          certificadosEmitidos,
+        };
+      }),
+      registrarAvancoVideo: autenticada(
+        contrato.progresso.registrarAvancoVideo,
+      ).handler(({ input, context, errors }) => {
+        const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+        if (aula === undefined) throw errors.NAO_ENCONTRADO();
+        if (aula.publicada.tipo !== "video") {
+          throw errors.CONFLITO({
+            message: "Aula de texto não tem avanço de vídeo",
+          });
+        }
+        const certificadosEmitidos = estado.registrarVideo(
+          context.usuarioId,
+          aula,
+          input.posicaoSegundos,
+          input.trechos,
+          new Date(),
+        );
+        return {
+          progresso: estado.progressoAula(context.usuarioId, aula),
+          certificadosEmitidos,
+        };
+      }),
+      enviarReflexao: autenticada(contrato.progresso.enviarReflexao).handler(
+        ({ input, context, errors }) => {
+          const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+          if (aula === undefined) throw errors.NAO_ENCONTRADO();
+          return estado.enviarReflexao(
+            context.usuarioId,
+            aula,
+            input.texto,
+            new Date(),
+          );
+        },
+      ),
+      definirMetaSemanal: autenticada(
+        contrato.progresso.definirMetaSemanal,
+      ).handler(({ input, context }) => {
+        estado.definirMeta(context.usuarioId, input.aulasPorSemana);
+        return estado.metaSemanal(context.usuarioId, new Date());
+      }),
+      selo: publica(contrato.progresso.selo).handler(({ input, errors }) => {
+        for (const aluno of estado.alunos()) {
+          const certificado = aluno.certificados.find(
+            (item) => item.codigoSelo === input.codigoSelo,
+          );
+          if (certificado === undefined) continue;
+          const titulo =
+            certificado.tipo === "curso"
+              ? catalogo.cursos.get(certificado.cursoId)?.base.titulo
+              : catalogo.jornadas.find(
+                  (jornada) => jornada.id === certificado.jornadaId,
+                )?.nome;
+          if (titulo === undefined) {
+            throw new Error(
+              `Certificado ${certificado.id} cita conteúdo fora do catálogo`,
+            );
+          }
+          return {
+            codigoSelo: certificado.codigoSelo,
+            tipo: certificado.tipo,
+            titulo: certificado.tipo === "curso" ? titulo : `Jornada ${titulo}`,
+            pessoa: aluno.usuario.nome,
+            emitidoEm: certificado.emitidoEm,
+          };
+        }
+        throw errors.NAO_ENCONTRADO();
+      }),
+    },
+    recomendacao: {
+      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
+        inicio(usuarioDe(context.usuarioId), new Date()),
+      ),
+      ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
+        ({ context }) =>
+          ordemCatalogo(usuarioDe(context.usuarioId), new Date()),
+      ),
+    },
+  };
+};
+
+export type RoteadorMock = ReturnType<typeof criarMock>;
