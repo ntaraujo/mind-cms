@@ -113,7 +113,7 @@ export function EditorAula({
     try {
       const atualizado = await comPrazo(
         120_000,
-        "Prazo de salvamento excedido; confira a aula antes de repetir",
+        "O navegador não recebeu resposta do salvamento da aula no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.salvarRascunho(
             { aulaId: aula.id, dados },
@@ -143,7 +143,7 @@ export function EditorAula({
     try {
       const referencia = await comPrazo(
         120_000,
-        "Prazo de publicação excedido; confira a aula antes de repetir",
+        "O navegador não recebeu resposta da publicação da aula no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.publicarAula({ aulaId: aula.id }, { signal }),
       );

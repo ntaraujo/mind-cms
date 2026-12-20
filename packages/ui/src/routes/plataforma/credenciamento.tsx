@@ -106,7 +106,7 @@ function Credenciamento() {
       );
       const ingresso = await comPrazo(
         120_000,
-        "Prazo de credenciamento excedido; confira o resultado antes de repetir",
+        "O navegador não recebeu resposta do credenciamento no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.eventosAoVivo.credenciar(
             { empresaId: alvoEmpresa.id, eventoId: alvoEvento.id, codigoQr },

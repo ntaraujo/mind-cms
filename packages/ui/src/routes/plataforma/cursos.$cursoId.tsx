@@ -134,7 +134,7 @@ function Curso() {
       const entrada = { ...dados, objetivos: objetivos.split("\n") };
       const atualizado = await comPrazo(
         120_000,
-        "Prazo de salvamento excedido; confira o rascunho antes de repetir",
+        "O navegador não recebeu resposta do salvamento do curso no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.editarCurso(
             { cursoId: curso.id, dados: entrada },
@@ -164,7 +164,7 @@ function Curso() {
     try {
       const publicado = await comPrazo(
         120_000,
-        "Prazo de publicação excedido; confira o curso antes de repetir",
+        "O navegador não recebeu resposta da publicação do curso no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.publicarCurso(
             { cursoId: curso.id },
@@ -188,10 +188,11 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       const criado = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira os módulos antes de repetir",
+        "O navegador não recebeu resposta da criação do módulo no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.criarModulo(
             { cursoId: curso.id, dados: { titulo: nomeModulo } },
@@ -217,10 +218,11 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       const atualizado = await comPrazo(
         120_000,
-        "Prazo de edição excedido; confira o módulo antes de repetir",
+        "O navegador não recebeu resposta da edição do módulo no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.editarModulo(
             {
@@ -253,10 +255,11 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       await comPrazo(
         120_000,
-        "Prazo de exclusão excedido; confira os módulos antes de repetir",
+        "O navegador não recebeu resposta da exclusão do módulo no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.excluirModulo(
             { moduloId: modulo.id },
@@ -302,6 +305,7 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       const dados = dadosAulaSchema.parse({
         tipo: tipoAula,
@@ -323,7 +327,7 @@ function Curso() {
       });
       const criada = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira as aulas antes de repetir",
+        "O navegador não recebeu resposta da criação da aula no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.criarAula(
             { moduloId: moduloDaAula.id, dados },
@@ -362,10 +366,11 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       await comPrazo(
         120_000,
-        "Prazo de exclusão excedido; confira as aulas antes de repetir",
+        "O navegador não recebeu resposta da exclusão da aula no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.excluirAula({ aulaId: aula.id }, { signal }),
       );
@@ -401,10 +406,11 @@ function Curso() {
     ordenados[destino] = modulo;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       await comPrazo(
         120_000,
-        "Prazo de reordenação excedido; confira a ordem antes de repetir",
+        "O navegador não recebeu resposta da reordenação dos módulos no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.reordenarModulos(
             { cursoId: curso.id, ids: ordenados.map((item) => item.id) },
@@ -442,10 +448,11 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       await comPrazo(
         120_000,
-        "Prazo de reordenação excedido; confira a ordem antes de repetir",
+        "O navegador não recebeu resposta da reordenação das aulas no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.reordenarAulas(
             { moduloId: modulo.id, ids: ordenadas.map((item) => item.id) },

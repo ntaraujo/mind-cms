@@ -75,7 +75,7 @@ function Seguranca() {
     try {
       const atendido = await comPrazo(
         120_000,
-        "Prazo do atendimento excedido; confira o pedido antes de repetir",
+        "O navegador não recebeu resposta do atendimento no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.privacidade.atenderPedidoTitular(
             { pedidoId: pedido.id },
