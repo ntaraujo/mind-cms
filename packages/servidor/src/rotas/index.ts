@@ -1,5 +1,5 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato } from "@mind/contrato";
+import { contrato, type ClienteContrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -38,12 +38,22 @@ export const criarRouter = (
     );
 
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
-  const clienteEmpresas = createRouterClient(empresas);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(empresas);
   return {
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo: criarRotasAoVivo(definidores, {
       banco: midia.abrirBanco,
       qr,
+      resolverEmpresa: (empresaId) =>
+        Effect.tryPromise({
+          try: async () =>
+            (await clienteEmpresas.listar()).some(
+              (empresa) => empresa.id === empresaId,
+            ),
+          catch: (cause) =>
+            new Error("Falha na consulta de empresas para Eventos", { cause }),
+        }),
       // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
       resolverPacote: () =>
         Effect.tryPromise({

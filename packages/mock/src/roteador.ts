@@ -176,6 +176,8 @@ export const criarMock = (
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(mockEmpresas);
   const mockConfiguracao = criarMockConfiguracao(
     definidores,
     saida,
@@ -197,6 +199,8 @@ export const criarMock = (
           usuario.id === usuarioId &&
           usuario.papeis.includes("aluno"),
       ),
+    async (id) =>
+      (await clienteEmpresas.listar()).some((empresa) => empresa.id === id),
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
