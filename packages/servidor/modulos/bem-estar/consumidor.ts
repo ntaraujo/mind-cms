@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import { bemEstarCheckins, bemEstarConclusoes } from "./schema";
+import { bemEstarCheckins, bemEstarConclusoes, bemEstarTemas } from "./schema";
 
 export class ContextoFatoBemEstarInvalido extends Data.TaggedError(
   "ContextoFatoBemEstarInvalido",
@@ -57,6 +57,14 @@ export const consumirEventoBemEstar = (
         empresa,
         payload: { usuarioId },
       } = evento;
+      yield* tx.consultas
+        .delete(bemEstarTemas)
+        .where(
+          and(
+            eq(bemEstarTemas.empresaId, empresa),
+            eq(bemEstarTemas.usuarioId, usuarioId),
+          ),
+        );
       yield* tx.consultas
         .delete(bemEstarConclusoes)
         .where(

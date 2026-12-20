@@ -1,4 +1,5 @@
 import {
+  agregadosBemEstarSchema,
   checkinIdSchema,
   eventoDominioIdSchema,
   type ConsentimentoId,
@@ -6,14 +7,15 @@ import {
   type CheckinRegistrado,
   type ContextoAutenticado,
   type JornadaId,
+  type FiltroAgregadosBemEstar,
   type PerguntaBemEstarId,
   type Pilar,
   type QuestionarioAtivo,
   type QuestionarioBemEstar,
   type ResponderCheckin,
 } from "@mind/contrato";
-import { and, desc, eq, gte } from "drizzle-orm";
 import type { ORPCError } from "@orpc/server";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Clock, Data, Effect } from "effect";
 
 import {
@@ -25,6 +27,7 @@ import {
   bemEstarCheckins,
   bemEstarConclusoes,
   bemEstarQuestionarios,
+  bemEstarResultados,
 } from "./schema";
 
 export class QuestionarioNaoConfigurado extends Data.TaggedError(
@@ -39,6 +42,15 @@ export class ConsentimentoNaoConcedido extends Data.TaggedError(
 )<{}> {}
 export class TitularBemEstarNecessario extends Data.TaggedError(
   "TitularBemEstarNecessario",
+)<{}> {}
+export class AgregadosInvalidos extends Data.TaggedError("AgregadosInvalidos")<{
+  readonly causa: Extract<
+    ReturnType<typeof agregadosBemEstarSchema.safeParse>,
+    { success: false }
+  >["error"];
+}> {}
+export class AgregadosNaoRetornados extends Data.TaggedError(
+  "AgregadosNaoRetornados",
 )<{}> {}
 
 export type VerificarConsentimentoCheckin = (
@@ -175,7 +187,12 @@ export const gravarCheckinDaCarga = (
       consentimentoId: resposta.consentimentoId,
       respondidoEm: new Date(registro.respondidoEm),
       respostas: resposta.respostas,
-      resultados,
+    });
+    yield* tx.consultas.insert(bemEstarResultados).values({
+      checkinId: registro.id,
+      empresaId: contexto.empresaId,
+      usuarioId: contexto.usuarioId,
+      ...resultados,
     });
   });
 
@@ -226,6 +243,33 @@ export const auditarNegacaoBemEstar = (
     );
   });
 
+export const lerAgregadosBemEstar = (
+  contexto: ContextoAutenticado,
+  filtro: FiltroAgregadosBemEstar,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (tx) =>
+      Effect.gen(function* () {
+        yield* registrarAuditoriaBemEstar(
+          tx,
+          contexto,
+          "leitura_sensivel",
+          "bemEstar.agregados",
+        );
+        const resultadoBanco = yield* tx.consultas.execute(
+          sql`select public.bem_estar_ler_agregados(${filtro.inicio}::timestamptz, ${filtro.fim}::timestamptz, ${filtro.jornadaId}::text) as dados`,
+        );
+        const [linha] = resultadoBanco.rows;
+        if (linha === undefined) return yield* new AgregadosNaoRetornados();
+        const resultado = agregadosBemEstarSchema.safeParse(linha["dados"]);
+        if (!resultado.success)
+          return yield* new AgregadosInvalidos({ causa: resultado.error });
+        return resultado.data;
+      }),
+    );
+  });
+
 export const responderCheckin = (
   contexto: ContextoAutenticado,
   entrada: ResponderCheckin,
@@ -256,7 +300,6 @@ export const responderCheckin = (
             ...momento,
             ...entrada,
             respondidoEm,
-            resultados,
           })
           .onConflictDoNothing({
             target: [
@@ -267,6 +310,12 @@ export const responderCheckin = (
           })
           .returning({ id: bemEstarCheckins.id });
         if (inserido === undefined) return yield* new CheckinConflito();
+        yield* tx.consultas.insert(bemEstarResultados).values({
+          checkinId: id,
+          empresaId: contexto.empresaId,
+          usuarioId: contexto.usuarioId,
+          ...resultados,
+        });
         yield* tx.registrarEvento({
           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
           tipo: "checkin.respondido",
@@ -305,9 +354,21 @@ export const lerMinhaEvolucao = (contexto: ContextoAutenticado) =>
             id: bemEstarCheckins.id,
             momento: bemEstarCheckins.momento,
             respondidoEm: bemEstarCheckins.respondidoEm,
-            resultados: bemEstarCheckins.resultados,
+            resultados: {
+              flow: bemEstarResultados.flow,
+              focus: bemEstarResultados.focus,
+              mastery: bemEstarResultados.mastery,
+            },
           })
           .from(bemEstarCheckins)
+          .innerJoin(
+            bemEstarResultados,
+            and(
+              eq(bemEstarResultados.empresaId, bemEstarCheckins.empresaId),
+              eq(bemEstarResultados.usuarioId, bemEstarCheckins.usuarioId),
+              eq(bemEstarResultados.checkinId, bemEstarCheckins.id),
+            ),
+          )
           .where(
             and(
               eq(bemEstarCheckins.empresaId, contexto.empresaId),

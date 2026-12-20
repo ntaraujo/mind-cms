@@ -7,6 +7,7 @@ import { ServicoBanco } from "../../src/banco/servico";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import {
   auditarNegacaoBemEstar,
+  lerAgregadosBemEstar,
   lerMinhaEvolucao,
   lerQuestionarioAtivo,
   responderCheckin,
@@ -33,6 +34,25 @@ export const criarRotasBemEstar = (
       ),
     );
   return {
+    agregados: rotas.agregados.handler(async ({ context, input, errors }) => {
+      if (!context.papeis.includes("admin")) {
+        await rodar(auditarNegacaoBemEstar(context, "bemEstar.agregados"));
+        throw errors.SEM_PERMISSAO();
+      }
+      if (Date.parse(input.inicio) > Date.parse(input.fim))
+        throw errors.ENTRADA_INVALIDA({
+          message: "O início do período não pode ser depois do fim",
+        });
+      if (!(await lerBemEstarLigado(context)).valor)
+        return { pulso: [], temas: [] };
+      return rodar(
+        lerAgregadosBemEstar(context, input).pipe(
+          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+          ),
+        ),
+      );
+    }),
     questionarioAtivo: rotas.questionarioAtivo.handler(
       async ({ context, errors }) => {
         if (!(await lerBemEstarLigado(context)).valor)
