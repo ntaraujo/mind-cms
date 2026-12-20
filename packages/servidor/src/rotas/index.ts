@@ -71,6 +71,7 @@ export const criarRouter = (
     const { autenticada } = criarDefinidores({
       autenticado: () => contexto,
       chaveApi: () => null,
+      servico: () => null,
     });
     const empresas = createRouterClient(
       criarRotasEmpresas(autenticada, midia.abrirBanco),

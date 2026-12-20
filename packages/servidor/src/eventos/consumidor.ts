@@ -2,6 +2,9 @@ import {
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
+  type AtorServico,
+  type ContextoInicialServico,
+  type ContextoServico,
   type EventoDominio,
   type EventoDominioId,
 } from "@mind/contrato";
@@ -39,11 +42,17 @@ export class FalhaLoteRecebimentos<Falha> extends Data.TaggedError(
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
+export type EmitirContextoServico = (servico: AtorServico) => {
+  readonly contexto: ContextoInicialServico;
+  readonly autenticar: (capacidade: object) => ContextoServico | null;
+};
+
 export const registrarRecebimentos = <E, R, EP, RP>(
   corpos: ReadonlyArray<unknown>,
   consumir: (
     transacao: TransacaoComContexto,
     evento: EventoDominio,
+    emitirContextoServico: EmitirContextoServico,
   ) => Effect.Effect<void, E, R>,
   aposCommit: (evento: EventoDominio) => Effect.Effect<void, EP, RP>,
 ) =>
@@ -58,6 +67,17 @@ export const registrarRecebimentos = <E, R, EP, RP>(
           );
         }
         const evento = resultado.data;
+        let tentativaAtiva = true;
+        const emitirContextoServico: EmitirContextoServico = (servico) => {
+          const capacidade = {};
+          return {
+            contexto: { capacidadeServico: capacidade },
+            autenticar: (apresentada) =>
+              tentativaAtiva && apresentada === capacidade
+                ? { servico, fato: evento }
+                : null,
+          };
+        };
         const contexto: ContextoExecucaoBanco =
           evento.empresa === null
             ? { escopo: "configuracao-global", usuarioId: usuarioSistema }
@@ -66,11 +86,16 @@ export const registrarRecebimentos = <E, R, EP, RP>(
           .executar(contexto, (transacao) =>
             Effect.gen(function* () {
               if (yield* transacao.registrarRecebimento(evento)) {
-                yield* consumir(transacao, evento);
+                yield* consumir(transacao, evento, emitirContextoServico);
               }
             }),
           )
           .pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                tentativaAtiva = false;
+              }),
+            ),
             Effect.mapError(
               (causa) => new FalhaRecebimento({ eventoId: evento.id, causa }),
             ),
