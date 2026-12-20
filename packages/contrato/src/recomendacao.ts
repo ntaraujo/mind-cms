@@ -324,10 +324,16 @@ export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
   inicioDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+    base
+      .errors(errosRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(inicioAlunoSchema),
   ),
   ordemCatalogoDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+    base
+      .errors(errosRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(ordemCatalogoSchema),
   ),
   inicio: rotaAutenticada((base) =>
     base.errors(errosRecomendacao).output(inicioAlunoSchema),
