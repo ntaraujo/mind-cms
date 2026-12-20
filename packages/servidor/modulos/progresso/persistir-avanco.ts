@@ -12,6 +12,7 @@ import { Effect } from "effect";
 
 import type { ErroBanco, TransacaoComContexto } from "../../src/banco/servico";
 import { decidirAvancoVideo, decidirConclusaoAula } from "./avanco";
+import { segundosAssistidos } from "./dominio";
 import { projetarAula } from "./leitura";
 import { transitarMatricula } from "./maquinas";
 import { FalhaProgresso } from "./portas";
@@ -170,7 +171,11 @@ export const persistirAcaoAula = (
         versao: 1,
         empresa: titular.empresaId,
         ocorridoEm: agora.toISOString(),
-        payload,
+        payload: {
+          ...payload,
+          tempoAssistidoSegundos:
+            aula.tipo === "video" ? segundosAssistidos(registro.trechos) : null,
+        },
       });
     }
     const certificadosEmitidos =
