@@ -39,8 +39,8 @@ const problemasDaEntrada = (dados: unknown): string[] => {
  * Para ações da tela (salvar, criar, publicar): além dos erros de negócio
  * que `chamar` separa, qualquer outra falha também volta como resultado,
  * para o botão sair do "enviando" e a tela mostrar a causa: na entrada recusada,
- * cada campo e o motivo que o contrato deu. O erro original segue em
- * `causa`. Nada é tentado de novo nem escondido.
+ * cada campo e o motivo que o contrato deu. Nada é tentado de novo nem
+ * escondido.
  */
 export const enviarFormulario = async <T>(
   promessa: Promise<T>,
@@ -50,8 +50,6 @@ export const enviarFormulario = async <T>(
       ok: false;
       codigo: CodigoErroBase | "FALHA";
       mensagem: string;
-      /** O erro original, quando a falha não é de negócio. */
-      causa?: unknown;
     }
 > => {
   try {
@@ -66,14 +64,12 @@ export const enviarFormulario = async <T>(
           detalhes.length === 0
             ? erro.message
             : `o contrato recusou ${detalhes.join("; ")}`,
-        causa: erro,
       };
     }
     return {
       ok: false,
       codigo: "FALHA",
       mensagem: erro instanceof Error ? erro.message : String(erro),
-      causa: erro,
     };
   }
 };
