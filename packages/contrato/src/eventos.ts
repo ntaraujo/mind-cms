@@ -152,7 +152,12 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   ),
   eventoComPayload("matricula.criada", vinculoProgresso),
   eventoComPayload("aula.iniciada", aulaProgresso),
-  eventoComPayload("aula.concluida", aulaProgresso),
+  eventoComPayload(
+    "aula.concluida",
+    aulaProgresso.extend({
+      tempoAssistidoSegundos: z.number().nonnegative().nullable(),
+    }),
+  ),
   eventoComPayload("curso.concluido", vinculoProgresso),
   eventoComPayload("trilha.concluida", trilhaConcluida),
   eventoComPayload("reflexao.enviada", reflexaoEnviada),

@@ -482,7 +482,13 @@ export class EstadoProgresso {
     registro.atualizadaEm = agora;
     this.#emitir(aluno, agora, {
       tipo: "aula.concluida",
-      payload: this.#vinculoAula(aluno, aula),
+      payload: {
+        ...this.#vinculoAula(aluno, aula),
+        tempoAssistidoSegundos:
+          aula.publicada.tipo === "video"
+            ? somaTrechos(registro.trechos)
+            : null,
+      },
     });
     return this.#emitirCertificados(aluno, aula.cursoId, agora);
   }
