@@ -13,6 +13,7 @@ import {
   contaIdentidade,
   empresaIdentidade,
   membroIdentidade,
+  nomeCertificadoIdentidade,
   usuarioIdentidade,
 } from "./schema";
 
@@ -75,10 +76,7 @@ const empresas = [
   { id: "empresa-ponte", name: "Ponte Seguros", slug: "ponte-seguros" },
 ];
 await Effect.runPromise(
-  transacaoIdentidade(url, async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.identidade_credenciais', 'sim', true)`,
-    );
+  transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
     const agora = new Date();
     for (const empresa of empresas) {
       await tx.execute(
@@ -114,6 +112,13 @@ await Effect.runPromise(
         role: membro.papel,
         createdAt: agora,
       });
+      if (membro.papel === "aluno") {
+        await tx.insert(nomeCertificadoIdentidade).values({
+          empresaId: membro.empresaId,
+          usuarioId: membro.id,
+          nome: membro.nome,
+        });
+      }
     }
     await tx.execute(
       sql`select set_config('app.empresa_id', 'empresa-ponte', true)`,
@@ -124,6 +129,11 @@ await Effect.runPromise(
       userId: "usuario-marina",
       role: "aluno",
       createdAt: new Date(agora.getTime() + 1),
+    });
+    await tx.insert(nomeCertificadoIdentidade).values({
+      empresaId: "empresa-ponte",
+      usuarioId: "usuario-marina",
+      nome: "Marina Duarte",
     });
   }),
 );
