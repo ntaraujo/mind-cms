@@ -3,17 +3,11 @@
   "version": "9",
   "dialect": "postgres",
   "id": "644f1d9d-cbc8-4ffd-9e92-5f718f4093de",
-  "prevIds": [
-    "719e926e-a8a0-4e0c-a530-7fcd2d113a09"
-  ],
+  "prevIds": ["719e926e-a8a0-4e0c-a530-7fcd2d113a09"],
   "footprints": [
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "identidade_membro"
-      ],
+      "statementTarget": ["table", "public", "identidade_membro"],
       "writes": [
         "s|pol|public.identidade_membro.identidade_membro_vinculo_servico",
         "n|pol|public.identidade_membro.identidade_membro_vinculo_servico",
@@ -28,11 +22,7 @@
     },
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "identidade_usuario"
-      ],
+      "statementTarget": ["table", "public", "identidade_usuario"],
       "writes": [
         "s|pol|public.identidade_usuario.identidade_usuario_vinculo_servico",
         "n|pol|public.identidade_usuario.identidade_usuario_vinculo_servico",
@@ -55,9 +45,7 @@
         "name": "identidade_membro_vinculo_servico",
         "as": "PERMISSIVE",
         "for": "SELECT",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "\"identidade_membro\".\"papel\" = 'aluno' and current_setting('app.escopo', true) = concat('identidade-servico:vinculo:', length(\"identidade_membro\".\"empresa_id\"), ':', \"identidade_membro\".\"empresa_id\", ':', \"identidade_membro\".\"usuario_id\")",
         "withCheck": null,
         "entityType": "policies"
@@ -71,9 +59,7 @@
         "name": "identidade_usuario_vinculo_servico",
         "as": "PERMISSIVE",
         "for": "SELECT",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "exists (select 1 from identidade_membro m where m.usuario_id = \"identidade_usuario\".\"id\" and m.papel = 'aluno' and current_setting('app.escopo', true) = concat('identidade-servico:vinculo:', length(m.empresa_id), ':', m.empresa_id, ':', m.usuario_id))",
         "withCheck": null,
         "entityType": "policies"
