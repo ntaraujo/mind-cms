@@ -13,8 +13,11 @@ export const Route = createFileRoute("/_aluno")({
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
     if (!resultado.ok) throw new Error(resultado.mensagem);
-    const destino = destinoDaConta(resultado.valor.papeis);
-    if (destino !== "/inicio") throw redirect({ to: destino });
+    // A área do aluno é de quem tem o papel; quem não tem vai ao destino da
+    // conta, que nunca é esta área.
+    if (!resultado.valor.papeis.includes("aluno")) {
+      throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
+    }
     const perfil = await context.cliente.identidade.perfil();
     return { sessao: resultado.valor, perfil };
   },
@@ -27,9 +30,9 @@ export const Route = createFileRoute("/_aluno")({
 });
 
 function LayoutAluno() {
-  const { perfil, cliente } = Route.useRouteContext();
+  const { perfil, sessao, cliente } = Route.useRouteContext();
   return (
-    <EstruturaAluno sessao={perfil} cliente={cliente}>
+    <EstruturaAluno sessao={perfil} papeis={sessao.papeis} cliente={cliente}>
       <Outlet />
     </EstruturaAluno>
   );
