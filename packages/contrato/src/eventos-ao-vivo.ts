@@ -179,6 +179,28 @@ export const eventoEncerrado = (
   agoraMs: number,
 ) => agoraMs >= Date.parse(inicio) + duracaoMinutos * minutoMs;
 
+/** Projeta um encontro por curso apenas a partir das sessões autorizadas de Eventos. */
+export const encontrosDosCursos = (
+  agenda: readonly (EventoAoVivoResumo & {
+    readonly sessoes: readonly Pick<SessaoAoVivo, "cursoId" | "fim">[];
+  })[],
+  agoraMs: number,
+) => {
+  const encontros = new Map<SessaoAoVivo["cursoId"], EventoAoVivoResumo>();
+  const ordenar = (a: EventoAoVivoResumo, b: EventoAoVivoResumo) =>
+    Date.parse(a.inicio) - Date.parse(b.inicio) || a.id.localeCompare(b.id);
+  for (const { sessoes, ...evento } of agenda) {
+    if (eventoEncerrado(evento, agoraMs)) continue;
+    for (const sessao of sessoes) {
+      if (Date.parse(sessao.fim) <= agoraMs) continue;
+      const atual = encontros.get(sessao.cursoId);
+      if (atual === undefined || ordenar(evento, atual) < 0)
+        encontros.set(sessao.cursoId, evento);
+    }
+  }
+  return encontros;
+};
+
 export const linkEmHorario = (
   { inicio, fim }: Pick<SessaoAoVivo, "inicio" | "fim">,
   agoraMs: number,

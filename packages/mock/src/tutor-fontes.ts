@@ -1,6 +1,6 @@
-import type { FonteTutor, NoTexto } from "@mind/contrato";
+import type { DocumentoEditor, FonteTutor, NoTexto } from "@mind/contrato";
 
-import type { ArquivosConteudo, AulaCatalogo } from "./dados/catalogo";
+import type { AulaCatalogo } from "./dados/catalogo";
 
 const linhas = (no: NoTexto) =>
   (no.tipo === "lista" ? no.itens : [no.trechos]).map((linha) =>
@@ -44,48 +44,30 @@ export const fontesDasAulasTutorMock = (
     });
   });
 
+/** Só recebe documentos publicados pelo dono do acervo. */
 export const fontesDosDocumentosTutorMock = (
-  arquivos: ArquivosConteudo,
+  documentos: readonly (NonNullable<DocumentoEditor["publicado"]> &
+    Pick<DocumentoEditor, "id">)[],
 ): readonly FonteTutor[] =>
-  [...arquivos.entries()]
-    .filter(([caminho]) => caminho.startsWith("documentos/"))
-    .flatMap(([caminho, corpo]) => {
-      const documentoId = caminho
-        .slice("documentos/".length)
-        .replace(/\.md$/, "");
-      const linhas = corpo.replace(/\r\n/g, "\n").split("\n");
-      const titulo = linhas
-        .find((linha) => linha.startsWith("# "))
-        ?.slice(2)
-        .trim();
-      if (!titulo) throw new Error(`Documento sem título: ${caminho}`);
-
-      const fontes: FonteTutor[] = [];
-      let secao = titulo;
-      let paragrafo: string[] = [];
-      const fechar = () => {
-        const trecho = paragrafo.join(" ").replace(/\*\*/g, "").trim();
-        paragrafo = [];
-        if (trecho)
-          fontes.push({
-            tipo: "documento",
-            documentoId,
-            titulo,
-            secao,
-            trecho,
-          });
-      };
-      for (const linha of linhas) {
-        if (linha.startsWith("# ")) continue;
-        if (linha.startsWith("## ")) {
-          fechar();
-          secao = linha.slice(3).trim();
-        } else if (linha.trim() === "") {
-          fechar();
-        } else {
-          paragrafo.push(linha.trim());
-        }
+  documentos.flatMap(({ id: documentoId, titulo, conteudo }) => {
+    let secao = titulo;
+    return conteudo.flatMap((no): FonteTutor[] => {
+      if (no.tipo === "titulo") {
+        secao = no.trechos.map(({ texto }) => texto).join("");
+        return [];
       }
-      fechar();
-      return fontes;
+      return linhas(no).flatMap((trecho): FonteTutor[] =>
+        trecho.trim() === ""
+          ? []
+          : [
+              {
+                tipo: "documento",
+                documentoId,
+                titulo,
+                secao,
+                trecho,
+              },
+            ],
+      );
     });
+  });

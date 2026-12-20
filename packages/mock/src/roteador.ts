@@ -1,10 +1,13 @@
 import { ORPCError, createRouterClient } from "@orpc/server";
+import { criarAcervoMock } from "./conteudo-dados";
+import { criarMockConteudo } from "./conteudo";
 
 import {
   aplicarMascaramento,
   contrato,
   errosBase,
   eventoEncerrado,
+  encontrosDosCursos,
   eventoNoPacote,
   sessaoNoPacote,
   type ContextoAutenticado,
@@ -28,7 +31,6 @@ import {
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import {
   acaoDoAplique,
-  carregarCatalogo,
   type ArquivosConteudo,
   type AulaCatalogo,
   type CursoCatalogo,
@@ -132,7 +134,8 @@ export const criarMock = (
   resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
   lerCredencialChaveApi: () => string | null,
 ) => {
-  const catalogo = carregarCatalogo(arquivos);
+  const acervo = criarAcervoMock(arquivos);
+  const { catalogo } = acervo;
   const empresas = new Map(
     empresasIniciais.map((empresa) => [empresa.id, empresa]),
   );
@@ -162,7 +165,6 @@ export const criarMock = (
       usuario.perfil,
     ]),
   );
-  const documentosTutor = fontesDosDocumentosTutorMock(arquivos);
   const sessoes = new Map<string, UsuarioId>();
   const chavesApi = criarChavesApiMock(saida);
 
@@ -194,6 +196,12 @@ export const criarMock = (
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(mockEmpresas);
+  const mockConteudo = criarMockConteudo(
+    autenticada,
+    acervo,
+    async () => (await clienteEmpresas.configuracao()).pacote,
+    (empresa, em, fato) => saida.registrar(empresa, em, fato),
+  );
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
@@ -305,10 +313,8 @@ export const criarMock = (
 
   /** O próximo encontro com sessão ligada ao curso. */
   const encontroDoCurso = (agenda: AgendaFutura, curso: CursoCatalogo) => {
-    const encontro = agenda.find((evento) =>
-      evento.sessoes.some((sessao) => sessao.cursoId === curso.base.id),
-    );
-    return encontro === undefined ? null : semSessoes(encontro);
+    const encontro = encontrosDosCursos(agenda, Date.now()).get(curso.base.id);
+    return encontro === undefined ? null : encontro;
   };
 
   const resumoDe = (
@@ -649,6 +655,7 @@ export const criarMock = (
     configuracao: mockConfiguracao.router,
     privacidade: mockPrivacidade,
     eventosAoVivo: mockEventosAoVivo,
+    ...mockConteudo,
     tutor: criarRotasTutorMock(definidores, {
       mascarar: async (_contexto, texto) => {
         const { saida: mascara } = aplicarMascaramento(texto);
@@ -663,7 +670,7 @@ export const criarMock = (
             .cursosDaEmpresa(contexto.empresaId)
             .flatMap((curso) => curso.aulas),
         ),
-        ...documentosTutor,
+        ...fontesDosDocumentosTutorMock(acervo.documentosPublicados()),
       ],
       retencaoMs: async () => {
         const { retencao } =
@@ -847,7 +854,7 @@ export const criarMock = (
         if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "texto") {
           throw errors.CONFLITO({
-            message: "Aula de vídeo conclui pela parte assistida",
+            message: "Só aulas de texto são concluídas diretamente",
           });
         }
         const certificadosEmitidos = estado.concluirTexto(
@@ -867,7 +874,7 @@ export const criarMock = (
         if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "video") {
           throw errors.CONFLITO({
-            message: "Aula de texto não tem avanço de vídeo",
+            message: "Só aulas de vídeo têm avanço de reprodução",
           });
         }
         const certificadosEmitidos = estado.registrarVideo(

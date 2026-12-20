@@ -6,6 +6,7 @@ import {
 } from "../../modulos/eventos-ao-vivo/rotas";
 import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
+import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
 import {
   criarRotasMidia,
@@ -37,33 +38,50 @@ export const criarRouter = (
       ),
     );
 
+  const resolverPacote: Parameters<
+    typeof criarRotasConteudo
+  >[1]["resolverPacote"] = (contexto) => {
+    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
+    const { autenticada } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+    });
+    const empresas = createRouterClient(
+      criarRotasEmpresas(autenticada, midia.abrirBanco),
+    );
+    return Effect.tryPromise({
+      try: async () => (await empresas.configuracao()).pacote,
+      catch: (cause) =>
+        cause instanceof Error
+          ? cause
+          : new Error("Falha na leitura do pacote de Empresas", { cause }),
+    });
+  };
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(empresas);
+  const eventosAoVivo = criarRotasAoVivo(definidores, {
+    banco: midia.abrirBanco,
+    qr,
+    resolverEmpresa: (empresaId) =>
+      Effect.tryPromise({
+        try: async () =>
+          (await clienteEmpresas.listar()).some(
+            (empresa) => empresa.id === empresaId,
+          ),
+        catch: (cause) =>
+          new Error("Falha na consulta de empresas para Eventos", { cause }),
+      }),
+    resolverPacote,
+  });
   return {
-    configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
-    eventosAoVivo: criarRotasAoVivo(definidores, {
-      banco: midia.abrirBanco,
-      qr,
-      resolverEmpresa: (empresaId) =>
-        Effect.tryPromise({
-          try: async () =>
-            (await clienteEmpresas.listar()).some(
-              (empresa) => empresa.id === empresaId,
-            ),
-          catch: (cause) =>
-            new Error("Falha na consulta de empresas para Eventos", { cause }),
-        }),
-      // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
-      resolverPacote: () =>
-        Effect.tryPromise({
-          try: async () => (await clienteEmpresas.configuracao()).pacote,
-          catch: (cause) =>
-            cause instanceof Error
-              ? cause
-              : new Error("Falha na leitura do pacote", { cause }),
-        }),
+    ...criarRotasConteudo(autenticada, {
+      abrirBanco: midia.abrirBanco,
+      resolverPacote,
+      eventos: createRouterClient(eventosAoVivo),
     }),
+    configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
+    eventosAoVivo,
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,
