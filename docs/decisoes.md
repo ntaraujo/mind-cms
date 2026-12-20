@@ -14,6 +14,7 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Rate limit nativo do Worker para o tutor**. Descartado: um Durable Object por aluno só para contar.
 - **Postgres (Neon) via Hyperdrive, não D1**: RLS para isolar empresas no banco, pgvector na mesma transação, folga de escrita para eventos. D1 não tem RLS e exigiria índice vetorial separado.
 - **R2 para mídia**: compatível com S3, sem custo de saída, aceita leitura por faixa. Descartado: mídia no banco; streaming adaptativo pago.
+- **`@distilled.cloud/aws4signer` como dependência direta para SigV4 do R2** (Mídia #12): assina o upload direto e a leitura assinada de mídia no R2; o pacote já está no lockfile como transitiva do Alchemy e o runtime do Worker não tem mecanismo nativo equivalente de presign S3/SigV4. Descartado: implementar SigV4 à mão; passar todo upload pelo Worker; depender de pacote transitivo sem declarar.
 - **Durable Object guarda só estado de coordenação recriável**. Nada que o dashboard ou a LGPD precisem consultar fica fora do Postgres.
 
 ## Segurança e dados
