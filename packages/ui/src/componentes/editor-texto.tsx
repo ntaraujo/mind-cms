@@ -18,10 +18,6 @@ import { documentoDoEditor, textoDoEditor } from "@/lib/texto-rico";
 import { cn } from "@/lib/utils";
 
 /**
- * O editor de texto rico das aulas e dos documentos de apoio: parágrafo,
- * título, subtítulo, listas, negrito e itálico, que é o que o contrato grava.
- */
-/**
  * O contrato só guarda listas de um nível. O item aceita só um parágrafo e
  * Tab e Shift-Tab não mexem no recuo, então o que se vê no editor é o que se
  * salva, e o teclado segue levando o foco de um controle a outro.
@@ -39,6 +35,10 @@ const itemDeUmNivel = Node.create({
   },
 });
 
+/**
+ * O editor de texto rico das aulas e dos documentos de apoio: parágrafo,
+ * título, subtítulo, listas, negrito e itálico, que é o que o contrato grava.
+ */
 export function EditorTextoRico({
   id,
   rotulo,
