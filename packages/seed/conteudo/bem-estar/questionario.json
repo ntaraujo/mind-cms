@@ -1,0 +1,171 @@
+{
+  "id": "questionario-bem-estar-2026",
+  "titulo": "Como você está agora",
+  "perguntas": [
+    {
+      "id": "pergunta-flow-01",
+      "texto": "Consigo pensar com clareza quando a pressão aumenta.",
+      "pilar": "flow",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-flow-02",
+      "texto": "Termino a semana com energia para a vida fora do trabalho.",
+      "pilar": "flow",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-flow-03",
+      "texto": "Consigo proteger momentos de foco no meu dia.",
+      "pilar": "flow",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-flow-04",
+      "texto": "Quando erro, consigo seguir em frente sem me culpar por dias.",
+      "pilar": "flow",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-flow-05",
+      "texto": "Tenho conversas difíceis em vez de adiá-las.",
+      "pilar": "flow",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-focus-06",
+      "texto": "Vejo sentido no trabalho que faço.",
+      "pilar": "focus",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-focus-07",
+      "texto": "Meu volume de trabalho cabe no tempo que tenho.",
+      "pilar": "focus",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-focus-08",
+      "texto": "Sei o que é prioridade nesta semana.",
+      "pilar": "focus",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-focus-09",
+      "texto": "Consigo desligar do trabalho no fim do dia.",
+      "pilar": "focus",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-focus-10",
+      "texto": "Tenho autonomia para decidir como faço o meu trabalho.",
+      "pilar": "focus",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-mastery-11",
+      "texto": "No meu time, é seguro admitir um erro.",
+      "pilar": "mastery",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-mastery-12",
+      "texto": "Posso discordar da liderança sem medo de represália.",
+      "pilar": "mastery",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-mastery-13",
+      "texto": "Recebo feedback que me ajuda a melhorar.",
+      "pilar": "mastery",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-mastery-14",
+      "texto": "As pessoas do time pedem ajuda umas às outras.",
+      "pilar": "mastery",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    },
+    {
+      "id": "pergunta-mastery-15",
+      "texto": "Combinados do time são cumpridos sem precisar de cobrança.",
+      "pilar": "mastery",
+      "escala": {
+        "minimo": 1,
+        "maximo": 5,
+        "rotuloMinimo": "Discordo totalmente",
+        "rotuloMaximo": "Concordo totalmente"
+      }
+    }
+  ]
+}
