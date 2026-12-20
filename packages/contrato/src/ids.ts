@@ -30,8 +30,31 @@ export const eventoDominioIdSchema = z
   .brand<"EventoDominioId">();
 export type EventoDominioId = z.infer<typeof eventoDominioIdSchema>;
 
+export const certificadoIdSchema = z.string().min(1).brand<"CertificadoId">();
+export type CertificadoId = z.infer<typeof certificadoIdSchema>;
+
+export const reflexaoIdSchema = z.string().min(1).brand<"ReflexaoId">();
+export type ReflexaoId = z.infer<typeof reflexaoIdSchema>;
+
+export const blocoIdSchema = z.string().min(1).brand<"BlocoId">();
+export type BlocoId = z.infer<typeof blocoIdSchema>;
+
+export const consentimentoIdSchema = z
+  .string()
+  .min(1)
+  .brand<"ConsentimentoId">();
+export type ConsentimentoId = z.infer<typeof consentimentoIdSchema>;
+
 export const pedidoTitularIdSchema = z
   .string()
   .min(1)
   .brand<"PedidoTitularId">();
 export type PedidoTitularId = z.infer<typeof pedidoTitularIdSchema>;
+
+export const registroAuditoriaIdSchema = z
+  .string()
+  .min(1)
+  .brand<"RegistroAuditoriaId">();
+export type RegistroAuditoriaId = z.infer<typeof registroAuditoriaIdSchema>;
+export const matriculaIdSchema = z.string().min(1).brand<"MatriculaId">();
+export type MatriculaId = z.infer<typeof matriculaIdSchema>;

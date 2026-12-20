@@ -1,0 +1,269 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4e742b93-2cf8-4261-a161-ffbaba011734",
+  "prevIds": ["bcfc8d14-25e0-4d4f-9250-976dad2a39a3"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "arquivos_midia"],
+      "writes": [
+        "s|tbl|public.arquivos_midia",
+        "n|tbl|public.arquivos_midia",
+        "e|tbl|public.arquivos_midia",
+        "n|rel|public.arquivos_midia",
+        "n|type|public.arquivos_midia",
+        "n|rel|public.arquivos_midia_pkey",
+        "n|rel|public.arquivos_midia_chave_r2_key"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "arquivos_midia"],
+      "writes": [
+        "s|pol|public.arquivos_midia.arquivos_midia_leitura",
+        "n|pol|public.arquivos_midia.arquivos_midia_leitura",
+        "e|pol|public.arquivos_midia.arquivos_midia_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.arquivos_midia",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.arquivos_midia"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "arquivos_midia"],
+      "writes": [
+        "s|pol|public.arquivos_midia.arquivos_midia_insercao",
+        "n|pol|public.arquivos_midia.arquivos_midia_insercao",
+        "e|pol|public.arquivos_midia.arquivos_midia_insercao"
+      ],
+      "reads": [
+        "n|tbl|public.arquivos_midia",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.arquivos_midia"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "arquivos_midia",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "chave_r2",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "tamanho_bytes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "etag",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "duracao_segundos",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "escopo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_chave_r2_key",
+        "nameExplicit": false,
+        "columns": ["chave_r2"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_escopo_proprietario",
+        "value": "(\"escopo\" = 'catalogo' and \"empresa_id\" is null) or (\"escopo\" = 'privada' and \"empresa_id\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": ["mind_app"],
+        "using": "nullif(current_setting('app.usuario_id', true), '') is not null and\n        (\"arquivos_midia\".\"escopo\" = 'catalogo' or \"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_insercao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": ["mind_app"],
+        "using": null,
+        "withCheck": "nullif(current_setting('app.usuario_id', true), '') is not null and\n        ((\"arquivos_midia\".\"escopo\" = 'catalogo' and current_setting('app.midia_plataforma', true) = 'sim') or\n          (\"arquivos_midia\".\"escopo\" = 'privada' and \"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)))",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

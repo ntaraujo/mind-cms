@@ -1,0 +1,702 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "96b57717-1731-47d1-a2f8-3a45605c97eb",
+  "prevIds": [
+    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_consentimentos"
+      ],
+      "writes": [
+        "s|tbl|public.privacidade_consentimentos",
+        "n|tbl|public.privacidade_consentimentos",
+        "e|tbl|public.privacidade_consentimentos",
+        "n|rel|public.privacidade_consentimentos",
+        "n|type|public.privacidade_consentimentos",
+        "n|rel|public.privacidade_consentimentos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_contagens_mascaramento"
+      ],
+      "writes": [
+        "s|tbl|public.privacidade_contagens_mascaramento",
+        "n|tbl|public.privacidade_contagens_mascaramento",
+        "e|tbl|public.privacidade_contagens_mascaramento",
+        "n|rel|public.privacidade_contagens_mascaramento",
+        "n|type|public.privacidade_contagens_mascaramento",
+        "n|rel|public.privacidade_contagens_mascaramento_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_pedidos_titular"
+      ],
+      "writes": [
+        "s|tbl|public.privacidade_pedidos_titular",
+        "n|tbl|public.privacidade_pedidos_titular",
+        "e|tbl|public.privacidade_pedidos_titular",
+        "n|rel|public.privacidade_pedidos_titular",
+        "n|type|public.privacidade_pedidos_titular",
+        "n|rel|public.privacidade_pedidos_titular_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_auditoria"
+      ],
+      "writes": [
+        "s|tbl|public.privacidade_auditoria",
+        "n|tbl|public.privacidade_auditoria",
+        "e|tbl|public.privacidade_auditoria",
+        "n|rel|public.privacidade_auditoria",
+        "n|type|public.privacidade_auditoria",
+        "n|rel|public.privacidade_auditoria_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_consentimentos"
+      ],
+      "writes": [
+        "s|pol|public.privacidade_consentimentos.privacidade_consentimentos_empresa",
+        "n|pol|public.privacidade_consentimentos.privacidade_consentimentos_empresa",
+        "e|pol|public.privacidade_consentimentos.privacidade_consentimentos_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_consentimentos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.privacidade_consentimentos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_contagens_mascaramento"
+      ],
+      "writes": [
+        "s|pol|public.privacidade_contagens_mascaramento.privacidade_contagens_mascaramento_empresa",
+        "n|pol|public.privacidade_contagens_mascaramento.privacidade_contagens_mascaramento_empresa",
+        "e|pol|public.privacidade_contagens_mascaramento.privacidade_contagens_mascaramento_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_contagens_mascaramento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.privacidade_contagens_mascaramento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_pedidos_titular"
+      ],
+      "writes": [
+        "s|pol|public.privacidade_pedidos_titular.privacidade_pedidos_titular_empresa",
+        "n|pol|public.privacidade_pedidos_titular.privacidade_pedidos_titular_empresa",
+        "e|pol|public.privacidade_pedidos_titular.privacidade_pedidos_titular_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_pedidos_titular",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.privacidade_pedidos_titular"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_auditoria"
+      ],
+      "writes": [
+        "s|pol|public.privacidade_auditoria.privacidade_auditoria_empresa",
+        "n|pol|public.privacidade_auditoria.privacidade_auditoria_empresa",
+        "e|pol|public.privacidade_auditoria.privacidade_auditoria_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_auditoria",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.privacidade_auditoria"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "privacidade_consentimentos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "privacidade_contagens_mascaramento",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "privacidade_pedidos_titular",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "privacidade_auditoria",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "finalidade",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "decisao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "registrado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_contagens_mascaramento",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_contagens_mascaramento",
+        "name": "categoria",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_contagens_mascaramento",
+        "name": "quantidade",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "estado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "prazo_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "atendido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "atendido_por",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "acao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "recurso",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "ocorrido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_contagens_mascaramento",
+        "name": "privacidade_contagens_mascaramento_pkey",
+        "columns": [
+          "empresa_id",
+          "categoria"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "privacidade_consentimentos_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "privacidade_pedidos_titular_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "privacidade_auditoria_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_consentimentos",
+        "name": "privacidade_consentimentos_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_contagens_mascaramento",
+        "name": "privacidade_contagens_mascaramento_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_pedidos_titular",
+        "name": "privacidade_pedidos_titular_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "privacidade_auditoria_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    }
+  ]
+}
