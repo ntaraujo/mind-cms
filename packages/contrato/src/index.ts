@@ -65,6 +65,7 @@ export type ClienteContrato = ContractRouterClient<
       | "qrSala"
       | "registrarPresencaQr"
       | "abrirLink"
+      | "daEmpresa"
     >;
   }
 >;
