@@ -1,5 +1,10 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
+import {
+  criarRotasAoVivo,
+  type DependenciasAoVivo,
+} from "../../modulos/eventos-ao-vivo/rotas";
+import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
 
 import {
@@ -18,8 +23,10 @@ export const criarRouter = (
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
+  qr: DependenciasAoVivo["qr"],
 ) => {
-  const { autenticada } = criarDefinidores(resolver);
+  const definidores = criarDefinidores(resolver);
+  const { autenticada } = definidores;
 
   const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
@@ -28,7 +35,22 @@ export const criarRouter = (
       ),
     );
 
+  const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
+  const clienteEmpresas = createRouterClient(empresas);
   return {
+    eventosAoVivo: criarRotasAoVivo(definidores, {
+      banco: midia.abrirBanco,
+      qr,
+      // O pacote vem da rota pública de Empresas com a mesma sessão da chamada.
+      resolverPacote: () =>
+        Effect.tryPromise({
+          try: async () => (await clienteEmpresas.configuracao()).pacote,
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na leitura do pacote", { cause }),
+        }),
+    }),
     privacidade: criarRotasPrivacidade(
       resolver,
       executar,
@@ -45,7 +67,7 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    empresas,
     midia: criarRotasMidia(autenticada, midia),
   };
 };
