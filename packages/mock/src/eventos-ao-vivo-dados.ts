@@ -15,6 +15,8 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { eventosDemonstracao } from "./dados/eventos-demonstracao";
+
 const MINUTO_MS = 60_000;
 const DIA_MS = 24 * 60 * MINUTO_MS;
 
@@ -94,9 +96,9 @@ export const historiaEventosAoVivo = (agora: Date) => {
   const dados: Dados[] = [
     {
       empresaId: lumen,
-      id: "evento-conversas-ao-vivo",
+      id: eventosDemonstracao.lumen.online.id,
       titulo: "Encontro ao vivo: conversas difíceis na prática",
-      jornada: "flow",
+      jornada: eventosDemonstracao.lumen.online.jornada,
       inicio: quinta,
       duracaoMinutos: 60,
       local: "Sala online da plataforma",
@@ -116,9 +118,9 @@ export const historiaEventosAoVivo = (agora: Date) => {
     },
     {
       empresaId: lumen,
-      id: "evento-oficina-foco",
+      id: eventosDemonstracao.lumen.presencial.id,
       titulo: "Oficina presencial: foco no trabalho híbrido",
-      jornada: "flow",
+      jornada: eventosDemonstracao.lumen.presencial.jornada,
       inicio: oficina,
       duracaoMinutos: 130,
       local: "Sede da Lumen Energia, 4º andar",
@@ -149,9 +151,9 @@ export const historiaEventosAoVivo = (agora: Date) => {
     },
     {
       empresaId: lumen,
-      id: "evento-decidir-incompleto",
+      id: eventosDemonstracao.lumen.passada.id,
       titulo: "Live: decidir com informação incompleta",
-      jornada: "flow",
+      jornada: eventosDemonstracao.lumen.passada.jornada,
       inicio: passada,
       duracaoMinutos: 45,
       local: "Sala online da plataforma",
@@ -171,9 +173,30 @@ export const historiaEventosAoVivo = (agora: Date) => {
     },
     {
       empresaId: ponte,
-      id: "evento-seguranca-presencial",
+      ...eventosDemonstracao.ponte.passada,
+      titulo: "Live: feedback e aprendizagem em equipe",
+      inicio: passada,
+      duracaoMinutos: 45,
+      local: "Sala online da plataforma",
+      sessoes: [
+        {
+          id: "sessao-feedback-em-equipe",
+          titulo: "Feedback e aprendizagem em equipe",
+          curso: "feedback-erro-e-aprendizagem",
+          aula: "feedback-erro-e-aprendizagem-01",
+          inicio: passada,
+          minutos: 45,
+          modalidade: "online",
+          sala: null,
+          link: "https://example.com/#sala-demo-feedback",
+        },
+      ],
+    },
+    {
+      empresaId: ponte,
+      id: eventosDemonstracao.ponte.presencial.id,
       titulo: "Sessão presencial: segurança psicológica no time",
-      jornada: "mastery",
+      jornada: eventosDemonstracao.ponte.presencial.jornada,
       inicio: terca,
       duracaoMinutos: 120,
       local: "Sede da Ponte Seguros, São Paulo",
@@ -193,9 +216,9 @@ export const historiaEventosAoVivo = (agora: Date) => {
     },
     {
       empresaId: ponte,
-      id: "evento-riscos-conversa-aberta",
+      id: eventosDemonstracao.ponte.online.id,
       titulo: "Riscos psicossociais: conversa aberta com a liderança",
-      jornada: "focus",
+      jornada: eventosDemonstracao.ponte.online.jornada,
       inicio: hibrido,
       duracaoMinutos: 60,
       local: "Sede da Ponte Seguros e sala online",
@@ -254,8 +277,8 @@ export const historiaEventosAoVivo = (agora: Date) => {
   );
   const confirmadoEm = somar(agora, -12 * DIA_MS).toISOString();
   const ingressos: IngressoMock[] = [
-    "evento-oficina-foco",
-    "evento-decidir-incompleto",
+    eventosDemonstracao.lumen.presencial.id,
+    eventosDemonstracao.lumen.passada.id,
   ].map((id) => ({
     empresaId: lumen,
     usuarioId: marina,

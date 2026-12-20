@@ -208,6 +208,13 @@ export const criarMockEventosAoVivo = (
         .map(({ evento }) => evento.resumo)
         .sort(ordenar);
     }),
+    daEmpresa: autenticada(rotas.daEmpresa).handler(({ context, errors }) => {
+      if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+      return eventos
+        .filter(({ empresaId }) => empresaId === context.empresaId)
+        .map(({ resumo }) => resumo)
+        .sort(ordenar);
+    }),
     detalhe: autenticada(rotas.detalhe).handler(
       ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
