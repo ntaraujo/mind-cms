@@ -1,0 +1,205 @@
+import {
+  decidirRecomendacao,
+  recomendacaoContrato,
+  type AtribuicoesEfetivasDoAluno,
+  type AulaComContexto,
+  type AulaId,
+  type ContextoAutenticado,
+  type EventoAoVivoResumo,
+  type InicioAluno,
+  type JornadaComCursos,
+  type MeuProgresso,
+  type Origem,
+  type PerfilAluno,
+} from "@mind/contrato";
+import { Clock, Effect } from "effect";
+
+import type { criarServicoBanco } from "../../src/banco/servico";
+import type { criarDefinidores } from "../../src/rotas/contexto";
+import { lerDadosRecomendacao, registrarPrioridade } from "./repositorio";
+
+interface FontesDoAluno {
+  readonly jornadas: readonly JornadaComCursos[];
+  readonly atribuicoes: AtribuicoesEfetivasDoAluno;
+  readonly progresso: MeuProgresso;
+  readonly agenda: readonly EventoAoVivoResumo[];
+  readonly perfil: PerfilAluno | null;
+}
+
+export interface FontesRecomendacao {
+  readonly ler: (
+    contexto: ContextoAutenticado,
+  ) => Effect.Effect<FontesDoAluno, Error>;
+  readonly aula: (
+    contexto: ContextoAutenticado,
+    aulaId: AulaId,
+  ) => Effect.Effect<AulaComContexto, Error>;
+}
+
+const origemProgresso: Origem = {
+  camada: "aluno",
+  definidaPor: "progresso",
+  textoVisivel: null,
+};
+
+const origemAgenda: Origem = {
+  camada: "empresa",
+  definidaPor: "agenda da empresa",
+  textoVisivel: null,
+};
+
+const ultimaAtividade = ({
+  ultimaAtividadeEm,
+}: MeuProgresso["cursos"][number]) =>
+  ultimaAtividadeEm === null ? 0 : Date.parse(ultimaAtividadeEm);
+
+const gerarInicio = (
+  fontes: FontesRecomendacao,
+  contexto: ContextoAutenticado,
+  entradas: FontesDoAluno,
+  decisao: ReturnType<typeof decidirRecomendacao>,
+  agora: string,
+) =>
+  Effect.gen(function* () {
+    const cursosVisiveis = new Set(
+      entradas.jornadas.flatMap(({ cursos }) => cursos.map(({ id }) => id)),
+    );
+    const iniciados = entradas.progresso.cursos
+      .filter((curso) => cursosVisiveis.has(curso.cursoId))
+      .sort((a, b) => ultimaAtividade(b) - ultimaAtividade(a));
+
+    let continuar: InicioAluno["continuar"] = null;
+    for (const curso of iniciados) {
+      if (curso.ultimaAtividadeEm === null) continue;
+      const aula = curso.aulas.find(
+        ({ situacao }) => situacao === "em_andamento",
+      );
+      const proxima =
+        aula === undefined
+          ? curso.aulas.find(({ situacao }) => situacao === "nao_iniciada")
+          : aula;
+      if (proxima === undefined) continue;
+      continuar = {
+        aulaId: proxima.aulaId,
+        cursoId: curso.cursoId,
+        origem: origemProgresso,
+      };
+      break;
+    }
+
+    const refletidas = new Set(
+      entradas.progresso.reflexoes.map(({ aulaId }) => aulaId),
+    );
+    let lembreteReflexao: InicioAluno["lembreteReflexao"] = null;
+    procura: for (const curso of iniciados) {
+      for (const { aulaId, situacao } of [...curso.aulas].reverse()) {
+        if (situacao !== "concluida" || refletidas.has(aulaId)) continue;
+        const { aula } = yield* fontes
+          .aula(contexto, aulaId)
+          .pipe(Effect.timeout("10 seconds"));
+        const bloco = aula.blocos.find(({ tipo }) => tipo === "aplique");
+        if (bloco === undefined || bloco.tipo !== "aplique") continue;
+        const acao = bloco.conteudo
+          .flatMap((no) =>
+            no.tipo === "lista"
+              ? no.itens.flatMap((item) => item.map(({ texto }) => texto))
+              : no.trechos.map(({ texto }) => texto),
+          )
+          .join(" ")
+          .trim();
+        if (acao.length === 0) continue;
+        lembreteReflexao = {
+          aulaId,
+          cursoId: curso.cursoId,
+          acao,
+          origem: origemProgresso,
+        };
+        break procura;
+      }
+    }
+
+    const [evento] = entradas.agenda
+      .filter((e) => e.inicio >= agora)
+      .sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return {
+      obrigatorios: decisao.obrigatorios,
+      recomendados: decisao.recomendados,
+      continuar,
+      lembreteReflexao,
+      proximoEvento:
+        evento === undefined ? null : { evento, origem: origemAgenda },
+    } satisfies InicioAluno;
+  });
+
+export const criarRotasRecomendacao = (
+  { autenticada }: Pick<ReturnType<typeof criarDefinidores>, "autenticada">,
+  abrirBanco: ReturnType<typeof criarServicoBanco>,
+  fontes: FontesRecomendacao,
+) => {
+  const calcular = (contexto: ContextoAutenticado) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
+        const entradas = yield* fontes
+          .ler(contexto)
+          .pipe(Effect.timeout("10 seconds"));
+        const banco = yield* abrirBanco;
+        const decisao = yield* banco.executar(contexto, (tx) =>
+          Effect.gen(function* () {
+            const dados = yield* lerDadosRecomendacao(tx, contexto);
+            const concluidos = new Set(
+              entradas.progresso.cursos
+                .filter(
+                  ({ aulasConcluidas, totalAulas }) =>
+                    aulasConcluidas === totalAulas,
+                )
+                .map(({ cursoId }) => cursoId),
+            );
+            const iniciados = new Set(
+              entradas.progresso.cursos
+                .filter(({ ultimaAtividadeEm }) => ultimaAtividadeEm !== null)
+                .map(({ cursoId }) => cursoId),
+            );
+            const resultado = decidirRecomendacao({
+              ...entradas,
+              ...dados,
+              concluidos,
+              iniciados,
+              agora,
+            });
+            yield* registrarPrioridade(
+              tx,
+              contexto,
+              agora,
+              resultado.primeiraPrioridade,
+            );
+            return resultado;
+          }),
+        );
+        return { entradas, agora, decisao };
+      }),
+    );
+
+  return {
+    inicio: autenticada(recomendacaoContrato.inicio).handler(
+      ({ context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          calcular(context).pipe(
+            Effect.flatMap(({ entradas, decisao, agora }) =>
+              gerarInicio(fontes, context, entradas, decisao, agora),
+            ),
+          ),
+        );
+      },
+    ),
+    ordemCatalogo: autenticada(recomendacaoContrato.ordemCatalogo).handler(
+      ({ context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(
+          calcular(context).pipe(Effect.map(({ decisao }) => decisao.ordem)),
+        );
+      },
+    ),
+  };
+};
