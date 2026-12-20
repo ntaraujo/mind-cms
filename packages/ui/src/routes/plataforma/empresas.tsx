@@ -242,6 +242,97 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
   );
 }
 
+/** Por quantos dias as conversas do tutor ficam guardadas nesta empresa. */
+function Retencao({ empresa }: { empresa: Empresa }) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const id = useId();
+  const [editando, setEditando] = useState(false);
+  const [dias, setDias] = useState(String(empresa.retencao.conversasTutorDias));
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
+    formulario.preventDefault();
+    setSalvando(true);
+    setErro(null);
+    const resultado = await chamar(
+      cliente.empresas.alterarRetencao({
+        empresaId: empresa.id,
+        retencao: { conversasTutorDias: Number(dias) },
+      }),
+    );
+    setSalvando(false);
+    if (!resultado.ok) {
+      setErro(`Não conseguimos mudar a retenção: ${resultado.mensagem}`);
+      return;
+    }
+    setEditando(false);
+    await router.invalidate();
+  };
+
+  if (!editando) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <span className="font-bold">
+          Guardadas por{" "}
+          {plural(empresa.retencao.conversasTutorDias, "dia", "dias")}
+        </span>
+        <Button
+          variant="outline"
+          className="h-11"
+          aria-label={`Mudar a retenção de ${empresa.nome}`}
+          onClick={() => {
+            setDias(String(empresa.retencao.conversasTutorDias));
+            setEditando(true);
+          }}
+        >
+          <Pencil aria-hidden />
+          Mudar
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <form
+      onSubmit={(formulario) => void salvar(formulario)}
+      className="flex flex-col gap-2"
+      noValidate
+    >
+      <Label htmlFor={`${id}-dias`}>Dias guardadas</Label>
+      <Input
+        id={`${id}-dias`}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        step={1}
+        value={dias}
+        onChange={(campo) => setDias(campo.target.value)}
+      />
+      {erro === null ? null : (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {erro}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={salvando}>
+          {salvando ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : null}
+          Salvar
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setEditando(false)}
+        >
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
   const { jornadas, cursos } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
@@ -355,9 +446,8 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
               <dt className="text-sm font-bold text-muted-foreground">
                 Conversas do tutor
               </dt>
-              <dd className="font-bold">
-                Guardadas por{" "}
-                {plural(empresa.retencao.conversasTutorDias, "dia", "dias")}
+              <dd>
+                <Retencao empresa={empresa} />
               </dd>
             </div>
           </dl>

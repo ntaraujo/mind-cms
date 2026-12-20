@@ -70,6 +70,7 @@ const rotuloOrigem: Readonly<Record<OrigemAuditoria, string>> = {
   rota_privacidade: "Rota de privacidade",
   composicao_privacidade: "Composição de privacidade",
   evento_dominio: "Evento de módulo",
+  evento_chave_api: "Chave de API",
 };
 
 const rotuloPedido: Readonly<Record<TipoPedidoTitular, string>> = {
