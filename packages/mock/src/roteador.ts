@@ -39,16 +39,12 @@ import {
   type UsuarioMock,
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
-import { criarMockAtribuicoes } from "./configuracao-atribuicoes";
 import { EstadoProgresso } from "./estado";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
-import {
-  criarMockConfiguracao,
-  sobrescritasConfiguracaoDemo,
-} from "./configuracao";
+import { criarMockConfiguracao } from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -143,14 +139,17 @@ export const criarMock = (
     console.error("Falha de entrega na saída do mock", { eventoId, tipo });
   });
   const partida = new Date();
-  const atribuicoesMock = criarMockAtribuicoes(partida, saida);
   const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
   const origemConfigurada = (reg: Sobrescrita): Origem => ({
     camada: reg.alvo.camada,
     definidaPor:
       reg.origem.tipo === "usuario"
         ? estado.aluno(reg.origem.usuarioId).usuario.nome
-        : estado.nomeDaEmpresa(reg.alvo.empresaId),
+        : reg.origem.tipo === "chaveApi"
+          ? "Integração da empresa"
+          : reg.alvo.camada === "global"
+            ? "Configuração da plataforma"
+            : estado.nomeDaEmpresa(reg.alvo.empresaId),
     textoVisivel: reg.textoVisivel,
   });
   const perfis = criarMockPerfilInicial(
@@ -183,11 +182,7 @@ export const criarMock = (
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
-  const mockConfiguracao = criarMockConfiguracao(
-    definidores,
-    saida,
-    sobrescritasConfiguracaoDemo,
-  );
+  const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
     removerTitularNaoIntegrado,
@@ -541,7 +536,7 @@ export const criarMock = (
     agora: Date,
     agenda: AgendaFutura,
   ) => {
-    const atribuicoes = atribuicoesMock.efetivas(
+    const atribuicoes = mockConfiguracao.efetivas(
       usuario.empresaId,
       usuario.id,
       agora,
@@ -577,7 +572,7 @@ export const criarMock = (
       usuario,
       agora,
       await agendaFuturaDoAluno(usuario.empresaId, agora),
-      atribuicoesMock.efetivas(usuario.empresaId, usuario.id, agora),
+      mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
     );
   const projetarOrdem = async (usuario: UsuarioMock, agora: Date) =>
     ordemCatalogo(
@@ -629,17 +624,7 @@ export const criarMock = (
       ).handler(() => null),
     },
     empresas: mockEmpresas,
-    configuracao: {
-      ...mockConfiguracao.router,
-      ...atribuicoesMock.rotas(definidores, (empresaId, alunoId) =>
-        usuariosMock.some(
-          (usuario) =>
-            usuario.empresaId === empresaId &&
-            usuario.id === alunoId &&
-            usuario.papeis.includes("aluno"),
-        ),
-      ),
-    },
+    configuracao: mockConfiguracao.router,
     privacidade: mockPrivacidade,
     eventosAoVivo: mockEventosAoVivo,
     tutor: criarRotasTutorMock(definidores, {
