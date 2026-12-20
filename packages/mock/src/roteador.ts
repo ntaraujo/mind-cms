@@ -654,7 +654,7 @@ export const criarMock = (
       ),
     },
     progresso: {
-      doAluno: criarRotaProgressoDoAluno(autenticada, estado),
+      doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
