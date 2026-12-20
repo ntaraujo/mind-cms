@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   eventoAoVivoIdSchema,
   usuarioIdSchema,
 } from "./ids";
@@ -93,6 +94,16 @@ export const notificacaoEnviadaPayloadSchema = z.strictObject({
 export type NotificacaoEnviadaPayload = z.infer<
   typeof notificacaoEnviadaPayloadSchema
 >;
+
+/** Mensagem interna da fila existente, sem URL, chave ou texto do aluno. */
+export const entregaPushInternaSchema = z.strictObject({
+  trabalho: z.literal("notificacao.push"),
+  empresaId: empresaIdSchema,
+  usuarioId: usuarioIdSchema,
+  notificacaoId: notificacaoIdSchema,
+  aparelhoId: aparelhoNotificacaoIdSchema,
+});
+export type EntregaPushInterna = z.infer<typeof entregaPushInternaSchema>;
 
 const porNotificacao = z.strictObject({ notificacaoId: notificacaoIdSchema });
 
