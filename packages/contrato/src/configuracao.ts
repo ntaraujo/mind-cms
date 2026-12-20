@@ -34,3 +34,7 @@ export type ValorBemEstarLigado = z.infer<typeof valorBemEstarLigadoSchema>;
 export type LerBemEstarLigado = (
   contexto: Pick<ContextoAutenticado, "empresaId">,
 ) => Promise<ValorBemEstarLigado>;
+export const configuracaoEscoposApi = {
+  ler: "configuracao:ler",
+  alterar: "configuracao:alterar",
+} as const;
