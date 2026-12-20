@@ -56,28 +56,44 @@ sessão fabricada; a rota autenticada `nomeParaSelo` continua sendo só o nome
 do próprio aluno da sessão. A resposta é `NomeCertificado`:
 `confirmado` com o nome ou `sem_vinculo`.
 
-A leitura usa a projeção `identidade_nome_certificado`
-(`empresa_id`, `usuario_id`, `nome`), porque policy de linha em
-`identidade_usuario` não limita colunas de perfil. No contexto transacional
-de serviço o ator vai em `app.escopo`
-(`identidade-servico:eventos-ao-vivo`) e o alvo em configurações dedicadas
-e separadas (`app.identidade_servico_empresa_id` e
-`app.identidade_servico_usuario_id`, valores exatos sem concatenação — IDs
-aceitam `:` e codificar o par numa string colidiria pares distintos) —
-sem `app.empresa_id`, `app.usuario_id` nem flag de credenciais — então
-usuário, conta, sessão, verificação, membro e chave de API ficam
-inacessíveis e a projeção só expõe a linha do alvo. `transacaoIdentidade`
-exige contexto tipado discriminado; só contextos do Better Auth recebem a
-flag ampla de credenciais.
+O nome confirmado vive na coluna anulável `nome_certificado` do próprio
+vínculo (`identidade_membro`), só para aluno (admin fica nulo), porque
+policy de linha em `identidade_usuario` não limita colunas de perfil e
+uma tabela de projeção exigiria policies de escrita fora da exceção
+aprovada. A única policy nova é a leitura estreita de serviço em
+`identidade_membro` (papel aluno, nome não-nulo, escopo exato do alvo):
+no contexto transacional de serviço só `app.escopo` é definido, com o
+alvo codificado por comprimento —
+`identidade-servico:eventos-ao-vivo:<n>:<empresaId>:<usuarioId>`, onde
+`<n>` é o número de caracteres (pontos de código) de `empresaId`, a
+mesma contagem de `length()` no PostgreSQL — então pares com `:` nos
+IDs não colidem e nenhuma variável transacional nova existe. Sem
+`app.empresa_id`, `app.usuario_id` nem flag de credenciais, usuário,
+conta, sessão, verificação, empresa, convite e chave de API ficam
+inacessíveis no serviço; a única linha alcançável é a do vínculo alvo
+(IDs já conhecidos pelo chamador, papel, data e nome), e a aplicação
+seleciona só o nome. `transacaoIdentidade` exige contexto tipado
+discriminado; só contextos do Better Auth recebem a flag ampla de
+credenciais. No Better Auth o campo do membro é declarado com
+`input: false` e `returned: false`: nunca é entrada nem saída dele.
 
-Ciclo do dado: quem cria vínculo de aluno (`cadastrarAluno`, seed) grava a
-projeção na mesma transação; admin não tem projeção. Remover usuário ou
-vínculo apaga a projeção por FK composta em cascata. Não há operação de
-alterar nome, banir/desbanir ou remover vínculo isolado hoje; quando
-existirem, devem manter a projeção na mesma transação do dono, por empresa
-do titular (atualizar nome em todas, apagar ao banir, recriar ao desbanir a
-partir de `identidade_usuario.nome` e dos vínculos vigentes), definindo
-`app.usuario_id` como o titular e `app.empresa_id` por vínculo: a policy de
-leitura do dono só expõe a projeção do próprio titular naquela empresa, e é
-ela que torna a linha visível para o `WHERE` do `UPDATE`/`DELETE`. A integração
-ao consumidor de presença é do branch de integração com o #34.
+Ciclo do dado: quem cria vínculo de aluno (`cadastrarAluno`, seed)
+grava `nome_certificado` na mesma transação e com o mesmo nome de
+entrada que cria o usuário, pela policy de empresa já existente
+(`identidade_membro_empresa`), sem policy de escrita nova; aluno em
+duas empresas tem o nome em cada vínculo, e falha reverte usuário,
+vínculo e evento juntos. Remover usuário ou vínculo apaga a linha e o
+nome junto, sem cascata separada. Não há operação de alterar nome,
+banir/desbanir, remover vínculo isolado ou vincular usuário existente
+hoje; quando existirem, a obrigação é manter `nome_certificado` na
+mesma transação do dono, por empresa do titular, usando a policy de
+empresa já existente e sem policy nova: alterar o nome em todos os
+vínculos de aluno; banir anula o nome em todos (a policy de serviço
+exige não-nulo, então a leitura vira `sem_vinculo`) e desbanir restaura
+de `identidade_usuario.nome`; vincular/convidar aluno grava o nome na
+criação do vínculo. Nome em branco persistido continua
+`ErroIdentidade` explícito com causa, não `sem_vinculo`. Atualização
+concorrente do vínculo segue a transação do dono: a leitura de serviço
+enxerga o nome confirmado no commit, nunca um estado intermediário. A
+integração ao consumidor de presença é do branch de integração com o
+#34.
