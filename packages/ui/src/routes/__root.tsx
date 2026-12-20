@@ -3,15 +3,19 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  createRootRoute,
+  createRootRouteWithContext,
 } from "@tanstack/react-router";
 
-import { obterCliente } from "../contrato/cliente";
+import type { ClienteContrato } from "@mind/contrato";
 import { prepararInstalacao } from "../lib/instalacao";
 import estilos from "../styles.css?url";
 
-export const Route = createRootRoute({
-  beforeLoad: async () => ({ cliente: await obterCliente() }),
+export const Route = createRootRouteWithContext<{
+  obterCliente: () => Promise<ClienteContrato>;
+}>()({
+  beforeLoad: async ({ context }) => ({
+    cliente: await context.obterCliente(),
+  }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
