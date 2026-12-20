@@ -7,6 +7,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AlunoRouteImport } from "./routes/_aluno";
+import { Route as AdminRouteImport } from "./routes/admin";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
 import { Route as PlataformaRouteImport } from "./routes/plataforma";
@@ -19,6 +20,11 @@ import { Route as AlunoPerfilInicialRouteImport } from "./routes/_aluno/perfil-i
 import { Route as AlunoPrivacidadeRouteImport } from "./routes/_aluno/privacidade";
 import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
 import { Route as AlunoTutorRouteImport } from "./routes/_aluno/tutor";
+import { Route as AdminIndexRouteImport } from "./routes/admin/index";
+import { Route as AdminAtribuicoesRouteImport } from "./routes/admin/atribuicoes";
+import { Route as AdminBemEstarRouteImport } from "./routes/admin/bem-estar";
+import { Route as AdminDashboardRouteImport } from "./routes/admin/dashboard";
+import { Route as AdminIntegracoesRouteImport } from "./routes/admin/integracoes";
 import { Route as PlataformaIndexRouteImport } from "./routes/plataforma/index";
 import { Route as PlataformaCredenciamentoRouteImport } from "./routes/plataforma/credenciamento";
 import { Route as PlataformaDocumentosRouteImport } from "./routes/plataforma/documentos";
@@ -29,11 +35,14 @@ import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aul
 import { Route as AlunoCursosCursoIdRouteImport } from "./routes/_aluno/cursos.$cursoId";
 import { Route as AlunoEventosIndexRouteImport } from "./routes/_aluno/eventos.index";
 import { Route as AlunoJornadasJornadaIdRouteImport } from "./routes/_aluno/jornadas.$jornadaId";
+import { Route as AdminAlunosIndexRouteImport } from "./routes/admin/alunos.index";
 import { Route as PlataformaCursosIndexRouteImport } from "./routes/plataforma/cursos.index";
 import { Route as PlataformaEventosIndexRouteImport } from "./routes/plataforma/eventos.index";
 import { Route as PlataformaEventosEventoIdRouteImport } from "./routes/plataforma/eventos.$eventoId";
 import { Route as AlunoEventosEventoIdIndexRouteImport } from "./routes/_aluno/eventos.$eventoId.index";
 import { Route as AlunoEventosEventoIdIngressoRouteImport } from "./routes/_aluno/eventos.$eventoId.ingresso";
+import { Route as AdminAlunosUsuarioIdIndexRouteImport } from "./routes/admin/alunos.$usuarioId.index";
+import { Route as AdminAlunosUsuarioIdVisaoRouteImport } from "./routes/admin/alunos.$usuarioId.visao";
 import { Route as PlataformaCursosCursoIdIndexRouteImport } from "./routes/plataforma/cursos.$cursoId.index";
 import { Route as PlataformaCursosCursoIdModulosModuloIdAulasAulaIdRouteImport } from "./routes/plataforma/cursos.$cursoId.modulos.$moduloId.aulas.$aulaId";
 
@@ -44,6 +53,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any);
 const AlunoRoute = AlunoRouteImport.update({
   id: "/_aluno",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdminRoute = AdminRouteImport.update({
+  id: "/admin",
+  path: "/admin",
   getParentRoute: () => rootRouteImport,
 } as any);
 const EntrarRoute = EntrarRouteImport.update({
@@ -106,6 +120,31 @@ const AlunoTutorRoute = AlunoTutorRouteImport.update({
   path: "/tutor",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminAtribuicoesRoute = AdminAtribuicoesRouteImport.update({
+  id: "/atribuicoes",
+  path: "/atribuicoes",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminBemEstarRoute = AdminBemEstarRouteImport.update({
+  id: "/bem-estar",
+  path: "/bem-estar",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminDashboardRoute = AdminDashboardRouteImport.update({
+  id: "/dashboard",
+  path: "/dashboard",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminIntegracoesRoute = AdminIntegracoesRouteImport.update({
+  id: "/integracoes",
+  path: "/integracoes",
+  getParentRoute: () => AdminRoute,
+} as any);
 const PlataformaIndexRoute = PlataformaIndexRouteImport.update({
   id: "/",
   path: "/",
@@ -157,6 +196,11 @@ const AlunoJornadasJornadaIdRoute = AlunoJornadasJornadaIdRouteImport.update({
   path: "/jornadas/$jornadaId",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AdminAlunosIndexRoute = AdminAlunosIndexRouteImport.update({
+  id: "/alunos/",
+  path: "/alunos/",
+  getParentRoute: () => AdminRoute,
+} as any);
 const PlataformaCursosIndexRoute = PlataformaCursosIndexRouteImport.update({
   id: "/cursos/",
   path: "/cursos/",
@@ -185,6 +229,18 @@ const AlunoEventosEventoIdIngressoRoute =
     path: "/eventos/$eventoId/ingresso",
     getParentRoute: () => AlunoRoute,
   } as any);
+const AdminAlunosUsuarioIdIndexRoute =
+  AdminAlunosUsuarioIdIndexRouteImport.update({
+    id: "/alunos/$usuarioId/",
+    path: "/alunos/$usuarioId/",
+    getParentRoute: () => AdminRoute,
+  } as any);
+const AdminAlunosUsuarioIdVisaoRoute =
+  AdminAlunosUsuarioIdVisaoRouteImport.update({
+    id: "/alunos/$usuarioId/visao",
+    path: "/alunos/$usuarioId/visao",
+    getParentRoute: () => AdminRoute,
+  } as any);
 const PlataformaCursosCursoIdIndexRoute =
   PlataformaCursosCursoIdIndexRouteImport.update({
     id: "/cursos/$cursoId/",
@@ -200,6 +256,7 @@ const PlataformaCursosCursoIdModulosModuloIdAulasAulaIdRoute =
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/admin": typeof AdminRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/plataforma": typeof PlataformaRouteWithChildren;
@@ -212,21 +269,29 @@ export interface FileRoutesByFullPath {
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
+  "/admin/bem-estar": typeof AdminBemEstarRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
+  "/admin/integracoes": typeof AdminIntegracoesRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/plataforma/": typeof PlataformaIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
   "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/eventos/": typeof AlunoEventosIndexRoute;
+  "/admin/alunos/": typeof AdminAlunosIndexRoute;
   "/plataforma/cursos/": typeof PlataformaCursosIndexRoute;
   "/plataforma/eventos/": typeof PlataformaEventosIndexRoute;
   "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/admin/alunos/$usuarioId/visao": typeof AdminAlunosUsuarioIdVisaoRoute;
   "/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
+  "/admin/alunos/$usuarioId/": typeof AdminAlunosUsuarioIdIndexRoute;
   "/plataforma/cursos/$cursoId/": typeof PlataformaCursosCursoIdIndexRoute;
   "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId": typeof PlataformaCursosCursoIdModulosModuloIdAulasAulaIdRoute;
 }
@@ -243,21 +308,29 @@ export interface FileRoutesByTo {
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
+  "/admin/bem-estar": typeof AdminBemEstarRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
+  "/admin/integracoes": typeof AdminIntegracoesRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin": typeof AdminIndexRoute;
   "/plataforma": typeof PlataformaIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
   "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/eventos": typeof AlunoEventosIndexRoute;
+  "/admin/alunos": typeof AdminAlunosIndexRoute;
   "/plataforma/cursos": typeof PlataformaCursosIndexRoute;
   "/plataforma/eventos": typeof PlataformaEventosIndexRoute;
   "/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/admin/alunos/$usuarioId/visao": typeof AdminAlunosUsuarioIdVisaoRoute;
   "/eventos/$eventoId": typeof AlunoEventosEventoIdIndexRoute;
+  "/admin/alunos/$usuarioId": typeof AdminAlunosUsuarioIdIndexRoute;
   "/plataforma/cursos/$cursoId": typeof PlataformaCursosCursoIdIndexRoute;
   "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId": typeof PlataformaCursosCursoIdModulosModuloIdAulasAulaIdRoute;
 }
@@ -265,6 +338,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/_aluno": typeof AlunoRouteWithChildren;
+  "/admin": typeof AdminRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/plataforma": typeof PlataformaRouteWithChildren;
@@ -277,21 +351,29 @@ export interface FileRoutesById {
   "/_aluno/privacidade": typeof AlunoPrivacidadeRoute;
   "/_aluno/progresso": typeof AlunoProgressoRoute;
   "/_aluno/tutor": typeof AlunoTutorRoute;
+  "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
+  "/admin/bem-estar": typeof AdminBemEstarRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
+  "/admin/integracoes": typeof AdminIntegracoesRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/empresas": typeof PlataformaEmpresasRoute;
   "/plataforma/seguranca": typeof PlataformaSegurancaRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/plataforma/": typeof PlataformaIndexRoute;
   "/_aluno/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/_aluno/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/_aluno/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
   "/plataforma/eventos/$eventoId": typeof PlataformaEventosEventoIdRoute;
   "/_aluno/eventos/": typeof AlunoEventosIndexRoute;
+  "/admin/alunos/": typeof AdminAlunosIndexRoute;
   "/plataforma/cursos/": typeof PlataformaCursosIndexRoute;
   "/plataforma/eventos/": typeof PlataformaEventosIndexRoute;
   "/_aluno/eventos/$eventoId/ingresso": typeof AlunoEventosEventoIdIngressoRoute;
+  "/admin/alunos/$usuarioId/visao": typeof AdminAlunosUsuarioIdVisaoRoute;
   "/_aluno/eventos/$eventoId/": typeof AlunoEventosEventoIdIndexRoute;
+  "/admin/alunos/$usuarioId/": typeof AdminAlunosUsuarioIdIndexRoute;
   "/plataforma/cursos/$cursoId/": typeof PlataformaCursosCursoIdIndexRoute;
   "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId": typeof PlataformaCursosCursoIdModulosModuloIdAulasAulaIdRoute;
 }
@@ -299,6 +381,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/admin"
     | "/entrar"
     | "/esqueci-a-senha"
     | "/plataforma"
@@ -311,21 +394,29 @@ export interface FileRouteTypes {
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/admin/atribuicoes"
+    | "/admin/bem-estar"
+    | "/admin/dashboard"
+    | "/admin/integracoes"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/admin/"
     | "/plataforma/"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId"
     | "/plataforma/eventos/$eventoId"
     | "/eventos/"
+    | "/admin/alunos/"
     | "/plataforma/cursos/"
     | "/plataforma/eventos/"
     | "/eventos/$eventoId/ingresso"
+    | "/admin/alunos/$usuarioId/visao"
     | "/eventos/$eventoId/"
+    | "/admin/alunos/$usuarioId/"
     | "/plataforma/cursos/$cursoId/"
     | "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId";
   fileRoutesByTo: FileRoutesByTo;
@@ -342,27 +433,36 @@ export interface FileRouteTypes {
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/admin/atribuicoes"
+    | "/admin/bem-estar"
+    | "/admin/dashboard"
+    | "/admin/integracoes"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/admin"
     | "/plataforma"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId"
     | "/plataforma/eventos/$eventoId"
     | "/eventos"
+    | "/admin/alunos"
     | "/plataforma/cursos"
     | "/plataforma/eventos"
     | "/eventos/$eventoId/ingresso"
+    | "/admin/alunos/$usuarioId/visao"
     | "/eventos/$eventoId"
+    | "/admin/alunos/$usuarioId"
     | "/plataforma/cursos/$cursoId"
     | "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId";
   id:
     | "__root__"
     | "/"
     | "/_aluno"
+    | "/admin"
     | "/entrar"
     | "/esqueci-a-senha"
     | "/plataforma"
@@ -375,21 +475,29 @@ export interface FileRouteTypes {
     | "/_aluno/privacidade"
     | "/_aluno/progresso"
     | "/_aluno/tutor"
+    | "/admin/atribuicoes"
+    | "/admin/bem-estar"
+    | "/admin/dashboard"
+    | "/admin/integracoes"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/empresas"
     | "/plataforma/seguranca"
     | "/selo/$codigoSelo"
+    | "/admin/"
     | "/plataforma/"
     | "/_aluno/aulas/$aulaId"
     | "/_aluno/cursos/$cursoId"
     | "/_aluno/jornadas/$jornadaId"
     | "/plataforma/eventos/$eventoId"
     | "/_aluno/eventos/"
+    | "/admin/alunos/"
     | "/plataforma/cursos/"
     | "/plataforma/eventos/"
     | "/_aluno/eventos/$eventoId/ingresso"
+    | "/admin/alunos/$usuarioId/visao"
     | "/_aluno/eventos/$eventoId/"
+    | "/admin/alunos/$usuarioId/"
     | "/plataforma/cursos/$cursoId/"
     | "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId";
   fileRoutesById: FileRoutesById;
@@ -397,6 +505,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AlunoRoute: typeof AlunoRouteWithChildren;
+  AdminRoute: typeof AdminRouteWithChildren;
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
   PlataformaRoute: typeof PlataformaRouteWithChildren;
@@ -419,6 +528,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof AlunoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admin": {
+      id: "/admin";
+      path: "/admin";
+      fullPath: "/admin";
+      preLoaderRoute: typeof AdminRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/entrar": {
@@ -505,6 +621,41 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoTutorRouteImport;
       parentRoute: typeof AlunoRoute;
     };
+    "/admin/": {
+      id: "/admin/";
+      path: "/";
+      fullPath: "/admin/";
+      preLoaderRoute: typeof AdminIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/atribuicoes": {
+      id: "/admin/atribuicoes";
+      path: "/atribuicoes";
+      fullPath: "/admin/atribuicoes";
+      preLoaderRoute: typeof AdminAtribuicoesRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/bem-estar": {
+      id: "/admin/bem-estar";
+      path: "/bem-estar";
+      fullPath: "/admin/bem-estar";
+      preLoaderRoute: typeof AdminBemEstarRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/dashboard": {
+      id: "/admin/dashboard";
+      path: "/dashboard";
+      fullPath: "/admin/dashboard";
+      preLoaderRoute: typeof AdminDashboardRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/integracoes": {
+      id: "/admin/integracoes";
+      path: "/integracoes";
+      fullPath: "/admin/integracoes";
+      preLoaderRoute: typeof AdminIntegracoesRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
     "/plataforma/": {
       id: "/plataforma/";
       path: "/";
@@ -575,6 +726,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoJornadasJornadaIdRouteImport;
       parentRoute: typeof AlunoRoute;
     };
+    "/admin/alunos/": {
+      id: "/admin/alunos/";
+      path: "/alunos";
+      fullPath: "/admin/alunos/";
+      preLoaderRoute: typeof AdminAlunosIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
     "/plataforma/cursos/": {
       id: "/plataforma/cursos/";
       path: "/cursos";
@@ -609,6 +767,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/eventos/$eventoId/ingresso";
       preLoaderRoute: typeof AlunoEventosEventoIdIngressoRouteImport;
       parentRoute: typeof AlunoRoute;
+    };
+    "/admin/alunos/$usuarioId/": {
+      id: "/admin/alunos/$usuarioId/";
+      path: "/alunos/$usuarioId";
+      fullPath: "/admin/alunos/$usuarioId/";
+      preLoaderRoute: typeof AdminAlunosUsuarioIdIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/alunos/$usuarioId/visao": {
+      id: "/admin/alunos/$usuarioId/visao";
+      path: "/alunos/$usuarioId/visao";
+      fullPath: "/admin/alunos/$usuarioId/visao";
+      preLoaderRoute: typeof AdminAlunosUsuarioIdVisaoRouteImport;
+      parentRoute: typeof AdminRoute;
     };
     "/plataforma/cursos/$cursoId/": {
       id: "/plataforma/cursos/$cursoId/";
@@ -661,6 +833,30 @@ const AlunoRouteChildren: AlunoRouteChildren = {
 
 const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
 
+interface AdminRouteChildren {
+  AdminAtribuicoesRoute: typeof AdminAtribuicoesRoute;
+  AdminBemEstarRoute: typeof AdminBemEstarRoute;
+  AdminDashboardRoute: typeof AdminDashboardRoute;
+  AdminIntegracoesRoute: typeof AdminIntegracoesRoute;
+  AdminIndexRoute: typeof AdminIndexRoute;
+  AdminAlunosIndexRoute: typeof AdminAlunosIndexRoute;
+  AdminAlunosUsuarioIdVisaoRoute: typeof AdminAlunosUsuarioIdVisaoRoute;
+  AdminAlunosUsuarioIdIndexRoute: typeof AdminAlunosUsuarioIdIndexRoute;
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAtribuicoesRoute: AdminAtribuicoesRoute,
+  AdminBemEstarRoute: AdminBemEstarRoute,
+  AdminDashboardRoute: AdminDashboardRoute,
+  AdminIntegracoesRoute: AdminIntegracoesRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminAlunosIndexRoute: AdminAlunosIndexRoute,
+  AdminAlunosUsuarioIdVisaoRoute: AdminAlunosUsuarioIdVisaoRoute,
+  AdminAlunosUsuarioIdIndexRoute: AdminAlunosUsuarioIdIndexRoute,
+};
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren);
+
 interface PlataformaRouteChildren {
   PlataformaCredenciamentoRoute: typeof PlataformaCredenciamentoRoute;
   PlataformaDocumentosRoute: typeof PlataformaDocumentosRoute;
@@ -695,6 +891,7 @@ const PlataformaRouteWithChildren = PlataformaRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunoRoute: AlunoRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
   PlataformaRoute: PlataformaRouteWithChildren,

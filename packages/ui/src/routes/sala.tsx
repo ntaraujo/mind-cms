@@ -16,6 +16,7 @@ import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
+import { destinoDaConta } from "@/lib/papeis";
 
 /**
  * A tela da sala, da equipe da plataforma: o QR que o aluno fotografa para
@@ -29,12 +30,10 @@ export const Route = createFileRoute("/sala")({
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
     if (!sessao.ok) throw new Error(sessao.mensagem);
-    // Só a plataforma usa a sala; aluno vai para o app, e só admin, para o
-    // aviso de acesso. Nenhum desses destinos manda de volta para cá.
+    // Só a plataforma usa a sala; as outras contas vão ao destino delas, que
+    // sem o papel da plataforma nunca é esta tela.
     if (!sessao.valor.papeis.includes("plataforma")) {
-      throw redirect({
-        to: sessao.valor.papeis.includes("aluno") ? "/inicio" : "/sem-acesso",
-      });
+      throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
   },
   loader: async ({ context: { cliente } }) => {
