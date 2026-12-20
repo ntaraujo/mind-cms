@@ -1,0 +1,211 @@
+import { useId, useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { LoaderCircle, Pencil } from "lucide-react";
+
+import type { DocumentoEditor, TextoRico } from "@mind/contrato";
+
+import { EditorTextoRico } from "@/componentes/editor-texto";
+import { CabecalhoTela } from "@/componentes/estrutura-plataforma";
+import { EstadoVazio } from "@/componentes/estados";
+import { SeloSituacao } from "@/componentes/situacao-conteudo";
+import { Button } from "@/componentes/ui/button";
+import { Card } from "@/componentes/ui/card";
+import { Input } from "@/componentes/ui/input";
+import { Label } from "@/componentes/ui/label";
+import { chamar } from "@/contrato/erros";
+import { situacaoConteudo } from "@/lib/situacao-conteudo";
+
+export const Route = createFileRoute("/plataforma/documentos")({
+  loader: ({ context: { cliente } }) =>
+    cliente.conteudoGestao.listarDocumentos(),
+  head: () => ({
+    meta: [{ title: "Documentos de apoio · Plataforma · Trilhas" }],
+  }),
+  component: TelaDocumentos,
+});
+
+const rotuloTipo: Readonly<
+  Record<DocumentoEditor["rascunho"]["tipo"], string>
+> = {
+  faq: "Perguntas frequentes",
+  glossario: "Glossário",
+  politica: "Política em linguagem simples",
+  protocolo_crise: "Protocolo de crise",
+};
+
+const ordemTipo: readonly DocumentoEditor["rascunho"]["tipo"][] = [
+  "faq",
+  "glossario",
+  "politica",
+  "protocolo_crise",
+];
+
+function EdicaoDocumento({
+  documento,
+  aoFechar,
+}: {
+  documento: DocumentoEditor;
+  aoFechar: () => void;
+}) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const id = useId();
+  const [titulo, setTitulo] = useState(documento.rascunho.titulo);
+  const [conteudo, setConteudo] = useState<TextoRico | null>(
+    documento.rascunho.conteudo,
+  );
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const salvar = async () => {
+    if (conteudo === null) {
+      setErro("O documento não pode ficar sem texto.");
+      return;
+    }
+    setSalvando(true);
+    setErro(null);
+    const resultado = await chamar(
+      cliente.conteudoGestao.editarDocumento({
+        documentoId: documento.id,
+        dados: {
+          tipo: documento.rascunho.tipo,
+          titulo: titulo.trim(),
+          conteudo,
+        },
+      }),
+    );
+    setSalvando(false);
+    if (!resultado.ok) {
+      setErro(`Não conseguimos salvar: ${resultado.mensagem}`);
+      return;
+    }
+    aoFechar();
+    await router.invalidate();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-titulo`}>Título</Label>
+        <Input
+          id={`${id}-titulo`}
+          value={titulo}
+          onChange={(campo) => setTitulo(campo.target.value)}
+        />
+      </div>
+      <EditorTextoRico
+        id={`${id}-conteudo`}
+        rotulo={`Texto de ${rotuloTipo[documento.rascunho.tipo]}`}
+        valor={conteudo}
+        aoMudar={setConteudo}
+      />
+      {erro === null ? null : (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {erro}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={salvando} onClick={() => void salvar()}>
+          {salvando ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : null}
+          Salvar rascunho
+        </Button>
+        <Button variant="outline" onClick={aoFechar}>
+          Cancelar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [editando, setEditando] = useState(false);
+  const [publicando, setPublicando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const situacao = situacaoConteudo(documento.rascunho, documento.publicado);
+
+  const publicar = async () => {
+    setPublicando(true);
+    const resultado = await chamar(
+      cliente.conteudoGestao.publicarDocumento({ documentoId: documento.id }),
+    );
+    setPublicando(false);
+    setAviso(
+      resultado.ok
+        ? "Documento publicado."
+        : `Não conseguimos publicar: ${resultado.mensagem}`,
+    );
+    if (resultado.ok) await router.invalidate();
+  };
+
+  return (
+    <Card asChild>
+      <li>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <p className="rotulo">{rotuloTipo[documento.rascunho.tipo]}</p>
+            <h2 className="text-titulo-3">{documento.rascunho.titulo}</h2>
+          </div>
+          <SeloSituacao situacao={situacao} />
+        </div>
+        {editando ? (
+          <EdicaoDocumento
+            documento={documento}
+            aoFechar={() => setEditando(false)}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setEditando(true)}>
+              <Pencil aria-hidden />
+              Editar rascunho
+            </Button>
+            <Button
+              disabled={publicando || situacao === "publicado"}
+              onClick={() => void publicar()}
+            >
+              {publicando ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : null}
+              Publicar
+            </Button>
+          </div>
+        )}
+        {aviso === null ? null : (
+          <p role="status" className="text-sm font-bold">
+            {aviso}
+          </p>
+        )}
+      </li>
+    </Card>
+  );
+}
+
+function TelaDocumentos() {
+  const documentos = Route.useLoaderData();
+  const ordenados = [...documentos].sort(
+    (a, b) =>
+      ordemTipo.indexOf(a.rascunho.tipo) - ordemTipo.indexOf(b.rascunho.tipo),
+  );
+  return (
+    <div className="flex flex-col gap-8">
+      <CabecalhoTela titulo="Documentos de apoio">
+        O tutor responde também por estes documentos, sempre pela versão
+        publicada.
+      </CabecalhoTela>
+      {ordenados.length === 0 ? (
+        <EstadoVazio titulo="Nenhum documento" nivel="h2">
+          Os documentos de apoio aparecem aqui.
+        </EstadoVazio>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {ordenados.map((documento) => (
+            <CartaoDocumento key={documento.id} documento={documento} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

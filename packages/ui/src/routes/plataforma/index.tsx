@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** O painel abre em Eventos, a primeira tela do menu. */
+/** O painel abre em Cursos e jornadas, a primeira tela do menu. */
 export const Route = createFileRoute("/plataforma/")({
   beforeLoad: () => {
-    throw redirect({ to: "/plataforma/eventos" });
+    throw redirect({ to: "/plataforma/cursos" });
   },
 });

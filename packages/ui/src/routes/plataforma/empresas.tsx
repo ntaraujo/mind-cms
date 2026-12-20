@@ -1,69 +1,376 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useId, useState, type FormEvent } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { LoaderCircle, Pencil, Plus, X } from "lucide-react";
+
+import type {
+  CursoEditor,
+  Empresa,
+  Jornada,
+  PacoteContratado,
+} from "@mind/contrato";
 
 import { CabecalhoTela } from "@/componentes/estrutura-plataforma";
 import { EstadoVazio } from "@/componentes/estados";
+import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { Checkbox } from "@/componentes/ui/checkbox";
+import { Input } from "@/componentes/ui/input";
+import { Label } from "@/componentes/ui/label";
+import { chamar } from "@/contrato/erros";
 import { plural } from "@/lib/formato";
 
 export const Route = createFileRoute("/plataforma/empresas")({
-  loader: ({ context: { cliente } }) => cliente.empresas.listar(),
+  loader: async ({ context: { cliente } }) => {
+    const [empresas, jornadas, cursos] = await Promise.all([
+      cliente.empresas.listar(),
+      cliente.conteudoGestao.listarJornadas(),
+      cliente.conteudoGestao.listarCursos(),
+    ]);
+    return { empresas, jornadas, cursos };
+  },
   head: () => ({ meta: [{ title: "Empresas · Plataforma · Trilhas" }] }),
   component: TelaEmpresas,
 });
 
+/**
+ * As jornadas inteiras e os cursos avulsos do pacote. Um curso de uma jornada
+ * marcada já está no pacote, então a caixa dele fica marcada e travada.
+ */
+function EscolhaPacote({
+  jornadas,
+  cursos,
+  pacote,
+  aoMudar,
+}: {
+  jornadas: readonly Jornada[];
+  cursos: readonly CursoEditor[];
+  pacote: PacoteContratado;
+  aoMudar: (pacote: PacoteContratado) => void;
+}) {
+  const id = useId();
+  const alternar = <T,>(lista: readonly T[], item: T, marcado: boolean) =>
+    marcado ? [...lista, item] : lista.filter((atual) => atual !== item);
+
+  return (
+    <fieldset className="flex flex-col gap-4">
+      <legend className="mb-2 font-bold">Pacote de conteúdo</legend>
+      {jornadas.map((jornada) => {
+        const inteira = pacote.jornadas.includes(jornada.id);
+        const daJornada = cursos.filter(
+          (curso) => curso.rascunho.jornadaId === jornada.id,
+        );
+        return (
+          <div key={jornada.id} className="flex flex-col gap-2">
+            <div className="flex min-h-11 items-center gap-3">
+              <Checkbox
+                id={`${id}-${jornada.id}`}
+                checked={inteira}
+                onCheckedChange={(valor) =>
+                  aoMudar({
+                    ...pacote,
+                    jornadas: alternar(
+                      pacote.jornadas,
+                      jornada.id,
+                      valor === true,
+                    ),
+                  })
+                }
+              />
+              <Label htmlFor={`${id}-${jornada.id}`} className="font-bold">
+                Jornada {jornada.nome} inteira
+              </Label>
+            </div>
+            <ul className="flex flex-col gap-1 pl-8">
+              {daJornada.map((curso) => (
+                <li key={curso.id} className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    id={`${id}-${curso.id}`}
+                    disabled={inteira}
+                    checked={inteira || pacote.cursos.includes(curso.id)}
+                    onCheckedChange={(valor) =>
+                      aoMudar({
+                        ...pacote,
+                        cursos: alternar(
+                          pacote.cursos,
+                          curso.id,
+                          valor === true,
+                        ),
+                      })
+                    }
+                  />
+                  <Label htmlFor={`${id}-${curso.id}`}>
+                    {curso.rascunho.titulo}
+                  </Label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** Tira os cursos avulsos que já vêm pela jornada inteira. */
+const pacoteLimpo = (
+  pacote: PacoteContratado,
+  cursos: readonly CursoEditor[],
+): PacoteContratado => ({
+  jornadas: pacote.jornadas,
+  cursos: pacote.cursos.filter((cursoId) => {
+    const curso = cursos.find((item) => item.id === cursoId);
+    return (
+      curso === undefined || !pacote.jornadas.includes(curso.rascunho.jornadaId)
+    );
+  }),
+});
+
+function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
+  const { jornadas, cursos } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const id = useId();
+  const [nome, setNome] = useState("");
+  const [dias, setDias] = useState("");
+  const [pacote, setPacote] = useState<PacoteContratado>({
+    jornadas: [],
+    cursos: [],
+  });
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const criar = async (formulario: FormEvent<HTMLFormElement>) => {
+    formulario.preventDefault();
+    setEnviando(true);
+    setErro(null);
+    const resultado = await chamar(
+      cliente.empresas.criar({
+        nome: nome.trim(),
+        pacote: pacoteLimpo(pacote, cursos),
+        retencao: { conversasTutorDias: Number(dias) },
+      }),
+    );
+    setEnviando(false);
+    if (!resultado.ok) {
+      setErro(`Não conseguimos criar a empresa: ${resultado.mensagem}`);
+      return;
+    }
+    aoFechar();
+    await router.invalidate();
+  };
+
+  return (
+    <Card asChild>
+      <section aria-labelledby={`${id}-titulo`}>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id={`${id}-titulo`} className="text-titulo-3">
+            Nova empresa
+          </h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Fechar a nova empresa"
+            onClick={aoFechar}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+        <form
+          onSubmit={(formulario) => void criar(formulario)}
+          className="flex flex-col gap-5"
+          noValidate
+        >
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-nome`}>Nome</Label>
+              <Input
+                id={`${id}-nome`}
+                required
+                value={nome}
+                onChange={(campo) => setNome(campo.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-dias`}>
+                Dias que as conversas do tutor ficam guardadas
+              </Label>
+              <Input
+                id={`${id}-dias`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                required
+                value={dias}
+                onChange={(campo) => setDias(campo.target.value)}
+              />
+            </div>
+          </div>
+          <EscolhaPacote
+            jornadas={jornadas}
+            cursos={cursos}
+            pacote={pacote}
+            aoMudar={setPacote}
+          />
+          <p
+            role="alert"
+            className="min-h-6 text-sm font-bold text-coral-escuro"
+          >
+            {erro}
+          </p>
+          <Button type="submit" className="w-fit" disabled={enviando}>
+            {enviando ? (
+              <LoaderCircle aria-hidden className="animate-spin" />
+            ) : null}
+            Criar empresa
+          </Button>
+        </form>
+      </section>
+    </Card>
+  );
+}
+
+function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
+  const { jornadas, cursos } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [editando, setEditando] = useState(false);
+  const [pacote, setPacote] = useState(empresa.pacote);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const nomesJornadas = jornadas
+    .filter((jornada) => empresa.pacote.jornadas.includes(jornada.id))
+    .map((jornada) => jornada.nome);
+  const nomesCursos = cursos
+    .filter((curso) => empresa.pacote.cursos.includes(curso.id))
+    .map((curso) => curso.rascunho.titulo);
+
+  const salvar = async () => {
+    setSalvando(true);
+    setErro(null);
+    const resultado = await chamar(
+      cliente.empresas.alterarPacote({
+        empresaId: empresa.id,
+        pacote: pacoteLimpo(pacote, cursos),
+      }),
+    );
+    setSalvando(false);
+    if (!resultado.ok) {
+      setErro(`Não conseguimos mudar o pacote: ${resultado.mensagem}`);
+      return;
+    }
+    setEditando(false);
+    await router.invalidate();
+  };
+
+  return (
+    <Card asChild>
+      <li>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="text-titulo-3">{empresa.nome}</h2>
+          {editando ? null : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPacote(empresa.pacote);
+                setEditando(true);
+              }}
+            >
+              <Pencil aria-hidden />
+              Mudar pacote
+            </Button>
+          )}
+        </div>
+        {editando ? (
+          <div className="flex flex-col gap-4">
+            <EscolhaPacote
+              jornadas={jornadas}
+              cursos={cursos}
+              pacote={pacote}
+              aoMudar={setPacote}
+            />
+            {erro === null ? null : (
+              <p role="alert" className="text-sm font-bold text-destructive">
+                {erro}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={salvando} onClick={() => void salvar()}>
+                {salvando ? (
+                  <LoaderCircle aria-hidden className="animate-spin" />
+                ) : null}
+                Salvar pacote
+              </Button>
+              <Button variant="outline" onClick={() => setEditando(false)}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <dl className="grid gap-4 md:grid-cols-3">
+            <div className="flex flex-col gap-1">
+              <dt className="text-sm font-bold text-muted-foreground">
+                Jornadas inteiras
+              </dt>
+              <dd className="font-bold">
+                {nomesJornadas.length === 0
+                  ? "Nenhuma"
+                  : nomesJornadas.join(", ")}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-sm font-bold text-muted-foreground">
+                Cursos avulsos
+              </dt>
+              <dd className="font-bold">
+                {nomesCursos.length === 0 ? "Nenhum" : nomesCursos.join(", ")}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-sm font-bold text-muted-foreground">
+                Conversas do tutor
+              </dt>
+              <dd className="font-bold">
+                Guardadas por{" "}
+                {plural(empresa.retencao.conversasTutorDias, "dia", "dias")}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </li>
+    </Card>
+  );
+}
+
 function TelaEmpresas() {
-  const empresas = Route.useLoaderData();
+  const { empresas } = Route.useLoaderData();
+  const [criando, setCriando] = useState(false);
   return (
     <div className="flex flex-col gap-8">
-      <CabecalhoTela titulo="Empresas">
+      <CabecalhoTela
+        titulo="Empresas"
+        acao={
+          criando ? null : (
+            <Button onClick={() => setCriando(true)}>
+              <Plus aria-hidden />
+              Nova empresa
+            </Button>
+          )
+        }
+      >
         As empresas clientes, o pacote de conteúdo de cada uma e por quanto
         tempo as conversas do tutor ficam guardadas.
       </CabecalhoTela>
+      {criando ? <NovaEmpresa aoFechar={() => setCriando(false)} /> : null}
       {empresas.length === 0 ? (
         <EstadoVazio titulo="Nenhuma empresa cadastrada" nivel="h2">
           As empresas clientes aparecem aqui.
         </EstadoVazio>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="flex flex-col gap-4">
           {empresas.map((empresa) => (
-            <Card asChild key={empresa.id}>
-              <li>
-                <h2 className="text-titulo-3">{empresa.nome}</h2>
-                <dl className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-sm font-bold text-muted-foreground">
-                      Pacote
-                    </dt>
-                    <dd className="font-bold">
-                      {plural(
-                        empresa.pacote.jornadas.length,
-                        "jornada inteira",
-                        "jornadas inteiras",
-                      )}
-                      <br />
-                      {plural(
-                        empresa.pacote.cursos.length,
-                        "curso avulso",
-                        "cursos avulsos",
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-sm font-bold text-muted-foreground">
-                      Conversas do tutor
-                    </dt>
-                    <dd className="font-bold">
-                      Guardadas por{" "}
-                      {plural(
-                        empresa.retencao.conversasTutorDias,
-                        "dia",
-                        "dias",
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </li>
-            </Card>
+            <CartaoEmpresa key={empresa.id} empresa={empresa} />
           ))}
         </ul>
       )}

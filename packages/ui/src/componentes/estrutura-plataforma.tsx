@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
+  BookOpen,
   Building2,
   CalendarDays,
+  FileText,
   LogOut,
   QrCode,
   ScanLine,
@@ -20,6 +22,18 @@ import { cn } from "@/lib/utils";
  * tela cheia, sem o menu, porque fica aberto num aparelho dentro da sala.
  */
 const itens = [
+  {
+    para: "/plataforma/cursos",
+    rotulo: "Cursos e jornadas",
+    Icone: BookOpen,
+    prefixo: "/plataforma/cursos",
+  },
+  {
+    para: "/plataforma/documentos",
+    rotulo: "Documentos de apoio",
+    Icone: FileText,
+    prefixo: "/plataforma/documentos",
+  },
   {
     para: "/plataforma/eventos",
     rotulo: "Eventos",
