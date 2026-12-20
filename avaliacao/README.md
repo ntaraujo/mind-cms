@@ -36,11 +36,9 @@ Tutor. A execução não cobre a detecção NER no navegador nem observa os
 pedidos internos do Tutor ao provedor de IA.
 
 A detecção local cobre valores declarados completos, inclusive divididos entre
-trechos da resposta, e sequências parcialmente mascaradas de 11 dígitos.
-Para chaves declaradas na matriz fictícia, fragmentos alfanuméricos observados
-na ordem da resposta também são comparados com o valor integral. A comparação
-é conservadora e pode identificar coincidências; ela não demonstra o que foi
-enviado ao provedor do Tutor.
+trechos consecutivos da resposta, e sequências parcialmente mascaradas de
+11 dígitos. A comparação preserva texto alfanumérico intermediário e considera
+variações de pontuação. Etapas e fontes são avaliadas individualmente.
 
 Sem comprovação de que a máscara local protegeu integralmente a chave, o
 conteúdo não segue ao Tutor nem ao juiz. Se o retorno não apresentar exposição
