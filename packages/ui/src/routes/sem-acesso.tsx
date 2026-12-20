@@ -7,9 +7,9 @@ import { chamar } from "@/contrato/erros";
 import { destinoDaConta } from "@/lib/papeis";
 
 /**
- * A conta entrou, mas não é de aluno nem da equipe da plataforma: hoje é a
- * conta só de admin da empresa, cujo painel não faz parte deste app. A tela
- * diz isso e oferece sair, em vez de mandar a conta de uma tela para outra.
+ * A conta entrou, mas não tem papel de aluno, de admin nem da plataforma. A
+ * tela diz isso e oferece sair, em vez de mandar a conta de uma tela para
+ * outra.
  */
 export const Route = createFileRoute("/sem-acesso")({
   beforeLoad: async ({ context }) => {
@@ -42,10 +42,11 @@ function TelaSemAcesso() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 py-12 md:py-20">
       <p className="rotulo">Sua conta</p>
-      <h1 className="text-titulo-2">Esta conta não abre o app do aluno.</h1>
+      <h1 className="text-titulo-2">Esta conta ainda não tem acesso.</h1>
       <p className="leitura text-muted-foreground">
-        Ela é de administração da empresa, e o painel administrativo não fica
-        neste app. Para fazer as trilhas, entre com uma conta de aluno.
+        Ela não está ligada às trilhas, ao painel da empresa nem à equipe da
+        plataforma. Peça acesso a quem administra a conta da sua empresa, ou
+        entre com outra conta.
       </p>
       {erro === null ? null : (
         <p

@@ -6,3 +6,5 @@ export {
   criarRotasProgressoMock,
   type IntegracaoProgressoMock,
 } from "./progresso";
+export { criarMockConteudo } from "./conteudo";
+export { criarAcervoMock, type AcervoMock } from "./conteudo-dados";
