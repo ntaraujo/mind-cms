@@ -8,7 +8,7 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { aulasPorSemanaSchema } from "./progresso";
-import { rotaSessaoOuChaveApi } from "./rota";
+import { rotaAutenticada, rotaSessaoOuChaveApi } from "./rota";
 
 const identificadorConfiguravel = z.string().min(1);
 
@@ -193,7 +193,46 @@ export const configuracaoEscoposApi = {
   alterar: "configuracao:alterar",
 } as const;
 
+const textoConfiguracaoVisivel = gravarSobrescritaSchema.shape.textoVisivel;
+const minhaConfiguracaoSchema = z.strictObject({
+  metaSemanalPadrao: aulasPorSemanaSchema,
+  limiteConclusaoVideo: limiteConclusaoVideoSchema,
+  obrigatorios: z
+    .array(
+      valorObrigatoriaSchema.shape.valor.extend({
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+  prioridades: z
+    .array(
+      valorPrioridadeSchema.shape.valor.extend({
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+});
+export type MinhaConfiguracao = z.infer<typeof minhaConfiguracaoSchema>;
+
+export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
+  "metaSemanalPadrao",
+  "limiteConclusaoVideo",
+  "trilhaObrigatoria",
+  "prioridadeTrilha",
+];
+
+export const contextoMinhaConfiguracao = ({
+  empresaId,
+  usuarioId,
+}: Pick<
+  ContextoAutenticado,
+  "empresaId" | "usuarioId"
+>): ContextoConfiguracao => ({ empresaId, recorte: null, alunoId: usuarioId });
+
 export const configuracaoContrato = {
+  minhaConfiguracao: rotaAutenticada((base) =>
+    base.input(z.strictObject({})).output(minhaConfiguracaoSchema),
+  ),
   cadeia: rotaSessaoOuChaveApi((base) =>
     base
       .input(entradaCadeiaSchema)
@@ -287,6 +326,39 @@ const ordemDaCamada = {
   trilha: 3,
   aluno: 4,
 } satisfies Record<AlvoConfiguracao["camada"], number>;
+const ordenarSobrescritasVigentes = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+) =>
+  registros
+    .filter(
+      (registro) =>
+        registro.expiraEm === null || Date.parse(registro.expiraEm) > agora,
+    )
+    .sort(
+      (a, b) => ordemDaCamada[a.alvo.camada] - ordemDaCamada[b.alvo.camada],
+    );
+
+type DadoEscalarDaChave<Chave extends ChaveEscalar> = Extract<
+  ValorEscalar,
+  { chave: Chave }
+>;
+
+const ehDadoEscalarDaChave = <Chave extends ChaveEscalar>(
+  dado: ValorConfiguracao,
+  chave: Chave,
+): dado is DadoEscalarDaChave<Chave> => dado.chave === chave;
+
+const resolverEscalar = <Chave extends ChaveEscalar>(
+  chave: Chave,
+  vigentes: readonly SobrescritaConfiguracao[],
+): DadoEscalarDaChave<Chave> =>
+  vigentes.reduce<DadoEscalarDaChave<Chave>>(
+    (vencedora, { dado }) =>
+      ehDadoEscalarDaChave(dado, chave) ? dado : vencedora,
+    padroesConfiguracao[chave],
+  );
+
 export const resolverCadeiasConfiguracao = (
   chave: ChaveConfiguracao,
   registros: readonly SobrescritaConfiguracao[],
@@ -303,11 +375,7 @@ export const resolverCadeiasConfiguracao = (
     };
     grupos.set(null, { vencedora: padrao, cadeia: [padrao] });
   }
-  for (const registro of registros
-    .filter((r) => r.expiraEm === null || Date.parse(r.expiraEm) > agora)
-    .sort(
-      (a, b) => ordemDaCamada[a.alvo.camada] - ordemDaCamada[b.alvo.camada],
-    )) {
+  for (const registro of ordenarSobrescritasVigentes(registros, agora)) {
     const objeto = objetoDaSobrescrita(registro.dado);
     const grupo = grupos.get(objeto);
     grupos.set(objeto, {
@@ -320,6 +388,36 @@ export const resolverCadeiasConfiguracao = (
       a === b ? 0 : a === null || (b !== null && a < b) ? -1 : 1,
     )
     .map(([, cadeia]) => cadeia);
+};
+
+export const resolverMinhaConfiguracao = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): MinhaConfiguracao => {
+  const vigentes = ordenarSobrescritasVigentes(registros, agora);
+  const vencedoras = (chave: ChaveConfiguracao) =>
+    resolverCadeiasConfiguracao(
+      chave,
+      registros.filter((registro) => registro.dado.chave === chave),
+      agora,
+    ).map(({ vencedora }) => vencedora);
+  return {
+    metaSemanalPadrao: resolverEscalar("metaSemanalPadrao", vigentes).valor,
+    limiteConclusaoVideo: resolverEscalar("limiteConclusaoVideo", vigentes)
+      .valor,
+    obrigatorios: vencedoras("trilhaObrigatoria").flatMap(
+      ({ dado, textoVisivel }) =>
+        dado.chave === "trilhaObrigatoria"
+          ? [{ ...dado.valor, textoVisivel }]
+          : [],
+    ),
+    prioridades: vencedoras("prioridadeTrilha").flatMap(
+      ({ dado, textoVisivel }) =>
+        dado.chave === "prioridadeTrilha"
+          ? [{ ...dado.valor, textoVisivel }]
+          : [],
+    ),
+  };
 };
 
 /** As camadas da configuração, da mais geral para a mais específica. */

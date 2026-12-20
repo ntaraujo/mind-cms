@@ -17,7 +17,9 @@ import type { criarDefinidores } from "../../src/rotas/contexto";
 import {
   gravarSobrescrita,
   lerConfiguracao,
+  lerMinhaConfiguracao,
   listarSobrescritas,
+  registrarNegacaoMinhaConfiguracao,
   removerSobrescrita,
 } from "./servico";
 
@@ -73,7 +75,7 @@ const autorizarGlobal = (
 };
 
 export const criarRotasConfiguracao = (
-  { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  { autenticada, comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
 ) => {
   const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
@@ -88,6 +90,15 @@ export const criarRotasConfiguracao = (
     );
 
   return {
+    minhaConfiguracao: autenticada(
+      configuracaoContrato.minhaConfiguracao,
+    ).handler(async ({ context, errors }) => {
+      if (!context.papeis.includes("aluno")) {
+        await rodar(registrarNegacaoMinhaConfiguracao(context));
+        throw errors.SEM_PERMISSAO();
+      }
+      return rodar(lerMinhaConfiguracao(context));
+    }),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context, input, errors }) => {
         const { credencial } = context;
