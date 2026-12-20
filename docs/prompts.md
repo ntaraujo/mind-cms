@@ -55,6 +55,15 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Revisão independente do PR #41 (resumo fiel)**: juntar a base atual da #4 sem force-push; o mock deve recusar jornada fora do pacote com NAO_ENCONTRADO e o catálogo não pode trazer jornada vazia; o certificado de jornada conta os cursos dela que estão no pacote da empresa, com a mesma régua no mock e na tela; ids de Métricas iguais aos de Empresas e do catálogo; sem `??` e `||` de valor padrão, inclusive nos componentes do shadcn; árvore de rotas sem `@ts-nocheck`; meta semanal na faixa inteira do contrato; foco visível no menu.
 - **Correções da revisão**: tudo acima foi feito. O cabeçalho da árvore de rotas agora é configurado no plugin; o `as any` dentro dela é escrito pelo próprio gerador do TanStack Router e só sai com `disableTypes`, que apagaria a tipagem das rotas.
 
+## 2026-12-19 · Configuração em camadas (#8)
+
+- **Ferramenta**: ChatGPT/Codex.
+- **Objetivo**: entregar a resolução de configuração no contrato, mock e servidor, isolada dos módulos consumidores.
+- **Prompt (resumo fiel)**: implementar a issue #8 sobre a base do servidor, com análise de responsabilidade antes do código, nenhuma tela, e verificação manual da precedência, validade e reversão. Definir a porta pública para os consumidores, sem importar módulos entre si nem manter padrões ocultos nas rotas de quem consome.
+- **Correção feita no caminho**: sessão e chave passam pela mesma rota. Uma chave tem escopo por operação e o identificador público verificado registra a origem, sem guardar a credencial.
+- **Saída**: contrato tipado, mock, sobrescritas com RLS, registro transacional de `configuracao.alterada` e leitura com cadeia.
+- **Revisão do PR #38 (resumo fiel)**: separar o escopo global do tenant da sessão, manter Configuração e seu evento na mesma transação e restringir o escopo global à plataforma. Compartilhar a camada de origem com Privacidade e o tipo de meta semanal com Progresso. Verificar operação isolada, após a sucessora e repetida com outra entrada; o coordenador aprovou a mudança compartilhada em eventos e RLS nesta issue.
+
 ## 2026-12-19 · Eventos ao vivo (#21)
 
 - **Ferramenta**: OpenAI Codex.
@@ -72,6 +81,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Revisão independente do PR #43 (resumo fiel)**: usar o payload único de `tutor.respondido` do #32; consumidor de Notificações idempotente pelo id antes de qualquer efeito; falhas do tempo real, do service worker e do filtro visíveis, com prazo e retentativa que recria o worker; módulos do mock sem chamar funções internas uns dos outros; raio só de token; publicar `gravacao.anexada` e `titular.pedido_criado`; perfil inicial retomável; uma forma real de obter o QR da sala.
 - **Mudança de rumo (Nathan, pelo orquestrador)**: reinstalar Tailscale e Chromium sempre que o ambiente reiniciar; testar o modelo de dados pessoais no navegador e no celular emulado. Com o teste (q4 de 945 MB, ~3 GB, sem WebAssembly), o coordenador trocou o modelo para o `Xenova/bert-base-multilingual-cased-ner-hrl` em q8 (179 MB, menos de 1 s por frase). Depois, a lane passou a editar só `packages/ui` e `docs/prompts.md`: contrato, mock e servidor da #15 saíram do branch e serão entregues pelo Dots, a partir da lista enviada ao orquestrador.
 - **Segunda revisão independente do PR #43 (resumo fiel)**: sem laço de redirecionamento entre `/inicio` e `/sala` para conta só admin; `apagarConversa` com `agenda: "falhou"` não pode limpar a conversa como sucesso; falha do pedido de instalação visível; switch com alvo de 44 px e foco visível no botão de foto; "Por que estou vendo isso?" também em continuar e no lembrete de reflexão; roteiro manual com pedido de exclusão e uma ordem fora do comum. O orquestrador pediu a precedência admin, plataforma e aluno; como o painel admin ainda não existe neste app, a conta só admin cai numa tela de acesso explícita.
+
+## 2026-12-20 · Contrato único de atribuições (#48)
+
+- **Ferramenta**: assistente de desenvolvimento.
+- **Objetivo**: resolver a colisão entre as entregas de Configuração e Atribuições.
+- **Prompt (resumo fiel)**: manter camadas, padrões, escopo global explícito, RLS e outbox de Configuração; usar um registro canônico por chave, alvo e objeto, sem rotas ou eventos paralelos, propagando pelo contrato, mock e servidor.
+- **Saída**: uma família de rotas e um modelo de sobrescrita, com cadeias por objeto e migração gerada para banco de desenvolvimento recriado. Não converte dados legados nem altera o estado final.
 
 ## 2026-12-20 · Painel do admin da empresa (#16), primeiro trecho
 

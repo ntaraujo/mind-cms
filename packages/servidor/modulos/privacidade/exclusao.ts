@@ -1,17 +1,14 @@
 import {
   eventoDominioIdSchema,
   type AcaoExpurgoMarcador,
+  type ContextoAutenticado,
   type EventoDominio,
   type UsuarioId,
 } from "@mind/contrato";
 import { and, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
-import type {
-  ContextoBanco,
-  ErroBanco,
-  TransacaoComContexto,
-} from "../../src/banco/servico";
+import type { ErroBanco, TransacaoComContexto } from "../../src/banco/servico";
 import {
   consentimentos,
   marcadoresExclusao,
@@ -24,7 +21,7 @@ const janelaExclusaoMs = 30 * 24 * 60 * 60 * 1_000;
 // O lock só serializa operações concorrentes deste ator dentro do módulo.
 const serializarAtor = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
   transacao.consultas.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([contexto.empresaId, contexto.usuarioId])}, 0))`,
@@ -37,7 +34,7 @@ export class ExpurgoAindaNaoVenceu extends Data.TaggedError(
 
 const existeMarcador = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
   Effect.gen(function* () {
     yield* serializarAtor(transacao, contexto);
@@ -50,7 +47,7 @@ const existeMarcador = (
 
 export const exigirTitularNaoRemovido = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
   Effect.gen(function* () {
     if (yield* existeMarcador(transacao, contexto)) {
@@ -60,7 +57,7 @@ export const exigirTitularNaoRemovido = (
 
 export const vincularAtorAuditoria = (
   transacao: TransacaoComContexto,
-  contexto: ContextoBanco,
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
   ocorridoEm: Date,
 ): Effect.Effect<UsuarioId | null, ErroBanco> =>
   Effect.gen(function* () {
