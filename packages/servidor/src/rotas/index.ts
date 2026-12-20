@@ -1,5 +1,5 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato } from "@mind/contrato";
+import { contrato, type ClienteContrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -38,7 +38,8 @@ export const criarRouter = (
     );
 
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
-  const clienteEmpresas = createRouterClient(empresas);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(empresas);
   return {
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo: criarRotasAoVivo(definidores, {
@@ -59,6 +60,17 @@ export const criarRouter = (
       executar,
       prazos,
       removerTitular,
+      (empresaId) =>
+        Effect.tryPromise({
+          try: async () =>
+            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na consulta de empresa para auditoria", {
+                  cause,
+                }),
+        }),
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
