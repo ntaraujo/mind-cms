@@ -1,4 +1,5 @@
-import { contrato } from "@mind/contrato";
+import { contrato, errosCoordenacaoQr } from "@mind/contrato";
+import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
 import type { criarServicoBanco } from "../../src/banco/servico";
@@ -6,48 +7,100 @@ import type { criarDefinidores } from "../../src/rotas/contexto";
 import { AoVivoNaoEncontrado } from "./repositorio";
 import {
   AoVivoConflito,
+  AoVivoFalhaCoordenacao,
+  AoVivoPrazo,
   AoVivoSemPermissao,
   criarServicoAoVivo,
   type CoordenadorQrSala,
+  type ResolverPacoteAoVivo,
 } from "./servico";
 
 export interface DependenciasAoVivo {
   readonly banco: ReturnType<typeof criarServicoBanco>;
   readonly qr: CoordenadorQrSala;
+  readonly resolverPacote: ResolverPacoteAoVivo;
 }
 type Erros = {
-  readonly SEM_PERMISSAO: (options: { cause: unknown }) => Error;
-  readonly NAO_ENCONTRADO: (options: { cause: unknown }) => Error;
-  readonly CONFLITO: (options: { cause: unknown }) => Error;
+  readonly SEM_PERMISSAO: (options: { cause: AoVivoSemPermissao }) => Error;
+  readonly NAO_ENCONTRADO: (options: { cause: AoVivoNaoEncontrado }) => Error;
+  readonly CONFLITO: (options: {
+    cause: AoVivoConflito;
+    message?: string;
+  }) => Error;
+};
+type Servico = ReturnType<typeof criarServicoAoVivo>;
+
+const mensagemConflito = (erro: AoVivoConflito) => {
+  switch (erro.motivo) {
+    case "evento_encerrado":
+      return "Este encontro já terminou";
+    case "sem_sala":
+      return "A sessão não tem sala presencial";
+    case "sem_link":
+      return "A sessão não tem sala online";
+    case "fora_da_janela":
+      return "A operação está fora do horário disponível para a sessão";
+    case "qr_invalido":
+      return "Este QR não está vigente para esta sala";
+  }
+};
+
+const traduzir = (errors: Erros, causa: Error) => {
+  if (causa instanceof AoVivoSemPermissao)
+    return errors.SEM_PERMISSAO({ cause: causa });
+  if (causa instanceof AoVivoNaoEncontrado)
+    return errors.NAO_ENCONTRADO({ cause: causa });
+  if (causa instanceof AoVivoConflito) {
+    return errors.CONFLITO({ cause: causa, message: mensagemConflito(causa) });
+  }
+  if (causa instanceof ORPCError) return causa;
+  return new ORPCError("INTERNAL_SERVER_ERROR", { cause: causa });
 };
 
 export const criarRotasAoVivo = (
   { autenticada, comChaveApi }: ReturnType<typeof criarDefinidores>,
-  { banco, qr }: DependenciasAoVivo,
+  { banco, qr, resolverPacote }: DependenciasAoVivo,
 ) => {
-  const executar = <A, E>(
+  const executarServico = <A, E extends Error>(
+    corpo: (servico: Servico) => Effect.Effect<A, E>,
+  ) =>
+    Effect.scoped(
+      banco.pipe(
+        Effect.flatMap((db) =>
+          corpo(criarServicoAoVivo(db, qr, resolverPacote)),
+        ),
+      ),
+    );
+  const executar = <A, E extends Error>(
     errors: Erros,
-    corpo: (
-      servico: ReturnType<typeof criarServicoAoVivo>,
-    ) => Effect.Effect<A, E>,
+    corpo: (servico: Servico) => Effect.Effect<A, E>,
   ) =>
     Effect.runPromise(
-      Effect.scoped(
-        banco.pipe(
-          Effect.flatMap((db) => corpo(criarServicoAoVivo(db, qr))),
-          Effect.catchIf(
-            (e) => e instanceof AoVivoSemPermissao,
-            (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
-          ),
-          Effect.catchIf(
-            (e) => e instanceof AoVivoNaoEncontrado,
-            (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-          ),
-          Effect.catchIf(
-            (e) => e instanceof AoVivoConflito,
-            (cause) => Effect.fail(errors.CONFLITO({ cause })),
-          ),
-        ),
+      executarServico(corpo).pipe(
+        Effect.mapError((causa) => traduzir(errors, causa)),
+      ),
+    );
+  const executarQr = <A, E extends Error>(
+    errors: Erros,
+    corpo: (servico: Servico) => Effect.Effect<A, E>,
+  ) =>
+    Effect.runPromise(
+      executarServico(corpo).pipe(
+        Effect.mapError((causa) => {
+          if (causa instanceof AoVivoPrazo)
+            return new ORPCError("QR_PRAZO_EXCEDIDO", {
+              ...errosCoordenacaoQr.QR_PRAZO_EXCEDIDO,
+              defined: true,
+              cause: causa,
+            });
+          if (causa instanceof AoVivoFalhaCoordenacao)
+            return new ORPCError("QR_INDISPONIVEL", {
+              ...errosCoordenacaoQr.QR_INDISPONIVEL,
+              defined: true,
+              cause: causa,
+            });
+          return traduzir(errors, causa);
+        }),
       ),
     );
 
@@ -55,6 +108,9 @@ export const criarRotasAoVivo = (
   return {
     agenda: autenticada(a.agenda).handler(({ context, errors }) =>
       executar(errors, (s) => s.agenda(context)),
+    ),
+    daEmpresa: autenticada(a.daEmpresa).handler(({ context, errors }) =>
+      executar(errors, (s) => s.daEmpresa(context)),
     ),
     detalhe: autenticada(a.detalhe).handler(({ context, errors, input }) =>
       executar(errors, (s) => s.detalhe(context, input.eventoId)),
@@ -80,11 +136,11 @@ export const criarRotasAoVivo = (
         ),
     ),
     qrSala: autenticada(a.qrSala).handler(({ context, errors, input }) =>
-      executar(errors, (s) => s.qrSala(context, input.sessaoId)),
+      executarQr(errors, (s) => s.qrSala(context, input.sessaoId)),
     ),
     registrarPresencaQr: autenticada(a.registrarPresencaQr).handler(
       ({ context, errors, input }) =>
-        executar(errors, (s) =>
+        executarQr(errors, (s) =>
           s.registrarPresencaQr(context, input.sessaoId, input.codigoQr),
         ),
     ),
