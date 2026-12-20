@@ -17,11 +17,13 @@ Módulo documentado em [docs/modulos/conteudo.md](../../../../docs/modulos/conte
   Confere também anterior/próxima e acesso a versões específicas. A validação usa PG17
   limpo, RLS FORCE e papel da aplicação. No mock, a mesma sequência é
   percorrida pelo cliente usado pelo navegador. Não é QA de UI renderizada.
-- Para indexar, a composição fornece ao Tutor `aulaAtual` e `documentoAtual`
-  do leitor de serviço existente. Cada operação lê o ponteiro vigente e o
-  material publicado na mesma consulta. O Tutor chama a leitura após obter
-  exclusão mútua por fonte; o evento fornece o ID da fonte. A busca do aluno
-  usa `fontesAutorizadas`, com o pacote vigente da empresa.
+- Para indexar, a composição monta o cliente das rotas públicas
+  `conteudoVersoes.aulaAtual` e `conteudoVersoes.documentoAtual` com o fato
+  de publicação da tarefa no contexto oRPC. Esse contexto só autoriza a
+  fonte do fato; a entrada HTTP não concede essa autorização. Cada rota lê
+  o ponteiro vigente e o material publicado na mesma consulta. O Tutor chama
+  a rota após obter exclusão mútua por fonte. A busca do aluno usa
+  `fontesAutorizadas`, com o pacote vigente da empresa.
 - A gravação publicada automaticamente continua dependente da fonte
   verificada de Mídia e da decisão de produto sobre como ligar a
   gravação à aula ao vivo. Não são inferidos arquivos ou duração.

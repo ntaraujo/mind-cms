@@ -9,17 +9,31 @@ import {
   type AulaEditor,
   type AulaId,
   type ContextoAutenticado,
+  type ContextoIndexacaoConteudo,
   type EmpresaId,
   type CursoId,
   type JornadaComCursos,
   type ModuloId,
   type PacoteContratado,
+  type RotaImplementavel,
 } from "@mind/contrato";
+import { implement } from "@orpc/server";
 
 import type { AcervoMock } from "./conteudo-dados";
 import type { CursoCatalogo } from "./dados/catalogo";
 import type { ConteudoEvento } from "./saida";
 import type { criarDefinidores } from "./contexto";
+
+const indexacao = <T extends RotaImplementavel<"indexacao-conteudo">>(
+  rota: T,
+) =>
+  implement(rota)
+    .$context<ContextoIndexacaoConteudo>()
+    .use(({ context, errors, next }) => {
+      const publicacao = context.publicacaoParaIndexacao;
+      if (publicacao === null) throw errors.NAO_AUTENTICADO();
+      return next({ context: { publicacao } });
+    });
 
 interface ErrosMock {
   NAO_ENCONTRADO: () => Error;
@@ -328,11 +342,11 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           const atual = exigir(aulas.get(input.aulaId), errors);
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
+          const { cursoId } = exigir(modulos.get(atual.moduloId), errors);
           aulas.set(atual.id, { ...atual, publicada: atual.rascunho });
           versoes.set(versaoId, atual.rascunho);
-          acervo.aulasPublicadasAtuais.set(atual.id, atual.rascunho);
+          acervo.aulasPublicadasAtuais.set(atual.id, { versaoId, cursoId });
           acervo.atualizarPublicados();
-          const { cursoId } = exigir(modulos.get(atual.moduloId), errors);
           registrar(context.empresaId, new Date(), {
             tipo: "aula.publicada",
             payload: { aulaId: atual.id, cursoId, versaoId },
@@ -386,6 +400,7 @@ export const criarMockConteudo = (
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
           documentos.set(atual.id, { ...atual, publicado: atual.rascunho });
           versoesDocs.set(versaoId, { id: atual.id, dados: atual.rascunho });
+          acervo.documentosPublicadosAtuais.set(atual.id, versaoId);
           registrar(context.empresaId, new Date(), {
             tipo: "documento_apoio.publicado",
             payload: { documentoId: atual.id, versaoId },
@@ -397,12 +412,54 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagar(documentos, input.documentoId, errors);
+          acervo.documentosPublicadosAtuais.delete(input.documentoId);
           for (const [id, doc] of versoesDocs)
             if (doc.id === input.documentoId) versoesDocs.delete(id);
         },
       ),
     },
     conteudoVersoes: {
+      aulaAtual: indexacao(v.aulaAtual).handler(
+        ({ context, input, errors }) => {
+          const { publicacao } = context;
+          const { aulaId } = input;
+          if (
+            publicacao.tipo !== "aula.publicada" ||
+            publicacao.payload.aulaId !== aulaId
+          ) {
+            throw errors.SEM_PERMISSAO();
+          }
+          const { versaoId, cursoId } = exigir(
+            acervo.aulasPublicadasAtuais.get(aulaId),
+            errors,
+          );
+          const { publicado } = exigir(cursos.get(cursoId), errors);
+          return {
+            versaoId,
+            aula: exigir(versoes.get(versaoId), errors),
+            cursoId,
+            jornadaId: publicado === null ? null : publicado.jornadaId,
+          };
+        },
+      ),
+      documentoAtual: indexacao(v.documentoAtual).handler(
+        ({ context, input, errors }) => {
+          const { publicacao } = context;
+          const { documentoId } = input;
+          if (
+            publicacao.tipo !== "documento_apoio.publicado" ||
+            publicacao.payload.documentoId !== documentoId
+          ) {
+            throw errors.SEM_PERMISSAO();
+          }
+          const versaoId = exigir(
+            acervo.documentosPublicadosAtuais.get(documentoId),
+            errors,
+          );
+          const { id, dados } = exigir(versoesDocs.get(versaoId), errors);
+          return { versaoId, documento: { id, ...dados } };
+        },
+      ),
       aula: autenticada(v.aula).handler(async ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
         const versao = exigir(versoes.get(input.versaoId), errors);

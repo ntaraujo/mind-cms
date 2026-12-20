@@ -37,6 +37,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+
 ## 2026-12-19 · Retomada de Métricas (#13)
 
 - **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
@@ -106,3 +107,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: com o #77, Conteúdo deixa de responder o encontro do curso; a UI passa a compô-lo.
 - **Prompt do orquestrador (resumo fiel)**: em branch de UI próprio, isolado do #57, compor as rotas públicas de Conteúdo e Eventos só nas telas que exibem o encontro, conforme a decisão registrada no #34; usar o contrato existente e o #77 como referência; manter o comportamento do aluno; não alterar backend, mock ou registradores.
 - **Saída**: `lib/encontros.ts` lê `eventosAoVivo.agenda` e o `detalhe` dos eventos abertos e aplica `encontrosDosCursos`; catálogo, início, jornada e curso do aluno usam esse encontro.
+
+## 2026-12-20 · Leitura vigente de Conteúdo para indexação (sucessor do #77)
+
+- **Ferramenta**: OpenCode (GPT-6.2 Sol, Windows).
+- **Retificação de Nathan** ([#77](https://github.com/ntaraujo/mind-cms/pull/77#issuecomment-7893628562), [#32](https://github.com/ntaraujo/mind-cms/pull/32#issuecomment-7893628527)): o indexador lê a publicação vigente pela rota pública de Conteúdo no contrato, autorizada exclusivamente para a tarefa de indexação. Retirar a capacidade global de serviço introduzida no #77 para essa leitura.
+- **Recorte**: preservar as rotas históricas e de sessão e o desacoplamento de Agenda. A ligação do chamador, a exclusão mútua e o worker de Tutor ficam com #32/#76.

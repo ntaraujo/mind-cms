@@ -6,6 +6,7 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
+import { criarRotasIndexacaoConteudo } from "./indice";
 import {
   ConteudoNaoEncontrado,
   gestao,
@@ -229,6 +230,7 @@ export const criarRotasConteudo = (
       ),
     },
     conteudoVersoes: {
+      ...criarRotasIndexacaoConteudo(abrirBanco),
       aula: autenticada(v.aula).handler(({ context, errors, input }) =>
         executar(
           context,

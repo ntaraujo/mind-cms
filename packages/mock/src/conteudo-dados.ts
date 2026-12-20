@@ -6,6 +6,7 @@ import {
   type DocumentoEditor,
   type Jornada,
   type ModuloEditor,
+  type VersaoConteudoId,
 } from "@mind/contrato";
 
 import {
@@ -35,7 +36,14 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
   const aulas = new Map<AulaEditor["id"], AulaEditor>();
   const aulasPublicadasAtuais = new Map<
     AulaEditor["id"],
-    AulaEditor["publicada"]
+    {
+      readonly versaoId: VersaoConteudoId;
+      readonly cursoId: CursoEditor["id"];
+    } | null
+  >();
+  const documentosPublicadosAtuais = new Map<
+    DocumentoEditor["id"],
+    VersaoConteudoId
   >();
   const topologias = new Map<
     CursoEditor["id"],
@@ -122,11 +130,9 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
           rascunho: publicada,
           publicada,
         });
-        aulasPublicadasAtuais.set(resumo.id, publicada);
-        versoes.set(
-          versaoConteudoIdSchema.parse(`semente-${resumo.id}`),
-          publicada,
-        );
+        const versaoId = versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
+        aulasPublicadasAtuais.set(resumo.id, { versaoId, cursoId: id });
+        versoes.set(versaoId, publicada);
       }
     }
     fotografarTopologia(id);
@@ -154,10 +160,9 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       conteudo: textoRicoDe(corpo.replace(/^## /gm, "### ")),
     };
     documentos.set(id, { id, rascunho: publicado, publicado });
-    versoesDocs.set(versaoConteudoIdSchema.parse(`semente-${id}`), {
-      id,
-      dados: publicado,
-    });
+    const versaoId = versaoConteudoIdSchema.parse(`semente-${id}`);
+    documentosPublicadosAtuais.set(id, versaoId);
+    versoesDocs.set(versaoId, { id, dados: publicado });
   }
 
   let publicado = semente;
@@ -201,10 +206,15 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       for (const { modulo, aulas: membros } of topologia) {
         const resumos: AulaCatalogo["resumo"][] = [];
         for (const { id: membroId } of membros) {
-          const publicada = aulasPublicadasAtuais.get(membroId);
-          if (publicada === undefined)
+          const atual = aulasPublicadasAtuais.get(membroId);
+          if (atual === undefined)
             throw new Error(`Membro sem identidade no acervo: ${membroId}`);
-          if (publicada === null) continue;
+          if (atual === null) continue;
+          const publicada = versoes.get(atual.versaoId);
+          if (publicada === undefined)
+            throw new Error(
+              `Versão publicada ausente no acervo: ${atual.versaoId}`,
+            );
           const { id, tipo, titulo, duracaoMinutos } = publicada;
           const original = semente.aulas.get(id);
           const video = publicada.blocos.find(
@@ -290,6 +300,7 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
     fotografarTopologia,
     versoes,
     documentos,
+    documentosPublicadosAtuais,
     versoesDocs,
     atualizarPublicados,
     documentosPublicados,

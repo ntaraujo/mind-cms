@@ -15,7 +15,7 @@ import {
   moduloIdSchema,
   versaoConteudoIdSchema,
 } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rota as rotaComContexto, rotaAutenticada } from "./rota";
 
 export const dadosJornadaSchema = jornadaSchema.omit({ id: true });
 export const dadosCursoSchema = cursoDetalheSchema.omit({
@@ -132,10 +132,6 @@ export const versaoAulaPublicadaRefSchema = aulaId.extend(versaoId.shape);
 export const versaoDocumentoPublicadoRefSchema = documentoId.extend(
   versaoId.shape,
 );
-export const conteudoVersoesContrato = {
-  aula: rota(versaoAulaPublicadaRefSchema, aulaPublicadaSchema),
-  documento: rota(versaoDocumentoPublicadoRefSchema, documentoApoioSchema),
-};
 
 export type DadosJornada = z.infer<typeof dadosJornadaSchema>;
 export type DadosCurso = z.infer<typeof dadosCursoSchema>;
@@ -158,6 +154,16 @@ export const publicacaoAtualAulaParaIndiceSchema =
 export const publicacaoAtualDocumentoParaIndiceSchema = versaoId.extend({
   documento: documentoApoioSchema,
 });
+export const conteudoVersoesContrato = {
+  aula: rota(versaoAulaPublicadaRefSchema, aulaPublicadaSchema),
+  documento: rota(versaoDocumentoPublicadoRefSchema, documentoApoioSchema),
+  aulaAtual: rotaComContexto("indexacao-conteudo", (base) =>
+    base.input(aulaId).output(publicacaoAtualAulaParaIndiceSchema),
+  ),
+  documentoAtual: rotaComContexto("indexacao-conteudo", (base) =>
+    base.input(documentoId).output(publicacaoAtualDocumentoParaIndiceSchema),
+  ),
+};
 export const fontesPublicadasSchema = z.strictObject({
   aulas: z.array(versaoAulaPublicadaRefSchema.extend(cursoId.shape)).readonly(),
   documentos: z.array(versaoDocumentoPublicadoRefSchema).readonly(),

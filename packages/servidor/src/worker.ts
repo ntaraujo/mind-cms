@@ -139,6 +139,7 @@ export const atenderWorker = async (
   );
   const { matched, response } = await rpcHandler.handle(request, {
     prefix: "/rpc",
+    context: { publicacaoParaIndexacao: null },
   });
   if (matched) {
     return response;
