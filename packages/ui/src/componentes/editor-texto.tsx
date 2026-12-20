@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { ListItem } from "@tiptap/extension-list-item";
+import { EditorContent, Node, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   Bold,
@@ -27,8 +26,12 @@ import { cn } from "@/lib/utils";
  * Tab e Shift-Tab não mexem no recuo, então o que se vê no editor é o que se
  * salva, e o teclado segue levando o foco de um controle a outro.
  */
-const itemDeUmNivel = ListItem.extend({
+const itemDeUmNivel = Node.create({
+  name: "listItem",
   content: "paragraph",
+  defining: true,
+  parseHTML: () => [{ tag: "li" }],
+  renderHTML: ({ HTMLAttributes }) => ["li", HTMLAttributes, 0],
   addKeyboardShortcuts() {
     return {
       Enter: () => this.editor.commands.splitListItem(this.name),
