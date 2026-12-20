@@ -19,7 +19,7 @@ import {
 import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { buttonVariants } from "@/componentes/ui/button";
 import { chamar } from "../../contrato/erros";
-import { indexarAvanco } from "../../lib/catalogo";
+import { avancoDoCurso } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import { formatarDataLonga, plural } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
@@ -53,19 +53,18 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
 
 function TelaJornada() {
   const { jornada, cursos, progresso } = Route.useLoaderData();
-  const avanco = indexarAvanco(progresso);
   const cor = corDoPilar[jornada.pilar];
-  const concluidas = cursos.reduce(
-    (soma, curso) => soma + (avanco.get(curso.id)?.concluidas ?? 0),
-    0,
-  );
+  const concluidas = cursos.reduce((soma, curso) => {
+    const item = avancoDoCurso(progresso, curso.id);
+    return item === null ? soma : soma + item.concluidas;
+  }, 0);
   const total = cursos.reduce((soma, curso) => soma + curso.totalAulas, 0);
   const certificado = progresso.certificados.find(
     (item) => item.tipo === "jornada" && item.jornadaId === jornada.id,
   );
   const cursosConcluidos = cursos.filter((curso) => {
-    const item = avanco.get(curso.id);
-    return item !== undefined && item.concluidas === item.total;
+    const item = avancoDoCurso(progresso, curso.id);
+    return item !== null && item.concluidas === item.total;
   }).length;
 
   return (
@@ -118,7 +117,7 @@ function TelaJornada() {
         </h2>
         <ol className="flex flex-col gap-3">
           {cursos.map((curso, indice) => {
-            const item = avanco.get(curso.id) ?? null;
+            const item = avancoDoCurso(progresso, curso.id);
             const concluido = item !== null && item.concluidas === item.total;
             const iniciado = item !== null && item.concluidas > 0;
             return (

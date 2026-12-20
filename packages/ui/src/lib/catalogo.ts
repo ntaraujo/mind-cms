@@ -28,12 +28,15 @@ export const indexarCatalogo = (
     ),
   );
 
-export const indexarAvanco = (
+/**
+ * `progresso.meu` lista só os cursos com matrícula. Um curso que não está ali
+ * é um curso sem matrícula, e a tela mostra isso como "Não iniciado" (`null`).
+ */
+export const avancoDoCurso = (
   progresso: MeuProgresso,
-): ReadonlyMap<CursoId, AvancoCurso> =>
-  new Map(
-    progresso.cursos.map((curso): [CursoId, AvancoCurso] => [
-      curso.cursoId,
-      { concluidas: curso.aulasConcluidas, total: curso.totalAulas },
-    ]),
-  );
+  cursoId: CursoId,
+): AvancoCurso | null => {
+  const curso = progresso.cursos.find((item) => item.cursoId === cursoId);
+  if (curso === undefined) return null;
+  return { concluidas: curso.aulasConcluidas, total: curso.totalAulas };
+};

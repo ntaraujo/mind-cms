@@ -20,7 +20,7 @@ import {
 } from "../../componentes/pilar";
 import { buttonVariants } from "@/componentes/ui/button";
 import {
-  indexarAvanco,
+  avancoDoCurso,
   indexarCatalogo,
   type CursoComJornada,
 } from "../../lib/catalogo";
@@ -103,7 +103,6 @@ function TelaInicio() {
     Route.useLoaderData();
   const { perfil } = Route.useRouteContext();
   const cursos = indexarCatalogo(catalogo.jornadas);
-  const avanco = indexarAvanco(progresso);
   const cursoDe = (cursoId: CursoId): CursoComJornada => {
     const item = cursos.get(cursoId);
     if (item === undefined)
@@ -141,7 +140,7 @@ function TelaInicio() {
                   <CartaoCurso
                     curso={curso}
                     jornada={jornada}
-                    avanco={avanco.get(curso.id) ?? null}
+                    avanco={avancoDoCurso(progresso, curso.id)}
                     className="flex-1"
                   >
                     <p
@@ -332,7 +331,7 @@ function TelaInicio() {
                   <CartaoCurso
                     curso={curso}
                     jornada={jornada}
-                    avanco={avanco.get(curso.id) ?? null}
+                    avanco={avancoDoCurso(progresso, curso.id)}
                     className="flex-1"
                   >
                     <p className="rounded-quadro bg-cinza-50 p-3 text-sm">

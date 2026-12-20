@@ -64,11 +64,11 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
+/** O separador é sempre a seta: não recebe conteúdo próprio. */
 function BreadcrumbSeparator({
-  children,
   className,
   ...props
-}: React.ComponentProps<"li">) {
+}: Omit<React.ComponentProps<"li">, "children">) {
   return (
     <li
       data-slot="breadcrumb-separator"
@@ -77,7 +77,7 @@ function BreadcrumbSeparator({
       className={cn("[&>svg]:size-3.5", className)}
       {...props}
     >
-      {children ?? <ChevronRight />}
+      <ChevronRight />
     </li>
   );
 }
