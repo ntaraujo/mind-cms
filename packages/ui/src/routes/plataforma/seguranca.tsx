@@ -37,7 +37,10 @@ function Seguranca() {
     readonly RegistroAuditoriaPlataforma[]
   >([]);
   const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState<Error | null>(null);
+  const [erroAuditoria, setErroAuditoria] = useState<Error | null>(null);
+  const [errosAtendimento, setErrosAtendimento] = useState<
+    { pedidoId: ResumoPedidoTitular["id"]; falha: Error }[]
+  >([]);
   const emOperacao = useRef(false);
   useBlocker({
     shouldBlockFn: () => ocupado,
@@ -48,7 +51,7 @@ function Seguranca() {
     if (emOperacao.current) return;
     emOperacao.current = true;
     setOcupado(true);
-    setErro(null);
+    setErroAuditoria(null);
     try {
       const auditoria = await comPrazo(
         120_000,
@@ -60,7 +63,7 @@ function Seguranca() {
       setRegistros(auditoria.registros);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
+      setErroAuditoria(falha);
     } finally {
       emOperacao.current = false;
       setOcupado(false);
@@ -71,7 +74,6 @@ function Seguranca() {
     if (emOperacao.current) return;
     emOperacao.current = true;
     setOcupado(true);
-    setErro(null);
     try {
       const atendido = await comPrazo(
         120_000,
@@ -95,7 +97,10 @@ function Seguranca() {
       );
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
+      setErrosAtendimento((atuais) => [
+        ...atuais,
+        { pedidoId: pedido.id, falha },
+      ]);
     } finally {
       emOperacao.current = false;
       setOcupado(false);
@@ -105,7 +110,6 @@ function Seguranca() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-titulo-2">Segurança e LGPD</h1>
-      {erro === null ? null : <p role="alert">{erro.message}</p>}
       {ocupado ? <p role="status">Aguarde a conclusão da operação.</p> : null}
       <section className="flex flex-col gap-4">
         <h2 className="text-titulo-3">Pedidos de titulares</h2>
@@ -119,6 +123,13 @@ function Seguranca() {
             <p>
               Protocolo {pedido.id} · prazo {formatarDiaEHora(pedido.prazoEm)}
             </p>
+            {errosAtendimento
+              .filter((item) => item.pedidoId === pedido.id)
+              .map((item, indice) => (
+                <p key={indice} role="alert">
+                  {item.falha.message}
+                </p>
+              ))}
             {pedido.estado === "aberto" ? (
               <Button
                 disabled={ocupado}
@@ -139,6 +150,9 @@ function Seguranca() {
       </section>
       <section className="flex flex-col gap-4">
         <h2 className="text-titulo-3">Auditoria</h2>
+        {erroAuditoria === null ? null : (
+          <p role="alert">{erroAuditoria.message}</p>
+        )}
         <Label htmlFor="empresa-auditoria">Empresa</Label>
         <select
           id="empresa-auditoria"
