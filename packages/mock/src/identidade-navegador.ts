@@ -180,10 +180,6 @@ export const criarIdentidadeNavegador = (
           }
           const conta = contas.get(decisao.usuarioId);
           if (conta === undefined) return null;
-          if (conta.empresaId !== context.empresaId) {
-            negar(context, "identidade.removerTitular.pedidoInvalido");
-            throw errors.SEM_PERMISSAO();
-          }
           contas.delete(conta.id);
           revogarSessoes(conta.id, null);
           saida.registrar(conta.empresaId, new Date(), {
