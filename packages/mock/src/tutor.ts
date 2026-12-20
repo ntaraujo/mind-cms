@@ -403,7 +403,7 @@ export const criarMockTutor = (
     yield {
       tipo: "etapa",
       fase: "busca",
-      mensagem: `Procurando nas aulas da ${indice.jornadas.length === 1 ? "jornada" : "jornadas"} ${listaDeNomes(indice.jornadas.map((jornada: Jornada) => jornada.nome))} e nos documentos de apoio.`,
+      mensagem: `Procurando nas aulas ${indice.jornadas.length === 1 ? "da jornada" : "das jornadas"} ${listaDeNomes(indice.jornadas.map((jornada: Jornada) => jornada.nome))} e nos documentos de apoio.`,
     };
     const termos = radicais(pergunta);
     const pontuadas = indice.passagens
@@ -436,11 +436,15 @@ export const criarMockTutor = (
           : `Achei ${pontuadas.length === 1 ? "um trecho" : `${pontuadas.length} trechos`}; o mais próximo está em «${melhor.passagem.fonte.titulo}».`,
     };
 
-    // 6. Decidir: manter só o que responde de fato, sem repetir a fonte.
+    // 6. Decidir: manter só o que cobre a pergunta tanto quanto o melhor
+    // trecho, sem repetir a fonte.
+    const exigidos =
+      melhor === undefined
+        ? termos.size
+        : Math.max(Math.min(MINIMO_TERMOS, termos.size), melhor.acertos);
     const mantidas: typeof pontuadas = [];
     for (const item of pontuadas) {
-      const minimo = Math.min(MINIMO_TERMOS, termos.size);
-      if (item.acertos < minimo) continue;
+      if (item.acertos < exigidos) continue;
       if (
         mantidas.some(
           (outro) => outro.passagem.fonte.titulo === item.passagem.fonte.titulo,
