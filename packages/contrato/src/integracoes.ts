@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import type { EventoDominio } from "./eventos";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
-import { rotaSessaoOuChaveApi } from "./rota";
+import { receberSinalIntegracaoSchema } from "./recomendacao";
+import { rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
 export const tipoEventoSaidaSchema = z.enum([
@@ -66,6 +67,11 @@ export const integracoesEscoposApi = {
 } as const;
 
 export const integracoesContrato = {
+  receberSinal: rotaChaveApi((r) =>
+    r
+      .input(receberSinalIntegracaoSchema)
+      .output(z.strictObject({ eventoId: eventoDominioIdSchema })),
+  ),
   destinos: {
     listar: rotaSessaoOuChaveApi((r) =>
       r

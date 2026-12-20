@@ -3,6 +3,7 @@ import {
   integracoesContrato,
   integracoesEscoposApi,
   type CredencialGestao,
+  type EventoDaEmpresa,
 } from "@mind/contrato";
 import { Clock, Effect } from "effect";
 import {
@@ -10,6 +11,7 @@ import {
   type criarServicoBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
+import { sinaisIntegracao } from "./schema";
 import { type criarDefinidores } from "../../src/rotas/contexto";
 import {
   alterarEventosDestino,
@@ -34,7 +36,7 @@ const permitida = (
     : credencial.contexto.escopos.includes(integracoesEscoposApi[escopo]);
 
 export const criarRotasIntegracoes = (
-  { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  { comChaveApi, comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
 ) => {
   const executar: BancoComContexto["executar"] = (contexto, corpo) =>
@@ -69,6 +71,44 @@ export const criarRotasIntegracoes = (
 
   const r = integracoesContrato;
   return {
+    receberSinal: comChaveApi(r.receberSinal).handler(
+      ({ context, input, errors }) => {
+        if (!context.escopos.includes(integracoesEscoposApi.sinais))
+          throw errors.SEM_PERMISSAO();
+        return operar({ tipo: "chave-api", contexto: context }, (tx) =>
+          Effect.gen(function* () {
+            const id = eventoDominioIdSchema.parse(crypto.randomUUID());
+            const recebidoEm = new Date(
+              yield* Clock.currentTimeMillis,
+            ).toISOString();
+            const payload = {
+              ...input,
+              origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
+            } satisfies Extract<
+              Extract<EventoDaEmpresa, { tipo: "sinal.recebido" }>["payload"],
+              { origem: { tipo: "integracao" } }
+            >;
+            yield* tx.consultas.insert(sinaisIntegracao).values({
+              empresaId: context.empresaId,
+              eventoId: id,
+              recebidoEm,
+              validadeAte: input.validoAte,
+              payload,
+            });
+            yield* tx.registrarEvento({
+              id,
+              tipo: "sinal.recebido",
+              versao: 1,
+              empresa: context.empresaId,
+              ocorridoEm: recebidoEm,
+              payload,
+            });
+            return { eventoId: id };
+          }),
+        );
+      },
+    ),
+
     destinos: {
       listar: comSessaoOuChaveApi(r.destinos.listar).handler(
         async ({ context: { credencial }, errors }) => {

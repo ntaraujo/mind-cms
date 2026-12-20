@@ -10,6 +10,7 @@ import {
   type DestinoWebhook,
   type EmpresaId,
   type EntregaWebhook,
+  type EventoDaEmpresa,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
@@ -23,7 +24,7 @@ interface RegistroDestino {
 
 /** Demonstra somente gestão e leitura de histórico; nunca envia webhooks. */
 export const criarMockIntegracoes = (
-  { comSessaoOuChaveApi }: Definidores,
+  { comChaveApi, comSessaoOuChaveApi }: Definidores,
   saida: Pick<SaidaEventos, "registrar">,
 ) => {
   const registrarNegacao = (contexto: ContextoAutenticado, recurso: string) =>
@@ -107,8 +108,32 @@ export const criarMockIntegracoes = (
     return registro?.empresaId === empresaId ? registro : undefined;
   };
 
+  const sinais: {
+    empresaId: EmpresaId;
+    payload: Extract<EventoDaEmpresa, { tipo: "sinal.recebido" }>["payload"];
+  }[] = [];
   const rotas = integracoesContrato;
   return {
+    receberSinal: comChaveApi(rotas.receberSinal).handler(
+      ({ context, input, errors }) => {
+        if (!context.escopos.includes(integracoesEscoposApi.sinais))
+          throw errors.SEM_PERMISSAO();
+        const payload: Extract<
+          EventoDaEmpresa,
+          { tipo: "sinal.recebido" }
+        >["payload"] = {
+          ...input,
+          origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
+        };
+        sinais.push({ empresaId: context.empresaId, payload });
+        const recebido = saida.registrar(context.empresaId, new Date(), {
+          tipo: "sinal.recebido",
+          payload,
+        });
+        return { eventoId: recebido.evento.id };
+      },
+    ),
+
     destinos: {
       listar: comSessaoOuChaveApi(rotas.destinos.listar).handler(
         ({ context: { credencial }, errors }) => {
