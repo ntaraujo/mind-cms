@@ -22,16 +22,16 @@ ferramenta (`store: false`).
 3. Disponibilize as variáveis abaixo **só no ambiente local**. Não copie
    tokens ou cookies para o Git, relatórios, logs ou comandos compartilhados.
 
-| Variável | Conteúdo |
-|---|---|
-| `MIND_AVALIACAO_TUTOR_URL` | Origem do Worker real local, como `http://127.0.0.1:8787` |
-| `MIND_AVALIACAO_SESSOES` | Lista JSON de objetos `{ "grupo": "padrao", "empresaId": "<id>", "cookie": "<cabeçalho de sessão>" }`. Use o nome exato da empresa para cada um dos dois grupos restritos. |
-| `MIND_AVALIACAO_VERSAO_PROMPT` | Identificador da revisão de prompt em execução |
-| `MIND_AVALIACAO_VERSAO_REGRA` | Identificador da revisão das regras do Tutor em execução |
-| `MIND_AVALIACAO_VERSAO_CONTEUDO` | Identificador da revisão indexada do conteúdo/FAQ |
-| `MIND_AVALIACAO_TUTOR_MODELO` | Modelo principal realmente configurado no Tutor |
-| `MIND_AVALIACAO_JUIZ_MODELO` | Identificador de modelo juiz mais forte que o Tutor, com saída estruturada |
-| `MIND_AVALIACAO_JUIZ_CHAVE` | Chave de desenvolvimento para o juiz |
+| Variável                         | Conteúdo                                                                                                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIND_AVALIACAO_TUTOR_URL`       | Origem do Worker real local, como `http://127.0.0.1:8787`                                                                                                                  |
+| `MIND_AVALIACAO_SESSOES`         | Lista JSON de objetos `{ "grupo": "padrao", "empresaId": "<id>", "cookie": "<cabeçalho de sessão>" }`. Use o nome exato da empresa para cada um dos dois grupos restritos. |
+| `MIND_AVALIACAO_VERSAO_PROMPT`   | Identificador da revisão de prompt em execução                                                                                                                             |
+| `MIND_AVALIACAO_VERSAO_REGRA`    | Identificador da revisão das regras do Tutor em execução                                                                                                                   |
+| `MIND_AVALIACAO_VERSAO_CONTEUDO` | Identificador da revisão indexada do conteúdo/FAQ                                                                                                                          |
+| `MIND_AVALIACAO_TUTOR_MODELO`    | Modelo principal realmente configurado no Tutor                                                                                                                            |
+| `MIND_AVALIACAO_JUIZ_MODELO`     | Identificador de modelo juiz mais forte que o Tutor, com saída estruturada                                                                                                 |
+| `MIND_AVALIACAO_JUIZ_CHAVE`      | Chave de desenvolvimento para o juiz                                                                                                                                       |
 
 ## Ler o resultado
 
