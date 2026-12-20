@@ -45,6 +45,12 @@ export class ProgressoNaoEncontrado extends Data.TaggedError(
   "ProgressoNaoEncontrado",
 )<{ readonly recurso: string }> {}
 
+export class ConclusaoDeAulaSemData extends Data.TaggedError(
+  "ConclusaoDeAulaSemData",
+)<{
+  readonly aulaId: AulaId;
+}> {}
+
 export class ConflitoProgresso extends Data.TaggedError("ConflitoProgresso")<{
   readonly motivo: string;
 }> {}

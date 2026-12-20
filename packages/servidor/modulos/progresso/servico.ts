@@ -31,6 +31,7 @@ import type {
   ProgressoAulaBanco,
 } from "./banco";
 import {
+  ConclusaoDeAulaSemData,
   ConflitoProgresso,
   ProgressoNaoEncontrado,
   type AulaNoProgresso,
@@ -65,14 +66,15 @@ const projetarAula = (
   registro: ProgressoAulaBanco | undefined,
   limite: number,
 ): ProgressoAula => {
-  const situacao = registro?.situacao ?? "nao_iniciada";
+  const situacao = registro === undefined ? "nao_iniciada" : registro.situacao;
   switch (aula.tipo) {
     case "video":
       return {
         tipo: "video",
         aulaId: aula.id,
         situacao,
-        posicaoSegundos: registro?.posicaoAtualSegundos ?? 0,
+        posicaoSegundos:
+          registro === undefined ? 0 : registro.posicaoAtualSegundos,
         fracaoAssistida:
           registro === undefined
             ? 0
@@ -104,10 +106,13 @@ const projetarCurso = (
   const aulas = curso.aulas.map((aula) =>
     projetarAula(aula, porId.get(aula.id), limite),
   );
-  const ultima = registros.reduce<number | null>((atual, registro) => {
-    const ms = registro.atualizadaEm.getTime();
-    return atual === null ? ms : Math.max(atual, ms);
-  }, matricula?.criadaEm.getTime() ?? null);
+  const ultima = registros.reduce<number | null>(
+    (atual, registro) => {
+      const ms = registro.atualizadaEm.getTime();
+      return atual === null ? ms : Math.max(atual, ms);
+    },
+    matricula === undefined ? null : matricula.criadaEm.getTime(),
+  );
   return {
     cursoId: curso.id,
     jornadaId: curso.jornadaId,
@@ -410,7 +415,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       const trechos =
         aula.tipo === "video" && acao.tipo === "video"
           ? consolidarTrechos(
-              anterior?.trechosAssistidos ?? [],
+              anterior === undefined ? [] : anterior.trechosAssistidos,
               acao.trechos,
               aula.duracaoSegundos,
             )
@@ -420,7 +425,8 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         aula.tipo === "video" && acao.tipo === "video"
           ? Math.min(acao.posicaoSegundos, aula.duracaoSegundos)
           : 0;
-      const situacaoAnterior = anterior?.situacao ?? "nao_iniciada";
+      const situacaoAnterior =
+        anterior === undefined ? "nao_iniciada" : anterior.situacao;
       const situacao = transitarAula(
         situacaoAnterior,
         aula.tipo === "video"
@@ -436,9 +442,20 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
           new Error("Transição de aula não iniciou a aula"),
         );
       }
+      let concluidaEm: Date | null = null;
+      if (situacao === "concluida") {
+        if (anterior !== undefined && anterior.situacao === "concluida") {
+          if (anterior.concluidaEm === null) {
+            return yield* new ConclusaoDeAulaSemData({ aulaId: aula.id });
+          }
+          concluidaEm = anterior.concluidaEm;
+        } else {
+          concluidaEm = agora;
+        }
+      }
       const registro: ProgressoAulaBanco = {
         ...repo.titular,
-        id: anterior?.id ?? crypto.randomUUID(),
+        id: anterior === undefined ? crypto.randomUUID() : anterior.id,
         matriculaId: matricula.id,
         aulaId: aula.id,
         cursoId: curso.id,
@@ -448,9 +465,8 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         trechosAssistidos: trechos,
         duracaoTotalSegundos:
           aula.tipo === "video" ? aula.duracaoSegundos : null,
-        iniciadaEm: anterior?.iniciadaEm ?? agora,
-        concluidaEm:
-          situacao === "concluida" ? (anterior?.concluidaEm ?? agora) : null,
+        iniciadaEm: anterior === undefined ? agora : anterior.iniciadaEm,
+        concluidaEm,
         atualizadaEm: agora,
       };
       yield* repo.gravarAvanco(registro);
