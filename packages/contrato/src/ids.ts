@@ -66,12 +66,6 @@ export const pedidoTitularIdSchema = z
   .brand<"PedidoTitularId">();
 export type PedidoTitularId = z.infer<typeof pedidoTitularIdSchema>;
 
-export const prazoPedidoTitularIdSchema = z
-  .string()
-  .min(1)
-  .brand<"PrazoPedidoTitularId">();
-export type PrazoPedidoTitularId = z.infer<typeof prazoPedidoTitularIdSchema>;
-
 export const registroAuditoriaIdSchema = z
   .string()
   .min(1)

@@ -1,5 +1,5 @@
 import type {
-  AcaoAuditoria,
+  RegistroAuditoria,
   CategoriaDadoPessoal,
   ConsentimentoId,
   DecisaoConsentimento,
@@ -77,6 +77,11 @@ export const pedidosTitular = pgTable.withRLS(
     }).notNull(),
     atendidoEm: timestamp("atendido_em", { withTimezone: true, mode: "date" }),
     atendidoPor: text("atendido_por").$type<UsuarioId>(),
+    tentativaAprovacao: text("tentativa_aprovacao"),
+    aprovacaoExpiraEm: timestamp("aprovacao_expira_em", {
+      withTimezone: true,
+      mode: "date",
+    }),
     aprovadoPor: text("aprovado_por").$type<UsuarioId>(),
     remocaoConfirmadaEm: timestamp("remocao_confirmada_em", {
       withTimezone: true,
@@ -102,7 +107,7 @@ export const registrosAuditoria = pgTable.withRLS(
     id: text("id").primaryKey().$type<RegistroAuditoriaId>(),
     empresaId: text("empresa_id").notNull().$type<EmpresaId>(),
     usuarioId: text("usuario_id").$type<UsuarioId>(),
-    acao: text("acao").notNull().$type<AcaoAuditoria>(),
+    acao: text("acao").notNull().$type<RegistroAuditoria["acao"]>(),
     recurso: text("recurso").notNull(),
     origem: text("origem").notNull().$type<OrigemAuditoria>(),
     ocorridoEm: timestamp("ocorrido_em", {

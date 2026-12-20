@@ -169,11 +169,15 @@ export const acaoExpurgoMarcadorSchema = expurgoMarcadorPayloadSchema
   });
 export type AcaoExpurgoMarcador = z.infer<typeof acaoExpurgoMarcadorSchema>;
 
+export const acaoRegistroAuditoriaSchema = acaoAuditoriaSchema.or(
+  z.literal("falha_remocao"),
+);
+
 export const registroAuditoriaSchema = z.strictObject({
   id: registroAuditoriaIdSchema,
   empresaId: empresaIdSchema,
   usuarioId: usuarioIdSchema.nullable(),
-  acao: acaoAuditoriaSchema,
+  acao: acaoRegistroAuditoriaSchema,
   recurso: z.string().min(1),
   origem: origemAuditoriaSchema,
   ocorridoEm: z.iso.datetime(),

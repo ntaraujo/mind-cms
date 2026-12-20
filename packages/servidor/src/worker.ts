@@ -80,14 +80,16 @@ const consumirLote = (
             return;
           }
           yield* registrarRecebimento(evento, (transacao, eventoRecebido) =>
-            eventoRecebido.tipo === "privacidade.marcador_expurgo_agendado"
-              ? agendarExpurgoPrivacidade(env, eventoRecebido)
-              : Effect.gen(function* () {
-                  yield* consumirEventoPrivacidade(transacao, eventoRecebido);
-                  yield* projetarEvento(transacao.consultas, eventoRecebido);
-                }),
+            Effect.gen(function* () {
+              yield* consumirEventoPrivacidade(transacao, eventoRecebido);
+              yield* projetarEvento(transacao.consultas, eventoRecebido);
+            }),
           );
         }),
+      (evento) =>
+        evento.tipo === "privacidade.marcador_expurgo_agendado"
+          ? agendarExpurgoPrivacidade(env, evento)
+          : Effect.void,
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 

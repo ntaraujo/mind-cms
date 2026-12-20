@@ -10,7 +10,7 @@ import {
   registroAuditoriaIdSchema,
   somarDiasPrazoTitular,
   usuarioIdSchema,
-  type AcaoAuditoria,
+  limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
   type PedidoTitular,
@@ -70,14 +70,17 @@ export const criarMockPrivacidade = (
   const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
   const aprovacoes = new Map<
     PedidoTitular["id"],
-    ContextoAutenticado["usuarioId"]
+    {
+      readonly usuarioId: ContextoAutenticado["usuarioId"];
+      readonly expiraEm: number;
+    }
   >();
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria = [auditoriaDemo];
 
   const auditar = (
     contexto: ContextoAutenticado,
-    acao: AcaoAuditoria,
+    acao: RegistroAuditoria["acao"],
     recurso: string,
   ) => {
     auditoria.push({
@@ -112,7 +115,9 @@ export const criarMockPrivacidade = (
       return { estado: "invalido" };
     }
     if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
-    return aprovacoes.get(pedidoId) === contexto.usuarioId
+    const aprovacao = aprovacoes.get(pedidoId);
+    return aprovacao?.usuarioId === contexto.usuarioId &&
+      aprovacao.expiraEm > Date.now()
       ? { estado: "autorizado", usuarioId: pedido.usuarioId }
       : { estado: "invalido" };
   };
@@ -169,12 +174,41 @@ export const criarMockPrivacidade = (
         }
         if (pedido.estado === "atendido") throw errors.CONFLITO();
         if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
-          aprovacoes.set(pedido.id, context.usuarioId);
-          await removerTitular({ pedidoId: pedido.id }).catch(
-            (cause: unknown) => {
-              throw errors.FALHA_REMOCAO_TITULAR({ cause });
-            },
-          );
+          const aprovacao = {
+            usuarioId: context.usuarioId,
+            expiraEm: Date.now() + limiteRemocaoTitularMs,
+          };
+          aprovacoes.set(pedido.id, aprovacao);
+          let temporizador: ReturnType<typeof setTimeout> | undefined;
+          const prazo = new Error("Prazo da remoção vencido");
+          try {
+            await Promise.race([
+              removerTitular({ pedidoId: pedido.id }),
+              new Promise<never>((_, rejeitar) => {
+                temporizador = setTimeout(
+                  () => rejeitar(prazo),
+                  limiteRemocaoTitularMs,
+                );
+              }),
+            ]);
+          } catch (erro) {
+            const causa: Error =
+              erro instanceof Error
+                ? erro
+                : new Error("Falha de Identidade", { cause: erro });
+            auditar(
+              context,
+              "falha_remocao",
+              causa === prazo
+                ? "privacidade.remocao.prazo"
+                : "privacidade.remocao.falha",
+            );
+            throw errors.FALHA_REMOCAO_TITULAR({ cause: causa });
+          } finally {
+            if (temporizador !== undefined) clearTimeout(temporizador);
+            if (aprovacoes.get(pedido.id) === aprovacao)
+              aprovacoes.delete(pedido.id);
+          }
         }
         const atual = pedidos.get(input.pedidoId);
         if (atual === undefined) throw errors.NAO_ENCONTRADO();
@@ -187,7 +221,6 @@ export const criarMockPrivacidade = (
           atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
         } satisfies PedidoTitular;
         pedidos.set(novo.id, novo);
-        aprovacoes.delete(novo.id);
         return novo;
       },
     ),
