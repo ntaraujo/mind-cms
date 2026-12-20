@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b8c5b01b-0e70-4b37-8248-3564be2bc65d",
+  "prevIds": [
+    "d4d5f606-e1d0-415d-8a85-f6f91432963c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notificacao_preferencias",
+        "sequencia"
+      ],
+      "writes": [
+        "s|col|public.notificacao_preferencias.sequencia",
+        "n|col|public.notificacao_preferencias.sequencia",
+        "e|col|public.notificacao_preferencias.sequencia"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_preferencias",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notificacao_enviadas",
+        "sequencia"
+      ],
+      "writes": [
+        "s|colprop|public.notificacao_enviadas.sequencia.type",
+        "s|colprop|public.notificacao_enviadas.sequencia.default"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_enviadas",
+        "n|sch|public",
+        "n|col|public.notificacao_enviadas.sequencia"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "sequencia",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"notificacao_enviadas\",\"sequencia\"]",
+      "set": {
+        "type": "bigint"
+      }
+    }
+  ]
+}

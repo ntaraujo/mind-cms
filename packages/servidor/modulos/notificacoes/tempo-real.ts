@@ -5,7 +5,6 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { withEventMeta, ORPCError } from "@orpc/server";
-import { DurableObject } from "cloudflare:workers";
 import { Effect } from "effect";
 import { and, eq } from "drizzle-orm";
 
@@ -22,54 +21,10 @@ import {
 import type { AcompanharNotificacoes } from "./rotas";
 import { notificacoesEnviadas } from "./schema";
 
+import type { NotificacoesDaEmpresa } from "./canal-tempo-real";
+
 const prazoConexaoMs = 10 * 60 * 1000;
-const despertar = "novo";
-
-export class NotificacoesDaEmpresa extends DurableObject {
-  abrir(usuarioId: UsuarioId): Response {
-    const par = new WebSocketPair();
-    const navegador = par[0];
-    const interno = par[1];
-    this.ctx.acceptWebSocket(interno, [usuarioId]);
-    interno.serializeAttachment({ ultimoEntregue: null });
-    return new Response(null, { status: 101, webSocket: navegador });
-  }
-
-  despertar(usuarioId: UsuarioId): void {
-    const falhas: Error[] = [];
-    for (const conexao of this.ctx.getWebSockets(usuarioId)) {
-      if (conexao.readyState !== WebSocket.OPEN) continue;
-      try {
-        conexao.send(despertar);
-      } catch (cause) {
-        falhas.push(
-          new Error("Falha ao despertar uma conexão de Notificações", {
-            cause,
-          }),
-        );
-      }
-    }
-    if (falhas.length > 0)
-      throw new AggregateError(falhas, "Falha em conexões de Notificações");
-  }
-
-  override webSocketMessage(
-    conexao: WebSocket,
-    mensagem: string | ArrayBuffer,
-  ): void {
-    if (typeof mensagem === "string" && /^\d+$/.test(mensagem)) {
-      conexao.serializeAttachment({ ultimoEntregue: mensagem });
-    }
-  }
-
-  override webSocketClose(conexao: WebSocket): void {
-    conexao.close(1000);
-  }
-
-  override webSocketError(conexao: WebSocket): void {
-    conexao.close(1011, "Falha na conexão de notificações");
-  }
-}
+export { NotificacoesDaEmpresa } from "./canal-tempo-real";
 
 const resolverCursor = (
   tx: TransacaoComContexto,

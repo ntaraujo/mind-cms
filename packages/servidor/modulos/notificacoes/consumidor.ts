@@ -56,6 +56,7 @@ const gravar = (
     empresaId,
     usuarioId,
   }: { readonly empresaId: EmpresaId; readonly usuarioId: UsuarioId },
+  sequencia: bigint,
   origem: EventoDominioId,
   ocorridaEm: string,
   agora: number,
@@ -64,13 +65,15 @@ const gravar = (
 ) =>
   Effect.gen(function* () {
     const id = notificacaoIdSchema.parse(crypto.randomUUID());
-    const lidaEm = agora - Date.parse(ocorridaEm) > DIA_MS ? ocorridaEm : null;
+    const lidaEm =
+      agora - Date.parse(ocorridaEm) > DIA_MS ? new Date(ocorridaEm) : null;
     const gravadas = yield* transacao.consultas
       .insert(notificacoesEnviadas)
       .values({
         empresaId,
         usuarioId,
         origem,
+        sequencia,
         id,
         encontro,
         lidaEm,
@@ -118,9 +121,22 @@ const estadoEmOrdem = (
         ],
         set: { usuarioId: dono.usuarioId },
       })
-      .returning({ preferencias: preferenciasNotificacao.preferencias });
+      .returning({
+        preferencias: preferenciasNotificacao.preferencias,
+        sequencia: preferenciasNotificacao.sequencia,
+      });
     if (linha === undefined) return yield* new PreferenciaNaoRetornada();
-    return linha.preferencias;
+    const sequencia = linha.sequencia + 1n;
+    yield* consultas
+      .update(preferenciasNotificacao)
+      .set({ sequencia })
+      .where(
+        and(
+          eq(preferenciasNotificacao.empresaId, dono.empresaId),
+          eq(preferenciasNotificacao.usuarioId, dono.usuarioId),
+        ),
+      );
+    return { preferencias: linha.preferencias, sequencia };
   });
 
 export const consumirNotificacao = (
@@ -141,7 +157,10 @@ export const consumirNotificacao = (
         // Ordem estável de aquisição para eventos concorrentes com vários alunos.
         for (const usuarioId of [...new Set(destinatarios)].sort()) {
           const dono = { empresaId: evento.empresa, usuarioId };
-          const preferencias = yield* estadoEmOrdem(transacao, dono);
+          const { preferencias, sequencia } = yield* estadoEmOrdem(
+            transacao,
+            dono,
+          );
           if (!preferencias.evento) continue;
           const anteriores = yield* transacao.consultas
             .select({ eventoId: encontrosConfirmadosNotificacao.eventoId })
@@ -156,6 +175,7 @@ export const consumirNotificacao = (
           yield* gravar(
             transacao,
             dono,
+            sequencia,
             evento.id,
             evento.ocorridoEm,
             agora,
@@ -177,7 +197,10 @@ export const consumirNotificacao = (
       case "inscricao.confirmada": {
         const { usuarioId, eventoId } = evento.payload;
         const dono = { empresaId: evento.empresa, usuarioId };
-        const preferencias = yield* estadoEmOrdem(transacao, dono);
+        const { preferencias, sequencia } = yield* estadoEmOrdem(
+          transacao,
+          dono,
+        );
         yield* transacao.consultas
           .insert(encontrosConfirmadosNotificacao)
           .values({ ...dono, eventoId })
@@ -192,6 +215,7 @@ export const consumirNotificacao = (
         yield* gravar(
           transacao,
           dono,
+          sequencia,
           evento.id,
           evento.ocorridoEm,
           agora,
@@ -210,7 +234,10 @@ export const consumirNotificacao = (
         if (agora - Date.parse(evento.ocorridoEm) > JANELA_LEMBRETE_MS) return;
         const { usuarioId, aulaId } = evento.payload;
         const dono = { empresaId: evento.empresa, usuarioId };
-        const preferencias = yield* estadoEmOrdem(transacao, dono);
+        const { preferencias, sequencia } = yield* estadoEmOrdem(
+          transacao,
+          dono,
+        );
         if (!preferencias.lembrete_reflexao) return;
         const lembrete = yield* fontes
           .lembreteDaAula(evento.empresa, usuarioId, aulaId)
@@ -219,6 +246,7 @@ export const consumirNotificacao = (
         yield* gravar(
           transacao,
           dono,
+          sequencia,
           evento.id,
           evento.ocorridoEm,
           agora,
