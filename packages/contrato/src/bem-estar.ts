@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { pilarSchema } from "./conteudo";
-import { consentimentoIdSchema, usuarioIdSchema } from "./ids";
+import { consentimentoIdSchema, jornadaIdSchema, usuarioIdSchema } from "./ids";
 import { finalidadeConsentimentoSchema } from "./privacidade";
 import { rotaAutenticada } from "./rota";
 
@@ -109,7 +109,42 @@ export type CheckinRespondidoPayload = z.infer<
   typeof checkinRespondidoPayloadSchema
 >;
 
+export const minimoRespondentesBemEstar = 5;
+
+export const filtroAgregadosBemEstarSchema = z.strictObject({
+  inicio: z.iso.datetime(),
+  fim: z.iso.datetime(),
+  jornadaId: jornadaIdSchema.nullable(),
+});
+export type FiltroAgregadosBemEstar = z.infer<
+  typeof filtroAgregadosBemEstarSchema
+>;
+
+export const agregadosBemEstarSchema = z.strictObject({
+  pulso: z
+    .array(
+      z.strictObject({
+        pilar: pilarSchema,
+        media: z.number().nullable(),
+        respondentes: z.int().nonnegative(),
+      }),
+    )
+    .readonly(),
+  temas: z
+    .array(
+      z.strictObject({
+        tema: z.string().min(1),
+        pessoas: z.int().min(minimoRespondentesBemEstar),
+      }),
+    )
+    .readonly(),
+});
+export type AgregadosBemEstar = z.infer<typeof agregadosBemEstarSchema>;
+
 export const bemEstarContrato = {
+  agregados: rotaAutenticada((base) =>
+    base.input(filtroAgregadosBemEstarSchema).output(agregadosBemEstarSchema),
+  ),
   questionarioAtivo: rotaAutenticada((base) =>
     base.output(questionarioAtivoSchema),
   ),
