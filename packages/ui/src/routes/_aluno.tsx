@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 import { Carregando } from "../componentes/estados";
 import { EstruturaAluno } from "../componentes/estrutura";
 import { chamar } from "../contrato/erros";
+import { destinoDaConta } from "../lib/papeis";
 
 /** Toda tela do aluno passa por aqui: sem sessão, volta para o login. */
 export const Route = createFileRoute("/_aluno")({
@@ -12,6 +13,8 @@ export const Route = createFileRoute("/_aluno")({
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
     if (!resultado.ok) throw new Error(resultado.mensagem);
+    const destino = destinoDaConta(resultado.valor.papeis);
+    if (destino !== "/inicio") throw redirect({ to: destino });
     const perfil = await context.cliente.identidade.perfil();
     return { sessao: resultado.valor, perfil };
   },
