@@ -74,7 +74,7 @@ export const sobrescritasConfiguracaoDemo = [
 
 export const criarMockConfiguracao = (
   { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
-  saida: Pick<SaidaEventos, "registrar">,
+  saida: Pick<SaidaEventos, "registrar" | "registrarConfiguracaoGlobal">,
   iniciais: readonly SobrescritaConfiguracao[] = [],
 ) => {
   const sobrescritas = new Map(
@@ -138,13 +138,16 @@ export const criarMockConfiguracao = (
     return vencedora.dado;
   };
 
-  const registrarAlteracaoDaEmpresa = (
+  const registrarAlteracao = (
     { alvo, chave }: IdentificadorSobrescrita,
     acao: "gravada" | "removida",
   ) => {
-    // A alteração global precisa de um envelope global, não do tenant da sessão.
-    if (alvo.camada === "global") return;
-    saida.registrar(alvo.empresaId, new Date(), {
+    const agora = new Date();
+    if (alvo.camada === "global") {
+      saida.registrarConfiguracaoGlobal(agora, { alvo, chave, acao });
+      return;
+    }
+    saida.registrar(alvo.empresaId, agora, {
       tipo: "configuracao.alterada",
       payload: { alvo, chave, acao },
     });
@@ -176,7 +179,7 @@ export const criarMockConfiguracao = (
         const registro: SobrescritaConfiguracao = { ...input, origem };
         const entrada = { chave: dado.chave, alvo };
         sobrescritas.set(indexar(entrada), registro);
-        registrarAlteracaoDaEmpresa(entrada, "gravada");
+        registrarAlteracao(entrada, "gravada");
         return registro;
       },
     ),
@@ -193,7 +196,7 @@ export const criarMockConfiguracao = (
           throw errors.SEM_PERMISSAO();
         }
         const removida = sobrescritas.delete(indexar(input));
-        if (removida) registrarAlteracaoDaEmpresa(input, "removida");
+        if (removida) registrarAlteracao(input, "removida");
         return { removida };
       },
     ),

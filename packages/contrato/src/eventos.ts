@@ -10,7 +10,11 @@ import { tutorRespondidoPayloadSchema } from "./tutor";
 import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
 
-import { configuracaoAlteradaPayloadSchema } from "./configuracao";
+import {
+  alvoDaEmpresaConfiguracaoSchema,
+  alvoGlobalConfiguracaoSchema,
+  configuracaoAlteradaPayloadSchema,
+} from "./configuracao";
 import {
   empresaCriadaPayloadSchema,
   pacoteAlteradoPayloadSchema,
@@ -92,12 +96,26 @@ const eventoMidiaEnviada = envelopeEventoBase.extend({
   payload: payloadMidiaEnviadaSchema,
 });
 
-export const eventoDominioSchema = z.discriminatedUnion("tipo", [
-  eventoSistemaExemplo,
-  envelopeEventoBase.extend({
-    tipo: z.literal("configuracao.alterada"),
-    payload: configuracaoAlteradaPayloadSchema,
+const eventoConfiguracaoGlobal = envelopeEventoBase.extend({
+  tipo: z.literal("configuracao.alterada"),
+  empresa: z.null(),
+  payload: configuracaoAlteradaPayloadSchema.extend({
+    alvo: alvoGlobalConfiguracaoSchema,
   }),
+});
+
+const eventoConfiguracaoDaEmpresa = envelopeEventoBase
+  .extend({
+    tipo: z.literal("configuracao.alterada"),
+    payload: configuracaoAlteradaPayloadSchema.extend({
+      alvo: alvoDaEmpresaConfiguracaoSchema,
+    }),
+  })
+  .refine(({ empresa, payload }) => empresa === payload.alvo.empresaId);
+
+const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
+  eventoSistemaExemplo,
+  eventoConfiguracaoDaEmpresa,
   evento("titular.pedido_criado").extend({
     payload: pedidoTitularCriadoPayloadSchema,
   }),
@@ -141,5 +159,11 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoMidiaEnviada,
 ]);
 
+export const eventoDominioSchema = z.union([
+  eventoDaEmpresaSchema,
+  eventoConfiguracaoGlobal,
+]);
+export type EventoDaEmpresa = z.infer<typeof eventoDaEmpresaSchema>;
+export type EventoConfiguracaoGlobal = z.infer<typeof eventoConfiguracaoGlobal>;
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;
 export type ErroEventoInvalido = z.ZodError;

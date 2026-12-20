@@ -37,8 +37,10 @@ export const sobrescritasConfiguracao = pgTable.withRLS(
   },
   (tabela) => {
     const daEmpresa = sql`${tabela.camada} <> 'global' and ${tabela.empresaId} = current_setting('app.empresa_id', true)`;
-    const global = sql`${tabela.camada} = 'global' and ${tabela.empresaId} is null and nullif(current_setting('app.empresa_id', true), '') is not null`;
-    const alteracaoGlobal = sql`${global} and current_setting('app.configuracao_global', true) = 'sim'`;
+    const global = sql`${tabela.camada} = 'global' and ${tabela.empresaId} is null`;
+    const escopoGlobal = sql`current_setting('app.escopo', true) = 'configuracao-global'`;
+    const leituraGlobal = sql`(${global}) and ((${escopoGlobal}) or nullif(current_setting('app.empresa_id', true), '') is not null)`;
+    const alteracaoGlobal = sql`(${global}) and (${escopoGlobal})`;
     return [
       unique("sobrescritas_configuracao_alvo_unico")
         .on(tabela.chave, tabela.camada, tabela.empresaId, tabela.alvoId)
@@ -50,7 +52,7 @@ export const sobrescritasConfiguracao = pgTable.withRLS(
       pgPolicy("sobrescritas_configuracao_leitura", {
         for: "select",
         to: papelAplicacao,
-        using: sql`(${daEmpresa}) or (${global})`,
+        using: sql`(${daEmpresa}) or (${leituraGlobal})`,
       }),
       pgPolicy("sobrescritas_configuracao_alteracao", {
         for: "all",
