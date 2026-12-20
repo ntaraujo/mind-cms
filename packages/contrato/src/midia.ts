@@ -109,7 +109,16 @@ export const errosLeituraMidia = {
   },
 };
 
+export const verificarGravacaoSchema = z.strictObject({
+  empresaId: empresaIdSchema,
+  arquivoId: arquivoMidiaIdSchema,
+});
+export type VerificarGravacao = z.infer<typeof verificarGravacaoSchema>;
+
 export const midiaContrato = {
+  verificarGravacao: rotaAutenticada((base) =>
+    base.input(verificarGravacaoSchema).output(z.null()),
+  ),
   pedirUrlUpload: rotaAutenticada((base) =>
     base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
   ),
