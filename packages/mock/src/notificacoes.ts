@@ -8,6 +8,7 @@ import {
   type EmpresaId,
   type EventoAoVivoId,
   type EventoAoVivoResumo,
+  type EventoDaEmpresa,
   type EventoDominio,
   type EventoDominioId,
   type LeiturasNotificacoes,
@@ -95,7 +96,7 @@ export const criarMockNotificacoes = (
   };
 
   const entregar = (
-    evento: EventoDominio,
+    evento: EventoDaEmpresa,
     usuarioId: UsuarioId,
     dados: Omit<Notificacao, "id" | "criadaEm" | "lidaEm">,
     agora: Date,
