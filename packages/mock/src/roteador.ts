@@ -38,6 +38,7 @@ import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
+import { criarLeitorBemEstarLigadoMock } from "./configuracao-bem-estar";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
@@ -119,12 +120,18 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
  */
-export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
+export const criarMock = (
+  arquivos: ArquivosConteudo,
+  cookie: CookieSessao,
+  resolverChaveApi: ResolvedorContextos["chaveApi"],
+) => {
   const catalogo = carregarCatalogo(arquivos);
   const empresas = new Map(
     empresasIniciais.map((empresa) => [empresa.id, empresa]),
   );
-  const saida = new SaidaEventos();
+  const saida = new SaidaEventos(({ eventoId, tipo }) => {
+    console.error("Falha de entrega na saída do mock", { eventoId, tipo });
+  });
   const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
   const perfis = criarMockPerfilInicial(
     catalogo,
@@ -149,7 +156,7 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         papeis: usuario.papeis,
       };
     },
-    chaveApi: () => null,
+    chaveApi: resolverChaveApi,
   };
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
@@ -535,14 +542,27 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
         }),
     }),
     bemEstar: criarMockBemEstar(definidores, {
+      lerBemEstarLigado: criarLeitorBemEstarLigadoMock(),
       saida,
       privacidade: createRouterClient(mockPrivacidade),
     }),
     notificacoes: criarMockNotificacoes(definidores, {
       saida,
-      catalogo,
-      acaoDoAplique,
-      usuarios: usuariosMock,
+      alunosDaEmpresa: (empresaId) =>
+        usuariosMock
+          .filter(
+            (usuario) =>
+              usuario.empresaId === empresaId &&
+              usuario.papeis.includes("aluno"),
+          )
+          .map((usuario) => usuario.id),
+      lembreteDaAula: (aulaId) => {
+        const aula = catalogo.aulas.get(aulaId);
+        if (aula === undefined)
+          throw new Error(`Aula concluída fora do catálogo: ${aulaId}`);
+        const acao = acaoDoAplique(aula);
+        return acao === null ? null : { titulo: aula.resumo.titulo, acao };
+      },
       eventosAoVivo: clienteEventosAoVivo,
     }),
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então

@@ -10,14 +10,13 @@ import {
   type EventoAoVivoResumo,
   type EventoDominio,
   type EventoDominioId,
+  type LeiturasNotificacoes,
   type Notificacao,
   type PreferenciasNotificacao,
   type UsuarioId,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
-import type { AulaCatalogo, Catalogo } from "./dados/catalogo";
-import type { UsuarioMock } from "./dados/contas";
 import type { SaidaEventos } from "./saida";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -50,28 +49,28 @@ interface CaixaDoAluno {
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
 }
 
+/** Leituras mínimas, posteriores ao commit, sem uma sessão de aluno. */
+export interface PortasNotificacoesMock extends LeiturasNotificacoes {
+  readonly saida: Pick<SaidaEventos, "eventos" | "ouvir" | "registrar">;
+  readonly eventosAoVivo: Pick<ClienteContrato["eventosAoVivo"], "inscrever">;
+}
+
 /**
  * Notificações em memória. Consome os eventos da saída (agenda, inscrição
  * e aula concluída) uma vez por id, antes de qualquer efeito, e entrega cada
  * notificação nova a quem está acompanhando, sem consulta periódica. As
  * inscrições que usa são projeções dos próprios eventos; a ação
  * rápida confirma presença pela rota pública de Eventos ao vivo.
- *
- * `prioridade.definida` ainda não tem payload no contrato (é da
- * Recomendação, #22), então não há o que notificar com ele aqui.
  */
 export const criarMockNotificacoes = (
   { autenticada }: Definidores,
-  dependencias: {
-    readonly saida: SaidaEventos;
-    readonly catalogo: Catalogo;
-    readonly acaoDoAplique: (aula: AulaCatalogo) => string | null;
-    readonly usuarios: readonly UsuarioMock[];
-    readonly eventosAoVivo: Pick<ClienteContrato["eventosAoVivo"], "inscrever">;
-  },
+  {
+    saida,
+    alunosDaEmpresa,
+    lembreteDaAula,
+    eventosAoVivo,
+  }: PortasNotificacoesMock,
 ) => {
-  const { saida, catalogo, acaoDoAplique, usuarios, eventosAoVivo } =
-    dependencias;
   const caixas = new Map<string, CaixaDoAluno>();
   const processados = new Set<EventoDominioId>();
   const inscricoes = new Set<string>();
@@ -156,19 +155,13 @@ export const criarMockNotificacoes = (
       case "evento.agendado": {
         const resumo = evento.payload;
         if (terminou(resumo, agora)) return;
-        for (const usuario of usuarios) {
-          if (
-            usuario.empresaId !== evento.empresa ||
-            !usuario.papeis.includes("aluno")
-          ) {
-            continue;
-          }
+        for (const usuarioId of alunosDaEmpresa(evento.empresa)) {
           const inscrito = inscricoes.has(
-            inscricao(evento.empresa, usuario.id, resumo.id),
+            inscricao(evento.empresa, usuarioId, resumo.id),
           );
           entregar(
             evento,
-            usuario.id,
+            usuarioId,
             {
               tipo: "evento",
               titulo: `Novo encontro: ${resumo.titulo}`,
@@ -209,19 +202,15 @@ export const criarMockNotificacoes = (
         ) {
           return;
         }
-        const aula = catalogo.aulas.get(aulaId);
-        if (aula === undefined) {
-          throw new Error(`Aula concluída fora do catálogo: ${aulaId}`);
-        }
-        const acao = acaoDoAplique(aula);
-        if (acao === null) return;
+        const lembrete = lembreteDaAula(aulaId);
+        if (lembrete === null) return;
         entregar(
           evento,
           usuarioId,
           {
             tipo: "lembrete_reflexao",
-            titulo: `Conseguiu aplicar? «${aula.resumo.titulo}»`,
-            texto: acao,
+            titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
+            texto: lembrete.acao,
             destino: { tipo: "aula", aulaId },
             acaoRapida: null,
           },
