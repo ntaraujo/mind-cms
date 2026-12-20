@@ -39,33 +39,56 @@ export const criarRotasNotificacoes = (
   });
   return {
     registrarAparelho: autenticada.registrarAparelho.handler(
-      async ({ context, input }) => ({
+      async ({ context, input, signal }) => ({
         aparelhoId: await Effect.runPromise(
-          repositorio.registrarAparelho(context, input),
+          repositorio
+            .registrarAparelho(context, input)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
         ),
       }),
     ),
-    caixa: autenticada.caixa.handler(({ context }) =>
-      Effect.runPromise(repositorio.caixa(context)),
+    caixa: autenticada.caixa.handler(({ context, signal }) =>
+      Effect.runPromise(
+        repositorio.caixa(context).pipe(Effect.timeout("30 seconds")),
+        signal === undefined ? undefined : { signal },
+      ),
     ),
     marcarLida: autenticada.marcarLida.handler(
-      async ({ context, input, errors }) => {
+      async ({ context, input, errors, signal }) => {
         const notificacao = await Effect.runPromise(
-          repositorio.marcarLida(context, input.notificacaoId, false),
+          repositorio
+            .marcarLida(context, input.notificacaoId, false)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
         );
         if (notificacao === null) throw errors.NAO_ENCONTRADO();
         return notificacao;
       },
     ),
-    marcarTodasLidas: autenticada.marcarTodasLidas.handler(({ context }) =>
-      Effect.runPromise(repositorio.marcarTodasLidas(context)),
+    marcarTodasLidas: autenticada.marcarTodasLidas.handler(
+      ({ context, signal }) =>
+        Effect.runPromise(
+          repositorio
+            .marcarTodasLidas(context)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
+        ),
     ),
-    preferencias: autenticada.preferencias.handler(({ context }) =>
-      Effect.runPromise(repositorio.preferencias(context)),
+    preferencias: autenticada.preferencias.handler(({ context, signal }) =>
+      Effect.runPromise(
+        repositorio.preferencias(context).pipe(Effect.timeout("30 seconds")),
+        signal === undefined ? undefined : { signal },
+      ),
     ),
     ajustarPreferencias: autenticada.ajustarPreferencias.handler(
-      ({ context, input }) =>
-        Effect.runPromise(repositorio.ajustarPreferencias(context, input)),
+      ({ context, input, signal }) =>
+        Effect.runPromise(
+          repositorio
+            .ajustarPreferencias(context, input)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
+        ),
     ),
     acaoRapida: autenticada.acaoRapida.handler(
       async ({ context, input, errors, signal }) => {
