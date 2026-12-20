@@ -558,6 +558,7 @@ function NovaSessao({
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (enviando) return;
     const entrada = montar();
     if (typeof entrada === "string") {
       setErro(entrada);
@@ -604,6 +605,7 @@ function NovaSessao({
           <div className="flex flex-col gap-2 md:col-span-2">
             <Label htmlFor={`${id}-nome`}>Título da sessão</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-nome`}
               required
               value={titulo}
@@ -616,6 +618,7 @@ function NovaSessao({
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-inicio`}>Início</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-inicio`}
               type="datetime-local"
               required
@@ -629,6 +632,7 @@ function NovaSessao({
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-fim`}>Fim</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-fim`}
               type="datetime-local"
               required
@@ -732,6 +736,7 @@ function NovaSessao({
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-sala`}>Sala</Label>
               <Input
+                readOnly={enviando}
                 id={`${id}-sala`}
                 required
                 value={sala}
@@ -746,6 +751,7 @@ function NovaSessao({
             <div className="flex flex-col gap-2 md:col-span-2">
               <Label htmlFor={`${id}-link`}>Link da sala online</Label>
               <Input
+                readOnly={enviando}
                 id={`${id}-link`}
                 type="url"
                 inputMode="url"
@@ -766,7 +772,7 @@ function NovaSessao({
             {erro}
           </p>
           <div className="md:col-span-2">
-            <Button type="submit" disabled={enviando}>
+            <Button type="submit" aria-disabled={enviando}>
               {enviando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
               ) : null}

@@ -46,6 +46,7 @@ export function FormCurso({
 
   const enviar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    if (enviando) return;
     const jornada = jornadas.find((item) => item.id === jornadaId);
     if (jornada === undefined) {
       setErro("Escolha a jornada do curso.");
@@ -77,6 +78,7 @@ export function FormCurso({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-titulo`}>Título</Label>
         <Input
+          readOnly={enviando}
           id={`${id}-titulo`}
           required
           value={titulo}
@@ -89,6 +91,7 @@ export function FormCurso({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-subtitulo`}>Subtítulo</Label>
         <Input
+          readOnly={enviando}
           id={`${id}-subtitulo`}
           required
           value={subtitulo}
@@ -123,6 +126,7 @@ export function FormCurso({
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-duracao`}>Duração em minutos</Label>
         <Input
+          readOnly={enviando}
           id={`${id}-duracao`}
           type="number"
           inputMode="numeric"
@@ -139,6 +143,7 @@ export function FormCurso({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-descricao`}>Descrição</Label>
         <Textarea
+          readOnly={enviando}
           id={`${id}-descricao`}
           required
           rows={4}
@@ -152,6 +157,7 @@ export function FormCurso({
       <div className="flex flex-col gap-2 md:col-span-2">
         <Label htmlFor={`${id}-objetivos`}>Objetivos, um por linha</Label>
         <Textarea
+          readOnly={enviando}
           id={`${id}-objetivos`}
           required
           rows={4}
@@ -169,7 +175,7 @@ export function FormCurso({
         {erro}
       </p>
       <div className="md:col-span-2">
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" aria-disabled={enviando}>
           {enviando ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}

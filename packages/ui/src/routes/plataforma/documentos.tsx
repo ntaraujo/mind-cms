@@ -62,18 +62,21 @@ function EdicaoDocumento({
   );
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   // O texto segue editável durante o salvamento. Se mudar depois do clique,
   // a edição fica aberta e avisa, em vez de fechar e perder a mudança.
   const atual = useRef({ titulo, conteudo });
   atual.current = { titulo, conteudo };
 
   const salvar = async () => {
+    if (salvando) return;
     if (conteudo === null) {
       setErro("O documento não pode ficar sem texto.");
       return;
     }
     setSalvando(true);
     setErro(null);
+    setAviso(null);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.editarDocumento(
         {
@@ -94,9 +97,9 @@ function EdicaoDocumento({
     }
     if (
       atual.current.titulo !== titulo ||
-      atual.current.conteudo !== conteudo
+      JSON.stringify(atual.current.conteudo) !== JSON.stringify(conteudo)
     ) {
-      setErro(
+      setAviso(
         "O rascunho foi salvo como estava quando você clicou em Salvar. Você mudou o texto depois; salve de novo para gravar a mudança.",
       );
       await router.invalidate();
@@ -115,6 +118,7 @@ function EdicaoDocumento({
           value={titulo}
           onChange={(campo) => {
             setErro(null);
+            setAviso(null);
             setTitulo(campo.target.value);
           }}
         />
@@ -123,15 +127,26 @@ function EdicaoDocumento({
         id={`${id}-conteudo`}
         rotulo={`Texto de ${rotuloTipo[documento.rascunho.tipo]}`}
         valor={conteudo}
-        aoMudar={setConteudo}
+        aoMudar={(valor) => {
+          setAviso(null);
+          setConteudo(valor);
+        }}
       />
+      {aviso === null ? null : (
+        <p
+          role="status"
+          className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold"
+        >
+          {aviso}
+        </p>
+      )}
       {erro === null ? null : (
         <p role="alert" className="text-sm font-bold text-destructive">
           {erro}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={salvando} onClick={() => void salvar()}>
+        <Button aria-disabled={salvando} onClick={() => void salvar()}>
           {salvando ? (
             <LoaderCircle aria-hidden className="animate-spin" />
           ) : null}

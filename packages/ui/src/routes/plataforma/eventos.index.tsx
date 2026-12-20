@@ -142,6 +142,7 @@ function NovoEvento({
 
   const criar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    if (enviando) return;
     if (jornada === undefined) {
       setErro("Escolha a jornada do evento.");
       return;
@@ -202,6 +203,7 @@ function NovoEvento({
           <div className="flex flex-col gap-2 md:col-span-2">
             <Label htmlFor={`${id}-nome`}>Título</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-nome`}
               required
               value={titulo}
@@ -256,6 +258,7 @@ function NovoEvento({
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-inicio`}>Início</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-inicio`}
               type="datetime-local"
               required
@@ -269,6 +272,7 @@ function NovoEvento({
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-duracao`}>Duração em minutos</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-duracao`}
               type="number"
               inputMode="numeric"
@@ -285,6 +289,7 @@ function NovoEvento({
           <div className="flex flex-col gap-2 md:col-span-2">
             <Label htmlFor={`${id}-local`}>Local</Label>
             <Input
+              readOnly={enviando}
               id={`${id}-local`}
               required
               placeholder="Auditório, endereço ou sala online"
@@ -302,7 +307,7 @@ function NovoEvento({
             {erro}
           </p>
           <div className="md:col-span-2">
-            <Button type="submit" disabled={enviando}>
+            <Button type="submit" aria-disabled={enviando}>
               {enviando ? (
                 <LoaderCircle aria-hidden className="animate-spin" />
               ) : null}
