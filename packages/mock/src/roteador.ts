@@ -34,6 +34,8 @@ import {
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { criarChavesApiMock } from "./identidade-chaves";
+import { criarMockIntegracoes } from "./integracoes";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
@@ -126,7 +128,8 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
 export const criarMock = (
   arquivos: ArquivosConteudo,
   cookie: CookieSessao,
-  resolverChaveApi: ResolvedorContextos["chaveApi"],
+  resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
+  lerCredencialChaveApi: () => string | null,
 ) => {
   const catalogo = carregarCatalogo(arquivos);
   const empresas = new Map(
@@ -145,6 +148,7 @@ export const criarMock = (
   );
   const documentosTutor = fontesDosDocumentosTutorMock(arquivos);
   const sessoes = new Map<string, UsuarioId>();
+  const chavesApi = criarChavesApiMock(saida);
 
   /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
   const resolver: ResolvedorContextos = {
@@ -159,7 +163,13 @@ export const criarMock = (
         papeis: usuario.papeis,
       };
     },
-    chaveApi: resolverChaveApi,
+    chaveApi: () => {
+      const credencial = lerCredencialChaveApi();
+      // Uma credencial informada é julgada por Identidade, sem outra via se falhar.
+      return credencial === null
+        ? resolverChaveApiDoHospedeiro()
+        : chavesApi.resolverChaveApi(credencial);
+    },
   };
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
@@ -180,6 +190,13 @@ export const criarMock = (
     definidores,
     (empresaId) => empresas.get(empresaId)?.pacote,
     (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
+    (empresaId, usuarioId) =>
+      usuariosMock.some(
+        (usuario) =>
+          usuario.empresaId === empresaId &&
+          usuario.id === usuarioId &&
+          usuario.papeis.includes("aluno"),
+      ),
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
@@ -479,6 +496,7 @@ export const criarMock = (
 
   return {
     identidade: {
+      chavesApi: chavesApi.criarRotas(definidores),
       membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
         autenticada,
         usuariosMock,
@@ -549,6 +567,7 @@ export const criarMock = (
           payload,
         }),
     }),
+    integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
       lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
