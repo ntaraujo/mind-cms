@@ -5,6 +5,7 @@ import { criarMockConteudo } from "./conteudo";
 import {
   aplicarMascaramento,
   consentiuTemasReflexao,
+  padroesConfiguracao,
   contrato,
   errosBase,
   eventoEncerrado,
@@ -103,6 +104,7 @@ export interface CookieSessao {
 const DIA_MS = 24 * 60 * 60 * 1000;
 const JANELA_LEMBRETE_DIAS = 10;
 const MAXIMO_RECOMENDADOS = 3;
+const LIMITE_PADRAO = padroesConfiguracao.limiteConclusaoVideo.valor;
 
 /** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
 const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
@@ -204,6 +206,8 @@ export const criarMock = (
     (empresa, em, fato) => saida.registrar(empresa, em, fato),
   );
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
+  const clienteConfiguracao = createRouterClient(mockConfiguracao.router);
+  const configuracaoDoAluno = () => clienteConfiguracao.minhaConfiguracao({});
   const mockPrivacidade = criarMockPrivacidade(
     resolver,
     removerTitularNaoIntegrado,
@@ -340,7 +344,7 @@ export const criarMock = (
     });
 
   const concluido = (usuario: UsuarioMock, curso: CursoCatalogo) => {
-    const progresso = estado.progressoCurso(usuario.id, curso);
+    const progresso = estado.progressoCurso(usuario.id, curso, LIMITE_PADRAO);
     return progresso.aulasConcluidas === progresso.totalAulas;
   };
 
@@ -481,7 +485,11 @@ export const criarMock = (
       .sort((a, b) => b.quando - a.quando);
     const proximaDoCursoRecente = visiveis
       .flatMap((curso) => {
-        const progresso = estado.progressoCurso(usuario.id, curso);
+        const progresso = estado.progressoCurso(
+          usuario.id,
+          curso,
+          LIMITE_PADRAO,
+        );
         const proxima = curso.aulas.find(
           (aula) => registros.get(aula.resumo.id)?.situacao !== "concluida",
         );
@@ -791,19 +799,24 @@ export const criarMock = (
     progresso: {
       doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
       matricular: autenticada(contrato.progresso.matricular).handler(
-        ({ input, context, errors }) => {
+        async ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
           if (curso === undefined) throw errors.NAO_ENCONTRADO();
+          const { limiteConclusaoVideo } = await configuracaoDoAluno();
           estado.matricular(usuario.id, curso, new Date());
-          return estado.progressoCurso(usuario.id, curso);
+          return estado.progressoCurso(usuario.id, curso, limiteConclusaoVideo);
         },
       ),
-      meu: autenticada(contrato.progresso.meu).handler(({ context }) => {
+      meu: autenticada(contrato.progresso.meu).handler(async ({ context }) => {
+        const { limiteConclusaoVideo, metaSemanalPadrao } =
+          await configuracaoDoAluno();
         const usuario = usuarioDe(context.usuarioId);
         const agora = new Date();
         const cursos = cursosVisiveis(usuario)
-          .map((curso) => estado.progressoCurso(usuario.id, curso))
+          .map((curso) =>
+            estado.progressoCurso(usuario.id, curso, limiteConclusaoVideo),
+          )
           .filter((progresso) => progresso.matricula !== null);
         const registros = estado.registros(usuario.id);
         const minutosEstudados = [...registros.entries()].reduce(
@@ -826,7 +839,7 @@ export const criarMock = (
             ).length,
             minutosEstudados,
           },
-          metaSemanal: estado.metaSemanal(usuario.id, agora),
+          metaSemanal: estado.metaSemanal(usuario.id, agora, metaSemanalPadrao),
           cursos,
           certificados: [...aluno.certificados].reverse(),
           reflexoes: [...aluno.reflexoes].sort((a, b) =>
@@ -835,18 +848,28 @@ export const criarMock = (
         };
       }),
       doCurso: autenticada(contrato.progresso.doCurso).handler(
-        ({ input, context, errors }) => {
+        async ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
           if (curso === undefined) throw errors.NAO_ENCONTRADO();
-          return estado.progressoCurso(usuario.id, curso);
+          return estado.progressoCurso(
+            usuario.id,
+            curso,
+            (await configuracaoDoAluno()).limiteConclusaoVideo,
+          );
         },
       ),
       daAula: autenticada(contrato.progresso.daAula).handler(
-        ({ input, context, errors }) => {
+        async ({ input, context, errors }) => {
           const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
           if (aula === undefined) throw errors.NAO_ENCONTRADO();
-          return estado.progressoAula(context.usuarioId, aula);
+          return estado.progressoAula(
+            context.usuarioId,
+            aula,
+            aula.publicada.tipo === "video"
+              ? (await configuracaoDoAluno()).limiteConclusaoVideo
+              : LIMITE_PADRAO,
+          );
         },
       ),
       concluirAulaTexto: autenticada(
@@ -865,13 +888,17 @@ export const criarMock = (
           new Date(),
         );
         return {
-          progresso: estado.progressoAula(context.usuarioId, aula),
+          progresso: estado.progressoAula(
+            context.usuarioId,
+            aula,
+            LIMITE_PADRAO,
+          ),
           certificadosEmitidos,
         };
       }),
       registrarAvancoVideo: autenticada(
         contrato.progresso.registrarAvancoVideo,
-      ).handler(({ input, context, errors }) => {
+      ).handler(async ({ input, context, errors }) => {
         const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
         if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "video") {
@@ -879,15 +906,21 @@ export const criarMock = (
             message: "Só aulas de vídeo têm avanço de reprodução",
           });
         }
+        const { limiteConclusaoVideo } = await configuracaoDoAluno();
         const certificadosEmitidos = estado.registrarVideo(
           context.usuarioId,
           aula,
           input.posicaoSegundos,
           input.trechos,
           new Date(),
+          limiteConclusaoVideo,
         );
         return {
-          progresso: estado.progressoAula(context.usuarioId, aula),
+          progresso: estado.progressoAula(
+            context.usuarioId,
+            aula,
+            limiteConclusaoVideo,
+          ),
           certificadosEmitidos,
         };
       }),
@@ -913,7 +946,11 @@ export const criarMock = (
         contrato.progresso.definirMetaSemanal,
       ).handler(({ input, context }) => {
         estado.definirMeta(context.usuarioId, input.aulasPorSemana);
-        return estado.metaSemanal(context.usuarioId, new Date());
+        return estado.metaSemanal(
+          context.usuarioId,
+          new Date(),
+          input.aulasPorSemana,
+        );
       }),
       lerCertificados: autenticada(contrato.progresso.lerCertificados).handler(
         ({ context, errors }) => {

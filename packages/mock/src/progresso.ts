@@ -4,6 +4,7 @@ import {
   contrato,
   eventoDominioIdSchema,
   matriculaIdSchema,
+  padroesConfiguracao,
   reflexaoIdSchema,
   type AulaId,
   type Certificado,
@@ -13,6 +14,7 @@ import {
   type JornadaId,
   type MatriculaId,
   type MetaSemanal,
+  type MinhaConfiguracao,
   type ProgressoAula,
   type ProgressoCurso,
   type Reflexao,
@@ -50,10 +52,11 @@ export interface IntegracaoProgressoMock {
     contexto: ContextoAutenticado,
   ) => Promise<boolean>;
   readonly nome: (contexto: ContextoAutenticado) => string;
-  readonly limiteVideo: (
+  readonly configuracao: (
     contexto: ContextoAutenticado,
-    jornadaId: JornadaId,
-  ) => number;
+  ) => Promise<
+    Pick<MinhaConfiguracao, "limiteConclusaoVideo" | "metaSemanalPadrao">
+  >;
 }
 
 type AulaGravada = {
@@ -182,7 +185,11 @@ const projetarCurso = (
   };
 };
 
-const projetarMeta = (dados: Dados, agora: Date): MetaSemanal => {
+const projetarMeta = (
+  dados: Dados,
+  agora: Date,
+  metaPadrao: number,
+): MetaSemanal => {
   const meiaNoite = Date.UTC(
     agora.getUTCFullYear(),
     agora.getUTCMonth(),
@@ -202,7 +209,7 @@ const projetarMeta = (dados: Dados, agora: Date): MetaSemanal => {
     };
   });
   return {
-    aulasPorSemana: dados.meta ?? 2,
+    aulasPorSemana: dados.meta === null ? metaPadrao : dados.meta,
     origem: dados.meta === null ? "padrao" : "aluno",
     semana: {
       inicio: new Date(segunda).toISOString().slice(0, 10),
@@ -337,14 +344,17 @@ export const criarEstadoProgressoMock = (
     });
     return certificado;
   };
-  const registrarAcao = (
+  const registrarAcao = async (
     contexto: ContextoAutenticado,
     id: AulaId,
     acao: Acao,
   ) => {
     const { aula, curso, jornada, ordemAula } = localizarAula(contexto, id);
     if (aula.tipo !== acao.tipo) throw conflito();
-    const limite = integracao.limiteVideo(contexto, jornada.id);
+    const limite =
+      aula.tipo === "video"
+        ? (await integracao.configuracao(contexto)).limiteConclusaoVideo
+        : padroesConfiguracao.limiteConclusaoVideo.valor;
     const dados = dadosDe(contexto);
     const agora = new Date();
     const anterior = dados.aulas.get(id);
@@ -442,27 +452,30 @@ export const criarEstadoProgressoMock = (
     };
   };
   return {
-    matricular: (contexto: ContextoAutenticado, id: CursoId) => {
+    matricular: async (contexto: ContextoAutenticado, id: CursoId) => {
       const curso = localizarCurso(contexto, id);
-      const limite = integracao.limiteVideo(contexto, curso.jornadaId);
+      const { limiteConclusaoVideo: limite } =
+        await integracao.configuracao(contexto);
       const dados = dadosDe(contexto);
       matricular(contexto, dados, curso, new Date());
       return projetarCurso(dados, curso, limite);
     },
-    doCurso: (contexto: ContextoAutenticado, cursoId: CursoId) => {
+    doCurso: async (contexto: ContextoAutenticado, cursoId: CursoId) => {
       const curso = localizarCurso(contexto, cursoId);
       return projetarCurso(
         dadosDe(contexto),
         curso,
-        integracao.limiteVideo(contexto, curso.jornadaId),
+        (await integracao.configuracao(contexto)).limiteConclusaoVideo,
       );
     },
-    daAula: (contexto: ContextoAutenticado, id: AulaId) => {
-      const { aula, jornada } = localizarAula(contexto, id);
+    daAula: async (contexto: ContextoAutenticado, id: AulaId) => {
+      const { aula } = localizarAula(contexto, id);
       return projetarAula(
         aula,
         dadosDe(contexto).aulas.get(id),
-        integracao.limiteVideo(contexto, jornada.id),
+        aula.tipo === "video"
+          ? (await integracao.configuracao(contexto)).limiteConclusaoVideo
+          : padroesConfiguracao.limiteConclusaoVideo.valor,
       );
     },
     concluirAulaTexto: (contexto: ContextoAutenticado, id: AulaId) =>
@@ -509,7 +522,7 @@ export const criarEstadoProgressoMock = (
     definirMetaSemanal: (contexto: ContextoAutenticado, meta: number) => {
       const dados = dadosDe(contexto);
       dados.meta = meta;
-      return projetarMeta(dados, new Date());
+      return projetarMeta(dados, new Date(), meta);
     },
     lerCertificados: (contexto: ContextoAutenticado) => ({
       certificados: [...dadosDe(contexto).certificados],
@@ -519,11 +532,12 @@ export const criarEstadoProgressoMock = (
       if (selo === undefined) throw naoEncontrado();
       return selo;
     },
-    meu: (contexto: ContextoAutenticado) => {
+    meu: async (contexto: ContextoAutenticado) => {
+      const { limiteConclusaoVideo: limite, metaSemanalPadrao } =
+        await integracao.configuracao(contexto);
       const dados = dadosDe(contexto);
       const jornadas = integracao.catalogo(contexto);
       const cursos = jornadas.flatMap((jornada) => {
-        const limite = integracao.limiteVideo(contexto, jornada.id);
         return jornada.cursos
           .filter((c) => dados.matriculas.has(c.id))
           .map((c) => projetarCurso(dados, c, limite));
@@ -546,7 +560,7 @@ export const criarEstadoProgressoMock = (
         cursos,
         certificados: [...dados.certificados],
         reflexoes: [...dados.reflexoes],
-        metaSemanal: projetarMeta(dados, new Date()),
+        metaSemanal: projetarMeta(dados, new Date(), metaSemanalPadrao),
         totais: {
           aulasConcluidas: [...dados.aulas.values()].filter(
             (aula) => aula.concluidaEm !== null,
@@ -558,12 +572,12 @@ export const criarEstadoProgressoMock = (
         },
       };
     },
-    consumirPresenca: (
+    consumirPresenca: async (
       contexto: ContextoAutenticado,
       evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
     ) => {
       if (recebimentos.has(evento.id)) return;
-      registrarAcao(contexto, evento.payload.aulaId, { tipo: "ao_vivo" });
+      await registrarAcao(contexto, evento.payload.aulaId, { tipo: "ao_vivo" });
       recebimentos.add(evento.id);
     },
     lerEventos: () => [...saida],

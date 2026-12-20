@@ -56,7 +56,6 @@ type AcaoAula =
 
 const AGORA = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms)));
 const LIMITE_PADRAO_VIDEO = padroesConfiguracao.limiteConclusaoVideo.valor;
-const META_PADRAO = padroesConfiguracao.metaSemanalPadrao.valor;
 const UM_DIA_MS = 86_400_000;
 const anteciparPrazo = <A, E, R>(efeito: Effect.Effect<A, E, R>) =>
   efeito.pipe(Effect.timeout("5 seconds"));
@@ -129,7 +128,7 @@ const projetarCurso = (
 
 const projetarSemana = (
   agora: Date,
-  meta: number | undefined,
+  meta: Pick<MetaSemanal, "aulasPorSemana" | "origem">,
   conclusoes: readonly ConclusaoBanco[],
 ): MetaSemanal => {
   const meiaNoite = Date.UTC(
@@ -151,8 +150,7 @@ const projetarSemana = (
     };
   });
   return {
-    aulasPorSemana: meta === undefined ? META_PADRAO : meta,
-    origem: meta === undefined ? "padrao" : "aluno",
+    ...meta,
     semana: {
       inicio: new Date(segunda).toISOString().slice(0, 10),
       dias,
@@ -239,12 +237,13 @@ const emitirCertificado = (
     } satisfies Certificado;
   });
 
-/** Padrão normativo do código; a composição troca pelo resolvedor de Configuração. */
-export const resolverLimiteVideoPadrao: DependenciasProgresso["limiteVideo"] =
-  () => Effect.succeed(LIMITE_PADRAO_VIDEO);
-
 export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
-  const { limiteVideo } = dependencias;
+  const lerConfiguracao = (contexto: ContextoAutenticado) =>
+    anteciparPrazo(dependencias.configuracao(contexto));
+  const limiteVideo = (contexto: ContextoAutenticado) =>
+    lerConfiguracao(contexto).pipe(
+      Effect.map(({ limiteConclusaoVideo }) => limiteConclusaoVideo),
+    );
   const executar = <A, E, R>(
     contexto: ContextoAutenticado,
     corpo: (
@@ -380,7 +379,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       }
       const limite =
         aula.tipo === "video"
-          ? yield* anteciparPrazo(limiteVideo(contexto, curso.jornadaId))
+          ? yield* limiteVideo(contexto)
           : LIMITE_PADRAO_VIDEO;
       return { curso, aula, ordemAula, limite };
     });
@@ -525,9 +524,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         const curso = yield* anteciparPrazo(
           dependencias.curso(contexto, cursoId),
         );
-        const limite = yield* anteciparPrazo(
-          limiteVideo(contexto, curso.jornadaId),
-        );
+        const limite = yield* limiteVideo(contexto);
         return yield* executar(contexto, (repo) =>
           Effect.gen(function* () {
             yield* repo.serializarComandos();
@@ -665,7 +662,11 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
             atualizadaEm: agora,
           });
           const conclusoes = yield* repo.listarConclusoes();
-          return projetarSemana(agora, aulasPorSemana, conclusoes);
+          return projetarSemana(
+            agora,
+            { aulasPorSemana, origem: "aluno" },
+            conclusoes,
+          );
         }),
       ),
     selo: (codigoSelo: string) =>
@@ -699,9 +700,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
     doCurso: (contexto: ContextoAutenticado, id: CursoId) =>
       Effect.gen(function* () {
         const curso = yield* anteciparPrazo(dependencias.curso(contexto, id));
-        const limite = yield* anteciparPrazo(
-          limiteVideo(contexto, curso.jornadaId),
-        );
+        const limite = yield* limiteVideo(contexto);
         return yield* executar(contexto, (repo) =>
           Effect.gen(function* () {
             const matriculas = yield* repo.listarMatriculas();
@@ -724,9 +723,10 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
           dependencias.curso(contexto, cursoId),
         );
         const { aula } = yield* acharAula(curso, id);
-        const limite = yield* anteciparPrazo(
-          limiteVideo(contexto, curso.jornadaId),
-        );
+        const limite =
+          aula.tipo === "video"
+            ? yield* limiteVideo(contexto)
+            : LIMITE_PADRAO_VIDEO;
         return yield* executar(contexto, (repo) =>
           repo.listarAulas().pipe(
             Effect.map((registros) =>
@@ -742,11 +742,8 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
     meu: (contexto: ContextoAutenticado) =>
       Effect.gen(function* () {
         const catalogo = yield* anteciparPrazo(dependencias.cursos(contexto));
-        const cursosComLimite = yield* Effect.forEach(catalogo, (curso) =>
-          anteciparPrazo(limiteVideo(contexto, curso.jornadaId)).pipe(
-            Effect.map((limite) => ({ curso, limite })),
-          ),
-        );
+        const { limiteConclusaoVideo, metaSemanalPadrao } =
+          yield* lerConfiguracao(contexto);
         return yield* executar(contexto, (repo) =>
           Effect.gen(function* () {
             const agora = yield* AGORA;
@@ -756,16 +753,16 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
             const meta = yield* repo.lerMeta();
             const certificados = yield* repo.listarCertificados();
             const reflexoes = yield* repo.listarReflexoes();
-            const cursos = cursosComLimite
-              .filter(({ curso }) =>
+            const cursos = catalogo
+              .filter((curso) =>
                 matriculas.some((registro) => registro.cursoId === curso.id),
               )
-              .map(({ curso, limite }) =>
+              .map((curso) =>
                 projetarCurso(
                   curso,
                   matriculas.find((m) => m.cursoId === curso.id),
                   aulas.filter((a) => a.cursoId === curso.id),
-                  limite,
+                  limiteConclusaoVideo,
                 ),
               );
             const segundosEstudados = aulas.reduce((total, registro) => {
@@ -793,7 +790,12 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
               },
               metaSemanal: projetarSemana(
                 agora,
-                meta?.metaAulasPorSemana,
+                meta === undefined
+                  ? { aulasPorSemana: metaSemanalPadrao, origem: "padrao" }
+                  : {
+                      aulasPorSemana: meta.metaAulasPorSemana,
+                      origem: "aluno",
+                    },
                 conclusoes,
               ),
               cursos,

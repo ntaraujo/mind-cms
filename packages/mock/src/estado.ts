@@ -3,6 +3,7 @@ import {
   classificarTemaReflexao,
   cursoIdSchema,
   matriculaIdSchema,
+  padroesConfiguracao,
   reflexaoIdSchema,
   type AulaId,
   type Certificado,
@@ -23,11 +24,7 @@ import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import { cursosDashboardMock } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
-import {
-  FRACAO_VIDEO_PARA_CONCLUIR,
-  META_SEMANAL_PADRAO,
-  type UsuarioMock,
-} from "./dados/contas";
+import { type UsuarioMock } from "./dados/contas";
 
 interface RegistroAula {
   situacao: SituacaoAula;
@@ -50,6 +47,7 @@ interface DadosAluno {
   metaSemanal: number | null;
 }
 
+const LIMITE_PADRAO = padroesConfiguracao.limiteConclusaoVideo.valor;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 const isoData = (data: Date): string => {
@@ -182,7 +180,11 @@ export class EstadoProgresso {
     return [...this.#alunos.values()];
   }
 
-  progressoAula(usuarioId: UsuarioId, aula: AulaCatalogo): ProgressoAula {
+  progressoAula(
+    usuarioId: UsuarioId,
+    aula: AulaCatalogo,
+    limiteVideo: number,
+  ): ProgressoAula {
     const registro = this.aluno(usuarioId).aulas.get(aula.resumo.id);
     const situacao: SituacaoAula =
       registro === undefined ? "nao_iniciada" : registro.situacao;
@@ -204,15 +206,19 @@ export class EstadoProgresso {
                   1,
                   somaTrechos(registro.trechos) / duracaoDoVideo(aula),
                 ),
-          fracaoParaConcluir: FRACAO_VIDEO_PARA_CONCLUIR,
+          fracaoParaConcluir: limiteVideo,
         };
     }
   }
 
-  progressoCurso(usuarioId: UsuarioId, curso: CursoCatalogo): ProgressoCurso {
+  progressoCurso(
+    usuarioId: UsuarioId,
+    curso: CursoCatalogo,
+    limiteVideo: number,
+  ): ProgressoCurso {
     const aluno = this.aluno(usuarioId);
     const aulas = curso.aulas.map((aula) =>
-      this.progressoAula(usuarioId, aula),
+      this.progressoAula(usuarioId, aula, limiteVideo),
     );
     const atividades = curso.aulas.flatMap((aula) => {
       const registro = aluno.aulas.get(aula.resumo.id);
@@ -259,7 +265,7 @@ export class EstadoProgresso {
         aulasConcluidas,
         totalAulas,
         ultimaAtividadeEm,
-      } = this.progressoCurso(usuarioId, curso);
+      } = this.progressoCurso(usuarioId, curso, LIMITE_PADRAO);
       return matricula === null
         ? []
         : [
@@ -305,12 +311,13 @@ export class EstadoProgresso {
     posicaoSegundos: number,
     trechos: readonly TrechoAssistido[],
     agora: Date,
+    limiteVideo: number,
   ): readonly Certificado[] {
     const registro = this.#iniciar(usuarioId, aula, agora);
     const duracao = duracaoDoVideo(aula);
     registro.trechos = juntarTrechos(registro.trechos, trechos, duracao);
     registro.posicaoSegundos = Math.min(posicaoSegundos, duracao);
-    if (somaTrechos(registro.trechos) / duracao >= FRACAO_VIDEO_PARA_CONCLUIR) {
+    if (somaTrechos(registro.trechos) / duracao >= limiteVideo) {
       return this.#concluir(usuarioId, aula, agora);
     }
     return [];
@@ -356,7 +363,11 @@ export class EstadoProgresso {
     return reflexao;
   }
 
-  metaSemanal(usuarioId: UsuarioId, agora: Date): MetaSemanal {
+  metaSemanal(
+    usuarioId: UsuarioId,
+    agora: Date,
+    metaPadrao: number,
+  ): MetaSemanal {
     const aluno = this.aluno(usuarioId);
     const inicio = inicioDaSemana(agora);
     const dias = Array.from({ length: 7 }, (_, indice) => {
@@ -371,7 +382,7 @@ export class EstadoProgresso {
     });
     const meta: Pick<MetaSemanal, "aulasPorSemana" | "origem"> =
       aluno.metaSemanal === null
-        ? { aulasPorSemana: META_SEMANAL_PADRAO, origem: "padrao" }
+        ? { aulasPorSemana: metaPadrao, origem: "padrao" }
         : { aulasPorSemana: aluno.metaSemanal, origem: "aluno" };
     return {
       ...meta,
@@ -593,6 +604,7 @@ export class EstadoProgresso {
           ate,
           [{ inicioSegundos: 0, fimSegundos: ate }],
           em,
+          LIMITE_PADRAO,
         );
       }
     }
@@ -659,6 +671,7 @@ export class EstadoProgresso {
             ate,
             [{ inicioSegundos: 0, fimSegundos: ate }],
             momento,
+            LIMITE_PADRAO,
           );
           break;
         }
