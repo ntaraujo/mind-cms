@@ -68,6 +68,17 @@ export const criarMockEmpresas = (
         return input.pacote;
       },
     ),
+    alterarRetencao: autenticada(rotas.alterarRetencao).handler(
+      ({ context, errors, input }) => {
+        if (!context.papeis.includes("plataforma")) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const empresa = empresas.get(input.empresaId);
+        if (empresa === undefined) throw errors.NAO_ENCONTRADO();
+        empresas.set(input.empresaId, { ...empresa, retencao: input.retencao });
+        return input.retencao;
+      },
+    ),
     configuracao: autenticada(rotas.configuracao).handler(
       ({ context, errors }) => {
         if (

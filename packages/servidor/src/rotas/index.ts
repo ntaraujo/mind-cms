@@ -1,5 +1,7 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -27,6 +29,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -88,6 +91,11 @@ export const criarRouter = (
       resolverPacote,
       eventos: createRouterClient(eventosAoVivo),
     }),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
     privacidade: criarRotasPrivacidade(
@@ -95,6 +103,17 @@ export const criarRouter = (
       executar,
       prazos,
       removerTitular,
+      (empresaId) =>
+        Effect.tryPromise({
+          try: async () =>
+            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+          catch: (cause) =>
+            cause instanceof Error
+              ? cause
+              : new Error("Falha na consulta de empresa para auditoria", {
+                  cause,
+                }),
+        }),
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {

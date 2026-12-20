@@ -1,9 +1,12 @@
 import {
   registroAuditoriaIdSchema,
   type ContextoAutenticado,
+  type EmpresaId,
   type EventoDominio,
+  type RegistroAuditoriaPlataforma,
   type OrigemAuditoria,
   type RegistroAuditoria,
+  type UsuarioId,
 } from "@mind/contrato";
 import { desc } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -19,17 +22,23 @@ export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
 
 export const gravarAuditoria = (
   transacao: TransacaoComContexto,
-  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+  contexto: {
+    readonly empresaId: EmpresaId;
+    readonly usuarioId: UsuarioId | null;
+  },
   entrada: Pick<RegistroAuditoria, "acao" | "recurso">,
   ocorridoEm: Date,
   origem: OrigemAuditoria,
 ) =>
   Effect.gen(function* () {
-    const usuarioId = yield* vincularAtorAuditoria(
-      transacao,
-      contexto,
-      ocorridoEm,
-    );
+    const usuarioId =
+      contexto.usuarioId === null
+        ? null
+        : yield* vincularAtorAuditoria(
+            transacao,
+            { empresaId: contexto.empresaId, usuarioId: contexto.usuarioId },
+            ocorridoEm,
+          );
     yield* transacao.consultas.insert(registrosAuditoria).values({
       ...entrada,
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
@@ -49,7 +58,7 @@ export const auditarEvento = (
     { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId },
     { acao: evento.payload.acao, recurso: evento.payload.recurso },
     new Date(evento.ocorridoEm),
-    "evento_dominio",
+    evento.payload.usuarioId === null ? "evento_chave_api" : "evento_dominio",
   );
 
 export const exigirPlataforma = (
@@ -72,31 +81,68 @@ export const exigirPlataforma = (
     return yield* new AcessoNegado();
   });
 
-export const lerAuditoria = (contexto: ContextoAutenticado) =>
+export class EscopoAuditoriaNaoEncontrado extends Data.TaggedError(
+  "EscopoAuditoriaNaoEncontrado",
+) {}
+
+export type ConsultarEmpresaParaAuditoria = (
+  empresaId: EmpresaId,
+) => Effect.Effect<boolean, Error>;
+
+export const lerAuditoria = (
+  contexto: ContextoAutenticado,
+  empresaId: EmpresaId,
+  empresaExiste: ConsultarEmpresaParaAuditoria,
+) =>
   Effect.gen(function* () {
     const recurso = "privacidade.lerAuditoria";
     yield* exigirPlataforma(contexto, recurso);
+    const existe = yield* empresaExiste(empresaId).pipe(
+      Effect.timeout("10 seconds"),
+    );
     const banco = yield* ServicoBanco;
-    return yield* banco.executar(contexto, (transacao) =>
+    if (!existe) {
+      yield* banco.executar(contexto, (tx) =>
+        gravarAuditoria(
+          tx,
+          contexto,
+          { acao: "acesso_negado", recurso },
+          new Date(),
+          "rota_privacidade",
+        ),
+      );
+      return yield* new EscopoAuditoriaNaoEncontrado();
+    }
+    const escopo = { empresaId, usuarioId: contexto.usuarioId };
+    return yield* banco.executar(escopo, (transacao) =>
       Effect.gen(function* () {
         yield* gravarAuditoria(
           transacao,
-          contexto,
+          escopo,
           { acao: "leitura_sensivel", recurso },
           new Date(),
           "rota_privacidade",
         );
         const linhas = yield* transacao.consultas
-          .select()
+          .select({
+            id: registrosAuditoria.id,
+            empresaId: registrosAuditoria.empresaId,
+            acao: registrosAuditoria.acao,
+            recurso: registrosAuditoria.recurso,
+            origem: registrosAuditoria.origem,
+            ocorridoEm: registrosAuditoria.ocorridoEm,
+          })
           .from(registrosAuditoria)
           .orderBy(
             desc(registrosAuditoria.ocorridoEm),
             desc(registrosAuditoria.id),
           );
-        const registros: Array<RegistroAuditoria> = linhas.map((linha) => ({
-          ...linha,
-          ocorridoEm: linha.ocorridoEm.toISOString(),
-        }));
+        const registros: readonly RegistroAuditoriaPlataforma[] = linhas.map(
+          (linha) => ({
+            ...linha,
+            ocorridoEm: linha.ocorridoEm.toISOString(),
+          }),
+        );
         return { registros };
       }),
     );

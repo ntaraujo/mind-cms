@@ -13,17 +13,23 @@ import {
   limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
+  type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
   type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
+  type ResumoPedidoTitular,
   type RemoverTitularCliente,
 } from "@mind/contrato";
 
 import { implement } from "@orpc/server";
 import type { ResolvedorContextos } from "./contexto";
 import type { SaidaEventos } from "./saida";
+import {
+  auditoriaDemoSeguranca,
+  pedidosDemoSeguranca,
+} from "./dados/privacidade";
 
 const alunoDemo = usuarioIdSchema.parse("aluno-privacidade-demo");
 const empresaDemo = empresaIdSchema.parse("empresa-privacidade-demo");
@@ -65,15 +71,18 @@ export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
   saida: SaidaEventos,
+  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
     if (contexto === null) throw errors.NAO_AUTENTICADO();
     return next({ context: contexto });
   });
-  const pedidos = new Map([[pedidoDemo.id, pedidoDemo]]);
+  const pedidos = new Map(
+    [pedidoDemo, ...pedidosDemoSeguranca].map((pedido) => [pedido.id, pedido]),
+  );
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
-  const auditoria = [auditoriaDemo];
+  const auditoria = [auditoriaDemo, ...auditoriaDemoSeguranca];
 
   const consumidos = new Set<EventoDominioId>();
   const consumirAuditoria = (evento: EventoDominio) => {
@@ -89,7 +98,10 @@ export const criarMockPrivacidade = (
       usuarioId: evento.payload.usuarioId,
       acao: evento.payload.acao,
       recurso: evento.payload.recurso,
-      origem: "evento_dominio",
+      origem:
+        evento.payload.usuarioId === null
+          ? "evento_chave_api"
+          : "evento_dominio",
       ocorridoEm: evento.ocorridoEm,
     });
   };
@@ -226,19 +238,89 @@ export const criarMockPrivacidade = (
         return novo;
       },
     ),
-    lerAuditoria: rotas.lerAuditoria.handler(({ context, errors }) => {
-      const recurso = "privacidade.lerAuditoria";
-      if (!context.papeis.includes("plataforma")) {
-        auditar(context, "acesso_negado", recurso);
-        throw errors.SEM_PERMISSAO();
-      }
-      auditar(context, "leitura_sensivel", recurso);
-      return {
-        registros: auditoria
-          .filter((registro) => registro.empresaId === context.empresaId)
-          .reverse(),
-      };
-    }),
+    listarPedidosTitular: rotas.listarPedidosTitular.handler(
+      ({ context, input, errors }) => {
+        const recurso = "privacidade.listarPedidosTitular";
+        if (!context.papeis.includes("plataforma")) {
+          auditar(context, "acesso_negado", recurso);
+          throw errors.SEM_PERMISSAO();
+        }
+        auditar(context, "leitura_sensivel", recurso);
+        const pedidosVisiveis: readonly ResumoPedidoTitular[] = [
+          ...pedidos.values(),
+        ]
+          .filter(
+            (pedido) =>
+              pedido.empresaId === context.empresaId &&
+              (input.estado === null || pedido.estado === input.estado),
+          )
+          .sort(
+            (a, b) =>
+              b.criadoEm.localeCompare(a.criadoEm) || b.id.localeCompare(a.id),
+          )
+          .map(
+            ({
+              id,
+              empresaId,
+              tipo,
+              estado,
+              criadoEm,
+              prazoEm,
+              atendidoEm,
+            }) => ({
+              id,
+              empresaId,
+              tipo,
+              estado,
+              criadoEm,
+              prazoEm,
+              atendidoEm,
+            }),
+          );
+        return { pedidos: pedidosVisiveis };
+      },
+    ),
+    lerAuditoria: rotas.lerAuditoria.handler(
+      async ({ context, input, errors }) => {
+        const recurso = "privacidade.lerAuditoria";
+        if (!context.papeis.includes("plataforma")) {
+          auditar(context, "acesso_negado", recurso);
+          throw errors.SEM_PERMISSAO();
+        }
+        let existe: boolean;
+        try {
+          existe = await empresaExiste(input.empresaId);
+        } catch (cause) {
+          throw errors.AUDITORIA_INDISPONIVEL({ cause });
+        }
+        if (!existe) {
+          auditar(context, "acesso_negado", recurso);
+          throw errors.NAO_ENCONTRADO();
+        }
+        auditar(
+          { ...context, empresaId: input.empresaId },
+          "leitura_sensivel",
+          recurso,
+        );
+        return {
+          registros: auditoria
+            .filter((registro) => registro.empresaId === input.empresaId)
+            .sort(
+              (a, b) =>
+                b.ocorridoEm.localeCompare(a.ocorridoEm) ||
+                b.id.localeCompare(a.id),
+            )
+            .map(({ id, empresaId, acao, recurso, origem, ocorridoEm }) => ({
+              id,
+              empresaId,
+              acao,
+              recurso,
+              origem,
+              ocorridoEm,
+            })),
+        };
+      },
+    ),
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
     ),
