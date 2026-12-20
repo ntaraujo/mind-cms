@@ -156,10 +156,14 @@ export const entradaAuditoriaSchema = z.strictObject({
 });
 export type EntradaAuditoria = z.infer<typeof entradaAuditoriaSchema>;
 
-export const registroAuditoriaSolicitadoPayloadSchema =
+// Uma chave de API não representa um titular e não fornece identificador de usuário.
+export const registroAuditoriaSolicitadoPayloadSchema = z.union([
+  entradaAuditoriaSchema.extend({ usuarioId: usuarioIdSchema }),
   entradaAuditoriaSchema.extend({
-    usuarioId: usuarioIdSchema,
-  });
+    acao: z.literal("acesso_negado"),
+    usuarioId: z.null(),
+  }),
+]);
 
 export const exclusaoUsuarioPayloadSchema = z.strictObject({
   usuarioId: usuarioIdSchema,
@@ -169,6 +173,7 @@ export const origemAuditoriaSchema = z.enum([
   "rota_privacidade",
   "composicao_privacidade",
   "evento_dominio",
+  "evento_chave_api",
 ]);
 export type OrigemAuditoria = z.infer<typeof origemAuditoriaSchema>;
 

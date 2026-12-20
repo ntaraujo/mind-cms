@@ -1,5 +1,7 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato, type ClienteContrato } from "@mind/contrato";
+import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -27,6 +29,7 @@ export const criarRouter = (
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
 ) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
@@ -60,19 +63,27 @@ export const criarRouter = (
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(empresas);
+  const resolverEmpresa = (empresaId: EmpresaId) =>
+    Effect.tryPromise({
+      try: () => clienteEmpresas.existe({ empresaId }),
+      catch: (cause) =>
+        new Error("Falha na consulta da empresa selecionada", { cause }),
+    });
+  const rotasMidia = criarRotasMidia(autenticada, midia, resolverEmpresa);
+  const clienteMidia = createRouterClient(rotasMidia);
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
-    resolverEmpresa: (empresaId) =>
-      Effect.tryPromise({
-        try: async () =>
-          (await clienteEmpresas.listar()).some(
-            (empresa) => empresa.id === empresaId,
-          ),
-        catch: (cause) =>
-          new Error("Falha na consulta de empresas para Eventos", { cause }),
-      }),
+    resolverEmpresa,
     resolverPacote,
+    verificarGravacao: (entrada) =>
+      Effect.tryPromise({
+        try: () => clienteMidia.verificarGravacao(entrada),
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha ao confirmar gravação em Mídia", { cause }),
+      }),
   });
   return {
     ...criarRotasConteudo(autenticada, {
@@ -80,6 +91,11 @@ export const criarRouter = (
       resolverPacote,
       eventos: createRouterClient(eventosAoVivo),
     }),
+    integracoes: criarRotasIntegracoes(
+      definidores,
+      midia.abrirBanco,
+      protecaoWebhook,
+    ),
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
     privacidade: criarRotasPrivacidade(
@@ -110,6 +126,6 @@ export const criarRouter = (
       ),
     },
     empresas,
-    midia: criarRotasMidia(autenticada, midia),
+    midia: rotasMidia,
   };
 };

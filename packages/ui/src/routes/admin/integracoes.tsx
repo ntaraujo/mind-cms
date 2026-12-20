@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from "react";
+import { ORPCError } from "@orpc/client";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Copy, KeyRound, Trash2, Webhook } from "lucide-react";
+import { Copy, KeyRound, RefreshCw, Trash2, Webhook } from "lucide-react";
 
 import {
+  chaveWebhookSchema,
   escopoChaveApiSchema,
   nomeChaveApiMaximo,
   tipoEventoSaidaSchema,
@@ -60,6 +62,132 @@ export const Route = createFileRoute("/admin/integracoes")({
   head: () => ({ meta: [{ title: "Integrações · Painel da empresa" }] }),
   component: TelaIntegracoes,
 });
+
+/**
+ * O cadastro e a troca de segredo podem falhar porque a proteção dos segredos
+ * está fora do ar. Esse erro é só destas duas ações e não passa por `chamar`.
+ */
+async function chamarComSegredo<T>(
+  promessa: Promise<T>,
+): Promise<
+  | Awaited<ReturnType<typeof chamar<T>>>
+  | { ok: false; codigo: "PROTECAO_WEBHOOK_INDISPONIVEL"; mensagem: string }
+> {
+  try {
+    return await chamar(promessa);
+  } catch (erro) {
+    if (
+      erro instanceof ORPCError &&
+      erro.defined &&
+      erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
+    ) {
+      return {
+        ok: false,
+        codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
+        mensagem: erro.message,
+      };
+    }
+    throw erro;
+  }
+}
+
+const avisoProtecaoIndisponivel =
+  "A proteção dos segredos está fora do ar agora. O que você preencheu continua aqui; tente de novo em alguns minutos.";
+
+/** 32 bytes aleatórios em base64url, sem padding: 43 caracteres. */
+function gerarSegredo() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+
+const avisoUrlDestino =
+  "Use um endereço HTTPS, sem usuário, senha ou # no fim.";
+
+/** A mesma regra do contrato para o endereço, conferida antes de enviar. */
+function urlDestinoValida(texto: string) {
+  if (!URL.canParse(texto)) return false;
+  const { protocol, username, password, hash } = new URL(texto);
+  return (
+    protocol === "https:" && username === "" && password === "" && hash === ""
+  );
+}
+
+/** Erro do segredo antes de enviar, ou null quando ele é válido. */
+function erroDoSegredo(segredo: string) {
+  return chaveWebhookSchema.safeParse(segredo).success
+    ? null
+    : "O segredo precisa ter 43 caracteres: 32 bytes em base64url, sem = no fim. Use “Gerar” para criar um.";
+}
+
+/**
+ * Campo do segredo do destino. Só existe no estado do formulário: sem `name`,
+ * para nunca ir a uma URL, e sem preenchimento automático.
+ */
+function CampoSegredo({
+  id,
+  valor,
+  aoMudar,
+}: {
+  id: string;
+  valor: string;
+  aoMudar: (valor: string) => void;
+}) {
+  const [copiado, setCopiado] = useState(false);
+  const ajuda = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>Segredo de assinatura</Label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          id={id}
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={ajuda}
+          value={valor}
+          onChange={(evento) => {
+            setCopiado(false);
+            aoMudar(evento.target.value);
+          }}
+          required
+          className="font-mono"
+        />
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setCopiado(false);
+              aoMudar(gerarSegredo());
+            }}
+          >
+            Gerar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={valor === ""}
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(valor)
+                .then(() => setCopiado(true))
+            }
+          >
+            <Copy aria-hidden />
+            {copiado && valor !== "" ? "Copiado" : "Copiar"}
+          </Button>
+        </div>
+      </div>
+      <p id={ajuda} className="text-sm text-muted-foreground">
+        Cada envio vai assinado com este segredo. Guarde-o no sistema que recebe
+        os eventos: depois de salvo, ele não aparece mais aqui.
+      </p>
+    </div>
+  );
+}
 
 function Retorno({ erro }: { erro: string | null }) {
   return erro === null ? null : (
@@ -497,32 +625,138 @@ function EventosDoDestino({ destino }: { destino: DestinoWebhook }) {
   );
 }
 
+function TrocarSegredo({ destino }: { destino: DestinoWebhook }) {
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const [aberto, setAberto] = useState(false);
+  const [segredo, setSegredo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const fechar = () => {
+    setAberto(false);
+    setSegredo("");
+    setErro(null);
+  };
+
+  const enviar = async (evento: FormEvent) => {
+    evento.preventDefault();
+    const invalido = erroDoSegredo(segredo);
+    if (invalido !== null) {
+      setErro(invalido);
+      return;
+    }
+    setEnviando(true);
+    setErro(null);
+    const resultado = await chamarComSegredo(
+      cliente.integracoes.destinos.rotacionarSegredo({
+        destinoId: destino.id,
+        segredo,
+      }),
+    );
+    setEnviando(false);
+    if (!resultado.ok) {
+      setErro(
+        resultado.codigo === "PROTECAO_WEBHOOK_INDISPONIVEL"
+          ? avisoProtecaoIndisponivel
+          : `Não conseguimos trocar o segredo: ${resultado.mensagem}`,
+      );
+      return;
+    }
+    fechar();
+    await router.invalidate();
+  };
+
+  return (
+    <Dialog
+      open={aberto}
+      onOpenChange={(valor) => (valor ? setAberto(true) : fechar())}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Trocar o segredo do destino ${destino.url}`}
+        >
+          <RefreshCw aria-hidden />
+          Trocar segredo
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <form
+          onSubmit={(evento) => void enviar(evento)}
+          className="flex flex-col gap-4"
+        >
+          <DialogHeader>
+            <DialogTitle>Trocar o segredo deste destino</DialogTitle>
+            <DialogDescription className="break-all">
+              Os próximos envios para {destino.url} saem assinados com o novo
+              segredo. Atualize o sistema que recebe ao mesmo tempo.
+            </DialogDescription>
+          </DialogHeader>
+          <CampoSegredo
+            id={`segredo-${destino.id}`}
+            valor={segredo}
+            aoMudar={setSegredo}
+          />
+          <Retorno erro={erro} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={fechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={enviando}>
+              {enviando ? "Trocando…" : "Trocar segredo"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function NovoDestino() {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [eventos, setEventos] = useState<readonly TipoEventoSaida[]>([]);
+  const [segredo, setSegredo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
+    if (!urlDestinoValida(url.trim())) {
+      setErro(avisoUrlDestino);
+      return;
+    }
+    const invalido = erroDoSegredo(segredo);
+    if (invalido !== null) {
+      setErro(invalido);
+      return;
+    }
     setEnviando(true);
     setErro(null);
-    const resultado = await chamar(
-      cliente.integracoes.destinos.cadastrar({ url: url.trim(), eventos }),
+    const resultado = await chamarComSegredo(
+      cliente.integracoes.destinos.cadastrar({
+        url: url.trim(),
+        eventos,
+        segredo,
+      }),
     );
     setEnviando(false);
+    // Em erro, nada é limpo: a pessoa corrige e tenta de novo.
     if (!resultado.ok) {
       setErro(
-        resultado.codigo === "ENTRADA_INVALIDA"
-          ? "Use um endereço HTTPS, sem usuário, senha ou # no fim."
-          : `Não conseguimos cadastrar: ${resultado.mensagem}`,
+        resultado.codigo === "PROTECAO_WEBHOOK_INDISPONIVEL"
+          ? avisoProtecaoIndisponivel
+          : resultado.codigo === "ENTRADA_INVALIDA"
+            ? avisoUrlDestino
+            : `Não conseguimos cadastrar: ${resultado.mensagem}`,
       );
       return;
     }
     setUrl("");
     setEventos([]);
+    setSegredo("");
     await router.invalidate();
   };
 
@@ -543,11 +777,8 @@ function NovoDestino() {
           placeholder="https://"
           required
         />
-        <p className="text-sm text-muted-foreground">
-          Cada envio vai assinado com um segredo do destino, que não aparece
-          nesta tela.
-        </p>
       </div>
+      <CampoSegredo id="destino-segredo" valor={segredo} aoMudar={setSegredo} />
       <Marcar
         legenda="Eventos enviados"
         opcoes={tipoEventoSaidaSchema.options}
@@ -640,27 +871,30 @@ function TelaIntegracoes() {
                         Cadastrado em {formatarDataCurta(destino.criadoEm)}
                       </p>
                     </div>
-                    <Confirmar
-                      rotuloBotao="Remover"
-                      titulo={`Remover o destino ${destino.url}?`}
-                      descricao="Os próximos eventos deixam de ir para este endereço."
-                      confirmar="Remover destino"
-                      acao={async () => {
-                        const resultado = await chamar(
-                          cliente.integracoes.destinos.remover({
-                            destinoId: destino.id,
-                          }),
-                        );
-                        if (!resultado.ok) {
-                          return {
-                            ok: false,
-                            mensagem: `Não conseguimos remover: ${resultado.mensagem}`,
-                          };
-                        }
-                        await router.invalidate();
-                        return { ok: true };
-                      }}
-                    />
+                    <div className="flex flex-wrap gap-2">
+                      <TrocarSegredo destino={destino} />
+                      <Confirmar
+                        rotuloBotao="Remover"
+                        titulo={`Remover o destino ${destino.url}?`}
+                        descricao="Os próximos eventos deixam de ir para este endereço."
+                        confirmar="Remover destino"
+                        acao={async () => {
+                          const resultado = await chamar(
+                            cliente.integracoes.destinos.remover({
+                              destinoId: destino.id,
+                            }),
+                          );
+                          if (!resultado.ok) {
+                            return {
+                              ok: false,
+                              mensagem: `Não conseguimos remover: ${resultado.mensagem}`,
+                            };
+                          }
+                          await router.invalidate();
+                          return { ok: true };
+                        }}
+                      />
+                    </div>
                   </div>
                   <EventosDoDestino destino={destino} />
                   <div className="flex flex-col gap-2">

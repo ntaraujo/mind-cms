@@ -84,6 +84,7 @@ export const politicasRetencao = pgTable.withRLS(
       p.leitura,
       p.leituraPlataforma,
       p.criacao,
+      p.atualizacao,
       check(
         "empresas_retencao_prazo_positivo",
         sql`${t.conversasTutorDias} > 0`,
