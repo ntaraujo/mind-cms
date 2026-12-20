@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./seed-local": "./src/rotas/seed-local.ts"
   },
   "dependencies": {
     "@alchemy.run/drizzle": "2.0.0-beta.88",

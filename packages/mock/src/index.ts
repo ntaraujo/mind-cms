@@ -1,4 +1,6 @@
-export type { ArquivosConteudo } from "./dados/catalogo";
+export { carregarCatalogo, type ArquivosConteudo } from "./dados/catalogo";
+export { empresasIniciais } from "./empresas";
+export { lerDocumentosAutorais } from "./dados/documentos";
 export {
   criarClienteMockNoNavegador,
   criarTransporteMockNoNavegador,
