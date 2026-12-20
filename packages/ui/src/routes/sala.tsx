@@ -24,8 +24,12 @@ export const Route = createFileRoute("/sala")({
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
     if (!sessao.ok) throw new Error(sessao.mensagem);
+    // Só a plataforma usa a sala; aluno vai para o app, e só admin, para o
+    // aviso de acesso. Nenhum desses destinos manda de volta para cá.
     if (!sessao.valor.papeis.includes("plataforma")) {
-      throw redirect({ to: "/inicio" });
+      throw redirect({
+        to: sessao.valor.papeis.includes("aluno") ? "/inicio" : "/sem-acesso",
+      });
     }
   },
   loader: async ({ context: { cliente } }) => {

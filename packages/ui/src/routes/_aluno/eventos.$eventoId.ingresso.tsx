@@ -135,7 +135,7 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
             htmlFor={idCampo}
             className={cn(
               buttonVariants({ variant: "default" }),
-              "w-full cursor-pointer sm:w-fit",
+              "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
               leitura.fase === "lendo" && "pointer-events-none opacity-50",
             )}
           >
@@ -145,15 +145,16 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
               <Camera aria-hidden />
             )}
             Fotografar o QR da sala
+            {/* Dentro do rótulo, para o foco do teclado aparecer no botão. */}
+            <input
+              id={idCampo}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(evento) => void aoEscolher(evento)}
+            />
           </label>
-          <input
-            id={idCampo}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(evento) => void aoEscolher(evento)}
-          />
           <p className="text-sm text-muted-foreground">
             O QR fica na tela da sala e muda a cada poucos minutos. A foto é
             lida neste aparelho e não é enviada.

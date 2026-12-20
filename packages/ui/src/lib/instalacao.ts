@@ -16,6 +16,8 @@ let pedido: PedidoInstalacao | null = null;
 let instalado = false;
 /** A causa, quando o service worker não registrou: sem ele, nada instala. */
 let falhaServiceWorker: string | null = null;
+/** A causa, quando o navegador recusou o pedido de instalação. */
+let falhaPedido: string | null = null;
 const ouvintes = new Set<() => void>();
 let formaAtual: FormaInstalacao | null = null;
 const avisar = () => {
@@ -54,16 +56,29 @@ export type FormaInstalacao =
   | { readonly forma: "instalado" }
   | { readonly forma: "botao"; readonly instalar: () => Promise<void> }
   | { readonly forma: "ios" }
-  | { readonly forma: "falhou"; readonly motivo: string };
+  | {
+      readonly forma: "falhou";
+      readonly etapa: "registro" | "pedido";
+      readonly motivo: string;
+    };
 
+/**
+ * Abre o pedido do navegador. Se ele falhar, o pedido não serve mais (o
+ * navegador só deixa usar uma vez) e a falha aparece com a causa.
+ */
 const instalar = async () => {
   if (pedido === null) return;
   const atual = pedido;
-  await atual.prompt();
-  const escolha = await atual.userChoice;
-  if (escolha.outcome === "accepted") {
+  try {
+    await atual.prompt();
+    const escolha = await atual.userChoice;
+    if (escolha.outcome === "accepted") {
+      pedido = null;
+      instalado = true;
+    }
+  } catch (erro) {
     pedido = null;
-    instalado = true;
+    falhaPedido = erro instanceof Error ? erro.message : String(erro);
   }
   avisar();
 };
@@ -73,7 +88,10 @@ const lerForma = (): FormaInstalacao => {
     return { forma: "instalado" };
   }
   if (falhaServiceWorker !== null) {
-    return { forma: "falhou", motivo: falhaServiceWorker };
+    return { forma: "falhou", etapa: "registro", motivo: falhaServiceWorker };
+  }
+  if (falhaPedido !== null) {
+    return { forma: "falhou", etapa: "pedido", motivo: falhaPedido };
   }
   if (pedido !== null) return { forma: "botao", instalar };
   // O Safari do iPhone não manda o pedido: instala pelo menu Compartilhar.
