@@ -288,14 +288,18 @@ export const criarOperacoesIdentidade = (
       sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
     );
   };
-  // Leitura restrita à empresa: sem liberar credenciais, a transação não
-  // alcança sessão/conta nem usuários de outras empresas (RLS no banco).
-  const contextoSomenteEmpresa = async (
+  // Contexto restrito das operações de empresa da identidade (gestão de
+  // chaves e leitura de membros): sem liberar credenciais, a transação
+  // não alcança conta/verificação, usuários de outras empresas nem
+  // sessões de terceiros (RLS no banco). A flag própria do módulo separa
+  // este contexto das transações de outros módulos, que também definem
+  // empresa/usuário.
+  const contextoIdentidadeDaEmpresa = async (
     tx: TransacaoIdentidade,
     contexto: ContextoAutenticado,
   ) => {
     await tx.execute(
-      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true)`,
     );
   };
   return {
@@ -440,7 +444,7 @@ export const criarOperacoesIdentidade = (
       }),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         const criada = await auth.api.createApiKey({
           body: {
             organizationId: contexto.empresaId,
@@ -457,7 +461,7 @@ export const criarOperacoesIdentidade = (
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         const listagem = await auth.api.listApiKeys({
           headers,
           query: { organizationId: contexto.empresaId },
@@ -471,12 +475,12 @@ export const criarOperacoesIdentidade = (
       }),
     revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         await auth.api.deleteApiKey({ headers, body: { keyId: id } });
       }),
     listarMembros: (contexto: ContextoAutenticado) =>
       executar(async (tx) => {
-        await contextoSomenteEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         const linhas = await tx
           .select({
             usuarioId: membroIdentidade.userId,
