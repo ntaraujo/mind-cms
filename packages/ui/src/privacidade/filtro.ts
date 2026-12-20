@@ -16,7 +16,7 @@ export type EstadoFiltro =
       readonly carregado: number;
       readonly total: number;
     }
-  | { readonly fase: "pronto"; readonly dispositivo: "webgpu" | "wasm" }
+  | { readonly fase: "pronto"; readonly dispositivo: "wasm" }
   | { readonly fase: "falhou"; readonly motivo: string };
 
 /** A tarja que substitui cada categoria, a mesma das regras fixas do servidor. */
@@ -32,17 +32,20 @@ export const tarjaDaCategoria: Readonly<Record<CategoriaDadoPessoal, string>> =
     relato_saude: "[SAÚDE]",
   };
 
-/** Como cada rótulo do modelo vira uma categoria do contrato. */
+/**
+ * Como cada rótulo do modelo vira uma categoria do contrato: pessoa (PER)
+ * é nome e lugar (LOC) é endereço. Organização (ORG) e outros (MISC) não
+ * são dado pessoal e passam.
+ */
 const categoriaDoRotulo = (rotulo: string): CategoriaDadoPessoal | null => {
-  const nome = rotulo.toLowerCase();
-  if (nome.includes("person")) return "nome";
-  if (nome.includes("address")) return "endereco";
-  if (nome.includes("email")) return "email";
-  if (nome.includes("phone")) return "telefone";
-  if (nome.includes("account") || nome.includes("secret")) {
-    return "chaves_segredos";
+  switch (rotulo) {
+    case "PER":
+      return "nome";
+    case "LOC":
+      return "endereco";
+    default:
+      return null;
   }
-  return null;
 };
 
 const escaparRegex = (texto: string) =>
