@@ -7,6 +7,7 @@ import {
 } from "./eventos-ao-vivo";
 import { payloadMidiaEnviadaSchema } from "./midia";
 import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
+import { tutorRespondidoPayloadSchema } from "./tutor";
 import { z } from "zod";
 import {
   empresaCriadaPayloadSchema,
@@ -56,11 +57,6 @@ const trilhaConcluida = z.strictObject({
 const certificadoEmitido = z.strictObject({
   usuarioId: usuarioIdSchema,
   certificadoId: certificadoIdSchema,
-});
-const respostaTutor = z.strictObject({
-  tema: z.string().min(1),
-  teveFonte: z.boolean(),
-  latenciaMs: z.int().nonnegative(),
 });
 
 const envelopeEventoBase = z.strictObject({
@@ -126,7 +122,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
   eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
   evento("documento_apoio.publicado"),
-  eventoComPayload("tutor.respondido", respostaTutor),
+  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
   evento("sinal.recebido"),
   evento("prioridade.definida"),
