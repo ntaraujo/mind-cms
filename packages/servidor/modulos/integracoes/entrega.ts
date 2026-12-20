@@ -1,10 +1,12 @@
 import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
 import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
-import { Clock, Effect, Result } from "effect";
+import { Cause, Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
+  ErroBanco,
   TransacaoComContexto,
 } from "../../src/banco/servico";
+import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
 import { transicionarEntrega } from "./maquina";
 import type {
@@ -309,6 +311,21 @@ export class WebhookRecusado extends Error {
   }
 }
 
+export class FalhaRegistroTentativaWebhook extends Error {
+  readonly _tag = "FalhaRegistroTentativaWebhook";
+  constructor(
+    readonly causaOriginal:
+      | Effect.Error<ReturnType<EnviarWebhook>>
+      | Cause.TimeoutError
+      | WebhookRecusado,
+    readonly falhaRegistro: ErroBanco | FalhaPublicacaoEventos,
+  ) {
+    super("Falha ao registrar resultado da tentativa de webhook", {
+      cause: causaOriginal,
+    });
+  }
+}
+
 export const executarTentativaWebhook = (
   banco: BancoComContexto,
   tarefa: TarefaWebhook,
@@ -343,27 +360,73 @@ export const executarTentativaWebhook = (
           resultadoTentativa = "prazo";
           break;
         case "ProtecaoWebhookIndisponivel":
-          resultadoTentativa = "protecao_indisponivel";
+          switch (causa.etapa) {
+            case "validar_chave":
+              resultadoTentativa = "protecao_validar_chave";
+              break;
+            case "importar_chave":
+              resultadoTentativa = "protecao_importar_chave";
+              break;
+            case "selar":
+              resultadoTentativa = "protecao_selar";
+              break;
+          }
           break;
         case "SegredoWebhookInvalido":
-          resultadoTentativa = "segredo_invalido";
+          switch (causa.etapa) {
+            case "validar_envelope":
+              resultadoTentativa = "segredo_validar_envelope";
+              break;
+            case "autenticar_envelope":
+              resultadoTentativa = "segredo_autenticar_envelope";
+              break;
+          }
           break;
         case "FalhaAssinaturaWebhook":
-          resultadoTentativa = "assinatura";
+          switch (causa.etapa) {
+            case "importar_chave":
+              resultadoTentativa = "assinatura_importar_chave";
+              break;
+            case "assinar":
+              resultadoTentativa = "assinatura_assinar";
+              break;
+            case "preparar_requisicao":
+              resultadoTentativa = "assinatura_preparar_requisicao";
+              break;
+          }
           break;
         case "FalhaTransporteWebhook":
-          resultadoTentativa =
-            causa.cause instanceof DOMException &&
-            causa.cause.name === "TimeoutError"
-              ? "prazo"
-              : "transporte";
+          if (causa.cause instanceof DOMException) {
+            switch (causa.cause.name) {
+              case "TimeoutError":
+                resultadoTentativa = "prazo";
+                break;
+              case "AbortError":
+                resultadoTentativa = "transporte_abortado";
+                break;
+              case "NetworkError":
+                resultadoTentativa = "transporte_rede";
+                break;
+              default:
+                resultadoTentativa = "transporte";
+            }
+          } else if (causa.cause instanceof TypeError) {
+            resultadoTentativa = "transporte_type_error";
+          } else {
+            resultadoTentativa = "transporte";
+          }
           break;
         default: {
           const impossivel: never = causa;
           return impossivel;
         }
       }
-      yield* concluir(resultadoTentativa, null);
+      yield* concluir(resultadoTentativa, null).pipe(
+        Effect.mapError(
+          (falhaRegistro) =>
+            new FalhaRegistroTentativaWebhook(causa, falhaRegistro),
+        ),
+      );
       return yield* Effect.fail(resultado.failure);
     }
     const codigo = resultado.success;
@@ -371,6 +434,12 @@ export const executarTentativaWebhook = (
       yield* concluir("entregue", codigo);
       return;
     }
-    yield* concluir("http", codigo);
-    return yield* Effect.fail(new WebhookRecusado(codigo));
+    const recusado = new WebhookRecusado(codigo);
+    yield* concluir("http", codigo).pipe(
+      Effect.mapError(
+        (falhaRegistro) =>
+          new FalhaRegistroTentativaWebhook(recusado, falhaRegistro),
+      ),
+    );
+    return yield* Effect.fail(recusado);
   });
