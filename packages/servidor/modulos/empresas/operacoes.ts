@@ -46,6 +46,16 @@ const dadosEmpresas = ({ consultas }: TransacaoComContexto) =>
       eq(politicasRetencao.empresaId, empresas.empresaId),
     );
 
+export const existeEmpresa = (
+  { consultas }: TransacaoComContexto,
+  empresaId: EmpresaId,
+) =>
+  consultas
+    .select({ id: empresas.empresaId })
+    .from(empresas)
+    .where(eq(empresas.empresaId, empresaId))
+    .pipe(Effect.map(([registro]) => registro !== undefined));
+
 export const listarEmpresas = (tx: TransacaoComContexto) =>
   dadosEmpresas(tx).orderBy(asc(empresas.nome), asc(empresas.empresaId));
 
