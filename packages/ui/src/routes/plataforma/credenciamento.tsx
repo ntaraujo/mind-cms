@@ -14,7 +14,7 @@ import { buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
-import { lerEmpresaAlvo } from "@/lib/empresa-alvo";
+import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { lerQrDaFoto } from "@/lib/qr-foto";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/credenciamento")({
   validateSearch: lerEmpresaAlvo,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
     const [empresas, agenda] = await Promise.all([
       cliente.empresas.listar(),
@@ -57,7 +57,7 @@ type NovaLeitura =
 
 function TelaCredenciamento() {
   const { empresas, eventos } = Route.useLoaderData();
-  const { empresa } = Route.useSearch();
+  const empresa = empresaEscolhida(Route.useSearch());
   const navegar = useNavigate({ from: Route.fullPath });
   const { cliente } = Route.useRouteContext();
   const id = useId();
