@@ -118,3 +118,9 @@ concorrente do vínculo segue a transação do dono: a leitura de serviço
 enxerga o nome confirmado no commit, nunca um estado intermediário. A
 integração ao consumidor de presença é do branch de integração com o
 #34.
+
+## Composição das frentes de Identidade (#30 + #70 + #73)
+
+Esta branch compõe, a partir de `main`, a base do PR #30 (com os ajustes locais de equivalência do mock), chaves e membros do PR #70 e o nome para certificado do PR #73. A costura de código é o contexto transacional tipado: `transacaoIdentidade` exige contexto discriminado e chaves/membros rodam no contexto `empresa-restrita` (empresa, usuário e flag própria `app.identidade_contexto_empresa`, sem a flag ampla de credenciais, escopo/chave limpos), preservando o isolamento do PR #70 dentro da tipagem do PR #73. Os demais contextos limpam essa flag.
+
+A cadeia de migrations do nome foi consolidada nesta branch (decisão técnica delegada, A/B do PR #73): manter as cinco migrations intermediárias executaria no rebuild policies fora da exceção da #11. Nada mesclado e banco dev refeito pelo seed (AGENTS.md §2.10): as cinco pastas saíram só desta branch nova (originais preservados) e o ORM gerou uma única migration (`20261220184106_identidade_nome_no_vinculo`) com só `ADD COLUMN nome_certificado` e a `CREATE POLICY` de leitura de serviço autorizada. Sem SQL manual nem policy nova além da autorizada. Bancos dev existentes devem ser refeitos pelo seed.
