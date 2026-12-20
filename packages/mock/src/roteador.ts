@@ -208,9 +208,7 @@ export const criarMock = (
     removerTitularNaoIntegrado,
     saida,
     async (empresaId) =>
-      (await clienteEmpresas.listar()).some(
-        ({ id }) => id === empresaId,
-      ),
+      (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
   );
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
