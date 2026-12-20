@@ -158,6 +158,7 @@ export const gestao = (
         posicao: aulasConteudo.posicao,
         rascunho: versoesAula.dados,
         publicada: publicadas.dados,
+        versaoPublicadaId: publicadas.id,
       })
       .from(aulasConteudo)
       .innerJoin(
@@ -172,12 +173,13 @@ export const gestao = (
       .orderBy(asc(aulasConteudo.posicao))
       .pipe(
         Effect.map((linhas) =>
-          linhas.map(({ id, moduloId, posicao, rascunho, publicada }) => ({
+          linhas.map(({ id, moduloId, posicao, rascunho, publicada, versaoPublicadaId }) => ({
             id,
             moduloId,
             posicao,
             rascunho: { id, ...rascunho },
             publicada: publicada === null ? null : { id, ...publicada },
+            versaoPublicadaId,
           })),
         ),
       );
@@ -423,6 +425,7 @@ export const gestao = (
           posicao,
           rascunho: { id, ...dados },
           publicada: null,
+          versaoPublicadaId: null,
         };
       }),
     salvarRascunho: (id: AulaId, dados: DadosAula) =>
