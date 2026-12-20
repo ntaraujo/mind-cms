@@ -2,6 +2,8 @@ import {
   registroAuditoriaIdSchema,
   type ContextoAutenticado,
   type EventoDominio,
+  type EmpresaId,
+  type RegistroAuditoriaPlataforma,
   type OrigemAuditoria,
   type RegistroAuditoria,
 } from "@mind/contrato";
@@ -72,31 +74,68 @@ export const exigirPlataforma = (
     return yield* new AcessoNegado();
   });
 
-export const lerAuditoria = (contexto: ContextoAutenticado) =>
+export class EscopoAuditoriaNaoEncontrado extends Data.TaggedError(
+  "EscopoAuditoriaNaoEncontrado",
+) {}
+
+export type ConsultarEmpresaParaAuditoria = (
+  empresaId: EmpresaId,
+) => Effect.Effect<boolean, Error>;
+
+export const lerAuditoria = (
+  contexto: ContextoAutenticado,
+  empresaId: EmpresaId,
+  empresaExiste: ConsultarEmpresaParaAuditoria,
+) =>
   Effect.gen(function* () {
     const recurso = "privacidade.lerAuditoria";
     yield* exigirPlataforma(contexto, recurso);
+    const existe = yield* empresaExiste(empresaId).pipe(
+      Effect.timeout("10 seconds"),
+    );
     const banco = yield* ServicoBanco;
-    return yield* banco.executar(contexto, (transacao) =>
+    if (!existe) {
+      yield* banco.executar(contexto, (tx) =>
+        gravarAuditoria(
+          tx,
+          contexto,
+          { acao: "acesso_negado", recurso },
+          new Date(),
+          "rota_privacidade",
+        ),
+      );
+      return yield* new EscopoAuditoriaNaoEncontrado();
+    }
+    const escopo = { empresaId, usuarioId: contexto.usuarioId };
+    return yield* banco.executar(escopo, (transacao) =>
       Effect.gen(function* () {
         yield* gravarAuditoria(
           transacao,
-          contexto,
+          escopo,
           { acao: "leitura_sensivel", recurso },
           new Date(),
           "rota_privacidade",
         );
         const linhas = yield* transacao.consultas
-          .select()
+          .select({
+            id: registrosAuditoria.id,
+            empresaId: registrosAuditoria.empresaId,
+            acao: registrosAuditoria.acao,
+            recurso: registrosAuditoria.recurso,
+            origem: registrosAuditoria.origem,
+            ocorridoEm: registrosAuditoria.ocorridoEm,
+          })
           .from(registrosAuditoria)
           .orderBy(
             desc(registrosAuditoria.ocorridoEm),
             desc(registrosAuditoria.id),
           );
-        const registros: Array<RegistroAuditoria> = linhas.map((linha) => ({
-          ...linha,
-          ocorridoEm: linha.ocorridoEm.toISOString(),
-        }));
+        const registros: readonly RegistroAuditoriaPlataforma[] = linhas.map(
+          (linha) => ({
+            ...linha,
+            ocorridoEm: linha.ocorridoEm.toISOString(),
+          }),
+        );
         return { registros };
       }),
     );
