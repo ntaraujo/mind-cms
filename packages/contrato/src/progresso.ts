@@ -17,6 +17,58 @@ export const situacaoAulaSchema = z.enum([
 ]);
 export type SituacaoAula = z.infer<typeof situacaoAulaSchema>;
 
+export const aulaPublicadaProgressoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("texto"),
+    duracaoMinutos: z.number().nonnegative(),
+  }),
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("ao_vivo"),
+    duracaoMinutos: z.number().nonnegative(),
+  }),
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("video"),
+    duracaoMinutos: z.number().nonnegative(),
+    duracaoSegundos: z.number().positive(),
+  }),
+]);
+export type AulaPublicadaProgresso = z.infer<
+  typeof aulaPublicadaProgressoSchema
+>;
+
+export const cursoPublicadoProgressoSchema = z.strictObject({
+  id: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  titulo: z.string().min(1),
+  aulas: z.array(aulaPublicadaProgressoSchema).readonly(),
+});
+export type CursoPublicadoProgresso = z.infer<
+  typeof cursoPublicadoProgressoSchema
+>;
+
+export const jornadaPublicadaProgressoSchema = z.strictObject({
+  id: jornadaIdSchema,
+  titulo: z.string().min(1),
+  cursos: z.array(cursoIdSchema).readonly(),
+});
+export type JornadaPublicadaProgresso = z.infer<
+  typeof jornadaPublicadaProgressoSchema
+>;
+
+export const situacaoCursosProgressoSchema = z.strictObject({
+  iniciados: z.array(cursoIdSchema).readonly(),
+  concluidos: z.array(cursoIdSchema).readonly(),
+});
+export type SituacaoCursosProgresso = z.infer<
+  typeof situacaoCursosProgressoSchema
+>;
+
+export const aulasComReflexaoSchema = z.array(aulaIdSchema).readonly();
+export type AulasComReflexao = z.infer<typeof aulasComReflexaoSchema>;
+
 const fracaoSchema = z.number().min(0).max(1);
 
 /**
