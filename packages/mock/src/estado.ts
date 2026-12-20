@@ -25,8 +25,6 @@ import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
-  empresasMock,
-  type EmpresaMock,
   type UsuarioMock,
 } from "./dados/contas";
 
@@ -43,7 +41,6 @@ type PessoaMock = Omit<UsuarioMock, "senhaHash">;
 
 interface DadosAluno {
   readonly usuario: PessoaMock;
-  readonly empresa: EmpresaMock;
   readonly matriculas: Map<
     CursoId,
     { readonly id: MatriculaId; readonly em: Date }
@@ -133,6 +130,28 @@ export class EstadoProgresso {
     this.#catalogo = catalogo;
     this.#empresas = empresas;
     for (const usuario of usuarios) this.#semear(usuario);
+    saida.ouvir((evento) => {
+      if (evento.tipo !== "presenca.registrada") return;
+      const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
+      const aluno = this.#alunos.get(usuarioId);
+      const aula = this.#catalogo.aulas.get(aulaId);
+      if (
+        aluno === undefined ||
+        aluno.usuario.empresaId !== evento.empresa ||
+        aluno.aulas.get(aulaId)?.situacao === "concluida" ||
+        aula === undefined ||
+        aula.cursoId !== cursoId ||
+        aula.publicada.tipo !== "ao_vivo" ||
+        aula.publicada.encontro.id !== eventoId ||
+        !this.cursosDaEmpresa(evento.empresa).some(
+          (curso) => curso.base.id === cursoId,
+        )
+      )
+        return;
+      const agora = new Date(evento.ocorridoEm);
+      this.#iniciar(usuarioId, aula, agora);
+      this.#concluir(usuarioId, aula, agora);
+    });
   }
 
   adicionarUsuario(usuario: PessoaMock): void {
@@ -162,10 +181,6 @@ export class EstadoProgresso {
     return this.#cadastro(empresaId).nome;
   }
 
-  empresa(empresaId: EmpresaId): EmpresaMock {
-    return this.#empresa(empresaId);
-  }
-
   aluno(usuarioId: UsuarioId): DadosAluno {
     const aluno = this.#alunos.get(usuarioId);
     if (aluno === undefined) {
@@ -184,7 +199,8 @@ export class EstadoProgresso {
       registro === undefined ? "nao_iniciada" : registro.situacao;
     switch (aula.publicada.tipo) {
       case "texto":
-        return { tipo: "texto", aulaId: aula.resumo.id, situacao };
+      case "ao_vivo":
+        return { tipo: aula.publicada.tipo, aulaId: aula.resumo.id, situacao };
       case "video":
         return {
           tipo: "video",
@@ -417,16 +433,8 @@ export class EstadoProgresso {
     };
   }
 
-  #empresa(empresaId: EmpresaId): EmpresaMock {
-    const empresa = empresasMock.find((item) => item.id === empresaId);
-    if (empresa === undefined) {
-      throw new Error(`Empresa ${empresaId} não existe no mock`);
-    }
-    return empresa;
-  }
-
   #emitir(aluno: DadosAluno, agora: Date, conteudo: ConteudoEvento): void {
-    this.#saida.registrar(aluno.empresa.id, agora, conteudo);
+    this.#saida.registrar(aluno.usuario.empresaId, agora, conteudo);
   }
 
   /** A primeira atividade numa aula matricula no curso e inicia a aula. */
@@ -506,7 +514,7 @@ export class EstadoProgresso {
     });
     // O certificado da jornada considera os cursos dela que estão no pacote
     // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
-    const daJornada = this.cursosDaEmpresa(aluno.empresa.id).filter(
+    const daJornada = this.cursosDaEmpresa(aluno.usuario.empresaId).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
     if (daJornada.every(concluido)) {
@@ -598,10 +606,8 @@ export class EstadoProgresso {
 
   /** O histórico inicial passa pelas mesmas ações do aluno. */
   #semear(usuario: PessoaMock): void {
-    const empresa = this.#empresa(usuario.empresaId);
     const aluno: DadosAluno = {
       usuario,
-      empresa,
       matriculas: new Map(),
       aulas: new Map(),
       certificados: [],
