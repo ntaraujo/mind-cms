@@ -1,8 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChartNoAxesColumn, House, LibraryBig, LogOut } from "lucide-react";
+import {
+  Building2,
+  ChartNoAxesColumn,
+  House,
+  LibraryBig,
+  LogOut,
+  type LucideIcon,
+} from "lucide-react";
 
-import type { ClienteContrato, Perfil } from "@mind/contrato";
+import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
 
 import { Avatar, AvatarFallback } from "@/componentes/ui/avatar";
 import { Button } from "@/componentes/ui/button";
@@ -33,10 +40,11 @@ const itens = [
   },
 ] as const;
 
-function Marca() {
+/** A marca leva ao começo da área em que a pessoa está. */
+export function Marca({ para }: { para: "/inicio" | "/admin" }) {
   return (
     <Link
-      to="/inicio"
+      to={para}
       className="flex h-11 items-center gap-3 rounded-pilula pr-3 text-lg font-black tracking-[-0.03em]"
     >
       <span
@@ -58,13 +66,22 @@ const iniciais = (nome: string) =>
     .map((parte) => parte.charAt(0).toUpperCase())
     .join("");
 
-function MenuDaConta({
+/** Atalho para a outra área a que a sessão tem acesso, ou nenhum. */
+export interface AtalhoDeArea {
+  readonly para: "/inicio" | "/admin";
+  readonly rotulo: string;
+  readonly Icone: LucideIcon;
+}
+
+export function MenuDaConta({
   sessao,
   cliente,
+  atalho,
   aoFalhar,
 }: {
   sessao: Perfil;
   cliente: ClienteContrato;
+  atalho: AtalhoDeArea | null;
   aoFalhar: (mensagem: string) => void;
 }) {
   const router = useRouter();
@@ -99,6 +116,14 @@ function MenuDaConta({
             {sessao.email}
           </span>
         </DropdownMenuLabel>
+        {atalho === null ? null : (
+          <DropdownMenuItem asChild>
+            <Link to={atalho.para}>
+              <atalho.Icone aria-hidden />
+              {atalho.rotulo}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => void sair()}>
           <LogOut aria-hidden />
           Sair
@@ -111,13 +136,18 @@ function MenuDaConta({
 /** Lateral no computador, inferior no celular; mesma lista de destinos. */
 export function EstruturaAluno({
   sessao,
+  papeis,
   cliente,
   children,
 }: {
   sessao: Perfil;
+  papeis: readonly Papel[];
   cliente: ClienteContrato;
   children: ReactNode;
 }) {
+  const atalho: AtalhoDeArea | null = papeis.includes("admin")
+    ? { para: "/admin", rotulo: "Painel da empresa", Icone: Building2 }
+    : null;
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
@@ -136,7 +166,7 @@ export function EstruturaAluno({
 
       <aside className="sticky top-0 hidden h-dvh flex-col gap-8 px-5 py-4 md:flex">
         <div className="flex h-[72px] items-center">
-          <Marca />
+          <Marca para="/inicio" />
         </div>
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
@@ -162,9 +192,14 @@ export function EstruturaAluno({
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:justify-end md:px-10">
           <div className="md:hidden">
-            <Marca />
+            <Marca para="/inicio" />
           </div>
-          <MenuDaConta sessao={sessao} cliente={cliente} aoFalhar={setErro} />
+          <MenuDaConta
+            sessao={sessao}
+            cliente={cliente}
+            atalho={atalho}
+            aoFalhar={setErro}
+          />
         </header>
         {erro === null ? null : (
           <p

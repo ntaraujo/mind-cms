@@ -7,11 +7,14 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AlunoRouteImport } from "./routes/_aluno";
+import { Route as AdminRouteImport } from "./routes/admin";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
 import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
 import { Route as AlunoInicioRouteImport } from "./routes/_aluno/inicio";
 import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
+import { Route as AdminIndexRouteImport } from "./routes/admin/index";
+import { Route as AdminDashboardRouteImport } from "./routes/admin/dashboard";
 import { Route as SeloCodigoSeloRouteImport } from "./routes/selo.$codigoSelo";
 import { Route as AlunoAulasAulaIdRouteImport } from "./routes/_aluno/aulas.$aulaId";
 import { Route as AlunoCursosCursoIdRouteImport } from "./routes/_aluno/cursos.$cursoId";
@@ -24,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any);
 const AlunoRoute = AlunoRouteImport.update({
   id: "/_aluno",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdminRoute = AdminRouteImport.update({
+  id: "/admin",
+  path: "/admin",
   getParentRoute: () => rootRouteImport,
 } as any);
 const EntrarRoute = EntrarRouteImport.update({
@@ -51,6 +59,16 @@ const AlunoProgressoRoute = AlunoProgressoRouteImport.update({
   path: "/progresso",
   getParentRoute: () => AlunoRoute,
 } as any);
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminDashboardRoute = AdminDashboardRouteImport.update({
+  id: "/dashboard",
+  path: "/dashboard",
+  getParentRoute: () => AdminRoute,
+} as any);
 const SeloCodigoSeloRoute = SeloCodigoSeloRouteImport.update({
   id: "/selo/$codigoSelo",
   path: "/selo/$codigoSelo",
@@ -74,12 +92,15 @@ const AlunoJornadasJornadaIdRoute = AlunoJornadasJornadaIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/admin": typeof AdminRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/progresso": typeof AlunoProgressoRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
@@ -91,7 +112,9 @@ export interface FileRoutesByTo {
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/progresso": typeof AlunoProgressoRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin": typeof AdminIndexRoute;
   "/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
@@ -100,12 +123,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/_aluno": typeof AlunoRouteWithChildren;
+  "/admin": typeof AdminRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/_aluno/catalogo": typeof AlunoCatalogoRoute;
   "/_aluno/inicio": typeof AlunoInicioRoute;
   "/_aluno/progresso": typeof AlunoProgressoRoute;
+  "/admin/dashboard": typeof AdminDashboardRoute;
   "/selo/$codigoSelo": typeof SeloCodigoSeloRoute;
+  "/admin/": typeof AdminIndexRoute;
   "/_aluno/aulas/$aulaId": typeof AlunoAulasAulaIdRoute;
   "/_aluno/cursos/$cursoId": typeof AlunoCursosCursoIdRoute;
   "/_aluno/jornadas/$jornadaId": typeof AlunoJornadasJornadaIdRoute;
@@ -114,12 +140,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/admin"
     | "/entrar"
     | "/esqueci-a-senha"
     | "/catalogo"
     | "/inicio"
     | "/progresso"
+    | "/admin/dashboard"
     | "/selo/$codigoSelo"
+    | "/admin/"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId";
@@ -131,7 +160,9 @@ export interface FileRouteTypes {
     | "/catalogo"
     | "/inicio"
     | "/progresso"
+    | "/admin/dashboard"
     | "/selo/$codigoSelo"
+    | "/admin"
     | "/aulas/$aulaId"
     | "/cursos/$cursoId"
     | "/jornadas/$jornadaId";
@@ -139,12 +170,15 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/_aluno"
+    | "/admin"
     | "/entrar"
     | "/esqueci-a-senha"
     | "/_aluno/catalogo"
     | "/_aluno/inicio"
     | "/_aluno/progresso"
+    | "/admin/dashboard"
     | "/selo/$codigoSelo"
+    | "/admin/"
     | "/_aluno/aulas/$aulaId"
     | "/_aluno/cursos/$cursoId"
     | "/_aluno/jornadas/$jornadaId";
@@ -153,6 +187,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AlunoRoute: typeof AlunoRouteWithChildren;
+  AdminRoute: typeof AdminRouteWithChildren;
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
   SeloCodigoSeloRoute: typeof SeloCodigoSeloRoute;
@@ -172,6 +207,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof AlunoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admin": {
+      id: "/admin";
+      path: "/admin";
+      fullPath: "/admin";
+      preLoaderRoute: typeof AdminRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/entrar": {
@@ -208,6 +250,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/progresso";
       preLoaderRoute: typeof AlunoProgressoRouteImport;
       parentRoute: typeof AlunoRoute;
+    };
+    "/admin/": {
+      id: "/admin/";
+      path: "/";
+      fullPath: "/admin/";
+      preLoaderRoute: typeof AdminIndexRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/dashboard": {
+      id: "/admin/dashboard";
+      path: "/dashboard";
+      fullPath: "/admin/dashboard";
+      preLoaderRoute: typeof AdminDashboardRouteImport;
+      parentRoute: typeof AdminRoute;
     };
     "/selo/$codigoSelo": {
       id: "/selo/$codigoSelo";
@@ -260,9 +316,22 @@ const AlunoRouteChildren: AlunoRouteChildren = {
 
 const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
 
+interface AdminRouteChildren {
+  AdminDashboardRoute: typeof AdminDashboardRoute;
+  AdminIndexRoute: typeof AdminIndexRoute;
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminDashboardRoute: AdminDashboardRoute,
+  AdminIndexRoute: AdminIndexRoute,
+};
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren);
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunoRoute: AlunoRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
   SeloCodigoSeloRoute: SeloCodigoSeloRoute,

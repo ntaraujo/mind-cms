@@ -24,9 +24,9 @@ export const Route = createFileRoute("/_aluno")({
 });
 
 function LayoutAluno() {
-  const { perfil, cliente } = Route.useRouteContext();
+  const { perfil, sessao, cliente } = Route.useRouteContext();
   return (
-    <EstruturaAluno sessao={perfil} cliente={cliente}>
+    <EstruturaAluno sessao={perfil} papeis={sessao.papeis} cliente={cliente}>
       <Outlet />
     </EstruturaAluno>
   );
