@@ -1,108 +1,70 @@
-import { assign, initialTransition, setup, transition } from "xstate";
+import { Data, Effect } from "effect";
+import { createMachine, initialTransition, transition } from "xstate";
 
-import type { presencasAoVivo } from "./schema";
-
-type Presenca = typeof presencasAoVivo.$inferSelect;
-type Etapa =
-  | { tipo: "inserindo" }
-  | { tipo: "publicando"; presenca: Presenca }
-  | { tipo: "complementando"; duracaoSegundos: number }
-  | { tipo: "consultando" }
-  | { tipo: "concluida"; presenca: Presenca };
-type Evento =
-  | { type: "inserida"; presenca: Presenca }
-  | { type: "existenteComDuracao"; duracaoSegundos: number }
-  | { type: "existente" }
-  | { type: "publicada"; presenca: Presenca }
-  | { type: "complementada"; presenca: Presenca }
-  | { type: "inalterada" }
-  | { type: "consultada"; presenca: Presenca };
-
-const tipos = (): { context: { etapa: Etapa }; events: Evento } => ({
-  context: { etapa: { tipo: "inserindo" } },
-  events: { type: "existente" },
-});
-
-const maquinaPresenca = setup({ types: tipos() }).createMachine({
+const maquinaPresenca = createMachine({
   initial: "inserindo",
-  context: { etapa: { tipo: "inserindo" } },
   states: {
     inserindo: {
       on: {
-        inserida: {
-          target: "publicando",
-          actions: assign({
-            etapa: ({ event }) => ({
-              tipo: "publicando",
-              presenca: event.presenca,
-            }),
-          }),
-        },
-        existenteComDuracao: {
-          target: "complementando",
-          actions: assign({
-            etapa: ({ event }) => ({
-              tipo: "complementando",
-              duracaoSegundos: event.duracaoSegundos,
-            }),
-          }),
-        },
-        existente: {
-          target: "consultando",
-          actions: assign({ etapa: { tipo: "consultando" } }),
-        },
+        inserida: "publicando",
+        existenteComDuracao: "complementando",
+        existente: "consultando",
       },
     },
-    publicando: {
-      on: {
-        publicada: {
-          target: "concluida",
-          actions: assign({
-            etapa: ({ event }) => ({
-              tipo: "concluida",
-              presenca: event.presenca,
-            }),
-          }),
-        },
-      },
-    },
+    publicando: { on: { publicada: "concluida" } },
     complementando: {
-      on: {
-        complementada: {
-          target: "concluida",
-          actions: assign({
-            etapa: ({ event }) => ({
-              tipo: "concluida",
-              presenca: event.presenca,
-            }),
-          }),
-        },
-        inalterada: {
-          target: "consultando",
-          actions: assign({ etapa: { tipo: "consultando" } }),
-        },
-      },
+      on: { complementada: "concluida", inalterada: "consultando" },
     },
-    consultando: {
-      on: {
-        consultada: {
-          target: "concluida",
-          actions: assign({
-            etapa: ({ event }) => ({
-              tipo: "concluida",
-              presenca: event.presenca,
-            }),
-          }),
-        },
-      },
-    },
+    consultando: { on: { consultada: "concluida" } },
     concluida: { type: "final" },
   },
 });
 
-export const iniciarPresenca = () => initialTransition(maquinaPresenca)[0];
+export class TransicaoPresencaInvalida extends Data.TaggedError(
+  "TransicaoPresencaInvalida",
+)<{ readonly estado: string; readonly evento: string }> {}
 
-export const transicionarPresenca = (
-  estado: ReturnType<typeof iniciarPresenca>,
-  evento: Evento,
-) => transition(maquinaPresenca, estado, evento)[0];
+type Estado = ReturnType<typeof initialTransition<typeof maquinaPresenca>>[0];
+type Evento =
+  | "inserida"
+  | "existenteComDuracao"
+  | "existente"
+  | "publicada"
+  | "complementada"
+  | "inalterada"
+  | "consultada";
+
+const avancar = (estado: Estado, tipo: Evento) => {
+  const evento = { type: tipo };
+  return estado.can(evento)
+    ? Effect.succeed(transition(maquinaPresenca, estado, evento)[0])
+    : Effect.fail(
+        new TransicaoPresencaInvalida({
+          estado: JSON.stringify(estado.value),
+          evento: tipo,
+        }),
+      );
+};
+
+const consulta = (estado: Estado) => ({
+  consultada: () => avancar(estado, "consultada").pipe(Effect.asVoid),
+});
+
+const complemento = (estado: Estado) => ({
+  complementada: () => avancar(estado, "complementada").pipe(Effect.asVoid),
+  inalterada: () => avancar(estado, "inalterada").pipe(Effect.map(consulta)),
+});
+
+const publicacao = (estado: Estado) => ({
+  publicada: () => avancar(estado, "publicada").pipe(Effect.asVoid),
+});
+
+export const iniciarPresenca = () => {
+  const [estado] = initialTransition(maquinaPresenca);
+  return {
+    inserida: () => avancar(estado, "inserida").pipe(Effect.map(publicacao)),
+    existenteComDuracao: () =>
+      avancar(estado, "existenteComDuracao").pipe(Effect.map(complemento)),
+    existente: () => avancar(estado, "existente").pipe(Effect.map(consulta)),
+  };
+};
