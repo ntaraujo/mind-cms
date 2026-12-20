@@ -40,7 +40,7 @@ export type CursoBase = Omit<CursoDetalhe, "encontro">;
 export interface AulaCatalogo {
   /** O nome do arquivo da aula sem a jornada: dá o id e o nome da mídia. */
   readonly slug: string;
-  readonly publicada: Exclude<AulaPublicada, { tipo: "ao_vivo" }>;
+  readonly publicada: AulaPublicada;
   readonly resumo: AulaResumo;
   readonly cursoId: CursoId;
   readonly cursoSlug: string;

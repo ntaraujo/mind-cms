@@ -8,7 +8,7 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { aulasPorSemanaSchema } from "./progresso";
-import { rotaSessaoOuChaveApi } from "./rota";
+import { rotaAutenticada, rotaSessaoOuChaveApi } from "./rota";
 
 const identificadorConfiguravel = z.string().min(1);
 
@@ -193,7 +193,34 @@ export const configuracaoEscoposApi = {
   alterar: "configuracao:alterar",
 } as const;
 
+const textoConfiguracaoVisivel = gravarSobrescritaSchema.shape.textoVisivel;
+const minhaConfiguracaoSchema = z.strictObject({
+  metaSemanalPadrao: aulasPorSemanaSchema,
+  limiteConclusaoVideo: limiteConclusaoVideoSchema,
+  obrigatorios: z.array(valorObrigatoriaSchema.shape.valor.extend({
+    textoVisivel: textoConfiguracaoVisivel,
+  })).readonly(),
+  prioridades: z.array(valorPrioridadeSchema.shape.valor.extend({
+    textoVisivel: textoConfiguracaoVisivel,
+  })).readonly(),
+});
+export type MinhaConfiguracao = z.infer<typeof minhaConfiguracaoSchema>;
+
+export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
+  "metaSemanalPadrao",
+  "limiteConclusaoVideo",
+  "trilhaObrigatoria",
+  "prioridadeTrilha",
+];
+
+export const contextoMinhaConfiguracao = (
+  { empresaId, usuarioId }: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+): ContextoConfiguracao => ({ empresaId, recorte: null, alunoId: usuarioId });
+
 export const configuracaoContrato = {
+  minhaConfiguracao: rotaAutenticada((base) =>
+    base.input(z.strictObject({})).output(minhaConfiguracaoSchema),
+  ),
   cadeia: rotaSessaoOuChaveApi((base) =>
     base
       .input(entradaCadeiaSchema)
@@ -320,6 +347,33 @@ export const resolverCadeiasConfiguracao = (
       a === b ? 0 : a === null || (b !== null && a < b) ? -1 : 1,
     )
     .map(([, cadeia]) => cadeia);
+};
+
+export const resolverMinhaConfiguracao = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): MinhaConfiguracao | null => {
+  const vencedoras = (chave: ChaveConfiguracao) =>
+    resolverCadeiasConfiguracao(
+      chave,
+      registros.filter((registro) => registro.dado.chave === chave),
+      agora,
+    ).map(({ vencedora }) => vencedora);
+  const [meta] = vencedoras("metaSemanalPadrao");
+  const [limite] = vencedoras("limiteConclusaoVideo");
+  if (meta?.dado.chave !== "metaSemanalPadrao" ||
+      limite?.dado.chave !== "limiteConclusaoVideo") return null;
+
+  return {
+    metaSemanalPadrao: meta.dado.valor,
+    limiteConclusaoVideo: limite.dado.valor,
+    obrigatorios: vencedoras("trilhaObrigatoria").flatMap(({ dado, textoVisivel }) =>
+      dado.chave === "trilhaObrigatoria" ? [{ ...dado.valor, textoVisivel }] : [],
+    ),
+    prioridades: vencedoras("prioridadeTrilha").flatMap(({ dado, textoVisivel }) =>
+      dado.chave === "prioridadeTrilha" ? [{ ...dado.valor, textoVisivel }] : [],
+    ),
+  };
 };
 
 /** As camadas da configuração, da mais geral para a mais específica. */
