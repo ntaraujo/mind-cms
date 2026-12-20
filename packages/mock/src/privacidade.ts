@@ -20,7 +20,6 @@ import {
 
 import { implement } from "@orpc/server";
 import type { ResolvedorContextos } from "./contexto";
-import type { SaidaEventos } from "./saida";
 
 const alunoDemo = usuarioIdSchema.parse("aluno-privacidade-demo");
 const empresaDemo = empresaIdSchema.parse("empresa-privacidade-demo");
@@ -61,7 +60,6 @@ const auditoriaDemo: RegistroAuditoria = {
 export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
-  saida: SaidaEventos,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
@@ -123,16 +121,6 @@ export const criarMockPrivacidade = (
           atendidoPor: null,
         } satisfies PedidoTitular;
         pedidos.set(pedido.id, pedido);
-        // O pedido e o evento na mesma operação, como no servidor.
-        saida.registrar(context.empresaId, criadoEm, {
-          tipo: "titular.pedido_criado",
-          payload: {
-            pedidoId: pedido.id,
-            usuarioId: context.usuarioId,
-            tipo: pedido.tipo,
-            prazoEm: pedido.prazoEm,
-          },
-        });
         return pedido;
       },
     ),
@@ -209,22 +197,5 @@ export const criarMockPrivacidade = (
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
     ),
-    minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) => {
-      const doTitular = <T extends Consentimento | PedidoTitular>(item: T) =>
-        item.usuarioId === context.usuarioId &&
-        item.empresaId === context.empresaId;
-      const ultimas = new Map<string, Consentimento>();
-      for (const consentimento of [...consentimentos.values()]
-        .filter(doTitular)
-        .sort((a, b) => a.registradoEm.localeCompare(b.registradoEm))) {
-        ultimas.set(consentimento.finalidade, consentimento);
-      }
-      return {
-        consentimentos: [...ultimas.values()],
-        pedidos: [...pedidos.values()]
-          .filter(doTitular)
-          .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)),
-      };
-    }),
   };
 };

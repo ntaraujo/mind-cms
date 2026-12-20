@@ -212,16 +212,6 @@ export const explicarItemSaidaSchema = z.strictObject({
 });
 export type ExplicarItemSaida = z.infer<typeof explicarItemSaidaSchema>;
 
-/**
- * O que a tela de privacidade mostra ao próprio titular: a decisão mais
- * recente de cada finalidade e os pedidos que ele abriu.
- */
-export const minhaPrivacidadeSchema = z.strictObject({
-  consentimentos: z.array(consentimentoSchema).readonly(),
-  pedidos: z.array(pedidoTitularSchema).readonly(),
-});
-export type MinhaPrivacidade = z.infer<typeof minhaPrivacidadeSchema>;
-
 export const privacidadeContrato = {
   mascararTexto: rotaAutenticada((base) =>
     base.input(mascararTextoEntradaSchema).output(mascararTextoSaidaSchema),
@@ -246,8 +236,5 @@ export const privacidadeContrato = {
   lerAuditoria: rotaAutenticada((base) => base.output(lerAuditoriaSaidaSchema)),
   explicarItem: rotaAutenticada((base) =>
     base.input(explicarItemEntradaSchema).output(explicarItemSaidaSchema),
-  ),
-  minhaPrivacidade: rotaAutenticada((base) =>
-    base.output(minhaPrivacidadeSchema),
   ),
 };
