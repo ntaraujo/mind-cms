@@ -630,6 +630,8 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
                 usuarioId: contexto.usuarioId,
                 aulaId,
                 cursoId: aula.cursoId,
+                jornadaId: aula.jornadaId,
+                tema: null,
               },
             });
             return {

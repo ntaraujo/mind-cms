@@ -65,7 +65,11 @@ export type DependenciasProgresso = {
     contexto: ContextoAutenticado,
     aulaId: AulaId,
   ) => Effect.Effect<
-    { readonly cursoId: CursoId; readonly perguntaReflexao: string | null },
+    {
+      readonly cursoId: CursoId;
+      readonly jornadaId: JornadaId;
+      readonly perguntaReflexao: string | null;
+    },
     ErroDependencia
   >;
   readonly jornada: (
