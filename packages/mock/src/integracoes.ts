@@ -4,12 +4,14 @@ import {
   empresaIdSchema,
   eventoDominioIdSchema,
   integracoesContrato,
+  type ContextoAutenticado,
   type DestinoWebhook,
   type EmpresaId,
   type EntregaWebhook,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
+import type { SaidaEventos } from "./saida";
 
 interface RegistroDestino {
   readonly empresaId: EmpresaId;
@@ -18,7 +20,19 @@ interface RegistroDestino {
 }
 
 /** Demonstra somente gestão e leitura de histórico; nunca envia webhooks. */
-export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
+export const criarMockIntegracoes = (
+  { autenticada }: Definidores,
+  saida: Pick<SaidaEventos, "registrar">,
+) => {
+  const registrarNegacao = (contexto: ContextoAutenticado, recurso: string) =>
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao: "acesso_negado",
+        recurso,
+      },
+    });
   const minuto = 60_000;
   const agora = Date.now();
   const minutosAtras = (quantos: number) =>
@@ -75,7 +89,10 @@ export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
     destinos: {
       listar: autenticada(rotas.destinos.listar).handler(
         ({ context, errors }) => {
-          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "integracoes.destinos.listar");
+            throw errors.SEM_PERMISSAO();
+          }
           return [...destinos.values()]
             .filter(({ empresaId }) => empresaId === context.empresaId)
             .map(({ destino }) => destino)
@@ -88,7 +105,10 @@ export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
       ),
       cadastrar: autenticada(rotas.destinos.cadastrar).handler(
         ({ context, input, errors }) => {
-          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "integracoes.destinos.cadastrar");
+            throw errors.SEM_PERMISSAO();
+          }
           const destino: DestinoWebhook = {
             id: destinoWebhookIdSchema.parse(crypto.randomUUID()),
             url: input.url,
@@ -107,9 +127,15 @@ export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
       ),
       alterarEventos: autenticada(rotas.destinos.alterarEventos).handler(
         ({ context, input, errors }) => {
-          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "integracoes.destinos.alterarEventos");
+            throw errors.SEM_PERMISSAO();
+          }
           const registro = proprio(context.empresaId, input.destinoId);
-          if (registro === undefined) throw errors.NAO_ENCONTRADO();
+          if (registro === undefined) {
+            registrarNegacao(context, "integracoes.destinos.alterarEventos");
+            throw errors.NAO_ENCONTRADO();
+          }
           const destino = {
             ...registro.destino,
             eventos: [
@@ -122,9 +148,15 @@ export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
       ),
       remover: autenticada(rotas.destinos.remover).handler(
         ({ context, input, errors }) => {
-          if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "integracoes.destinos.remover");
+            throw errors.SEM_PERMISSAO();
+          }
           const registro = proprio(context.empresaId, input.destinoId);
-          if (registro === undefined) throw errors.NAO_ENCONTRADO();
+          if (registro === undefined) {
+            registrarNegacao(context, "integracoes.destinos.remover");
+            throw errors.NAO_ENCONTRADO();
+          }
           destinos.delete(input.destinoId);
           return registro.destino;
         },
@@ -132,9 +164,15 @@ export const criarMockIntegracoes = ({ autenticada }: Definidores) => {
     },
     entregas: autenticada(rotas.entregas).handler(
       ({ context, input, errors }) => {
-        if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+        if (!context.papeis.includes("admin")) {
+          registrarNegacao(context, "integracoes.entregas");
+          throw errors.SEM_PERMISSAO();
+        }
         const registro = proprio(context.empresaId, input.destinoId);
-        if (registro === undefined) throw errors.NAO_ENCONTRADO();
+        if (registro === undefined) {
+          registrarNegacao(context, "integracoes.entregas");
+          throw errors.NAO_ENCONTRADO();
+        }
         return registro.entregas;
       },
     ),
