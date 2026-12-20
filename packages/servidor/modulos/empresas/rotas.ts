@@ -14,6 +14,7 @@ import type {
 import type { criarDefinidores } from "../../src/rotas/contexto";
 import {
   alterarPacote,
+  alterarRetencao,
   criarEmpresa,
   EmpresaNaoEncontrada,
   habilitarAcessoPlataforma,
@@ -95,6 +96,14 @@ export const criarRotasEmpresas = (
         verificar(context, "plataforma", errors);
         return executar(context, input.empresaId, true, errors, (tx) =>
           alterarPacote(tx, input.empresaId, input.pacote),
+        );
+      },
+    ),
+    alterarRetencao: autenticada(rotas.alterarRetencao).handler(
+      ({ context, errors, input }) => {
+        verificar(context, "plataforma", errors);
+        return executar(context, input.empresaId, true, errors, (tx) =>
+          alterarRetencao(tx, input.empresaId, input.retencao),
         );
       },
     ),
