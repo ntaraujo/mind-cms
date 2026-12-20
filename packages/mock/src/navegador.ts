@@ -28,12 +28,14 @@ export const criarTransporteMockNoNavegador = (arquivos: ArquivosConteudo) => {
   const enviarUpload = (
     { urlUpload, cabecalhosUpload }: PedirUrlUploadSaida,
     arquivo: Blob,
+    signal: AbortSignal,
   ) =>
     receberUpload(
       new Request(urlUpload, {
         method: "PUT",
         headers: cabecalhosUpload,
         body: arquivo,
+        signal,
       }),
     );
   return { cliente, enviarUpload };

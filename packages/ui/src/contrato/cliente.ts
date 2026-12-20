@@ -2,7 +2,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import type { ClienteContrato } from "@mind/contrato";
+import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
 
 export type Implementacao = "mock" | "servidor";
 
@@ -41,14 +41,27 @@ const criarClienteServidor = createIsomorphicFn()
     ),
   );
 
-export const criarCliente = async (): Promise<ClienteContrato> => {
+export const criarTransporte = async () => {
   switch (implementacao) {
     case "mock": {
-      const [{ criarClienteMockNoNavegador }, { arquivosConteudo }] =
+      const [{ criarTransporteMockNoNavegador }, { arquivosConteudo }] =
         await Promise.all([import("@mind/mock"), import("./conteudo-mock")]);
-      return criarClienteMockNoNavegador(arquivosConteudo);
+      return criarTransporteMockNoNavegador(arquivosConteudo);
     }
-    case "servidor":
-      return criarClienteServidor();
+    case "servidor": {
+      const cliente = criarClienteServidor();
+      const enviarUpload = (
+        { urlUpload, cabecalhosUpload }: PedirUrlUploadSaida,
+        arquivo: Blob,
+        signal: AbortSignal,
+      ) =>
+        fetch(urlUpload, {
+          method: "PUT",
+          headers: cabecalhosUpload,
+          body: arquivo,
+          signal,
+        });
+      return { cliente, enviarUpload };
+    }
   }
 };

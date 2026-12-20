@@ -1,17 +1,17 @@
 import { createRouter } from "@tanstack/react-router";
 
 import { Carregando, TelaErro, TelaNaoEncontrada } from "./componentes/estados";
-import { criarCliente } from "./contrato/cliente";
+import { criarTransporte } from "./contrato/cliente";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  let cliente: ReturnType<typeof criarCliente> | null = null;
+  let transporte: ReturnType<typeof criarTransporte> | null = null;
   return createRouter({
     routeTree,
     context: {
-      obterCliente: () => {
-        if (cliente === null) cliente = criarCliente();
-        return cliente;
+      obterTransporte: () => {
+        if (transporte === null) transporte = criarTransporte();
+        return transporte;
       },
     },
     scrollRestoration: true,
