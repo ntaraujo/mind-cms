@@ -1,14 +1,14 @@
 import {
   aplicarMascaramento,
   errosBase,
+  selecionarTrilhaParaPerfil,
   type ObjetivoAluno,
   type PerfilAluno,
   type PerfilInicial,
-  type Pilar,
   type ResponderPerfilInicial,
   type ResultadoPerfilInicial,
   type TemaDesafio,
-  type TrilhaSugerida,
+  type RegraRecomendacao,
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
@@ -55,23 +55,6 @@ const sinaisPorTema: readonly [TemaDesafio, readonly string[]][] = [
   ],
 ];
 
-/** O pilar que cada tema puxa quando os objetivos não decidem. */
-const pilarDoTema: Readonly<Record<TemaDesafio, Pilar>> = {
-  "pressao-e-decisao": "flow",
-  "foco-e-energia": "flow",
-  "conversas-e-conflito": "flow",
-  "sentido-no-trabalho": "focus",
-  "time-e-confianca": "mastery",
-};
-
-const rotuloDoTema: Readonly<Record<TemaDesafio, string>> = {
-  "pressao-e-decisao": "pressão e decisões",
-  "foco-e-energia": "foco e energia",
-  "sentido-no-trabalho": "sentido no trabalho",
-  "conversas-e-conflito": "conversas e conflitos",
-  "time-e-confianca": "confiança no time",
-};
-
 const palavras = (texto: string) =>
   texto
     .normalize("NFD")
@@ -106,61 +89,42 @@ const sugerirTrilha = (
   perfil: PerfilAluno,
   visiveis: readonly CursoCatalogo[],
   catalogo: Catalogo,
-): TrilhaSugerida => {
-  const doTema =
-    perfil.tema === null
-      ? ""
-      : ` E você contou que vive agora um desafio de ${rotuloDoTema[perfil.tema]}.`;
-  const origem = (motivo: string): TrilhaSugerida["origem"] => ({
-    camada: "aluno",
-    definidaPor: "perfil inicial",
-    textoVisivel: motivo,
-  });
-
-  for (const regra of regrasRecomendacao) {
-    if (!perfil.objetivos.includes(regra.objetivo)) continue;
-    const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
-    if (curso === undefined) continue;
-    const motivo = `${regra.motivo}${doTema}`;
+) => {
+  const cursos = visiveis.map((curso) => {
+    const jornada = catalogo.jornadas.find(
+      (item) => item.id === curso.base.jornadaId,
+    );
+    if (jornada === undefined)
+      throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
     return {
-      jornadaId: curso.base.jornadaId,
       cursoId: curso.base.id,
-      motivo,
-      origem: origem(motivo),
+      jornadaId: jornada.id,
+      pilar: jornada.pilar,
     };
-  }
-
-  const pilar = perfil.tema === null ? null : pilarDoTema[perfil.tema];
-  const daJornada =
-    pilar === null
-      ? undefined
-      : visiveis.find((curso) =>
-          catalogo.jornadas.some(
-            (jornada) =>
-              jornada.id === curso.base.jornadaId && jornada.pilar === pilar,
-          ),
-        );
-  const [primeiro] = visiveis;
-  const curso = daJornada === undefined ? primeiro : daJornada;
-  if (curso === undefined) {
+  });
+  const regras: RegraRecomendacao[] = regrasRecomendacao.flatMap(
+    (regra, ordem) => {
+      const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
+      if (curso === undefined) return [];
+      return [
+        {
+          id: `objetivo-${ordem}`,
+          ordem,
+          condicao: { tipo: "objetivo", objetivo: regra.objetivo },
+          alvo: { tipo: "curso", cursoId: curso.base.id },
+          textoVisivel: regra.motivo,
+        },
+      ];
+    },
+  );
+  const sugestao = selecionarTrilhaParaPerfil(perfil, regras, cursos);
+  if (sugestao === null) {
     throw new ORPCError("CONFLITO", {
       ...errosBase.CONFLITO,
       message: "A empresa não tem nenhum curso no pacote",
     });
   }
-  const jornada = catalogo.jornadas.find(
-    (item) => item.id === curso.base.jornadaId,
-  );
-  if (jornada === undefined) {
-    throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
-  }
-  const motivo = `Um bom começo na jornada ${jornada.nome} · ${jornada.tema}.${doTema}`;
-  return {
-    jornadaId: curso.base.jornadaId,
-    cursoId: curso.base.id,
-    motivo,
-    origem: origem(motivo),
-  };
+  return sugestao;
 };
 
 /** O perfil pertence ao aluno; a instância do mock delimita seu estado. */

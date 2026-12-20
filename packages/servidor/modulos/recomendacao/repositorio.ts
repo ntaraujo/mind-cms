@@ -1,9 +1,10 @@
-import type {
-  EmpresaId,
-  EventoDominio,
-  PerfilAluno,
-  TrilhaSugerida,
-  UsuarioId,
+import {
+  eventoDominioIdSchema,
+  type EmpresaId,
+  type EventoDominio,
+  type PerfilAluno,
+  type RecomendacaoCalculada,
+  type UsuarioId,
 } from "@mind/contrato";
 import { and, asc, eq } from "drizzle-orm";
 import { Effect } from "effect";
@@ -89,20 +90,80 @@ export const gravarSinal = (
     .onConflictDoNothing()
     .pipe(Effect.asVoid);
 
-export const gravarDecisao = (
+export const bloquearPrioridade = (
   tx: TransacaoComContexto,
   alvo: AlvoRecomendacao,
-  decisao: TrilhaSugerida | null,
   calculadaEm: string,
 ) =>
-  tx.consultas
-    .insert(recomendacoesCalculadas)
-    .values({ ...alvo, decisao, calculadaEm })
-    .onConflictDoUpdate({
-      target: [
-        recomendacoesCalculadas.empresaId,
-        recomendacoesCalculadas.usuarioId,
-      ],
-      set: { decisao, calculadaEm },
-    })
-    .pipe(Effect.asVoid);
+  Effect.gen(function* () {
+    yield* tx.consultas
+      .insert(recomendacoesCalculadas)
+      .values({ ...alvo, decisao: null, calculadaEm })
+      .onConflictDoNothing({
+        target: [
+          recomendacoesCalculadas.empresaId,
+          recomendacoesCalculadas.usuarioId,
+        ],
+      });
+    const [anterior] = yield* tx.consultas
+      .select({
+        decisao: recomendacoesCalculadas.decisao,
+        calculadaEm: recomendacoesCalculadas.calculadaEm,
+      })
+      .from(recomendacoesCalculadas)
+      .where(
+        and(
+          eq(recomendacoesCalculadas.empresaId, alvo.empresaId),
+          eq(recomendacoesCalculadas.usuarioId, alvo.usuarioId),
+        ),
+      )
+      .for("update");
+    if (anterior === undefined)
+      return yield* Effect.fail(
+        new Error("Prioridade indisponível após bloqueio transacional"),
+      );
+    return anterior;
+  });
+
+export const registrarPrioridade = (
+  tx: TransacaoComContexto,
+  alvo: AlvoRecomendacao,
+  decisao: RecomendacaoCalculada | null,
+  calculadaEm: string,
+) =>
+  Effect.gen(function* () {
+    const anterior = yield* bloquearPrioridade(tx, alvo, calculadaEm);
+    if (Date.parse(anterior.calculadaEm) > Date.parse(calculadaEm)) return null;
+    yield* tx.consultas
+      .update(recomendacoesCalculadas)
+      .set({ decisao, calculadaEm })
+      .where(
+        and(
+          eq(recomendacoesCalculadas.empresaId, alvo.empresaId),
+          eq(recomendacoesCalculadas.usuarioId, alvo.usuarioId),
+        ),
+      );
+    if (
+      decisao === null ||
+      (anterior.decisao !== null &&
+        anterior.decisao.cursoId === decisao.cursoId &&
+        anterior.decisao.jornadaId === decisao.jornadaId &&
+        anterior.decisao.origem.textoVisivel === decisao.origem.textoVisivel)
+    )
+      return null;
+    const evento = {
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      tipo: "prioridade.definida",
+      versao: 1,
+      empresa: alvo.empresaId,
+      ocorridoEm: calculadaEm,
+      payload: {
+        usuarioId: alvo.usuarioId,
+        cursoId: decisao.cursoId,
+        jornadaId: decisao.jornadaId,
+        textoVisivel: decisao.origem.textoVisivel,
+      },
+    } satisfies EventoDominio;
+    yield* tx.registrarEvento(evento);
+    return evento;
+  });
