@@ -13,7 +13,8 @@ import {
   type ContextoAutenticado,
   type RemoverTitularCliente,
   type AulaId,
-  type AtribuicoesEfetivasDoAluno,
+  atribuicoesParaRecomendacao,
+  type MinhaConfiguracao,
   type ClienteContrato,
   type CursoId,
   type CursoResumo,
@@ -25,7 +26,6 @@ import {
   type Origem,
   type PerfilAluno,
   type SessaoAtual,
-  type Sobrescrita,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -139,18 +139,6 @@ export const criarMock = (
   const recomendacao = criarMockRecomendacao(saida);
   const partida = new Date();
   const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
-  const origemConfigurada = (reg: Sobrescrita): Origem => ({
-    camada: reg.alvo.camada,
-    definidaPor:
-      reg.origem.tipo === "usuario"
-        ? estado.aluno(reg.origem.usuarioId).usuario.nome
-        : reg.origem.tipo === "chaveApi"
-          ? "Integração da empresa"
-          : reg.alvo.camada === "global"
-            ? "Configuração da plataforma"
-            : estado.nomeDaEmpresa(reg.alvo.empresaId),
-    textoVisivel: reg.textoVisivel,
-  });
   const perfis = criarMockPerfilInicial(
     catalogo,
     usuariosMock.map((usuario): [UsuarioId, PerfilAluno | null] => [
@@ -330,7 +318,27 @@ export const criarMock = (
       return cursos.length === 0 ? [] : [{ jornada, cursos }];
     });
 
-  const decidir = (usuario: UsuarioMock, agora: Date) => {
+  const clienteConfiguracao: ClienteContrato["configuracao"] =
+    createRouterClient(mockConfiguracao.router);
+  type ConfiguracaoDaProjecao = Pick<MinhaConfiguracao, "obrigatorios" | "prioridades">;
+  const configuracaoDaVisao = async (usuario: UsuarioMock): Promise<ConfiguracaoDaProjecao> => {
+    // A visão autorizada preserva o ator de gestão; nunca fabrica uma sessão de aluno.
+    const contexto = { empresaId: usuario.empresaId, alunoId: usuario.id, recorte: null };
+    const [obrigatorios, prioridades] = await Promise.all([
+      clienteConfiguracao.cadeia({ chave: "trilhaObrigatoria", contexto }),
+      clienteConfiguracao.cadeia({ chave: "prioridadeTrilha", contexto }),
+    ]);
+    return {
+      obrigatorios: obrigatorios.flatMap(({ vencedora: { dado, textoVisivel } }) =>
+        dado.chave === "trilhaObrigatoria" ? [{ ...dado.valor, textoVisivel }] : [],
+      ),
+      prioridades: prioridades.flatMap(({ vencedora: { dado, textoVisivel } }) =>
+        dado.chave === "prioridadeTrilha" ? [{ ...dado.valor, textoVisivel }] : [],
+      ),
+    };
+  };
+
+  const decidir = (usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao) => {
     const visiveis = cursosVisiveis(usuario);
     const jornadas = catalogo.jornadas.map((jornada) => ({
       jornada,
@@ -338,48 +346,13 @@ export const criarMock = (
         .filter(({ base }) => base.jornadaId === jornada.id)
         .map(({ base }) => base),
     }));
-    const atribuicoes = mockConfiguracao.efetivas(
-      usuario.empresaId,
-      usuario.id,
-      agora,
-    );
-    const obrigatorios: AtribuicoesEfetivasDoAluno["obrigatorios"][number][] =
-      [];
-    const priorizados: AtribuicoesEfetivasDoAluno["priorizados"][number][] = [];
-    for (const registro of atribuicoes) {
-      switch (registro.dado.chave) {
-        case "trilhaObrigatoria":
-          obrigatorios.push({
-            cursoId: registro.dado.valor.objeto.cursoId,
-            prazo: registro.dado.valor.prazoEm,
-            origem: origemConfigurada(registro),
-          });
-          break;
-        case "prioridadeTrilha": {
-          const { objeto, prioridade } = registro.dado.valor;
-          for (const { base } of visiveis) {
-            if (
-              objeto.tipo === "curso"
-                ? base.id === objeto.cursoId
-                : base.jornadaId === objeto.jornadaId
-            ) {
-              priorizados.push({
-                cursoId: base.id,
-                prioridade,
-                origem: origemConfigurada(registro),
-              });
-            }
-          }
-          break;
-        }
-      }
-    }
+    const atribuicoes = atribuicoesParaRecomendacao(configuracao, visiveis.map(({ base }) => base));
     const perfil = perfis.ler(usuario.id);
     return recomendacao.decidir({
       empresaId: usuario.empresaId,
       usuarioId: usuario.id,
       jornadas,
-      atribuicoes: { obrigatorios, priorizados },
+      atribuicoes,
       perfil: perfil.estado === "pendente" ? null : perfil.perfil,
       progresso: visiveis.map((curso) =>
         estado.progressoCurso(usuario.id, curso),
@@ -392,11 +365,12 @@ export const criarMock = (
     usuario: UsuarioMock,
     agora: Date,
     agenda: AgendaFutura,
+    configuracao: ConfiguracaoDaProjecao,
   ): InicioAluno => {
     const visiveis = cursosVisiveis(usuario);
     const registros = estado.registros(usuario.id);
 
-    const decisao = decidir(usuario, agora);
+    const decisao = decidir(usuario, agora, configuracao);
 
     const aulasVisiveis = visiveis.flatMap((curso) => curso.aulas);
     const emAndamento = aulasVisiveis
@@ -483,11 +457,12 @@ export const criarMock = (
     };
   };
 
-  // A visão própria e a administrativa usam a mesma projeção do aluno.
-  const projetarInicio = async (usuario: UsuarioMock, agora: Date) =>
-    inicio(usuario, agora, await agendaFuturaDoAluno(usuario.empresaId, agora));
-  const projetarOrdem = async (usuario: UsuarioMock, agora: Date) =>
-    decidir(usuario, agora).ordem;
+  const projetarInicio = async (
+    usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao,
+  ) => inicio(usuario, agora, await agendaFuturaDoAluno(usuario.empresaId, agora), configuracao);
+  const projetarOrdem = (
+    usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao,
+  ) => decidir(usuario, agora, configuracao).ordem;
 
   return {
     identidade: {
@@ -823,6 +798,7 @@ export const criarMock = (
           const ordem = await projetarOrdem(
             usuarioDe(context.usuarioId),
             new Date(),
+            await clienteConfiguracao.minhaConfiguracao({}),
           );
           const curso = ordem.cursos.find(
             ({ cursoId }) => cursoId === input.cursoId,
@@ -836,24 +812,25 @@ export const criarMock = (
       ),
       ...criarRotasVisaoAluno(autenticada, {
         usuarios: () => usuariosMock,
-        inicio: projetarInicio,
-        ordemCatalogo: projetarOrdem,
+        inicio: async (usuario, agora) => projetarInicio(usuario, agora, await configuracaoDaVisao(usuario)),
+        ordemCatalogo: async (usuario, agora) => projetarOrdem(usuario, agora, await configuracaoDaVisao(usuario)),
         saida,
       }),
-      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
-        projetarInicio(usuarioDe(context.usuarioId), new Date()),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(async ({ context }) =>
+        projetarInicio(usuarioDe(context.usuarioId), new Date(), await clienteConfiguracao.minhaConfiguracao({})),
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-        ({ context }) =>
-          projetarOrdem(usuarioDe(context.usuarioId), new Date()),
+        async ({ context }) =>
+          projetarOrdem(usuarioDe(context.usuarioId), new Date(), await clienteConfiguracao.minhaConfiguracao({})),
       ),
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
         ({ context }) => perfis.ler(context.usuarioId),
       ),
       responderPerfilInicial: autenticada(
         contrato.recomendacao.responderPerfilInicial,
-      ).handler(({ context, input, errors }) => {
+      ).handler(async ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        const configuracao = await clienteConfiguracao.minhaConfiguracao({});
         const usuario = usuarioDe(context.usuarioId);
         const resultado = perfis.responder(
           usuario.id,
@@ -865,7 +842,7 @@ export const criarMock = (
           usuario.empresaId,
           usuario.id,
           agora,
-          decidir(usuario, agora).primeiraPrioridade,
+          decidir(usuario, agora, configuracao).primeiraPrioridade,
         );
         return resultado;
       }),
