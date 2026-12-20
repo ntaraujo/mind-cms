@@ -219,6 +219,8 @@ export const criarMock = (
           usuario.id === usuarioId &&
           usuario.papeis.includes("aluno"),
       ),
+    async (id) =>
+      (await clienteEmpresas.listar()).some((empresa) => empresa.id === id),
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
