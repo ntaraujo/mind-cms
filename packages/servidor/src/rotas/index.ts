@@ -1,6 +1,9 @@
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarServicoProgresso } from "../../modulos/progresso/servico";
-import type { DependenciasProgresso } from "../../modulos/progresso/dependencias";
+import {
+  FalhaDependenciaProgresso,
+  type DependenciasProgresso,
+} from "../../modulos/progresso/dependencias";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
 import {
@@ -78,19 +81,31 @@ export const criarRouter = (
   };
 };
 
-/** Composição de Progresso com portas obrigatórias; não muda o Worker base. */
+/** Composição de Progresso sem duplicar a rota pública de Privacidade. */
 export const criarRouterComProgresso = (
   resolver: ResolvedorContextos,
   banco: BancoComContexto,
-  dependencias: DependenciasProgresso,
+  dependencias: Omit<DependenciasProgresso, "mascararTexto">,
   ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
     ? Restante
     : never
-) => ({
-  ...criarRouter(resolver, ...base),
-  progresso: criarRotasProgresso(
-    criarDefinidores(resolver),
-    banco,
-    criarServicoProgresso(dependencias),
-  ),
-});
+) => {
+  const router = criarRouter(resolver, ...base);
+  const privacidade = createRouterClient(router.privacidade);
+  return {
+    ...router,
+    progresso: criarRotasProgresso(
+      criarDefinidores(resolver),
+      banco,
+      criarServicoProgresso({
+        ...dependencias,
+        mascararTexto: (_contexto, texto) =>
+          Effect.tryPromise({
+            try: async () => (await privacidade.mascararTexto({ texto })).texto,
+            catch: (causa) =>
+              new FalhaDependenciaProgresso({ operacao: "mascarar reflexão", causa }),
+          }),
+      }),
+    ),
+  };
+};

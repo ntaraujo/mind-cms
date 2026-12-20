@@ -1,26 +1,23 @@
+import type { EventoDominio } from "@mind/contrato";
 import { Effect } from "effect";
-import {
-  consumirEventos,
-  FalhaRecebimento,
-  registrarRecebimento,
-} from "./consumidor";
-import type { criarServicoProgresso } from "../../modulos/progresso/servico";
 
-export const consumirEventosComProgresso = (
+import { consumirFatosBase } from "./composicao-base";
+import type { criarServicoProgresso } from "../../modulos/progresso/servico";
+import { registrarRecebimentos } from "./consumidor";
+
+export const consumirEventosComProgresso = <E, R>(
   corpos: readonly unknown[],
   progresso: ReturnType<typeof criarServicoProgresso>,
+  aposCommit: (evento: EventoDominio) => Effect.Effect<void, E, R>,
 ) =>
-  consumirEventos(corpos, (evento) =>
-    Effect.gen(function* () {
-      if (evento.tipo !== "presenca.registrada") {
-        return yield* registrarRecebimento(evento, () => Effect.void);
-      }
-      yield* progresso
-        .consumirPresenca(evento)
-        .pipe(
-          Effect.mapError(
-            (causa) => new FalhaRecebimento({ eventoId: evento.id, causa }),
-          ),
-        );
-    }),
+  registrarRecebimentos(
+    corpos,
+    (transacao, evento) =>
+      Effect.gen(function* () {
+        yield* consumirFatosBase(transacao, evento);
+        if (evento.tipo === "presenca.registrada") {
+          yield* progresso.consumirPresenca(transacao, evento);
+        }
+      }),
+    aposCommit,
   );

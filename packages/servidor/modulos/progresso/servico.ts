@@ -1,6 +1,7 @@
 import {
   certificadoIdSchema,
   matriculaIdSchema,
+  padroesConfiguracao,
   reflexaoIdSchema,
   type AulaId,
   type Certificado,
@@ -53,8 +54,8 @@ type AcaoAula =
     };
 
 const AGORA = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms)));
-const LIMITE_PADRAO_VIDEO = 0.8;
-const META_PADRAO = 2;
+const LIMITE_PADRAO_VIDEO = padroesConfiguracao.limiteConclusaoVideo.valor;
+const META_PADRAO = padroesConfiguracao.metaSemanalPadrao.valor;
 const UM_DIA_MS = 86_400_000;
 const anteciparPrazo = <A, E, R>(efeito: Effect.Effect<A, E, R>) =>
   efeito.pipe(Effect.timeout("5 seconds"));
@@ -149,7 +150,7 @@ const projetarSemana = (
     };
   });
   return {
-    aulasPorSemana: meta ?? META_PADRAO,
+    aulasPorSemana: meta === undefined ? META_PADRAO : meta,
     origem: meta === undefined ? "padrao" : "aluno",
     semana: {
       inicio: new Date(segunda).toISOString().slice(0, 10),
@@ -561,35 +562,36 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
     concluirAulaTexto: (contexto: ContextoAutenticado, aulaId: AulaId) =>
       registrarAcao(contexto, aulaId, { tipo: "texto" }),
     consumirPresenca: (
+      transacao: TransacaoComContexto,
       evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
     ) =>
       Effect.gen(function* () {
-        const banco = yield* ServicoBanco;
-        yield* banco.executar(
-          { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId },
-          (tx) =>
-            Effect.gen(function* () {
-              if (!(yield* tx.registrarRecebimento(evento))) return;
-              const contexto = yield* anteciparPrazo(
-                dependencias.contextoDaPresenca(
-                  evento.empresa,
-                  evento.payload.usuarioId,
-                ),
-              );
-              const acao = { tipo: "ao_vivo" } satisfies AcaoAula;
-              const entrada = yield* prepararAcao(
-                contexto,
-                evento.payload.cursoId,
-                evento.payload.aulaId,
-                acao,
-              );
-              yield* gravarAcao(
-                contexto,
-                repositorioProgresso(tx, contexto),
-                entrada,
-                acao,
-              );
-            }),
+        const contexto = yield* anteciparPrazo(
+          dependencias.contextoDaPresenca(
+            evento.empresa,
+            evento.payload.usuarioId,
+          ),
+        );
+        if (
+          contexto.empresaId !== evento.empresa ||
+          contexto.usuarioId !== evento.payload.usuarioId
+        ) {
+          return yield* new ProgressoNaoEncontrado({
+            recurso: "titular da presença",
+          });
+        }
+        const acao = { tipo: "ao_vivo" } satisfies AcaoAula;
+        const entrada = yield* prepararAcao(
+          contexto,
+          evento.payload.cursoId,
+          evento.payload.aulaId,
+          acao,
+        );
+        yield* gravarAcao(
+          contexto,
+          repositorioProgresso(transacao, contexto),
+          entrada,
+          acao,
         );
       }),
     enviarReflexao: (

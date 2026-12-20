@@ -74,7 +74,13 @@ export const registrarRecebimento = <E, R>(
     const contexto: ContextoExecucaoBanco =
       evento.empresa === null
         ? { escopo: "configuracao-global", usuarioId: usuarioSistema }
-        : { empresaId: evento.empresa, usuarioId: usuarioSistema };
+        : {
+            empresaId: evento.empresa,
+            usuarioId:
+              evento.tipo === "presenca.registrada"
+                ? evento.payload.usuarioId
+                : usuarioSistema,
+          };
     yield* banco
       .executar(contexto, (transacao) =>
         Effect.gen(function* () {

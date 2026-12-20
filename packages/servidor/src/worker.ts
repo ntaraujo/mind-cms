@@ -3,9 +3,8 @@ import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
-import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
-import { projetarEvento } from "../modulos/metricas/projecoes";
+import { consumirFatosBase } from "./eventos/composicao-base";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { criarPublicadorFila } from "./eventos/fila";
@@ -59,11 +58,7 @@ const consumirLote = (
     const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      (transacao, evento) =>
-        Effect.gen(function* () {
-          yield* consumirEventoPrivacidade(transacao, evento);
-          yield* projetarEvento(transacao.consultas, evento);
-        }),
+      consumirFatosBase,
       (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
