@@ -28,3 +28,74 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correções feitas no caminho**: completadas fontes que faltavam em uma aula de riscos psicossociais e ajustada uma citação de atenção; conferência automática de consistência confirmou 3 jornadas, 9 cursos, 4 módulos por curso, 72 aulas com as quatro seções e 4 documentos de apoio.
 - **Revisão independente do PR #18**: removido o campo extra `modulo_titulo` do frontmatter das 72 aulas; alinhadas todas as citações do corpo às listas de Fontes das aulas e dos documentos de apoio (incluindo Duke no glossário e a NR-17 em riscos psicossociais); completada a ordem alfabética dos verbetes do glossário.
 - **Saída**: `packages/seed/conteudo/aulas/` (72 arquivos) e `packages/seed/conteudo/documentos/` (4 arquivos).
+
+## 2026-12-19 · Privacidade (#9)
+
+- **Ferramenta**: Codex (ChatGPT), a partir do contrato preliminar do OpenCode.
+- **Objetivo**: completar o filtro fixo, o registro de consentimentos, os pedidos do titular, a auditoria e o consumo de eventos no servidor e no mock, sem alterar a UI.
+- **Direção que mudou o trabalho (resumo)**: manter o contrato de mascaramento autenticado e o branch empilhado sobre a base do servidor; usar a transação contextualizada para escrita de dados e de eventos; aplicar o padrão operacional configurável de 15 dias; na [LGPD, art. 19](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm#art19), o inciso II prevê até 15 dias para a declaração completa de confirmação ou acesso, e o inciso I prevê resposta simplificada imediata. Para os demais tipos, 15 dias é apenas o padrão operacional, não prazo legal geral.
+- **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
+
+- **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+## 2026-12-19 · Retomada de Métricas (#13)
+
+- **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
+- **Objetivo**: continuar o branch público da issue #13 sobre a #4, implementar as consultas SQL e ligar projeções, cache, mock e rota ao contrato, sem adicionar infraestrutura.
+- **Prompt (resumo fiel)**: reutilizar o mecanismo transacional e os eventos da #4; alinhar os payloads com o dono do fato, aplicar RLS em cada tabela e validar o fluxo manualmente no Postgres local isolado. Respeitar a regra de grupos de cinco pessoas para empresas, preservando as fórmulas e sem publicar números fictícios.
+- **Correções feitas no caminho**: o recebimento e a projeção ficaram na mesma transação, e uma entrega repetida não invalida cache; o resultado agrega eventos também por jornada e separa a visibilidade de empresa e plataforma. A publicação autenticada integrada depende da composição com a #6.
+
+## 2026-12-19 · App do aluno contra o mock (#2)
+
+- **Ferramenta**: Claude Code, numa sessão por voz e texto com o coordenador.
+- **Objetivo**: construir o front de verdade do aluno, que vai ser iterado até a entrega, e não um mockup: login, Início, Catálogo, Jornada, Curso, Aula e Meu progresso, contra o mock.
+- **Prompt do coordenador (resumo fiel)**: ler issues, docs e pacotes antes de escrever código; usar componentes do shadcn/ui instalados pela CLI, nunca feitos à mão; renderizar cada tela em 375 e 1280 px e revisar até ficar certo; nada na superfície do app pode falar em demonstração ou dados fictícios.
+- **Revisão independente no meio do caminho (resumo fiel)**: o mock tinha um catálogo próprio em paralelo ao conteúdo da #5; o contrato não seguia o formato de rota da #4; faltavam reflexão escrita, matrícula, selo compartilhável, live ligada no card, ordem por prioridade e "esqueci a senha"; as barras coral e verde não passavam de 3:1.
+- **Correções feitas no caminho**: o mock passou a ler o conteúdo da #5 (com os metadados de cursos e jornadas que faltavam) e o branch passou a partir da #4 com a main juntada; os blocos da aula seguem a ordem gravada, com id próprio e texto rico; os arquivos da Satoshi e os vídeos gerados não entram no repositório; mover o mock para um servidor HTTP e religar o SSR ficou para decisão do coordenador.
+- **Saída**: rotas de conteúdo, progresso e recomendação no `contrato`; mock com matrícula, eventos do Progresso e origem de cada item do Início; app em `packages/ui`.
+- **Revisão independente do PR #41 (resumo fiel)**: juntar a base atual da #4 sem force-push; o mock deve recusar jornada fora do pacote com NAO_ENCONTRADO e o catálogo não pode trazer jornada vazia; o certificado de jornada conta os cursos dela que estão no pacote da empresa, com a mesma régua no mock e na tela; ids de Métricas iguais aos de Empresas e do catálogo; sem `??` e `||` de valor padrão, inclusive nos componentes do shadcn; árvore de rotas sem `@ts-nocheck`; meta semanal na faixa inteira do contrato; foco visível no menu.
+- **Correções da revisão**: tudo acima foi feito. O cabeçalho da árvore de rotas agora é configurado no plugin; o `as any` dentro dela é escrito pelo próprio gerador do TanStack Router e só sai com `disableTypes`, que apagaria a tipagem das rotas.
+
+## 2026-12-19 · Configuração em camadas (#8)
+
+- **Ferramenta**: ChatGPT/Codex.
+- **Objetivo**: entregar a resolução de configuração no contrato, mock e servidor, isolada dos módulos consumidores.
+- **Prompt (resumo fiel)**: implementar a issue #8 sobre a base do servidor, com análise de responsabilidade antes do código, nenhuma tela, e verificação manual da precedência, validade e reversão. Definir a porta pública para os consumidores, sem importar módulos entre si nem manter padrões ocultos nas rotas de quem consome.
+- **Correção feita no caminho**: sessão e chave passam pela mesma rota. Uma chave tem escopo por operação e o identificador público verificado registra a origem, sem guardar a credencial.
+- **Saída**: contrato tipado, mock, sobrescritas com RLS, registro transacional de `configuracao.alterada` e leitura com cadeia.
+- **Revisão do PR #38 (resumo fiel)**: separar o escopo global do tenant da sessão, manter Configuração e seu evento na mesma transação e restringir o escopo global à plataforma. Compartilhar a camada de origem com Privacidade e o tipo de meta semanal com Progresso. Verificar operação isolada, após a sucessora e repetida com outra entrada; o coordenador aprovou a mudança compartilhada em eventos e RLS nesta issue.
+
+## 2026-12-19 · Eventos ao vivo (#21)
+
+- **Ferramenta**: OpenAI Codex.
+- **Objetivo**: cumprir a #21 sobre o servidor base da #4, sem tela, CI ou testes automatizados.
+- **Prompt (resumo fiel)**: implementar agenda, inscrições, ingressos, credenciamento, presença híbrida e gravação no contrato, no servidor e no mock; publicar os fatos na mesma transação e só entregar depois do commit; preservar as formas esperadas por Progresso, Métricas e Conteúdo; testar o fluxo real local.
+- **Saída**: módulo com RLS no Postgres, coordenação de QR por sessão no Durable Object, webhook com chave de API escopada e demonstração fictícia no mock.
+
+## 2026-12-20 · App do aluno complementar: tutor, encontros, privacidade e avisos (#15)
+
+- **Ferramenta**: Claude Code, na mesma lane do front do aluno, depois do PR #41.
+- **Objetivo**: tutor em streaming com tarja no aparelho, perfil inicial com check-in consentido, encontros com ingresso e QR, perfil e privacidade, notificações e PWA instalável, contra o mock no navegador.
+- **Prompt do orquestrador (resumo fiel)**: uma issue por vez, branch a partir da base da #4, PR com revisão independente; o mock continua no navegador; usar exatamente o `tutor.ts` do PR #32 e o `eventos-ao-vivo.ts` do PR #39, sem editar; Bem-estar e Notificações só nas rotas que as telas usam, no arquivo de cada módulo; o mock respeita os ids do catálogo e de Empresas; dependência que ainda não está na base fica como porta tipada e registrada no PR, sem valor padrão escondido.
+- **Mudança de rumo**: o ambiente desta sessão foi recriado sem Tailscale e sem Chromium, e o huggingface.co é recusado pelo proxy. O orquestrador decidiu não bloquear: abrir o PR em rascunho dizendo que o preview, os prints de 375 e 1280 px e o teste do modelo de dados pessoais no navegador não rodaram aqui; os prints serão feitos depois em outro ambiente.
+- **Saída**: contrato e mock de tutor, encontros, perfil inicial, bem-estar, notificações e privacidade; telas em `packages/ui`; filtro de dados pessoais num worker com transformers.js; manifesto e service worker.
+- **Revisão independente do PR #43 (resumo fiel)**: usar o payload único de `tutor.respondido` do #32; consumidor de Notificações idempotente pelo id antes de qualquer efeito; falhas do tempo real, do service worker e do filtro visíveis, com prazo e retentativa que recria o worker; módulos do mock sem chamar funções internas uns dos outros; raio só de token; publicar `gravacao.anexada` e `titular.pedido_criado`; perfil inicial retomável; uma forma real de obter o QR da sala.
+- **Mudança de rumo (Nathan, pelo orquestrador)**: reinstalar Tailscale e Chromium sempre que o ambiente reiniciar; testar o modelo de dados pessoais no navegador e no celular emulado. Com o teste (q4 de 945 MB, ~3 GB, sem WebAssembly), o coordenador trocou o modelo para o `Xenova/bert-base-multilingual-cased-ner-hrl` em q8 (179 MB, menos de 1 s por frase). Depois, a lane passou a editar só `packages/ui` e `docs/prompts.md`: contrato, mock e servidor da #15 saíram do branch e serão entregues pelo Dots, a partir da lista enviada ao orquestrador.
+- **Segunda revisão independente do PR #43 (resumo fiel)**: sem laço de redirecionamento entre `/inicio` e `/sala` para conta só admin; `apagarConversa` com `agenda: "falhou"` não pode limpar a conversa como sucesso; falha do pedido de instalação visível; switch com alvo de 44 px e foco visível no botão de foto; "Por que estou vendo isso?" também em continuar e no lembrete de reflexão; roteiro manual com pedido de exclusão e uma ordem fora do comum. O orquestrador pediu a precedência admin, plataforma e aluno; como o painel admin ainda não existe neste app, a conta só admin cai numa tela de acesso explícita.
+
+## 2026-12-20 · Contrato único de atribuições (#48)
+
+- **Ferramenta**: assistente de desenvolvimento.
+- **Objetivo**: resolver a colisão entre as entregas de Configuração e Atribuições.
+- **Prompt (resumo fiel)**: manter camadas, padrões, escopo global explícito, RLS e outbox de Configuração; usar um registro canônico por chave, alvo e objeto, sem rotas ou eventos paralelos, propagando pelo contrato, mock e servidor.
+- **Saída**: uma família de rotas e um modelo de sobrescrita, com cadeias por objeto e migração gerada para banco de desenvolvimento recriado. Não converte dados legados nem altera o estado final.
+
+## 2026-12-20 · Painel do admin da empresa (#16), primeiro trecho
+
+- **Ferramenta**: Claude Code (Claude Duet), a pedido do orquestrador (OpenCode) com aprovação do coordenador.
+- **Objetivo**: começar a #16 em paralelo à #15, só em `packages/ui`, pelo que já tem contrato e mock na base: layout e navegação do painel e Dashboard sobre Métricas (#13) e Empresas (#7).
+- **Prompt do orquestrador (resumo fiel)**: branch próprio `issue-16-painel-admin` a partir da `issue-4-servidor-base` em ff73ddf, sem force-push; não inventar tipos nem rotas; para Alunos, Atribuições, Bem-estar, Integrações e Ver como aluno, levantar a lista exata de rotas, tipos e fixtures e enviar ao orquestrador em vez de editar contrato, mock ou servidor; abrir o PR em rascunho quando o trecho existente compilar e tiver prints; a #15 continua prioritária.
+- **Mudanças de rumo**: a base não tem conta com papel admin, então o painel não é alcançável pelo fluxo real e os prints esperam a fixture do Dots; a seção de eventos do Dashboard ficou de fora porque não há rota que dê o nome de um evento passado e os ids do mock de Métricas não batem com os eventos fictícios; o acesso ao painel é decidido pela resposta do servidor a `empresas.propria`, não por checagem de papel na tela.
+- **Saída**: `/admin` e `/admin/dashboard` em `packages/ui`, com filtros de período e jornada no endereço e a definição de cada número; lista de dependências enviada ao orquestrador.
+- **Retomada com a entrega do Dots (PR #46)**: o orquestrador pediu para mesclar o branch do PR #46 (contas de admin de Lumen e Ponte e `eventosAoVivo.daEmpresa`) no da #16 e montar a seção de inscritos e presentes juntando por `eventoId` com os títulos dessa rota, sem inventar nome nem expor id; sem navegador no ambiente, registrar no PR #45 o que foi validado por typecheck e build e deixar os prints pendentes.
+- **Segunda retomada, depois do merge da #15 (PR #43)**: o orquestrador pediu para mesclar a base em 990ad0f e a montagem `integracao-ui-16` do Dots (contratos e mocks C a G) e construir Alunos, Atribuições, Bem-estar, Integrações e Ver como aluno só em `packages/ui`, sem editar contrato, mock ou servidor. O coordenador lembrou que, com o painel existindo, a precedência admin → `/admin` passa a valer: o destino da conta ficou admin, plataforma, aluno, e cada área aceita quem tem o papel dela.
+- **Realinhamento ao contrato único de Configuração (PR #48)**: o orquestrador pediu para mesclar a base em fb9aafa, com o modelo único de Configuração e atribuições decidido pelo coordenador, ajustar só `packages/ui` e tirar o PR do rascunho. As chaves de API passaram a `identidade.chavesApi`; Atribuições lê obrigatórias e prioridades por chave, sem frase inventada quando o texto visível é nulo; a página do aluno mostra a cadeia resolvida com o padrão do produto e a origem por integração. Sem navegador no ambiente, os prints ficam com o orquestrador no Windows.

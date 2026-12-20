@@ -1,0 +1,266 @@
+{
+  "type": "base",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "15b938f9-1128-468a-84d8-cfbd76ae3dd7",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "footprints": [
+    {
+      "statementType": "create_role",
+      "statementTarget": ["role", "mind_app"],
+      "writes": ["s|role|mind_app", "n|role|mind_app", "e|role|mind_app"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "eventos_recebidos"],
+      "writes": [
+        "s|tbl|public.eventos_recebidos",
+        "n|tbl|public.eventos_recebidos",
+        "e|tbl|public.eventos_recebidos",
+        "n|rel|public.eventos_recebidos",
+        "n|type|public.eventos_recebidos",
+        "n|rel|public.eventos_recebidos_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "eventos_saida"],
+      "writes": [
+        "s|tbl|public.eventos_saida",
+        "n|tbl|public.eventos_saida",
+        "e|tbl|public.eventos_saida",
+        "n|rel|public.eventos_saida",
+        "n|type|public.eventos_saida",
+        "n|rel|public.eventos_saida_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "eventos_recebidos"],
+      "writes": [
+        "s|pol|public.eventos_recebidos.eventos_recebidos_por_empresa",
+        "n|pol|public.eventos_recebidos.eventos_recebidos_por_empresa",
+        "e|pol|public.eventos_recebidos.eventos_recebidos_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.eventos_recebidos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "eventos_saida"],
+      "writes": [
+        "s|pol|public.eventos_saida.eventos_saida_por_empresa",
+        "n|pol|public.eventos_saida.eventos_saida_por_empresa",
+        "e|pol|public.eventos_saida.eventos_saida_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.eventos_saida"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "eventos_recebidos",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "eventos_saida",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "tipo",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "empresa_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "recebido_em",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "tipo",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "versao",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "empresa_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "ocorrido_em",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "payload",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "eventos_recebidos_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "eventos_saida_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "name": "mind_app",
+      "superuser": false,
+      "createDb": false,
+      "createRole": false,
+      "inherit": true,
+      "canLogin": false,
+      "replication": false,
+      "bypassRls": false,
+      "connLimit": -1,
+      "password": null,
+      "validUntil": null,
+      "entityType": "roles"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_recebidos",
+      "name": "eventos_recebidos_por_empresa",
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": ["mind_app"],
+      "using": "\"eventos_recebidos\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+      "withCheck": "\"eventos_recebidos\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+      "entityType": "policies"
+    },
+    {
+      "schema": "public",
+      "table": "eventos_saida",
+      "name": "eventos_saida_por_empresa",
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": ["mind_app"],
+      "using": "\"eventos_saida\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+      "withCheck": "\"eventos_saida\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+      "entityType": "policies"
+    }
+  ]
+}

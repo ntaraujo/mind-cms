@@ -1,15 +1,13 @@
-import { implement } from "@orpc/server";
-
-import { contrato, type ContextoRequisitado } from "@mind/contrato";
-
-const os = implement(contrato).$context<ContextoRequisitado<"autenticado">>();
-
-export const mock = os.router({
-  identidade: {
-    sessaoAtual: os.identidade.sessaoAtual.handler(({ context }) => ({
-      usuarioId: context.usuarioId,
-      empresaId: context.empresaId,
-      papeis: context.papeis,
-    })),
-  },
-});
+export type { ArquivosConteudo } from "./dados/catalogo";
+export {
+  criarClienteMockNoNavegador,
+  criarTransporteMockNoNavegador,
+} from "./navegador";
+export {
+  criarMock,
+  criarMockComUpload,
+  type CookieSessao,
+  type RoteadorMock,
+} from "./roteador";
+export { criarMockConteudo } from "./conteudo";
+export { criarAcervoMock, type AcervoMock } from "./conteudo-dados";
