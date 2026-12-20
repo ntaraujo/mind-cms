@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import {
   blocoIdSchema,
@@ -11,6 +11,7 @@ import {
   type EventoAoVivoResumo,
   type ModuloEditor,
   type TipoAula,
+  type VersaoConteudoId,
 } from "@mind/contrato";
 
 import { EditorAula } from "@/componentes/editor-aula";
@@ -50,13 +51,25 @@ export const Route = createFileRoute("/plataforma/cursos/$cursoId")({
     );
     return { curso, jornadas, modulos, aulas };
   },
-  component: Curso,
+  component: TelaCurso,
 });
 
+function TelaCurso() {
+  const { cursoId } = Route.useParams();
+  return <Curso key={cursoId} />;
+}
+
 function Curso() {
-  const { curso, jornadas, modulos, aulas } = Route.useLoaderData();
+  const {
+    curso: cursoCarregado,
+    jornadas,
+    modulos: modulosCarregados,
+    aulas: aulasCarregadas,
+  } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const router = useRouter();
+  const [curso, setCurso] = useState(cursoCarregado);
+  const [modulos, setModulos] = useState(modulosCarregados);
+  const [aulas, setAulas] = useState(aulasCarregadas);
   const [dados, setDados] = useState<DadosCurso>(curso.rascunho);
   const [objetivos, setObjetivos] = useState(
     curso.rascunho.objetivos.join("\n"),
@@ -67,6 +80,13 @@ function Curso() {
   const [tituloModulo, setTituloModulo] = useState("");
   const [moduloDaAula, setModuloDaAula] = useState<ModuloEditor | null>(null);
   const [aulaEditando, setAulaEditando] = useState<AulaEditor | null>(null);
+  const [publicacoes, setPublicacoes] = useState<
+    readonly {
+      aulaId: AulaEditor["id"];
+      rascunho: AulaEditor["rascunho"];
+      versaoId: VersaoConteudoId;
+    }[]
+  >([]);
   const [tituloAula, setTituloAula] = useState("");
   const [duracaoAula, setDuracaoAula] = useState("");
   const [textoAula, setTextoAula] = useState("");
@@ -119,6 +139,7 @@ function Curso() {
           ),
       );
       setDados(atualizado.rascunho);
+      setCurso(atualizado);
       setObjetivos(atualizado.rascunho.objetivos.join("\n"));
       setSalvos(atualizado.rascunho);
       setMensagem("Rascunho salvo.");
@@ -138,7 +159,7 @@ function Curso() {
     setErro(null);
     setMensagem("");
     try {
-      await comPrazo(
+      const publicado = await comPrazo(
         120_000,
         "Prazo de publicação excedido; confira o curso antes de repetir",
         (signal) =>
@@ -147,7 +168,7 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setCurso(publicado);
       setMensagem("Curso publicado.");
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
@@ -165,7 +186,7 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     try {
-      await comPrazo(
+      const criado = await comPrazo(
         120_000,
         "Prazo de criação excedido; confira os módulos antes de repetir",
         (signal) =>
@@ -174,8 +195,10 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setModulos((atuais) => [...atuais, criado]);
+      setAulas((atuais) => [...atuais, { moduloId: criado.id, itens: [] }]);
       setNomeModulo("");
+      setMensagem(`Módulo ${criado.titulo} criado.`);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -192,7 +215,7 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     try {
-      await comPrazo(
+      const atualizado = await comPrazo(
         120_000,
         "Prazo de edição excedido; confira o módulo antes de repetir",
         (signal) =>
@@ -204,7 +227,9 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setModulos((atuais) =>
+        atuais.map((item) => (item.id === atualizado.id ? atualizado : item)),
+      );
       setModuloEditado(null);
       setMensagem("Módulo atualizado.");
     } catch (falha) {
@@ -235,7 +260,10 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setModulos((atuais) => atuais.filter((item) => item.id !== modulo.id));
+      setAulas((atuais) =>
+        atuais.filter((item) => item.moduloId !== modulo.id),
+      );
       setMensagem("Módulo excluído.");
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
@@ -290,7 +318,7 @@ function Curso() {
         ],
         ...(tipoAula === "ao_vivo" ? { encontro } : {}),
       });
-      await comPrazo(
+      const criada = await comPrazo(
         120_000,
         "Prazo de criação excedido; confira as aulas antes de repetir",
         (signal) =>
@@ -299,7 +327,13 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setAulas((atuais) =>
+        atuais.map((item) =>
+          item.moduloId === criada.moduloId
+            ? { ...item, itens: [...item.itens, criada] }
+            : item,
+        ),
+      );
       setModuloDaAula(null);
       setTituloAula("");
       setDuracaoAula("");
@@ -332,7 +366,16 @@ function Curso() {
         (signal) =>
           cliente.conteudoGestao.excluirAula({ aulaId: aula.id }, { signal }),
       );
-      await router.invalidate();
+      setAulas((atuais) =>
+        atuais.map((item) =>
+          item.moduloId === aula.moduloId
+            ? {
+                ...item,
+                itens: item.itens.filter((atual) => atual.id !== aula.id),
+              }
+            : item,
+        ),
+      );
       setMensagem("Aula excluída.");
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
@@ -365,7 +408,9 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setModulos(
+        ordenados.map((item, indice) => ({ ...item, posicao: indice + 1 })),
+      );
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -404,7 +449,19 @@ function Curso() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setAulas((atuais) =>
+        atuais.map((item) =>
+          item.moduloId === modulo.id
+            ? {
+                ...item,
+                itens: ordenadas.map((atual, indice) => ({
+                  ...atual,
+                  posicao: indice + 1,
+                })),
+              }
+            : item,
+        ),
+      );
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -415,13 +472,38 @@ function Curso() {
   }
 
   if (aulaEditando !== null) {
+    const aulaAtual = aulaEditando;
+    const ultimaPublicacao = publicacoes.findLast(
+      (item) => item.aulaId === aulaAtual.id,
+    );
     return (
       <EditorAula
-        key={aulaEditando.id}
-        aula={aulaEditando}
+        key={aulaAtual.id}
+        aula={aulaAtual}
         cliente={cliente}
         aoFechar={() => setAulaEditando(null)}
-        aoAtualizar={() => router.invalidate()}
+        aoSalvar={(atualizada) => {
+          setAulaEditando(atualizada);
+          setAulas((atuais) =>
+            atuais.map((grupo) => ({
+              ...grupo,
+              itens: grupo.itens.map((item) =>
+                item.id === atualizada.id ? atualizada : item,
+              ),
+            })),
+          );
+        }}
+        publicacaoConfirmada={
+          ultimaPublicacao !== undefined &&
+          JSON.stringify(ultimaPublicacao.rascunho) ===
+            JSON.stringify(aulaAtual.rascunho)
+        }
+        aoPublicar={(versaoId) =>
+          setPublicacoes((atuais) => [
+            ...atuais,
+            { aulaId: aulaAtual.id, rascunho: aulaAtual.rascunho, versaoId },
+          ])
+        }
       />
     );
   }
@@ -603,6 +685,13 @@ function Curso() {
                           className="flex flex-wrap items-center gap-3"
                         >
                           <span>{aula.rascunho.titulo}</span>
+                          {publicacoes
+                            .filter((item) => item.aulaId === aula.id)
+                            .map((item) => (
+                              <span key={item.versaoId}>
+                                Publicação confirmada: {item.versaoId}
+                              </span>
+                            ))}
                           <Button
                             variant="outline"
                             disabled={ocupado}

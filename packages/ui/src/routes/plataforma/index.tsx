@@ -1,10 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import {
-  Link,
-  createFileRoute,
-  useBlocker,
-  useRouter,
-} from "@tanstack/react-router";
+import { Link, createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import type { Jornada } from "@mind/contrato";
 
@@ -32,9 +27,9 @@ export const Route = createFileRoute("/plataforma/")({
 });
 
 function Cursos() {
-  const { cursos, jornadas } = Route.useLoaderData();
+  const { cursos: cursosCarregados, jornadas } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const router = useRouter();
+  const [cursos, setCursos] = useState(cursosCarregados);
   const [jornada, setJornada] = useState<Jornada | null>(null);
   const [titulo, setTitulo] = useState("");
   const [subtitulo, setSubtitulo] = useState("");
@@ -74,7 +69,7 @@ function Cursos() {
             { signal },
           ),
       );
-      await router.invalidate();
+      setCursos((atuais) => [...atuais, curso]);
       setTitulo("");
       setSubtitulo("");
       setDescricao("");

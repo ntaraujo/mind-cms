@@ -7,6 +7,7 @@ import {
   type BlocoAula,
   type ClienteContrato,
   type DadosAula,
+  type VersaoConteudoId,
 } from "@mind/contrato";
 
 import { EditorTexto } from "@/componentes/editor-texto";
@@ -21,12 +22,16 @@ export function EditorAula({
   aula,
   cliente,
   aoFechar,
-  aoAtualizar,
+  aoSalvar,
+  aoPublicar,
+  publicacaoConfirmada,
 }: {
   aula: AulaEditor;
   cliente: ClienteContrato;
   aoFechar: () => void;
-  aoAtualizar: () => Promise<void>;
+  aoSalvar: (atualizada: AulaEditor) => void;
+  aoPublicar: (versaoId: VersaoConteudoId) => void;
+  publicacaoConfirmada: boolean;
 }) {
   const { id: _id, ...dadosIniciais } = aula.rascunho;
   const [dados, setDados] = useState<DadosAula>(dadosIniciais);
@@ -118,7 +123,7 @@ export function EditorAula({
       const { id: _idAtualizado, ...rascunho } = atualizado.rascunho;
       setDados(rascunho);
       setSalvos(rascunho);
-      await aoAtualizar();
+      aoSalvar(atualizado);
       setMensagem("Rascunho salvo.");
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
@@ -130,20 +135,20 @@ export function EditorAula({
   }
 
   async function publicar() {
-    if (operacao.current || alterado) return;
+    if (operacao.current || alterado || publicacaoConfirmada) return;
     operacao.current = true;
     setOcupado(true);
     setErro(null);
     setMensagem("");
     try {
-      await comPrazo(
+      const referencia = await comPrazo(
         120_000,
         "Prazo de publicação excedido; confira a aula antes de repetir",
         (signal) =>
           cliente.conteudoGestao.publicarAula({ aulaId: aula.id }, { signal }),
       );
-      await aoAtualizar();
-      setMensagem("Aula publicada.");
+      aoPublicar(referencia.versaoId);
+      setMensagem(`Aula publicada. Versão: ${referencia.versaoId}.`);
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
@@ -426,7 +431,7 @@ export function EditorAula({
             </Button>
             <Button
               type="button"
-              disabled={alterado}
+              disabled={alterado || publicacaoConfirmada}
               onClick={() => void publicar()}
             >
               Publicar aula
