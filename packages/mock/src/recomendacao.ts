@@ -5,7 +5,7 @@ import {
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
-  type JornadaComCursos,
+  type JornadaElegivelParaRecomendacao,
   type MeuProgresso,
   type PerfilAluno,
   type RecomendacaoCalculada,
@@ -18,7 +18,7 @@ import type { SaidaEventos } from "./saida";
 interface Entrada {
   readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId;
-  readonly jornadas: readonly JornadaComCursos[];
+  readonly jornadas: readonly JornadaElegivelParaRecomendacao[];
   readonly atribuicoes: AtribuicoesEfetivasDoAluno;
   readonly perfil: PerfilAluno | null;
   readonly progresso: MeuProgresso;
