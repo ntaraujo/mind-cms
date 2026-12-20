@@ -9,7 +9,7 @@ import { Data, Effect, Result } from "effect";
 
 import {
   ServicoBanco,
-  type ContextoBanco,
+  type ContextoExecucaoBanco,
   type TransacaoComContexto,
 } from "../banco/servico";
 
@@ -71,10 +71,10 @@ export const registrarRecebimento = <E, R>(
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    const contexto: ContextoBanco = {
-      empresaId: evento.empresa,
-      usuarioId: usuarioSistema,
-    };
+    const contexto: ContextoExecucaoBanco =
+      evento.empresa === null
+        ? { escopo: "configuracao-global", usuarioId: usuarioSistema }
+        : { empresaId: evento.empresa, usuarioId: usuarioSistema };
     yield* banco
       .executar(contexto, (transacao) =>
         Effect.gen(function* () {
