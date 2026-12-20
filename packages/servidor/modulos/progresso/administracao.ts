@@ -83,6 +83,7 @@ export const criarLerProgressoAdmin =
                 cursoId: aulas.cursoId,
                 situacao: aulas.situacao,
                 atualizadaEm: aulas.atualizadaEm,
+                concluidaEm: aulas.concluidaEm,
               })
               .from(aulas)
               .where(
@@ -118,9 +119,10 @@ export const criarLerProgressoAdmin =
                 };
               }),
             );
-            return { tipo: "permitido", cursos } satisfies {
+            return { tipo: "permitido", cursos, registros } satisfies {
               tipo: "permitido";
               cursos: typeof cursos;
+              registros: typeof registros;
             };
           }),
         );
@@ -136,7 +138,16 @@ export const criarLerProgressoAdmin =
             causa: new Error("Aluno não pertence à empresa"),
           });
         }
-        return { usuarioId, cursos: resultado.cursos };
+        return {
+          usuarioId,
+          cursos: resultado.cursos,
+          aulas: resultado.registros.map((aula) => ({
+            ...aula,
+            atualizadaEm: aula.atualizadaEm.toISOString(),
+            concluidaEm:
+              aula.concluidaEm === null ? null : aula.concluidaEm.toISOString(),
+          })),
+        };
       }).pipe(
         Effect.mapError((causa) =>
           causa instanceof FalhaProgresso

@@ -684,6 +684,12 @@ export const criarMockComUpload = (
     },
     progresso: {
       doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
+      paraRecomendacao: autenticada(
+        contrato.progresso.paraRecomendacao,
+      ).handler(({ context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return estado.paraRecomendacao(context.usuarioId);
+      }),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
