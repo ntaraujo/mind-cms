@@ -1,6 +1,7 @@
 import type {
   EmpresaId,
   EventoDominioId,
+  PerfilAluno,
   RecomendacaoCalculada,
   RegraRecomendacao,
   SinalRecebidoPayload,
@@ -80,5 +81,19 @@ export const recomendacoesCalculadas = pgTable.withRLS(
   (tabela) => [
     primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
     isoladaPorEmpresa("recomendacao_calculadas_empresa", tabela.empresaId),
+  ],
+);
+
+export const recomendacaoPerfis = pgTable.withRLS(
+  "recomendacao_perfis",
+  {
+    empresaId: empresa(),
+    usuarioId: usuario(),
+    respondidoEm: data("respondido_em").notNull(),
+    perfil: jsonb("perfil").notNull().$type<PerfilAluno>(),
+  },
+  (tabela) => [
+    primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
+    isoladaPorEmpresa("recomendacao_perfis_empresa", tabela.empresaId),
   ],
 );

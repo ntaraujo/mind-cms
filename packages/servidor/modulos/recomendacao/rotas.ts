@@ -1,5 +1,6 @@
 import {
   decidirRecomendacao,
+  errosRecomendacao,
   recomendacaoContrato,
   type AtribuicoesEfetivasDoAluno,
   type AulaComContexto,
@@ -10,20 +11,28 @@ import {
   type JornadaComCursos,
   type MeuProgresso,
   type Origem,
+  type PerfilInicial,
+  type ResultadoPerfilInicial,
   type PerfilAluno,
 } from "@mind/contrato";
-import { Clock, Effect } from "effect";
+import { Cause, Clock, Effect } from "effect";
+import { ORPCError } from "@orpc/server";
 
 import type { criarServicoBanco } from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
-import { lerDadosRecomendacao, registrarPrioridade } from "./repositorio";
+import { FalhaModeloRecomendacao, type ModeloRecomendacao } from "./modelo";
+import {
+  gravarPerfil,
+  lerDadosRecomendacao,
+  lerPerfil,
+  registrarPrioridade,
+} from "./repositorio";
 
 interface FontesDoAluno {
   readonly jornadas: readonly JornadaComCursos[];
   readonly atribuicoes: AtribuicoesEfetivasDoAluno;
   readonly progresso: MeuProgresso;
   readonly agenda: readonly EventoAoVivoResumo[];
-  readonly perfil: PerfilAluno | null;
 }
 
 export interface FontesRecomendacao {
@@ -131,10 +140,50 @@ const gerarInicio = (
     } satisfies InicioAluno;
   });
 
+const executar = <A, E>(operacao: Effect.Effect<A, E>) =>
+  Effect.runPromise(
+    operacao.pipe(
+      Effect.mapError((causa) => {
+        if (causa instanceof ORPCError) return causa;
+        if (
+          Cause.isTimeoutError(causa) ||
+          (causa instanceof FalhaModeloRecomendacao &&
+            Cause.isTimeoutError(causa.causa))
+        )
+          return new ORPCError("RECOMENDACAO_PRAZO_EXCEDIDO", {
+            ...errosRecomendacao.RECOMENDACAO_PRAZO_EXCEDIDO,
+            defined: true,
+            cause: causa,
+          });
+        return new ORPCError("RECOMENDACAO_INDISPONIVEL", {
+          ...errosRecomendacao.RECOMENDACAO_INDISPONIVEL,
+          defined: true,
+          cause: causa,
+        });
+      }),
+    ),
+  );
+
+const dadosDeOrdenacao = ({ progresso }: FontesDoAluno) => ({
+  concluidos: new Set(
+    progresso.cursos
+      .filter(
+        ({ aulasConcluidas, totalAulas }) => aulasConcluidas === totalAulas,
+      )
+      .map(({ cursoId }) => cursoId),
+  ),
+  iniciados: new Set(
+    progresso.cursos
+      .filter(({ ultimaAtividadeEm }) => ultimaAtividadeEm !== null)
+      .map(({ cursoId }) => cursoId),
+  ),
+});
+
 export const criarRotasRecomendacao = (
   { autenticada }: Pick<ReturnType<typeof criarDefinidores>, "autenticada">,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
   fontes: FontesRecomendacao,
+  modelo: ModeloRecomendacao,
 ) => {
   const calcular = (contexto: ContextoAutenticado) =>
     Effect.scoped(
@@ -147,24 +196,12 @@ export const criarRotasRecomendacao = (
         const decisao = yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
             const dados = yield* lerDadosRecomendacao(tx, contexto);
-            const concluidos = new Set(
-              entradas.progresso.cursos
-                .filter(
-                  ({ aulasConcluidas, totalAulas }) =>
-                    aulasConcluidas === totalAulas,
-                )
-                .map(({ cursoId }) => cursoId),
-            );
-            const iniciados = new Set(
-              entradas.progresso.cursos
-                .filter(({ ultimaAtividadeEm }) => ultimaAtividadeEm !== null)
-                .map(({ cursoId }) => cursoId),
-            );
+            const perfil = yield* lerPerfil(tx, contexto);
             const resultado = decidirRecomendacao({
               ...entradas,
               ...dados,
-              concluidos,
-              iniciados,
+              ...dadosDeOrdenacao(entradas),
+              perfil,
               agora,
             });
             yield* registrarPrioridade(
@@ -181,10 +218,98 @@ export const criarRotasRecomendacao = (
     );
 
   return {
+    perfilInicial: autenticada(recomendacaoContrato.perfilInicial).handler(
+      ({ context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        return executar(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const banco = yield* abrirBanco;
+              const perfil = yield* banco.executar(context, (tx) =>
+                lerPerfil(tx, context),
+              );
+              const valor: PerfilInicial =
+                perfil === null
+                  ? { estado: "pendente" }
+                  : { estado: "respondido", perfil };
+              return valor;
+            }),
+          ),
+        );
+      },
+    ),
+    responderPerfilInicial: autenticada(
+      recomendacaoContrato.responderPerfilInicial,
+    ).handler(({ context, input, errors }) => {
+      if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+      return executar(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const agora = new Date(
+              yield* Clock.currentTimeMillis,
+            ).toISOString();
+            const entradas = yield* fontes
+              .ler(context)
+              .pipe(Effect.timeout("10 seconds"));
+            const tema =
+              input.desafio === null
+                ? null
+                : yield* modelo.classificarDesafio(input.desafio);
+            const perfil: PerfilAluno = {
+              cargo: input.cargo,
+              lidera: input.lidera,
+              objetivos: input.objetivos,
+              tema,
+            };
+            const banco = yield* abrirBanco;
+            const dados = yield* banco.executar(context, (tx) =>
+              lerDadosRecomendacao(tx, context),
+            );
+            const decisao = decidirRecomendacao({
+              ...entradas,
+              ...dados,
+              ...dadosDeOrdenacao(entradas),
+              perfil,
+              agora,
+            });
+            const [escolhida] = decisao.recomendados;
+            if (escolhida === undefined)
+              return yield* Effect.fail(
+                errors.CONFLITO({
+                  message:
+                    "Nenhuma regra aplicável ao catálogo contratado encontrou uma sugestão",
+                }),
+              );
+            const curso = entradas.jornadas
+              .flatMap(({ cursos }) => cursos)
+              .find(({ id }) => id === escolhida.cursoId);
+            if (curso === undefined)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            const motivo = yield* modelo.justificar({
+              base: escolhida.motivo,
+              objetivos: perfil.objetivos,
+              tema,
+            });
+            yield* banco.executar(context, (tx) =>
+              gravarPerfil(tx, context, agora, perfil),
+            );
+            return {
+              perfil,
+              sugestao: {
+                cursoId: curso.id,
+                jornadaId: curso.jornadaId,
+                motivo,
+                origem: { ...escolhida.origem, textoVisivel: motivo },
+              },
+            } satisfies ResultadoPerfilInicial;
+          }),
+        ),
+      );
+    }),
     porQue: autenticada(recomendacaoContrato.porQue).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const { decisao } = await Effect.runPromise(calcular(context));
+        const { decisao } = await executar(calcular(context));
         const curso = decisao.ordem.cursos.find(
           ({ cursoId }) => cursoId === input.cursoId,
         );
@@ -198,7 +323,7 @@ export const criarRotasRecomendacao = (
     inicio: autenticada(recomendacaoContrato.inicio).handler(
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return Effect.runPromise(
+        return executar(
           calcular(context).pipe(
             Effect.flatMap(({ entradas, decisao, agora }) =>
               gerarInicio(fontes, context, entradas, decisao, agora),
@@ -210,7 +335,7 @@ export const criarRotasRecomendacao = (
     ordemCatalogo: autenticada(recomendacaoContrato.ordemCatalogo).handler(
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return Effect.runPromise(
+        return executar(
           calcular(context).pipe(Effect.map(({ decisao }) => decisao.ordem)),
         );
       },
