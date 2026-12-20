@@ -478,14 +478,18 @@ function LinhaChave({ chave }: { chave: ChaveApi }) {
 }
 
 const corDaSituacao: Record<EntregaWebhook["situacao"], string> = {
+  aguardando: "bg-muted",
   entregue: "bg-check-16",
   falhou: "bg-amarelo",
   tentando: "bg-muted",
+  cancelada: "bg-muted",
 };
 const rotuloDaSituacao: Record<EntregaWebhook["situacao"], string> = {
+  aguardando: "Aguardando",
   entregue: "Entregue",
   falhou: "Falhou",
   tentando: "Tentando",
+  cancelada: "Cancelada",
 };
 
 function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
@@ -522,7 +526,11 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
               </Badge>
             </TableCell>
             <TableCell>{entrega.tentativas}</TableCell>
-            <TableCell>{formatarDiaEHora(entrega.ultimaTentativaEm)}</TableCell>
+            <TableCell>
+              {entrega.ultimaTentativaEm === null
+                ? "Ainda não iniciada"
+                : formatarDiaEHora(entrega.ultimaTentativaEm)}
+            </TableCell>
             <TableCell>
               {entrega.codigoResposta === null
                 ? "Sem resposta"
