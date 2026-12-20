@@ -211,10 +211,7 @@ export const criarRouterComProgresso = (
               ),
           }),
       }),
-      criarLeitorProgressoAdmin(
-        alunoPertenceAMinhaEmpresa,
-        dependencias.cursos,
-      ),
+      criarLeitorProgressoAdmin(alunoPertenceAMinhaEmpresa, catalogo.cursos),
     ),
   };
 };
