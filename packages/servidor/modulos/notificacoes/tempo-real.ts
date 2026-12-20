@@ -109,7 +109,7 @@ export const criarFluxoNotificacoes = (
     let terminou = false;
     let houveMudanca = true;
     let resolver: (() => void) | null = null;
-    let falhou = false;
+    let falha: Error | null = null;
     let prazoVencido = false;
     const acordar = () => {
       houveMudanca = true;
@@ -119,12 +119,22 @@ export const criarFluxoNotificacoes = (
       terminou = true;
       if (resolver !== null) resolver();
     };
-    const erro = () => {
-      falhou = true;
+    const fechado = (causa: CloseEvent) => {
+      if (terminou) return;
+      falha = new Error("WebSocket de Notificações encerrado inesperadamente", {
+        cause: causa,
+      });
+      terminar();
+    };
+    const erro = (causa: Event) => {
+      if (terminou) return;
+      falha = new Error("WebSocket de Notificações encerrou com erro", {
+        cause: causa,
+      });
       terminar();
     };
     socket.addEventListener("message", acordar);
-    socket.addEventListener("close", terminar);
+    socket.addEventListener("close", fechado);
     socket.addEventListener("error", erro);
     signal?.addEventListener("abort", terminar, { once: true });
     if (cancelado()) terminar();
@@ -163,15 +173,14 @@ export const criarFluxoNotificacoes = (
           if (socket.readyState === WebSocket.OPEN) socket.send(String(cursor));
         }
       }
-      if (falhou)
-        throw new Error("WebSocket de Notificações encerrou com erro");
+      if (falha !== null) throw falha;
       if (prazoVencido)
         throw new Error("Prazo da conexão de Notificações excedido");
     } finally {
       clearTimeout(temporizador);
       signal?.removeEventListener("abort", terminar);
       socket.removeEventListener("message", acordar);
-      socket.removeEventListener("close", terminar);
+      socket.removeEventListener("close", fechado);
       socket.removeEventListener("error", erro);
       if (socket.readyState === WebSocket.OPEN)
         socket.close(1000, "Fluxo encerrado");
