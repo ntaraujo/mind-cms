@@ -221,26 +221,6 @@ export const sinalRecebidoPayloadSchema = z.union([
 ]);
 export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
 
-// Notificações recebe somente o texto que pode ser mostrado, nunca o indicador
-// individual, o identificador da chave de API ou a origem privada da decisão.
-export const prioridadeDefinidaPayloadSchema = z.strictObject({
-  usuarioId: usuarioIdSchema,
-  cursoId: cursoIdSchema,
-  jornadaId: jornadaIdSchema,
-  textoVisivel: z.string().min(1).nullable(),
-});
-export type PrioridadeDefinidaPayload = z.infer<
-  typeof prioridadeDefinidaPayloadSchema
->;
-
-export const justificativaRecomendacaoSchema = z.strictObject({
-  cursoId: cursoIdSchema,
-  textoVisivel: z.string().min(1).nullable(),
-});
-export type JustificativaRecomendacao = z.infer<
-  typeof justificativaRecomendacaoSchema
->;
-
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
   ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
