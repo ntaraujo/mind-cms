@@ -316,6 +316,7 @@ function Eventos() {
     setMensagem("");
     const alvo = `${alvoEmpresa.nome} · ${alvoEvento.titulo} · ${alvoSessao.titulo}`;
     let etapa = "leitura da duração";
+    let resultadoConfirmado = "";
     const mostrarEtapa = (proxima: string) => {
       etapa = proxima;
       setEtapaUpload(`${proxima} · ${alvo}`);
@@ -332,7 +333,7 @@ function Eventos() {
       mostrarEtapa("reserva de upload");
       const reserva = await comPrazo(
         120_000,
-        "O navegador não recebeu resposta da reserva de mídia em 2 minutos",
+        "O navegador não recebeu resposta da reserva em 2 minutos; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.midia.pedirUrlUpload(
             {
@@ -343,10 +344,11 @@ function Eventos() {
             { signal },
           ),
       );
+      resultadoConfirmado = "Reserva de mídia confirmada.";
       mostrarEtapa("envio da gravação");
       const resposta = await comPrazo(
         1_800_000,
-        "O navegador não recebeu resposta do envio em 30 minutos",
+        "O navegador não recebeu resposta do envio em 30 minutos; o resultado remoto permanece desconhecido.",
         (signal) => enviarUpload(reserva, arquivo, signal),
       );
       if (!resposta.ok) {
@@ -355,10 +357,11 @@ function Eventos() {
           { cause: resposta },
         );
       }
+      resultadoConfirmado = "Envio da gravação confirmado pelo transporte.";
       mostrarEtapa("confirmação da gravação");
       const confirmado = await comPrazo(
         120_000,
-        "O navegador não recebeu resposta da confirmação da mídia em 2 minutos",
+        "O navegador não recebeu resposta da confirmação em 2 minutos; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.midia.confirmarUpload(
             {
@@ -372,10 +375,11 @@ function Eventos() {
             { signal },
           ),
       );
+      resultadoConfirmado = "Mídia confirmada; anexação ainda sem confirmação.";
       mostrarEtapa("anexação da gravação");
       const atualizada = await comPrazo(
         120_000,
-        "O navegador não recebeu resposta da anexação em 2 minutos",
+        "O navegador não recebeu resposta da anexação em 2 minutos; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.eventosAoVivo.anexarGravacao(
             {
@@ -393,7 +397,9 @@ function Eventos() {
     } catch (falha) {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
-      setMensagem(`Tentativa encerrada na etapa de ${etapa} · ${alvo}`);
+      setMensagem(
+        `Espera encerrada na etapa de ${etapa} · ${alvo}. ${resultadoConfirmado}`,
+      );
     } finally {
       setEtapaUpload("");
       emOperacao.current = false;

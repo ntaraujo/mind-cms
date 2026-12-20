@@ -40,9 +40,18 @@ function Cursos() {
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
   const criando = useRef(false);
+  const alterado =
+    jornada !== null ||
+    titulo !== "" ||
+    subtitulo !== "" ||
+    descricao !== "" ||
+    objetivos !== "" ||
+    duracao !== "";
   useBlocker({
-    shouldBlockFn: () => ocupado,
-    enableBeforeUnload: ocupado,
+    shouldBlockFn: () =>
+      ocupado ||
+      (alterado && !window.confirm("Descartar os dados do novo curso?")),
+    enableBeforeUnload: ocupado || alterado,
   });
 
   async function criar(evento: FormEvent<HTMLFormElement>) {
@@ -55,7 +64,7 @@ function Cursos() {
     try {
       const curso = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira os cursos antes de repetir",
+        "O navegador não recebeu resposta da criação no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.criarCurso(
             {
@@ -70,6 +79,7 @@ function Cursos() {
           ),
       );
       setCursos((atuais) => [...atuais, curso]);
+      setJornada(null);
       setTitulo("");
       setSubtitulo("");
       setDescricao("");
