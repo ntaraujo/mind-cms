@@ -6,3 +6,9 @@ export {
   rotularAlunosDemonstracao,
   type ArquivosDemonstracao,
 } from "./manifesto";
+export {
+  materializarConteudoDemonstracao,
+  materializarEmpresasDemonstracao,
+  materializarEventosDemonstracao,
+  type ConteudoDemonstracaoParaRotas,
+} from "./rotas-demonstracao";
