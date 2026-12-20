@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { Carregando } from "@/componentes/estados";
 import { EstruturaPlataforma } from "@/componentes/estrutura-plataforma";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { destinoDaConta } from "@/lib/papeis";
 
 /**
@@ -13,11 +13,13 @@ import { destinoDaConta } from "@/lib/papeis";
  */
 export const Route = createFileRoute("/plataforma")({
   beforeLoad: async ({ context, location }) => {
-    const resultado = await chamar(context.cliente.identidade.sessaoAtual());
+    const resultado = await enviarFormulario(
+      context.cliente.identidade.sessaoAtual(),
+    );
     if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!resultado.ok) throw new Error(resultado.mensagem);
+    if (!resultado.ok) throw resultado.erro;
     if (!resultado.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
     }

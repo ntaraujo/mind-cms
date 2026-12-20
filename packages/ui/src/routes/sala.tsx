@@ -16,6 +16,7 @@ import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
@@ -28,11 +29,13 @@ import { destinoDaConta } from "@/lib/papeis";
  */
 export const Route = createFileRoute("/sala")({
   beforeLoad: async ({ context, location }) => {
-    const sessao = await chamar(context.cliente.identidade.sessaoAtual());
+    const sessao = await enviarFormulario(
+      context.cliente.identidade.sessaoAtual(),
+    );
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
+    if (!sessao.ok) throw sessao.erro;
     // Só a plataforma usa a sala; as outras contas vão ao destino delas, que
     // sem o papel da plataforma nunca é esta tela.
     if (!sessao.valor.papeis.includes("plataforma")) {
