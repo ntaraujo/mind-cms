@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { Card } from "@/componentes/ui/card";
 import { comPrazo } from "@/lib/prazo";
@@ -32,8 +32,22 @@ function Cursos() {
               .map((curso) => (
                 <li key={curso.id}>
                   <Card>
-                    <h3 className="font-bold">{curso.rascunho.titulo}</h3>
-                    <p>{curso.publicado === null ? "Rascunho" : "Publicado"}</p>
+                    <h3 className="font-bold">
+                      <Link
+                        to="/plataforma/cursos/$cursoId"
+                        params={{ cursoId: curso.id }}
+                      >
+                        {curso.rascunho.titulo}
+                      </Link>
+                    </h3>
+                    <p>
+                      {curso.publicado === null
+                        ? "Rascunho"
+                        : JSON.stringify(curso.publicado) ===
+                            JSON.stringify(curso.rascunho)
+                          ? "Publicado"
+                          : "Publicado com alterações no rascunho"}
+                    </p>
                   </Card>
                 </li>
               ))}
