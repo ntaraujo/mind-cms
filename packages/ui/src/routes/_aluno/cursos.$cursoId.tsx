@@ -21,6 +21,7 @@ import {
   type CursoDetalhe,
   type ProgressoAula,
 } from "@mind/contrato";
+import { comEncontro, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import {
   Breadcrumb,
@@ -59,11 +60,17 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
     );
     if (!curso.ok && curso.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!curso.ok) throw new Error(curso.mensagem);
-    const [progresso, meu] = await Promise.all([
+    const [progresso, meu, encontros] = await Promise.all([
       cliente.progresso.doCurso({ cursoId: params.cursoId }),
       cliente.progresso.meu(),
+      lerEncontrosDosCursos(cliente),
     ]);
-    return { ...curso.valor, progresso, certificados: meu.certificados };
+    return {
+      ...curso.valor,
+      curso: comEncontro(curso.valor.curso, encontros),
+      progresso,
+      certificados: meu.certificados,
+    };
   },
   head: ({ loaderData }) => ({
     meta: [
