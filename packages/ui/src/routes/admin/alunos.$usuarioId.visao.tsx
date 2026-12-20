@@ -10,7 +10,11 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { usuarioIdSchema, type CursoId, type Origem } from "@mind/contrato";
+import {
+  usuarioIdSchema,
+  type CursoId,
+  type OrigemRecomendacao,
+} from "@mind/contrato";
 
 import { corDoPilar } from "@/componentes/pilar";
 import { Button } from "@/componentes/ui/button";
@@ -63,13 +67,16 @@ const cursoDe = (
   return item;
 };
 
-/** A camada de origem que só o painel vê, sobre o que o aluno vê. */
-function CamadaOrigem({ origem }: { origem: Origem }) {
+const rotuloOrigem = (origem: OrigemRecomendacao) =>
+  "tipo" in origem
+    ? "Configuração"
+    : `${rotuloDaCamada[origem.camada]} · ${origem.definidaPor}`;
+
+/** A origem permitida pelo contrato e o texto que o aluno vê. */
+function CamadaOrigem({ origem }: { origem: OrigemRecomendacao }) {
   return (
     <div className="flex flex-col gap-1 rounded-quadro bg-amarelo px-4 py-3 text-sm">
-      <p className="font-bold">
-        Origem: {rotuloDaCamada[origem.camada]} · {origem.definidaPor}
-      </p>
+      <p className="font-bold">Origem: {rotuloOrigem(origem)}</p>
       <p>
         {origem.textoVisivel === null
           ? "O aluno não vê o motivo deste item."
@@ -92,7 +99,7 @@ function Item({
   titulo: string;
   detalhe: ReactNode;
   pilar: keyof typeof corDoPilar;
-  origem: Origem;
+  origem: OrigemRecomendacao;
 }) {
   return (
     <li>
@@ -271,8 +278,7 @@ function TelaVisao() {
                   {curso.titulo}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {rotuloDaCamada[item.origem.camada]} ·{" "}
-                  {item.origem.definidaPor}
+                  {rotuloOrigem(item.origem)}
                 </span>
               </li>
             );

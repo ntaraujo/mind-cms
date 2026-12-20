@@ -1,0 +1,49 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4ec3f53c-bd33-4ee6-a112-215d64b9eb7c",
+  "prevIds": [
+    "31749118-a394-4885-92a6-0f4a932cd639",
+    "be40f696-1a39-40ef-9ad6-8c01d9ba1a24"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "empresas_politicas_retencao"
+      ],
+      "writes": [
+        "s|pol|public.empresas_politicas_retencao.empresas_retencao_atualizacao",
+        "n|pol|public.empresas_politicas_retencao.empresas_retencao_atualizacao",
+        "e|pol|public.empresas_politicas_retencao.empresas_retencao_atualizacao"
+      ],
+      "reads": [
+        "n|tbl|public.empresas_politicas_retencao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.empresas_politicas_retencao"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "empresas_politicas_retencao",
+        "name": "empresas_retencao_atualizacao",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresas_politicas_retencao\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "withCheck": "\"empresas_politicas_retencao\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.empresas_plataforma', true) = 'true'",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

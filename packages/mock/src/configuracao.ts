@@ -114,12 +114,16 @@ export const criarMockConfiguracao = (
     const alvos = new Set(
       alvosDaConfiguracao(contexto).map(chaveDoAlvoConfiguracao),
     );
-    return [...registros.values()].filter((r) => alvos.has(chaveDoAlvoConfiguracao(r.alvo)));
+    return [...registros.values()].filter((r) =>
+      alvos.has(chaveDoAlvoConfiguracao(r.alvo)),
+    );
   };
   const resolver = ({ chave, contexto }: LerConfiguracao, agora: number) => {
-    return resolverCadeiasConfiguracao(chave, candidatos(contexto).filter(
-      (registro) => registro.dado.chave === chave,
-    ), agora);
+    return resolverCadeiasConfiguracao(
+      chave,
+      candidatos(contexto).filter((registro) => registro.dado.chave === chave),
+      agora,
+    );
   };
 
   const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
@@ -173,19 +177,21 @@ export const criarMockConfiguracao = (
   };
 
   const router = {
-    minhaConfiguracao: autenticada(configuracaoContrato.minhaConfiguracao).handler(
-      ({ context, errors }) => {
-        if (!context.papeis.includes("aluno")) {
-          registrarNegacao({ tipo: "sessao", contexto: context }, "minhaConfiguracao");
-          throw errors.SEM_PERMISSAO();
-        }
-        const resultado = resolverMinhaConfiguracao(
-          candidatos(contextoMinhaConfiguracao(context)), Date.now(),
+    minhaConfiguracao: autenticada(
+      configuracaoContrato.minhaConfiguracao,
+    ).handler(({ context, errors }) => {
+      if (!context.papeis.includes("aluno")) {
+        registrarNegacao(
+          { tipo: "sessao", contexto: context },
+          "minhaConfiguracao",
         );
-        if (resultado === null) throw new Error("Configuração do aluno sem valores escalares resolvidos");
-        return resultado;
-      },
-    ),
+        throw errors.SEM_PERMISSAO();
+      }
+      return resolverMinhaConfiguracao(
+        candidatos(contextoMinhaConfiguracao(context)),
+        Date.now(),
+      );
+    }),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context: { credencial }, input, errors }) => {
         const leitura =

@@ -90,17 +90,15 @@ export const criarRotasConfiguracao = (
     );
 
   return {
-    minhaConfiguracao: autenticada(configuracaoContrato.minhaConfiguracao).handler(
-      async ({ context, errors }) => {
-        if (!context.papeis.includes("aluno")) {
-          await rodar(registrarNegacaoMinhaConfiguracao(context));
-          throw errors.SEM_PERMISSAO();
-        }
-        const resultado = await rodar(lerMinhaConfiguracao(context));
-        if (resultado === null) throw new Error("Configuração do aluno sem valores escalares resolvidos");
-        return resultado;
-      },
-    ),
+    minhaConfiguracao: autenticada(
+      configuracaoContrato.minhaConfiguracao,
+    ).handler(async ({ context, errors }) => {
+      if (!context.papeis.includes("aluno")) {
+        await rodar(registrarNegacaoMinhaConfiguracao(context));
+        throw errors.SEM_PERMISSAO();
+      }
+      return rodar(lerMinhaConfiguracao(context));
+    }),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context, input, errors }) => {
         const { credencial } = context;

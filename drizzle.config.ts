@@ -11,6 +11,7 @@ export default defineConfig({
     "./packages/servidor/src/banco/schema.ts",
     "./packages/servidor/modulos/eventos-ao-vivo/schema.ts",
     "./packages/servidor/modulos/midia/schema.ts",
+    "./packages/servidor/modulos/integracoes/schema.ts",
   ],
   out: "./packages/servidor/migrations",
   dbCredentials: {
