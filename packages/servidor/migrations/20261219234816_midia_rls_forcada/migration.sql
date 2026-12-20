@@ -1,0 +1,1 @@
+ALTER TABLE "arquivos_midia" FORCE ROW LEVEL SECURITY;
