@@ -13,7 +13,7 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
     : never
   : never;
 
-type Ouvinte = (evento: EventoDominio) => void;
+type Ouvinte = (evento: EventoDominio) => undefined;
 type OuvinteAssincrono = (
   evento: EventoDominio,
   signal: AbortSignal,
@@ -53,9 +53,9 @@ export class SaidaEventos {
   readonly #ouvintes = new Set<Ouvinte>();
   readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
   #sequencia = 0;
-  readonly #reportar: (falha: FalhaEntregaMock) => void;
+  readonly #reportar: (falha: FalhaEntregaMock) => undefined;
 
-  constructor(reportar: (falha: FalhaEntregaMock) => void) {
+  constructor(reportar: (falha: FalhaEntregaMock) => undefined) {
     this.#reportar = reportar;
   }
 
