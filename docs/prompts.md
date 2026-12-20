@@ -37,6 +37,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+
 ## 2026-12-19 · Retomada de Métricas (#13)
 
 - **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
@@ -107,3 +108,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt do orquestrador (resumo fiel)**: análise §1 na issue antes de editar; gestão real de chaves conforme o desenho (hash em repouso, segredo uma vez) e listagem de membros pelo contrato existente; sem inventar regra além do estado final; typecheck integral e formatação antes do push; PR draft referenciando #6 e #30, sem merge, revisão do orquestrador.
 - **Mudança de rumo**: o prefixo público não nulo do contrato exigiu configurar prefixo e caracteres iniciais no plugin; o rate limit padrão do plugin foi desligado por não constar do estado final nem do mock; `cargo` dos membros sai nulo por ser dado do perfil inicial, de outro módulo.
 - **Saída**: rotas de chaves e membros para o papel admin da empresa, com auditoria de acesso negado e de leitura sensível dos membros; README do módulo atualizado.
+
+## 2026-12-20 · Identidade: correção da revisão do PR #70 (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2 (chaves/membros), a pedido do orquestrador (OpenCode) com autorização vigente do coordenador.
+- **Objetivo**: tratar o parecer devolvido da revisão independente GPT-6.1 Terra do PR #70.
+- **Prompt do orquestrador (resumo fiel)**: ler o parecer integral, confirmar recebimento/responsável/estado/próximo resultado no inbox e/ou PR, corrigir dentro do escopo no próprio worktree/branch com análise antes de editar, commits pequenos em português, typecheck integral e formatação antes do push sem force, teste pelo fluxo real, sem merge.
+- **Mudança de rumo**: a listagem de membros deixou de ativar `app.identidade_credenciais` (que concedia `FOR ALL` global sobre usuário/sessão/conta); passa a definir só empresa/usuário, com policy SELECT estreita em `identidade_usuario` para usuários vinculados à empresa do contexto e migration gerada pela ferramenta. Hipóteses de paginação de chaves e `cargo: null` registradas como limites, sem correção inventada.
+- **Saída**: isolamento da leitura de membros garantido pelo banco (RLS), não só pela consulta; PR #70 atualizado para nova revisão.
