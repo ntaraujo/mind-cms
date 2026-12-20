@@ -80,7 +80,10 @@ export function FormCurso({
           id={`${id}-titulo`}
           required
           value={titulo}
-          onChange={(campo) => setTitulo(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setTitulo(campo.target.value);
+          }}
         />
       </div>
       <div className="flex flex-col gap-2 md:col-span-2">
@@ -89,7 +92,10 @@ export function FormCurso({
           id={`${id}-subtitulo`}
           required
           value={subtitulo}
-          onChange={(campo) => setSubtitulo(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setSubtitulo(campo.target.value);
+          }}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -99,7 +105,10 @@ export function FormCurso({
           required
           className={classeSelecao}
           value={jornadaId}
-          onChange={(campo) => setJornadaId(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setJornadaId(campo.target.value);
+          }}
         >
           <option value="" disabled>
             Escolha
@@ -121,7 +130,10 @@ export function FormCurso({
           step={1}
           required
           value={duracao}
-          onChange={(campo) => setDuracao(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setDuracao(campo.target.value);
+          }}
         />
       </div>
       <div className="flex flex-col gap-2 md:col-span-2">
@@ -131,7 +143,10 @@ export function FormCurso({
           required
           rows={4}
           value={descricao}
-          onChange={(campo) => setDescricao(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setDescricao(campo.target.value);
+          }}
         />
       </div>
       <div className="flex flex-col gap-2 md:col-span-2">
@@ -141,7 +156,10 @@ export function FormCurso({
           required
           rows={4}
           value={objetivos}
-          onChange={(campo) => setObjetivos(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setObjetivos(campo.target.value);
+          }}
         />
       </div>
       <p

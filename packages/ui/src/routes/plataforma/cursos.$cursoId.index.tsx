@@ -247,7 +247,10 @@ function NovaAula({
           id={`${id}-titulo`}
           required
           value={titulo}
-          onChange={(campo) => setTitulo(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setTitulo(campo.target.value);
+          }}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -256,9 +259,10 @@ function NovaAula({
           id={`${id}-tipo`}
           className={classeSelecao}
           value={tipo}
-          onChange={(campo) =>
-            setTipo(tipoAulaSchema.parse(campo.target.value))
-          }
+          onChange={(campo) => {
+            if (enviando) return;
+            setTipo(tipoAulaSchema.parse(campo.target.value));
+          }}
         >
           {tipoAulaSchema.options.map((opcao) => (
             <option key={opcao} value={opcao}>
@@ -277,7 +281,10 @@ function NovaAula({
           step={1}
           required
           value={duracao}
-          onChange={(campo) => setDuracao(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setDuracao(campo.target.value);
+          }}
         />
       </div>
       {tipo === "ao_vivo" ? (
@@ -288,7 +295,10 @@ function NovaAula({
             required
             className={classeSelecao}
             value={eventoId}
-            onChange={(campo) => setEventoId(campo.target.value)}
+            onChange={(campo) => {
+              if (enviando) return;
+              setEventoId(campo.target.value);
+            }}
           >
             <option value="" disabled>
               Escolha
@@ -308,7 +318,10 @@ function NovaAula({
           required
           rows={3}
           value={abertura}
-          onChange={(campo) => setAbertura(campo.target.value)}
+          onChange={(campo) => {
+            if (enviando) return;
+            setAbertura(campo.target.value);
+          }}
         />
         <p className="text-sm text-muted-foreground">
           Os outros blocos entram no editor da aula.
@@ -346,10 +359,14 @@ function TituloModulo({
   const router = useRouter();
   const id = useId();
   const [titulo, setTitulo] = useState(modulo.titulo);
+  const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
+    setErro(null);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.editarModulo(
         {
@@ -359,6 +376,7 @@ function TituloModulo({
         { signal },
       ),
     );
+    setSalvando(false);
     if (!resultado.ok) {
       setErro(motivoDaFalha("renomear", resultado));
       return;
@@ -379,9 +397,17 @@ function TituloModulo({
           id={`${id}-titulo`}
           className="min-w-48 flex-1"
           value={titulo}
-          onChange={(campo) => setTitulo(campo.target.value)}
+          onChange={(campo) => {
+            if (salvando) return;
+            setTitulo(campo.target.value);
+          }}
         />
-        <Button type="submit">Salvar</Button>
+        <Button type="submit" disabled={salvando}>
+          {salvando ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : null}
+          Salvar
+        </Button>
         <Button type="button" variant="outline" onClick={aoFechar}>
           Cancelar
         </Button>
@@ -595,10 +621,14 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
   const router = useRouter();
   const id = useId();
   const [titulo, setTitulo] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const criar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
+    setErro(null);
     const resultado = await enviarFormulario((signal) =>
       cliente.conteudoGestao.criarModulo(
         {
@@ -608,6 +638,7 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
         { signal },
       ),
     );
+    setEnviando(false);
     if (!resultado.ok) {
       setErro(motivoDaFalha("criar o módulo", resultado));
       return;
@@ -629,9 +660,17 @@ function NovoModulo({ aoFechar }: { aoFechar: () => void }) {
             id={`${id}-titulo`}
             className="min-w-48 flex-1"
             value={titulo}
-            onChange={(campo) => setTitulo(campo.target.value)}
+            onChange={(campo) => {
+              if (enviando) return;
+              setTitulo(campo.target.value);
+            }}
           />
-          <Button type="submit">Criar módulo</Button>
+          <Button type="submit" disabled={enviando}>
+            {enviando ? (
+              <LoaderCircle aria-hidden className="animate-spin" />
+            ) : null}
+            Criar módulo
+          </Button>
           <Button type="button" variant="outline" onClick={aoFechar}>
             Cancelar
           </Button>

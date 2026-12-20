@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { LoaderCircle, Pencil } from "lucide-react";
 
@@ -62,6 +62,10 @@ function EdicaoDocumento({
   );
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O texto segue editável durante o salvamento. Se mudar depois do clique,
+  // a edição fica aberta e avisa, em vez de fechar e perder a mudança.
+  const atual = useRef({ titulo, conteudo });
+  atual.current = { titulo, conteudo };
 
   const salvar = async () => {
     if (conteudo === null) {
@@ -88,6 +92,16 @@ function EdicaoDocumento({
       setErro(motivoDaFalha("salvar", resultado));
       return;
     }
+    if (
+      atual.current.titulo !== titulo ||
+      atual.current.conteudo !== conteudo
+    ) {
+      setErro(
+        "O rascunho foi salvo como estava quando você clicou em Salvar. Você mudou o texto depois; salve de novo para gravar a mudança.",
+      );
+      await router.invalidate();
+      return;
+    }
     aoFechar();
     await router.invalidate();
   };
@@ -99,7 +113,10 @@ function EdicaoDocumento({
         <Input
           id={`${id}-titulo`}
           value={titulo}
-          onChange={(campo) => setTitulo(campo.target.value)}
+          onChange={(campo) => {
+            setErro(null);
+            setTitulo(campo.target.value);
+          }}
         />
       </div>
       <EditorTextoRico
