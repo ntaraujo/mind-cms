@@ -16,6 +16,7 @@ import {
   type PerguntaBemEstarId,
   type Pilar,
   type QuestionarioBemEstar,
+  type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -70,6 +71,7 @@ interface CheckinMock {
   readonly registro: CheckinRegistrado;
   readonly usuarioId: UsuarioId;
   readonly respostas: ReadonlyMap<PerguntaBemEstarId, number>;
+  readonly resultados: ResultadoPorPilarBemEstar;
 }
 
 /**
@@ -155,6 +157,33 @@ export const criarMockBemEstar = (
 
   const rotas = contrato.bemEstar;
   return {
+    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
+      async ({ context, errors }) => {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor)
+          throw errors.CONFLITO({
+            message: "O check-in de bem-estar está desligado na sua empresa",
+          });
+        const meus = checkinsDe(context.empresaId, context.usuarioId);
+        const ponto = (momento: CheckinRegistrado["momento"]) => {
+          const checkin = meus.find(
+            (item) => item.registro.momento === momento,
+          );
+          return checkin === undefined
+            ? null
+            : { ...checkin.registro, resultados: checkin.resultados };
+        };
+        saida.registrar(context.empresaId, new Date(), {
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: context.usuarioId,
+            acao: "leitura_sensivel",
+            recurso: "bemEstar.minhaEvolucao",
+          },
+        });
+        return { inicial: ponto("inicial"), final: ponto("final") };
+      },
+    ),
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("admin")) {
@@ -252,6 +281,11 @@ export const criarMockBemEstar = (
         const { momento, jornadaId } = pendente;
         const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
           soma / quantidade;
+        const resultados = {
+          flow: media(totais.flow),
+          focus: media(totais.focus),
+          mastery: media(totais.mastery),
+        };
         const agora = new Date();
         const registro: CheckinRegistrado = {
           id: checkinIdSchema.parse(crypto.randomUUID()),
@@ -263,17 +297,14 @@ export const criarMockBemEstar = (
           usuarioId,
           jornadaId,
           em: registro.respondidoEm,
-          resultadoPorPilar: {
-            flow: media(totais.flow),
-            focus: media(totais.focus),
-            mastery: media(totais.mastery),
-          },
+          resultadoPorPilar: resultados,
         });
         checkins.push({
           empresaId: context.empresaId,
           usuarioId: context.usuarioId,
           registro,
           respostas,
+          resultados,
         });
         saida.registrar(context.empresaId, agora, {
           tipo: "checkin.respondido",

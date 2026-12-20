@@ -141,10 +141,28 @@ export const agregadosBemEstarSchema = z.strictObject({
 });
 export type AgregadosBemEstar = z.infer<typeof agregadosBemEstarSchema>;
 
+export const resultadoPorPilarBemEstarSchema = z.strictObject({
+  flow: z.number(),
+  focus: z.number(),
+  mastery: z.number(),
+});
+export type ResultadoPorPilarBemEstar = z.infer<
+  typeof resultadoPorPilarBemEstarSchema
+>;
+const pontoEvolucaoBemEstarSchema = checkinRegistradoSchema.extend({
+  resultados: resultadoPorPilarBemEstarSchema,
+});
+export const evolucaoBemEstarSchema = z.strictObject({
+  inicial: pontoEvolucaoBemEstarSchema.nullable(),
+  final: pontoEvolucaoBemEstarSchema.nullable(),
+});
+export type EvolucaoBemEstar = z.infer<typeof evolucaoBemEstarSchema>;
+
 export const bemEstarContrato = {
   agregados: rotaAutenticada((base) =>
     base.input(filtroAgregadosBemEstarSchema).output(agregadosBemEstarSchema),
   ),
+  minhaEvolucao: rotaAutenticada((base) => base.output(evolucaoBemEstarSchema)),
   questionarioAtivo: rotaAutenticada((base) =>
     base.output(questionarioAtivoSchema),
   ),
