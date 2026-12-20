@@ -22,8 +22,13 @@ import {
   type CadastroAluno,
   type EventoDominio,
   contextoChaveApiSchema,
+  chaveApiCriadaSchema,
   chaveApiIdSchema,
+  chaveApiSchema,
   escoposChaveSchema,
+  membroDaEmpresaSchema,
+  type ChaveApi,
+  type MembroDaEmpresa,
   senhaMinima,
   senhaMaxima,
   nomeChaveApiMaximo,
@@ -118,8 +123,16 @@ const criarBetterAuth = (
       }),
       apiKey({
         references: "organization",
-        startingCharactersConfig: { shouldStore: false },
+        // O contrato exige o prefixo público não nulo que a UI exibe:
+        // prefixo fixo do produto e caracteres iniciais armazenados.
+        // Em repouso fica só o hash (disableKeyHashing desligado).
+        defaultPrefix: "mind_",
+        startingCharactersConfig: { shouldStore: true, charactersLength: 13 },
+        requireName: true,
         maximumNameLength: nomeChaveApiMaximo,
+        // Sem limite de requisições no estado final nem no mock: o padrão
+        // do plugin (10/dia) seria um bloqueio inventado.
+        rateLimit: { enabled: false },
         deferUpdates: false,
       }),
     ],
@@ -216,6 +229,31 @@ const resolverSessao = async (
   };
 };
 
+type ChavePersistida = {
+  readonly id: string;
+  readonly name: string | null;
+  readonly start: string | null;
+  readonly createdAt: Date;
+  readonly lastRequest: Date | null;
+  readonly permissions: Record<string, string[]> | null;
+};
+
+/** Metadados públicos da chave: nunca o segredo nem o hash. */
+const projetarChave = (chave: ChavePersistida): ChaveApi => {
+  if (chave.name === null) throw new Error("Chave de API persistida sem nome");
+  if (chave.start === null)
+    throw new Error("Chave de API persistida sem caracteres iniciais");
+  return chaveApiSchema.parse({
+    id: chaveApiIdSchema.parse(chave.id),
+    nome: chave.name,
+    escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
+    prefixo: chave.start,
+    criadaEm: chave.createdAt.toISOString(),
+    ultimoUsoEm:
+      chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
+  });
+};
+
 export const criarOperacoesIdentidade = (
   url: string,
   origem: string,
@@ -248,6 +286,20 @@ export const criarOperacoesIdentidade = (
     await liberarCredenciais(tx);
     await tx.execute(
       sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true)`,
+    );
+  };
+  // Contexto restrito das operações de empresa da identidade (gestão de
+  // chaves e leitura de membros): sem liberar credenciais, a transação
+  // não alcança conta/verificação, usuários de outras empresas nem
+  // sessões de terceiros (RLS no banco). A flag própria do módulo separa
+  // este contexto das transações de outros módulos, que também definem
+  // empresa/usuário.
+  const contextoIdentidadeDaEmpresa = async (
+    tx: TransacaoIdentidade,
+    contexto: ContextoAutenticado,
+  ) => {
+    await tx.execute(
+      sql`select set_config('app.empresa_id', ${contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true)`,
     );
   };
   return {
@@ -392,7 +444,7 @@ export const criarOperacoesIdentidade = (
       }),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         const criada = await auth.api.createApiKey({
           body: {
             organizationId: contexto.empresaId,
@@ -401,34 +453,82 @@ export const criarOperacoesIdentidade = (
             permissions: { mind: [...entrada.escopos] },
           },
         });
-        return {
-          id: chaveApiIdSchema.parse(criada.id),
-          nome: entrada.nome,
-          escopos: entrada.escopos,
+        // O segredo sai só aqui, na emissão; a listagem projeta metadados.
+        return chaveApiCriadaSchema.parse({
+          ...projetarChave(criada),
           chave: criada.key,
-        };
+        });
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         const listagem = await auth.api.listApiKeys({
           headers,
           query: { organizationId: contexto.empresaId },
         });
-        return listagem.apiKeys.map((chave) => {
-          if (chave.name === null)
-            throw new Error("Chave de API persistida sem nome");
-          return {
-            id: chaveApiIdSchema.parse(chave.id),
-            nome: chave.name,
-            escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
-          };
-        });
+        return listagem.apiKeys
+          .map(projetarChave)
+          .sort(
+            (a, b) =>
+              a.criadaEm.localeCompare(b.criadaEm) || a.id.localeCompare(b.id),
+          );
       }),
     revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
       executar(async (tx, auth) => {
-        await contextoDaEmpresa(tx, contexto);
+        await contextoIdentidadeDaEmpresa(tx, contexto);
         await auth.api.deleteApiKey({ headers, body: { keyId: id } });
+      }),
+    listarMembros: (contexto: ContextoAutenticado) =>
+      executar(async (tx) => {
+        await contextoIdentidadeDaEmpresa(tx, contexto);
+        const linhas = await tx
+          .select({
+            usuarioId: membroIdentidade.userId,
+            nome: usuarioIdentidade.name,
+            email: usuarioIdentidade.email,
+            papel: membroIdentidade.role,
+          })
+          .from(membroIdentidade)
+          .innerJoin(
+            usuarioIdentidade,
+            eq(usuarioIdentidade.id, membroIdentidade.userId),
+          )
+          .where(eq(membroIdentidade.organizationId, contexto.empresaId))
+          .orderBy(membroIdentidade.createdAt, membroIdentidade.id);
+        const membros: MembroDaEmpresa[] = linhas.map((linha) =>
+          membroDaEmpresaSchema.parse({
+            usuarioId: linha.usuarioId,
+            nome: linha.nome,
+            email: linha.email,
+            papeis: [linha.papel],
+            // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
+            // como o contrato prevê, sem ler tabela alheia.
+            cargo: null,
+          }),
+        );
+        // Nome e e-mail de terceiros: leitura sensível auditada na mesma
+        // transação, publicada só depois do commit.
+        const evento = {
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "auditoria.registro_solicitado",
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: new Date().toISOString(),
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "leitura_sensivel",
+            recurso: "identidade.membrosDaEmpresa",
+          },
+        } satisfies EventoDominio;
+        await tx.insert(eventosSaida).values({
+          id: evento.id,
+          tipo: evento.tipo,
+          versao: evento.versao,
+          empresaId: evento.empresa,
+          ocorridoEm: evento.ocorridoEm,
+          payload: evento.payload,
+        });
+        return { membros, evento };
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
       executar(async (tx, auth) => {

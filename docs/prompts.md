@@ -107,3 +107,26 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: tratar os itens restantes sem dono do parecer parcial do PR #30, sem tocar nas frentes de nome/RLS e chaves/membros nem em criptografia.
 - **Prompt do orquestrador (resumo fiel)**: igualar mock e servidor na remoção de titular com múltiplos vínculos; avaliar a hipótese de perda de cascata após falha de publicação pós-commit mantendo-a como hipótese até reprodução pelo fluxo real; preparar a medição de CPU hospedada sem executar em produção; revisão independente de contexto limpo via orquestrador, sem aprovar o próprio trabalho e sem merge.
 - **Saída**: mock com vínculos adicionais e um fato de remoção por empresa; hipótese registrada com evidência e sem correção especulativa; roteiro de medição de CPU preparado no README do módulo, não executado.
+## 2026-12-20 · Identidade: chaves de API e membros no servidor (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2, a pedido do orquestrador (OpenCode) com autorização explícita do coordenador.
+- **Objetivo**: montar no servidor real `identidade.chavesApi` (criar/listar/revogar) e `identidade.membrosDaEmpresa`, que só existiam no mock, em branch próprio a partir do head do PR #30, sem tocar a frente nome/RLS.
+- **Prompt do orquestrador (resumo fiel)**: análise §1 na issue antes de editar; gestão real de chaves conforme o desenho (hash em repouso, segredo uma vez) e listagem de membros pelo contrato existente; sem inventar regra além do estado final; typecheck integral e formatação antes do push; PR draft referenciando #6 e #30, sem merge, revisão do orquestrador.
+- **Mudança de rumo**: o prefixo público não nulo do contrato exigiu configurar prefixo e caracteres iniciais no plugin; o rate limit padrão do plugin foi desligado por não constar do estado final nem do mock; `cargo` dos membros sai nulo por ser dado do perfil inicial, de outro módulo.
+- **Saída**: rotas de chaves e membros para o papel admin da empresa, com auditoria de acesso negado e de leitura sensível dos membros; README do módulo atualizado.
+
+## 2026-12-20 · Identidade: correção da revisão do PR #70 (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2 (chaves/membros), a pedido do orquestrador (OpenCode) com autorização vigente do coordenador.
+- **Objetivo**: tratar o parecer devolvido da revisão independente GPT-6.1 Terra do PR #70.
+- **Prompt do orquestrador (resumo fiel)**: ler o parecer integral, confirmar recebimento/responsável/estado/próximo resultado no inbox e/ou PR, corrigir dentro do escopo no próprio worktree/branch com análise antes de editar, commits pequenos em português, typecheck integral e formatação antes do push sem force, teste pelo fluxo real, sem merge.
+- **Mudança de rumo**: a listagem de membros deixou de ativar `app.identidade_credenciais` (que concedia `FOR ALL` global sobre usuário/sessão/conta); passa a definir só empresa/usuário, com policy SELECT estreita em `identidade_usuario` para usuários vinculados à empresa do contexto e migration gerada pela ferramenta. Hipóteses de paginação de chaves e `cargo: null` registradas como limites, sem correção inventada.
+- **Saída**: isolamento da leitura de membros garantido pelo banco (RLS), não só pela consulta; PR #70 atualizado para nova revisão.
+
+## 2026-12-20 · Identidade: segunda correção da revisão do PR #70 (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2 (chaves/membros), a pedido do orquestrador (OpenCode) com autorização vigente do coordenador.
+- **Objetivo**: tratar o parecer atualizado da revisão independente GPT-6.1 Terra do PR #70 (head `4d6cf2b`).
+- **Prompt do orquestrador (resumo fiel)**: confirmar recebimento/responsável/estado/próximo marco no inbox antes de tratar; avaliar o parecer conforme a issue #6 e as decisões, hipóteses como hipóteses; tratar o procedente no escopo com análise antes de editar, commits em português, typecheck integral e formatação, push sem force, atualizar PR/inbox, teste real se o comportamento mudar; exceção ou outro módulo vira bloqueio antes de editar; sem merge.
+- **Mudança de rumo**: criar/listar/revogar chaves e listar membros passam a rodar num contexto restrito da identidade (empresa, usuário e flag própria do módulo), sem `app.identidade_credenciais`; policies estreitas de sessão do próprio ator e de usuários vinculados à empresa sob a flag, com migration gerada pela ferramenta. A hipótese de paginação foi refutada na versão instalada do plugin/adaptador; `cargo: null` segue limite de outro módulo. A verificação manual refeita pela tela inicial mostrou que as telas admin/aluno contra o servidor real ainda bloqueiam em `empresas.propria` (sem seed de Empresas neste branch), então as operações foram provadas na mesma sessão real e o bloqueio ficou registrado com capturas, sem injetar dado à mão.
+- **Saída**: capacidade das transações de chaves/membros restrita pelo banco (RLS); PR #70 atualizado para nova revisão.

@@ -19,6 +19,10 @@ const datas = () => ({
   updatedAt: data("atualizado_em").notNull().defaultNow(),
 });
 const credenciais = sql`current_setting('app.identidade_credenciais', true) = 'sim'`;
+// Contexto restrito das operações de empresa da identidade (chaves e
+// membros): flag própria do módulo, sem liberar credenciais. Transações
+// de outros módulos definem empresa/usuário, mas não esta flag.
+const contextoEmpresaIdentidade = sql`current_setting('app.identidade_contexto_empresa', true) = 'sim'`;
 const empresa = (coluna: SQL) =>
   sql`${coluna} = current_setting('app.empresa_id', true)`;
 const politica = (nome: string, filtro: SQL) =>
@@ -43,7 +47,18 @@ export const usuarioIdentidade = pgTable.withRLS(
     banExpires: data("fim_banimento"),
     ...datas(),
   },
-  () => [politica("identidade_usuario_credenciais", credenciais)],
+  (tabela) => [
+    politica("identidade_usuario_credenciais", credenciais),
+    // Leitura de membros: só usuários vinculados à empresa do contexto e
+    // só no contexto restrito da identidade. Sem a flag de credenciais,
+    // conta segue fora do alcance; sem a flag do módulo, outros módulos
+    // não alcançam esta leitura só por definir a empresa.
+    pgPolicy("identidade_usuario_membro_empresa", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${contextoEmpresaIdentidade} and exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = ${tabela.id})`,
+    }),
+  ],
 );
 
 export const empresaIdentidade = pgTable.withRLS(
@@ -82,6 +97,19 @@ export const sessaoIdentidade = pgTable.withRLS(
   },
   (tabela) => [
     politica("identidade_sessao_credenciais", credenciais),
+    // Gestão de chaves autentica pelo cabeçalho dentro da própria
+    // transação: só as sessões do ator, só leitura e a limpeza da sessão
+    // expirada que o plugin faz. Sessão de terceiro segue inacessível.
+    pgPolicy("identidade_sessao_propria_leitura", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${contextoEmpresaIdentidade} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
+    }),
+    pgPolicy("identidade_sessao_propria_exclusao", {
+      for: "delete",
+      to: papelAplicacao,
+      using: sql`${contextoEmpresaIdentidade} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
+    }),
     index("identidade_sessao_usuario_idx").on(tabela.userId),
   ],
 );
