@@ -17,7 +17,7 @@ export const criarDefinirMetaSemanal =
             causa: new Error("Apenas alunos escolhem a própria meta"),
           });
         }
-        const banco = yield* abrirBanco;
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(transacao, contexto);

@@ -37,9 +37,13 @@ export const criarEnviarReflexao =
             causa: new Error("Apenas alunos enviam reflexões"),
           });
         }
-        const origem = yield* aula(contexto, aulaId);
-        const textoMascarado = yield* mascarar(contexto, texto);
-        const banco = yield* abrirBanco;
+        const origem = yield* aula(contexto, aulaId).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const textoMascarado = yield* mascarar(contexto, texto).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
             const agora = new Date();

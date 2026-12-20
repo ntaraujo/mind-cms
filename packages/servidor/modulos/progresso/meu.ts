@@ -29,7 +29,7 @@ export const criarLerMeuProgresso =
         const padrao = yield* metaPadrao(contexto).pipe(
           Effect.timeout("5 seconds"),
         );
-        const banco = yield* abrirBanco;
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(tx, contexto);

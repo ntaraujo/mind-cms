@@ -29,7 +29,7 @@ export const criarLerProgressoAdmin =
   (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const banco = yield* abrirBanco;
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         const admin = contexto.papeis.includes("admin");
         const vinculo = admin
           ? yield* verificarVinculo(contexto, usuarioId).pipe(
