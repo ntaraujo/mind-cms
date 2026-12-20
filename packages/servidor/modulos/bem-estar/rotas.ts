@@ -47,6 +47,9 @@ export const criarRotasBemEstar = (
                 }),
               ),
             ),
+            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+            ),
           ),
         );
       },
@@ -96,6 +99,9 @@ export const criarRotasBemEstar = (
                   }),
                 ),
             }),
+            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+            ),
           ),
         );
       },
@@ -105,7 +111,13 @@ export const criarRotasBemEstar = (
         throw errors.CONFLITO({
           message: "O check-in está desligado na sua empresa",
         });
-      return rodar(lerMinhaEvolucao(context));
+      return rodar(
+        lerMinhaEvolucao(context).pipe(
+          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+          ),
+        ),
+      );
     }),
   };
 };

@@ -158,15 +158,30 @@ export const evolucaoBemEstarSchema = z.strictObject({
   final: pontoEvolucaoBemEstarSchema.nullable(),
 });
 
+const erroBloqueioBemEstar = {
+  BLOQUEIO_BEM_ESTAR_INDISPONIVEL: {
+    status: 503,
+    message: "Bloqueio de dados de bem-estar indisponível",
+  },
+} as const;
+
 export const bemEstarContrato = {
   agregados: rotaAutenticada((base) =>
-    base.input(filtroAgregadosBemEstarSchema).output(agregadosBemEstarSchema),
+    base
+      .input(filtroAgregadosBemEstarSchema)
+      .output(agregadosBemEstarSchema)
+      .errors(erroBloqueioBemEstar),
   ),
-  minhaEvolucao: rotaAutenticada((base) => base.output(evolucaoBemEstarSchema)),
+  minhaEvolucao: rotaAutenticada((base) =>
+    base.output(evolucaoBemEstarSchema).errors(erroBloqueioBemEstar),
+  ),
   questionarioAtivo: rotaAutenticada((base) =>
-    base.output(questionarioAtivoSchema),
+    base.output(questionarioAtivoSchema).errors(erroBloqueioBemEstar),
   ),
   responderCheckin: rotaAutenticada((base) =>
-    base.input(responderCheckinSchema).output(checkinRegistradoSchema),
+    base
+      .input(responderCheckinSchema)
+      .output(checkinRegistradoSchema)
+      .errors(erroBloqueioBemEstar),
   ),
 };
