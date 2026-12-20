@@ -4,15 +4,18 @@ import {
   conversaTutorIdSchema,
   respostaTutorIdSchema,
   type AulaId,
+  type ClienteContrato,
   type ContextoAutenticado,
   type ConversaTutorId,
   type FonteTutor,
   type Jornada,
   type MensagemTutor,
   type NoTexto,
+  type PacoteContratado,
   type PerguntarTutor,
   type RespostaHistoricoTutor,
   type TrechoRespostaTutor,
+  type EventoDominio,
 } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
@@ -21,8 +24,6 @@ import type {
   AulaCatalogo,
   Catalogo,
 } from "./dados/catalogo";
-import type { EmpresasMock } from "./empresas";
-import type { EstadoProgresso } from "./estado";
 import type { SaidaEventos } from "./saida";
 
 /** Limite de uso por aluno: perguntas numa janela de uma hora. */
@@ -197,6 +198,32 @@ const passagensDosDocumentos = (arquivos: ArquivosConteudo): Passagem[] =>
       return passagens;
     });
 
+type TemaTutor = Extract<
+  EventoDominio,
+  { readonly tipo: "tutor.respondido" }
+>["payload"]["tema"];
+
+/**
+ * O tema do evento: crise e recusa pelo desfecho; resposta pela fonte
+ * principal, a mais relevante que ficou.
+ */
+const temaDaResposta = (
+  desfecho: RespostaHistoricoTutor["desfecho"],
+  principal: FonteTutor | undefined,
+): TemaTutor => {
+  switch (desfecho) {
+    case "crise":
+      return "crise";
+    case "sem_base":
+      return "sem_base";
+    case "resposta":
+      if (principal === undefined) {
+        throw new Error("Resposta do tutor sem fonte mantida");
+      }
+      return principal.tipo === "aula" ? "aulas" : "documentos_de_apoio";
+  }
+};
+
 const AGENDA_CANCELADA: { readonly agenda: "cancelada" } = {
   agenda: "cancelada",
 };
@@ -216,19 +243,19 @@ const listaDeNomes = (nomes: readonly string[]) =>
  * O Tutor em memória, com o mesmo fluxo do módulo: mascarar, limite, crise,
  * busca, reordenação, decisão, resposta e gravação. Cada etapa emite a
  * própria mensagem a partir do que aconteceu nela. A resposta é montada
- * só com os trechos mantidos, citando cada fonte.
+ * só com os trechos mantidos, citando cada fonte. O pacote e a retenção da
+ * empresa vêm da rota pública de Empresas, lida a cada pergunta.
  */
 export const criarMockTutor = (
   { autenticada }: Definidores,
   dependencias: {
     readonly catalogo: Catalogo;
     readonly arquivos: ArquivosConteudo;
-    readonly estado: EstadoProgresso;
-    readonly empresas: EmpresasMock;
+    readonly empresas: Pick<ClienteContrato["empresas"], "configuracao">;
     readonly saida: SaidaEventos;
   },
 ) => {
-  const { catalogo, estado, empresas, saida } = dependencias;
+  const { catalogo, empresas, saida } = dependencias;
   const documentos = passagensDosDocumentos(dependencias.arquivos);
   const aulasIndexadas = new Map(
     [...catalogo.aulas.values()].map((aula) => [
@@ -260,17 +287,13 @@ export const criarMockTutor = (
     return existentes;
   };
 
-  const retencaoMs = (contexto: ContextoAutenticado) => {
-    const empresa = empresas.get(contexto.empresaId);
-    if (empresa === undefined) {
-      throw new Error(`Empresa ${contexto.empresaId} fora do mock de Empresas`);
-    }
-    return empresa.retencao.conversasTutorDias * DIA_MS;
-  };
-
   /** Só o que a empresa contratou entra na busca, como a RLS faria. */
-  const indiceDa = (contexto: ContextoAutenticado) => {
-    const cursos = estado.cursosDaEmpresa(contexto.empresaId);
+  const indiceDa = (pacote: PacoteContratado) => {
+    const cursos = [...catalogo.cursos.values()].filter(
+      (curso) =>
+        pacote.jornadas.includes(curso.base.jornadaId) ||
+        pacote.cursos.includes(curso.base.id),
+    );
     const jornadas = catalogo.jornadas.filter((jornada) =>
       cursos.some((curso) => curso.base.jornadaId === jornada.id),
     );
@@ -291,6 +314,7 @@ export const criarMockTutor = (
     entrada: PerguntarTutor,
   ): AsyncGenerator<MensagemTutor> {
     const inicio = Date.now();
+    const { pacote, retencao } = await empresas.configuracao();
     const conversas = conversasDe(contexto);
     const conversaExistente =
       entrada.conversaId === null ? null : conversas.get(entrada.conversaId);
@@ -339,11 +363,12 @@ export const criarMockTutor = (
       desfecho: RespostaHistoricoTutor["desfecho"],
       trechos: readonly TrechoRespostaTutor[],
     ): MensagemTutor => {
+      const [principal] = trechos.flatMap((trecho) => trecho.fontes);
       const conversa: ConversaEmMemoria =
         conversaExistente === null
           ? {
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
-              expiraEm: Date.now() + retencaoMs(contexto),
+              expiraEm: Date.now() + retencao.conversasTutorDias * DIA_MS,
               respostas: [],
             }
           : conversaExistente;
@@ -361,12 +386,7 @@ export const criarMockTutor = (
       saida.registrar(contexto.empresaId, new Date(), {
         tipo: "tutor.respondido",
         payload: {
-          tema:
-            desfecho === "crise"
-              ? "crise"
-              : desfecho === "sem_base"
-                ? "sem_base"
-                : "aulas",
+          tema: temaDaResposta(desfecho, principal),
           teveFonte,
           latenciaMs: Date.now() - inicio,
         },
@@ -399,7 +419,7 @@ export const criarMockTutor = (
     }
 
     // 4. Buscar só no que a empresa liberou.
-    const indice = indiceDa(contexto);
+    const indice = indiceDa(pacote);
     yield {
       tipo: "etapa",
       fase: "busca",
