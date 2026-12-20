@@ -4,15 +4,16 @@ import {
   integer,
   jsonb,
   pgPolicy,
-  pgRole,
   pgTable,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
 
-export * from "../../modulos/metricas/schema";
+import { papelAplicacao } from "./papel";
 
-export const papelAplicacao = pgRole("mind_app");
+export { papelAplicacao };
+export * from "../../modulos/privacidade/schema";
+export * from "../../modulos/metricas/schema";
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",

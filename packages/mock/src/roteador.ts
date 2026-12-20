@@ -1,6 +1,7 @@
 import {
   contrato,
   type ContextoAutenticado,
+  type RemoverTitularCliente,
   type AulaId,
   type CursoId,
   type CursoResumo,
@@ -28,6 +29,16 @@ import {
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
 import { calcularDashboardMock } from "./metricas";
+import { criarMidiaMock } from "./midia";
+import { criarMockPrivacidade } from "./privacidade";
+
+/** A remoção de titular é da Identidade (#6), que ainda não está neste mock. */
+const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
+  Promise.reject(
+    new Error(
+      "O contrato de remoção de Identidade ainda não está integrado neste mock",
+    ),
+  );
 
 /** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
 const empresaDoDashboard = (
@@ -139,7 +150,8 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
     },
     chaveApi: () => null,
   };
-  const { publica, autenticada } = criarDefinidores(resolver);
+  const definidores = criarDefinidores(resolver);
+  const { publica, autenticada } = definidores;
 
   const usuarioDe = (usuarioId: UsuarioId): UsuarioMock =>
     estado.aluno(usuarioId).usuario;
@@ -459,6 +471,10 @@ export const criarMock = (arquivos: ArquivosConteudo, cookie: CookieSessao) => {
       ).handler(() => null),
     },
     empresas: criarMockEmpresas(autenticada, empresas),
+    privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
+    // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
+    // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+    midia: criarMidiaMock(definidores, () => "indisponivel"),
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
         ({ input, context, errors }) => {

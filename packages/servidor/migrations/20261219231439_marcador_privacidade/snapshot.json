@@ -1,0 +1,188 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2365b88a-58e7-4757-89f2-42ead209504c",
+  "prevIds": [
+    "bf9bf03f-8fc5-409c-a419-f55a5eb8116c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_marcadores_exclusao"
+      ],
+      "writes": [
+        "s|tbl|public.privacidade_marcadores_exclusao",
+        "n|tbl|public.privacidade_marcadores_exclusao",
+        "e|tbl|public.privacidade_marcadores_exclusao",
+        "n|rel|public.privacidade_marcadores_exclusao",
+        "n|type|public.privacidade_marcadores_exclusao",
+        "n|rel|public.privacidade_marcadores_exclusao_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_auditoria",
+        "origem"
+      ],
+      "writes": [
+        "s|col|public.privacidade_auditoria.origem",
+        "n|col|public.privacidade_auditoria.origem",
+        "e|col|public.privacidade_auditoria.origem"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_auditoria",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "privacidade_marcadores_exclusao"
+      ],
+      "writes": [
+        "s|pol|public.privacidade_marcadores_exclusao.privacidade_marcadores_exclusao_empresa",
+        "n|pol|public.privacidade_marcadores_exclusao.privacidade_marcadores_exclusao_empresa",
+        "e|pol|public.privacidade_marcadores_exclusao.privacidade_marcadores_exclusao_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.privacidade_marcadores_exclusao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.privacidade_marcadores_exclusao"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "privacidade_marcadores_exclusao",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "removido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "expurgar_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "origem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "privacidade_marcadores_exclusao_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_marcadores_exclusao",
+        "name": "privacidade_marcadores_exclusao_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    }
+  ]
+}
