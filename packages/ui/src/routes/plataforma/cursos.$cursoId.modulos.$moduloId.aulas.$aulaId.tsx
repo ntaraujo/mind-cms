@@ -454,7 +454,7 @@ function IndexacaoNoTutor({
       aria-labelledby="indexacao-tutor"
       className="flex flex-col gap-2 rounded-quadro bg-card p-5"
     >
-      <h2 id="indexacao-tutor" className="text-sm font-bold">
+      <h2 id="indexacao-tutor" className="text-titulo-3">
         No tutor
       </h2>
       <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
