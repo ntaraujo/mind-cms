@@ -22,8 +22,11 @@ import {
   type CadastroAluno,
   type EventoDominio,
   contextoChaveApiSchema,
+  chaveApiCriadaSchema,
   chaveApiIdSchema,
+  chaveApiSchema,
   escoposChaveSchema,
+  type ChaveApi,
   senhaMinima,
   senhaMaxima,
   nomeChaveApiMaximo,
@@ -118,8 +121,16 @@ const criarBetterAuth = (
       }),
       apiKey({
         references: "organization",
-        startingCharactersConfig: { shouldStore: false },
+        // O contrato exige o prefixo público não nulo que a UI exibe:
+        // prefixo fixo do produto e caracteres iniciais armazenados.
+        // Em repouso fica só o hash (disableKeyHashing desligado).
+        defaultPrefix: "mind_",
+        startingCharactersConfig: { shouldStore: true, charactersLength: 13 },
+        requireName: true,
         maximumNameLength: nomeChaveApiMaximo,
+        // Sem limite de requisições no estado final nem no mock: o padrão
+        // do plugin (10/dia) seria um bloqueio inventado.
+        rateLimit: { enabled: false },
         deferUpdates: false,
       }),
     ],
@@ -214,6 +225,32 @@ const resolverSessao = async (
     podeVerComoAluno: plataforma || vinculo.papel === "admin",
     sessaoId: sessao.session.id,
   };
+};
+
+type ChavePersistida = {
+  readonly id: string;
+  readonly name: string | null;
+  readonly start: string | null;
+  readonly createdAt: Date;
+  readonly lastRequest: Date | null;
+  readonly permissions: Record<string, string[]> | null;
+};
+
+/** Metadados públicos da chave: nunca o segredo nem o hash. */
+const projetarChave = (chave: ChavePersistida): ChaveApi => {
+  if (chave.name === null)
+    throw new Error("Chave de API persistida sem nome");
+  if (chave.start === null)
+    throw new Error("Chave de API persistida sem caracteres iniciais");
+  return chaveApiSchema.parse({
+    id: chaveApiIdSchema.parse(chave.id),
+    nome: chave.name,
+    escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
+    prefixo: chave.start,
+    criadaEm: chave.createdAt.toISOString(),
+    ultimoUsoEm:
+      chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
+  });
 };
 
 export const criarOperacoesIdentidade = (
@@ -401,12 +438,11 @@ export const criarOperacoesIdentidade = (
             permissions: { mind: [...entrada.escopos] },
           },
         });
-        return {
-          id: chaveApiIdSchema.parse(criada.id),
-          nome: entrada.nome,
-          escopos: entrada.escopos,
+        // O segredo sai só aqui, na emissão; a listagem projeta metadados.
+        return chaveApiCriadaSchema.parse({
+          ...projetarChave(criada),
           chave: criada.key,
-        };
+        });
       }),
     listarChaves: (contexto: ContextoAutenticado) =>
       executar(async (tx, auth) => {
@@ -415,15 +451,12 @@ export const criarOperacoesIdentidade = (
           headers,
           query: { organizationId: contexto.empresaId },
         });
-        return listagem.apiKeys.map((chave) => {
-          if (chave.name === null)
-            throw new Error("Chave de API persistida sem nome");
-          return {
-            id: chaveApiIdSchema.parse(chave.id),
-            nome: chave.name,
-            escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
-          };
-        });
+        return listagem.apiKeys
+          .map(projetarChave)
+          .sort(
+            (a, b) =>
+              a.criadaEm.localeCompare(b.criadaEm) || a.id.localeCompare(b.id),
+          );
       }),
     revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
       executar(async (tx, auth) => {
