@@ -4,6 +4,7 @@ import {
   type Empresa,
   type EmpresaId,
   type PacoteContratado,
+  type RetencaoEmpresa,
 } from "@mind/contrato";
 import { asc, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -129,3 +130,15 @@ export const alterarPacote = (
     });
     return pacote;
   });
+
+export const alterarRetencao = (
+  { consultas }: TransacaoComContexto,
+  empresaId: EmpresaId,
+  retencao: RetencaoEmpresa,
+) =>
+  consultas
+    .update(politicasRetencao)
+    .set(retencao)
+    .where(eq(politicasRetencao.empresaId, empresaId))
+    .returning({ conversasTutorDias: politicasRetencao.conversasTutorDias })
+    .pipe(Effect.flatMap(exigirLinha));
