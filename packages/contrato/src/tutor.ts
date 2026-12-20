@@ -4,6 +4,8 @@ import { z } from "zod";
 import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
 import { rotaAutenticada } from "./rota";
 
+export * from "./tutor-modelos";
+
 export const conversaTutorIdSchema = z.uuid().brand<"ConversaTutorId">();
 export type ConversaTutorId = z.infer<typeof conversaTutorIdSchema>;
 

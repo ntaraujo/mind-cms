@@ -1,0 +1,105 @@
+import { z } from "zod";
+
+// Fronteira dos modelos do Workers AI. Não se usa tipagem do SDK como
+// evidência de validade de uma resposta externa.
+export const dimensoesVetorTutor = 1024;
+
+export const embeddingTutorSchema = z.object({
+  data: z.array(z.array(z.number()).length(dimensoesVetorTutor)),
+});
+
+export const rerankingTutorSchema = z.object({
+  response: z.array(z.object({ id: z.int().nonnegative(), score: z.number() })),
+});
+
+const probabilidade = z.number().min(0).max(1);
+const escolha = z.strictObject({
+  type: z.literal("choice"),
+  choice: z.enum(["manter", "fechar"]),
+  confidence: probabilidade,
+  probabilities: z.strictObject({
+    manter: probabilidade,
+    fechar: probabilidade,
+  }),
+});
+export const decisaoTutorSchema = z.object({
+  model: z.literal("clef-flash"),
+  answers: z
+    .object({ fora_do_escopo: escolha, lgpd: escolha })
+    .catchall(escolha),
+});
+
+const deltaChatSchema = z.strictObject({
+  role: z.literal("assistant").optional(),
+  content: z.string().nullable().optional(),
+});
+
+const escolhaChatSchema = z
+  .object({
+    index: z.literal(0),
+    delta: deltaChatSchema,
+    finish_reason: z.literal("stop").nullable(),
+  })
+  .refine(
+    ({ delta, finish_reason }) =>
+      typeof delta.content === "string" ||
+      delta.role === "assistant" ||
+      finish_reason === "stop",
+    {
+      message: "Delta sem texto, início de assistente ou término",
+      path: ["delta"],
+    },
+  );
+
+const usoChatSchema = z
+  .object({
+    prompt_tokens: z.int().nonnegative(),
+    completion_tokens: z.int().nonnegative(),
+    total_tokens: z.int().nonnegative(),
+  })
+  .refine(
+    (uso) => uso.total_tokens === uso.prompt_tokens + uso.completion_tokens,
+    {
+      message: "Total de tokens incompatível com a entrada e a saída",
+      path: ["total_tokens"],
+    },
+  );
+
+const eventoChatModeloTutorSchema = z.union([
+  z
+    .object({
+      object: z.literal("chat.completion.chunk"),
+      choices: z.tuple([escolhaChatSchema]),
+    })
+    .transform(({ choices: [{ delta }] }) => ({
+      texto: typeof delta.content === "string" ? delta.content : "",
+    })),
+  // Chat completions pode enviar o uso no fim, com choices vazio.
+  z
+    .object({
+      object: z.literal("chat.completion.chunk"),
+      choices: z.tuple([]),
+      usage: usoChatSchema,
+    })
+    .transform(() => ({ texto: "" })),
+]);
+
+const eventoLegadoModeloTutorSchema = z
+  .object({
+    response: z.string(),
+    // Um quadro de chat inválido nunca vira um quadro legado.
+    object: z.never().optional(),
+    choices: z.never().optional(),
+  })
+  .transform(({ response }) => ({ texto: response }));
+
+export const eventoModeloTutorSchema = z.union([
+  eventoChatModeloTutorSchema,
+  eventoLegadoModeloTutorSchema,
+]);
+
+export const trechoModeloTutorSchema = z.strictObject({
+  texto: z.string().trim().min(1),
+  fontes: z.array(z.string().min(1)).min(1),
+});
+export type TrechoModeloTutor = z.infer<typeof trechoModeloTutorSchema>;
