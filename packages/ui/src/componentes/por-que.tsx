@@ -76,7 +76,8 @@ export function PorQueEstouVendo({
       onOpenChange={(aberto) => void abrir(aberto)}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="w-fit px-3">
+        {/* Acima do link que cobre o cartão de curso, para o clique abrir o diálogo. */}
+        <Button variant="ghost" size="sm" className="relative z-10 w-fit px-3">
           <CircleHelp aria-hidden />
           Por que estou vendo isso?
           <span className="sr-only"> ({assunto})</span>
