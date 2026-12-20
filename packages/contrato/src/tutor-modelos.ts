@@ -14,6 +14,7 @@ export const rerankingTutorSchema = z.object({
 
 const probabilidade = z.number().min(0).max(1);
 const escolha = z.strictObject({
+  type: z.literal("choice"),
   choice: z.enum(["manter", "fechar"]),
   confidence: probabilidade,
   probabilities: z.strictObject({
