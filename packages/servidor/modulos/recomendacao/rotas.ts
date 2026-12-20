@@ -7,7 +7,6 @@ import {
   type ContextoAutenticado,
   type AcaoAuditoria,
   type EventoDominioId,
-  type InicioAluno,
   type PerfilAluno,
   type ResultadoPerfilInicial,
   type TemaDesafio,
@@ -25,8 +24,8 @@ import {
   decidirRecomendacao,
   selecionarTrilhaParaPerfil,
   type CursoRecomendacao,
-  type DadosRecomendacao,
 } from "./decisao";
+import { projetarRecomendacao, type FontesRecomendacao } from "./projecao";
 import {
   bloquearPrioridade,
   gravarPerfil,
@@ -36,28 +35,7 @@ import {
   registrarPrioridade,
 } from "./repositorio";
 
-export interface FontesRecomendacao {
-  readonly ler: (
-    ator: ContextoAutenticado,
-    usuarioId: UsuarioId,
-  ) => Effect.Effect<
-    {
-      readonly cursos: readonly CursoRecomendacao[];
-      readonly obrigatorios: DadosRecomendacao["obrigatorios"];
-      readonly prioridades: DadosRecomendacao["prioridades"];
-      readonly iniciados: ReadonlySet<CursoRecomendacao["cursoId"]>;
-      readonly concluidos: ReadonlySet<CursoRecomendacao["cursoId"]>;
-      readonly continuar: InicioAluno["continuar"];
-      readonly proximoEvento: InicioAluno["proximoEvento"];
-      readonly lembreteReflexao: InicioAluno["lembreteReflexao"];
-    },
-    Error
-  >;
-  readonly alunoAtivo: (
-    ator: ContextoAutenticado,
-    usuarioId: UsuarioId,
-  ) => Effect.Effect<boolean, Error>;
-}
+export type { FontesRecomendacao } from "./projecao";
 
 export interface ModeloRecomendacao {
   readonly classificar: (
@@ -102,35 +80,8 @@ export const criarRotasRecomendacao = (
   const projetar = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const fonte = yield* fontes.ler(contexto, aluno);
         const banco = yield* abrirBanco;
-        return yield* banco.executar(contexto, (tx) =>
-          Effect.gen(function* () {
-            const alvo = { empresaId: contexto.empresaId, usuarioId: aluno };
-            const [perfil, regras, sinais] = yield* Effect.all([
-              lerPerfil(tx, alvo),
-              lerRegras(tx, alvo.empresaId),
-              lerSinais(tx, alvo),
-            ]);
-            const decisao = decidirRecomendacao({
-              ...fonte,
-              perfil,
-              regras,
-              sinais,
-              agora: new Date().toISOString(),
-            });
-            return {
-              inicio: {
-                obrigatorios: decisao.obrigatorios,
-                recomendados: decisao.recomendados.slice(0, 3),
-                continuar: fonte.continuar,
-                proximoEvento: fonte.proximoEvento,
-                lembreteReflexao: fonte.lembreteReflexao,
-              },
-              ordem: decisao.catalogo,
-            };
-          }),
-        );
+        return yield* projetarRecomendacao(banco, fontes, contexto, aluno);
       }),
     );
   const auditar = (

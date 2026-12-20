@@ -3,21 +3,16 @@ import {
   type ContextoAutenticado,
   type CursoId,
 } from "@mind/contrato";
-import { and, eq } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type {
   BancoComContexto,
   TransacaoComContexto,
 } from "../../src/banco/servico";
-import { recomendacaoSinais, recomendacoesCalculadas } from "./schema";
+import { projetarRecomendacao, type FontesRecomendacao } from "./projecao";
 
 export class AcessoProvenienciaNegado extends Data.TaggedError(
   "AcessoProvenienciaNegado",
-) {}
-
-export class SinalDaProvenienciaAusente extends Data.TaggedError(
-  "SinalDaProvenienciaAusente",
 ) {}
 
 const auditar = (
@@ -38,8 +33,9 @@ const auditar = (
     },
   });
 
-export const consultarProvenienciaPersistidaDoTitular = (
+export const consultarProvenienciaAtualDoTitular = (
   banco: BancoComContexto,
+  fontes: FontesRecomendacao,
   contexto: ContextoAutenticado,
   cursoId: CursoId,
 ) =>
@@ -49,48 +45,23 @@ export const consultarProvenienciaPersistidaDoTitular = (
       auditar(tx, contexto, permitido ? "leitura_sensivel" : "acesso_negado"),
     );
     if (!permitido) return yield* new AcessoProvenienciaNegado();
-    return yield* banco.executar(contexto, (tx) =>
-      Effect.gen(function* () {
-        const [linha] = yield* tx.consultas
-          .select({
-            decisao: recomendacoesCalculadas.decisao,
-            calculadaEm: recomendacoesCalculadas.calculadaEm,
-          })
-          .from(recomendacoesCalculadas)
-          .where(
-            and(
-              eq(recomendacoesCalculadas.empresaId, contexto.empresaId),
-              eq(recomendacoesCalculadas.usuarioId, contexto.usuarioId),
-            ),
-          );
-        if (linha === undefined || linha.decisao === null) return null;
-        const item = linha.decisao.proveniencias.find(
-          (entrada) => entrada.cursoId === cursoId,
-        );
-        if (item === undefined) return null;
-        if (item.proveniencia.tipo !== "sinal")
-          return {
-            calculadaEm: linha.calculadaEm,
-            proveniencia: item.proveniencia,
-          };
-        const [sinal] = yield* tx.consultas
-          .select({ payload: recomendacaoSinais.payload })
-          .from(recomendacaoSinais)
-          .where(
-            and(
-              eq(recomendacaoSinais.id, item.proveniencia.sinalId),
-              eq(recomendacaoSinais.empresaId, contexto.empresaId),
-              eq(recomendacaoSinais.usuarioId, contexto.usuarioId),
-            ),
-          );
-        if (sinal === undefined) return yield* new SinalDaProvenienciaAusente();
-        return {
-          calculadaEm: linha.calculadaEm,
-          proveniencia: {
-            ...item.proveniencia,
-            origem: sinal.payload.origem,
-          },
-        };
-      }),
+    const projecao = yield* projetarRecomendacao(
+      banco,
+      fontes,
+      contexto,
+      contexto.usuarioId,
     );
+    const item = projecao.ordem.cursos.find(
+      (curso) => curso.cursoId === cursoId,
+    );
+    if (item === undefined) return null;
+    const referencia = projecao.proveniencias.find(
+      (entrada) => entrada.cursoId === cursoId,
+    );
+    return {
+      inicio: projecao.inicio,
+      ordem: projecao.ordem,
+      item,
+      proveniencia: referencia === undefined ? null : referencia,
+    };
   });

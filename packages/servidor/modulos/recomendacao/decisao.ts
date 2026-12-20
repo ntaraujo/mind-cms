@@ -96,21 +96,23 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
     {
       readonly item: InicioAluno["obrigatorios"][number];
       readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+      readonly origemSinal: SinalRecebidoPayload["origem"] | null;
     }
   >();
   const incluirObrigatorio = (
     item: InicioAluno["obrigatorios"][number],
     proveniencia: RecomendacaoCalculada["proveniencia"],
+    origemSinal: SinalRecebidoPayload["origem"] | null,
   ) => {
     if (
       cursos.has(item.cursoId) &&
       !dados.concluidos.has(item.cursoId) &&
       !obrigatorios.has(item.cursoId)
     )
-      obrigatorios.set(item.cursoId, { item, proveniencia });
+      obrigatorios.set(item.cursoId, { item, proveniencia, origemSinal });
   };
   for (const item of dados.obrigatorios)
-    incluirObrigatorio(item, { tipo: "atribuicao" });
+    incluirObrigatorio(item, { tipo: "atribuicao" }, null);
   for (const { id, payload } of sinais) {
     if (payload.sinal.tipo === "obrigatorio")
       incluirObrigatorio(
@@ -120,6 +122,7 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
           origem: origemSinal(payload),
         },
         { tipo: "sinal", sinalId: id, regraId: null },
+        payload.origem,
       );
   }
   const obrigatoriosOrdenados = [...obrigatorios.values()].sort(
@@ -133,20 +136,23 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
     {
       readonly origem: Origem;
       readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+      readonly origemSinal: SinalRecebidoPayload["origem"] | null;
     }
   >(
-    obrigatoriosOrdenados.map(({ item, proveniencia }) => [
+    obrigatoriosOrdenados.map(({ item, proveniencia, origemSinal }) => [
       item.cursoId,
-      { origem: item.origem, proveniencia },
+      { origem: item.origem, proveniencia, origemSinal },
     ]),
   );
   const prioridades: (DadosRecomendacao["prioridades"][number] & {
     readonly proveniencia: RecomendacaoCalculada["proveniencia"];
+    readonly origemSinal: SinalRecebidoPayload["origem"] | null;
   })[] = dados.prioridades.map((item) => ({
     ...item,
     proveniencia: {
       tipo: "atribuicao",
     } satisfies RecomendacaoCalculada["proveniencia"],
+    origemSinal: null,
   }));
   for (const { id, payload } of sinais) {
     if (payload.sinal.tipo !== "prioridade") continue;
@@ -162,6 +168,7 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
           prioridade: prioridade.prioridade,
           origem: origemSinal(payload),
           proveniencia: { tipo: "sinal", sinalId: id, regraId: null },
+          origemSinal: payload.origem,
         });
     }
   }
@@ -174,6 +181,7 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
       ordem.set(item.cursoId, {
         origem: item.origem,
         proveniencia: item.proveniencia,
+        origemSinal: item.origemSinal,
       });
   }
   const regras = [...dados.regras].sort(
@@ -225,14 +233,18 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
           sinal === undefined
             ? { tipo: "regra", regraId: regra.id }
             : { tipo: "sinal", sinalId: sinal.id, regraId: regra.id },
+        origemSinal: sinal === undefined ? null : sinal.payload.origem,
       });
     }
   }
-  const ranqueados = [...ordem].map(([cursoId, { origem, proveniencia }]) => ({
-    cursoId,
-    origem,
-    proveniencia,
-  }));
+  const ranqueados = [...ordem].map(
+    ([cursoId, { origem, proveniencia, origemSinal }]) => ({
+      cursoId,
+      origem,
+      proveniencia,
+      origemSinal,
+    }),
+  );
   const recomendados = ranqueados.flatMap(({ cursoId, origem }) =>
     obrigatorios.has(cursoId) || dados.iniciados.has(cursoId)
       ? []
@@ -272,6 +284,13 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
     recomendados,
     catalogo,
     prioridade,
+    provenienciasAtuais: ranqueados.map(
+      ({ cursoId, proveniencia, origemSinal }) => ({
+        cursoId,
+        proveniencia,
+        origemSinal,
+      }),
+    ),
   };
 };
 
