@@ -62,13 +62,18 @@ export const Route = createFileRoute("/_aluno/inicio")({
             if (resultado.codigo === "NAO_ENCONTRADO") return null;
             throw new Error(resultado.mensagem);
           });
+    const pedidoContinuar = inicio.continuar;
     const continuar =
-      inicio.continuar === null
+      pedidoContinuar === null
         ? null
         : await Promise.all([
-            cliente.conteudo.aula({ aulaId: inicio.continuar.aulaId }),
-            cliente.progresso.daAula({ aulaId: inicio.continuar.aulaId }),
-          ]).then(([aula, progressoAula]) => ({ aula, progressoAula }));
+            cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
+            cliente.progresso.daAula({ aulaId: pedidoContinuar.aulaId }),
+          ]).then(([aula, progressoAula]) => ({
+            aula,
+            progressoAula,
+            origem: pedidoContinuar.origem,
+          }));
     const lembrete =
       inicio.lembreteReflexao === null
         ? null
@@ -293,6 +298,12 @@ function TelaInicio() {
               Continuar aula
             </Link>
           </article>
+          <PorQueEstouVendo
+            cliente={cliente}
+            itemId={`continuar:${continuar.aula.aula.id}`}
+            origem={continuar.origem}
+            assunto={`a aula ${continuar.aula.aula.titulo} para continuar`}
+          />
         </Secao>
       )}
 
@@ -430,6 +441,12 @@ function TelaInicio() {
               <ArrowRight aria-hidden />
             </Link>
           </article>
+          <PorQueEstouVendo
+            cliente={cliente}
+            itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
+            origem={inicio.lembreteReflexao.origem}
+            assunto={`o lembrete de reflexão da aula ${lembrete.aula.titulo}`}
+          />
         </Secao>
       )}
 

@@ -10,6 +10,7 @@ import { Route as AlunoRouteImport } from "./routes/_aluno";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
 import { Route as SalaRouteImport } from "./routes/sala";
+import { Route as SemAcessoRouteImport } from "./routes/sem-acesso";
 import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
 import { Route as AlunoInicioRouteImport } from "./routes/_aluno/inicio";
 import { Route as AlunoNotificacoesRouteImport } from "./routes/_aluno/notificacoes";
@@ -47,6 +48,11 @@ const EsqueciASenhaRoute = EsqueciASenhaRouteImport.update({
 const SalaRoute = SalaRouteImport.update({
   id: "/sala",
   path: "/sala",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SemAcessoRoute = SemAcessoRouteImport.update({
+  id: "/sem-acesso",
+  path: "/sem-acesso",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AlunoCatalogoRoute = AlunoCatalogoRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/sala": typeof SalaRoute;
+  "/sem-acesso": typeof SemAcessoRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/notificacoes": typeof AlunoNotificacoesRoute;
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/sala": typeof SalaRoute;
+  "/sem-acesso": typeof SemAcessoRoute;
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/notificacoes": typeof AlunoNotificacoesRoute;
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
   "/sala": typeof SalaRoute;
+  "/sem-acesso": typeof SemAcessoRoute;
   "/_aluno/catalogo": typeof AlunoCatalogoRoute;
   "/_aluno/inicio": typeof AlunoInicioRoute;
   "/_aluno/notificacoes": typeof AlunoNotificacoesRoute;
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
     | "/entrar"
     | "/esqueci-a-senha"
     | "/sala"
+    | "/sem-acesso"
     | "/catalogo"
     | "/inicio"
     | "/notificacoes"
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | "/entrar"
     | "/esqueci-a-senha"
     | "/sala"
+    | "/sem-acesso"
     | "/catalogo"
     | "/inicio"
     | "/notificacoes"
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | "/entrar"
     | "/esqueci-a-senha"
     | "/sala"
+    | "/sem-acesso"
     | "/_aluno/catalogo"
     | "/_aluno/inicio"
     | "/_aluno/notificacoes"
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
   SalaRoute: typeof SalaRoute;
+  SemAcessoRoute: typeof SemAcessoRoute;
   SeloCodigoSeloRoute: typeof SeloCodigoSeloRoute;
 }
 
@@ -292,6 +305,13 @@ declare module "@tanstack/react-router" {
       path: "/sala";
       fullPath: "/sala";
       preLoaderRoute: typeof SalaRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/sem-acesso": {
+      id: "/sem-acesso";
+      path: "/sem-acesso";
+      fullPath: "/sem-acesso";
+      preLoaderRoute: typeof SemAcessoRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/_aluno/catalogo": {
@@ -435,6 +455,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
   SalaRoute: SalaRoute,
+  SemAcessoRoute: SemAcessoRoute,
   SeloCodigoSeloRoute: SeloCodigoSeloRoute,
 };
 export const routeTree = rootRouteImport

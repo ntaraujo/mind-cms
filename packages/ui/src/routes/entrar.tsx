@@ -12,6 +12,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "../contrato/erros";
 import { useInstalacao } from "@/lib/instalacao";
+import { destinoDaConta } from "@/lib/papeis";
 import { cn } from "@/lib/utils";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
@@ -29,7 +30,9 @@ export const Route = createFileRoute("/entrar")({
   },
   beforeLoad: async ({ context }) => {
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
-    if (resultado.ok) throw redirect({ to: "/inicio" });
+    if (resultado.ok) {
+      throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
+    }
   },
   head: () => ({ meta: [{ title: "Entrar · Trilhas" }] }),
   component: TelaEntrar,
@@ -94,7 +97,7 @@ function TelaEntrar() {
       return;
     }
     if (voltarPara === undefined) {
-      await router.navigate({ to: "/inicio" });
+      await router.navigate({ to: destinoDaConta(resultado.valor.papeis) });
     } else {
       router.history.push(voltarPara);
     }
@@ -254,9 +257,11 @@ function InstalarApp() {
     case "falhou":
       return (
         <p role="status" className="rounded-quadro bg-amarelo p-4 text-sm">
-          <strong>O app não pode ser instalado agora.</strong> O navegador não
-          registrou o serviço de instalação: {instalacao.motivo}. Você pode usar
-          as trilhas por aqui normalmente.
+          <strong>O app não pode ser instalado agora.</strong>{" "}
+          {instalacao.etapa === "registro"
+            ? "O navegador não registrou o serviço de instalação"
+            : "O navegador recusou o pedido de instalação"}
+          : {instalacao.motivo}. Você pode usar as trilhas por aqui normalmente.
         </p>
       );
     case "ios":

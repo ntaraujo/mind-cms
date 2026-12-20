@@ -218,6 +218,24 @@ function TelaPrivacidade() {
       titulo: `Obrigatório: ${cursoTitulo(cursos, item.cursoId)}`,
       origem: item.origem,
     })),
+    ...(inicio.continuar === null
+      ? []
+      : [
+          {
+            chave: `continuar:${inicio.continuar.aulaId}`,
+            titulo: `Continuar: ${cursoTitulo(cursos, inicio.continuar.cursoId)}`,
+            origem: inicio.continuar.origem,
+          },
+        ]),
+    ...(inicio.lembreteReflexao === null
+      ? []
+      : [
+          {
+            chave: `lembrete:${inicio.lembreteReflexao.aulaId}`,
+            titulo: `Lembrete de reflexão: ${cursoTitulo(cursos, inicio.lembreteReflexao.cursoId)}`,
+            origem: inicio.lembreteReflexao.origem,
+          },
+        ]),
     ...inicio.recomendados.map((item) => ({
       chave: `recomendado:${item.cursoId}`,
       titulo: `Recomendado: ${cursoTitulo(cursos, item.cursoId)}`,

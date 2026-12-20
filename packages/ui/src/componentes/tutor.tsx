@@ -424,6 +424,13 @@ export function PainelTutor({
       setErro(`Não conseguimos apagar a conversa: ${resultado.mensagem}`);
       return;
     }
+    // A conversa só sai da tela quando o apagamento ficou agendado.
+    if (resultado.valor.agenda === "falhou") {
+      setErro(
+        "Não conseguimos agendar o apagamento da conversa. Ela continua guardada; tente apagar de novo.",
+      );
+      return;
+    }
     setConversaId(null);
     setTrocas([]);
     setUso(null);
