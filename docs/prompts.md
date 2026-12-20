@@ -37,6 +37,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+
 ## 2026-12-19 · Retomada de Métricas (#13)
 
 - **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
@@ -99,6 +100,59 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Retomada com a entrega do Dots (PR #46)**: o orquestrador pediu para mesclar o branch do PR #46 (contas de admin de Lumen e Ponte e `eventosAoVivo.daEmpresa`) no da #16 e montar a seção de inscritos e presentes juntando por `eventoId` com os títulos dessa rota, sem inventar nome nem expor id; sem navegador no ambiente, registrar no PR #45 o que foi validado por typecheck e build e deixar os prints pendentes.
 - **Segunda retomada, depois do merge da #15 (PR #43)**: o orquestrador pediu para mesclar a base em 990ad0f e a montagem `integracao-ui-16` do Dots (contratos e mocks C a G) e construir Alunos, Atribuições, Bem-estar, Integrações e Ver como aluno só em `packages/ui`, sem editar contrato, mock ou servidor. O coordenador lembrou que, com o painel existindo, a precedência admin → `/admin` passa a valer: o destino da conta ficou admin, plataforma, aluno, e cada área aceita quem tem o papel dela.
 - **Realinhamento ao contrato único de Configuração (PR #48)**: o orquestrador pediu para mesclar a base em fb9aafa, com o modelo único de Configuração e atribuições decidido pelo coordenador, ajustar só `packages/ui` e tirar o PR do rascunho. As chaves de API passaram a `identidade.chavesApi`; Atribuições lê obrigatórias e prioridades por chave, sem frase inventada quando o texto visível é nulo; a página do aluno mostra a cadeia resolvida com o padrão do produto e a origem por integração. Sem navegador no ambiente, os prints ficam com o orquestrador no Windows.
+
+## 2026-12-20 · Frente base de Identidade (#6/#30)
+
+- **Ferramenta**: Muse (Muse Spark), novo implementador do slot frente base Identidade, em branch/worktree próprios a partir do head do PR #30.
+- **Objetivo**: tratar os itens restantes sem dono do parecer parcial do PR #30, sem tocar nas frentes de nome/RLS e chaves/membros nem em criptografia.
+- **Prompt do orquestrador (resumo fiel)**: igualar mock e servidor na remoção de titular com múltiplos vínculos; avaliar a hipótese de perda de cascata após falha de publicação pós-commit mantendo-a como hipótese até reprodução pelo fluxo real; preparar a medição de CPU hospedada sem executar em produção; revisão independente de contexto limpo via orquestrador, sem aprovar o próprio trabalho e sem merge.
+- **Saída**: mock com vínculos adicionais e um fato de remoção por empresa; hipótese registrada com evidência e sem correção especulativa; roteiro de medição de CPU preparado no README do módulo, não executado.
+## 2026-12-20 · Identidade: chaves de API e membros no servidor (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2, a pedido do orquestrador (OpenCode) com autorização explícita do coordenador.
+- **Objetivo**: montar no servidor real `identidade.chavesApi` (criar/listar/revogar) e `identidade.membrosDaEmpresa`, que só existiam no mock, em branch próprio a partir do head do PR #30, sem tocar a frente nome/RLS.
+- **Prompt do orquestrador (resumo fiel)**: análise §1 na issue antes de editar; gestão real de chaves conforme o desenho (hash em repouso, segredo uma vez) e listagem de membros pelo contrato existente; sem inventar regra além do estado final; typecheck integral e formatação antes do push; PR draft referenciando #6 e #30, sem merge, revisão do orquestrador.
+- **Mudança de rumo**: o prefixo público não nulo do contrato exigiu configurar prefixo e caracteres iniciais no plugin; o rate limit padrão do plugin foi desligado por não constar do estado final nem do mock; `cargo` dos membros sai nulo por ser dado do perfil inicial, de outro módulo.
+- **Saída**: rotas de chaves e membros para o papel admin da empresa, com auditoria de acesso negado e de leitura sensível dos membros; README do módulo atualizado.
+
+## 2026-12-20 · Identidade: correção da revisão do PR #70 (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2 (chaves/membros), a pedido do orquestrador (OpenCode) com autorização vigente do coordenador.
+- **Objetivo**: tratar o parecer devolvido da revisão independente GPT-6.1 Terra do PR #70.
+- **Prompt do orquestrador (resumo fiel)**: ler o parecer integral, confirmar recebimento/responsável/estado/próximo resultado no inbox e/ou PR, corrigir dentro do escopo no próprio worktree/branch com análise antes de editar, commits pequenos em português, typecheck integral e formatação antes do push sem force, teste pelo fluxo real, sem merge.
+- **Mudança de rumo**: a listagem de membros deixou de ativar `app.identidade_credenciais` (que concedia `FOR ALL` global sobre usuário/sessão/conta); passa a definir só empresa/usuário, com policy SELECT estreita em `identidade_usuario` para usuários vinculados à empresa do contexto e migration gerada pela ferramenta. Hipóteses de paginação de chaves e `cargo: null` registradas como limites, sem correção inventada.
+- **Saída**: isolamento da leitura de membros garantido pelo banco (RLS), não só pela consulta; PR #70 atualizado para nova revisão.
+
+## 2026-12-20 · Identidade: segunda correção da revisão do PR #70 (#6)
+
+- **Ferramenta**: Muse (Muse Spark), Implementador 2 (chaves/membros), a pedido do orquestrador (OpenCode) com autorização vigente do coordenador.
+- **Objetivo**: tratar o parecer atualizado da revisão independente GPT-6.1 Terra do PR #70 (head `4d6cf2b`).
+- **Prompt do orquestrador (resumo fiel)**: confirmar recebimento/responsável/estado/próximo marco no inbox antes de tratar; avaliar o parecer conforme a issue #6 e as decisões, hipóteses como hipóteses; tratar o procedente no escopo com análise antes de editar, commits em português, typecheck integral e formatação, push sem force, atualizar PR/inbox, teste real se o comportamento mudar; exceção ou outro módulo vira bloqueio antes de editar; sem merge.
+- **Mudança de rumo**: criar/listar/revogar chaves e listar membros passam a rodar num contexto restrito da identidade (empresa, usuário e flag própria do módulo), sem `app.identidade_credenciais`; policies estreitas de sessão do próprio ator e de usuários vinculados à empresa sob a flag, com migration gerada pela ferramenta. A hipótese de paginação foi refutada na versão instalada do plugin/adaptador; `cargo: null` segue limite de outro módulo. A verificação manual refeita pela tela inicial mostrou que as telas admin/aluno contra o servidor real ainda bloqueiam em `empresas.propria` (sem seed de Empresas neste branch), então as operações foram provadas na mesma sessão real e o bloqueio ficou registrado com capturas, sem injetar dado à mão.
+- **Saída**: capacidade das transações de chaves/membros restrita pelo banco (RLS); PR #70 atualizado para nova revisão.
+## 2026-12-20 · Nome para certificado por serviço (#6)
+
+- **Ferramenta**: Muse (Muse Spark), implementador nome/RLS, a pedido do orquestrador com autorização do coordenador.
+- **Objetivo**: leitura interna de nome para certificado disparado por serviço, sem sessão fabricada nem rota pública, com contrato idêntico ao #34.
+- **Prompt do orquestrador (resumo fiel)**: publicar análise §1 antes de editar; demonstrar isolamento efetivo de colunas (policy de linha não limita perfil; flag de credenciais não pode abrir conta/sessão); cobrir ciclo completo do dado (alteração de nome, vínculo, banimento, concorrência) e compatibilidade com contrato único e decisão #11; sem acesso ampliado a credenciais, sem contorno, PR draft para revisão independente.
+- **Mudança de rumo**: a policy SELECT em `identidade_usuario` foi descartada por expor colunas de perfil; view definer contornaria RLS/FORCE e grants por coluna exigiriam SQL manual fora da exceção aprovada. A saída foi projeção só com nome (`identidade_nome_certificado`), leitura por escopo transacional codificado do serviço e contexto transacional tipado em `transacaoIdentidade`.
+- **Saída**: contrato de serviço no pacote `contrato`, projeção com RLS/FORCE e migration gerada pelo ORM, porta interna no módulo Identidade, cadastro/seed mantendo a projeção na mesma transação.
+- **Parecer PR #73 (revisão GPT-6.1 Terra)**: o escopo concatenado `empresa:usuario` colidia pares distintos com `:` nos IDs; a correção separa ator (`app.escopo`) e alvo em configurações transacionais dedicadas, sem concatenação, e acrescenta leitura estreita do dono (credenciais+empresa+usuário) para UPDATE/DELETE futuros enxergarem a própria projeção. Hipótese de emissão ponta a ponta do consumidor segue para a integração #34.
+- **Decisão C (opção C) e autorização de execução**: a projeção exigiria policies de escrita fora da exceção aprovada (só a leitura de serviço) e os GUCs dedicados do alvo também saíram da conformidade literal. A saída aprovada foi o nome na coluna anulável `nome_certificado` do vínculo de aluno, uma única policy nova SELECT de serviço em `identidade_membro` reutilizando só `app.escopo` com codificação por comprimento do `empresaId` (injetiva para IDs com `:`, sem GUC novo), campo do membro no Better Auth com `input`/`returned` false e migration gerada pelo ORM removendo a projeção e suas cinco policies. Nathan autorizou explicitamente a execução desse desenho no worktree em 2026-12-20.
+
+## 2026-12-20 · Composição de Identidade (#30 + #70 + #73)
+
+- **Ferramenta**: Muse (Muse Spark), implementador da composição, branch/worktree próprios a partir de `main`, autorização do coordenador via orquestrador.
+- **Objetivo**: compor as três frentes num único PR draft, PRs originais abertos, sem push nos branches antigos, sem force/reset/merge/produção, sem analisar/alterar criptografia.
+- **Prompt do orquestrador (resumo fiel)**: merges locais da base `731b819`, #70 e #73 com conflitos resolvidos aditivamente (RLS estrita, contexto restrito, ator diferente de alvo, erros/eventos tipados, contrato único, sem `any`/`as`/`!`/`ts-ignore`/fallback novo); §1 registrada; typecheck integral + formatação antes do push; fluxo real conforme executável, bloqueio seed Empresas sem gambiarra; pendências sinalizadas.
+- **Mudança de rumo**: A/B de migrations delegado como decisão técnica à composição. Decisão B (consolidar): cadeia intermediária executaria policies fora da exceção #11; nada mesclado, banco dev pelo seed (§2.10), cinco pastas fora só da branch nova e migration única gerada pelo ORM. Costura de contextos: tipo `empresa-restrita` para chaves/membros, sem flag ampla.
+- **Saída**: branch de composição, um PR draft único p/ revisão independente; antigos abertos até coordenação confirmar.
+
+## 2026-12-20 · Revisão da Identidade (#81)
+
+- **Ferramenta**: OpenCode (GPT-6.1 Terra), sobre o trabalho preservado de GPT-6.2 Sol.
+- **Prompt**: integrar a main, aplicar o resolvedor canônico e restringir o modo empresa; SQL nas policies do schema autorizado exclusivamente para cadastro da nova conta e exclusão do titular autorizado, com migration gerada pelo ORM sem parâmetros DDL.
+- **Saída**: capacidades delimitadas por operação; QA prático integrado na #27.
 
 ## 2026-12-20 · Encontro composto na UI (decisão do #34)
 

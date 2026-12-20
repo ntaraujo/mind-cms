@@ -10,7 +10,6 @@ import {
   eventoNoPacote,
   sessaoNoPacote,
   type ContextoAutenticado,
-  type RemoverTitularCliente,
   type AulaId,
   type ClienteContrato,
   type CursoId,
@@ -20,12 +19,17 @@ import {
   type Jornada,
   type Origem,
   type PerfilAluno,
-  type SessaoAtual,
   type Sobrescrita,
   type UsuarioId,
 } from "@mind/contrato";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import {
+  criarIdentidadeNavegador,
+  pessoaMock,
+  type CookieSessao,
+  type PessoaMock,
+} from "./identidade-navegador";
 import {
   acaoDoAplique,
   type ArquivosConteudo,
@@ -59,14 +63,6 @@ import {
   fontesDosDocumentosTutorMock,
 } from "./tutor-fontes";
 
-/** A remoção de titular é da Identidade (#6), que ainda não está neste mock. */
-const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
-  Promise.reject(
-    new Error(
-      "O contrato de remoção de Identidade ainda não está integrado neste mock",
-    ),
-  );
-
 /** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
 const empresaDoDashboard = (
   context: ContextoAutenticado,
@@ -87,27 +83,11 @@ const empresaDoDashboard = (
   return context.empresaId;
 };
 
-/**
- * O que um cookie de sessão faz num servidor: guardar e devolver o token.
- * No navegador o mock guarda em memória; como servidor HTTP, num cookie real.
- */
-export interface CookieSessao {
-  ler(): string | null;
-  gravar(token: string | null): void;
-}
+export type { CookieSessao } from "./identidade-navegador";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const JANELA_LEMBRETE_DIAS = 10;
 const MAXIMO_RECOMENDADOS = 3;
-
-/** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
-const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
-  const bytes = new TextEncoder().encode(`${email}:${senha}`);
-  const resumo = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(resumo, (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
-};
 
 /** Origens das decisões do Início, como a Configuração as registraria. */
 const ORIGEM_PROGRESSO: Origem = {
@@ -130,6 +110,7 @@ export const criarMockComUpload = (
   cookie: CookieSessao,
   resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
   lerCredencialChaveApi: () => string | null,
+  contasIniciais: readonly UsuarioMock[] = usuariosMock,
 ) => {
   const acervo = criarAcervoMock(arquivos);
   const { catalogo } = acervo;
@@ -142,7 +123,25 @@ export const criarMockComUpload = (
     console.error("Falha de entrega na saída do mock", { eventoId, tipo });
   });
   const partida = new Date();
-  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
+  const chavesApi = criarChavesApiMock(saida);
+  const resolverChaveApi: ResolvedorContextos["chaveApi"] = () => {
+    const credencial = lerCredencialChaveApi();
+    return credencial === null
+      ? resolverChaveApiDoHospedeiro()
+      : chavesApi.resolverChaveApi(credencial);
+  };
+  const mockIdentidade = criarIdentidadeNavegador(
+    contasIniciais,
+    cookie,
+    resolverChaveApi,
+    saida,
+  );
+  const estado = new EstadoProgresso(
+    catalogo,
+    empresas,
+    contasIniciais.map(pessoaMock),
+    saida,
+  );
   const origemConfigurada = (reg: Sobrescrita): Origem => ({
     camada: reg.alvo.camada,
     definidaPor:
@@ -157,39 +156,27 @@ export const criarMockComUpload = (
   });
   const perfis = criarMockPerfilInicial(
     catalogo,
-    usuariosMock.map((usuario): [UsuarioId, PerfilAluno | null] => [
+    contasIniciais.map((usuario): [UsuarioId, PerfilAluno | null] => [
       usuario.id,
       usuario.perfil,
     ]),
   );
-  const sessoes = new Map<string, UsuarioId>();
-  const chavesApi = criarChavesApiMock(saida);
-
-  /** A borda: a sessão do cookie vira o contexto autenticado da rota. */
-  const resolver: ResolvedorContextos = {
-    autenticado: () => {
-      const token = cookie.ler();
-      const usuarioId = token === null ? undefined : sessoes.get(token);
-      if (usuarioId === undefined) return null;
-      const { usuario } = estado.aluno(usuarioId);
-      return {
-        usuarioId: usuario.id,
-        empresaId: usuario.empresaId,
-        papeis: usuario.papeis,
-      };
-    },
-    chaveApi: () => {
-      const credencial = lerCredencialChaveApi();
-      // Uma credencial informada é julgada por Identidade, sem outra via se falhar.
-      return credencial === null
-        ? resolverChaveApiDoHospedeiro()
-        : chavesApi.resolverChaveApi(credencial);
-    },
-  };
+  saida.ouvir((evento) => {
+    if (evento.tipo === "usuario.criado") {
+      const pessoa = mockIdentidade.pessoa(evento.payload.usuarioId);
+      if (pessoa === undefined || pessoa.empresaId !== evento.empresa) {
+        throw new Error("Cadastro publicado sem uma pessoa da empresa");
+      }
+      estado.adicionarUsuario(pessoa);
+    }
+    if (evento.tipo === "privacidade.exclusao_solicitada") {
+      estado.excluirUsuario(evento.empresa, evento.payload.usuarioId);
+      perfis.excluir(evento.payload.usuarioId);
+    }
+  });
+  const resolver = mockIdentidade.resolver;
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
-  // Cada módulo fala com os outros pela rota pública do contrato, com o
-  // mesmo cookie da chamada que está em andamento, ou pelos eventos.
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(mockEmpresas);
@@ -202,13 +189,16 @@ export const criarMockComUpload = (
     (empresa, em, fato) => saida.registrar(empresa, em, fato),
   );
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
-  const mockPrivacidade = criarMockPrivacidade(
+  const privacidade = criarMockPrivacidade(
     resolver,
-    removerTitularNaoIntegrado,
+    (entrada): Promise<null> =>
+      createRouterClient(identidade).removerTitular(entrada),
     saida,
     async (empresaId) =>
       (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
   );
+  const identidade = mockIdentidade.criarRotas(privacidade.resolverExclusao);
+  const mockPrivacidade = privacidade.router;
   const empresaExiste = (empresaId: EmpresaId) =>
     clienteEmpresas.existe({ empresaId });
   const midia = criarMidiaMock(
@@ -224,13 +214,9 @@ export const criarMockComUpload = (
     definidores,
     lerPacoteDaEmpresa,
     (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
+    (consumir) => saida.ouvir(consumir),
     (empresaId, usuarioId) =>
-      usuariosMock.some(
-        (usuario) =>
-          usuario.empresaId === empresaId &&
-          usuario.id === usuarioId &&
-          usuario.papeis.includes("aluno"),
-      ),
+      mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
     empresaExiste,
     clienteMidia.verificarGravacao,
   );
@@ -286,14 +272,8 @@ export const criarMockComUpload = (
     ...resumo
   }: AgendaFutura[number]): EventoAoVivoResumo => resumo;
 
-  const usuarioDe = (usuarioId: UsuarioId): UsuarioMock =>
+  const usuarioDe = (usuarioId: UsuarioId): PessoaMock =>
     estado.aluno(usuarioId).usuario;
-
-  const sessaoDe = (usuario: UsuarioMock): SessaoAtual => ({
-    usuarioId: usuario.id,
-    empresaId: usuario.empresaId,
-    papeis: usuario.papeis,
-  });
 
   const jornadaDe = (curso: CursoCatalogo): Jornada => {
     const jornada = catalogo.jornadas.find(
@@ -305,17 +285,17 @@ export const criarMockComUpload = (
     return jornada;
   };
 
-  const cursosVisiveis = (usuario: UsuarioMock) =>
+  const cursosVisiveis = (usuario: PessoaMock) =>
     estado.cursosDaEmpresa(usuario.empresaId);
 
   const cursoVisivel = (
-    usuario: UsuarioMock,
+    usuario: PessoaMock,
     cursoId: CursoId,
   ): CursoCatalogo | undefined =>
     cursosVisiveis(usuario).find((curso) => curso.base.id === cursoId);
 
   const aulaVisivel = (
-    usuario: UsuarioMock,
+    usuario: PessoaMock,
     aulaId: AulaId,
   ): AulaCatalogo | undefined => {
     const aula = catalogo.aulas.get(aulaId);
@@ -323,7 +303,7 @@ export const criarMockComUpload = (
     return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
   };
 
-  const concluido = (usuario: UsuarioMock, curso: CursoCatalogo) => {
+  const concluido = (usuario: PessoaMock, curso: CursoCatalogo) => {
     const progresso = estado.progressoCurso(usuario.id, curso);
     return progresso.aulasConcluidas === progresso.totalAulas;
   };
@@ -369,7 +349,7 @@ export const criarMockComUpload = (
   };
 
   const recomendados = (
-    usuario: UsuarioMock,
+    usuario: PessoaMock,
     excluir: ReadonlySet<CursoId>,
     atribuicoes: readonly Sobrescrita[],
   ) => {
@@ -430,7 +410,7 @@ export const criarMockComUpload = (
   };
 
   const inicio = (
-    usuario: UsuarioMock,
+    usuario: PessoaMock,
     agora: Date,
     agenda: AgendaFutura,
     atribuicoes: readonly Sobrescrita[],
@@ -545,7 +525,7 @@ export const criarMockComUpload = (
 
   /** Obrigatórios, prioridades, recomendados e por fim a ordem da jornada. */
   const ordemCatalogo = (
-    usuario: UsuarioMock,
+    usuario: PessoaMock,
     agora: Date,
     agenda: AgendaFutura,
   ) => {
@@ -580,14 +560,14 @@ export const criarMockComUpload = (
   };
 
   // A visão própria e a administrativa usam a mesma projeção do aluno.
-  const projetarInicio = async (usuario: UsuarioMock, agora: Date) =>
+  const projetarInicio = async (usuario: PessoaMock, agora: Date) =>
     inicio(
       usuario,
       agora,
       await agendaFuturaDoAluno(usuario.empresaId, agora),
       mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
     );
-  const projetarOrdem = async (usuario: UsuarioMock, agora: Date) =>
+  const projetarOrdem = async (usuario: PessoaMock, agora: Date) =>
     ordemCatalogo(
       usuario,
       agora,
@@ -596,46 +576,13 @@ export const criarMockComUpload = (
 
   const roteador = {
     identidade: {
+      ...identidade,
       chavesApi: chavesApi.criarRotas(definidores),
       membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
         autenticada,
-        usuariosMock,
+        mockIdentidade.pessoas,
         saida,
       ),
-      entrar: publica(contrato.identidade.entrar).handler(
-        async ({ input, errors }) => {
-          const email = input.email.trim().toLowerCase();
-          const hash = await resumoDaSenha(email, input.senha);
-          const usuario = usuariosMock.find(
-            (item) => item.email === email && item.senhaHash === hash,
-          );
-          if (usuario === undefined) {
-            throw errors.NAO_AUTENTICADO({
-              message: "E-mail ou senha incorretos",
-            });
-          }
-          const token = crypto.randomUUID();
-          sessoes.set(token, usuario.id);
-          cookie.gravar(token);
-          return sessaoDe(usuario);
-        },
-      ),
-      sair: autenticada(contrato.identidade.sair).handler(() => {
-        const token = cookie.ler();
-        if (token !== null) sessoes.delete(token);
-        cookie.gravar(null);
-        return null;
-      }),
-      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
-        ({ context }) => sessaoDe(usuarioDe(context.usuarioId)),
-      ),
-      perfil: autenticada(contrato.identidade.perfil).handler(({ context }) => {
-        const usuario = usuarioDe(context.usuarioId);
-        return { nome: usuario.nome, email: usuario.email };
-      }),
-      pedirRedefinicaoSenha: publica(
-        contrato.identidade.pedirRedefinicaoSenha,
-      ).handler(() => null),
     },
     empresas: mockEmpresas,
     configuracao: mockConfiguracao.router,
@@ -643,6 +590,7 @@ export const criarMockComUpload = (
     eventosAoVivo: mockEventosAoVivo,
     ...mockConteudo,
     tutor: criarRotasTutorMock(definidores, {
+      ouvir: (consumir) => saida.ouvir(consumir),
       mascarar: async (_contexto, texto) => {
         const { saida: mascara } = aplicarMascaramento(texto);
         return {
@@ -677,14 +625,7 @@ export const criarMockComUpload = (
     }),
     notificacoes: criarMockNotificacoes(definidores, {
       saida,
-      alunosDaEmpresa: (empresaId) =>
-        usuariosMock
-          .filter(
-            (usuario) =>
-              usuario.empresaId === empresaId &&
-              usuario.papeis.includes("aluno"),
-          )
-          .map((usuario) => usuario.id),
+      alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
       lembreteDaAula: (aulaId) => {
         const aula = catalogo.aulas.get(aulaId);
         if (aula === undefined)

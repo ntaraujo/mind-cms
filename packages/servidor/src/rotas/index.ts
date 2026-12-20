@@ -1,12 +1,21 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+import {
+  type ClienteContrato,
+  type ContextoAutenticado,
+  type EmpresaId,
+} from "@mind/contrato";
+import { createRouterClient } from "@orpc/server";
+import {
+  type criarBordaIdentidade,
+  rotasIdentidade,
+} from "../../modulos/identidade/rotas";
+import { verificarPedidoExclusao } from "../../modulos/privacidade/pedidos";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
 } from "../../modulos/eventos-ao-vivo/rotas";
-import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
 import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
 
@@ -20,19 +29,33 @@ import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import type { PublicadorEventos } from "../eventos/publicador";
+import { criarDefinidores } from "./contexto";
 
 export const criarRouter = (
-  resolver: ResolvedorContextos,
+  borda: ReturnType<typeof criarBordaIdentidade>,
+  publicador: PublicadorEventos,
+  autorizar: (
+    contexto: ContextoAutenticado,
+    recurso: string,
+    permitido: boolean,
+  ) => Promise<void>,
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
-  removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
   midia: DependenciasMidia,
   qr: DependenciasAoVivo["qr"],
   protecaoWebhook: ProtecaoWebhook,
 ) => {
-  const definidores = criarDefinidores(resolver);
+  const definidores = criarDefinidores(borda.resolver);
   const { autenticada } = definidores;
+  const identidade = rotasIdentidade(
+    borda,
+    publicador,
+    (contexto, pedidoId) =>
+      executar(verificarPedidoExclusao(contexto, pedidoId)),
+    autorizar,
+  );
+  const clienteIdentidade = createRouterClient(identidade);
 
   const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
@@ -98,10 +121,10 @@ export const criarRouter = (
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo,
     privacidade: criarRotasPrivacidade(
-      resolver,
+      borda.resolver,
       executar,
       prazos,
-      removerTitular,
+      clienteIdentidade.removerTitular,
       (empresaId) =>
         Effect.tryPromise({
           try: async () =>
@@ -115,15 +138,7 @@ export const criarRouter = (
         }),
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
-    identidade: {
-      sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
-        ({ context }) => ({
-          usuarioId: context.usuarioId,
-          empresaId: context.empresaId,
-          papeis: context.papeis,
-        }),
-      ),
-    },
+    identidade,
     empresas,
     midia: rotasMidia,
   };

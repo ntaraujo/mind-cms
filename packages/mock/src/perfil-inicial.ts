@@ -203,5 +203,10 @@ export const criarMockPerfilInicial = (
     return { perfil, sugestao };
   };
 
-  return { ler, objetivos, responder };
+  return {
+    ler,
+    objetivos,
+    responder,
+    excluir: (usuarioId: UsuarioId) => perfis.delete(usuarioId),
+  };
 };

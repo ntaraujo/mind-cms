@@ -1,3 +1,4 @@
+import type { SaidaEventos } from "./saida";
 import {
   codigoQrSchema,
   escopoPresencaVideo,
@@ -85,13 +86,27 @@ export const criarMockEventosAoVivo = (
   { autenticada, comChaveApi }: Definidores,
   lerPacote: LerPacote,
   registrarFato: RegistrarFato,
+  ouvir: SaidaEventos["ouvir"],
   alunoDaEmpresa: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
   empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
   verificarGravacao: ClienteContrato["midia"]["verificarGravacao"],
 ) => {
   const inicioDemo = new Date();
-  const { eventos, sessoes, ingressos, presencas } =
-    historiaEventosAoVivo(inicioDemo);
+  const historia = historiaEventosAoVivo(inicioDemo);
+  const { eventos, sessoes } = historia;
+  let { ingressos, presencas } = historia;
+  ouvir((evento) => {
+    if (evento.tipo !== "privacidade.exclusao_solicitada") return;
+    const { usuarioId } = evento.payload;
+    ingressos = ingressos.filter(
+      (item) =>
+        item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+    );
+    presencas = presencas.filter(
+      (item) =>
+        item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+    );
+  });
   for (const { empresaId, resumo } of eventos) {
     registrarFato(empresaId, inicioDemo, {
       tipo: "evento.agendado",
