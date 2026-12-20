@@ -475,7 +475,7 @@ export const criarEstadoProgressoMock = (
       id: AulaId,
       texto: string,
     ): Reflexao => {
-      const { aula, curso } = localizarAula(contexto, id);
+      const { aula, curso, jornada } = localizarAula(contexto, id);
       if (aula.pergunta === null) throw conflito();
       const agora = new Date();
       const reflexao = {
@@ -494,6 +494,8 @@ export const criarEstadoProgressoMock = (
           usuarioId: contexto.usuarioId,
           aulaId: id,
           cursoId: curso.id,
+          jornadaId: jornada.id,
+          tema: null,
         },
       });
       return reflexao;

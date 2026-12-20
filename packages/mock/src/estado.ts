@@ -306,6 +306,8 @@ export class EstadoProgresso {
     agora: Date,
   ): Reflexao {
     const aluno = this.aluno(usuarioId);
+    const curso = this.#catalogo.cursos.get(aula.cursoId);
+    if (curso === undefined) throw new Error("Aula de reflexão sem curso");
     const pergunta = aula.publicada.blocos.find(
       (bloco) => bloco.tipo === "reflita",
     );
@@ -329,6 +331,8 @@ export class EstadoProgresso {
         reflexaoId: reflexao.id,
         aulaId: aula.resumo.id,
         cursoId: aula.cursoId,
+        jornadaId: curso.base.jornadaId,
+        tema: null,
       },
     });
     return reflexao;
