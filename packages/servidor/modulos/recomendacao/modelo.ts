@@ -120,7 +120,11 @@ export const criarModeloRecomendacao = (ai: Ai): ModeloRecomendacao => {
         const bruto = yield* executar(
           operacao,
           "O curso já foi decidido por uma regra. Não recomende outro curso nem faça inferências sobre a pessoa. Redija a razão fornecida em uma única frase curta em português, citando apenas o objetivo ou tema que conste dos dados. Retorne JSON com a chave frase.",
-          razao,
+          {
+            base: aplicarMascaramento(razao.base).saida.texto,
+            objetivos: razao.objetivos,
+            tema: razao.tema,
+          },
         );
         const resultado =
           justificativaModeloRecomendacaoSchema.safeParse(bruto);
