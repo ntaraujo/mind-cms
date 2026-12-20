@@ -38,7 +38,7 @@ import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
-import { comPrazo } from "@/lib/prazo";
+import { comPrazo, PrazoVencido } from "@/lib/prazo";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
@@ -193,10 +193,11 @@ const anexarGravacao = async (
   try {
     resposta = await comPrazo(
       prazoEnvioMs,
-      "o envio não terminou em 30 minutos e foi cancelado",
+      "O envio do vídeo passou de 30 minutos e foi cancelado.",
       (sinal) => enviarUpload(pedido.valor, arquivo, sinal),
     );
   } catch (erro) {
+    if (erro instanceof PrazoVencido) return erro.message;
     return `Não conseguimos chegar ao armazenamento para enviar o vídeo: ${mensagemDe(erro)}`;
   }
   if (!resposta.ok) {
