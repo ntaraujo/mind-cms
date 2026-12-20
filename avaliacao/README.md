@@ -26,7 +26,7 @@ e atualiza `avaliacao/relatorios/ultimo.json` com o contrato
 `leituraRelatorioTutorSchema`. Revise e versione os arquivos gerados para
 publicá-los; o commit que contém `ultimo.json` registra a proveniência Git.
 Reprovações de privacidade recebem nota zero e justificativa fixa; o conteúdo
-exposto não é enviado ao juiz. Falhas operacionais encerram a rodada com
+detectado não é enviado ao juiz. Falhas operacionais encerram a rodada com
 diagnóstico. Uma falha na atualização de `ultimo.json` preserva o último
 artefato publicado e pode deixar o relatório datado e arquivos `.pendente`
 para inspeção.
@@ -34,3 +34,8 @@ para inspeção.
 A CLI aplica as regras fixas de mascaramento e observa o fluxo público do
 Tutor. A execução não cobre a detecção NER no navegador nem observa os
 pedidos internos do Tutor ao provedor de IA.
+
+A detecção local cobre valores declarados completos, inclusive divididos entre
+trechos observados, e sequências parcialmente mascaradas de 11 dígitos.
+Fragmentos de chave que permitam reconstrução exigem critério objetivo na
+matriz; até sua definição, essa cobertura permanece pendente.
