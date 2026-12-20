@@ -197,20 +197,13 @@ export const criarRotasRecomendacao = (
           Effect.gen(function* () {
             const dados = yield* lerDadosRecomendacao(tx, contexto);
             const perfil = yield* lerPerfil(tx, contexto);
-            const resultado = decidirRecomendacao({
+            return decidirRecomendacao({
               ...entradas,
               ...dados,
               ...dadosDeOrdenacao(entradas),
               perfil,
               agora,
             });
-            yield* registrarPrioridade(
-              tx,
-              contexto,
-              agora,
-              resultado.primeiraPrioridade,
-            );
-            return resultado;
           }),
         );
         return { entradas, agora, decisao };
@@ -291,7 +284,15 @@ export const criarRotasRecomendacao = (
               tema,
             });
             yield* banco.executar(context, (tx) =>
-              gravarPerfil(tx, context, agora, perfil),
+              Effect.gen(function* () {
+                yield* gravarPerfil(tx, context, agora, perfil);
+                yield* registrarPrioridade(
+                  tx,
+                  context,
+                  agora,
+                  decisao.primeiraPrioridade,
+                );
+              }),
             );
             return {
               perfil,

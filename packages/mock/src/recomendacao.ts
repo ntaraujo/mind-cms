@@ -69,7 +69,7 @@ export const criarMockRecomendacao = (saida: SaidaEventos) => {
           entradas.push(evento);
         }
       }
-      const resultado = decidirRecomendacao({
+      return decidirRecomendacao({
         jornadas,
         atribuicoes,
         perfil,
@@ -79,8 +79,14 @@ export const criarMockRecomendacao = (saida: SaidaEventos) => {
         sinais: entradas,
         regras: regrasDemonstracaoRecomendacao,
       });
+    },
+    registrar: (
+      empresaId: EmpresaId,
+      usuarioId: UsuarioId,
+      agora: Date,
+      prioridade: RecomendacaoCalculada | null,
+    ) => {
       const identidade = JSON.stringify([empresaId, usuarioId]);
-      const prioridade = resultado.primeiraPrioridade;
       const anterior = prioridades.get(identidade);
       if (prioridade === null) {
         prioridades.delete(identidade);
@@ -96,7 +102,6 @@ export const criarMockRecomendacao = (saida: SaidaEventos) => {
           },
         });
       }
-      return resultado;
     },
   };
 };
