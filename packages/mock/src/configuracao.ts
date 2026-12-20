@@ -1,239 +1,205 @@
 import {
   configuracaoContrato,
-  cursoIdSchema,
+  configuracaoEscoposApi,
   empresaIdSchema,
-  sobrescritaIdSchema,
-  type CadeiaAtribuicao,
-  type ContextoAutenticado,
+  padroesConfiguracao,
+  usuarioIdSchema,
+  type AlvoConfiguracao,
+  type ConfiguracaoResolvida,
+  type CredencialGestao,
   type EmpresaId,
-  type GravarSobrescrita,
-  type ObjetoPrioridade,
-  type Sobrescrita,
-  type UsuarioId,
+  type IdentificadorSobrescrita,
+  type LerBemEstarLigado,
+  type LerConfiguracao,
+  type OrigemSobrescrita,
+  type PassoConfiguracao,
+  type SobrescritaConfiguracao,
 } from "@mind/contrato";
-import type { Definidores } from "./contexto";
+
+import type { criarDefinidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
-const mesmoAlvo = (
-  a: GravarSobrescrita["alvo"],
-  b: GravarSobrescrita["alvo"],
-) =>
-  a.empresaId === b.empresaId &&
-  (a.camada === "empresa"
-    ? b.camada === "empresa"
-    : b.camada === "aluno" && a.alunoId === b.alunoId);
-
-const chaveObjeto = (objeto: ObjetoPrioridade) =>
-  objeto.tipo === "curso"
-    ? ["curso", objeto.cursoId]
-    : ["jornada", objeto.jornadaId];
-
-const identidadeObjeto = (registro: GravarSobrescrita) =>
-  JSON.stringify([
-    registro.dado.chave,
-    ...chaveObjeto(registro.dado.valor.objeto),
-  ]);
-
-const dataEmDias = (inicio: Date, dias: number) => {
-  const dia = new Date(inicio);
-  dia.setUTCDate(dia.getUTCDate() + dias);
-  return dia.toISOString().slice(0, 10);
+const indexar = ({ chave, alvo }: IdentificadorSobrescrita) => {
+  switch (alvo.camada) {
+    case "global":
+      return JSON.stringify([chave, alvo.camada]);
+    case "empresa":
+      return JSON.stringify([chave, alvo.camada, alvo.empresaId]);
+    case "turma":
+      return JSON.stringify([chave, alvo.camada, alvo.empresaId, alvo.turmaId]);
+    case "trilha":
+      return JSON.stringify([
+        chave,
+        alvo.camada,
+        alvo.empresaId,
+        alvo.trilhaId,
+      ]);
+    case "aluno":
+      return JSON.stringify([chave, alvo.camada, alvo.empresaId, alvo.alunoId]);
+  }
 };
 
-const semear = (inicio: Date): readonly Sobrescrita[] =>
-  [
-    {
-      empresa: "empresa-lumen",
-      curso: "curso-conversas-dificeis",
-      dias: 12,
-      textoVisivel: "Pedido para todas as lideranças até o fim do ciclo",
-    },
-    {
-      empresa: "empresa-ponte",
-      curso: "curso-riscos-psicossociais-no-trabalho",
-      dias: 40,
-      textoVisivel: null,
-    },
-  ].map(({ empresa, curso, dias, textoVisivel }, indice) => ({
-    id: sobrescritaIdSchema.parse(`sobrescrita-demo-${indice + 1}`),
-    alvo: { camada: "empresa", empresaId: empresaIdSchema.parse(empresa) },
-    dado: {
-      chave: "trilhaObrigatoria",
-      valor: {
-        objeto: { tipo: "curso", cursoId: cursoIdSchema.parse(curso) },
-        prazoEm: dataEmDias(inicio, dias),
-      },
-    },
-    origem: { tipo: "codigo" },
-    expiraEm: null,
-    textoVisivel: textoVisivel,
-  }));
+const autorizar = (
+  credencial: CredencialGestao,
+  escopo: keyof typeof configuracaoEscoposApi,
+  empresaId: EmpresaId | null,
+): OrigemSobrescrita | null => {
+  if (credencial.tipo === "chave-api") {
+    const { contexto } = credencial;
+    return empresaId === contexto.empresaId &&
+      contexto.escopos.includes(configuracaoEscoposApi[escopo])
+      ? { tipo: "chaveApi", chaveApiId: contexto.chaveApiId }
+      : null;
+  }
+  const { contexto } = credencial;
+  return contexto.papeis.includes("plataforma") ||
+    (contexto.papeis.includes("admin") && empresaId === contexto.empresaId)
+    ? { tipo: "usuario", usuarioId: contexto.usuarioId }
+    : null;
+};
 
-export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
-  const registros = new Map(semear(inicio).map((reg) => [reg.id, reg]));
-  let sequencia = 0;
-  const resolver = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
-    const porObjeto = new Map<string, CadeiaAtribuicao>();
-    for (const reg of registros.values()) {
+export const sobrescritasConfiguracaoDemo = [
+  "empresa-lumen",
+  "empresa-ponte",
+].map((id): SobrescritaConfiguracao => ({
+  dado: { chave: "bemEstarLigado", valor: true },
+  alvo: { camada: "empresa", empresaId: empresaIdSchema.parse(id) },
+  origem: {
+    tipo: "usuario",
+    usuarioId: usuarioIdSchema.parse("usuario-equipe-plataforma"),
+  },
+  expiraEm: null,
+  textoVisivel: null,
+}));
+
+export const criarMockConfiguracao = (
+  { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  saida: Pick<SaidaEventos, "registrar" | "registrarConfiguracaoGlobal">,
+  iniciais: readonly SobrescritaConfiguracao[] = [],
+) => {
+  const sobrescritas = new Map(
+    iniciais.map((registro) => [
+      indexar({ chave: registro.dado.chave, alvo: registro.alvo }),
+      registro,
+    ]),
+  );
+
+  const resolver = ({
+    chave,
+    contexto: { empresaId, recorte, alunoId },
+  }: LerConfiguracao): ConfiguracaoResolvida => {
+    const alvos: AlvoConfiguracao[] = [
+      { camada: "global" },
+      { camada: "empresa", empresaId },
+    ];
+    if (recorte?.camada === "turma") {
+      alvos.push({ camada: "turma", empresaId, turmaId: recorte.id });
+    }
+    if (recorte?.camada === "trilha") {
+      alvos.push({ camada: "trilha", empresaId, trilhaId: recorte.id });
+    }
+    if (alunoId !== null) {
+      alvos.push({ camada: "aluno", empresaId, alunoId });
+    }
+
+    const padrao: PassoConfiguracao = {
+      dado: padroesConfiguracao[chave],
+      alvo: { camada: "padrao" },
+      origem: { tipo: "codigo" },
+      expiraEm: null,
+      textoVisivel: null,
+    };
+    const agora = Date.now();
+    const cadeia: PassoConfiguracao[] = [padrao];
+    let vencedora: PassoConfiguracao = padrao;
+    for (const alvo of alvos) {
+      const registro = sobrescritas.get(indexar({ chave, alvo }));
       if (
-        reg.alvo.empresaId !== empresaId ||
-        (reg.alvo.camada === "aluno" && reg.alvo.alunoId !== alunoId) ||
-        (reg.expiraEm !== null && Date.parse(reg.expiraEm) <= agora.getTime())
+        registro !== undefined &&
+        (registro.expiraEm === null || Date.parse(registro.expiraEm) > agora)
       ) {
-        continue;
-      }
-      const chave = identidadeObjeto(reg);
-      const anterior = porObjeto.get(chave);
-      if (anterior === undefined) {
-        porObjeto.set(chave, { vencedora: reg, cadeia: [reg] });
-      } else if (reg.alvo.camada === "aluno") {
-        porObjeto.set(chave, {
-          vencedora: reg,
-          cadeia: [...anterior.cadeia, reg],
-        });
-      } else {
-        porObjeto.set(chave, {
-          vencedora: anterior.vencedora,
-          cadeia: [reg, ...anterior.cadeia],
-        });
+        cadeia.push(registro);
+        vencedora = registro;
       }
     }
-    return [...porObjeto.values()];
+    return { vencedora, cadeia };
   };
-  const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) =>
-    resolver(empresaId, alunoId, agora).map(({ vencedora }) => vencedora);
 
-  const rotas = (
-    { autenticada }: Definidores,
-    alunoDaEmpresa: (empresaId: EmpresaId, alunoId: UsuarioId) => boolean,
+  const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
+    const { vencedora } = resolver({
+      chave: "bemEstarLigado",
+      contexto: { empresaId, recorte: null, alunoId: null },
+    });
+    if (vencedora.dado.chave !== "bemEstarLigado") {
+      throw new Error(
+        "Resolução da configuração de bem-estar retornou outra chave",
+      );
+    }
+    return vencedora.dado;
+  };
+
+  const registrarAlteracao = (
+    { alvo, chave }: IdentificadorSobrescrita,
+    acao: "gravada" | "removida",
   ) => {
-    const podeAdministrar = (contexto: ContextoAutenticado) =>
-      contexto.papeis.includes("admin") ||
-      contexto.papeis.includes("plataforma");
-    const registrarNegacao = (
-      contexto: ContextoAutenticado,
-      rota: keyof typeof configuracaoContrato,
-    ) => {
-      saida.registrar(contexto.empresaId, new Date(), {
-        tipo: "auditoria.registro_solicitado",
-        payload: {
-          usuarioId: contexto.usuarioId,
-          acao: "acesso_negado",
-          recurso: `configuracao.${rota}`,
-        },
-      });
-    };
-    return {
-      cadeia: autenticada(configuracaoContrato.cadeia).handler(
-        ({ context, input, errors }) => {
-          if (!podeAdministrar(context)) {
-            registrarNegacao(context, "cadeia");
-            throw errors.SEM_PERMISSAO();
-          }
-          if (!alunoDaEmpresa(context.empresaId, input.usuarioId)) {
-            throw errors.NAO_ENCONTRADO();
-          }
-          return resolver(
-            context.empresaId,
-            input.usuarioId,
-            new Date(),
-          ).filter(({ vencedora }) => vencedora.dado.chave === input.chave);
-        },
-      ),
-      sobrescritas: autenticada(configuracaoContrato.sobrescritas).handler(
-        ({ context, input, errors }) => {
-          if (
-            !podeAdministrar(context) ||
-            (input.alvo !== null && input.alvo.empresaId !== context.empresaId)
-          ) {
-            registrarNegacao(context, "sobrescritas");
-            throw errors.SEM_PERMISSAO();
-          }
-          if (
-            input.alvo !== null &&
-            input.alvo.camada === "aluno" &&
-            !alunoDaEmpresa(context.empresaId, input.alvo.alunoId)
-          ) {
-            throw errors.NAO_ENCONTRADO();
-          }
-          return [...registros.values()].filter(
-            (reg) =>
-              reg.alvo.empresaId === context.empresaId &&
-              (input.chave === null || reg.dado.chave === input.chave) &&
-              (input.alvo === null || mesmoAlvo(reg.alvo, input.alvo)),
-          );
-        },
-      ),
-      gravarSobrescrita: autenticada(
-        configuracaoContrato.gravarSobrescrita,
-      ).handler(({ context, input, errors }) => {
-        if (
-          !podeAdministrar(context) ||
-          input.alvo.empresaId !== context.empresaId
-        ) {
-          registrarNegacao(context, "gravarSobrescrita");
-          throw errors.SEM_PERMISSAO();
-        }
-        if (
-          input.alvo.camada === "aluno" &&
-          !alunoDaEmpresa(context.empresaId, input.alvo.alunoId)
-        ) {
-          throw errors.NAO_ENCONTRADO();
-        }
-        const anterior = [...registros.values()].find(
-          (reg) =>
-            mesmoAlvo(reg.alvo, input.alvo) &&
-            identidadeObjeto(reg) === identidadeObjeto(input),
-        );
-        const origem: Extract<Sobrescrita["origem"], { tipo: "usuario" }> = {
-          tipo: "usuario",
-          usuarioId: context.usuarioId,
-        };
-        if (
-          anterior !== undefined &&
-          JSON.stringify(anterior.dado) === JSON.stringify(input.dado) &&
-          anterior.expiraEm === input.expiraEm &&
-          anterior.textoVisivel === input.textoVisivel &&
-          anterior.origem.tipo === "usuario" &&
-          anterior.origem.usuarioId === origem.usuarioId
-        ) {
-          return anterior;
-        }
-        const reg: Sobrescrita = {
-          ...input,
-          id:
-            anterior === undefined
-              ? sobrescritaIdSchema.parse(`sobrescrita-${++sequencia}`)
-              : anterior.id,
-          origem,
-        };
-        registros.set(reg.id, reg);
-        saida.registrar(context.empresaId, new Date(), {
-          tipo: "configuracao.alterada",
-          payload: { id: reg.id, chave: reg.dado.chave, acao: "gravada" },
-        });
-        return reg;
-      }),
-      removerSobrescrita: autenticada(
-        configuracaoContrato.removerSobrescrita,
-      ).handler(({ context, input, errors }) => {
-        if (!podeAdministrar(context)) {
-          registrarNegacao(context, "removerSobrescrita");
-          throw errors.SEM_PERMISSAO();
-        }
-        const reg = registros.get(input.id);
-        if (reg === undefined || reg.alvo.empresaId !== context.empresaId) {
-          return { removida: false };
-        }
-        registros.delete(input.id);
-        saida.registrar(context.empresaId, new Date(), {
-          tipo: "configuracao.alterada",
-          payload: { id: reg.id, chave: reg.dado.chave, acao: "removida" },
-        });
-        return { removida: true };
-      }),
-    };
+    const agora = new Date();
+    if (alvo.camada === "global") {
+      saida.registrarConfiguracaoGlobal(agora, { alvo, chave, acao });
+      return;
+    }
+    saida.registrar(alvo.empresaId, agora, {
+      tipo: "configuracao.alterada",
+      payload: { alvo, chave, acao },
+    });
   };
 
-  return { rotas, efetivas };
+  const router = {
+    ler: comSessaoOuChaveApi(configuracaoContrato.ler).handler(
+      ({ context, input, errors }) => {
+        if (
+          autorizar(context.credencial, "ler", input.contexto.empresaId) ===
+          null
+        ) {
+          throw errors.SEM_PERMISSAO();
+        }
+        return resolver(input);
+      },
+    ),
+    gravar: comSessaoOuChaveApi(configuracaoContrato.gravar).handler(
+      ({ context, input, errors }) => {
+        const { alvo, dado } = input;
+        const origem = autorizar(
+          context.credencial,
+          "alterar",
+          alvo.camada === "global" ? null : alvo.empresaId,
+        );
+        if (origem === null) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const registro: SobrescritaConfiguracao = { ...input, origem };
+        const entrada = { chave: dado.chave, alvo };
+        sobrescritas.set(indexar(entrada), registro);
+        registrarAlteracao(entrada, "gravada");
+        return registro;
+      },
+    ),
+    remover: comSessaoOuChaveApi(configuracaoContrato.remover).handler(
+      ({ context, input, errors }) => {
+        const { alvo } = input;
+        if (
+          autorizar(
+            context.credencial,
+            "alterar",
+            alvo.camada === "global" ? null : alvo.empresaId,
+          ) === null
+        ) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const removida = sobrescritas.delete(indexar(input));
+        if (removida) registrarAlteracao(input, "removida");
+        return { removida };
+      },
+    ),
+  };
+  return { router, lerBemEstarLigado };
 };

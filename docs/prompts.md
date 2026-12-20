@@ -55,6 +55,15 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Revisão independente do PR #41 (resumo fiel)**: juntar a base atual da #4 sem force-push; o mock deve recusar jornada fora do pacote com NAO_ENCONTRADO e o catálogo não pode trazer jornada vazia; o certificado de jornada conta os cursos dela que estão no pacote da empresa, com a mesma régua no mock e na tela; ids de Métricas iguais aos de Empresas e do catálogo; sem `??` e `||` de valor padrão, inclusive nos componentes do shadcn; árvore de rotas sem `@ts-nocheck`; meta semanal na faixa inteira do contrato; foco visível no menu.
 - **Correções da revisão**: tudo acima foi feito. O cabeçalho da árvore de rotas agora é configurado no plugin; o `as any` dentro dela é escrito pelo próprio gerador do TanStack Router e só sai com `disableTypes`, que apagaria a tipagem das rotas.
 
+## 2026-12-19 · Configuração em camadas (#8)
+
+- **Ferramenta**: ChatGPT/Codex.
+- **Objetivo**: entregar a resolução de configuração no contrato, mock e servidor, isolada dos módulos consumidores.
+- **Prompt (resumo fiel)**: implementar a issue #8 sobre a base do servidor, com análise de responsabilidade antes do código, nenhuma tela, e verificação manual da precedência, validade e reversão. Definir a porta pública para os consumidores, sem importar módulos entre si nem manter padrões ocultos nas rotas de quem consome.
+- **Correção feita no caminho**: sessão e chave passam pela mesma rota. Uma chave tem escopo por operação e o identificador público verificado registra a origem, sem guardar a credencial.
+- **Saída**: contrato tipado, mock, sobrescritas com RLS, registro transacional de `configuracao.alterada` e leitura com cadeia.
+- **Revisão do PR #38 (resumo fiel)**: separar o escopo global do tenant da sessão, manter Configuração e seu evento na mesma transação e restringir o escopo global à plataforma. Compartilhar a camada de origem com Privacidade e o tipo de meta semanal com Progresso. Verificar operação isolada, após a sucessora e repetida com outra entrada; o coordenador aprovou a mudança compartilhada em eventos e RLS nesta issue.
+
 ## 2026-12-19 · Eventos ao vivo (#21)
 
 - **Ferramenta**: OpenAI Codex.

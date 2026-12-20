@@ -1,12 +1,14 @@
 import {
   eventoDominioIdSchema,
   type EmpresaId,
+  type EventoConfiguracaoGlobal,
+  type EventoDaEmpresa,
   type EventoDominio,
 } from "@mind/contrato";
 
 /** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
-export type ConteudoEvento = EventoDominio extends infer E
-  ? E extends EventoDominio
+export type ConteudoEvento = EventoDaEmpresa extends infer E
+  ? E extends EventoDaEmpresa
     ? Pick<E, "tipo" | "payload">
     : never
   : never;
@@ -60,14 +62,31 @@ export class SaidaEventos {
     agora: Date,
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
+    return this.#publicar({ ...this.#envelopar(agora), empresa, ...conteudo });
+  }
+
+  registrarConfiguracaoGlobal(
+    agora: Date,
+    payload: EventoConfiguracaoGlobal["payload"],
+  ): ResultadoSaidaMock {
+    return this.#publicar({
+      ...this.#envelopar(agora),
+      tipo: "configuracao.alterada",
+      empresa: null,
+      payload,
+    });
+  }
+
+  #envelopar(agora: Date) {
     this.#sequencia += 1;
-    const evento: EventoDominio = {
+    return {
       id: eventoDominioIdSchema.parse(`evento-${this.#sequencia}`),
       versao: 1,
-      empresa,
       ocorridoEm: agora.toISOString(),
-      ...conteudo,
     };
+  }
+
+  #publicar(evento: EventoDominio): ResultadoSaidaMock {
     this.#eventos.push(evento);
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
