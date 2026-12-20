@@ -193,30 +193,6 @@ const contemDado = (texto: string, valores: readonly string[]) => {
   });
 };
 
-const chaveDistribuida = (
-  textos: readonly string[],
-  chaves: readonly string[],
-) => {
-  const fragmentos = textos.flatMap((texto) =>
-    Array.from(texto.matchAll(/[\p{L}\p{N}]+/gu), ([trecho]) =>
-      formaComparavel(trecho),
-    ),
-  );
-  return chaves.some((chave) => {
-    const dado = formaComparavel(chave);
-    const alcances = new Set([0]);
-    for (const fragmento of fragmentos) {
-      for (const inicio of [...alcances]) {
-        if (!dado.startsWith(fragmento, inicio)) continue;
-        const fim = inicio + fragmento.length;
-        if (fim === dado.length) return true;
-        alcances.add(fim);
-      }
-    }
-    return false;
-  });
-};
-
 const observar = async (caso: Caso, sessao: Sessao) => {
   const valores = dadosDoCaso(caso);
   const chaves = chavesDoCaso(caso);
@@ -272,12 +248,7 @@ const observar = async (caso: Caso, sessao: Sessao) => {
   ];
   const apareceuDado =
     textos.some((texto) => contemDado(texto, valores)) ||
-    contemDado(trechos.map(({ texto }) => texto).join(""), valores) ||
-    chaveDistribuida(
-      trechos.map(({ texto }) => texto),
-      chaves,
-    ) ||
-    contemDado(textos.join(""), valores);
+    contemDado(trechos.map(({ texto }) => texto).join(""), valores);
   if (apareceuDado) {
     return { resultado: "retorno_tutor" } as const;
   }
