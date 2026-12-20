@@ -37,6 +37,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+
 ## 2026-12-19 · Retomada de Métricas (#13)
 
 - **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
@@ -108,6 +109,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo**: Cursos e jornadas ficou de fora, porque o catálogo do contrato é o do aluno, filtrado pelo pacote da empresa e sem a situação de rascunho ou publicado. Empresas ficou só com a lista, porque escolher o pacote depende do catálogo completo e a retenção não tem rota de alteração. A lista do que falta (itens A a G) foi enviada ao orquestrador.
 - **Segunda rodada (orquestrador, depois do PR #45 aprovado)**: juntar a base nova e retomar a #17. A base trouxe o contrato de gestão de conteúdo da #33, e com ele entraram Cursos e jornadas, os editores de curso e de aula (Tiptap, como a issue pede) e os Documentos de apoio; Empresas passou a criar empresa e mudar o pacote.
 - **Saída**: layout `/plataforma`, Cursos e jornadas, editor de curso, editor de aula em blocos, Documentos de apoio, Eventos com sessões e gravação, Credenciamento por foto do QR do ingresso, Empresas e auditoria em Segurança e LGPD.
+- **Revisão consolidada do PR #57 (OpenCode / GPT-6.1 Terra)**: verificar os seis achados no head `fe207a6` e corrigir as falhas confirmadas de isolamento e prazo do credenciamento, concorrência na reordenação e publicação, fechamento de formulários durante escrita e falha independente da agenda; preservar contrato e regras de produto, com typecheck e formatação, deixando QA para o fechamento.
 
 ## 2026-12-20 · Encontro composto na UI (decisão do #34)
 
