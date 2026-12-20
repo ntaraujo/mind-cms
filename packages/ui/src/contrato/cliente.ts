@@ -1,10 +1,8 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import { criarClienteMockNoNavegador } from "@mind/mock";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import type { ClienteContrato } from "@mind/contrato";
-import { arquivosConteudo } from "./conteudo-mock";
 
 export type Implementacao = "mock" | "servidor";
 
@@ -43,10 +41,13 @@ const criarClienteServidor = createIsomorphicFn()
     ),
   );
 
-export const criarCliente = (): ClienteContrato => {
+export const criarCliente = async (): Promise<ClienteContrato> => {
   switch (implementacao) {
-    case "mock":
+    case "mock": {
+      const [{ criarClienteMockNoNavegador }, { arquivosConteudo }] =
+        await Promise.all([import("@mind/mock"), import("./conteudo-mock")]);
       return criarClienteMockNoNavegador(arquivosConteudo);
+    }
     case "servidor":
       return criarClienteServidor();
   }
