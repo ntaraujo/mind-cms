@@ -1,7 +1,7 @@
 import { contrato, type MembroDaEmpresa } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
-import type { PessoaMock } from "./identidade-navegador";
+import { vinculosDaPessoa, type PessoaMock } from "./identidade-navegador";
 import type { SaidaEventos } from "./saida";
 
 export const criarRotaMembrosDaEmpresaMock = (
@@ -27,8 +27,11 @@ export const criarRotaMembrosDaEmpresaMock = (
 
       const membros: MembroDaEmpresa[] = [];
       for (const usuario of listarPessoas()) {
-        if (usuario.empresaId !== context.empresaId) continue;
-        const papeis = usuario.papeis.filter((papel) => papel !== "plataforma");
+        const vinculo = vinculosDaPessoa(usuario).find(
+          (atual) => atual.empresaId === context.empresaId,
+        );
+        if (vinculo === undefined) continue;
+        const papeis = vinculo.papeis.filter((papel) => papel !== "plataforma");
         if (papeis.length === 0) continue;
         membros.push({
           usuarioId: usuario.id,
