@@ -41,3 +41,23 @@ público elegível (Identidade/Empresas) e do bloco "aplique isso" publicado
 (Conteúdo); o consumidor tem portas tipadas, sem buscar tabelas de outros
 módulos nem substituir esses dados por valores inventados. A notificação de
 prioridade aguarda a decisão sobre sua preferência no contrato compartilhado.
+
+
+O lembrete possui entrada de composição independente:
+`consumirLembreteReflexao(transacao, evento, lerLembrete)` aceita somente
+`aula.concluida` e exige a projeção autorizada de Conteúdo para a
+empresa, o aluno e a aula. A leitura de agenda não é necessária nesse
+caminho. A porta só devolve o título e a ação publicada; ausência de
+Aplique é resultado válido, falha do dono dentro do prazo aborta o
+recibo e a caixa na mesma transação. O evento repetido continua sujeito
+ao recibo compartilhado; o despertar continua pós-commit. Não ligar
+essa entrada no Worker até existir a autorização de serviço no dono de
+Conteúdo; a sessão HTTP de aluno não é substituto.
+
+Em PostgreSQL descartável e oRPC local, a projeção de verificação leu
+uma aula publicada pelo editor com texto autoral e usou contextos de leitura
+do ensaio, sem habilitar esse caminho na fila hospedada. Um rascunho posterior
+não mudou o lembrete; aula sem Aplique não gerou item. A preferência desligada
+e o fato vencido dispensaram a consulta; falha da fonte reverteu recibo e
+pediu nova tentativa. Reentrega preservou um item, a empresa sem pacote não
+viu a aula e o outbox só publicou após confirmação da transação.
