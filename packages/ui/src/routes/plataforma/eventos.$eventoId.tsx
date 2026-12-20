@@ -128,17 +128,16 @@ const prazoEnvioMs = 30 * 60_000;
 const prazoChamadaMs = 2 * 60_000;
 
 /**
- * Uma chamada ao contrato com prazo: ao vencer, cancela a requisição pelo
- * sinal e falha dizendo qual passo passou do tempo.
+ * Uma chamada ao contrato com prazo: ao vencer, o aparelho para de esperar e
+ * cancela a requisição pelo sinal. O servidor pode já ter concluído, então
+ * a mensagem diz só que a resposta não chegou e o que fazer.
  */
 const chamarComPrazo = <T,>(
-  passo: string,
+  semResposta: string,
   chamada: (sinal: AbortSignal) => Promise<T>,
 ) =>
-  comPrazo(
-    prazoChamadaMs,
-    `${passo} passou de 2 minutos e foi cancelado.`,
-    (sinal) => enviarFormulario(chamada(sinal)),
+  comPrazo(prazoChamadaMs, semResposta, (sinal) =>
+    enviarFormulario(chamada(sinal)),
   );
 
 /** A duração vem do próprio arquivo, lida no aparelho antes do envio. */
@@ -155,14 +154,14 @@ const lerDuracaoDoVideo = (arquivo: File, sinal: AbortSignal) =>
     video.onloadedmetadata = () => {
       URL.revokeObjectURL(url);
       if (!Number.isFinite(video.duration)) {
-        rejeitar(new Error("O arquivo não informa a duração do vídeo"));
+        rejeitar(new Error("o arquivo não informa a duração do vídeo"));
         return;
       }
       resolver(Math.round(video.duration));
     };
     video.onerror = () => {
       URL.revokeObjectURL(url);
-      rejeitar(new Error("O navegador não conseguiu abrir o vídeo"));
+      rejeitar(new Error("o navegador não conseguiu abrir o vídeo"));
     };
     video.src = url;
   });
@@ -191,12 +190,12 @@ const anexarGravacao = async (
   avisar("Lendo a duração do vídeo");
   const duracaoSegundos = await comPrazo(
     prazoLeituraMs,
-    "O navegador não leu a duração do vídeo em 30 segundos",
+    "O navegador não leu a duração do vídeo em 30 segundos. Nada foi enviado.",
     (sinal) => lerDuracaoDoVideo(arquivo, sinal),
   );
   avisar("Pedindo o endereço de envio");
   const pedido = await chamarComPrazo(
-    "O pedido do endereço de envio",
+    "O pedido do endereço de envio ficou 2 minutos sem resposta. Nada foi enviado; tente de novo.",
     (signal) =>
       cliente.midia.pedirUrlUpload(
         {
@@ -226,7 +225,7 @@ const anexarGravacao = async (
   }
   avisar("Confirmando o arquivo");
   const confirmado = await chamarComPrazo(
-    "A confirmação do arquivo",
+    "O vídeo subiu, mas a confirmação do arquivo ficou 2 minutos sem resposta. Recarregue a página antes de enviar de novo.",
     (signal) =>
       cliente.midia.confirmarUpload(
         {
@@ -244,11 +243,13 @@ const anexarGravacao = async (
     return `O vídeo subiu, mas não foi confirmado: ${confirmado.mensagem}`;
   }
   avisar("Anexando à sessão");
-  const anexado = await chamarComPrazo("A anexação à sessão", (signal) =>
-    cliente.eventosAoVivo.anexarGravacao(
-      { empresaId, sessaoId: sessao.id, arquivoId: confirmado.valor.id },
-      { signal },
-    ),
+  const anexado = await chamarComPrazo(
+    "A anexação à sessão ficou 2 minutos sem resposta. Recarregue a página para ver se a gravação foi anexada antes de enviar de novo.",
+    (signal) =>
+      cliente.eventosAoVivo.anexarGravacao(
+        { empresaId, sessaoId: sessao.id, arquivoId: confirmado.valor.id },
+        { signal },
+      ),
   );
   if (!anexado.ok) {
     return `O vídeo foi salvo, mas não foi anexado: ${anexado.mensagem}`;
@@ -310,7 +311,10 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
       setAnuncio("");
       setEnvio({
         fase: "falhou",
-        motivo: `O envio parou: ${mensagemDe(erro)}`,
+        motivo:
+          erro instanceof PrazoVencido
+            ? erro.message
+            : `O envio parou: ${mensagemDe(erro)}`,
       });
       return;
     }
