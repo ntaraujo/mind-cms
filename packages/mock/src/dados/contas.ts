@@ -8,6 +8,8 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { gruposMembrosDashboard } from "./membros-dashboard";
+
 /**
  * Empresas, pessoas e o histórico com que o mock sobe. As datas são relativas
  * ao momento em que ele sobe, para o Início e a meta semanal mostrarem a
@@ -38,8 +40,8 @@ export interface UsuarioMock {
   readonly empresaId: EmpresaId;
   readonly nome: string;
   readonly email: string;
-  /** SHA-256 de `email:senha`, em hexadecimal. A senha não fica no repositório. */
-  readonly senhaHash: string;
+  /** Hash do login de demonstração, ou `null` para membros sem login. */
+  readonly senhaHash: string | null;
   readonly papeis: readonly Papel[];
   /** O perfil inicial, ou `null` se a pessoa ainda não respondeu. */
   readonly perfil: PerfilAluno | null;
@@ -83,6 +85,24 @@ export const empresasMock: readonly EmpresaMock[] = [
     ],
   },
 ];
+
+const usuariosDashboardMock: readonly UsuarioMock[] =
+  gruposMembrosDashboard.flatMap(({ id: empresaId, membros }) =>
+    membros.map(({ id, nome, email }): UsuarioMock => ({
+      id,
+      empresaId,
+      nome,
+      email,
+      senhaHash: null,
+      papeis: ["aluno"],
+      perfil: null,
+      metaSemanal: null,
+      // O histórico deste grupo é lido diretamente de membros-dashboard.
+      matriculas: [],
+      atividades: [],
+      reflexoes: [],
+    })),
+  );
 
 export const usuariosMock: readonly UsuarioMock[] = [
   {
@@ -278,6 +298,7 @@ export const usuariosMock: readonly UsuarioMock[] = [
     atividades: [],
     reflexoes: [],
   },
+  ...usuariosDashboardMock,
 ];
 
 /** Meta semanal quando o aluno ainda não escolheu (camada padrão). */
