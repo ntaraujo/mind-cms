@@ -60,6 +60,28 @@ export class ErroIdentidade extends Data.TaggedError("ErroIdentidade")<{
   readonly causa: unknown;
 }> {}
 
+export class EntregaRedefinicaoIndisponivel extends Data.TaggedError(
+  "EntregaRedefinicaoIndisponivel",
+) {}
+
+export interface EntregaRedefinicaoSenha {
+  enviar(entrada: {
+    readonly email: string;
+    readonly link: string;
+  }): Promise<void>;
+}
+
+export interface RegistroPedidoRedefinicaoSenha {
+  registrar(email: string): Promise<void>;
+}
+
+export type ConfiguracaoEntregaRedefinicao =
+  | { readonly situacao: "indisponivel" }
+  | {
+      readonly situacao: "disponivel";
+      readonly registro: RegistroPedidoRedefinicaoSenha;
+    };
+
 type TransacaoIdentidade = Parameters<
   Parameters<ReturnType<typeof drizzle>["transaction"]>[0]
 >[0];
@@ -94,6 +116,15 @@ const criarBetterAuth = (
   segredo: string,
   hashSenha: HashSenhaRemoto,
   contexto: ContextoTransacaoIdentidade,
+  redefinicao:
+    | { readonly tipo: "nao_solicitada" }
+    | {
+        readonly tipo: "solicitada";
+        readonly receber: (entrada: {
+          readonly email: string;
+          readonly token: string;
+        }) => void;
+      },
 ) =>
   betterAuth({
     baseURL: origem,
@@ -126,6 +157,11 @@ const criarBetterAuth = (
       autoSignIn: false,
       minPasswordLength: senhaMinima,
       maxPasswordLength: senhaMaxima,
+      ...(redefinicao.tipo === "solicitada" && {
+        sendResetPassword: async ({ user, token }) => {
+          redefinicao.receber({ email: user.email, token });
+        },
+      }),
       password: {
         hash: async (senha) => {
           const { sal, hash } = await hashSenha.gerarHash(senha);
@@ -394,6 +430,88 @@ const projetarChave = (chave: ChavePersistida): ChaveApi => {
   });
 };
 
+export const criarRedefinicaoSenha = (
+  url: string,
+  origem: string,
+  segredo: string,
+  hashSenha: HashSenhaRemoto,
+  headers: Headers,
+  configuracao: ConfiguracaoEntregaRedefinicao,
+) => ({
+  pedirRedefinicaoSenha: (email: string) =>
+    Effect.gen(function* () {
+      if (configuracao.situacao === "indisponivel") {
+        return yield* Effect.fail(new EntregaRedefinicaoIndisponivel());
+      }
+      return yield* Effect.tryPromise({
+        try: () => configuracao.registro.registrar(email),
+        catch: (causa) => new ErroIdentidade({ causa }),
+      });
+    }),
+  processarPedidoRedefinicaoSenha: (
+    email: string,
+    entrega: EntregaRedefinicaoSenha,
+  ) =>
+    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
+      const entregas: { email: string; token: string }[] = [];
+      const auth = criarBetterAuth(
+        tx,
+        origem,
+        segredo,
+        hashSenha,
+        { tipo: "credenciais" },
+        {
+          tipo: "solicitada",
+          receber: (entrada) => {
+            entregas.push(entrada);
+          },
+        },
+      );
+      await auth.api.requestPasswordReset({ headers, body: { email } });
+      return entregas;
+    }).pipe(
+      Effect.flatMap((entregas) =>
+        Effect.tryPromise({
+          try: async () => {
+            for (const pendente of entregas) {
+              const link = new URL("/entrar", origem);
+              link.searchParams.set("redefinir", "sim");
+              link.hash = new URLSearchParams({
+                token: pendente.token,
+              }).toString();
+              await entrega.enviar({
+                email: pendente.email,
+                link: link.toString(),
+              });
+            }
+          },
+          catch: (causa) => new ErroIdentidade({ causa }),
+        }),
+      ),
+    ),
+  redefinirSenha: (entrada: {
+    readonly token: string;
+    readonly novaSenha: string;
+  }) =>
+    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
+      const auth = criarBetterAuth(
+        tx,
+        origem,
+        segredo,
+        hashSenha,
+        {
+          tipo: "credenciais",
+        },
+        { tipo: "nao_solicitada" },
+      );
+      await auth.api.resetPassword({
+        headers,
+        body: { token: entrada.token, newPassword: entrada.novaSenha },
+      });
+      return null;
+    }),
+});
+
 export const criarOperacoesIdentidade = (
   url: string,
   origem: string,
@@ -409,7 +527,12 @@ export const criarOperacoesIdentidade = (
     ) => Promise<A>,
   ) =>
     transacaoIdentidade(url, contexto, (tx) =>
-      operacao(tx, criarBetterAuth(tx, origem, segredo, hashSenha, contexto)),
+      operacao(
+        tx,
+        criarBetterAuth(tx, origem, segredo, hashSenha, contexto, {
+          tipo: "nao_solicitada",
+        }),
+      ),
     );
   const sessaoAtual = () =>
     executar({ tipo: "credenciais" }, async (tx, auth) => {
