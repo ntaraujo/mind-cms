@@ -1,0 +1,795 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "20e5b2f7-be9d-4f5f-ab32-901a3a77911f",
+  "prevIds": [
+    "31749118-a394-4885-92a6-0f4a932cd639",
+    "be40f696-1a39-40ef-9ad6-8c01d9ba1a24"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_aparelhos"
+      ],
+      "writes": [
+        "s|tbl|public.notificacao_aparelhos",
+        "n|tbl|public.notificacao_aparelhos",
+        "e|tbl|public.notificacao_aparelhos",
+        "n|rel|public.notificacao_aparelhos",
+        "n|type|public.notificacao_aparelhos",
+        "n|rel|public.notificacao_aparelhos_pkey",
+        "n|rel|public.notificacao_aparelho_por_dono"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_encontros_confirmados"
+      ],
+      "writes": [
+        "s|tbl|public.notificacao_encontros_confirmados",
+        "n|tbl|public.notificacao_encontros_confirmados",
+        "e|tbl|public.notificacao_encontros_confirmados",
+        "n|rel|public.notificacao_encontros_confirmados",
+        "n|type|public.notificacao_encontros_confirmados",
+        "n|rel|public.notificacao_encontros_confirmados_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_enviadas"
+      ],
+      "writes": [
+        "s|tbl|public.notificacao_enviadas",
+        "n|tbl|public.notificacao_enviadas",
+        "e|tbl|public.notificacao_enviadas",
+        "n|rel|public.notificacao_enviadas",
+        "n|type|public.notificacao_enviadas",
+        "n|rel|public.notificacao_enviadas_pkey",
+        "n|rel|public.notificacao_por_fato_e_dono"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_preferencias"
+      ],
+      "writes": [
+        "s|tbl|public.notificacao_preferencias",
+        "n|tbl|public.notificacao_preferencias",
+        "e|tbl|public.notificacao_preferencias",
+        "n|rel|public.notificacao_preferencias",
+        "n|type|public.notificacao_preferencias",
+        "n|rel|public.notificacao_preferencias_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notificacao_enviadas",
+        "notificacao_caixa_por_dono"
+      ],
+      "writes": [
+        "s|idx|public.notificacao_caixa_por_dono",
+        "n|idx|public.notificacao_caixa_por_dono",
+        "e|idx|public.notificacao_caixa_por_dono",
+        "n|rel|public.notificacao_caixa_por_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_enviadas",
+        "n|sch|public",
+        "n|col|public.notificacao_enviadas.empresa_id",
+        "n|col|public.notificacao_enviadas.usuario_id",
+        "n|col|public.notificacao_enviadas.sequencia"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notificacao_enviadas",
+        "notificacao_encontro_por_dono"
+      ],
+      "writes": [
+        "s|idx|public.notificacao_encontro_por_dono",
+        "n|idx|public.notificacao_encontro_por_dono",
+        "e|idx|public.notificacao_encontro_por_dono",
+        "n|rel|public.notificacao_encontro_por_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_enviadas",
+        "n|sch|public",
+        "n|col|public.notificacao_enviadas.empresa_id",
+        "n|col|public.notificacao_enviadas.usuario_id",
+        "n|col|public.notificacao_enviadas.encontro"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_aparelhos"
+      ],
+      "writes": [
+        "s|pol|public.notificacao_aparelhos.notificacao_aparelho_dono",
+        "n|pol|public.notificacao_aparelhos.notificacao_aparelho_dono",
+        "e|pol|public.notificacao_aparelhos.notificacao_aparelho_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_aparelhos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.notificacao_aparelhos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_encontros_confirmados"
+      ],
+      "writes": [
+        "s|pol|public.notificacao_encontros_confirmados.notificacao_encontro_confirmado_dono",
+        "n|pol|public.notificacao_encontros_confirmados.notificacao_encontro_confirmado_dono",
+        "e|pol|public.notificacao_encontros_confirmados.notificacao_encontro_confirmado_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_encontros_confirmados",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.notificacao_encontros_confirmados"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_enviadas"
+      ],
+      "writes": [
+        "s|pol|public.notificacao_enviadas.notificacao_enviada_dono",
+        "n|pol|public.notificacao_enviadas.notificacao_enviada_dono",
+        "e|pol|public.notificacao_enviadas.notificacao_enviada_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_enviadas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.notificacao_enviadas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "notificacao_preferencias"
+      ],
+      "writes": [
+        "s|pol|public.notificacao_preferencias.notificacao_preferencia_dono",
+        "n|pol|public.notificacao_preferencias.notificacao_preferencia_dono",
+        "e|pol|public.notificacao_preferencias.notificacao_preferencia_dono"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_preferencias",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.notificacao_preferencias"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notificacao_aparelhos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notificacao_encontros_confirmados",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notificacao_enviadas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notificacao_preferencias",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "endpoint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "inscricao",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_encontros_confirmados",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_encontros_confirmados",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_encontros_confirmados",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "sequencia",
+        "type": "bigserial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "evento_origem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "encontro",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "dados",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "lida_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "acao_concluida",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "preferencias",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "notificacao_caixa_por_dono",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sequencia",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "notificacao_encontro_por_dono",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "encontro",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_encontros_confirmados",
+        "name": "notificacao_encontros_confirmados_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "evento_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "notificacao_preferencias_pkey",
+        "columns": [
+          "empresa_id",
+          "usuario_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "notificacao_aparelhos_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "notificacao_enviadas_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "notificacao_aparelho_por_dono",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "endpoint"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "notificacao_por_fato_e_dono",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "usuario_id",
+          "evento_origem"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_aparelhos",
+        "name": "notificacao_aparelho_dono",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"notificacao_aparelhos\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_aparelhos\".\"usuario_id\", 'sistema'))",
+        "withCheck": "\"notificacao_aparelhos\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_aparelhos\".\"usuario_id\", 'sistema'))",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_encontros_confirmados",
+        "name": "notificacao_encontro_confirmado_dono",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"notificacao_encontros_confirmados\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_encontros_confirmados\".\"usuario_id\", 'sistema'))",
+        "withCheck": "\"notificacao_encontros_confirmados\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_encontros_confirmados\".\"usuario_id\", 'sistema'))",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "notificacao_enviada_dono",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"notificacao_enviadas\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_enviadas\".\"usuario_id\", 'sistema'))",
+        "withCheck": "\"notificacao_enviadas\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_enviadas\".\"usuario_id\", 'sistema'))",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_preferencias",
+        "name": "notificacao_preferencia_dono",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"notificacao_preferencias\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_preferencias\".\"usuario_id\", 'sistema'))",
+        "withCheck": "\"notificacao_preferencias\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '') and (nullif(current_setting('app.usuario_id', true), '') in (\"notificacao_preferencias\".\"usuario_id\", 'sistema'))",
+        "entityType": "policies"
+      }
+    }
+  ]
+}
