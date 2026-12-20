@@ -20,13 +20,13 @@ export type VinculoSegredoWebhook = {
 export class ProtecaoWebhookIndisponivel extends Data.TaggedError(
   "ProtecaoWebhookIndisponivel",
 )<{
-  readonly cause: Redacted.Redacted<Error>;
+  readonly cause: Redacted.Redacted<Error | DOMException>;
 }> {}
 
 export class SegredoWebhookInvalido extends Data.TaggedError(
   "SegredoWebhookInvalido",
 )<{
-  readonly cause: Redacted.Redacted<Error>;
+  readonly cause: Redacted.Redacted<Error | DOMException>;
 }> {}
 
 const decodificar = (dado: string) =>
@@ -73,7 +73,7 @@ export const criarProtecaoWebhook = (
     catch: (cause) =>
       new ProtecaoWebhookIndisponivel({
         cause: Redacted.make(
-          Error.isError(cause)
+          cause instanceof Error || cause instanceof DOMException
             ? cause
             : new Error("Falha ao importar a chave de proteção", { cause }),
         ),
@@ -114,7 +114,7 @@ export const criarProtecaoWebhook = (
           catch: (cause) =>
             new ProtecaoWebhookIndisponivel({
               cause: Redacted.make(
-                Error.isError(cause)
+                cause instanceof Error || cause instanceof DOMException
                   ? cause
                   : new Error(
                       "Não foi possível proteger o segredo do destino",
@@ -150,7 +150,7 @@ export const criarProtecaoWebhook = (
           catch: (cause) =>
             new SegredoWebhookInvalido({
               cause: Redacted.make(
-                Error.isError(cause)
+                cause instanceof Error || cause instanceof DOMException
                   ? cause
                   : new Error(
                       "Não foi possível autenticar o envelope do destino",
