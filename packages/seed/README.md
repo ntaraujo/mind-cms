@@ -10,8 +10,10 @@ O comando publica pelo contrato de Conteúdo o corpus textual existente e os
 documentos de apoio, resolve os IDs reais para os pacotes das empresas fictícias
 e cria uma sessão presencial por empresa por meio de Eventos ao vivo. O mock e
 o seed interpretam os mesmos arquivos com os mesmos leitores. Uma segunda
-execução reutiliza os IDs; conteúdo existente diferente é reportado, não
-sobrescrito. Os eventos passam pelo outbox transacional local, sem entrega a
+execução reutiliza os IDs. Eventos são identificados pelo título dentro de
+cada empresa e sessões pelo título dentro do evento; datas diferentes ou
+títulos ambíguos fazem o comando falhar em vez de criar duplicatas. Conteúdo
+existente diferente é reportado, não sobrescrito. Os eventos passam pelo outbox transacional local, sem entrega a
 fila ou consumidores externos.
 
 São publicadas 54 aulas de texto. As 18 aulas em vídeo ficam listadas no

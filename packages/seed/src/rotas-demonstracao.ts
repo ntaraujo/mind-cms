@@ -265,15 +265,11 @@ export const materializarEventosDemonstracao = async (
   for (const { evento, sessoes } of fatos) {
     const esperado = criarEventoAoVivoSchema.parse(evento);
     const cliente = paraEmpresa(esperado.empresaId);
-    const chave = `${esperado.empresaId}/${esperado.titulo}/${esperado.inicio}`;
+    // No seed, o título identifica o evento dentro da empresa. A data é
+    // um dado a conferir, não uma identidade nova após uma remarcação.
+    const chave = `${esperado.empresaId}/${esperado.titulo}`;
     const agenda = await cliente.agenda({ empresaId: esperado.empresaId });
-    let atual = unico(
-      agenda,
-      (e) =>
-        e.titulo === esperado.titulo &&
-        Date.parse(e.inicio) === Date.parse(esperado.inicio),
-      chave,
-    );
+    let atual = unico(agenda, (e) => e.titulo === esperado.titulo, chave);
     if (atual === undefined) {
       atual = await cliente.criarEvento(esperado);
     } else {
@@ -298,12 +294,10 @@ export const materializarEventosDemonstracao = async (
         eventoId: atual.id,
         empresaId: esperado.empresaId,
       });
-      const chaveSessao = `${chave}/${desejada.titulo}/${desejada.inicio}`;
+      const chaveSessao = `${chave}/${desejada.titulo}`;
       const encontrada = unico(
         existentes,
-        (s) =>
-          s.titulo === desejada.titulo &&
-          Date.parse(s.inicio) === Date.parse(desejada.inicio),
+        (s) => s.titulo === desejada.titulo,
         chaveSessao,
       );
       if (encontrada === undefined) {
