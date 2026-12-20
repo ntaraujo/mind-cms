@@ -88,10 +88,13 @@ export const criarConsumidorFilaCompartilhada = ({
           const falhas = efeitos.flatMap((resultado) =>
             Result.isFailure(resultado) ? [resultado.failure] : [],
           );
-          if (falhas.length > 0)
-            return yield* Effect.fail(
-              new AggregateError(falhas, "Falhas nas notificações pós-commit"),
+          if (falhas.length > 0) {
+            const agregado = new AggregateError(
+              falhas,
+              "Falhas nas notificações pós-commit",
             );
+            return yield* Effect.fail(agregado);
+          }
         }),
     ).pipe(Effect.provideService(ServicoBanco, banco));
 

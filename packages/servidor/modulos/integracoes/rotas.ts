@@ -54,8 +54,7 @@ export const criarRotasIntegracoes = (
     );
 
   const auditar = (credencial: CredencialGestao, recurso: string) => {
-    if (credencial.tipo !== "sessao") return Promise.resolve();
-    const { empresaId, usuarioId } = credencial.contexto;
+    const { empresaId, usuarioId } = contextoDaCredencial(credencial);
     return Effect.runPromise(
       executar({ empresaId, usuarioId }, (transacao) =>
         Effect.gen(function* () {
@@ -81,10 +80,16 @@ export const criarRotasIntegracoes = (
   const r = integracoesContrato;
   return {
     receberSinal: comChaveApi(r.receberSinal).handler(
-      ({ context, input, errors }) => {
-        if (!context.escopos.includes(integracoesEscoposApi.sinais))
+      async ({ context, input, errors }) => {
+        const credencial: CredencialGestao = {
+          tipo: "chave-api",
+          contexto: context,
+        };
+        if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
+          await auditar(credencial, "integracoes.receberSinal");
           throw errors.SEM_PERMISSAO();
-        return operar({ tipo: "chave-api", contexto: context }, (tx) =>
+        }
+        return operar(credencial, (tx) =>
           Effect.gen(function* () {
             const id = eventoDominioIdSchema.parse(crypto.randomUUID());
             const recebidoEm = new Date(
@@ -140,12 +145,11 @@ export const criarRotasIntegracoes = (
           }
           return operar(credencial, (tx) =>
             cadastrarDestino(tx, context.empresaId, input, protecao).pipe(
-              Effect.catchTag("ProtecaoWebhookIndisponivel", (cause) =>
+              Effect.catchTag("ProtecaoWebhookIndisponivel", () =>
                 Effect.fail(
                   new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
                     ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
                     defined: true,
-                    cause,
                   }),
                 ),
               ),
@@ -172,12 +176,11 @@ export const criarRotasIntegracoes = (
               input.segredo,
               protecao,
             ).pipe(
-              Effect.catchTag("ProtecaoWebhookIndisponivel", (cause) =>
+              Effect.catchTag("ProtecaoWebhookIndisponivel", () =>
                 Effect.fail(
                   new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
                     ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
                     defined: true,
-                    cause,
                   }),
                 ),
               ),

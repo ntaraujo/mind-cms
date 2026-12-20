@@ -1,9 +1,11 @@
 import {
   registroAuditoriaIdSchema,
   type ContextoAutenticado,
+  type EmpresaId,
   type EventoDominio,
   type OrigemAuditoria,
   type RegistroAuditoria,
+  type UsuarioId,
 } from "@mind/contrato";
 import { desc } from "drizzle-orm";
 import { Data, Effect } from "effect";
@@ -19,17 +21,23 @@ export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
 
 export const gravarAuditoria = (
   transacao: TransacaoComContexto,
-  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+  contexto: {
+    readonly empresaId: EmpresaId;
+    readonly usuarioId: UsuarioId | null;
+  },
   entrada: Pick<RegistroAuditoria, "acao" | "recurso">,
   ocorridoEm: Date,
   origem: OrigemAuditoria,
 ) =>
   Effect.gen(function* () {
-    const usuarioId = yield* vincularAtorAuditoria(
-      transacao,
-      contexto,
-      ocorridoEm,
-    );
+    const usuarioId =
+      contexto.usuarioId === null
+        ? null
+        : yield* vincularAtorAuditoria(
+            transacao,
+            { empresaId: contexto.empresaId, usuarioId: contexto.usuarioId },
+            ocorridoEm,
+          );
     yield* transacao.consultas.insert(registrosAuditoria).values({
       ...entrada,
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
@@ -49,7 +57,7 @@ export const auditarEvento = (
     { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId },
     { acao: evento.payload.acao, recurso: evento.payload.recurso },
     new Date(evento.ocorridoEm),
-    "evento_dominio",
+    evento.payload.usuarioId === null ? "evento_chave_api" : "evento_dominio",
   );
 
 export const exigirPlataforma = (

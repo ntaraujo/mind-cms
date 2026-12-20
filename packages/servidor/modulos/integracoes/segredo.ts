@@ -20,13 +20,13 @@ export type VinculoSegredoWebhook = {
 export class ProtecaoWebhookIndisponivel extends Data.TaggedError(
   "ProtecaoWebhookIndisponivel",
 )<{
-  readonly cause: Error;
+  readonly cause: Redacted.Redacted<Error>;
 }> {}
 
 export class SegredoWebhookInvalido extends Data.TaggedError(
   "SegredoWebhookInvalido",
 )<{
-  readonly cause: Error;
+  readonly cause: Redacted.Redacted<Error>;
 }> {}
 
 const decodificar = (dado: string) =>
@@ -70,9 +70,13 @@ export const criarProtecaoWebhook = (
         bytes.fill(0);
       }
     },
-    catch: () =>
+    catch: (cause) =>
       new ProtecaoWebhookIndisponivel({
-        cause: new Error("Chave de ambiente de proteção indisponível"),
+        cause: Redacted.make(
+          Error.isError(cause)
+            ? cause
+            : new Error("Falha ao importar a chave de proteção", { cause }),
+        ),
       }),
   });
 
@@ -107,10 +111,15 @@ export const criarProtecaoWebhook = (
               bytes.fill(0);
             }
           },
-          catch: () =>
+          catch: (cause) =>
             new ProtecaoWebhookIndisponivel({
-              cause: new Error(
-                "Não foi possível proteger o segredo do destino",
+              cause: Redacted.make(
+                Error.isError(cause)
+                  ? cause
+                  : new Error(
+                      "Não foi possível proteger o segredo do destino",
+                      { cause },
+                    ),
               ),
             }),
         });
@@ -138,10 +147,15 @@ export const criarProtecaoWebhook = (
             );
             return Redacted.make(new Uint8Array(claro));
           },
-          catch: () =>
+          catch: (cause) =>
             new SegredoWebhookInvalido({
-              cause: new Error(
-                "Não foi possível autenticar o envelope do destino",
+              cause: Redacted.make(
+                Error.isError(cause)
+                  ? cause
+                  : new Error(
+                      "Não foi possível autenticar o envelope do destino",
+                      { cause },
+                    ),
               ),
             }),
         });
