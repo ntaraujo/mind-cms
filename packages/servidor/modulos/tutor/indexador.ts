@@ -14,6 +14,7 @@ import { Data, Effect } from "effect";
 import type { ContextoBanco } from "../../src/banco/servico";
 import { ModelosTutor } from "./modelos";
 import { indexarPublicacao, type IndicePublicacaoTutor } from "./repositorio";
+import { tutorPublicacoes } from "./schema";
 
 export class FalhaCargaTutor extends Data.TaggedError("FalhaCargaTutor")<{
   readonly causa: unknown;
@@ -111,7 +112,11 @@ const indexarFontesPublicadas = (
   contexto: ContextoBanco,
   fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
   lerVersao: Effect.Effect<
-    { chave: IndicePublicacaoTutor; material: MaterialIndexavelTutor },
+    {
+      chave: IndicePublicacaoTutor;
+      material: MaterialIndexavelTutor;
+      transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
+    },
     FalhaCargaTutor
   >,
 ) =>
@@ -146,7 +151,24 @@ const indexarFontesPublicadas = (
       );
       return indexados.flat();
     }),
-  ).pipe(Effect.timeout("100 seconds"));
+  ).pipe(
+    Effect.flatMap((resultado) => {
+      if (
+        resultado.estado === "texto_indexado" &&
+        resultado.transcricao === "indisponivel"
+      ) {
+        return Effect.fail(
+          new FalhaCargaTutor({
+            causa: new Error(
+              "A leitura autorizada da transcrição publicada ainda não está disponível",
+            ),
+          }),
+        );
+      }
+      return Effect.succeed(resultado);
+    }),
+    Effect.timeout("100 seconds"),
+  );
 
 export const indexarAulaPublicadaTutor = (
   contexto: ContextoBanco,
@@ -160,21 +182,13 @@ export const indexarAulaPublicadaTutor = (
       try: () => leitor.aulaAtual({ aulaId }),
       catch: (causa) => new FalhaCargaTutor({ causa }),
     }).pipe(
-      Effect.flatMap(({ aula, cursoId, versaoId }) => {
-        if (aula.blocos.some(({ tipo }) => tipo === "video")) {
-          return Effect.fail(
-            new FalhaCargaTutor({
-              causa: new Error(
-                "A leitura autorizada da transcrição publicada ainda não está disponível",
-              ),
-            }),
-          );
-        }
-        return Effect.succeed({
-          chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
-          material: { fontes: fontesDaAula(aula) },
-        });
-      }),
+      Effect.map(({ aula, cursoId, versaoId }) => ({
+        chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
+        material: { fontes: fontesDaAula(aula) },
+        transcricao: aula.blocos.some(({ tipo }) => tipo === "video")
+          ? "indisponivel"
+          : "nao_necessaria",
+      })),
     ),
   );
 
@@ -198,6 +212,7 @@ export const indexarDocumentoPublicadoTutor = (
           cursoId: null,
         },
         material: { fontes: fontesDoDocumento(documento) },
+        transcricao: "nao_necessaria",
       })),
     ),
   );

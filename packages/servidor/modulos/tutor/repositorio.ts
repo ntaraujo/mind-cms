@@ -64,6 +64,7 @@ export const confirmarIndexacaoAula = (
               eq(tutorPublicacoes.tipo, "aula"),
               eq(tutorPublicacoes.fonteId, aulaId),
               eq(tutorPublicacoes.versaoId, versaoId),
+              eq(tutorPublicacoes.transcricao, "nao_necessaria"),
             ),
           )
           .limit(1);
@@ -339,7 +340,11 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
   contexto: ContextoBanco,
   fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
   lerAtual: Effect.Effect<
-    { readonly chave: IndicePublicacaoTutor; readonly material: A },
+    {
+      readonly chave: IndicePublicacaoTutor;
+      readonly material: A;
+      readonly transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
+    },
     E,
     R
   >,
@@ -362,10 +367,13 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
         yield* consultas.execute(sql`select
             set_config('app.tutor_indexar_tipo', ${tipo}, true),
             set_config('app.tutor_indexar_fonte', ${fonteId}, true)`);
-        const { chave, material } = yield* lerAtual;
+        const { chave, material, transcricao } = yield* lerAtual;
         const { versaoId, cursoId } = chave;
         const [existente] = yield* consultas
-          .select({ versaoId: tutorPublicacoes.versaoId })
+          .select({
+            versaoId: tutorPublicacoes.versaoId,
+            transcricao: tutorPublicacoes.transcricao,
+          })
           .from(tutorPublicacoes)
           .where(
             and(
@@ -373,7 +381,11 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
               eq(tutorPublicacoes.fonteId, fonteId),
             ),
           );
-        if (existente?.versaoId === versaoId)
+        if (
+          existente !== undefined &&
+          existente.versaoId === versaoId &&
+          existente.transcricao === "nao_necessaria"
+        )
           return { estado: "ja_processada_ou_substituida" } as const;
         const preparada = yield* preparar(material);
         yield* consultas
@@ -382,10 +394,11 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
             tipo,
             fonteId,
             versaoId,
+            transcricao,
           })
           .onConflictDoUpdate({
             target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
-            set: { versaoId },
+            set: { versaoId, transcricao },
           });
         yield* consultas
           .delete(tutorTrechos)
@@ -405,7 +418,11 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
             })),
           );
         }
-        return { estado: "indexada", trechos: preparada.length } as const;
+        return {
+          estado: "texto_indexado",
+          trechos: preparada.length,
+          transcricao,
+        } as const;
       }),
     );
   });
