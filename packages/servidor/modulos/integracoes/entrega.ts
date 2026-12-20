@@ -1,5 +1,5 @@
-import type { TarefaWebhook } from "@mind/contrato";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
+import { and, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
@@ -35,6 +35,21 @@ type ResultadoTentativa = Exclude<
   typeof tentativasWebhook.$inferInsert.resultado,
   null | undefined
 >;
+const estadosAceitamEntrega =
+  entregaWebhookSchema.shape.situacao.options.filter(
+    (situacao) =>
+      transicionarEntrega(situacao, { type: "entregar" }) === "entregue",
+  );
+
+export class TentativaWebhookRepetida extends Error {
+  constructor(
+    readonly numero: number,
+    readonly numeroAtual: number,
+    readonly situacao: typeof entregasWebhook.$inferSelect.situacao,
+  ) {
+    super("Tentativa de webhook já registrada");
+  }
+}
 
 const iniciarTentativa = (
   tx: TransacaoComContexto,
@@ -45,13 +60,20 @@ const iniciarTentativa = (
     const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
     const [atual] = yield* consultas
-      .select({ situacao: entregasWebhook.situacao })
+      .select({
+        situacao: entregasWebhook.situacao,
+        tentativas: entregasWebhook.tentativas,
+      })
       .from(entregasWebhook)
       .where(eq(entregasWebhook.id, tarefa.entregaId));
     if (atual === undefined)
       return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
     const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
     if (situacao === null) return null;
+    if (numero <= atual.tentativas)
+      return yield* Effect.fail(
+        new TentativaWebhookRepetida(numero, atual.tentativas, atual.situacao),
+      );
     const [gravada] = yield* consultas
       .update(entregasWebhook)
       .set({
@@ -145,6 +167,17 @@ const fecharTentativa = (
           eq(entregasWebhook.situacao, "tentando"),
         ),
       );
+    if (resultado === "entregue") {
+      yield* consultas
+        .update(entregasWebhook)
+        .set({ situacao })
+        .where(
+          and(
+            eq(entregasWebhook.id, tarefa.entregaId),
+            inArray(entregasWebhook.situacao, estadosAceitamEntrega),
+          ),
+        );
+    }
     yield* consultas
       .update(tentativasWebhook)
       .set({

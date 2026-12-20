@@ -17,11 +17,11 @@ const maquina = createMachine({
       },
     },
     falhou: {
-      on: { iniciar: "tentando", esgotar: "esgotada" },
+      on: { iniciar: "tentando", esgotar: "esgotada", entregar: "entregue" },
     },
     entregue: { type: "final" },
-    cancelada: { type: "final" },
-    esgotada: { type: "final" },
+    cancelada: { on: { entregar: "entregue" } },
+    esgotada: { on: { entregar: "entregue" } },
   } satisfies Record<
     EntregaWebhook["situacao"],
     { on: object } | { type: "final" }
