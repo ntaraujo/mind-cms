@@ -6,6 +6,7 @@ import {
   jsonb,
   pgPolicy,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -54,7 +55,8 @@ export const eventosSaida = pgTable.withRLS(
 export const eventosRecebidos = pgTable.withRLS(
   "eventos_recebidos",
   {
-    id: text("id").primaryKey().$type<EventoDominioId>(),
+    id: text("id").notNull().$type<EventoDominioId>(),
+    escopo: text("escopo").notNull(),
     tipo: text("tipo").notNull(),
     empresaId: text("empresa_id").$type<EmpresaId>(),
     recebidoEm: timestamp("recebido_em", {
@@ -65,6 +67,7 @@ export const eventosRecebidos = pgTable.withRLS(
       .defaultNow(),
   },
   (tabela) => [
+    primaryKey({ columns: [tabela.id, tabela.escopo] }),
     check(
       "eventos_recebidos_global_so_configuracao",
       sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,

@@ -159,25 +159,33 @@ export const criarRecalculoDepoisDoCommit =
             .executar(
               { empresaId: aluno.empresaId, usuarioId: ator.usuarioId },
               (tx) =>
-                recalcularPrioridade(tx, aluno, () =>
-                  Effect.gen(function* () {
-                    const [configuracao, jornadas, progresso] =
-                      yield* Effect.all([
-                        fontes.configuracao.efetiva(aluno),
-                        fontes.conteudo.catalogoElegivel(aluno),
-                        fontes.progresso.situacaoDosCursos(ator, aluno),
-                      ]).pipe(Effect.timeout("10 seconds"));
-                    if (sinal !== null) yield* gravarSinal(tx, sinal);
-                    return {
-                      jornadas,
-                      atribuicoes: atribuicoesParaRecomendacao(
-                        configuracao,
-                        jornadas.flatMap(({ cursos }) => cursos),
-                      ),
-                      ...progresso,
-                    };
-                  }),
-                ),
+                Effect.gen(function* () {
+                  const primeiroRecebimento = yield* tx.registrarRecebimento(
+                    evento,
+                    { tipo: "recomendacao", ...aluno },
+                  );
+                  if (!primeiroRecebimento) return;
+
+                  yield* recalcularPrioridade(tx, aluno, () =>
+                    Effect.gen(function* () {
+                      const [configuracao, jornadas, progresso] =
+                        yield* Effect.all([
+                          fontes.configuracao.efetiva(aluno),
+                          fontes.conteudo.catalogoElegivel(aluno),
+                          fontes.progresso.situacaoDosCursos(ator, aluno),
+                        ]).pipe(Effect.timeout("10 seconds"));
+                      if (sinal !== null) yield* gravarSinal(tx, sinal);
+                      return {
+                        jornadas,
+                        atribuicoes: atribuicoesParaRecomendacao(
+                          configuracao,
+                          jornadas.flatMap(({ cursos }) => cursos),
+                        ),
+                        ...progresso,
+                      };
+                    }),
+                  );
+                }),
             )
             .pipe(Effect.timeout("20 seconds"));
         }).pipe(Effect.result),

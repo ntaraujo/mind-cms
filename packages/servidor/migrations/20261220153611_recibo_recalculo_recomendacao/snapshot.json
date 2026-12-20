@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8d70f961-8e55-431f-8cd5-88a0409fd132",
+  "prevIds": ["d371d94d-09ee-4670-bb30-554ee413db83"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "eventos_recebidos", "escopo"],
+      "writes": [
+        "s|col|public.eventos_recebidos.escopo",
+        "n|col|public.eventos_recebidos.escopo",
+        "e|col|public.eventos_recebidos.escopo"
+      ],
+      "reads": ["n|tbl|public.eventos_recebidos", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": ["table", "public", "eventos_recebidos"],
+      "writes": ["s|pk|public.eventos_recebidos"],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.id",
+        "n|col|public.eventos_recebidos.escopo"
+      ],
+      "sharedWrites": ["e|uniqueness|public.eventos_recebidos.id"],
+      "sqlHash": "88a9cbb2195e8540"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "escopo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"eventos_recebidos\",\"eventos_recebidos_pkey\"]",
+      "set": {
+        "columns": ["id", "escopo"]
+      }
+    }
+  ]
+}
