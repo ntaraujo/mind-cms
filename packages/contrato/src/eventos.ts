@@ -31,6 +31,8 @@ import {
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
+  documentoApoioIdSchema,
+  versaoConteudoIdSchema,
   empresaIdSchema,
   eventoDominioIdSchema,
   jornadaIdSchema,
@@ -132,7 +134,18 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,
   }),
-  evento("aula.publicada"),
+  eventoComPayload(
+    "aula.publicada",
+    z.strictObject({
+      aulaId: aulaIdSchema,
+      cursoId: cursoIdSchema,
+      versaoId: versaoConteudoIdSchema,
+    }),
+  ),
+  eventoComPayload(
+    "curso.publicado",
+    z.strictObject({ cursoId: cursoIdSchema }),
+  ),
   eventoComPayload("matricula.criada", vinculoProgresso),
   eventoComPayload("aula.iniciada", aulaProgresso),
   eventoComPayload("aula.concluida", aulaProgresso),
@@ -144,7 +157,13 @@ const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
   eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
   eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
-  evento("documento_apoio.publicado"),
+  eventoComPayload(
+    "documento_apoio.publicado",
+    z.strictObject({
+      documentoId: documentoApoioIdSchema,
+      versaoId: versaoConteudoIdSchema,
+    }),
+  ),
   eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
   eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
   eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
