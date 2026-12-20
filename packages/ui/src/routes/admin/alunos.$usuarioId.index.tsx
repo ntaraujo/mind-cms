@@ -9,9 +9,9 @@ import { ArrowLeft, Eye } from "lucide-react";
 
 import {
   usuarioIdSchema,
-  type CadeiaAtribuicao,
+  type ConfiguracaoResolvida,
   type CursoId,
-  type Sobrescrita,
+  type PassoConfiguracao,
 } from "@mind/contrato";
 
 import { BarraProgresso, corDoPilar } from "@/componentes/pilar";
@@ -36,7 +36,7 @@ import {
   plural,
 } from "@/lib/formato";
 import {
-  autoriaDaSobrescrita,
+  autoriaDoPasso,
   hojeNoCampoDeData,
   indexarMembros,
   rotuloDaCamada,
@@ -80,13 +80,13 @@ const cursoDoCatalogo = (
   return item;
 };
 
-/** O que a sobrescrita pede, em palavras. */
+/** O que um passo de obrigatória ou prioridade pede, em palavras. */
 const descreverDado = (
-  sobrescrita: Sobrescrita,
+  passo: PassoConfiguracao,
   catalogo: ReadonlyMap<CursoId, CursoComJornada>,
   jornadas: ReadonlyMap<string, string>,
 ): string => {
-  const { dado } = sobrescrita;
+  const { dado } = passo;
   switch (dado.chave) {
     case "trilhaObrigatoria":
       return `${cursoDoCatalogo(catalogo, dado.valor.objeto.cursoId).curso.titulo}, ${formatarPrazo(dado.valor.prazoEm)}`;
@@ -101,8 +101,16 @@ const descreverDado = (
       }
       return `Jornada ${nome} primeiro (peso ${dado.valor.prioridade})`;
     }
+    default:
+      throw new Error(
+        `A cadeia pedida para obrigatórias e prioridades trouxe a chave ${dado.chave}`,
+      );
   }
 };
+
+/** Chave estável de um passo: a sobrescrita tem id; o padrão do produto, não. */
+const chaveDoPasso = (passo: PassoConfiguracao, indice: number): string =>
+  "id" in passo ? passo.id : `padrao-${indice}`;
 
 function CadeiaEfetiva({
   titulo,
@@ -114,7 +122,7 @@ function CadeiaEfetiva({
 }: {
   titulo: string;
   vazio: string;
-  cadeias: readonly CadeiaAtribuicao[];
+  cadeias: readonly ConfiguracaoResolvida[];
   catalogo: ReadonlyMap<CursoId, CursoComJornada>;
   jornadas: ReadonlyMap<string, string>;
   membros: NomesDeMembros;
@@ -126,9 +134,9 @@ function CadeiaEfetiva({
         <p className="text-sm text-muted-foreground">{vazio}</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {cadeias.map(({ vencedora, cadeia }) => (
+          {cadeias.map(({ vencedora, cadeia }, indiceCadeia) => (
             <li
-              key={vencedora.id}
+              key={chaveDoPasso(vencedora, indiceCadeia)}
               className="flex flex-col gap-2 rounded-quadro bg-background p-4"
             >
               <p className="font-bold">
@@ -143,20 +151,21 @@ function CadeiaEfetiva({
                 aria-label="Camadas que levaram a este valor"
                 className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
               >
-                {cadeia.map((camada) => (
-                  <li
-                    key={camada.id}
-                    className={cn(
-                      camada.id === vencedora.id
-                        ? "font-bold"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {rotuloDaCamada[camada.alvo.camada]} ·{" "}
-                    {autoriaDaSobrescrita(camada, membros)}
-                    {camada.id === vencedora.id ? " · vale esta" : null}
-                  </li>
-                ))}
+                {cadeia.map((passo, indice) => {
+                  const vale = passo === vencedora;
+                  return (
+                    <li
+                      key={chaveDoPasso(passo, indice)}
+                      className={cn(
+                        vale ? "font-bold" : "text-muted-foreground",
+                      )}
+                    >
+                      {rotuloDaCamada[passo.alvo.camada]} ·{" "}
+                      {autoriaDoPasso(passo, membros)}
+                      {vale ? " · vale esta" : null}
+                    </li>
+                  );
+                })}
               </ol>
             </li>
           ))}

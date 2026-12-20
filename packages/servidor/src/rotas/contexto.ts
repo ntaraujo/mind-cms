@@ -1,6 +1,7 @@
 import type {
   ContextoAutenticado,
   ContextoChaveApi,
+  CredencialGestao,
   RotaImplementavel,
 } from "@mind/contrato";
 import { implement } from "@orpc/server";
@@ -34,5 +35,25 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
           throw errors.NAO_AUTENTICADO();
         }
         return next({ context: contexto });
+      }),
+
+  comSessaoOuChaveApi: <T extends RotaImplementavel<"sessao-ou-chave-api">>(
+    rota: T,
+  ) =>
+    implement(rota)
+      .$context<Record<never, never>>()
+      .use(({ errors, next }) => {
+        const credencial = (): CredencialGestao => {
+          const chave = resolver.chaveApi();
+          if (chave !== null) {
+            return { tipo: "chave-api", contexto: chave };
+          }
+          const sessao = resolver.autenticado();
+          if (sessao !== null) {
+            return { tipo: "sessao", contexto: sessao };
+          }
+          throw errors.NAO_AUTENTICADO();
+        };
+        return next({ context: { credencial: credencial() } });
       }),
 });

@@ -14,12 +14,14 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Rate limit nativo do Worker para o tutor**. Descartado: um Durable Object por aluno só para contar.
 - **Postgres (Neon) via Hyperdrive, não D1**: RLS para isolar empresas no banco, pgvector na mesma transação, folga de escrita para eventos. D1 não tem RLS e exigiria índice vetorial separado.
 - **R2 para mídia**: compatível com S3, sem custo de saída, aceita leitura por faixa. Descartado: mídia no banco; streaming adaptativo pago.
+- **`@distilled.cloud/aws4signer` como dependência direta para SigV4 do R2** (Mídia #12): assina o upload direto e a leitura assinada de mídia no R2; o pacote já está no lockfile como transitiva do Alchemy e o runtime do Worker não tem mecanismo nativo equivalente de presign S3/SigV4. Descartado: implementar SigV4 à mão; passar todo upload pelo Worker; depender de pacote transitivo sem declarar.
 - **Durable Object guarda só estado de coordenação recriável**. Nada que o dashboard ou a LGPD precisem consultar fica fora do Postgres.
 
 ## Segurança e dados
 
 - **Better Auth para identidade; autorização no domínio (Effect) e no banco (RLS)**. O Better Auth não aplica RLS; a ponte é nossa (`SET LOCAL` por transação).
 - **Um banco com isolamento por empresa**, não banco por empresa: suficiente para o case, desenho permite evoluir.
+- **Escopo global explícito para sobrescritas de Configuração** (#38): só sessão com papel plataforma grava ou remove esse alvo. A transação não assume empresa; o evento global de Configuração usa `empresa: null` na mesma saída transacional, com políticas próprias de RLS. Os demais eventos continuam vinculados a uma empresa. Descartado: atribuir a alteração global à empresa da sessão ou inventar uma empresa global.
 - **Filtro de dados pessoais no navegador e regras fixas no servidor**. Descartado: filtro só no servidor (o dado sairia do aparelho); filtro só no navegador (servidor confiaria no cliente).
 
 ## IA
@@ -45,6 +47,11 @@ Formato: decisão · por quê · alternativas descartadas.
 
 - **Linguagem visual pública da Mind** (Satoshi, coral, roxo e verde como cores dos pilares, cartões de 24 px, botões em pílula), sem logotipo nem nome da marca como identidade. Descartado: identidade visual própria genérica, que não conversa com o cliente.
 - **Cor da jornada é semântica**: Flow coral, Focus roxo, Mastery verde, em toda a interface.
+
+## Front-end
+
+- **Parâmetros de URL opcionais na borda** (#41): `voltarPara`, `busca` e `pilar` permanecem opcionais em `packages/ui/src/routes/entrar.tsx` e `catalogo.tsx` por serem parâmetros de URL decodificados na borda; a ausência representa ausência real de redirecionamento ou filtro. Descartado: tornar os campos obrigatórios ou inventar valor padrão.
+- **Exceção pontual para `packages/ui/src/routeTree.gen.ts` gerado pelo TanStack Router** (#41): o gerador 1.169.1 emite `as any`; remover gera 11 erros TS2353 e `disableTypes` apaga a tipagem das rotas. O arquivo gerado permanece incluído no typecheck, sem `@ts-nocheck` nem supressão manual; o código autoral continua sem `any`/`as`. Descartado: desligar a geração de tipos ou suprimir o typecheck do arquivo.
 
 ## Processo
 

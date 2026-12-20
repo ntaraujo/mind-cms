@@ -23,6 +23,7 @@ export type EscopoChaveApi = z.infer<typeof escopoChaveApiSchema>;
 
 export const contextoChaveApiSchema = z.strictObject({
   empresaId: empresaIdSchema,
+  chaveApiId: z.string().min(1),
   escopos: z.array(escopoChaveApiSchema).readonly(),
 });
 export type ContextoChaveApi = z.infer<typeof contextoChaveApiSchema>;

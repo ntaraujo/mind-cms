@@ -32,7 +32,8 @@ import { chamar } from "@/contrato/erros";
 import { indexarCatalogo, type CursoComJornada } from "@/lib/catalogo";
 import { formatarDataLonga, formatarPrazo } from "@/lib/formato";
 import {
-  autoriaDaSobrescrita,
+  autoriaDoPasso,
+  paraQuemVale,
   fimDoDia,
   hojeNoCampoDeData,
   indexarMembros,
@@ -43,12 +44,20 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/atribuicoes")({
   loader: async ({ context: { cliente } }) => {
-    const [sobrescritas, catalogo, membros] = await Promise.all([
-      cliente.configuracao.sobrescritas({ chave: null, alvo: null }),
+    // Configuração guarda outras chaves também; esta tela lê só as duas dela.
+    const [obrigatorias, prioridades, catalogo, membros] = await Promise.all([
+      cliente.configuracao.sobrescritas({
+        chave: "trilhaObrigatoria",
+        alvo: null,
+      }),
+      cliente.configuracao.sobrescritas({
+        chave: "prioridadeTrilha",
+        alvo: null,
+      }),
       cliente.conteudo.catalogo(),
       cliente.identidade.membrosDaEmpresa(),
     ]);
-    return { sobrescritas, catalogo, membros };
+    return { obrigatorias, prioridades, catalogo, membros };
   },
   head: () => ({ meta: [{ title: "Atribuições · Painel da empresa" }] }),
   component: TelaAtribuicoes,
@@ -68,21 +77,13 @@ const cursoDe = (contexto: Contexto, cursoId: CursoId): CursoComJornada => {
   return item;
 };
 
-const paraQuem = (sobrescrita: Sobrescrita, contexto: Contexto): string => {
-  const { alvo } = sobrescrita;
-  if (alvo.camada === "empresa") return "Toda a empresa";
-  const membro = contexto.membros.get(alvo.alunoId);
-  if (membro === undefined) {
-    throw new Error(`A pessoa ${alvo.alunoId} não está entre os membros`);
-  }
-  return membro.nome;
-};
-
 function Remover({
   sobrescrita,
   titulo,
+  paraQuem,
 }: {
   sobrescrita: Sobrescrita;
+  paraQuem: string;
   titulo: string;
 }) {
   const { cliente } = Route.useRouteContext();
@@ -95,7 +96,10 @@ function Remover({
     setRemovendo(true);
     setErro(null);
     const resultado = await chamar(
-      cliente.configuracao.removerSobrescrita({ id: sobrescrita.id }),
+      cliente.configuracao.removerSobrescrita({
+        id: sobrescrita.id,
+        alvo: sobrescrita.alvo,
+      }),
     );
     setRemovendo(false);
     if (!resultado.ok) {
@@ -123,11 +127,8 @@ function Remover({
         <DialogHeader>
           <DialogTitle>Remover esta atribuição?</DialogTitle>
           <DialogDescription>
-            {titulo} deixa de valer agora para{" "}
-            {sobrescrita.alvo.camada === "empresa"
-              ? "toda a empresa"
-              : "esta pessoa"}
-            . O progresso de quem já começou não muda.
+            {titulo} deixa de valer agora. Hoje vale para: {paraQuem}. O
+            progresso de quem já começou não muda.
           </DialogDescription>
         </DialogHeader>
         {erro === null ? null : (
@@ -159,10 +160,24 @@ function LinhaSobrescrita({
   contexto: Contexto;
 }) {
   const { dado } = sobrescrita;
-  const objeto =
-    dado.chave === "trilhaObrigatoria"
-      ? { tipo: "curso" as const, cursoId: dado.valor.objeto.cursoId }
-      : dado.valor.objeto;
+  const { objeto, detalhe } = (() => {
+    switch (dado.chave) {
+      case "trilhaObrigatoria":
+        return {
+          objeto: dado.valor.objeto,
+          detalhe: `Prazo ${formatarPrazo(dado.valor.prazoEm)}`,
+        };
+      case "prioridadeTrilha":
+        return {
+          objeto: dado.valor.objeto,
+          detalhe: `Peso ${dado.valor.prioridade}${sobrescrita.expiraEm === null ? ", sem validade" : `, vale até ${formatarDataLonga(sobrescrita.expiraEm)}`}`,
+        };
+      default:
+        throw new Error(
+          `A lista de atribuições trouxe a chave ${dado.chave}, que não é desta tela`,
+        );
+    }
+  })();
   const { titulo, pilar } = (() => {
     if (objeto.tipo === "curso") {
       const { curso, jornada } = cursoDe(contexto, objeto.cursoId);
@@ -176,10 +191,6 @@ function LinhaSobrescrita({
     }
     return { titulo: `Jornada ${jornada.nome}`, pilar: jornada.pilar };
   })();
-  const detalhe =
-    dado.chave === "trilhaObrigatoria"
-      ? `Prazo ${formatarPrazo(dado.valor.prazoEm)}`
-      : `Peso ${dado.valor.prioridade}${sobrescrita.expiraEm === null ? ", sem validade" : `, vale até ${formatarDataLonga(sobrescrita.expiraEm)}`}`;
 
   return (
     <li className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between md:gap-6">
@@ -195,16 +206,26 @@ function LinhaSobrescrita({
           {titulo}
         </p>
         <p className="text-sm">
-          {paraQuem(sobrescrita, contexto)} · {detalhe}
+          {paraQuemVale(sobrescrita.alvo, contexto.membros)} · {detalhe}
         </p>
         <p className="text-sm text-muted-foreground">
           {sobrescrita.textoVisivel === null
             ? "O aluno vê o item sem o motivo."
             : `O aluno lê: “${sobrescrita.textoVisivel}”`}{" "}
-          · {autoriaDaSobrescrita(sobrescrita, contexto.membros)}
+          · {autoriaDoPasso(sobrescrita, contexto.membros)}
         </p>
       </div>
-      <Remover sobrescrita={sobrescrita} titulo={titulo} />
+      {sobrescrita.alvo.camada === "global" ? (
+        <p className="text-sm text-muted-foreground md:max-w-48">
+          Definida pela plataforma para todas as empresas.
+        </p>
+      ) : (
+        <Remover
+          sobrescrita={sobrescrita}
+          titulo={titulo}
+          paraQuem={paraQuemVale(sobrescrita.alvo, contexto.membros)}
+        />
+      )}
     </li>
   );
 }
@@ -492,19 +513,13 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
 }
 
 function TelaAtribuicoes() {
-  const { sobrescritas, catalogo, membros } = Route.useLoaderData();
+  const { obrigatorias, prioridades, catalogo, membros } =
+    Route.useLoaderData();
   const contexto: Contexto = {
     cursos: indexarCatalogo(catalogo.jornadas),
     jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
     membros: indexarMembros(membros),
   };
-  const obrigatorias = sobrescritas.filter(
-    (item) => item.dado.chave === "trilhaObrigatoria",
-  );
-  const prioridades = sobrescritas.filter(
-    (item) => item.dado.chave === "prioridadeTrilha",
-  );
-
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
       <header className="flex flex-col gap-3">
