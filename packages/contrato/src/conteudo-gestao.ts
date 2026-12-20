@@ -153,6 +153,11 @@ export const aulaPublicadaParaIndiceSchema = z.strictObject({
   cursoId: cursoIdSchema,
   jornadaId: jornadaIdSchema.nullable(),
 });
+export const publicacaoAtualAulaParaIndiceSchema =
+  aulaPublicadaParaIndiceSchema.extend(versaoId.shape);
+export const publicacaoAtualDocumentoParaIndiceSchema = versaoId.extend({
+  documento: documentoApoioSchema,
+});
 export const fontesPublicadasSchema = z.strictObject({
   aulas: z.array(versaoAulaPublicadaRefSchema.extend(cursoId.shape)).readonly(),
   documentos: z.array(versaoDocumentoPublicadoRefSchema).readonly(),
@@ -165,5 +170,11 @@ export type VersaoDocumentoPublicadoRef = z.infer<
 >;
 export type AulaPublicadaParaIndice = z.infer<
   typeof aulaPublicadaParaIndiceSchema
+>;
+export type PublicacaoAtualAulaParaIndice = z.infer<
+  typeof publicacaoAtualAulaParaIndiceSchema
+>;
+export type PublicacaoAtualDocumentoParaIndice = z.infer<
+  typeof publicacaoAtualDocumentoParaIndiceSchema
 >;
 export type FontesPublicadas = z.infer<typeof fontesPublicadasSchema>;

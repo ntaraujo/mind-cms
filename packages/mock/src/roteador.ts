@@ -1,13 +1,12 @@
 import { ORPCError, createRouterClient } from "@orpc/server";
 import { criarAcervoMock } from "./conteudo-dados";
-import { criarMockConteudo } from "./conteudo";
+import { criarLeiturasMockConteudo, criarMockConteudo } from "./conteudo";
 
 import {
   aplicarMascaramento,
   contrato,
   errosBase,
   eventoEncerrado,
-  encontrosDosCursos,
   eventoNoPacote,
   sessaoNoPacote,
   type ContextoAutenticado,
@@ -21,12 +20,10 @@ import {
   type MinhaConfiguracao,
   type ClienteContrato,
   type CursoId,
-  type CursoResumo,
   type EventoAoVivoResumo,
   type EmpresaId,
   type InicioAluno,
   type Jornada,
-  type JornadaComCursos,
   type PerfilAluno,
   type SessaoAtual,
   type UsuarioId,
@@ -172,10 +169,12 @@ export const criarMockComUpload = (
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
   const clienteEmpresas: ClienteContrato["empresas"] =
     createRouterClient(mockEmpresas);
+  const lerPacoteConteudo = async () =>
+    (await clienteEmpresas.configuracao()).pacote;
   const mockConteudo = criarMockConteudo(
     autenticada,
     acervo,
-    async () => (await clienteEmpresas.configuracao()).pacote,
+    lerPacoteConteudo,
     (empresa, em, fato) => saida.registrar(empresa, em, fato),
   );
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
@@ -299,32 +298,6 @@ export const criarMockComUpload = (
     if (aula === undefined) return undefined;
     return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
   };
-
-  /** O próximo encontro com sessão ligada ao curso. */
-  const encontroDoCurso = (agenda: AgendaFutura, curso: CursoCatalogo) => {
-    const encontro = encontrosDosCursos(agenda, Date.now()).get(curso.base.id);
-    return encontro === undefined ? null : encontro;
-  };
-
-  const resumoDe = (
-    curso: CursoCatalogo,
-    agenda: AgendaFutura,
-  ): CursoResumo => {
-    const { descricao: _d, objetivos: _o, modulos: _m, ...resumo } = curso.base;
-    return { ...resumo, encontro: encontroDoCurso(agenda, curso) };
-  };
-
-  const agruparPorJornada = (
-    usuario: UsuarioMock,
-    agenda: AgendaFutura,
-  ): JornadaComCursos[] =>
-    catalogo.jornadas.flatMap((jornada) => {
-      const cursos = cursosVisiveis(usuario)
-        .filter((curso) => curso.base.jornadaId === jornada.id)
-        .map((curso) => resumoDe(curso, agenda));
-      // Jornada fora do pacote da empresa não aparece nem pode ser aberta.
-      return cursos.length === 0 ? [] : [{ jornada, cursos }];
-    });
 
   const clienteConfiguracao: ClienteContrato["configuracao"] =
     createRouterClient(mockConfiguracao.router);
@@ -597,38 +570,7 @@ export const criarMockComUpload = (
       ),
     },
     conteudo: {
-      catalogo: autenticada(contrato.conteudo.catalogo).handler(
-        async ({ context }) => ({
-          jornadas: agruparPorJornada(
-            usuarioDe(context.usuarioId),
-            await agendaFutura(new Date()),
-          ),
-        }),
-      ),
-      jornada: autenticada(contrato.conteudo.jornada).handler(
-        async ({ input, context, errors }) => {
-          const jornada = agruparPorJornada(
-            usuarioDe(context.usuarioId),
-            await agendaFutura(new Date()),
-          ).find((item) => item.jornada.id === input.jornadaId);
-          if (jornada === undefined) throw errors.NAO_ENCONTRADO();
-          return jornada;
-        },
-      ),
-      curso: autenticada(contrato.conteudo.curso).handler(
-        async ({ input, context, errors }) => {
-          const usuario = usuarioDe(context.usuarioId);
-          const curso = cursoVisivel(usuario, input.cursoId);
-          if (curso === undefined) throw errors.NAO_ENCONTRADO();
-          return {
-            curso: {
-              ...curso.base,
-              encontro: encontroDoCurso(await agendaFutura(new Date()), curso),
-            },
-            jornada: jornadaDe(curso),
-          };
-        },
-      ),
+      ...criarLeiturasMockConteudo(autenticada, catalogo, lerPacoteConteudo),
       aula: autenticada(contrato.conteudo.aula).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);

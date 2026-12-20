@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import type { CursoId, EventoAoVivoId, ProgressoAula } from "@mind/contrato";
+import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import { PorQueEstouVendo } from "@/componentes/por-que";
 import { Button } from "@/componentes/ui/button";
@@ -43,12 +44,19 @@ import { Card } from "@/componentes/ui/card";
 
 export const Route = createFileRoute("/_aluno/inicio")({
   loader: async ({ context: { cliente } }) => {
-    const [inicio, catalogo, progresso, perfilInicial] = await Promise.all([
-      cliente.recomendacao.inicio(),
-      cliente.conteudo.catalogo(),
-      cliente.progresso.meu(),
-      cliente.recomendacao.perfilInicial(),
-    ]);
+    const [inicio, catalogoSemEncontro, progresso, perfilInicial, encontros] =
+      await Promise.all([
+        cliente.recomendacao.inicio(),
+        cliente.conteudo.catalogo(),
+        cliente.progresso.meu(),
+        cliente.recomendacao.perfilInicial(),
+        lerEncontrosDosCursos(cliente),
+      ]);
+    const catalogo = {
+      jornadas: catalogoSemEncontro.jornadas.map((item) =>
+        jornadaComEncontros(item, encontros),
+      ),
+    };
     const ingresso =
       inicio.proximoEvento === null
         ? null

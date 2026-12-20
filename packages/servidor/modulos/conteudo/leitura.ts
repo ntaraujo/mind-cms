@@ -4,7 +4,6 @@ import type {
   AulaPublicada,
   ContextoAutenticado,
   CursoDetalhe,
-  EventoAoVivoResumo,
   CursoId,
   DocumentoApoioId,
   Jornada,
@@ -106,10 +105,7 @@ export const lerLinhasDoCatalogoPublicado = (
     );
 };
 
-export const leitura = (
-  tx: TransacaoComContexto,
-  encontros: ReadonlyMap<CursoId, EventoAoVivoResumo>,
-) => {
+export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
     filtro: Parameters<typeof lerLinhasDoCatalogoPublicado>[1],
@@ -171,10 +167,9 @@ export const leitura = (
           },
         })),
       );
-      const encontro = encontros.get(linha.id);
       const curso: CursoDetalhe = {
         id: linha.id,
-        encontro: encontro === undefined ? null : encontro,
+        encontro: null,
         ...linha.dados,
         modulos: modulosComAulas,
         tipos: [...new Set(aulas.map(({ aula }) => aula.tipo))],
