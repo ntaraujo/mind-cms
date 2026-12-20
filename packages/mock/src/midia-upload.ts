@@ -17,11 +17,35 @@ export const pertenceAoUploadMock = (pedido: Request) => {
   );
 };
 
+export type FalhaLeituraUpload = {
+  readonly tipo: "falhou";
+  readonly causa: Error | DOMException;
+};
+
 type CorpoUpload =
   | { tipo: "recebido"; bytes: Blob }
   | { tipo: "sem-corpo" }
   | { tipo: "vencido" }
-  | { tipo: "falhou"; causa: Error };
+  | FalhaLeituraUpload;
+
+// Só a instância que recebeu a Response pode acessar a causa. Sem histórico,
+// log ou serialização; a entrada desaparece quando a Response é coletada.
+const diagnosticos = new WeakMap<Response, FalhaLeituraUpload>();
+
+export const diagnosticoLeituraUpload = (resposta: Response) =>
+  diagnosticos.get(resposta);
+
+export const responderFalhaLeitura = (
+  falha: FalhaLeituraUpload,
+  status: 400 | 401 | 408,
+) => {
+  const resposta =
+    status === 400
+      ? Response.json({ codigo: "LEITURA_UPLOAD_FALHOU" }, { status })
+      : new Response(null, { status });
+  diagnosticos.set(resposta, falha);
+  return resposta;
+};
 
 export const lerCorpoUpload = async (
   pedido: Request,
@@ -34,7 +58,18 @@ export const lerCorpoUpload = async (
       causa: new Error("O corpo da requisição já foi aberto"),
     };
   }
-  const leitor = pedido.body.getReader();
+  let leitor: ReadableStreamDefaultReader<Uint8Array>;
+  try {
+    leitor = pedido.body.getReader();
+  } catch (causa) {
+    return {
+      tipo: "falhou",
+      causa:
+        causa instanceof Error || causa instanceof DOMException
+          ? causa
+          : new Error("Falha ao abrir o corpo do upload", { cause: causa }),
+    };
+  }
   const partes: BlobPart[] = [];
   const prazo = AbortSignal.any([
     pedido.signal,
@@ -63,7 +98,10 @@ export const lerCorpoUpload = async (
   } catch (causa) {
     return {
       tipo: "falhou",
-      causa: new Error("Falha ao ler upload", { cause: causa }),
+      causa:
+        causa instanceof Error || causa instanceof DOMException
+          ? causa
+          : new Error("Falha ao ler upload", { cause: causa }),
     };
   } finally {
     prazo.removeEventListener("abort", cancelar);

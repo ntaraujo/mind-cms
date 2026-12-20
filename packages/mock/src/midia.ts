@@ -16,6 +16,7 @@ import type { SaidaEventos } from "./saida";
 import {
   lerCorpoUpload,
   pertenceAoUploadMock,
+  responderFalhaLeitura,
   urlUploadMock,
 } from "./midia-upload";
 
@@ -179,10 +180,15 @@ export const criarMidiaMock = (
       lerSessao() !== sessao
     ) {
       pendente.estado = { tipo: "reservado" };
-      if (corpo.tipo === "vencido" || Date.now() >= pendente.expiraEmMs)
-        return new Response(null, { status: 408 });
-      if (lerSessao() !== sessao) return new Response(null, { status: 401 });
-      return new Response(null, { status: 400 });
+      const status =
+        corpo.tipo === "vencido" || Date.now() >= pendente.expiraEmMs
+          ? 408
+          : lerSessao() !== sessao
+            ? 401
+            : 400;
+      return corpo.tipo === "falhou"
+        ? responderFalhaLeitura(corpo, status)
+        : new Response(null, { status });
     }
     const autorizado = autenticar();
     if (autorizado === null || !autorizado.papeis.includes("plataforma")) {
