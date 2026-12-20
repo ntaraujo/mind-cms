@@ -20,6 +20,13 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correções feitas no caminho**: o metadado de contexto da rota passou a ser validado por `satisfies` em cada rota, sem metadado inicial artificial; o formatador ficou restrito aos pacotes e configurações para preservar a formatação existente do README.
 - **Saída**: monorepo, pacotes `contrato`, `mock`, `servidor`, `ui` e `seed`, README com "Como rodar".
 
+## 2026-12-20 · Autorização da confirmação de indexação (#17, A4)
+
+- **Ferramenta**: OpenCode (GPT-6.2 Sol).
+- **Objetivo**: verificar se o parecer do PR #72 decorre das decisões do projeto e resolver a autorização no banco com o mecanismo existente.
+- **Prompt (resumo fiel)**: verificar arquitetura, estado final e issue antes de tratar o parecer como requisito; resolver impedimentos técnicos dentro das decisões aprovadas, sem criar GUC, SQL manual, dependência ou infraestrutura.
+- **Saída**: a transação do Tutor usa um valor específico do `app.escopo` existente, derivado da autorização de plataforma na rota. A política RLS exige esse escopo junto com os filtros de aula e versão.
+
 ## 2026-12-19 · Conteúdo de demonstração (#5)
 
 - **Ferramenta**: OpenCode (deepseek-v4.1-flash-fast).

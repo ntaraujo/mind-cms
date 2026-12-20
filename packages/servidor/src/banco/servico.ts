@@ -10,6 +10,7 @@ import {
   FalhaPublicacaoEventos,
   type PublicadorEventos,
 } from "../eventos/publicador";
+import type { escopoConfirmacaoIndexacaoTutor } from "./escopo";
 import { eventosRecebidos, eventosSaida } from "./schema";
 
 export type ErroBanco = EffectDrizzleQueryError | SqlError;
@@ -24,7 +25,15 @@ export interface ContextoGlobalConfiguracao {
   readonly usuarioId: UsuarioId;
 }
 
-export type ContextoExecucaoBanco = ContextoBanco | ContextoGlobalConfiguracao;
+export interface ContextoConfirmacaoIndexacaoTutor extends ContextoBanco {
+  readonly escopo: typeof escopoConfirmacaoIndexacaoTutor;
+  readonly usuarioId: UsuarioId;
+}
+
+export type ContextoExecucaoBanco =
+  | ContextoBanco
+  | ContextoGlobalConfiguracao
+  | ContextoConfirmacaoIndexacaoTutor;
 
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
@@ -101,9 +110,8 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
       corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
     ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
       Effect.gen(function* () {
-        const global = "escopo" in contexto;
-        const empresa = global ? "" : contexto.empresaId;
-        const escopo = global ? contexto.escopo : "empresa";
+        const empresa = "empresaId" in contexto ? contexto.empresaId : "";
+        const escopo = "escopo" in contexto ? contexto.escopo : "empresa";
         yield* tx.execute(
           sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${contexto.usuarioId}::text, ''), true)`,
         );

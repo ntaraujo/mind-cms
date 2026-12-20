@@ -3,6 +3,7 @@ import { ORPCError, streamToEventIterator } from "@orpc/server";
 import { Effect, Layer, Stream } from "effect";
 
 import type { WorkerEnv } from "../../../../alchemy.run.ts";
+import { escopoConfirmacaoIndexacaoTutor } from "../../src/banco/escopo";
 import { ServicoBanco, criarServicoBanco } from "../../src/banco/servico";
 import { criarPublicadorFila } from "../../src/eventos/fila";
 import type { criarDefinidores } from "../../src/rotas/contexto";
@@ -78,7 +79,14 @@ export const criarRotasTutor = (
       if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
       return Effect.runPromise(
         Effect.scoped(
-          confirmarIndexacaoAula(context, input).pipe(
+          confirmarIndexacaoAula(
+            {
+              escopo: escopoConfirmacaoIndexacaoTutor,
+              empresaId: context.empresaId,
+              usuarioId: context.usuarioId,
+            },
+            input,
+          ).pipe(
             Effect.provide(banco),
             Effect.timeout("20 seconds"),
             Effect.mapError(erroServidor),

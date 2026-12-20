@@ -22,7 +22,11 @@ import {
 import { and, asc, cosineDistance, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
-import { ServicoBanco, type ContextoBanco } from "../../src/banco/servico";
+import {
+  ServicoBanco,
+  type ContextoBanco,
+  type ContextoConfirmacaoIndexacaoTutor,
+} from "../../src/banco/servico";
 import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 import {
   tutorAvaliacoes,
@@ -41,7 +45,7 @@ export class RespostaTutorNaoEncontrada extends Data.TaggedError(
 )<{}> {}
 
 export const confirmarIndexacaoAula = (
-  contexto: ContextoAutenticado,
+  contexto: ContextoConfirmacaoIndexacaoTutor,
   { aulaId, versaoId }: VersaoAulaPublicadaRef,
 ) =>
   Effect.gen(function* () {
