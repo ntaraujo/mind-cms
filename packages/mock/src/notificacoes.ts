@@ -2,7 +2,9 @@ import { ORPCError } from "@orpc/server";
 
 import {
   contrato,
+  aparelhoNotificacaoIdSchema,
   notificacaoIdSchema,
+  type AparelhoNotificacaoId,
   type ClienteContrato,
   type ContextoAutenticado,
   type EmpresaId,
@@ -12,6 +14,7 @@ import {
   type EventoDominio,
   type EventoDominioId,
   type LeiturasNotificacoes,
+  type InscricaoPush,
   type Notificacao,
   type PreferenciasNotificacao,
   type UsuarioId,
@@ -48,6 +51,10 @@ interface CaixaDoAluno {
   readonly itens: Notificacao[];
   preferencias: PreferenciasNotificacao;
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
+  readonly aparelhos: Map<
+    string,
+    { id: AparelhoNotificacaoId; inscricao: InscricaoPush }
+  >;
 }
 
 /** Leituras mínimas, posteriores ao commit, sem uma sessão de aluno. */
@@ -93,6 +100,7 @@ export const criarMockNotificacoes = (
       itens: [],
       preferencias: PREFERENCIAS_PADRAO,
       ouvintes: new Set(),
+      aparelhos: new Map(),
     };
     caixas.set(chave, nova);
     return nova;
@@ -270,6 +278,22 @@ export const criarMockNotificacoes = (
 
   const rotas = contrato.notificacoes;
   return {
+    registrarAparelho: autenticada(rotas.registrarAparelho).handler(
+      ({ context, input }) => {
+        const aparelhos = caixaDe(
+          context.empresaId,
+          context.usuarioId,
+        ).aparelhos;
+        const existente = aparelhos.get(input.endpoint);
+        if (existente !== undefined) {
+          aparelhos.set(input.endpoint, { id: existente.id, inscricao: input });
+          return { aparelhoId: existente.id };
+        }
+        const id = aparelhoNotificacaoIdSchema.parse(crypto.randomUUID());
+        aparelhos.set(input.endpoint, { id, inscricao: input });
+        return { aparelhoId: id };
+      },
+    ),
     caixa: autenticada(rotas.caixa).handler(({ context }) =>
       caixaVisivel(context),
     ),
