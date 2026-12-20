@@ -45,14 +45,36 @@ export const Route = createFileRoute("/admin/dashboard")({
     const cursosComAbandono = [
       ...new Set(dashboard.aulasMaisAbandono.map((aula) => aula.cursoId)),
     ];
-    const cursos = await Promise.all(
+    // Se o Conteúdo falhar, falha só a seção das aulas, com a causa; os
+    // números de Métricas continuam na tela.
+    const leituras = await Promise.allSettled(
       cursosComAbandono.map((cursoId) => cliente.conteudo.curso({ cursoId })),
     );
+    const causas = leituras.flatMap((leitura) =>
+      leitura.status === "rejected"
+        ? [
+            leitura.reason instanceof Error
+              ? leitura.reason.message
+              : String(leitura.reason),
+          ]
+        : [],
+    );
+    const nomesDasAulas: NomesDasAulas =
+      causas.length > 0
+        ? { ok: false, causa: causas.join("; ") }
+        : {
+            ok: true,
+            nomes: indexarAulas(
+              leituras.flatMap((leitura) =>
+                leitura.status === "fulfilled" ? [leitura.value] : [],
+              ),
+            ),
+          };
     return {
       intervalo,
       dashboard,
       jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
-      cursos,
+      nomesDasAulas,
       eventos,
     };
   },
@@ -65,11 +87,15 @@ const numero = new Intl.NumberFormat("pt-BR");
 /** Quantas aulas a lista mostra antes de a pessoa pedir todas. */
 const AULAS_VISIVEIS = 5;
 
-interface AulaNomeada {
+export interface AulaNomeada {
   readonly titulo: string;
   readonly curso: string;
   readonly pilar: Pilar;
 }
+
+export type NomesDasAulas =
+  | { readonly ok: true; readonly nomes: ReadonlyMap<AulaId, AulaNomeada> }
+  | { readonly ok: false; readonly causa: string };
 
 const indexarAulas = (
   cursos: readonly { curso: CursoDetalhe; jornada: Jornada }[],
@@ -153,13 +179,26 @@ function LinhaAbandono({
 
 function AulasComMaisAbandono({
   aulas,
-  nomes,
+  nomesDasAulas,
 }: {
   aulas: readonly AulaAbandono[];
-  nomes: ReadonlyMap<AulaId, AulaNomeada>;
+  nomesDasAulas: NomesDasAulas;
 }) {
   const [todas, setTodas] = useState(false);
   const visiveis = todas ? aulas : aulas.slice(0, AULAS_VISIVEIS);
+  const linhas = nomesDasAulas.ok
+    ? aulas.map((aula) => ({
+        aula,
+        nome: nomesDasAulas.nomes.get(aula.aulaId),
+      }))
+    : [];
+  const semNome = linhas.filter(({ nome }) => nome === undefined).length;
+  // A falha dos nomes fica nesta seção; os indicadores acima continuam.
+  const falha = !nomesDasAulas.ok
+    ? `Não conseguimos os nomes das aulas no catálogo: ${nomesDasAulas.causa}`
+    : semNome > 0
+      ? `${plural(semNome, "aula do ranking não veio", "aulas do ranking não vieram")} no catálogo da empresa, então a lista não pode ser montada.`
+      : null;
 
   return (
     <Card className="gap-2 p-6 md:p-8">
@@ -170,7 +209,14 @@ function AulasComMaisAbandono({
         iniciaram. Só entram aulas iniciadas por{" "}
         {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais.
       </p>
-      {aulas.length === 0 ? (
+      {falha !== null ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-quadro bg-amarelo px-4 py-3 font-bold"
+        >
+          {falha}
+        </p>
+      ) : aulas.length === 0 ? (
         <p className="pt-4 font-bold">
           Nenhuma aula foi iniciada por {minimoPessoasNoDashboardDaEmpresa}{" "}
           pessoas ou mais neste recorte.
@@ -179,17 +225,12 @@ function AulasComMaisAbandono({
         <>
           <ol className="divide-y divide-border">
             {visiveis.map((aula) => {
-              const nome = nomes.get(aula.aulaId);
-              if (nome === undefined) {
-                throw new Error(
-                  `A aula ${aula.aulaId} do dashboard não está no curso ${aula.cursoId} do catálogo`,
-                );
-              }
-              return (
+              const item = linhas.find((linha) => linha.aula === aula);
+              return item === undefined || item.nome === undefined ? null : (
                 <LinhaAbandono
                   key={`${aula.cursoId}|${aula.aulaId}`}
                   aula={aula}
-                  nome={nome}
+                  nome={item.nome}
                 />
               );
             })}
@@ -328,7 +369,7 @@ function InscritosEPresentes({
 }
 
 function TelaDashboard() {
-  const { intervalo, dashboard, jornadas, cursos, eventos } =
+  const { intervalo, dashboard, jornadas, nomesDasAulas, eventos } =
     Route.useLoaderData();
   const { periodo, jornada } = Route.useSearch();
   const { empresa } = Route.useRouteContext();
@@ -385,7 +426,7 @@ function TelaDashboard() {
 
       <AulasComMaisAbandono
         aulas={dashboard.aulasMaisAbandono}
-        nomes={indexarAulas(cursos)}
+        nomesDasAulas={nomesDasAulas}
       />
 
       <InscritosEPresentes
