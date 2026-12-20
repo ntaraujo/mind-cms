@@ -11,6 +11,8 @@ export interface ResolvedorContextos {
   readonly chaveApi: () => ContextoChaveApi | null;
 }
 
+export type Definidores = ReturnType<typeof criarDefinidores>;
+
 export const criarDefinidores = (resolver: ResolvedorContextos) => ({
   publica: <T extends RotaImplementavel<"publico">>(rota: T) =>
     implement(rota).$context<Record<never, never>>(),
