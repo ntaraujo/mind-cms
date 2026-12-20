@@ -98,9 +98,9 @@ const porNotificacao = z.strictObject({ notificacaoId: notificacaoIdSchema });
 
 export const notificacoesContrato = {
   registrarAparelho: rotaAutenticada((base) =>
-    base.input(inscricaoPushSchema).output(
-      z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema }),
-    ),
+    base
+      .input(inscricaoPushSchema)
+      .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
   ),
   caixa: rotaAutenticada((base) => base.output(caixaNotificacoesSchema)),
   marcarLida: rotaAutenticada((base) =>

@@ -44,7 +44,10 @@ const dataDoEncontro = new Intl.DateTimeFormat("pt-BR", {
 
 interface CaixaDoAluno {
   readonly itens: Notificacao[];
-  readonly aparelhos: Map<string, { readonly id: AparelhoNotificacaoId; readonly inscricao: InscricaoPush }>;
+  readonly aparelhos: Map<
+    string,
+    { readonly id: AparelhoNotificacaoId; readonly inscricao: InscricaoPush }
+  >;
   preferencias: PreferenciasNotificacao;
   readonly ouvintes: Set<(notificacao: Notificacao) => void>;
 }
@@ -254,9 +257,10 @@ export const criarMockNotificacoes = (
       ({ context, input }) => {
         const caixa = caixaDe(context.empresaId, context.usuarioId);
         const anterior = caixa.aparelhos.get(input.endpoint);
-        const id = anterior === undefined
-          ? aparelhoNotificacaoIdSchema.parse(crypto.randomUUID())
-          : anterior.id;
+        const id =
+          anterior === undefined
+            ? aparelhoNotificacaoIdSchema.parse(crypto.randomUUID())
+            : anterior.id;
         caixa.aparelhos.set(input.endpoint, { id, inscricao: input });
         return { aparelhoId: id };
       },

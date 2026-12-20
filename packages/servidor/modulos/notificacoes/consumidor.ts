@@ -35,7 +35,10 @@ export interface FontesNotificacao {
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
     aulaId: AulaId,
-  ) => Effect.Effect<{ readonly titulo: string; readonly acao: string } | null, FalhaLeituraNotificacao>;
+  ) => Effect.Effect<
+    { readonly titulo: string; readonly acao: string } | null,
+    FalhaLeituraNotificacao
+  >;
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -49,43 +52,52 @@ const dataDoEncontro = new Intl.DateTimeFormat("pt-BR", {
 
 const gravar = (
   transacao: TransacaoComContexto,
-  { empresaId, usuarioId }: { readonly empresaId: EmpresaId; readonly usuarioId: UsuarioId },
+  {
+    empresaId,
+    usuarioId,
+  }: { readonly empresaId: EmpresaId; readonly usuarioId: UsuarioId },
   origem: EventoDominioId,
   ocorridaEm: string,
   agora: number,
   dados: Omit<Notificacao, "id" | "criadaEm" | "lidaEm">,
   encontro: EventoAoVivoId | null,
-) => Effect.gen(function* () {
-  const id = notificacaoIdSchema.parse(crypto.randomUUID());
-  const lidaEm = agora - Date.parse(ocorridaEm) > DIA_MS ? ocorridaEm : null;
-  const gravadas = yield* transacao.consultas.insert(notificacoesEnviadas)
-    .values({
-      empresaId,
-      usuarioId,
-      origem,
-      id,
-      encontro,
-      lidaEm,
-      dados: { ...dados, id, criadaEm: ocorridaEm },
-    })
-    .onConflictDoNothing({ target: [
-      notificacoesEnviadas.empresaId,
-      notificacoesEnviadas.usuarioId,
-      notificacoesEnviadas.origem,
-    ] })
-    .returning({ id: notificacoesEnviadas.id });
-  if (gravadas.length === 0) return;
-  yield* transacao.registrarEvento({
-    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-    versao: 1,
-    empresa: empresaId,
-    ocorridoEm: new Date(agora).toISOString(),
-    tipo: "notificacao.enviada",
-    payload: { notificacaoId: id, usuarioId, tipo: dados.tipo },
+) =>
+  Effect.gen(function* () {
+    const id = notificacaoIdSchema.parse(crypto.randomUUID());
+    const lidaEm = agora - Date.parse(ocorridaEm) > DIA_MS ? ocorridaEm : null;
+    const gravadas = yield* transacao.consultas
+      .insert(notificacoesEnviadas)
+      .values({
+        empresaId,
+        usuarioId,
+        origem,
+        id,
+        encontro,
+        lidaEm,
+        dados: { ...dados, id, criadaEm: ocorridaEm },
+      })
+      .onConflictDoNothing({
+        target: [
+          notificacoesEnviadas.empresaId,
+          notificacoesEnviadas.usuarioId,
+          notificacoesEnviadas.origem,
+        ],
+      })
+      .returning({ id: notificacoesEnviadas.id });
+    if (gravadas.length === 0) return;
+    yield* transacao.registrarEvento({
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      versao: 1,
+      empresa: empresaId,
+      ocorridoEm: new Date(agora).toISOString(),
+      tipo: "notificacao.enviada",
+      payload: { notificacaoId: id, usuarioId, tipo: dados.tipo },
+    });
   });
-});
 
-class PreferenciaNaoRetornada extends Data.TaggedError("PreferenciaNaoRetornada")<{}> {}
+class PreferenciaNaoRetornada extends Data.TaggedError(
+  "PreferenciaNaoRetornada",
+)<{}> {}
 
 /**
  * Serializa escritas para o mesmo aluno por meio da sua linha de preferências.
@@ -94,91 +106,134 @@ class PreferenciaNaoRetornada extends Data.TaggedError("PreferenciaNaoRetornada"
 const estadoEmOrdem = (
   { consultas }: TransacaoComContexto,
   dono: { readonly empresaId: EmpresaId; readonly usuarioId: UsuarioId },
-) => Effect.gen(function* () {
-  const [linha] = yield* consultas.insert(preferenciasNotificacao)
-    .values({ ...dono, preferencias: preferenciasNotificacaoPadrao })
-    .onConflictDoUpdate({
-      target: [preferenciasNotificacao.empresaId, preferenciasNotificacao.usuarioId],
-      set: { usuarioId: dono.usuarioId },
-    })
-    .returning({ preferencias: preferenciasNotificacao.preferencias });
-  if (linha === undefined) return yield* new PreferenciaNaoRetornada();
-  return linha.preferencias;
-});
+) =>
+  Effect.gen(function* () {
+    const [linha] = yield* consultas
+      .insert(preferenciasNotificacao)
+      .values({ ...dono, preferencias: preferenciasNotificacaoPadrao })
+      .onConflictDoUpdate({
+        target: [
+          preferenciasNotificacao.empresaId,
+          preferenciasNotificacao.usuarioId,
+        ],
+        set: { usuarioId: dono.usuarioId },
+      })
+      .returning({ preferencias: preferenciasNotificacao.preferencias });
+    if (linha === undefined) return yield* new PreferenciaNaoRetornada();
+    return linha.preferencias;
+  });
 
 export const consumirNotificacao = (
   transacao: TransacaoComContexto,
   evento: EventoDominio,
   fontes: FontesNotificacao,
-) => Effect.gen(function* () {
-  const agora = yield* Clock.currentTimeMillis;
-  switch (evento.tipo) {
-    case "evento.agendado": {
-      const resumo = evento.payload;
-      if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora) return;
-      const destinatarios = yield* fontes.alunosElegiveis(evento.empresa, resumo.jornadaId)
-        .pipe(Effect.timeout("30 seconds"));
-      // Ordem estável de aquisição para eventos concorrentes com vários alunos.
-      for (const usuarioId of [...new Set(destinatarios)].sort()) {
+) =>
+  Effect.gen(function* () {
+    const agora = yield* Clock.currentTimeMillis;
+    switch (evento.tipo) {
+      case "evento.agendado": {
+        const resumo = evento.payload;
+        if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
+          return;
+        const destinatarios = yield* fontes
+          .alunosElegiveis(evento.empresa, resumo.jornadaId)
+          .pipe(Effect.timeout("30 seconds"));
+        // Ordem estável de aquisição para eventos concorrentes com vários alunos.
+        for (const usuarioId of [...new Set(destinatarios)].sort()) {
+          const dono = { empresaId: evento.empresa, usuarioId };
+          const preferencias = yield* estadoEmOrdem(transacao, dono);
+          if (!preferencias.evento) continue;
+          const anteriores = yield* transacao.consultas
+            .select({ eventoId: encontrosConfirmadosNotificacao.eventoId })
+            .from(encontrosConfirmadosNotificacao)
+            .where(
+              and(
+                eq(encontrosConfirmadosNotificacao.empresaId, dono.empresaId),
+                eq(encontrosConfirmadosNotificacao.usuarioId, dono.usuarioId),
+                eq(encontrosConfirmadosNotificacao.eventoId, resumo.id),
+              ),
+            );
+          yield* gravar(
+            transacao,
+            dono,
+            evento.id,
+            evento.ocorridoEm,
+            agora,
+            {
+              tipo: "evento",
+              titulo: `Novo encontro: ${resumo.titulo}`,
+              texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
+              destino: { tipo: "evento", eventoId: resumo.id },
+              acaoRapida:
+                anteriores.length === 0
+                  ? { tipo: "confirmar_presenca", eventoId: resumo.id }
+                  : null,
+            },
+            resumo.id,
+          );
+        }
+        return;
+      }
+      case "inscricao.confirmada": {
+        const { usuarioId, eventoId } = evento.payload;
         const dono = { empresaId: evento.empresa, usuarioId };
         const preferencias = yield* estadoEmOrdem(transacao, dono);
-        if (!preferencias.evento) continue;
-        const anteriores = yield* transacao.consultas.select({ eventoId: encontrosConfirmadosNotificacao.eventoId })
-          .from(encontrosConfirmadosNotificacao)
-          .where(and(
-            eq(encontrosConfirmadosNotificacao.empresaId, dono.empresaId),
-            eq(encontrosConfirmadosNotificacao.usuarioId, dono.usuarioId),
-            eq(encontrosConfirmadosNotificacao.eventoId, resumo.id),
-          ));
-        yield* gravar(transacao, dono, evento.id, evento.ocorridoEm, agora, {
-          tipo: "evento",
-          titulo: `Novo encontro: ${resumo.titulo}`,
-          texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
-          destino: { tipo: "evento", eventoId: resumo.id },
-          acaoRapida: anteriores.length === 0
-            ? { tipo: "confirmar_presenca", eventoId: resumo.id } : null,
-        }, resumo.id);
+        yield* transacao.consultas
+          .insert(encontrosConfirmadosNotificacao)
+          .values({ ...dono, eventoId })
+          .onConflictDoNothing();
+        yield* transacao.consultas
+          .update(notificacoesEnviadas)
+          .set({ acaoConcluida: true })
+          .where(
+            and(mesmoDono(dono), eq(notificacoesEnviadas.encontro, eventoId)),
+          );
+        if (!preferencias.evento) return;
+        yield* gravar(
+          transacao,
+          dono,
+          evento.id,
+          evento.ocorridoEm,
+          agora,
+          {
+            tipo: "evento",
+            titulo: "Presença confirmada",
+            texto: "Seu ingresso para o encontro está pronto.",
+            destino: { tipo: "evento", eventoId },
+            acaoRapida: null,
+          },
+          eventoId,
+        );
+        return;
       }
-      return;
+      case "aula.concluida": {
+        if (agora - Date.parse(evento.ocorridoEm) > JANELA_LEMBRETE_MS) return;
+        const { usuarioId, aulaId } = evento.payload;
+        const dono = { empresaId: evento.empresa, usuarioId };
+        const preferencias = yield* estadoEmOrdem(transacao, dono);
+        if (!preferencias.lembrete_reflexao) return;
+        const lembrete = yield* fontes
+          .lembreteDaAula(evento.empresa, usuarioId, aulaId)
+          .pipe(Effect.timeout("30 seconds"));
+        if (lembrete === null) return;
+        yield* gravar(
+          transacao,
+          dono,
+          evento.id,
+          evento.ocorridoEm,
+          agora,
+          {
+            tipo: "lembrete_reflexao",
+            titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
+            texto: lembrete.acao,
+            destino: { tipo: "aula", aulaId },
+            acaoRapida: null,
+          },
+          null,
+        );
+        return;
+      }
+      default:
+        return;
     }
-    case "inscricao.confirmada": {
-      const { usuarioId, eventoId } = evento.payload;
-      const dono = { empresaId: evento.empresa, usuarioId };
-      const preferencias = yield* estadoEmOrdem(transacao, dono);
-      yield* transacao.consultas.insert(encontrosConfirmadosNotificacao)
-        .values({ ...dono, eventoId }).onConflictDoNothing();
-      yield* transacao.consultas.update(notificacoesEnviadas)
-        .set({ acaoConcluida: true })
-        .where(and(mesmoDono(dono), eq(notificacoesEnviadas.encontro, eventoId)));
-      if (!preferencias.evento) return;
-      yield* gravar(transacao, dono, evento.id, evento.ocorridoEm, agora, {
-        tipo: "evento",
-        titulo: "Presença confirmada",
-        texto: "Seu ingresso para o encontro está pronto.",
-        destino: { tipo: "evento", eventoId },
-        acaoRapida: null,
-      }, eventoId);
-      return;
-    }
-    case "aula.concluida": {
-      if (agora - Date.parse(evento.ocorridoEm) > JANELA_LEMBRETE_MS) return;
-      const { usuarioId, aulaId } = evento.payload;
-      const dono = { empresaId: evento.empresa, usuarioId };
-      const preferencias = yield* estadoEmOrdem(transacao, dono);
-      if (!preferencias.lembrete_reflexao) return;
-      const lembrete = yield* fontes.lembreteDaAula(evento.empresa, usuarioId, aulaId)
-        .pipe(Effect.timeout("30 seconds"));
-      if (lembrete === null) return;
-      yield* gravar(transacao, dono, evento.id, evento.ocorridoEm, agora, {
-        tipo: "lembrete_reflexao",
-        titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
-        texto: lembrete.acao,
-        destino: { tipo: "aula", aulaId },
-        acaoRapida: null,
-      }, null);
-      return;
-    }
-    default:
-      return;
-  }
-});
+  });

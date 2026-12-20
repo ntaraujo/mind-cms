@@ -49,9 +49,16 @@ export const aparelhosNotificacao = pgTable.withRLS(
   (t) => {
     const regra = acesso(sql`${t.empresaId}`, sql`${t.usuarioId}`);
     return [
-      unique("notificacao_aparelho_por_dono").on(t.empresaId, t.usuarioId, t.endpoint),
+      unique("notificacao_aparelho_por_dono").on(
+        t.empresaId,
+        t.usuarioId,
+        t.endpoint,
+      ),
       pgPolicy("notificacao_aparelho_dono", {
-        for: "all", to: papelAplicacao, using: regra, withCheck: regra,
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
       }),
     ];
   },
@@ -61,14 +68,19 @@ export const preferenciasNotificacao = pgTable.withRLS(
   "notificacao_preferencias",
   {
     ...dadosDono(),
-    preferencias: jsonb("preferencias").notNull().$type<PreferenciasNotificacao>(),
+    preferencias: jsonb("preferencias")
+      .notNull()
+      .$type<PreferenciasNotificacao>(),
   },
   (t) => {
     const regra = acesso(sql`${t.empresaId}`, sql`${t.usuarioId}`);
     return [
       primaryKey({ columns: [t.empresaId, t.usuarioId] }),
       pgPolicy("notificacao_preferencia_dono", {
-        for: "all", to: papelAplicacao, using: regra, withCheck: regra,
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
       }),
     ];
   },
@@ -89,11 +101,26 @@ export const notificacoesEnviadas = pgTable.withRLS(
   (t) => {
     const regra = acesso(sql`${t.empresaId}`, sql`${t.usuarioId}`);
     return [
-      unique("notificacao_por_fato_e_dono").on(t.empresaId, t.usuarioId, t.origem),
-      index("notificacao_caixa_por_dono").on(t.empresaId, t.usuarioId, t.sequencia),
-      index("notificacao_encontro_por_dono").on(t.empresaId, t.usuarioId, t.encontro),
+      unique("notificacao_por_fato_e_dono").on(
+        t.empresaId,
+        t.usuarioId,
+        t.origem,
+      ),
+      index("notificacao_caixa_por_dono").on(
+        t.empresaId,
+        t.usuarioId,
+        t.sequencia,
+      ),
+      index("notificacao_encontro_por_dono").on(
+        t.empresaId,
+        t.usuarioId,
+        t.encontro,
+      ),
       pgPolicy("notificacao_enviada_dono", {
-        for: "all", to: papelAplicacao, using: regra, withCheck: regra,
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
       }),
     ];
   },
@@ -110,7 +137,10 @@ export const encontrosConfirmadosNotificacao = pgTable.withRLS(
     return [
       primaryKey({ columns: [t.empresaId, t.usuarioId, t.eventoId] }),
       pgPolicy("notificacao_encontro_confirmado_dono", {
-        for: "all", to: papelAplicacao, using: regra, withCheck: regra,
+        for: "all",
+        to: papelAplicacao,
+        using: regra,
+        withCheck: regra,
       }),
     ];
   },

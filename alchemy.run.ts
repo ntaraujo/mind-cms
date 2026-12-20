@@ -9,6 +9,7 @@ import {
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "./packages/servidor/src/banco/config-local";
+import type { NotificacoesDaEmpresa } from "./packages/servidor/modulos/notificacoes/tempo-real";
 import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sala";
 import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
 import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
@@ -88,6 +89,9 @@ export const Worker = Cloudflare.Worker("Servidor", {
     PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
     MIDIA: Midia,
+    NOTIFICACOES_TEMPO_REAL: Cloudflare.DurableObject<NotificacoesDaEmpresa>(
+      "NotificacoesDaEmpresa",
+    ),
     QR_SESSAO: Cloudflare.DurableObject<QrSessao>("QrSessao"),
     MIDIA_UPLOAD: Cloudflare.R2.S3Credentials(Midia, { access: "write" }),
     MIDIA_ORIGEM: Cloudflare.Worker.URL,
