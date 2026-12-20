@@ -65,7 +65,9 @@ export const registrarRecebimentos = <E, R, EP, RP>(
         yield* banco
           .executar(contexto, (transacao) =>
             Effect.gen(function* () {
-              if (yield* transacao.registrarRecebimento(evento)) {
+              if (
+                yield* transacao.registrarRecebimento(evento, { tipo: "comum" })
+              ) {
                 yield* consumir(transacao, evento);
               }
             }),

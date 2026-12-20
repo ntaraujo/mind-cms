@@ -29,6 +29,14 @@ export type ContextoExecucaoBanco = ContextoBanco | ContextoGlobalConfiguracao;
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
 
+type EscopoRecebimento =
+  | { readonly tipo: "comum" }
+  | {
+      readonly tipo: "recomendacao";
+      readonly empresaId: EmpresaId;
+      readonly usuarioId: UsuarioId;
+    };
+
 export interface TransacaoComContexto {
   readonly consultas: Pick<
     TransacaoPg,
@@ -39,6 +47,7 @@ export interface TransacaoComContexto {
   ) => Effect.Effect<void, ErroBanco>;
   readonly registrarRecebimento: (
     evento: EventoDominio,
+    escopo: EscopoRecebimento,
   ) => Effect.Effect<boolean, ErroBanco>;
   readonly transacaoAninhada: <A, E, R>(
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
@@ -124,16 +133,32 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
               });
               yield* Ref.update(eventos, (atuais) => [...atuais, evento]);
             }),
-          registrarRecebimento: (evento) =>
+          registrarRecebimento: (evento, escopo) =>
             Effect.gen(function* () {
+              const recorte =
+                escopo.tipo === "comum"
+                  ? {
+                      escopo: escopo.tipo,
+                      empresaId: evento.empresa,
+                    }
+                  : {
+                      escopo: JSON.stringify([
+                        escopo.tipo,
+                        escopo.empresaId,
+                        escopo.usuarioId,
+                      ]),
+                      empresaId: escopo.empresaId,
+                    };
               const inseridos = yield* tx
                 .insert(eventosRecebidos)
                 .values({
                   id: evento.id,
                   tipo: evento.tipo,
-                  empresaId: evento.empresa,
+                  ...recorte,
                 })
-                .onConflictDoNothing()
+                .onConflictDoNothing({
+                  target: [eventosRecebidos.id, eventosRecebidos.escopo],
+                })
                 .returning({ id: eventosRecebidos.id });
               return inseridos.length === 1;
             }),
