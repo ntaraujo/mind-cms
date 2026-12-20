@@ -52,6 +52,7 @@ Formato: decisão · por quê · alternativas descartadas.
 
 ## Front-end
 
+- **Tiptap para o editor em blocos** (#17): a integração React e o StarterKit oferecem edição estruturada compatível com os tipos de texto do contrato; o PR #57 já adotou Tiptap 3.35.3. A interface limita os recursos ao conteúdo persistido. Alternativa: BlockNote.
 - **Parâmetros de URL opcionais na borda** (#41): `voltarPara`, `busca` e `pilar` permanecem opcionais em `packages/ui/src/routes/entrar.tsx` e `catalogo.tsx` por serem parâmetros de URL decodificados na borda; a ausência representa ausência real de redirecionamento ou filtro. Descartado: tornar os campos obrigatórios ou inventar valor padrão.
 - **Exceção pontual para `packages/ui/src/routeTree.gen.ts` gerado pelo TanStack Router** (#41): o gerador 1.169.1 emite `as any`; remover gera 11 erros TS2353 e `disableTypes` apaga a tipagem das rotas. O arquivo gerado permanece incluído no typecheck, sem `@ts-nocheck` nem supressão manual; o código autoral continua sem `any`/`as`. Descartado: desligar a geração de tipos ou suprimir o typecheck do arquivo.
 
