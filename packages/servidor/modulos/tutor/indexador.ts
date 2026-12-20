@@ -160,12 +160,21 @@ export const indexarAulaPublicadaTutor = (
       try: () => leitor.aulaAtual({ aulaId }),
       catch: (causa) => new FalhaCargaTutor({ causa }),
     }).pipe(
-      Effect.map(({ aula, cursoId, versaoId }) => ({
-        chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
-        material: {
-          fontes: fontesDaAula(aula),
-        },
-      })),
+      Effect.flatMap(({ aula, cursoId, versaoId }) => {
+        if (aula.blocos.some(({ tipo }) => tipo === "video")) {
+          return Effect.fail(
+            new FalhaCargaTutor({
+              causa: new Error(
+                "A leitura autorizada da transcrição publicada ainda não está disponível",
+              ),
+            }),
+          );
+        }
+        return Effect.succeed({
+          chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
+          material: { fontes: fontesDaAula(aula) },
+        });
+      }),
     ),
   );
 
