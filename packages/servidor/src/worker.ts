@@ -4,6 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
+import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
 import { registrarRecebimentos } from "./eventos/consumidor";
 import { criarPublicadorFila } from "./eventos/fila";
@@ -37,18 +38,25 @@ const agendarExpurgoPrivacidade = (
       new Error("Falha ao agendar expurgo do marcador", { cause }),
   }).pipe(Effect.timeout("30 seconds"));
 
+const criarBancoWorker = (env: WorkerEnv) =>
+  criarServicoBanco(
+    env.CONEXAO_BANCO.connectionString,
+    criarPublicadorFila(env.FILA_EVENTOS),
+  );
+
 const consumirLote = (
   mensagens: ReadonlyArray<{ readonly body: unknown }>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
-    const banco = yield* criarServicoBanco(
-      env.CONEXAO_BANCO.connectionString,
-      criarPublicadorFila(env.FILA_EVENTOS),
-    );
+    const banco = yield* criarBancoWorker(env);
     yield* registrarRecebimentos(
       mensagens.map((mensagem) => mensagem.body),
-      consumirEventoPrivacidade,
+      (transacao, evento) =>
+        Effect.gen(function* () {
+          yield* consumirEventoPrivacidade(transacao, evento);
+          yield* projetarEvento(transacao.consultas, evento);
+        }),
       (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
