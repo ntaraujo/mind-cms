@@ -13,12 +13,16 @@ import {
   criarServicoAoVivo,
   type CoordenadorQrSala,
   type ResolverPacoteAoVivo,
+  type ResolverEmpresaAoVivo,
+  type VerificarGravacaoAoVivo,
 } from "./servico";
 
 export interface DependenciasAoVivo {
   readonly banco: ReturnType<typeof criarServicoBanco>;
   readonly qr: CoordenadorQrSala;
   readonly resolverPacote: ResolverPacoteAoVivo;
+  readonly resolverEmpresa: ResolverEmpresaAoVivo;
+  readonly verificarGravacao: VerificarGravacaoAoVivo;
 }
 type Erros = {
   readonly SEM_PERMISSAO: (options: { cause: AoVivoSemPermissao }) => Error;
@@ -59,7 +63,13 @@ const traduzir = (errors: Erros, causa: Error) => {
 
 export const criarRotasAoVivo = (
   { autenticada, comChaveApi }: ReturnType<typeof criarDefinidores>,
-  { banco, qr, resolverPacote }: DependenciasAoVivo,
+  {
+    banco,
+    qr,
+    resolverPacote,
+    resolverEmpresa,
+    verificarGravacao,
+  }: DependenciasAoVivo,
 ) => {
   const executarServico = <A, E extends Error>(
     corpo: (servico: Servico) => Effect.Effect<A, E>,
@@ -67,7 +77,15 @@ export const criarRotasAoVivo = (
     Effect.scoped(
       banco.pipe(
         Effect.flatMap((db) =>
-          corpo(criarServicoAoVivo(db, qr, resolverPacote)),
+          corpo(
+            criarServicoAoVivo(
+              db,
+              qr,
+              resolverPacote,
+              resolverEmpresa,
+              verificarGravacao,
+            ),
+          ),
         ),
       ),
     );
@@ -106,14 +124,22 @@ export const criarRotasAoVivo = (
 
   const a = contrato.eventosAoVivo;
   return {
-    agenda: autenticada(a.agenda).handler(({ context, errors }) =>
-      executar(errors, (s) => s.agenda(context)),
+    agenda: autenticada(a.agenda).handler(({ context, errors, input }) =>
+      executar(errors, (s) =>
+        s.agenda(context, "empresaId" in input ? input.empresaId : null),
+      ),
     ),
     daEmpresa: autenticada(a.daEmpresa).handler(({ context, errors }) =>
       executar(errors, (s) => s.daEmpresa(context)),
     ),
     detalhe: autenticada(a.detalhe).handler(({ context, errors, input }) =>
-      executar(errors, (s) => s.detalhe(context, input.eventoId)),
+      executar(errors, (s) =>
+        s.detalhe(
+          context,
+          input.eventoId,
+          "empresaId" in input ? input.empresaId : null,
+        ),
+      ),
     ),
     criarEvento: autenticada(a.criarEvento).handler(
       ({ context, errors, input }) =>
@@ -132,11 +158,22 @@ export const criarRotasAoVivo = (
     credenciar: autenticada(a.credenciar).handler(
       ({ context, errors, input }) =>
         executar(errors, (s) =>
-          s.credenciar(context, input.eventoId, input.codigoQr),
+          s.credenciar(
+            context,
+            input.empresaId,
+            input.eventoId,
+            input.codigoQr,
+          ),
         ),
     ),
     qrSala: autenticada(a.qrSala).handler(({ context, errors, input }) =>
-      executarQr(errors, (s) => s.qrSala(context, input.sessaoId)),
+      executarQr(errors, (s) =>
+        s.qrSala(
+          context,
+          input.sessaoId,
+          "empresaId" in input ? input.empresaId : null,
+        ),
+      ),
     ),
     registrarPresencaQr: autenticada(a.registrarPresencaQr).handler(
       ({ context, errors, input }) =>

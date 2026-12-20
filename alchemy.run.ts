@@ -42,6 +42,7 @@ const origemPostgresLocal = (database: string) => ({
 });
 
 export const FilaEventos = Cloudflare.Queues.Queue("FilaEventos");
+export const FilaEventosMorta = Cloudflare.Queues.Queue("FilaEventosMorta");
 export const Midia = Cloudflare.R2.Bucket("Midia", {
   publicAccess: false,
   cors: Effect.gen(function* () {
@@ -87,6 +88,7 @@ export const Worker = Cloudflare.Worker("Servidor", {
     }),
     PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
+    INTEGRACOES_CHAVE_PROTECAO: Config.Redacted("INTEGRACOES_CHAVE_PROTECAO"),
     MIDIA: Midia,
     SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
     QR_SESSAO: Cloudflare.DurableObject<QrSessao>("QrSessao"),
@@ -109,11 +111,14 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* () {
     const fila = yield* FilaEventos;
+    const filaMorta = yield* FilaEventosMorta;
     yield* Midia;
     const worker = yield* Worker;
     yield* Cloudflare.Queues.Consumer("ConsumidorEventos", {
       queueId: fila.queueId,
       scriptName: worker.workerName,
+      deadLetterQueue: filaMorta.queueName,
+      settings: { batchSize: 1, maxRetries: 3 },
     });
     return {
       url: worker.url,

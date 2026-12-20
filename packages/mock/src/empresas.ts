@@ -39,6 +39,10 @@ export const criarMockEmpresas = (
   const rotas = contrato.empresas;
 
   return {
+    existe: autenticada(rotas.existe).handler(({ context, input, errors }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      return empresas.has(input.empresaId);
+    }),
     listar: autenticada(rotas.listar).handler(({ context, errors }) => {
       if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
       return [...empresas.values()].sort(
@@ -62,6 +66,17 @@ export const criarMockEmpresas = (
         if (empresa === undefined) throw errors.NAO_ENCONTRADO();
         empresas.set(input.empresaId, { ...empresa, pacote: input.pacote });
         return input.pacote;
+      },
+    ),
+    alterarRetencao: autenticada(rotas.alterarRetencao).handler(
+      ({ context, errors, input }) => {
+        if (!context.papeis.includes("plataforma")) {
+          throw errors.SEM_PERMISSAO();
+        }
+        const empresa = empresas.get(input.empresaId);
+        if (empresa === undefined) throw errors.NAO_ENCONTRADO();
+        empresas.set(input.empresaId, { ...empresa, retencao: input.retencao });
+        return input.retencao;
       },
     ),
     configuracao: autenticada(rotas.configuracao).handler(

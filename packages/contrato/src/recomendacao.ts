@@ -2,7 +2,13 @@ import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
-import { aulaIdSchema, cursoIdSchema, jornadaIdSchema } from "./ids";
+import {
+  aulaIdSchema,
+  cursoIdSchema,
+  jornadaIdSchema,
+  moduloIdSchema,
+  usuarioIdSchema,
+} from "./ids";
 import { rotaAutenticada } from "./rota";
 
 export const obrigatorioSchema = z.strictObject({
@@ -122,9 +128,85 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
+const objetoSinalSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
+  z.strictObject({ tipo: z.literal("jornada"), jornadaId: jornadaIdSchema }),
+]);
+
+export const indicadorSinalSchema = z.strictObject({
+  tipo: z.literal("indicador"),
+  indicador: z.enum(["estresse", "proposito", "seguranca-psicologica"]),
+  nivel: z.enum(["baixo", "medio", "alto"]),
+});
+export type IndicadorSinal = z.infer<typeof indicadorSinalSchema>;
+
+export const sinalIntegracaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    tipo: z.literal("prioridade"),
+    objeto: objetoSinalSchema,
+    prioridade: z.number(),
+  }),
+  z.strictObject({
+    tipo: z.literal("obrigatorio"),
+    cursoId: cursoIdSchema,
+    prazo: z.iso.date(),
+  }),
+  z.strictObject({
+    tipo: z.literal("lembrete"),
+    executarEm: z.iso.datetime(),
+  }),
+  z.strictObject({
+    tipo: z.literal("contexto-tutor"),
+    resumo: z.string().trim().min(1),
+  }),
+  z.strictObject({
+    tipo: z.literal("checkin"),
+    moduloId: moduloIdSchema,
+  }),
+]);
+export type SinalIntegracao = z.infer<typeof sinalIntegracaoSchema>;
+
+const camposSinalSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  validoAte: z.iso.datetime().nullable(),
+  textoVisivel: z.string().trim().min(1).nullable(),
+});
+export const receberSinalIntegracaoSchema = camposSinalSchema.extend({
+  sinal: sinalIntegracaoSchema,
+});
+export type ReceberSinalIntegracao = z.infer<
+  typeof receberSinalIntegracaoSchema
+>;
+
+// O horário e a empresa são do envelope; a origem é determinada pelo produtor.
+export const sinalRecebidoPayloadSchema = z.union([
+  camposSinalSchema.extend({
+    sinal: indicadorSinalSchema,
+    origem: z.strictObject({ tipo: z.literal("bem-estar") }),
+  }),
+  camposSinalSchema.extend({
+    sinal: z.union([sinalIntegracaoSchema, indicadorSinalSchema]),
+    origem: z.strictObject({
+      tipo: z.literal("integracao"),
+      chaveApiId: z.string().min(1),
+    }),
+  }),
+]);
+export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
+
+export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
+export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
+
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
   ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
+  /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
+  inicioDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+  ),
+  ordemCatalogoDoAluno: rotaAutenticada((base) =>
+    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+  ),
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
     base

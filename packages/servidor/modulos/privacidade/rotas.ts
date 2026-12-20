@@ -4,15 +4,21 @@ import {
   type PrazosTitular,
   type RemoverTitularCliente,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 
 import type { ServicoBanco } from "../../src/banco/servico";
 import { implement } from "@orpc/server";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
-import { lerAuditoria } from "./auditoria";
+import {
+  AcessoNegado,
+  EscopoAuditoriaNaoEncontrado,
+  lerAuditoria,
+  type ConsultarEmpresaParaAuditoria,
+} from "./auditoria";
 import { registrarConsentimento } from "./consentimentos";
 import { mascararTexto } from "./mascaramento";
 import { lerMinhaPrivacidade } from "./minha-privacidade";
+import { listarPedidosTitular } from "./pedidos-plataforma";
 import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
 
 type ExecutarPrivacidade = <A, E>(
@@ -24,6 +30,7 @@ export const criarRotasPrivacidade = (
   executar: ExecutarPrivacidade,
   prazos: PrazosTitular,
   removerTitular: RemoverTitularCliente,
+  empresaExiste: ConsultarEmpresaParaAuditoria,
 ) => {
   const rotas = implement(contrato.privacidade).use(
     async ({ errors, next }) => {
@@ -73,12 +80,28 @@ export const criarRotasPrivacidade = (
           ),
         ),
     ),
-    lerAuditoria: rotas.lerAuditoria.handler(({ context, errors }) =>
-      executar(
-        lerAuditoria(context).pipe(
-          Effect.catchTag("AcessoNegado", (cause) =>
-            Effect.fail(errors.SEM_PERMISSAO({ cause })),
+    listarPedidosTitular: rotas.listarPedidosTitular.handler(
+      ({ context, input, errors }) =>
+        executar(
+          listarPedidosTitular(context, input).pipe(
+            Effect.catchTag("AcessoNegado", (cause) =>
+              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+            ),
           ),
+        ),
+    ),
+    lerAuditoria: rotas.lerAuditoria.handler(({ context, input, errors }) =>
+      executar(
+        lerAuditoria(context, input.empresaId, empresaExiste).pipe(
+          Effect.mapError((cause) => {
+            if (cause instanceof AcessoNegado)
+              return errors.SEM_PERMISSAO({ cause });
+            if (cause instanceof EscopoAuditoriaNaoEncontrado)
+              return errors.NAO_ENCONTRADO({ cause });
+            if (Cause.isTimeoutError(cause))
+              return errors.AUDITORIA_PRAZO_EXCEDIDO({ cause });
+            return errors.AUDITORIA_INDISPONIVEL({ cause });
+          }),
         ),
       ),
     ),
