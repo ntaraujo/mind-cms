@@ -6,6 +6,8 @@ import {
   type AulaAbandono,
   type AulaId,
   type CursoDetalhe,
+  type EventoAoVivoResumo,
+  type EventoPresenca,
   type Jornada,
   type Pilar,
 } from "@mind/contrato";
@@ -14,7 +16,12 @@ import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
-import { formatarDataLonga, plural, porcentagem } from "../../lib/formato";
+import {
+  formatarDataCurta,
+  formatarDataLonga,
+  plural,
+  porcentagem,
+} from "../../lib/formato";
 import {
   intervaloDoPeriodo,
   lerRecorte,
@@ -30,7 +37,7 @@ export const Route = createFileRoute("/admin/dashboard")({
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { cliente }, deps }) => {
     const intervalo = intervaloDoPeriodo(deps.periodo, new Date());
-    const [dashboard, catalogo] = await Promise.all([
+    const [dashboard, catalogo, eventos] = await Promise.all([
       cliente.metricas.dashboard({
         ...intervalo,
         jornadaId: deps.jornada === "todas" ? null : deps.jornada,
@@ -38,6 +45,8 @@ export const Route = createFileRoute("/admin/dashboard")({
         empresaId: null,
       }),
       cliente.conteudo.catalogo(),
+      // Eventos ao Vivo é dono do nome; Métricas só conta por id.
+      cliente.eventosAoVivo.daEmpresa({}),
     ]);
     // Métricas devolve ids; os nomes são do Conteúdo, um curso por vez.
     const cursosComAbandono = [
@@ -51,6 +60,7 @@ export const Route = createFileRoute("/admin/dashboard")({
       dashboard,
       jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
       cursos,
+      eventos,
     };
   },
   head: () => ({ meta: [{ title: "Dashboard · Painel da empresa" }] }),
@@ -287,8 +297,118 @@ function AulasComMaisAbandono({
   );
 }
 
+function LinhaEvento({
+  presenca,
+  evento,
+  jornada,
+}: {
+  presenca: EventoPresenca;
+  evento: EventoAoVivoResumo;
+  jornada: Jornada;
+}) {
+  const fracao =
+    presenca.inscritos === 0 ? 0 : presenca.presentes / presenca.inscritos;
+  return (
+    <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center md:gap-6">
+      <div className="min-w-0">
+        <p className="font-bold">{evento.titulo}</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-redondo",
+              corDoPilar[jornada.pilar].preenchimento,
+            )}
+          />
+          {formatarDataCurta(evento.inicio)} · {jornada.nome}
+        </p>
+      </div>
+      <BarraProgresso
+        fracao={fracao}
+        pilar={jornada.pilar}
+        rotulo={`${presenca.presentes} presentes de ${presenca.inscritos} inscritos em ${evento.titulo}`}
+      />
+      <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
+        <span className="text-titulo-3">
+          {numero.format(presenca.presentes)}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          presentes de {plural(presenca.inscritos, "inscrito", "inscritos")}
+        </span>
+      </p>
+    </li>
+  );
+}
+
+function InscritosEPresentes({
+  presencas,
+  eventos,
+  jornadas,
+}: {
+  presencas: readonly EventoPresenca[];
+  eventos: readonly EventoAoVivoResumo[];
+  jornadas: readonly Jornada[];
+}) {
+  const porId = new Map(eventos.map((evento) => [evento.id, evento]));
+  const linhas = presencas.map((presenca) => {
+    const evento = porId.get(presenca.eventoId);
+    const jornada =
+      evento === undefined
+        ? undefined
+        : jornadas.find((item) => item.id === evento.jornadaId);
+    return { presenca, evento, jornada };
+  });
+  // A falha de um nome fica nesta seção; os outros números continuam na tela.
+  const faltando = linhas.filter(
+    (linha) => linha.evento === undefined || linha.jornada === undefined,
+  );
+
+  return (
+    <Card className="gap-2 p-6 md:p-8">
+      <h2 className="text-titulo-3">Inscritos e presentes por evento</h2>
+      <p className="leitura text-sm text-muted-foreground">
+        Pessoas da empresa inscritas em cada evento no período e, delas, as que
+        tiveram presença registrada. Só entram eventos com{" "}
+        {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais.
+      </p>
+      {faltando.length > 0 ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-quadro bg-amarelo px-4 py-3 font-bold"
+        >
+          Não conseguimos montar esta lista:{" "}
+          {faltando.length === 1
+            ? "um evento contado"
+            : `${faltando.length} eventos contados`}{" "}
+          no período não veio na lista de eventos da empresa ou não tem a
+          jornada no pacote.
+        </p>
+      ) : presencas.length === 0 ? (
+        <p className="pt-4 font-bold">
+          Nenhum evento com {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais
+          neste recorte.
+        </p>
+      ) : (
+        <ol className="divide-y divide-border">
+          {linhas.map(({ presenca, evento, jornada }) =>
+            evento === undefined || jornada === undefined ? null : (
+              <LinhaEvento
+                key={presenca.eventoId}
+                presenca={presenca}
+                evento={evento}
+                jornada={jornada}
+              />
+            ),
+          )}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
 function TelaDashboard() {
-  const { intervalo, dashboard, jornadas, cursos } = Route.useLoaderData();
+  const { intervalo, dashboard, jornadas, cursos, eventos } =
+    Route.useLoaderData();
   const { periodo, jornada } = Route.useSearch();
   const { empresa } = Route.useRouteContext();
   const jornadaEscolhida =
@@ -340,6 +460,12 @@ function TelaDashboard() {
       <AulasComMaisAbandono
         aulas={dashboard.aulasMaisAbandono}
         nomes={indexarAulas(cursos)}
+      />
+
+      <InscritosEPresentes
+        presencas={dashboard.eventos}
+        eventos={eventos}
+        jornadas={jornadas}
       />
     </div>
   );
