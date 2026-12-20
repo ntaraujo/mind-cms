@@ -106,10 +106,6 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
   const rotas = (
     { autenticada }: Definidores,
     alunoDaEmpresa: (empresaId: EmpresaId, alunoId: UsuarioId) => boolean,
-    objetoDaEmpresa: (
-      empresaId: EmpresaId,
-      objeto: ObjetoPrioridade,
-    ) => boolean,
   ) => {
     const podeAdministrar = (contexto: ContextoAutenticado) =>
       contexto.papeis.includes("admin") ||
@@ -148,14 +144,14 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
         ({ context, input, errors }) => {
           if (
             !podeAdministrar(context) ||
-            (input.alvo !== undefined &&
-              input.alvo.empresaId !== context.empresaId)
+            (input.alvo !== null && input.alvo.empresaId !== context.empresaId)
           ) {
             registrarNegacao(context, "sobrescritas");
             throw errors.SEM_PERMISSAO();
           }
           if (
-            input.alvo?.camada === "aluno" &&
+            input.alvo !== null &&
+            input.alvo.camada === "aluno" &&
             !alunoDaEmpresa(context.empresaId, input.alvo.alunoId)
           ) {
             throw errors.NAO_ENCONTRADO();
@@ -163,8 +159,8 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
           return [...registros.values()].filter(
             (reg) =>
               reg.alvo.empresaId === context.empresaId &&
-              (input.chave === undefined || reg.dado.chave === input.chave) &&
-              (input.alvo === undefined || mesmoAlvo(reg.alvo, input.alvo)),
+              (input.chave === null || reg.dado.chave === input.chave) &&
+              (input.alvo === null || mesmoAlvo(reg.alvo, input.alvo)),
           );
         },
       ),
@@ -179,9 +175,8 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
           throw errors.SEM_PERMISSAO();
         }
         if (
-          (input.alvo.camada === "aluno" &&
-            !alunoDaEmpresa(context.empresaId, input.alvo.alunoId)) ||
-          !objetoDaEmpresa(context.empresaId, input.dado.valor.objeto)
+          input.alvo.camada === "aluno" &&
+          !alunoDaEmpresa(context.empresaId, input.alvo.alunoId)
         ) {
           throw errors.NAO_ENCONTRADO();
         }
@@ -190,10 +185,10 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
             mesmoAlvo(reg.alvo, input.alvo) &&
             identidadeObjeto(reg) === identidadeObjeto(input),
         );
-        const origem = {
+        const origem: Extract<Sobrescrita["origem"], { tipo: "usuario" }> = {
           tipo: "usuario",
           usuarioId: context.usuarioId,
-        } as const;
+        };
         if (
           anterior !== undefined &&
           JSON.stringify(anterior.dado) === JSON.stringify(input.dado) &&
@@ -207,8 +202,9 @@ export const criarMockConfiguracao = (inicio: Date, saida: SaidaEventos) => {
         const reg: Sobrescrita = {
           ...input,
           id:
-            anterior?.id ??
-            sobrescritaIdSchema.parse(`sobrescrita-${++sequencia}`),
+            anterior === undefined
+              ? sobrescritaIdSchema.parse(`sobrescrita-${++sequencia}`)
+              : anterior.id,
           origem,
         };
         registros.set(reg.id, reg);

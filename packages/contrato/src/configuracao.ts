@@ -113,6 +113,13 @@ export const configuracaoAlteradaPayloadSchema = z.strictObject({
   acao: z.enum(["gravada", "removida"]),
 });
 
+/** Ambos os filtros são explícitos: null representa ausência de filtro. */
+export const filtroSobrescritasSchema = z.strictObject({
+  chave: chaveAtribuicaoSchema.nullable(),
+  alvo: destinatarioAtribuicaoSchema.nullable(),
+});
+export type FiltroSobrescritas = z.infer<typeof filtroSobrescritasSchema>;
+
 export const configuracaoContrato = {
   cadeia: rotaAutenticada((base) =>
     base
@@ -126,12 +133,7 @@ export const configuracaoContrato = {
   ),
   sobrescritas: rotaAutenticada((base) =>
     base
-      .input(
-        z.strictObject({
-          chave: chaveAtribuicaoSchema.optional(),
-          alvo: destinatarioAtribuicaoSchema.optional(),
-        }),
-      )
+      .input(filtroSobrescritasSchema)
       .output(z.array(sobrescritaSchema).readonly()),
   ),
   gravarSobrescrita: rotaAutenticada((base) =>
