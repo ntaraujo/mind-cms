@@ -27,6 +27,7 @@ import {
 import { Clock, Data, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
+import { iniciarPresenca, transicionarPresenca } from "./presenca";
 import {
   AoVivoNaoEncontrado,
   mostrarPresenca,
@@ -116,27 +117,71 @@ const registrarPresenca = (repo: Repo, sessao: Sessao, dados: DadosPresenca) =>
       id: sessaoId,
     } = sessao;
     const { usuarioId, registradaEm, duracaoSegundos } = dados;
-    const [inserida] = yield* repo.inserirPresenca({
-      empresaId,
-      sessaoId,
-      ...dados,
-    });
-    if (inserida !== undefined) {
-      yield* publicar(repo, empresaId, registradaEm, {
-        tipo: "presenca.registrada",
-        payload: { eventoId, jornadaId, cursoId, aulaId, usuarioId },
-      });
-      return mostrarPresenca(inserida);
+    let estado = iniciarPresenca();
+    while (true) {
+      const { etapa } = estado.context;
+      switch (etapa.tipo) {
+        case "inserindo": {
+          const [inserida] = yield* repo.inserirPresenca({
+            empresaId,
+            sessaoId,
+            ...dados,
+          });
+          if (inserida !== undefined) {
+            estado = transicionarPresenca(estado, {
+              type: "inserida",
+              presenca: inserida,
+            });
+          } else if (
+            duracaoSegundos !== null &&
+            duracaoSegundos !== undefined
+          ) {
+            estado = transicionarPresenca(estado, {
+              type: "existenteComDuracao",
+              duracaoSegundos,
+            });
+          } else {
+            estado = transicionarPresenca(estado, { type: "existente" });
+          }
+          break;
+        }
+        case "publicando":
+          yield* publicar(repo, empresaId, registradaEm, {
+            tipo: "presenca.registrada",
+            payload: { eventoId, jornadaId, cursoId, aulaId, usuarioId },
+          });
+          estado = transicionarPresenca(estado, {
+            type: "publicada",
+            presenca: etapa.presenca,
+          });
+          break;
+        case "complementando": {
+          const [atualizada] = yield* repo.complementarDuracao(
+            sessaoId,
+            usuarioId,
+            etapa.duracaoSegundos,
+          );
+          estado =
+            atualizada === undefined
+              ? transicionarPresenca(estado, { type: "inalterada" })
+              : transicionarPresenca(estado, {
+                  type: "complementada",
+                  presenca: atualizada,
+                });
+          break;
+        }
+        case "consultando": {
+          const presenca = yield* repo.presenca(sessaoId, usuarioId);
+          estado = transicionarPresenca(estado, {
+            type: "consultada",
+            presenca,
+          });
+          break;
+        }
+        case "concluida":
+          return mostrarPresenca(etapa.presenca);
+      }
     }
-    if (duracaoSegundos !== undefined && duracaoSegundos !== null) {
-      const [atualizada] = yield* repo.complementarDuracao(
-        sessaoId,
-        usuarioId,
-        duracaoSegundos,
-      );
-      if (atualizada !== undefined) return mostrarPresenca(atualizada);
-    }
-    return mostrarPresenca(yield* repo.presenca(sessaoId, usuarioId));
   });
 
 const abrirJanelaQr = ({ empresaId, id, inicio, fim, sala }: Sessao) =>
