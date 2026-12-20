@@ -8,7 +8,7 @@ import {
   type ContextoAutenticado,
 } from "./contexto";
 import { pedidoTitularIdSchema, usuarioIdSchema } from "./ids";
-import { rotaAutenticada, rotaChaveApi, rotaPublica } from "./rota";
+import { rotaAutenticada, rotaPublica } from "./rota";
 
 export const sessaoAtualSchema = contextoAutenticadoSchema;
 export type SessaoAtual = ContextoAutenticado;
@@ -56,7 +56,7 @@ export type EntradaChaveApi = z.infer<typeof entradaChaveApiSchema>;
 
 export const chaveApiSchema = entradaChaveApiSchema.extend({
   id: chaveApiIdSchema,
-  prefixo: z.string().min(1).nullable(),
+  prefixo: z.string().min(1),
   criadaEm: z.iso.datetime(),
   ultimoUsoEm: z.iso.datetime().nullable(),
 });
@@ -71,16 +71,17 @@ export const identidadeContrato = {
   membrosDaEmpresa: rotaAutenticada((base) =>
     base.output(z.array(membroDaEmpresaSchema).readonly()),
   ),
-  criarChaveApi: rotaAutenticada((base) =>
-    base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
-  ),
-  listarChavesApi: rotaAutenticada((base) =>
-    base.output(z.array(chaveApiSchema).readonly()),
-  ),
-  revogarChaveApi: rotaAutenticada((base) =>
-    base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
-  ),
-  chaveApiAtual: rotaChaveApi((base) => base.output(contextoChaveApiSchema)),
+  chavesApi: {
+    listar: rotaAutenticada((base) =>
+      base.output(z.array(chaveApiSchema).readonly()),
+    ),
+    criar: rotaAutenticada((base) =>
+      base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
+    ),
+    revogar: rotaAutenticada((base) =>
+      base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
+    ),
+  },
   entrar: rotaPublica((base) =>
     base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
