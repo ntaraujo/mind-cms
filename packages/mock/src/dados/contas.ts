@@ -1,11 +1,10 @@
 import {
   empresaIdSchema,
-  eventoAoVivoIdSchema,
   usuarioIdSchema,
   type EmpresaId,
-  type EventoAoVivoId,
+  type ObjetivoAluno,
   type Papel,
-  type Pilar,
+  type PerfilAluno,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -23,29 +22,7 @@ export interface EmpresaMock {
     readonly prazoEmDias: number;
     readonly textoVisivel: string | null;
   }[];
-  /** O próximo encontro da empresa, ligado a um curso do pacote. */
-  readonly proximoEvento: {
-    readonly id: EventoAoVivoId;
-    readonly pilar: Pilar;
-    readonly cursoSlug: string;
-    readonly titulo: string;
-    /** Dia da semana (0 = domingo) e hora local do próximo encontro. */
-    readonly diaDaSemana: number;
-    readonly hora: number;
-    readonly duracaoMinutos: number;
-    readonly modalidade: "online" | "presencial" | "hibrido";
-    readonly local: string;
-  };
 }
-
-/** Objetivos que o aluno marca no perfil inicial; a recomendação lê como dado. */
-export type Objetivo =
-  | "decidir-sob-pressao"
-  | "proteger-o-foco"
-  | "reencontrar-sentido"
-  | "ritmo-sustentavel"
-  | "fortalecer-o-time"
-  | "dar-e-receber-feedback";
 
 export interface AtividadeMock {
   readonly cursoSlug: string;
@@ -64,9 +41,8 @@ export interface UsuarioMock {
   /** SHA-256 de `email:senha`, em hexadecimal. A senha não fica no repositório. */
   readonly senhaHash: string;
   readonly papeis: readonly Papel[];
-  readonly cargo: string;
-  readonly lidera: boolean;
-  readonly objetivos: readonly Objetivo[];
+  /** O perfil inicial, ou `null` se a pessoa ainda não respondeu. */
+  readonly perfil: PerfilAluno | null;
   readonly metaSemanal: number | null;
   /** Cursos em que a pessoa se matriculou por conta própria. */
   readonly matriculas: readonly {
@@ -95,17 +71,6 @@ export const empresasMock: readonly EmpresaMock[] = [
         textoVisivel: "Pedido para todas as lideranças até o fim do ciclo",
       },
     ],
-    proximoEvento: {
-      id: eventoAoVivoIdSchema.parse("evento-conversas-ao-vivo"),
-      pilar: "flow",
-      cursoSlug: "conversas-dificeis",
-      titulo: "Encontro ao vivo: conversas difíceis na prática",
-      diaDaSemana: 4,
-      hora: 19,
-      duracaoMinutos: 60,
-      modalidade: "online",
-      local: "Sala ao vivo da plataforma",
-    },
   },
   {
     id: ponte,
@@ -116,17 +81,6 @@ export const empresasMock: readonly EmpresaMock[] = [
         textoVisivel: null,
       },
     ],
-    proximoEvento: {
-      id: eventoAoVivoIdSchema.parse("evento-seguranca-presencial"),
-      pilar: "mastery",
-      cursoSlug: "seguranca-psicologica-na-pratica",
-      titulo: "Sessão presencial: segurança psicológica no time",
-      diaDaSemana: 2,
-      hora: 9,
-      duracaoMinutos: 120,
-      modalidade: "presencial",
-      local: "Auditório do 3º andar, sede São Paulo",
-    },
   },
 ];
 
@@ -139,9 +93,12 @@ export const usuariosMock: readonly UsuarioMock[] = [
     senhaHash:
       "fd319e1557e0175643509bfbe174863563115778f26687f4d2c81a685fe3378c",
     papeis: ["aluno"],
-    cargo: "Coordenadora de operações",
-    lidera: true,
-    objetivos: ["decidir-sob-pressao", "fortalecer-o-time"],
+    perfil: {
+      cargo: "Coordenadora de operações",
+      lidera: true,
+      objetivos: ["decidir-sob-pressao", "fortalecer-o-time"],
+      tema: "conversas-e-conflito",
+    },
     metaSemanal: 3,
     matriculas: [
       { cursoSlug: "produtividade-sustentavel-e-burnout", diasAtras: 31 },
@@ -271,9 +228,23 @@ export const usuariosMock: readonly UsuarioMock[] = [
     senhaHash:
       "9c48bc1428b657043d12738bfa7a9dd02bfe8a90c6d395165c8b25eb1286651b",
     papeis: ["aluno"],
-    cargo: "Analista de sinistros",
-    lidera: false,
-    objetivos: ["proteger-o-foco", "ritmo-sustentavel"],
+    perfil: null,
+    metaSemanal: null,
+    matriculas: [],
+    atividades: [],
+    reflexoes: [],
+  },
+  {
+    // Equipe da plataforma, atuando na Lumen: mostra o QR da sala e
+    // credencia ingressos. Não é aluno, então não tem perfil nem histórico.
+    id: usuarioIdSchema.parse("usuario-equipe-plataforma"),
+    empresaId: lumen,
+    nome: "Equipe Mind",
+    email: "equipe@mind.example",
+    senhaHash:
+      "674be003ae183b3dfdbc5be3ed437a9e5d00e73e7e4cdb04fd12315d2482df0a",
+    papeis: ["plataforma"],
+    perfil: null,
     metaSemanal: null,
     matriculas: [],
     atividades: [],
@@ -289,7 +260,7 @@ export const FRACAO_VIDEO_PARA_CONCLUIR = 0.8;
 
 /** Regras de recomendação, cadastradas como dado e lidas em ordem. */
 export const regrasRecomendacao: readonly {
-  readonly objetivo: Objetivo;
+  readonly objetivo: ObjetivoAluno;
   readonly cursoSlug: string;
   readonly motivo: string;
 }[] = [

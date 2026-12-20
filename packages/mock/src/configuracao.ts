@@ -1,11 +1,15 @@
 import {
   configuracaoContrato,
   configuracaoEscoposApi,
+  empresaIdSchema,
   padroesConfiguracao,
+  usuarioIdSchema,
   type AlvoConfiguracao,
+  type ConfiguracaoResolvida,
   type CredencialGestao,
   type EmpresaId,
   type IdentificadorSobrescrita,
+  type LerBemEstarLigado,
   type LerConfiguracao,
   type OrigemSobrescrita,
   type PassoConfiguracao,
@@ -53,58 +57,95 @@ const autorizar = (
     : null;
 };
 
-export const criarMockConfiguracao = ({
-  comSessaoOuChaveApi,
-}: ReturnType<typeof criarDefinidores>) => {
-  const sobrescritas = new Map<string, SobrescritaConfiguracao>();
+export const sobrescritasConfiguracaoDemo = [
+  "empresa-lumen",
+  "empresa-ponte",
+].map((id): SobrescritaConfiguracao => ({
+  dado: { chave: "bemEstarLigado", valor: true },
+  alvo: { camada: "empresa", empresaId: empresaIdSchema.parse(id) },
+  origem: {
+    tipo: "usuario",
+    usuarioId: usuarioIdSchema.parse("usuario-equipe-plataforma"),
+  },
+  expiraEm: null,
+  textoVisivel: null,
+}));
 
-  return {
+export const criarMockConfiguracao = (
+  { comSessaoOuChaveApi }: ReturnType<typeof criarDefinidores>,
+  iniciais: readonly SobrescritaConfiguracao[] = [],
+) => {
+  const sobrescritas = new Map(
+    iniciais.map((registro) => [
+      indexar({ chave: registro.dado.chave, alvo: registro.alvo }),
+      registro,
+    ]),
+  );
+
+  const resolver = ({
+    chave,
+    contexto: { empresaId, recorte, alunoId },
+  }: LerConfiguracao): ConfiguracaoResolvida => {
+    const alvos: AlvoConfiguracao[] = [
+      { camada: "global" },
+      { camada: "empresa", empresaId },
+    ];
+    if (recorte?.camada === "turma") {
+      alvos.push({ camada: "turma", empresaId, turmaId: recorte.id });
+    }
+    if (recorte?.camada === "trilha") {
+      alvos.push({ camada: "trilha", empresaId, trilhaId: recorte.id });
+    }
+    if (alunoId !== null) {
+      alvos.push({ camada: "aluno", empresaId, alunoId });
+    }
+
+    const padrao: PassoConfiguracao = {
+      dado: padroesConfiguracao[chave],
+      alvo: { camada: "padrao" },
+      origem: { tipo: "codigo" },
+      expiraEm: null,
+      textoVisivel: null,
+    };
+    const agora = Date.now();
+    const cadeia: PassoConfiguracao[] = [padrao];
+    let vencedora: PassoConfiguracao = padrao;
+    for (const alvo of alvos) {
+      const registro = sobrescritas.get(indexar({ chave, alvo }));
+      if (
+        registro !== undefined &&
+        (registro.expiraEm === null || Date.parse(registro.expiraEm) > agora)
+      ) {
+        cadeia.push(registro);
+        vencedora = registro;
+      }
+    }
+    return { vencedora, cadeia };
+  };
+
+  const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
+    const { vencedora } = resolver({
+      chave: "bemEstarLigado",
+      contexto: { empresaId, recorte: null, alunoId: null },
+    });
+    if (vencedora.dado.chave !== "bemEstarLigado") {
+      throw new Error(
+        "Resolução da configuração de bem-estar retornou outra chave",
+      );
+    }
+    return vencedora.dado;
+  };
+
+  const router = {
     ler: comSessaoOuChaveApi(configuracaoContrato.ler).handler(
       ({ context, input, errors }) => {
-        const {
-          chave,
-          contexto: { empresaId, recorte, alunoId },
-        }: LerConfiguracao = input;
-        if (autorizar(context.credencial, "ler", empresaId) === null) {
+        if (
+          autorizar(context.credencial, "ler", input.contexto.empresaId) ===
+          null
+        ) {
           throw errors.SEM_PERMISSAO();
         }
-
-        const alvos: AlvoConfiguracao[] = [
-          { camada: "global" },
-          { camada: "empresa", empresaId },
-        ];
-        if (recorte?.camada === "turma") {
-          alvos.push({ camada: "turma", empresaId, turmaId: recorte.id });
-        }
-        if (recorte?.camada === "trilha") {
-          alvos.push({ camada: "trilha", empresaId, trilhaId: recorte.id });
-        }
-        if (alunoId !== null) {
-          alvos.push({ camada: "aluno", empresaId, alunoId });
-        }
-
-        const padrao: PassoConfiguracao = {
-          dado: padroesConfiguracao[chave],
-          alvo: { camada: "padrao" },
-          origem: { tipo: "codigo" },
-          expiraEm: null,
-          textoVisivel: null,
-        };
-        const agora = Date.now();
-        const cadeia: PassoConfiguracao[] = [padrao];
-        let vencedora: PassoConfiguracao = padrao;
-        for (const alvo of alvos) {
-          const registro = sobrescritas.get(indexar({ chave, alvo }));
-          if (
-            registro !== undefined &&
-            (registro.expiraEm === null ||
-              Date.parse(registro.expiraEm) > agora)
-          ) {
-            cadeia.push(registro);
-            vencedora = registro;
-          }
-        }
-        return { vencedora, cadeia };
+        return resolver(input);
       },
     ),
     gravar: comSessaoOuChaveApi(configuracaoContrato.gravar).handler(
@@ -139,4 +180,5 @@ export const criarMockConfiguracao = ({
       },
     ),
   };
+  return { router, lerBemEstarLigado };
 };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ContextoAutenticado } from "./contexto";
 
 import { empresaIdSchema, usuarioIdSchema } from "./ids";
 import { rotaSessaoOuChaveApi } from "./rota";
@@ -197,3 +198,13 @@ export const origemSchema = z.strictObject({
   textoVisivel: z.string().min(1).nullable(),
 });
 export type Origem = z.infer<typeof origemSchema>;
+
+export type ValorBemEstarLigado = Extract<
+  ValorConfiguracao,
+  { chave: "bemEstarLigado" }
+>;
+
+/** Leitura interna para os módulos; não expõe a gestão de Configuração ao aluno. */
+export type LerBemEstarLigado = (
+  contexto: Pick<ContextoAutenticado, "empresaId">,
+) => Promise<ValorBemEstarLigado>;
