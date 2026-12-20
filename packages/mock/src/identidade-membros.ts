@@ -11,15 +11,17 @@ export const criarRotaMembrosDaEmpresaMock = (
 ) =>
   autenticada(contrato.identidade.membrosDaEmpresa).handler(
     ({ context, errors }) => {
-      if (!context.papeis.includes("admin")) {
+      const registrar = (acao: "acesso_negado" | "leitura_sensivel") =>
         saida.registrar(context.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
             usuarioId: context.usuarioId,
-            acao: "acesso_negado",
+            acao,
             recurso: "identidade.membrosDaEmpresa",
           },
         });
+      if (!context.papeis.includes("admin")) {
+        registrar("acesso_negado");
         throw errors.SEM_PERMISSAO();
       }
 
@@ -36,6 +38,7 @@ export const criarRotaMembrosDaEmpresaMock = (
           cargo: usuario.perfil === null ? null : usuario.perfil.cargo,
         });
       }
+      registrar("leitura_sensivel");
       return membros;
     },
   );

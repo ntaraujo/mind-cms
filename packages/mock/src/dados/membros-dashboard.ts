@@ -228,7 +228,8 @@ const criarDadosCursos = () => {
             `${curso.id.replace(/^curso-/, "aula-")}-${String(ordem + 1).padStart(2, "0")}`,
           );
           const diaAula = deslocamentoDia + 1 + ordem * 2;
-          const inicioData = dataDashboard(diaAula, 10 + (aluno % 5));
+          const horaInicio = 10 + (aluno % 5);
+          const inicioData = dataDashboard(diaAula, horaInicio);
           inicios.push({
             empresaId: empresa.id,
             alunoId,
@@ -241,6 +242,10 @@ const criarDadosCursos = () => {
           if (aulaAbandono === ordem) {
             continue;
           }
+          const dataConclusao = dataDashboard(
+            diaAula,
+            Math.max(horaInicio + 1, 12 + (aluno % 4)),
+          );
           conclusoesAula.push({
             empresaId: empresa.id,
             alunoId,
@@ -248,18 +253,17 @@ const criarDadosCursos = () => {
             jornadaId: curso.jornada,
             aulaId,
             ordemAula: ordem,
-            data: dataDashboard(diaAula, 12 + (aluno % 4)),
+            data: dataConclusao,
           });
-        }
-
-        if (aulaAbandono === null) {
-          conclusoesCurso.push({
-            empresaId: empresa.id,
-            alunoId,
-            cursoId: curso.id,
-            jornadaId: curso.jornada,
-            data: dataDashboard(deslocamentoDia + 1 + curso.aulas * 2, 16),
-          });
+          if (ordem + 1 === curso.aulas) {
+            conclusoesCurso.push({
+              empresaId: empresa.id,
+              alunoId,
+              cursoId: curso.id,
+              jornadaId: curso.jornada,
+              data: dataConclusao,
+            });
+          }
         }
       }
     }
