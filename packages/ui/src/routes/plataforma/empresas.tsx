@@ -78,10 +78,11 @@ function Empresas() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       const criada = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira a lista antes de repetir",
+        "O navegador não recebeu resposta da criação da empresa no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.empresas.criar(
             { nome, pacote, retencao: { conversasTutorDias: Number(dias) } },
@@ -108,12 +109,13 @@ function Empresas() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
+    setMensagem("");
     try {
       let atualizada: Empresa;
       if (operacao === "pacote") {
         const pacoteSalvo = await comPrazo(
           120_000,
-          "Prazo de alteração do pacote excedido; confira o resultado antes de repetir",
+          "O navegador não recebeu resposta da alteração do pacote no prazo; o resultado remoto permanece desconhecido.",
           (signal) =>
             cliente.empresas.alterarPacote(
               { empresaId: alvo.id, pacote },
@@ -125,7 +127,7 @@ function Empresas() {
       } else {
         const retencaoSalva = await comPrazo(
           120_000,
-          "Prazo de alteração da retenção excedido; confira o resultado antes de repetir",
+          "O navegador não recebeu resposta da alteração da retenção no prazo; o resultado remoto permanece desconhecido.",
           (signal) =>
             cliente.empresas.alterarRetencao(
               {

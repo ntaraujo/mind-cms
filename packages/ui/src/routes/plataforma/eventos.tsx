@@ -279,7 +279,7 @@ function Eventos() {
       });
       const criada = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira as sessões antes de repetir",
+        "O navegador não recebeu resposta da criação da sessão no prazo; o resultado remoto permanece desconhecido.",
         (signal) => cliente.eventosAoVivo.criarSessao(dados, { signal }),
       );
       setSessoes((atuais) => [...atuais, criada]);
@@ -417,7 +417,7 @@ function Eventos() {
     try {
       const evento = await comPrazo(
         120_000,
-        "Prazo de criação excedido; confira a agenda antes de repetir",
+        "O navegador não recebeu resposta da criação do evento no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.eventosAoVivo.criarEvento(
             {

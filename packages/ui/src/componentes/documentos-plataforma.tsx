@@ -90,7 +90,7 @@ export function DocumentosPlataforma({
     try {
       const atualizado = await comPrazo(
         120_000,
-        "Prazo de salvamento excedido; confira o documento antes de repetir",
+        "O navegador não recebeu resposta do salvamento do documento no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.editarDocumento(
             { documentoId: documento.id, dados },
@@ -127,7 +127,7 @@ export function DocumentosPlataforma({
     try {
       const referencia = await comPrazo(
         120_000,
-        "Prazo de publicação excedido; confira o documento antes de repetir",
+        "O navegador não recebeu resposta da publicação do documento no prazo; o resultado remoto permanece desconhecido.",
         (signal) =>
           cliente.conteudoGestao.publicarDocumento(
             { documentoId: documento.id },
