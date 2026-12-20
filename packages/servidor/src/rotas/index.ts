@@ -31,6 +31,7 @@ import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarCatalogoProgresso } from "./catalogo-progresso";
 
 export const criarRouter = (
   resolver: ResolvedorContextos,
@@ -138,7 +139,13 @@ export const criarRouterComProgresso = (
   banco: BancoComContexto,
   dependencias: Omit<
     DependenciasProgresso,
-    "mascararTexto" | "consentiuTemasReflexao" | "configuracao"
+    | "cursos"
+    | "curso"
+    | "aula"
+    | "jornada"
+    | "mascararTexto"
+    | "consentiuTemasReflexao"
+    | "configuracao"
   >,
   ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
     ? Restante
@@ -147,6 +154,9 @@ export const criarRouterComProgresso = (
   const router = criarRouter(resolver, ...base);
   const privacidade = createRouterClient(router.privacidade);
   const configuracao = createRouterClient(router.configuracao);
+  const catalogo = criarCatalogoProgresso(() =>
+    createRouterClient(router.conteudo),
+  );
   const lerConfiguracao = () =>
     Effect.tryPromise({
       try: async () => {
@@ -178,6 +188,7 @@ export const criarRouterComProgresso = (
       banco,
       criarServicoProgresso({
         ...dependencias,
+        ...catalogo,
         configuracao: lerConfiguracao,
         mascararTexto: (_contexto, texto) =>
           Effect.tryPromise({
