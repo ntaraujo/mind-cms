@@ -80,6 +80,9 @@ export type DependenciasProgresso = {
     contexto: ContextoAutenticado,
     texto: string,
   ) => Effect.Effect<string, ErroDependencia>;
+  readonly consentiuTemasReflexao: (
+    contexto: ContextoAutenticado,
+  ) => Effect.Effect<boolean, ErroDependencia>;
   readonly contextoDaPresenca: (
     empresaId: EmpresaId,
     usuarioId: UsuarioId,

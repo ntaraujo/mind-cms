@@ -1,5 +1,6 @@
 import {
   certificadoIdSchema,
+  classificarTemaReflexao,
   cursoIdSchema,
   matriculaIdSchema,
   reflexaoIdSchema,
@@ -302,8 +303,9 @@ export class EstadoProgresso {
   enviarReflexao(
     usuarioId: UsuarioId,
     aula: AulaCatalogo,
-    texto: string,
+    textoMascarado: string,
     agora: Date,
+    consentiuTemas: boolean,
   ): Reflexao {
     const aluno = this.aluno(usuarioId);
     const curso = this.#catalogo.cursos.get(aula.cursoId);
@@ -320,7 +322,7 @@ export class EstadoProgresso {
       aulaId: aula.resumo.id,
       cursoId: aula.cursoId,
       pergunta: pergunta.pergunta,
-      texto,
+      texto: textoMascarado,
       enviadaEm: agora.toISOString(),
     };
     aluno.reflexoes.push(reflexao);
@@ -332,7 +334,7 @@ export class EstadoProgresso {
         aulaId: aula.resumo.id,
         cursoId: aula.cursoId,
         jornadaId: curso.base.jornadaId,
-        tema: null,
+        tema: consentiuTemas ? classificarTemaReflexao(textoMascarado) : null,
       },
     });
     return reflexao;
@@ -662,6 +664,7 @@ export class EstadoProgresso {
         aulaDaHistoria(reflexao.cursoSlug, reflexao.aula),
         reflexao.texto,
         quando(reflexao.diasAtras),
+        false,
       );
     }
   }

@@ -1,5 +1,6 @@
 import {
   certificadoIdSchema,
+  classificarTemaReflexao,
   matriculaIdSchema,
   padroesConfiguracao,
   reflexaoIdSchema,
@@ -610,6 +611,10 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         const textoMascarado = yield* anteciparPrazo(
           dependencias.mascararTexto(contexto, texto),
         );
+        const consentiu = yield* anteciparPrazo(
+          dependencias.consentiuTemasReflexao(contexto),
+        );
+        const tema = consentiu ? classificarTemaReflexao(textoMascarado) : null;
         return yield* executar(contexto, (repo) =>
           Effect.gen(function* () {
             const agora = yield* AGORA;
@@ -631,7 +636,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
                 aulaId,
                 cursoId: aula.cursoId,
                 jornadaId: aula.jornadaId,
-                tema: null,
+                tema,
               },
             });
             return {
