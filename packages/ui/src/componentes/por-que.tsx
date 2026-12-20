@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CircleHelp, LoaderCircle } from "lucide-react";
 
-import type { ClienteContrato, Origem } from "@mind/contrato";
+import type { ClienteContrato, OrigemRecomendacao } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
 import {
@@ -22,7 +22,7 @@ type Explicacao =
 
 /**
  * "Por que estou vendo isso?": pede à Privacidade a explicação da origem do
- * item. O aluno vê a camada e o texto que quem definiu escolheu mostrar.
+ * item. A origem de Configuração já é pública, sem camada ou autor.
  */
 export function PorQueEstouVendo({
   cliente,
@@ -32,7 +32,7 @@ export function PorQueEstouVendo({
 }: {
   cliente: ClienteContrato;
   itemId: string;
-  origem: Origem;
+  origem: OrigemRecomendacao;
   /** Do que se trata, para o título do diálogo e o leitor de tela. */
   assunto: string;
 }) {
@@ -43,6 +43,16 @@ export function PorQueEstouVendo({
   const abrir = async (aberto: boolean) => {
     if (!aberto) {
       setExplicacao({ fase: "fechada" });
+      return;
+    }
+    if ("tipo" in origem) {
+      setExplicacao({
+        fase: "pronta",
+        texto:
+          origem.textoVisivel === null
+            ? "Configuração"
+            : `Configuração: ${origem.textoVisivel}`,
+      });
       return;
     }
     setExplicacao({ fase: "carregando" });

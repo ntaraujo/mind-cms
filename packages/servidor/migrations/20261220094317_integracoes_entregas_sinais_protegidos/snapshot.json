@@ -1,0 +1,1069 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7e2d5930-10e8-4e9c-b9ae-9e4f65e2c07b",
+  "prevIds": [
+    "87e11e6b-2061-4f38-bd79-7e7e1a5f75e1"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "destinos_webhook"
+      ],
+      "writes": [
+        "s|tbl|public.destinos_webhook",
+        "n|tbl|public.destinos_webhook",
+        "e|tbl|public.destinos_webhook",
+        "n|rel|public.destinos_webhook",
+        "n|type|public.destinos_webhook",
+        "n|rel|public.destinos_webhook_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "entregas_webhook"
+      ],
+      "writes": [
+        "s|tbl|public.entregas_webhook",
+        "n|tbl|public.entregas_webhook",
+        "e|tbl|public.entregas_webhook",
+        "n|rel|public.entregas_webhook",
+        "n|type|public.entregas_webhook",
+        "n|rel|public.entregas_webhook_pkey",
+        "n|rel|public.webhook_um_envio_por_evento_destino"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sinais_integracao"
+      ],
+      "writes": [
+        "s|tbl|public.sinais_integracao",
+        "n|tbl|public.sinais_integracao",
+        "e|tbl|public.sinais_integracao",
+        "n|rel|public.sinais_integracao",
+        "n|type|public.sinais_integracao",
+        "n|rel|public.sinais_integracao_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tentativas_webhook"
+      ],
+      "writes": [
+        "s|tbl|public.tentativas_webhook",
+        "n|tbl|public.tentativas_webhook",
+        "e|tbl|public.tentativas_webhook",
+        "n|rel|public.tentativas_webhook",
+        "n|type|public.tentativas_webhook",
+        "n|rel|public.tentativas_webhook_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "destinos_webhook",
+        "destinos_webhook_por_empresa"
+      ],
+      "writes": [
+        "s|idx|public.destinos_webhook_por_empresa",
+        "n|idx|public.destinos_webhook_por_empresa",
+        "e|idx|public.destinos_webhook_por_empresa",
+        "n|rel|public.destinos_webhook_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.destinos_webhook",
+        "n|sch|public",
+        "n|col|public.destinos_webhook.empresa_id",
+        "n|col|public.destinos_webhook.removido_em",
+        "n|col|public.destinos_webhook.criado_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "entregas_webhook",
+        "entregas_webhook_por_destino"
+      ],
+      "writes": [
+        "s|idx|public.entregas_webhook_por_destino",
+        "n|idx|public.entregas_webhook_por_destino",
+        "e|idx|public.entregas_webhook_por_destino",
+        "n|rel|public.entregas_webhook_por_destino"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public",
+        "n|col|public.entregas_webhook.empresa_id",
+        "n|col|public.entregas_webhook.destino_id",
+        "n|col|public.entregas_webhook.ultima_tentativa_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sinais_integracao",
+        "sinais_integracao_por_validade"
+      ],
+      "writes": [
+        "s|idx|public.sinais_integracao_por_validade",
+        "n|idx|public.sinais_integracao_por_validade",
+        "e|idx|public.sinais_integracao_por_validade",
+        "n|rel|public.sinais_integracao_por_validade"
+      ],
+      "reads": [
+        "n|tbl|public.sinais_integracao",
+        "n|sch|public",
+        "n|col|public.sinais_integracao.empresa_id",
+        "n|col|public.sinais_integracao.validade_ate"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "entregas_webhook"
+      ],
+      "writes": [
+        "s|fk|public.entregas_webhook.webhook_destino_da_empresa",
+        "n|fk|public.entregas_webhook.webhook_destino_da_empresa",
+        "e|fk|public.entregas_webhook.webhook_destino_da_empresa",
+        "n|con|public.entregas_webhook.webhook_destino_da_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public",
+        "n|tbl|public.destinos_webhook",
+        "n|sch|public",
+        "n|col|public.entregas_webhook.empresa_id",
+        "n|col|public.entregas_webhook.destino_id",
+        "n|col|public.destinos_webhook.empresa_id",
+        "n|col|public.destinos_webhook.id",
+        "e|uniqueness|public.destinos_webhook.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tentativas_webhook"
+      ],
+      "writes": [
+        "s|fk|public.tentativas_webhook.webhook_tentativa_da_entrega",
+        "n|fk|public.tentativas_webhook.webhook_tentativa_da_entrega",
+        "e|fk|public.tentativas_webhook.webhook_tentativa_da_entrega",
+        "n|con|public.tentativas_webhook.webhook_tentativa_da_entrega"
+      ],
+      "reads": [
+        "n|tbl|public.tentativas_webhook",
+        "n|sch|public",
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public",
+        "n|col|public.tentativas_webhook.empresa_id",
+        "n|col|public.tentativas_webhook.entrega_id",
+        "n|col|public.entregas_webhook.empresa_id",
+        "n|col|public.entregas_webhook.id",
+        "e|uniqueness|public.entregas_webhook.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "destinos_webhook"
+      ],
+      "writes": [
+        "s|pol|public.destinos_webhook.destinos_webhook_por_empresa_rls",
+        "n|pol|public.destinos_webhook.destinos_webhook_por_empresa_rls",
+        "e|pol|public.destinos_webhook.destinos_webhook_por_empresa_rls"
+      ],
+      "reads": [
+        "n|tbl|public.destinos_webhook",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.destinos_webhook"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "entregas_webhook"
+      ],
+      "writes": [
+        "s|pol|public.entregas_webhook.entregas_webhook_por_empresa_rls",
+        "n|pol|public.entregas_webhook.entregas_webhook_por_empresa_rls",
+        "e|pol|public.entregas_webhook.entregas_webhook_por_empresa_rls"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.entregas_webhook"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "sinais_integracao"
+      ],
+      "writes": [
+        "s|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls",
+        "n|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls",
+        "e|pol|public.sinais_integracao.sinais_integracao_por_empresa_rls"
+      ],
+      "reads": [
+        "n|tbl|public.sinais_integracao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.sinais_integracao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tentativas_webhook"
+      ],
+      "writes": [
+        "s|pol|public.tentativas_webhook.tentativas_webhook_por_empresa_rls",
+        "n|pol|public.tentativas_webhook.tentativas_webhook_por_empresa_rls",
+        "e|pol|public.tentativas_webhook.tentativas_webhook_por_empresa_rls"
+      ],
+      "reads": [
+        "n|tbl|public.tentativas_webhook",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.tentativas_webhook"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "destinos_webhook",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "entregas_webhook",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sinais_integracao",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tentativas_webhook",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "segredo_protegido",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "eventos",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "criado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "removido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "destino_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "corpo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "situacao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "tentativas",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "ultima_tentativa_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "codigo_resposta",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "recebido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "validade_ate",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "entrega_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "numero",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "iniciada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "finalizada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "codigo_resposta",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "resultado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "destinos_webhook_por_empresa",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "removido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "criado_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "entregas_webhook_por_destino",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "destino_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ultima_tentativa_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_por_validade",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "validade_ate",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "webhook_destino_da_empresa",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "destino_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "destinos_webhook",
+        "columnsTo": [
+          "empresa_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "webhook_tentativa_da_entrega",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "entrega_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "entregas_webhook",
+        "columnsTo": [
+          "empresa_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "destinos_webhook_pkey",
+        "columns": [
+          "empresa_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "entregas_webhook_pkey",
+        "columns": [
+          "empresa_id",
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_pkey",
+        "columns": [
+          "empresa_id",
+          "evento_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "tentativas_webhook_pkey",
+        "columns": [
+          "empresa_id",
+          "entrega_id",
+          "numero"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "webhook_um_envio_por_evento_destino",
+        "nameExplicit": true,
+        "columns": [
+          "empresa_id",
+          "evento_id",
+          "destino_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "destinos_webhook",
+        "name": "destinos_webhook_por_empresa_rls",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"destinos_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"destinos_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "entregas_webhook_por_empresa_rls",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"entregas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"entregas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sinais_integracao",
+        "name": "sinais_integracao_por_empresa_rls",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"sinais_integracao\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"sinais_integracao\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tentativas_webhook",
+        "name": "tentativas_webhook_por_empresa_rls",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"tentativas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"tentativas_webhook\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    }
+  ]
+}
