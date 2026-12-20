@@ -88,3 +88,5 @@ export {
   pacotesContratados,
   politicasRetencao,
 } from "../../modulos/empresas/schema";
+
+export * from "../../modulos/bem-estar/schema";

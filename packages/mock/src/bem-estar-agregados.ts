@@ -99,17 +99,18 @@ export const agregarBemEstarMock = (
     }
   }
   const respondentes = porPessoa.size;
-  const pulso = pilarSchema.options.map((pilar) => ({
-    pilar,
-    media:
-      respondentes < minimoRespondentesBemEstar
-        ? null
-        : [...porPessoa.values()].reduce(
-            (soma, item) => soma + item.resultadoPorPilar[pilar],
-            0,
-          ) / respondentes,
-    respondentes,
-  }));
+  const pulso =
+    respondentes < minimoRespondentesBemEstar
+      ? []
+      : pilarSchema.options.map((pilar) => ({
+          pilar,
+          media:
+            [...porPessoa.values()].reduce(
+              (soma, item) => soma + item.resultadoPorPilar[pilar],
+              0,
+            ) / respondentes,
+          respondentes,
+        }));
 
   const pessoasPorTema = new Map<string, Set<UsuarioId>>();
   for (const item of temas) {

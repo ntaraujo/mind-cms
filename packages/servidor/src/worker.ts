@@ -1,3 +1,4 @@
+import { consumirEventoBemEstar } from "../modulos/bem-estar/consumidor";
 import type { EventoDominio } from "@mind/contrato";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
@@ -62,6 +63,7 @@ const consumirLote = (
       (transacao, evento) =>
         Effect.gen(function* () {
           yield* consumirEventoPrivacidade(transacao, evento);
+          yield* consumirEventoBemEstar(transacao, evento);
           yield* projetarEvento(transacao.consultas, evento);
         }),
       (evento) =>

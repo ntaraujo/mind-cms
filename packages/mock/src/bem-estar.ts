@@ -2,8 +2,8 @@ import {
   checkinIdSchema,
   contrato,
   finalidadeCheckinBemEstar,
-  perguntaBemEstarIdSchema,
-  questionarioBemEstarIdSchema,
+  questionarioBemEstarDemonstracao as questionario,
+  calcularRespostasBemEstar,
   type CheckinRegistrado,
   type ClienteContrato,
   type ConsentimentoId,
@@ -13,9 +13,7 @@ import {
   type EventoDominioId,
   type JornadaId,
   type LerBemEstarLigado,
-  type PerguntaBemEstarId,
-  type Pilar,
-  type QuestionarioBemEstar,
+  type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -26,50 +24,11 @@ import {
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
-const escala = {
-  minimo: 1,
-  maximo: 5,
-  rotuloMinimo: "Discordo totalmente",
-  rotuloMaximo: "Concordo totalmente",
-};
-
-const perguntas: readonly [Pilar, string][] = [
-  ["flow", "Consigo pensar com clareza quando a pressão aumenta."],
-  ["flow", "Termino a semana com energia para a vida fora do trabalho."],
-  ["flow", "Consigo proteger momentos de foco no meu dia."],
-  ["flow", "Quando erro, consigo seguir em frente sem me culpar por dias."],
-  ["flow", "Tenho conversas difíceis em vez de adiá-las."],
-  ["focus", "Vejo sentido no trabalho que faço."],
-  ["focus", "Meu volume de trabalho cabe no tempo que tenho."],
-  ["focus", "Sei o que é prioridade nesta semana."],
-  ["focus", "Consigo desligar do trabalho no fim do dia."],
-  ["focus", "Tenho autonomia para decidir como faço o meu trabalho."],
-  ["mastery", "No meu time, é seguro admitir um erro."],
-  ["mastery", "Posso discordar da liderança sem medo de represália."],
-  ["mastery", "Recebo feedback que me ajuda a melhorar."],
-  ["mastery", "As pessoas do time pedem ajuda umas às outras."],
-  ["mastery", "Combinados do time são cumpridos sem precisar de cobrança."],
-];
-
-/** O questionário ativo, como dado: perguntas, escala e o pilar de cada uma. */
-const questionario: QuestionarioBemEstar = {
-  id: questionarioBemEstarIdSchema.parse("questionario-bem-estar-2026"),
-  titulo: "Como você está agora",
-  perguntas: perguntas.map(([pilar, texto], indice) => ({
-    id: perguntaBemEstarIdSchema.parse(
-      `pergunta-${pilar}-${String(indice + 1).padStart(2, "0")}`,
-    ),
-    pilar,
-    texto,
-    escala,
-  })),
-};
-
 interface CheckinMock {
   readonly empresaId: EmpresaId;
   readonly registro: CheckinRegistrado;
   readonly usuarioId: UsuarioId;
-  readonly respostas: ReadonlyMap<PerguntaBemEstarId, number>;
+  readonly resultados: ResultadoPorPilarBemEstar;
 }
 
 /**
@@ -155,6 +114,24 @@ export const criarMockBemEstar = (
 
   const rotas = contrato.bemEstar;
   return {
+    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(({ context }) => {
+      const meus = checkinsDe(context.empresaId, context.usuarioId);
+      const ponto = (momento: CheckinRegistrado["momento"]) => {
+        const checkin = meus.find((item) => item.registro.momento === momento);
+        return checkin === undefined
+          ? null
+          : { ...checkin.registro, resultados: checkin.resultados };
+      };
+      saida.registrar(context.empresaId, new Date(), {
+        tipo: "auditoria.registro_solicitado",
+        payload: {
+          usuarioId: context.usuarioId,
+          acao: "leitura_sensivel",
+          recurso: "bemEstar.minhaEvolucao",
+        },
+      });
+      return { inicial: ponto("inicial"), final: ponto("final") };
+    }),
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("admin")) {
@@ -218,40 +195,17 @@ export const criarMockBemEstar = (
             message: "Não há check-in para responder agora",
           });
         }
-        const respostas = new Map<PerguntaBemEstarId, number>();
-        const totais: Record<Pilar, { soma: number; quantidade: number }> = {
-          flow: { soma: 0, quantidade: 0 },
-          focus: { soma: 0, quantidade: 0 },
-          mastery: { soma: 0, quantidade: 0 },
-        };
-        for (const resposta of input.respostas) {
-          const pergunta = questionario.perguntas.find(
-            (item) => item.id === resposta.perguntaId,
-          );
-          if (
-            pergunta === undefined ||
-            respostas.has(resposta.perguntaId) ||
-            resposta.valor < pergunta.escala.minimo ||
-            resposta.valor > pergunta.escala.maximo
-          ) {
-            throw errors.ENTRADA_INVALIDA({
-              message: "Resposta fora do questionário ou da escala",
-            });
-          }
-          respostas.set(resposta.perguntaId, resposta.valor);
-          const pilar = totais[pergunta.pilar];
-          pilar.soma += resposta.valor;
-          pilar.quantidade += 1;
-        }
-        if (respostas.size !== questionario.perguntas.length) {
+        const resultados = calcularRespostasBemEstar(
+          questionario,
+          input.respostas,
+        );
+        if (resultados === null) {
           throw errors.ENTRADA_INVALIDA({
-            message: "Responda todas as perguntas do check-in",
+            message: "Responda todas as perguntas dentro da escala",
           });
         }
         const { empresaId, usuarioId } = context;
         const { momento, jornadaId } = pendente;
-        const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
-          soma / quantidade;
         const agora = new Date();
         const registro: CheckinRegistrado = {
           id: checkinIdSchema.parse(crypto.randomUUID()),
@@ -263,17 +217,13 @@ export const criarMockBemEstar = (
           usuarioId,
           jornadaId,
           em: registro.respondidoEm,
-          resultadoPorPilar: {
-            flow: media(totais.flow),
-            focus: media(totais.focus),
-            mastery: media(totais.mastery),
-          },
+          resultadoPorPilar: resultados,
         });
         checkins.push({
           empresaId: context.empresaId,
           usuarioId: context.usuarioId,
           registro,
-          respostas,
+          resultados,
         });
         saida.registrar(context.empresaId, agora, {
           tipo: "checkin.respondido",

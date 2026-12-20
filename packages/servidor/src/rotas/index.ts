@@ -1,3 +1,5 @@
+import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
+import { criarLeituraBemEstarLigado } from "../../modulos/configuracao/leitura-bem-estar";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
 import {
@@ -39,6 +41,13 @@ export const criarRouter = (
 
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
   const clienteEmpresas = createRouterClient(empresas);
+  const privacidade = criarRotasPrivacidade(
+    resolver,
+    executar,
+    prazos,
+    removerTitular,
+  );
+  const clientePrivacidade = createRouterClient(privacidade);
   return {
     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
     eventosAoVivo: criarRotasAoVivo(definidores, {
@@ -54,11 +63,12 @@ export const criarRouter = (
               : new Error("Falha na leitura do pacote", { cause }),
         }),
     }),
-    privacidade: criarRotasPrivacidade(
-      resolver,
-      executar,
-      prazos,
-      removerTitular,
+    privacidade,
+    bemEstar: criarRotasBemEstar(
+      definidores,
+      midia.abrirBanco,
+      criarLeituraBemEstarLigado(midia.abrirBanco),
+      clientePrivacidade.minhaPrivacidade,
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
