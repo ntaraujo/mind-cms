@@ -607,7 +607,10 @@ function NovaSessao({
               id={`${id}-nome`}
               required
               value={titulo}
-              onChange={(campo) => setTitulo(campo.target.value)}
+              onChange={(campo) => {
+                if (enviando) return;
+                setTitulo(campo.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -617,7 +620,10 @@ function NovaSessao({
               type="datetime-local"
               required
               value={inicio}
-              onChange={(campo) => setInicio(campo.target.value)}
+              onChange={(campo) => {
+                if (enviando) return;
+                setInicio(campo.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -627,7 +633,10 @@ function NovaSessao({
               type="datetime-local"
               required
               value={fim}
-              onChange={(campo) => setFim(campo.target.value)}
+              onChange={(campo) => {
+                if (enviando) return;
+                setFim(campo.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -637,7 +646,10 @@ function NovaSessao({
               required
               className={classeSelecao}
               value={cursoId}
-              onChange={(campo) => setCursoId(campo.target.value)}
+              onChange={(campo) => {
+                if (enviando) return;
+                setCursoId(campo.target.value);
+              }}
               aria-describedby={foraDoPacote ? `${id}-pacote` : undefined}
             >
               <option value="" disabled>
@@ -669,7 +681,10 @@ function NovaSessao({
               disabled={aulas.fase !== "pronto"}
               className={classeSelecao}
               value={aulaId}
-              onChange={(campo) => setAulaId(campo.target.value)}
+              onChange={(campo) => {
+                if (enviando) return;
+                setAulaId(campo.target.value);
+              }}
               aria-describedby={
                 aulas.fase === "falhou" ? `${id}-aulas-erro` : undefined
               }
@@ -701,9 +716,10 @@ function NovaSessao({
               id={`${id}-modalidade`}
               className={classeSelecao}
               value={modalidade}
-              onChange={(campo) =>
-                setModalidade(modalidadeEventoSchema.parse(campo.target.value))
-              }
+              onChange={(campo) => {
+                if (enviando) return;
+                setModalidade(modalidadeEventoSchema.parse(campo.target.value));
+              }}
             >
               {modalidadeEventoSchema.options.map((opcao) => (
                 <option key={opcao} value={opcao}>
@@ -719,7 +735,10 @@ function NovaSessao({
                 id={`${id}-sala`}
                 required
                 value={sala}
-                onChange={(campo) => setSala(campo.target.value)}
+                onChange={(campo) => {
+                  if (enviando) return;
+                  setSala(campo.target.value);
+                }}
               />
             </div>
           ) : null}
@@ -733,7 +752,10 @@ function NovaSessao({
                 required
                 placeholder="https://"
                 value={link}
-                onChange={(campo) => setLink(campo.target.value)}
+                onChange={(campo) => {
+                  if (enviando) return;
+                  setLink(campo.target.value);
+                }}
               />
             </div>
           ) : null}

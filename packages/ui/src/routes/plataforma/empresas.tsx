@@ -210,7 +210,10 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
                 id={`${id}-nome`}
                 required
                 value={nome}
-                onChange={(campo) => setNome(campo.target.value)}
+                onChange={(campo) => {
+                  if (enviando) return;
+                  setNome(campo.target.value);
+                }}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -225,7 +228,10 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
                 step={1}
                 required
                 value={dias}
-                onChange={(campo) => setDias(campo.target.value)}
+                onChange={(campo) => {
+                  if (enviando) return;
+                  setDias(campo.target.value);
+                }}
               />
             </div>
           </div>
@@ -233,7 +239,10 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
             jornadas={jornadas}
             cursos={cursos}
             pacote={pacote}
-            aoMudar={setPacote}
+            aoMudar={(valor) => {
+              if (enviando) return;
+              setPacote(valor);
+            }}
           />
           <p
             role="alert"
@@ -338,7 +347,10 @@ function Retencao({ empresa }: { empresa: Empresa }) {
         min={1}
         step={1}
         value={dias}
-        onChange={(campo) => setDias(campo.target.value)}
+        onChange={(campo) => {
+          if (salvando) return;
+          setDias(campo.target.value);
+        }}
       />
       {erro === null ? null : (
         <p role="alert" className="text-sm font-bold text-destructive">
@@ -421,7 +433,10 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
               jornadas={jornadas}
               cursos={cursos}
               pacote={pacote}
-              aoMudar={setPacote}
+              aoMudar={(valor) => {
+                if (salvando) return;
+                setPacote(valor);
+              }}
             />
             {erro === null ? null : (
               <p role="alert" className="text-sm font-bold text-destructive">

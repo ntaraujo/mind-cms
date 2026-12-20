@@ -205,7 +205,10 @@ function NovoEvento({
               id={`${id}-nome`}
               required
               value={titulo}
-              onChange={(evento) => setTitulo(evento.target.value)}
+              onChange={(evento) => {
+                if (enviando) return;
+                setTitulo(evento.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -215,7 +218,10 @@ function NovoEvento({
               required
               className={classeSelecao}
               value={jornadaId}
-              onChange={(evento) => setJornadaId(evento.target.value)}
+              onChange={(evento) => {
+                if (enviando) return;
+                setJornadaId(evento.target.value);
+              }}
             >
               <option value="" disabled>
                 Escolha
@@ -233,9 +239,12 @@ function NovoEvento({
               id={`${id}-modalidade`}
               className={classeSelecao}
               value={modalidade}
-              onChange={(evento) =>
-                setModalidade(modalidadeEventoSchema.parse(evento.target.value))
-              }
+              onChange={(evento) => {
+                if (enviando) return;
+                setModalidade(
+                  modalidadeEventoSchema.parse(evento.target.value),
+                );
+              }}
             >
               {modalidadeEventoSchema.options.map((opcao) => (
                 <option key={opcao} value={opcao}>
@@ -251,7 +260,10 @@ function NovoEvento({
               type="datetime-local"
               required
               value={inicio}
-              onChange={(evento) => setInicio(evento.target.value)}
+              onChange={(evento) => {
+                if (enviando) return;
+                setInicio(evento.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -264,7 +276,10 @@ function NovoEvento({
               step={1}
               required
               value={duracao}
-              onChange={(evento) => setDuracao(evento.target.value)}
+              onChange={(evento) => {
+                if (enviando) return;
+                setDuracao(evento.target.value);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2 md:col-span-2">
@@ -274,7 +289,10 @@ function NovoEvento({
               required
               placeholder="Auditório, endereço ou sala online"
               value={local}
-              onChange={(evento) => setLocal(evento.target.value)}
+              onChange={(evento) => {
+                if (enviando) return;
+                setLocal(evento.target.value);
+              }}
             />
           </div>
           <p
