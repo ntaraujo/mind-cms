@@ -14,10 +14,30 @@ import {
  */
 env.allowLocalModels = false;
 
+/**
+ * WebGPU só quando o navegador entrega um adaptador de verdade; ter
+ * `navigator.gpu` não basta (o Chrome expõe o objeto mesmo sem GPU útil).
+ * O dispositivo escolhido aparece na tela junto com o estado do filtro.
+ */
+const temAdaptadorWebGpu = async (): Promise<boolean> => {
+  if (!("gpu" in navigator)) return false;
+  const gpu: unknown = navigator.gpu;
+  if (
+    typeof gpu !== "object" ||
+    gpu === null ||
+    !("requestAdapter" in gpu) ||
+    typeof gpu.requestAdapter !== "function"
+  ) {
+    return false;
+  }
+  const adaptador: unknown = await gpu.requestAdapter();
+  return adaptador !== null;
+};
+
 const carregarDetector = async (
   porta: MessagePort,
 ): Promise<(texto: string) => Promise<readonly EntidadeDetectada[]>> => {
-  const dispositivo = "gpu" in navigator ? "webgpu" : "wasm";
+  const dispositivo = (await temAdaptadorWebGpu()) ? "webgpu" : "wasm";
   const detector = await pipeline("token-classification", MODELO_FILTRO, {
     device: dispositivo,
     dtype: "q4",

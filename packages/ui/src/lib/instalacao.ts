@@ -14,6 +14,8 @@ const ehPedidoInstalacao = (evento: Event): evento is PedidoInstalacao =>
 
 let pedido: PedidoInstalacao | null = null;
 let instalado = false;
+/** A causa, quando o service worker não registrou: sem ele, nada instala. */
+let falhaServiceWorker: string | null = null;
 const ouvintes = new Set<() => void>();
 let formaAtual: FormaInstalacao | null = null;
 const avisar = () => {
@@ -28,8 +30,10 @@ const avisar = () => {
 export const prepararInstalacao = () => {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch((erro: unknown) => {
-      // Sem service worker o app funciona, mas não instala: a falha aparece.
-      console.error("O service worker não foi registrado", erro);
+      // Sem service worker o app funciona, mas não instala: a falha aparece
+      // na tela de login, com a causa.
+      falhaServiceWorker = erro instanceof Error ? erro.message : String(erro);
+      avisar();
     });
   }
   addEventListener("beforeinstallprompt", (evento) => {
@@ -49,7 +53,8 @@ export type FormaInstalacao =
   | { readonly forma: "indisponivel" }
   | { readonly forma: "instalado" }
   | { readonly forma: "botao"; readonly instalar: () => Promise<void> }
-  | { readonly forma: "ios" };
+  | { readonly forma: "ios" }
+  | { readonly forma: "falhou"; readonly motivo: string };
 
 const instalar = async () => {
   if (pedido === null) return;
@@ -66,6 +71,9 @@ const instalar = async () => {
 const lerForma = (): FormaInstalacao => {
   if (instalado || matchMedia("(display-mode: standalone)").matches) {
     return { forma: "instalado" };
+  }
+  if (falhaServiceWorker !== null) {
+    return { forma: "falhou", motivo: falhaServiceWorker };
   }
   if (pedido !== null) return { forma: "botao", instalar };
   // O Safari do iPhone não manda o pedido: instala pelo menu Compartilhar.

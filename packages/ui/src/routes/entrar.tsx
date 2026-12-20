@@ -251,6 +251,14 @@ function InstalarApp() {
           </Button>
         </div>
       );
+    case "falhou":
+      return (
+        <p role="status" className="rounded-quadro bg-amarelo p-4 text-sm">
+          <strong>O app não pode ser instalado agora.</strong> O navegador não
+          registrou o serviço de instalação: {instalacao.motivo}. Você pode usar
+          as trilhas por aqui normalmente.
+        </p>
+      );
     case "ios":
       return (
         <p className="flex items-start gap-3 rounded-quadro bg-card p-4 text-sm">

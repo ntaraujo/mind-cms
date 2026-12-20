@@ -1,8 +1,7 @@
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
 import jsQR from "jsqr";
-import QRCode from "qrcode";
 
 import {
   codigoQrSchema,
@@ -11,6 +10,7 @@ import {
   type SessaoAoVivo,
 } from "@mind/contrato";
 
+import { QrDesenhado } from "@/componentes/qr";
 import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { buttonVariants } from "@/componentes/ui/button";
@@ -43,38 +43,6 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   head: () => ({ meta: [{ title: "Ingresso · Trilhas" }] }),
   component: TelaIngresso,
 });
-
-/** O QR do ingresso desenhado no próprio aparelho, sem serviço externo. */
-function QrDoIngresso({ codigo }: { codigo: string }) {
-  const [imagem, setImagem] = useState<string | null>(null);
-  const [falha, setFalha] = useState<string | null>(null);
-  useEffect(() => {
-    QRCode.toDataURL(codigo, {
-      errorCorrectionLevel: "M",
-      margin: 2,
-      width: 560,
-      color: { dark: "#13131a", light: "#ffffff" },
-    }).then(setImagem, (erro: unknown) =>
-      setFalha(erro instanceof Error ? erro.message : String(erro)),
-    );
-  }, [codigo]);
-  if (falha !== null) {
-    return (
-      <p role="alert" className="font-bold">
-        Não conseguimos desenhar o QR: {falha}
-      </p>
-    );
-  }
-  return imagem === null ? (
-    <div className="aspect-square w-full max-w-72 rounded-quadro bg-muted" />
-  ) : (
-    <img
-      src={imagem}
-      alt="QR do seu ingresso para a entrada"
-      className="aspect-square w-full max-w-72 rounded-quadro"
-    />
-  );
-}
 
 type Leitura =
   | { readonly fase: "parada" }
@@ -242,7 +210,11 @@ function TelaIngresso() {
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-start">
         <Card className="items-center gap-4 text-center">
-          <QrDoIngresso codigo={ingresso.codigoQr} />
+          <QrDesenhado
+            codigo={ingresso.codigoQr}
+            descricao="QR do seu ingresso para a entrada"
+            className="aspect-square w-full max-w-72 rounded-quadro"
+          />
           <div className="flex flex-col gap-1">
             <p className="font-bold">Mostre este QR na entrada</p>
             <p className="text-sm text-muted-foreground first-letter:uppercase">
