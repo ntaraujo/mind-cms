@@ -51,10 +51,15 @@ export const criarLerProgressoAdmin =
                 recurso: "progresso.doAluno",
               },
             });
-            if (!permitido) {
-              return {
-                tipo: admin ? "sem_vinculo" : "sem_permissao",
-              } satisfies { tipo: "sem_vinculo" | "sem_permissao" };
+            if (!admin) {
+              return { tipo: "sem_permissao" } satisfies {
+                tipo: "sem_permissao";
+              };
+            }
+            if (!vinculo) {
+              return { tipo: "sem_vinculo" } satisfies {
+                tipo: "sem_vinculo";
+              };
             }
             const escopo = `progresso-admin:${usuarioId}`;
             yield* tx.consultas.execute(
