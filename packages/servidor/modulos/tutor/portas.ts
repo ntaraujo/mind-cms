@@ -13,6 +13,7 @@ import type {
 } from "@mind/contrato";
 import { Context, Data, Effect } from "effect";
 
+import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 import type { FalhaFronteiraTutor } from "./fluxo";
 
 export class FalhaArmazenamentoTutor extends Data.TaggedError(
@@ -76,7 +77,10 @@ export interface ArmazenamentoTutorPorta {
       readonly respostaId: RespostaTutorId;
       readonly resultado:
         | { readonly notificacao: "publicada" }
-        | { readonly notificacao: "falhou"; readonly causa: unknown };
+        | {
+            readonly notificacao: "falhou";
+            readonly causa: FalhaPublicacaoEventos;
+          };
     },
     FalhaArmazenamentoTutor | ConversaTutorNaoEncontrada | FalhaFronteiraTutor
   >;

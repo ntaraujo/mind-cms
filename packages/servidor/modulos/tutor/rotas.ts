@@ -13,12 +13,12 @@ import {
   perguntarTutor,
   type Fronteiras,
 } from "./fluxo";
-import { camadaWorkersAI } from "./modelos";
+import { ModelosTutor } from "./modelos";
 import { ArmazenamentoTutor, type ArmazenamentoTutorPorta } from "./portas";
 
 export interface DependenciasRotasTutor {
   readonly armazenamento: ArmazenamentoTutorPorta;
-  readonly modelos: Ai;
+  readonly modelos: typeof ModelosTutor.Service;
   readonly privacidade: (
     contexto: ContextoAutenticado,
   ) => Pick<ClienteContrato["privacidade"], "mascararTexto">;
@@ -26,6 +26,11 @@ export interface DependenciasRotasTutor {
   readonly fontesAutorizadas: Fronteiras["fontesAutorizadas"];
   readonly retencaoMs: Fronteiras["retencaoMs"];
   readonly agendarRetencao: Fronteiras["agendarRetencao"];
+  readonly relatarFalhaPergunta: Fronteiras["relatarFalhaPergunta"];
+  readonly relatarFalhaNotificacao: Fronteiras["relatarFalhaNotificacao"];
+  readonly relatarFalhaCancelamento: (
+    causa: FalhaFronteiraTutor,
+  ) => Effect.Effect<void>;
   readonly cancelarRetencao: (
     contexto: ContextoAutenticado,
     conversaId: Parameters<ArmazenamentoTutorPorta["apagarConversa"]>[1],
@@ -58,10 +63,12 @@ export const criarRotasTutor = (
     fontesAutorizadas: dependencias.fontesAutorizadas,
     retencaoMs: dependencias.retencaoMs,
     agendarRetencao: dependencias.agendarRetencao,
+    relatarFalhaPergunta: dependencias.relatarFalhaPergunta,
+    relatarFalhaNotificacao: dependencias.relatarFalhaNotificacao,
   });
   const camadas = Layer.mergeAll(
     fronteiras,
-    camadaWorkersAI(dependencias.modelos),
+    Layer.succeed(ModelosTutor, dependencias.modelos),
     Layer.succeed(ArmazenamentoTutor, dependencias.armazenamento),
   );
 
@@ -114,10 +121,23 @@ export const criarRotasTutor = (
             .pipe(
               Effect.flatMap(() =>
                 dependencias.cancelarRetencao(context, input.conversaId).pipe(
-                  Effect.timeout("15 seconds"),
-                  Effect.match({
-                    onFailure: () => ({ agenda: "falhou" as const }),
-                    onSuccess: () => ({ agenda: "cancelada" as const }),
+                  Effect.timeoutOrElse({
+                    duration: "15 seconds",
+                    orElse: () =>
+                      Effect.fail(
+                        new FalhaFronteiraTutor({
+                          fronteira: "retencao",
+                          causa: new Error("Prazo do cancelamento esgotado"),
+                        }),
+                      ),
+                  }),
+                  Effect.matchEffect({
+                    onFailure: (causa) =>
+                      dependencias
+                        .relatarFalhaCancelamento(causa)
+                        .pipe(Effect.as({ agenda: "falhou" as const })),
+                    onSuccess: () =>
+                      Effect.succeed({ agenda: "cancelada" as const }),
                   }),
                 ),
               ),
