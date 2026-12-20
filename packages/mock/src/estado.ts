@@ -25,8 +25,6 @@ import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
-  empresasMock,
-  type EmpresaMock,
   type UsuarioMock,
 } from "./dados/contas";
 
@@ -41,7 +39,6 @@ interface RegistroAula {
 
 interface DadosAluno {
   readonly usuario: UsuarioMock;
-  readonly empresa: EmpresaMock;
   readonly matriculas: Map<
     CursoId,
     { readonly id: MatriculaId; readonly em: Date }
@@ -148,10 +145,6 @@ export class EstadoProgresso {
 
   nomeDaEmpresa(empresaId: EmpresaId): string {
     return this.#cadastro(empresaId).nome;
-  }
-
-  empresa(empresaId: EmpresaId): EmpresaMock {
-    return this.#empresa(empresaId);
   }
 
   aluno(usuarioId: UsuarioId): DadosAluno {
@@ -405,16 +398,8 @@ export class EstadoProgresso {
     };
   }
 
-  #empresa(empresaId: EmpresaId): EmpresaMock {
-    const empresa = empresasMock.find((item) => item.id === empresaId);
-    if (empresa === undefined) {
-      throw new Error(`Empresa ${empresaId} não existe no mock`);
-    }
-    return empresa;
-  }
-
   #emitir(aluno: DadosAluno, agora: Date, conteudo: ConteudoEvento): void {
-    this.#saida.registrar(aluno.empresa.id, agora, conteudo);
+    this.#saida.registrar(aluno.usuario.empresaId, agora, conteudo);
   }
 
   /** A primeira atividade numa aula matricula no curso e inicia a aula. */
@@ -494,7 +479,7 @@ export class EstadoProgresso {
     });
     // O certificado da jornada considera os cursos dela que estão no pacote
     // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
-    const daJornada = this.cursosDaEmpresa(aluno.empresa.id).filter(
+    const daJornada = this.cursosDaEmpresa(aluno.usuario.empresaId).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
     if (daJornada.every(concluido)) {
@@ -586,10 +571,8 @@ export class EstadoProgresso {
 
   /** O histórico inicial passa pelas mesmas ações do aluno. */
   #semear(usuario: UsuarioMock): void {
-    const empresa = this.#empresa(usuario.empresaId);
     const aluno: DadosAluno = {
       usuario,
-      empresa,
       matriculas: new Map(),
       aulas: new Map(),
       certificados: [],
