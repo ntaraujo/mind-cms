@@ -29,6 +29,30 @@ const titular = (empresa: AnyPgColumn, usuario: AnyPgColumn) =>
   sql`${empresa} = current_setting('app.empresa_id', true) and ${usuario} = current_setting('app.usuario_id', true) and current_setting('app.escopo', true) = 'empresa'`;
 const alvoAdmin = (empresa: AnyPgColumn, usuario: AnyPgColumn) =>
   sql`${empresa} = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-admin:', ${usuario})`;
+const alvoPresenca = (empresa: AnyPgColumn, usuario: AnyPgColumn) =>
+  sql`${empresa} = current_setting('app.empresa_id', true) and current_setting('app.usuario_id', true) = 'sistema' and current_setting('app.escopo', true) = concat('progresso-presenca:', ${usuario})`;
+const politicasPresenca = (
+  nome: string,
+  empresa: AnyPgColumn,
+  usuario: AnyPgColumn,
+) => [
+  pgPolicy(`${nome}_presenca_leitura`, {
+    for: "select",
+    to: papelAplicacao,
+    using: alvoPresenca(empresa, usuario),
+  }),
+  pgPolicy(`${nome}_presenca_insercao`, {
+    for: "insert",
+    to: papelAplicacao,
+    withCheck: alvoPresenca(empresa, usuario),
+  }),
+  pgPolicy(`${nome}_presenca_atualizacao`, {
+    for: "update",
+    to: papelAplicacao,
+    using: alvoPresenca(empresa, usuario),
+    withCheck: alvoPresenca(empresa, usuario),
+  }),
+];
 const empresa = () => text("empresa_id").$type<EmpresaId>().notNull();
 const usuario = () => text("usuario_id").$type<UsuarioId>().notNull();
 const data = (nome: string) =>
@@ -62,6 +86,7 @@ export const matriculas = pgTable.withRLS(
       to: papelAplicacao,
       using: alvoAdmin(t.empresaId, t.usuarioId),
     }),
+    ...politicasPresenca("progresso_matriculas", t.empresaId, t.usuarioId),
   ],
 );
 
@@ -101,6 +126,7 @@ export const aulas = pgTable.withRLS(
       to: papelAplicacao,
       using: alvoAdmin(t.empresaId, t.usuarioId),
     }),
+    ...politicasPresenca("progresso_aulas", t.empresaId, t.usuarioId),
   ],
 );
 
@@ -141,6 +167,7 @@ export const certificados = pgTable.withRLS(
       to: papelAplicacao,
       using: sql`${t.codigoSelo} = current_setting('app.codigo_selo', true)`,
     }),
+    ...politicasPresenca("progresso_certificados", t.empresaId, t.usuarioId),
   ],
 );
 
