@@ -125,7 +125,7 @@ const origemRegra = (regra: string, textoVisivel: string): Origem => ({
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
  */
-export const criarMock = (
+export const criarMockComUpload = (
   arquivos: ArquivosConteudo,
   cookie: CookieSessao,
   resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
@@ -172,6 +172,13 @@ export const criarMock = (
     },
   };
   const definidores = criarDefinidores(resolver);
+  const midia = criarMidiaMock(
+    definidores,
+    () => "indisponivel",
+    resolver.autenticado,
+    cookie.ler,
+    saida,
+  );
   const { publica, autenticada } = definidores;
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
@@ -494,7 +501,7 @@ export const criarMock = (
     return { cursos: ordem };
   };
 
-  return {
+  const roteador = {
     identidade: {
       chavesApi: chavesApi.criarRotas(definidores),
       membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
@@ -595,7 +602,7 @@ export const criarMock = (
     // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
     // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
     configuracao: mockConfiguracao.router,
-    midia: criarMidiaMock(definidores, () => "indisponivel"),
+    midia: midia.rotas,
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
         ({ input, context, errors }) => {
@@ -852,6 +859,10 @@ export const criarMock = (
       }),
     },
   };
+  return { roteador, receberUpload: midia.receberUpload };
 };
+
+export const criarMock = (...args: Parameters<typeof criarMockComUpload>) =>
+  criarMockComUpload(...args).roteador;
 
 export type RoteadorMock = ReturnType<typeof criarMock>;
