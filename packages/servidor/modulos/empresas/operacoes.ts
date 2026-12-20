@@ -56,6 +56,19 @@ export const existeEmpresa = (
     .where(eq(empresas.empresaId, empresaId))
     .pipe(Effect.map(([registro]) => registro !== undefined));
 
+export const obterPacoteVigente = (
+  { consultas }: TransacaoComContexto,
+  empresaId: EmpresaId,
+) =>
+  consultas
+    .select({
+      jornadas: pacotesContratados.jornadas,
+      cursos: pacotesContratados.cursos,
+    })
+    .from(pacotesContratados)
+    .where(eq(pacotesContratados.empresaId, empresaId))
+    .pipe(Effect.flatMap(exigirLinha));
+
 export const listarEmpresas = (tx: TransacaoComContexto) =>
   dadosEmpresas(tx).orderBy(asc(empresas.nome), asc(empresas.empresaId));
 
