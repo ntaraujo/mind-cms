@@ -3,17 +3,20 @@ import {
   Link,
   createFileRoute,
   redirect,
+  useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import { ArrowLeft, LogOut, RefreshCw } from "lucide-react";
 
-import type { QrSala, SessaoAoVivo } from "@mind/contrato";
+import type { EmpresaId, QrSala, SessaoAoVivo } from "@mind/contrato";
 
 import { EstadoVazio } from "@/componentes/estados";
 import { QrDesenhado } from "@/componentes/qr";
+import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
+import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
 import { destinoDaConta } from "@/lib/papeis";
@@ -36,21 +39,32 @@ export const Route = createFileRoute("/sala")({
       throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
   },
-  loader: async ({ context: { cliente } }) => {
+  validateSearch: lerEmpresaAlvo,
+  loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
+  loader: async ({ context: { cliente }, deps: { empresa } }) => {
+    const empresas = await cliente.empresas.listar();
+    if (empresa === null) return { empresas, sessoes: [] };
     const agora = new Date();
-    const agenda = await cliente.eventosAoVivo.agenda({});
+    const agenda = await cliente.eventosAoVivo.agenda({ empresaId: empresa });
     const detalhes = await Promise.all(
       agenda.map((evento) =>
-        cliente.eventosAoVivo.detalhe({ eventoId: evento.id }),
+        cliente.eventosAoVivo.detalhe({
+          empresaId: empresa,
+          eventoId: evento.id,
+        }),
       ),
     );
-    return detalhes.flatMap((evento) =>
-      evento.sessoes
-        .filter(
-          (sessao) => sessao.sala !== null && sessaoAcontecendo(sessao, agora),
-        )
-        .map((sessao) => ({ evento: evento.titulo, sessao })),
-    );
+    return {
+      empresas,
+      sessoes: detalhes.flatMap((evento) =>
+        evento.sessoes
+          .filter(
+            (sessao) =>
+              sessao.sala !== null && sessaoAcontecendo(sessao, agora),
+          )
+          .map((sessao) => ({ evento: evento.titulo, sessao })),
+      ),
+    };
   },
   head: () => ({ meta: [{ title: "QR da sala · Trilhas" }] }),
   component: TelaSala,
@@ -61,7 +75,13 @@ type Leitura =
   | { readonly fase: "pronto"; readonly qr: QrSala }
   | { readonly fase: "falhou"; readonly motivo: string };
 
-function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
+function QrDaSessao({
+  empresaId,
+  sessao,
+}: {
+  empresaId: EmpresaId;
+  sessao: SessaoAoVivo;
+}) {
   const { cliente } = Route.useRouteContext();
   const [leitura, setLeitura] = useState<Leitura>({ fase: "lendo" });
   const [pedido, setPedido] = useState(0);
@@ -70,7 +90,9 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
     let ativo = true;
     let troca: ReturnType<typeof setTimeout> | null = null;
     setLeitura({ fase: "lendo" });
-    chamar(cliente.eventosAoVivo.qrSala({ sessaoId: sessao.id })).then(
+    chamar(
+      cliente.eventosAoVivo.qrSala({ empresaId, sessaoId: sessao.id }),
+    ).then(
       (resultado) => {
         if (!ativo) return;
         if (!resultado.ok) {
@@ -131,7 +153,9 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
 }
 
 function TelaSala() {
-  const sessoes = Route.useLoaderData();
+  const { empresas, sessoes } = Route.useLoaderData();
+  const empresa = empresaEscolhida(Route.useSearch());
+  const navegar = useNavigate({ from: Route.fullPath });
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
@@ -178,7 +202,18 @@ function TelaSala() {
           {erro}
         </p>
       )}
-      {sessoes.length === 0 ? (
+      <SeletorEmpresa
+        empresas={empresas}
+        atual={empresa}
+        aoEscolher={(escolhida) =>
+          void navegar({ search: { empresa: escolhida } })
+        }
+      />
+      {empresa === null ? (
+        <EstadoVazio titulo="Escolha a empresa" nivel="h2">
+          A sala mostra as sessões presenciais da empresa que organiza o evento.
+        </EstadoVazio>
+      ) : sessoes.length === 0 ? (
         <EstadoVazio titulo="Nenhuma sessão presencial agora" nivel="h2">
           O QR aparece aqui no horário de cada sessão presencial.
         </EstadoVazio>
@@ -194,7 +229,7 @@ function TelaSala() {
                     {sessao.titulo} · até {formatarHora(sessao.fim)}
                   </p>
                 </div>
-                <QrDaSessao sessao={sessao} />
+                <QrDaSessao empresaId={empresa} sessao={sessao} />
               </Card>
             </li>
           ))}

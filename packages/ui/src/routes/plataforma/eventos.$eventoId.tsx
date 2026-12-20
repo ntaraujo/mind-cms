@@ -10,10 +10,12 @@ import { ArrowLeft, Check, Film, LoaderCircle, Plus, X } from "lucide-react";
 import {
   eventoAoVivoIdSchema,
   modalidadeEventoSchema,
-  type AulaResumo,
+  type AulaId,
   type ClienteContrato,
   type CriarSessaoAoVivo,
-  type CursoResumo,
+  type CursoId,
+  type EmpresaId,
+  type JornadaId,
   type EventoAoVivoResumo,
   type ModalidadeEvento,
   type SessaoAoVivo,
@@ -29,7 +31,9 @@ import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
+import { obterEnvioUpload, type EnviarUpload } from "@/contrato/cliente";
 import { chamar } from "@/contrato/erros";
+import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -41,16 +45,40 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
     }),
     stringify: (params) => ({ eventoId: params.eventoId }),
   },
-  loader: async ({ context: { cliente }, params }) => {
-    const [detalhe, catalogo] = await Promise.all([
-      chamar(cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId })),
-      cliente.conteudo.catalogo(),
+  validateSearch: lerEmpresaAlvo,
+  loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
+  loader: async ({ context: { cliente, sessao }, params, deps }) => {
+    // Sem empresa no endereço, o evento é lido na empresa da própria conta.
+    const empresaId = deps.empresa === null ? sessao.empresaId : deps.empresa;
+    const [detalhe, cursos, enviarUpload] = await Promise.all([
+      chamar(
+        cliente.eventosAoVivo.detalhe(
+          deps.empresa === null
+            ? { eventoId: params.eventoId }
+            : { empresaId: deps.empresa, eventoId: params.eventoId },
+        ),
+      ),
+      cliente.conteudoGestao.listarCursos(),
+      obterEnvioUpload(),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!detalhe.ok) throw new Error(detalhe.mensagem);
     return {
+      empresaId,
+      enviarUpload,
       evento: detalhe.valor,
-      cursos: catalogo.jornadas.flatMap(({ cursos }) => cursos),
+      // A sessão liga o evento a uma aula publicada de um curso publicado.
+      cursos: cursos.flatMap((curso): CursoDaSessao[] =>
+        curso.publicado === null
+          ? []
+          : [
+              {
+                id: curso.id,
+                titulo: curso.publicado.titulo,
+                jornadaId: curso.publicado.jornadaId,
+              },
+            ],
+      ),
     };
   },
   head: ({ loaderData }) => ({
@@ -65,6 +93,17 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
   }),
   component: TelaEvento,
 });
+
+export interface CursoDaSessao {
+  readonly id: CursoId;
+  readonly titulo: string;
+  readonly jornadaId: JornadaId;
+}
+
+export interface AulaDaSessao {
+  readonly id: AulaId;
+  readonly titulo: string;
+}
 
 /** "2026-12-21T19:30" do campo de data e hora local vira instante ISO. */
 const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
@@ -105,6 +144,8 @@ const mensagemDe = (erro: unknown) =>
  */
 const anexarGravacao = async (
   cliente: ClienteContrato,
+  enviarUpload: EnviarUpload,
+  empresaId: EmpresaId,
   sessao: SessaoAoVivo,
   arquivo: File,
   avisar: (passo: string) => void,
@@ -124,11 +165,7 @@ const anexarGravacao = async (
   avisar("Enviando o vídeo");
   let resposta: Response;
   try {
-    resposta = await fetch(pedido.valor.urlUpload, {
-      method: "PUT",
-      headers: pedido.valor.cabecalhosUpload,
-      body: arquivo,
-    });
+    resposta = await enviarUpload(pedido.valor, arquivo);
   } catch (erro) {
     return `Não conseguimos chegar ao armazenamento para enviar o vídeo: ${mensagemDe(erro)}`;
   }
@@ -152,6 +189,7 @@ const anexarGravacao = async (
   avisar("Anexando à sessão");
   const anexado = await chamar(
     cliente.eventosAoVivo.anexarGravacao({
+      empresaId,
       sessaoId: sessao.id,
       arquivoId: confirmado.valor.id,
     }),
@@ -164,6 +202,7 @@ const anexarGravacao = async (
 
 function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
   const { cliente } = Route.useRouteContext();
+  const { empresaId, enviarUpload } = Route.useLoaderData();
   const router = useRouter();
   const idCampo = useId();
   const [envio, setEnvio] = useState<Envio>({ fase: "parado" });
@@ -182,8 +221,13 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
   const aoEscolher = async (arquivo: File) => {
     setEnvio({ fase: "enviando", passo: "Preparando" });
     try {
-      const falha = await anexarGravacao(cliente, sessao, arquivo, (passo) =>
-        setEnvio({ fase: "enviando", passo }),
+      const falha = await anexarGravacao(
+        cliente,
+        enviarUpload,
+        empresaId,
+        sessao,
+        arquivo,
+        (passo) => setEnvio({ fase: "enviando", passo }),
       );
       if (falha !== null) {
         setEnvio({ fase: "falhou", motivo: falha });
@@ -204,6 +248,16 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
     <div className="flex flex-col gap-2">
       <label
         htmlFor={idCampo}
+        onDragOver={(evento) => {
+          evento.preventDefault();
+          evento.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(evento) => {
+          evento.preventDefault();
+          const [arquivo] = evento.dataTransfer.files;
+          if (arquivo !== undefined && envio.fase !== "enviando")
+            void aoEscolher(arquivo);
+        }}
         className={cn(
           buttonVariants({ variant: "outline" }),
           "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
@@ -215,7 +269,9 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         ) : (
           <Film aria-hidden />
         )}
-        {envio.fase === "enviando" ? envio.passo : "Anexar gravação (MP4)"}
+        {envio.fase === "enviando"
+          ? envio.passo
+          : "Anexar gravação (MP4): clique ou arraste"}
         <input
           id={idCampo}
           type="file"
@@ -243,7 +299,7 @@ function CartaoSessao({
   cursos,
 }: {
   sessao: SessaoAoVivo;
-  cursos: readonly CursoResumo[];
+  cursos: readonly CursoDaSessao[];
 }) {
   const curso = cursos.find((item) => item.id === sessao.cursoId);
   return (
@@ -273,7 +329,7 @@ function CartaoSessao({
 type Aulas =
   | { readonly fase: "sem_curso" }
   | { readonly fase: "lendo" }
-  | { readonly fase: "pronto"; readonly aulas: readonly AulaResumo[] }
+  | { readonly fase: "pronto"; readonly aulas: readonly AulaDaSessao[] }
   | { readonly fase: "falhou"; readonly motivo: string };
 
 function NovaSessao({
@@ -282,10 +338,11 @@ function NovaSessao({
   aoFechar,
 }: {
   evento: EventoAoVivoResumo;
-  cursos: readonly CursoResumo[];
+  cursos: readonly CursoDaSessao[];
   aoFechar: () => void;
 }) {
   const { cliente } = Route.useRouteContext();
+  const { empresaId } = Route.useLoaderData();
   const router = useRouter();
   const id = useId();
   const [titulo, setTitulo] = useState("");
@@ -312,19 +369,30 @@ function NovaSessao({
     let ativo = true;
     setAulas({ fase: "lendo" });
     setAulaId("");
-    chamar(cliente.conteudo.curso({ cursoId: curso.id })).then(
+    const lerAulas = async (): Promise<Aulas> => {
+      const modulos = await chamar(
+        cliente.conteudoGestao.listarModulos({ cursoId: curso.id }),
+      );
+      if (!modulos.ok) return { fase: "falhou", motivo: modulos.mensagem };
+      const listas = await Promise.all(
+        modulos.valor.map((modulo) =>
+          cliente.conteudoGestao.listarAulas({ moduloId: modulo.id }),
+        ),
+      );
+      return {
+        fase: "pronto",
+        aulas: listas
+          .flat()
+          .flatMap((aula): AulaDaSessao[] =>
+            aula.publicada === null
+              ? []
+              : [{ id: aula.id, titulo: aula.publicada.titulo }],
+          ),
+      };
+    };
+    lerAulas().then(
       (resultado) => {
-        if (!ativo) return;
-        setAulas(
-          resultado.ok
-            ? {
-                fase: "pronto",
-                aulas: resultado.valor.curso.modulos.flatMap(
-                  (modulo) => modulo.aulas,
-                ),
-              }
-            : { fase: "falhou", motivo: resultado.mensagem },
-        );
+        if (ativo) setAulas(resultado);
       },
       (falha: unknown) => {
         if (ativo) setAulas({ fase: "falhou", motivo: mensagemDe(falha) });
@@ -345,6 +413,7 @@ function NovaSessao({
     if (aula === undefined) return "Escolha a aula da sessão.";
     if (inicio === "" || fim === "") return "Informe o início e o fim.";
     const dados = {
+      empresaId,
       eventoId: evento.id,
       titulo: titulo.trim(),
       inicio: instanteDoCampo(inicio),
@@ -551,8 +620,7 @@ function NovaSessao({
 }
 
 function TelaEvento() {
-  const { evento, cursos } = Route.useLoaderData();
-  const { sessao } = Route.useRouteContext();
+  const { evento, cursos, empresaId } = Route.useLoaderData();
   const [criando, setCriando] = useState(false);
   const sessoes = [...evento.sessoes].sort(
     (a, b) => Date.parse(a.inicio) - Date.parse(b.inicio),
@@ -562,7 +630,7 @@ function TelaEvento() {
     <div className="flex flex-col gap-8">
       <Link
         to="/plataforma/eventos"
-        search={{ empresa: sessao.empresaId }}
+        search={{ empresa: empresaId }}
         className="inline-flex min-h-11 w-fit items-center gap-2 pt-4 text-sm font-bold underline underline-offset-4"
       >
         <ArrowLeft aria-hidden className="size-4" />
