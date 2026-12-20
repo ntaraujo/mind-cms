@@ -34,6 +34,8 @@ import {
 } from "./dados/contas";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
 import { EstadoProgresso } from "./estado";
+import { criarChavesApiMock } from "./identidade-chaves";
+import { criarMockIntegracoes } from "./integracoes";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock } from "./metricas";
@@ -124,6 +126,7 @@ export const criarMock = (
   arquivos: ArquivosConteudo,
   cookie: CookieSessao,
   resolverChaveApi: ResolvedorContextos["chaveApi"],
+  lerCredencialChaveApi: () => string | null,
 ) => {
   const catalogo = carregarCatalogo(arquivos);
   const empresas = new Map(
@@ -159,6 +162,11 @@ export const criarMock = (
     chaveApi: resolverChaveApi,
   };
   const definidores = criarDefinidores(resolver);
+  const chavesApi = criarChavesApiMock(lerCredencialChaveApi, saida);
+  const definidoresIdentidadeApi = criarDefinidores({
+    autenticado: resolver.autenticado,
+    chaveApi: chavesApi.resolverChaveApi,
+  });
   const { publica, autenticada } = definidores;
   // Cada módulo fala com os outros pela rota pública do contrato, com o
   // mesmo cookie da chamada que está em andamento, ou pelos eventos.
@@ -471,6 +479,7 @@ export const criarMock = (
 
   return {
     identidade: {
+      ...chavesApi.criarRotas(definidoresIdentidadeApi),
       membrosDaEmpresa: criarRotaMembrosDaEmpresaMock(
         autenticada,
         usuariosMock,
@@ -541,6 +550,7 @@ export const criarMock = (
           payload,
         }),
     }),
+    integracoes: criarMockIntegracoes(definidores),
     bemEstar: criarMockBemEstar(definidores, {
       lerBemEstarLigado: criarLeitorBemEstarLigadoMock(),
       saida,
