@@ -1,7 +1,7 @@
 import {
   eventoDominioIdSchema,
   type Certificado,
-  type ContextoAutenticado,
+  type AlvoProgresso,
   type EventoDominio,
 } from "@mind/contrato";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -45,7 +45,7 @@ const certificadoPublico = (
 
 export const repositorioProgresso = (
   { consultas: db, registrarEvento }: TransacaoComContexto,
-  { empresaId, usuarioId }: ContextoAutenticado,
+  { empresaId, usuarioId }: AlvoProgresso,
 ) => {
   const titular = { empresaId, usuarioId };
   const doTitular = (

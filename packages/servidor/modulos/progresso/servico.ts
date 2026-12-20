@@ -4,6 +4,7 @@ import {
   matriculaIdSchema,
   padroesConfiguracao,
   reflexaoIdSchema,
+  type AtuacaoPresencaProgresso,
   type AulaId,
   type Certificado,
   type ContextoAutenticado,
@@ -36,7 +37,9 @@ import {
   ProgressoNaoEncontrado,
   type AulaNoProgresso,
   type CursoNoProgresso,
+  type DependenciasPresencaProgresso,
   type DependenciasProgresso,
+  type JornadaNoProgresso,
 } from "./dependencias";
 import {
   consolidarTrechos,
@@ -54,6 +57,15 @@ type AcaoAula =
       readonly posicaoSegundos: number;
       readonly trechos: readonly TrechoAssistido[];
     };
+
+type PortasConclusao = {
+  readonly nomeParaSelo: () => ReturnType<
+    DependenciasProgresso["nomeParaSelo"]
+  >;
+  readonly jornada: (
+    id: JornadaNoProgresso["id"],
+  ) => ReturnType<DependenciasProgresso["jornada"]>;
+};
 
 const AGORA = Clock.currentTimeMillis.pipe(Effect.map((ms) => new Date(ms)));
 const LIMITE_PADRAO_VIDEO = padroesConfiguracao.limiteConclusaoVideo.valor;
@@ -274,7 +286,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
     });
 
   const concluirCursoEJornada = (
-    contexto: ContextoAutenticado,
+    portas: PortasConclusao,
     repo: Repositorio,
     turma: readonly MatriculaBanco[],
     matricula: MatriculaBanco,
@@ -298,7 +310,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
         );
       }
       yield* repo.concluirMatricula(matricula, agora);
-      const usuarioId = contexto.usuarioId;
+      const { usuarioId } = repo.titular;
       yield* repo.inserirConclusao({
         ...repo.titular,
         id: crypto.randomUUID(),
@@ -315,7 +327,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
           jornadaId: curso.jornadaId,
         },
       });
-      const pessoa = yield* anteciparPrazo(dependencias.nomeParaSelo(contexto));
+      const pessoa = yield* anteciparPrazo(portas.nomeParaSelo());
       const resultado = [
         yield* emitirCertificado(
           repo,
@@ -325,9 +337,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
           agora,
         ),
       ];
-      const jornada = yield* anteciparPrazo(
-        dependencias.jornada(contexto, curso.jornadaId),
-      );
+      const jornada = yield* anteciparPrazo(portas.jornada(curso.jornadaId));
       const cursosConcluidos = new Set(
         turma
           .filter(({ situacao }) => situacao === "concluida")
@@ -366,38 +376,32 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       return resultado;
     });
 
-  const prepararAcao = (
-    contexto: ContextoAutenticado,
-    cursoId: CursoId,
+  const conferirAcao = (
+    curso: CursoNoProgresso,
     aulaId: AulaId,
     acao: AcaoAula,
   ) =>
     Effect.gen(function* () {
-      const curso = yield* anteciparPrazo(
-        dependencias.curso(contexto, cursoId),
-      );
       const { aula, ordemAula } = yield* acharAula(curso, aulaId);
       if (aula.tipo !== acao.tipo) {
         return yield* new ConflitoProgresso({
           motivo: "A ação não corresponde ao tipo da aula publicada",
         });
       }
-      const limite =
-        aula.tipo === "video"
-          ? yield* limiteVideo(contexto)
-          : LIMITE_PADRAO_VIDEO;
-      return { curso, aula, ordemAula, limite };
+      return { curso, aula, ordemAula };
     });
 
   const gravarAcao = (
-    contexto: ContextoAutenticado,
+    portas: PortasConclusao,
     repo: Repositorio,
     {
       curso,
       aula,
       ordemAula,
       limite,
-    }: Effect.Success<ReturnType<typeof prepararAcao>>,
+    }: Effect.Success<ReturnType<typeof conferirAcao>> & {
+      readonly limite: number;
+    },
     acao: AcaoAula,
   ) =>
     Effect.gen(function* () {
@@ -472,7 +476,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       yield* repo.gravarAvanco(registro);
       const payload = {
         matriculaId: matricula.id,
-        usuarioId: contexto.usuarioId,
+        usuarioId: repo.titular.usuarioId,
         aulaId: aula.id,
         cursoId: curso.id,
         jornadaId: curso.jornadaId,
@@ -501,7 +505,7 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
       const certificadosEmitidos =
         situacao === "concluida"
           ? yield* concluirCursoEJornada(
-              contexto,
+              portas,
               repo,
               todasMatriculas,
               matricula,
@@ -523,14 +527,20 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
   ) =>
     Effect.gen(function* () {
       const origem = yield* anteciparPrazo(dependencias.aula(contexto, aulaId));
-      const entrada = yield* prepararAcao(
-        contexto,
-        origem.cursoId,
-        aulaId,
-        acao,
+      const curso = yield* anteciparPrazo(
+        dependencias.curso(contexto, origem.cursoId),
       );
+      const entrada = yield* conferirAcao(curso, aulaId, acao);
+      const limite =
+        entrada.aula.tipo === "video"
+          ? yield* limiteVideo(contexto)
+          : LIMITE_PADRAO_VIDEO;
+      const portas: PortasConclusao = {
+        nomeParaSelo: () => dependencias.nomeParaSelo(contexto),
+        jornada: (id) => dependencias.jornada(contexto, id),
+      };
       return yield* executar(contexto, (repo) =>
-        gravarAcao(contexto, repo, entrada, acao),
+        gravarAcao(portas, repo, { ...entrada, limite }, acao),
       );
     });
 
@@ -578,33 +588,45 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
     consumirPresenca: (
       transacao: TransacaoComContexto,
       evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
+      dependenciasPresenca: DependenciasPresencaProgresso,
     ) =>
       Effect.gen(function* () {
-        const contexto = yield* anteciparPrazo(
-          dependencias.contextoDaPresenca(
-            evento.empresa,
-            evento.payload.usuarioId,
-          ),
+        const atuacao: AtuacaoPresencaProgresso = {
+          ator: { servico: "eventos-ao-vivo", recebimentoId: evento.id },
+          alvo: {
+            empresaId: evento.empresa,
+            usuarioId: evento.payload.usuarioId,
+          },
+        };
+        const vinculoAtivo = yield* anteciparPrazo(
+          dependenciasPresenca.verificarVinculoAtivo(atuacao),
         );
-        if (
-          contexto.empresaId !== evento.empresa ||
-          contexto.usuarioId !== evento.payload.usuarioId
-        ) {
+        if (!vinculoAtivo) {
           return yield* new ProgressoNaoEncontrado({
             recurso: "titular da presença",
           });
         }
-        const acao = { tipo: "ao_vivo" } satisfies AcaoAula;
-        const entrada = yield* prepararAcao(
-          contexto,
-          evento.payload.cursoId,
-          evento.payload.aulaId,
-          acao,
+        const curso = yield* anteciparPrazo(
+          dependenciasPresenca.cursoPublicado(atuacao, evento.payload.cursoId),
         );
+        if (
+          curso.id !== evento.payload.cursoId ||
+          curso.jornadaId !== evento.payload.jornadaId
+        ) {
+          return yield* new ProgressoNaoEncontrado({
+            recurso: "curso publicado da presença",
+          });
+        }
+        const acao = { tipo: "ao_vivo" } satisfies AcaoAula;
+        const entrada = yield* conferirAcao(curso, evento.payload.aulaId, acao);
+        const portas: PortasConclusao = {
+          nomeParaSelo: () => dependenciasPresenca.nomeParaSelo(atuacao),
+          jornada: (id) => dependenciasPresenca.jornadaPublicada(atuacao, id),
+        };
         yield* gravarAcao(
-          contexto,
-          repositorioProgresso(transacao, contexto),
-          entrada,
+          portas,
+          repositorioProgresso(transacao, atuacao.alvo),
+          { ...entrada, limite: LIMITE_PADRAO_VIDEO },
           acao,
         );
       }),

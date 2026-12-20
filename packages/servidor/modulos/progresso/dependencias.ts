@@ -1,9 +1,8 @@
 import type {
+  AtuacaoPresencaProgresso,
   AulaId,
   ContextoAutenticado,
   CursoId,
-  EmpresaId,
-  UsuarioId,
   JornadaId,
   MinhaConfiguracao,
 } from "@mind/contrato";
@@ -89,10 +88,6 @@ export type DependenciasProgresso = {
   readonly consentiuTemasReflexao: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<boolean, ErroDependencia>;
-  readonly contextoDaPresenca: (
-    empresaId: EmpresaId,
-    usuarioId: UsuarioId,
-  ) => Effect.Effect<ContextoAutenticado, ErroDependencia>;
   readonly nomeParaSelo: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<string, ErroDependencia>;
@@ -102,4 +97,24 @@ export type DependenciasProgresso = {
     Pick<MinhaConfiguracao, "metaSemanalPadrao" | "limiteConclusaoVideo">,
     ErroDependencia
   >;
+};
+
+/** Portas obrigatórias do consumidor de fatos, não do roteador HTTP.
+ * Identidade possui o vínculo ativo e o nome. Conteúdo possui o recorte publicado.
+ */
+export type DependenciasPresencaProgresso = {
+  readonly verificarVinculoAtivo: (
+    atuacao: AtuacaoPresencaProgresso,
+  ) => Effect.Effect<boolean, ErroDependencia>;
+  readonly nomeParaSelo: (
+    atuacao: AtuacaoPresencaProgresso,
+  ) => Effect.Effect<string, ErroDependencia>;
+  readonly cursoPublicado: (
+    atuacao: AtuacaoPresencaProgresso,
+    cursoId: CursoId,
+  ) => Effect.Effect<CursoNoProgresso, ErroDependencia>;
+  readonly jornadaPublicada: (
+    atuacao: AtuacaoPresencaProgresso,
+    jornadaId: JornadaId,
+  ) => Effect.Effect<JornadaNoProgresso, ErroDependencia>;
 };
