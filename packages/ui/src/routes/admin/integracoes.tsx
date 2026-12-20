@@ -140,7 +140,7 @@ function CampoSegredo({
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>Segredo de assinatura</Label>
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap gap-2">
         <Input
           id={id}
           type="password"
@@ -153,7 +153,7 @@ function CampoSegredo({
             aoMudar(evento.target.value);
           }}
           required
-          className="font-mono"
+          className="min-w-0 flex-1 basis-72 font-mono"
         />
         <div className="flex gap-2">
           <Button
@@ -688,9 +688,10 @@ function TrocarSegredo({ destino }: { destino: DestinoWebhook }) {
         >
           <DialogHeader>
             <DialogTitle>Trocar o segredo deste destino</DialogTitle>
-            <DialogDescription className="break-all">
-              Os próximos envios para {destino.url} saem assinados com o novo
-              segredo. Atualize o sistema que recebe ao mesmo tempo.
+            <DialogDescription>
+              Os próximos envios para{" "}
+              <span className="break-all">{destino.url}</span> saem assinados
+              com o novo segredo. Atualize o sistema que recebe ao mesmo tempo.
             </DialogDescription>
           </DialogHeader>
           <CampoSegredo
