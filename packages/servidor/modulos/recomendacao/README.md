@@ -22,17 +22,17 @@ O ambiente local pode usar fonte e provedor fictícios para validar as fronteira
 ### Catálogo publicado para o recálculo de serviço
 
 A [análise §1 da #22](https://github.com/ntaraujo/mind-cms/issues/22#issuecomment-7886831337)
-define as fontes do recálculo. A composição pode fornecer `criarLeitorDoCatalogoElegivel`
-como `conteudo.catalogoElegivel`: Conteúdo recebe somente a empresa e o
-aluno-alvo, exige as capacidades de vínculo ativo de Identidade e de pacote
-contratado de Empresas, e reutiliza a consulta de publicação e a RLS do
-catálogo do aluno. A transação de leitura não assume sessão do aluno nem
-acesso de Plataforma. A saída contém apenas as chaves e o pilar usados nas
-decisões, sem agenda, rascunho ou detalhes de aula.
+define as fontes do recálculo. A composição interna
+`comporCatalogoElegivelDaRecomendacao` une os donos reais de pacote e catálogo:
+Empresas exige uma capacidade de vínculo ativo de Identidade para o mesmo
+aluno e empresa, e consulta apenas o pacote vigente; Conteúdo reutiliza a
+consulta de publicação e a RLS do catálogo do aluno. As transações de leitura
+não assumem sessão do aluno nem acesso de Plataforma. A saída contém apenas
+as chaves e o pilar usados nas decisões, sem agenda, rascunho ou detalhe de aula.
 
 Não grava decisões nem publica eventos. Uma nova leitura aplica o vínculo,
 o pacote e a publicação vigentes. Vínculo ausente ou divergente encerra a
-operação; falha da fonte de pacote não vira catálogo vazio. O contrato HTTP
-existente não mudou e o Worker não liga essa capacidade à fila. Em especial,
-`empresas.configuracao` exige a sessão real, não serve para resolver pacote
-de serviço usando uma sessão simulada.
+operação; empresa ausente ou indisponibilidade da fonte não viram catálogo vazio.
+O contrato HTTP existente não mudou. A composição não foi ligada ao Worker
+ou à fila e ainda precisa do leitor real de vínculo ativo de Identidade.
+Não usa `empresas.configuracao` porque essa rota exige sessão real.
