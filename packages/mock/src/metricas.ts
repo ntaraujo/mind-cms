@@ -9,6 +9,7 @@ import {
   type FiltroDashboard,
 } from "@mind/contrato";
 
+import { eventosDemonstracao } from "./dados/eventos-demonstracao";
 import { empresasIniciais } from "./empresas";
 
 interface CursoMock {
@@ -288,25 +289,26 @@ const criarDados = (): DadosMock => {
         }
       }
 
-      const livePassada = eventoAoVivoIdSchema.parse("live-passada-2026");
-      const liveFutura = eventoAoVivoIdSchema.parse("live-futura-2026");
-      const sessaoPresencial = eventoAoVivoIdSchema.parse(
-        "sessao-presencial-2026",
-      );
+      const agenda =
+        empresa.id === empresaA
+          ? eventosDemonstracao.lumen
+          : eventosDemonstracao.ponte;
+      const dadosEvento = (evento: (typeof agenda)[keyof typeof agenda]) => ({
+        eventoId: evento.id,
+        jornadaId: `jornada-${evento.jornada}`,
+      });
 
       if (aluno < Math.min(12, empresa.alunos)) {
         inscricoes.push({
           empresaId: empresa.id,
-          eventoId: livePassada,
-          jornadaId: "jornada-flow",
+          ...dadosEvento(agenda.passada),
           alunoId,
           data: data(42 + (aluno % 3), 9),
         });
         if (aluno < (empresa.id === empresaA ? 9 : 5)) {
           presencas.push({
             empresaId: empresa.id,
-            eventoId: livePassada,
-            jornadaId: "jornada-flow",
+            ...dadosEvento(agenda.passada),
             alunoId,
             data: data(49, 14 + (aluno % 2)),
           });
@@ -315,8 +317,7 @@ const criarDados = (): DadosMock => {
       if (aluno >= 4 && aluno < Math.min(15, empresa.alunos)) {
         inscricoes.push({
           empresaId: empresa.id,
-          eventoId: liveFutura,
-          jornadaId: "jornada-focus",
+          ...dadosEvento(agenda.online),
           alunoId,
           data: data(62 + (aluno % 4), 11),
         });
@@ -324,16 +325,14 @@ const criarDados = (): DadosMock => {
       if (aluno >= 2 && aluno < Math.min(16, empresa.alunos)) {
         inscricoes.push({
           empresaId: empresa.id,
-          eventoId: sessaoPresencial,
-          jornadaId: "jornada-mastery",
+          ...dadosEvento(agenda.presencial),
           alunoId,
           data: data(55 + (aluno % 3), 15),
         });
         if (aluno >= 2 && aluno < Math.min(11, empresa.alunos)) {
           presencas.push({
             empresaId: empresa.id,
-            eventoId: sessaoPresencial,
-            jornadaId: "jornada-mastery",
+            ...dadosEvento(agenda.presencial),
             alunoId,
             data: data(67, 13 + (aluno % 3)),
           });
