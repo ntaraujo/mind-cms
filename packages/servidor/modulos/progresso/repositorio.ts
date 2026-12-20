@@ -18,12 +18,21 @@ import {
   selosPublicos,
 } from "./banco";
 
-type FatiaEvento<E = Extract<EventoDominio, {
-  tipo: "matricula.criada" | "aula.iniciada" | "aula.concluida" | "curso.concluido"
-    | "trilha.concluida" | "reflexao.enviada" | "certificado.emitido";
-}>> = E extends EventoDominio
-  ? Pick<E, "tipo" | "payload">
-  : never;
+type FatiaEvento<
+  E = Extract<
+    EventoDominio,
+    {
+      tipo:
+        | "matricula.criada"
+        | "aula.iniciada"
+        | "aula.concluida"
+        | "curso.concluido"
+        | "trilha.concluida"
+        | "reflexao.enviada"
+        | "certificado.emitido";
+    }
+  >,
+> = E extends EventoDominio ? Pick<E, "tipo" | "payload"> : never;
 
 const certificadoPublico = (
   registro: typeof certificados.$inferSelect,

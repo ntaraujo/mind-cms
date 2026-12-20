@@ -38,7 +38,7 @@ export class FalhaDependenciaProgresso extends Data.TaggedError(
   "FalhaDependenciaProgresso",
 )<{
   readonly operacao: string;
-  readonly causa: unknown;
+  readonly causa: Error;
 }> {}
 
 export class ProgressoNaoEncontrado extends Data.TaggedError(
