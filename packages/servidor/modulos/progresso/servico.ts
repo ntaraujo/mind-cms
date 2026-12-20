@@ -815,6 +815,23 @@ export const criarServicoProgresso = (dependencias: DependenciasProgresso) => {
                 conclusoes,
               ),
               cursos,
+              conclusoesAulas: cursos.flatMap((curso) =>
+                curso.aulas.flatMap(({ aulaId }) => {
+                  const registro = aulas.find(
+                    (aula) =>
+                      aula.cursoId === curso.cursoId && aula.aulaId === aulaId,
+                  );
+                  if (
+                    registro === undefined ||
+                    registro.situacao !== "concluida" ||
+                    registro.concluidaEm === null
+                  )
+                    return [];
+                  return [
+                    { aulaId, concluidaEm: registro.concluidaEm.toISOString() },
+                  ];
+                }),
+              ),
               certificados,
               reflexoes,
             } satisfies MeuProgresso;
