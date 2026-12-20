@@ -1,7 +1,7 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
-import { contrato } from "@mind/contrato";
+import { contrato, type ClienteContrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -61,9 +61,20 @@ export const criarRouter = (
     });
   };
   const empresas = criarRotasEmpresas(autenticada, midia.abrirBanco);
+  const clienteEmpresas: ClienteContrato["empresas"] =
+    createRouterClient(empresas);
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
+    resolverEmpresa: (empresaId) =>
+      Effect.tryPromise({
+        try: async () =>
+          (await clienteEmpresas.listar()).some(
+            (empresa) => empresa.id === empresaId,
+          ),
+        catch: (cause) =>
+          new Error("Falha na consulta de empresas para Eventos", { cause }),
+      }),
     resolverPacote,
   });
   return {

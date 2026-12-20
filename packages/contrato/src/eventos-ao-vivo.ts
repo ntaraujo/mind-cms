@@ -5,6 +5,7 @@ import type { PacoteContratado } from "./empresas";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   eventoAoVivoIdSchema,
   jornadaIdSchema,
   sessaoIdSchema,
@@ -91,6 +92,7 @@ export const criarEventoAoVivoSchema = eventoAoVivoResumoSchema
   })
   .extend({
     duracaoMinutos: z.int32().positive(),
+    empresaId: empresaIdSchema,
   });
 export type CriarEventoAoVivo = z.infer<typeof criarEventoAoVivoSchema>;
 export const eventoAoVivoDetalheSchema = eventoAoVivoResumoSchema.extend({
@@ -101,6 +103,14 @@ export const codigoQrSchema = z.uuid();
 export type CodigoQr = z.infer<typeof codigoQrSchema>;
 const porEvento = z.strictObject({ eventoId: eventoAoVivoIdSchema });
 const porSessao = z.strictObject({ sessaoId: sessaoIdSchema });
+const agendaAoVivoEntrada = z.union([
+  z.strictObject({}),
+  z.strictObject({ empresaId: empresaIdSchema }),
+]);
+const qrSalaEntrada = z.union([
+  porSessao,
+  porSessao.extend({ empresaId: empresaIdSchema }),
+]);
 export const ingressoAoVivoSchema = porEvento.extend({
   codigoQr: codigoQrSchema,
   confirmadoEm: instante,
@@ -226,7 +236,7 @@ export const eventosAoVivoContrato = {
   agenda: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos" })
-      .input(z.strictObject({}))
+      .input(agendaAoVivoEntrada)
       .output(z.array(eventoAoVivoResumoSchema)),
   ),
   daEmpresa: rotaAutenticada((r) =>
@@ -268,14 +278,19 @@ export const eventosAoVivoContrato = {
   credenciar: rotaAutenticada((r) =>
     r
       .route({ method: "POST", path: "/eventos/credenciamento" })
-      .input(porEvento.extend({ codigoQr: codigoQrSchema }))
+      .input(
+        porEvento.extend({
+          empresaId: empresaIdSchema,
+          codigoQr: codigoQrSchema,
+        }),
+      )
       .output(ingressoAoVivoSchema),
   ),
   qrSala: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos/sessoes/qr" })
       .errors(errosCoordenacaoQr)
-      .input(porSessao)
+      .input(qrSalaEntrada)
       .output(qrSalaSchema),
   ),
   registrarPresencaQr: rotaAutenticada((r) =>
