@@ -500,7 +500,10 @@ const rotuloDoResultado: Record<
   entregue: "Entregue",
   http: "Resposta HTTP de falha",
   transporte: "Falha de transporte",
+  assinatura: "Falha de assinatura",
   prazo: "Prazo esgotado",
+  protecao_indisponivel: "Proteção indisponível",
+  segredo_invalido: "Segredo inválido",
   cancelada: "Cancelada",
   sem_confirmacao: "Sem confirmação",
 };
