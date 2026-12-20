@@ -37,6 +37,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Saída**: rotas e eventos tipados, tabelas com RLS forçada, política central de prazo e verificação manual pelo contrato público. A prova autenticada no Worker foi feita na composição com Identidade, sem expor consulta de ator por HTTP. Para não reassociar uma auditoria entregue fora de ordem, o coordenador definiu desvincular o ator removido, guardar um marcador opaco por 30 dias e usar o alarme durável compartilhado para apagá-lo; reentregas fora dessa janela são auditadas sem vínculo de ator.
 
 - **Confirmação de exclusão**: o coordenador determinou que o titular pede remoção da conta global e a plataforma aprova/executa só a partir do pedido real. Privacidade confirma o pedido sob a mesma sessão, sem expor a verificação por HTTP, e conserva somente o recibo desidentificado após a confirmação da Identidade.
+
 ## 2026-12-19 · Retomada de Métricas (#13)
 
 - **Ferramenta**: Dot/Codex, em coordenação com os implementadores de Progresso e Privacidade.
@@ -99,3 +100,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Retomada com a entrega do Dots (PR #46)**: o orquestrador pediu para mesclar o branch do PR #46 (contas de admin de Lumen e Ponte e `eventosAoVivo.daEmpresa`) no da #16 e montar a seção de inscritos e presentes juntando por `eventoId` com os títulos dessa rota, sem inventar nome nem expor id; sem navegador no ambiente, registrar no PR #45 o que foi validado por typecheck e build e deixar os prints pendentes.
 - **Segunda retomada, depois do merge da #15 (PR #43)**: o orquestrador pediu para mesclar a base em 990ad0f e a montagem `integracao-ui-16` do Dots (contratos e mocks C a G) e construir Alunos, Atribuições, Bem-estar, Integrações e Ver como aluno só em `packages/ui`, sem editar contrato, mock ou servidor. O coordenador lembrou que, com o painel existindo, a precedência admin → `/admin` passa a valer: o destino da conta ficou admin, plataforma, aluno, e cada área aceita quem tem o papel dela.
 - **Realinhamento ao contrato único de Configuração (PR #48)**: o orquestrador pediu para mesclar a base em fb9aafa, com o modelo único de Configuração e atribuições decidido pelo coordenador, ajustar só `packages/ui` e tirar o PR do rascunho. As chaves de API passaram a `identidade.chavesApi`; Atribuições lê obrigatórias e prioridades por chave, sem frase inventada quando o texto visível é nulo; a página do aluno mostra a cadeia resolvida com o padrão do produto e a origem por integração. Sem navegador no ambiente, os prints ficam com o orquestrador no Windows.
+
+## 2026-12-20 · Frente base de Identidade (#6/#30)
+
+- **Ferramenta**: Muse (Muse Spark), novo implementador do slot frente base Identidade, em branch/worktree próprios a partir do head do PR #30.
+- **Objetivo**: tratar os itens restantes sem dono do parecer parcial do PR #30, sem tocar nas frentes de nome/RLS e chaves/membros nem em criptografia.
+- **Prompt do orquestrador (resumo fiel)**: igualar mock e servidor na remoção de titular com múltiplos vínculos; avaliar a hipótese de perda de cascata após falha de publicação pós-commit mantendo-a como hipótese até reprodução pelo fluxo real; preparar a medição de CPU hospedada sem executar em produção; revisão independente de contexto limpo via orquestrador, sem aprovar o próprio trabalho e sem merge.
+- **Saída**: mock com vínculos adicionais e um fato de remoção por empresa; hipótese registrada com evidência e sem correção especulativa; roteiro de medição de CPU preparado no README do módulo, não executado.
