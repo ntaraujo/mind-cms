@@ -420,7 +420,22 @@ function TelaPerfilInicial() {
       setErro(`Não conseguimos guardar o tempo por semana: ${meta.mensagem}`);
       return;
     }
-    if (checkinPendente !== null && consentido && checkinCompleto) {
+    // Retomável: numa nova tentativa depois de falhar no perfil, o check-in
+    // pode já estar guardado. Relê o estado antes de gravar de novo.
+    const estadoCheckin =
+      checkinPendente !== null && consentido && checkinCompleto
+        ? await chamar(cliente.bemEstar.questionarioAtivo())
+        : null;
+    if (estadoCheckin !== null && !estadoCheckin.ok) {
+      setEnviando(false);
+      setErro(`Não conseguimos conferir o check-in: ${estadoCheckin.mensagem}`);
+      return;
+    }
+    if (
+      checkinPendente !== null &&
+      estadoCheckin !== null &&
+      estadoCheckin.valor.estado === "pendente"
+    ) {
       const consentimento = await chamar(
         cliente.privacidade.registrarConsentimento({
           finalidade: finalidadeCheckinBemEstar,

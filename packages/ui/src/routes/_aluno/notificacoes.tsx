@@ -79,7 +79,7 @@ function TelaNotificacoes() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  useNotificacoesNovas(cliente, (nova) =>
+  const conexao = useNotificacoesNovas(cliente, (nova) =>
     setItens((atuais) => [nova, ...atuais]),
   );
 
@@ -160,6 +160,23 @@ function TelaNotificacoes() {
           </Link>
         </div>
       </header>
+
+      {conexao.estado === "ligada" ? null : (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-quadro bg-amarelo px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>
+            <span className="font-bold">
+              Avisos novos não estão chegando agora.
+            </span>{" "}
+            {conexao.motivo}
+          </p>
+          <Button size="sm" variant="outline" onClick={conexao.religar}>
+            Reconectar
+          </Button>
+        </div>
+      )}
 
       {erro === null ? null : (
         <p

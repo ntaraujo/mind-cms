@@ -6,6 +6,7 @@ import {
   respostaFiltroSchema,
   type EntidadeDetectada,
   type PedidoFiltro,
+  type RespostaFiltro,
 } from "./protocolo";
 
 export type EstadoFiltro =
@@ -76,20 +77,38 @@ export const protegerTexto = (
 };
 
 /**
- * Um worker por aba, criado só quando uma tela precisa do filtro. O modelo
- * fica no cache do navegador depois da primeira vez.
+ * Sem nenhum sinal do download por este tempo, o carregamento falha. O
+ * modelo tem centenas de megabytes, então o prazo conta a partir do último
+ * pedaço recebido, não do começo.
  */
-class FiltroNoAparelho {
+export const PRAZO_SEM_PROGRESSO_MS = 120_000;
+/** Uma detecção que passa disso falha, e o worker é refeito na próxima vez. */
+export const PRAZO_DETECCAO_MS = 30_000;
+
+interface Conexao {
+  readonly worker: Worker;
+  readonly porta: MessagePort;
+}
+
+/**
+ * Um worker por aba, criado só quando uma tela precisa do filtro. O modelo
+ * fica no cache do navegador depois da primeira vez. Qualquer falha do
+ * worker derruba a conexão inteira: as detecções em andamento falham com a
+ * causa, e tentar de novo cria outro worker e outra porta.
+ */
+export class FiltroNoAparelho {
   #estado: EstadoFiltro = { fase: "parado" };
   readonly #ouvintes = new Set<() => void>();
   readonly #pendentes = new Map<
     number,
     {
-      resolver: (entidades: readonly EntidadeDetectada[]) => void;
-      rejeitar: (erro: Error) => void;
+      readonly resolver: (entidades: readonly EntidadeDetectada[]) => void;
+      readonly rejeitar: (erro: Error) => void;
+      readonly prazo: ReturnType<typeof setTimeout>;
     }
   >();
-  #porta: MessagePort | null = null;
+  #conexao: Conexao | null = null;
+  #prazoCarregamento: ReturnType<typeof setTimeout> | null = null;
   #sequencia = 0;
 
   get estado() {
@@ -108,63 +127,114 @@ class FiltroNoAparelho {
     for (const ouvinte of this.#ouvintes) ouvinte();
   }
 
-  #abrirPorta(): MessagePort {
-    if (this.#porta !== null) return this.#porta;
+  #armarPrazoCarregamento() {
+    this.#desarmarPrazoCarregamento();
+    this.#prazoCarregamento = setTimeout(() => {
+      this.#derrubar(
+        `O download do filtro ficou ${PRAZO_SEM_PROGRESSO_MS / 1000} s sem avançar`,
+      );
+    }, PRAZO_SEM_PROGRESSO_MS);
+  }
+
+  #desarmarPrazoCarregamento() {
+    if (this.#prazoCarregamento === null) return;
+    clearTimeout(this.#prazoCarregamento);
+    this.#prazoCarregamento = null;
+  }
+
+  /** Encerra o worker, falha o que estava esperando e mostra a causa. */
+  #derrubar(motivo: string) {
+    this.#desarmarPrazoCarregamento();
+    const conexao = this.#conexao;
+    this.#conexao = null;
+    if (conexao !== null) {
+      conexao.porta.close();
+      conexao.worker.terminate();
+    }
+    const pendentes = [...this.#pendentes.values()];
+    this.#pendentes.clear();
+    for (const pendente of pendentes) {
+      clearTimeout(pendente.prazo);
+      pendente.rejeitar(new Error(motivo));
+    }
+    this.#mudar({ fase: "falhou", motivo });
+  }
+
+  #receber(resposta: RespostaFiltro) {
+    switch (resposta.tipo) {
+      case "progresso": {
+        this.#armarPrazoCarregamento();
+        const anterior =
+          this.#estado.fase === "carregando" ? this.#estado : null;
+        this.#mudar({
+          fase: "carregando",
+          carregado:
+            anterior === null
+              ? resposta.carregado
+              : Math.max(anterior.carregado, resposta.carregado),
+          total:
+            anterior === null
+              ? resposta.total
+              : Math.max(anterior.total, resposta.total),
+        });
+        return;
+      }
+      case "pronto":
+        this.#desarmarPrazoCarregamento();
+        this.#mudar({ fase: "pronto", dispositivo: resposta.dispositivo });
+        return;
+      case "falhou":
+        this.#derrubar(resposta.motivo);
+        return;
+      case "detectado":
+      case "falhou_deteccao": {
+        const pendente = this.#pendentes.get(resposta.id);
+        if (pendente === undefined) return;
+        this.#pendentes.delete(resposta.id);
+        clearTimeout(pendente.prazo);
+        if (resposta.tipo === "detectado") {
+          pendente.resolver(resposta.entidades);
+        } else {
+          pendente.rejeitar(new Error(resposta.motivo));
+        }
+        return;
+      }
+    }
+  }
+
+  #abrir(): Conexao {
     const worker = new Worker(new URL("./filtro.worker.ts", import.meta.url), {
       type: "module",
     });
     const canal = new MessageChannel();
     worker.postMessage(null, [canal.port2]);
     const porta = canal.port1;
+    const conexao: Conexao = { worker, porta };
+    // Mensagens de um worker já derrubado não mexem no estado.
+    const atual = () => this.#conexao === conexao;
     porta.addEventListener("message", (evento: MessageEvent) => {
-      const resposta = respostaFiltroSchema.parse(evento.data);
-      switch (resposta.tipo) {
-        case "progresso": {
-          const anterior =
-            this.#estado.fase === "carregando" ? this.#estado : null;
-          this.#mudar({
-            fase: "carregando",
-            carregado:
-              anterior === null
-                ? resposta.carregado
-                : Math.max(anterior.carregado, resposta.carregado),
-            total:
-              anterior === null
-                ? resposta.total
-                : Math.max(anterior.total, resposta.total),
-          });
-          return;
-        }
-        case "pronto":
-          this.#mudar({ fase: "pronto", dispositivo: resposta.dispositivo });
-          return;
-        case "falhou":
-          this.#mudar({ fase: "falhou", motivo: resposta.motivo });
-          return;
-        case "detectado":
-        case "falhou_deteccao": {
-          const pendente = this.#pendentes.get(resposta.id);
-          if (pendente === undefined) return;
-          this.#pendentes.delete(resposta.id);
-          if (resposta.tipo === "detectado") {
-            pendente.resolver(resposta.entidades);
-          } else {
-            pendente.rejeitar(new Error(resposta.motivo));
-          }
-          return;
-        }
+      if (!atual()) return;
+      const lida = respostaFiltroSchema.safeParse(evento.data);
+      if (!lida.success) {
+        this.#derrubar(
+          `Resposta do filtro fora do protocolo: ${lida.error.message}`,
+        );
+        return;
       }
+      this.#receber(lida.data);
+    });
+    porta.addEventListener("messageerror", () => {
+      if (atual()) this.#derrubar("O filtro mandou uma mensagem ilegível");
     });
     worker.addEventListener("error", (evento) => {
-      this.#mudar({ fase: "falhou", motivo: evento.message });
+      if (atual()) {
+        this.#derrubar(
+          evento.message === "" ? "O worker do filtro parou" : evento.message,
+        );
+      }
     });
     porta.start();
-    this.#porta = porta;
-    return porta;
-  }
-
-  #enviar(pedido: PedidoFiltro) {
-    this.#abrirPorta().postMessage(pedido);
+    return conexao;
   }
 
   /** Começa a carregar; quem chama de novo depois de uma falha tenta de novo. */
@@ -172,16 +242,33 @@ class FiltroNoAparelho {
     if (this.#estado.fase === "carregando" || this.#estado.fase === "pronto") {
       return;
     }
+    const conexao = this.#abrir();
+    this.#conexao = conexao;
     this.#mudar({ fase: "carregando", carregado: 0, total: 0 });
-    this.#enviar({ tipo: "carregar" });
+    this.#armarPrazoCarregamento();
+    conexao.porta.postMessage({ tipo: "carregar" } satisfies PedidoFiltro);
   }
 
   detectar(texto: string): Promise<readonly EntidadeDetectada[]> {
+    const conexao = this.#conexao;
+    if (conexao === null || this.#estado.fase !== "pronto") {
+      return Promise.reject(new Error("O filtro ainda não está pronto"));
+    }
     this.#sequencia += 1;
     const id = this.#sequencia;
     return new Promise((resolver, rejeitar) => {
-      this.#pendentes.set(id, { resolver, rejeitar });
-      this.#enviar({ tipo: "detectar", id, texto });
+      const prazo = setTimeout(() => {
+        // O worker pode estar travado: refaz tudo na próxima tentativa.
+        this.#derrubar(
+          `A detecção passou de ${PRAZO_DETECCAO_MS / 1000} s e foi interrompida`,
+        );
+      }, PRAZO_DETECCAO_MS);
+      this.#pendentes.set(id, { resolver, rejeitar, prazo });
+      conexao.porta.postMessage({
+        tipo: "detectar",
+        id,
+        texto,
+      } satisfies PedidoFiltro);
     });
   }
 }
