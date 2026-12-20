@@ -1,49 +1,27 @@
 import type {
-  EmpresaId,
+  AlvoPacoteAluno,
   JornadaElegivelParaRecomendacao,
   JornadaId,
   PacoteContratado,
-  UsuarioId,
 } from "@mind/contrato";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import type { BancoComContexto } from "../../src/banco/servico";
 import {
   lerLinhasDoCatalogoPublicado,
   prepararEscopoConteudo,
 } from "./leitura";
 
-type AlvoCatalogo = {
-  readonly empresaId: EmpresaId;
-  readonly usuarioId: UsuarioId;
-};
-
-type FontesCatalogoElegivel = {
-  readonly consultarVinculoAtivo: (
-    alvo: AlvoCatalogo,
-  ) => Effect.Effect<AlvoCatalogo | null, Error>;
-  readonly pacoteContratado: (
-    empresaId: EmpresaId,
-  ) => Effect.Effect<PacoteContratado, Error>;
-};
-
-export class VinculoInvalidoParaCatalogo extends Data.TaggedError(
-  "VinculoInvalidoParaCatalogo",
-)<{}> {}
-
-/** Capacidade interna do dono Conteúdo; a composição fornece Identidade e Empresas. */
+/** Capacidade interna do dono Conteúdo; Empresas fornece o pacote do aluno já autorizado. */
 export const criarLeitorDoCatalogoElegivel =
-  (banco: BancoComContexto, fontes: FontesCatalogoElegivel) =>
-  (alvo: AlvoCatalogo) =>
+  (
+    banco: BancoComContexto,
+    pacoteDoAluno: (
+      alvo: AlvoPacoteAluno,
+    ) => Effect.Effect<PacoteContratado, Error>,
+  ) =>
+  (alvo: AlvoPacoteAluno) =>
     Effect.gen(function* () {
-      const vinculo = yield* fontes.consultarVinculoAtivo(alvo);
-      if (
-        vinculo === null ||
-        vinculo.empresaId !== alvo.empresaId ||
-        vinculo.usuarioId !== alvo.usuarioId
-      )
-        return yield* new VinculoInvalidoParaCatalogo();
-
-      const pacote = yield* fontes.pacoteContratado(alvo.empresaId);
+      const pacote = yield* pacoteDoAluno(alvo);
       return yield* banco.executar(
         { empresaId: alvo.empresaId, usuarioId: null },
         (tx) =>
