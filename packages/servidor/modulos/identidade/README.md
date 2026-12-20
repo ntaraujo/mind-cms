@@ -45,3 +45,33 @@ validade no mesmo commit. O outbox registra um `usuario.removido` por empresa
 afetada, com apenas o ID opaco do titular no payload, para que cada empresa
 receba a cascata no seu contexto. Repetir a execução para o mesmo ID não
 cria outro fato. O seed vincula Marina a duas empresas para a demonstração.
+
+## Nome para certificado por identidade de serviço
+
+`criarLeituraNomeCertificado(url)` e `operacoes.nomeParaCertificado` são a
+porta interna que só a composição do Worker chama, com
+`ContextoServicoCertificado` do contrato (ator `eventos-ao-vivo` +
+`recebimentoId`, alvo empresa/aluno separados). Não há rota pública HTTP nem
+sessão fabricada; a rota autenticada `nomeParaSelo` continua sendo só o nome
+do próprio aluno da sessão. A resposta é `NomeCertificado`:
+`confirmado` com o nome ou `sem_vinculo`.
+
+A leitura usa a projeção `identidade_nome_certificado`
+(`empresa_id`, `usuario_id`, `nome`), porque policy de linha em
+`identidade_usuario` não limita colunas de perfil. No contexto transacional
+de serviço só o escopo codificado
+`identidade-servico:eventos-ao-vivo:<empresa>:<usuario>` é definido —
+sem `app.empresa_id`, `app.usuario_id` nem flag de credenciais — então
+usuário, conta, sessão, verificação, membro e chave de API ficam
+inacessíveis e a projeção só expõe a linha do alvo. `transacaoIdentidade`
+exige contexto tipado discriminado; só contextos do Better Auth recebem a
+flag ampla de credenciais.
+
+Ciclo do dado: quem cria vínculo de aluno (`cadastrarAluno`, seed) grava a
+projeção na mesma transação; admin não tem projeção. Remover usuário ou
+vínculo apaga a projeção por FK composta em cascata. Não há operação de
+alterar nome, banir/desbanir ou remover vínculo isolado hoje; quando
+existirem, devem manter a projeção na mesma transação do dono, por empresa
+do titular (atualizar nome em todas, apagar ao banir, recriar ao desbanir a
+partir de `identidade_usuario.nome` e dos vínculos vigentes). A integração
+ao consumidor de presença é do branch de integração com o #34.
