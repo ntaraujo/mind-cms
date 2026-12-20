@@ -2,6 +2,7 @@ import type {
   CheckinId,
   ConsentimentoId,
   EmpresaId,
+  EventoDominioId,
   JornadaId,
   MomentoCheckin,
   QuestionarioBemEstar,
@@ -103,6 +104,7 @@ export const bemEstarConclusoes = pgTable.withRLS(
     empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
     usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
     jornadaId: text("jornada_id").$type<JornadaId>().notNull(),
+    eventoId: text("evento_id").$type<EventoDominioId>().notNull(),
     concluidaEm: timestamp("concluida_em", {
       withTimezone: true,
       mode: "date",
@@ -111,7 +113,7 @@ export const bemEstarConclusoes = pgTable.withRLS(
   (t) => {
     const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
     return [
-      primaryKey({ columns: [t.empresaId, t.usuarioId] }),
+      primaryKey({ columns: [t.empresaId, t.usuarioId, t.eventoId] }),
       pgPolicy("bem_estar_conclusao_titular", {
         for: "all",
         to: papelAplicacao,

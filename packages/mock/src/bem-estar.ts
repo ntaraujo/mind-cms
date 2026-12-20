@@ -99,7 +99,7 @@ export const criarMockBemEstar = (
   let temas = semeados.temas;
   const conclusoes = new Map<
     string,
-    { jornadaId: JornadaId; ocorridoEm: string }
+    { jornadaId: JornadaId; ocorridoEm: string; eventoId: EventoDominioId }
   >();
   const processados = new Set<EventoDominioId>();
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
@@ -138,8 +138,12 @@ export const criarMockBemEstar = (
     } = evento;
     const pessoa = chave(empresa, usuarioId);
     const anterior = conclusoes.get(pessoa);
-    if (anterior === undefined || anterior.ocorridoEm < ocorridoEm) {
-      conclusoes.set(pessoa, { jornadaId, ocorridoEm });
+    if (
+      anterior === undefined ||
+      anterior.ocorridoEm < ocorridoEm ||
+      (anterior.ocorridoEm === ocorridoEm && anterior.eventoId < evento.id)
+    ) {
+      conclusoes.set(pessoa, { jornadaId, ocorridoEm, eventoId: evento.id });
     }
   };
   for (const evento of saida.eventos) consumir(evento);

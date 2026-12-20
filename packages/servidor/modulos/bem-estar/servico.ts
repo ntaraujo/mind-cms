@@ -11,7 +11,7 @@ import {
   type QuestionarioBemEstar,
   type ResponderCheckin,
 } from "@mind/contrato";
-import { and, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { Clock, Data, Effect } from "effect";
 
 import {
@@ -90,7 +90,12 @@ const momentoPendente = (
           eq(bemEstarConclusoes.usuarioId, contexto.usuarioId),
           gte(bemEstarConclusoes.concluidaEm, inicial.respondidoEm),
         ),
-      );
+      )
+      .orderBy(
+        desc(bemEstarConclusoes.concluidaEm),
+        desc(bemEstarConclusoes.eventoId),
+      )
+      .limit(1);
     if (conclusao === undefined) return null;
     return { momento: "final", jornadaId: conclusao.jornadaId } satisfies {
       momento: "final";
