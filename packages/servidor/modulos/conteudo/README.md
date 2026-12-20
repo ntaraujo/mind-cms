@@ -9,18 +9,19 @@ Módulo documentado em [docs/modulos/conteudo.md](../../../../docs/modulos/conte
   de uma aula que já consta na topologia atual troca sua versão, sem
   trocar sua posição. Uma aula nova entra na topologia ao publicar o
   curso; continua invisível enquanto não tiver versão publicada.
-- O encontro de um curso não é dado gravável. Catálogo, jornada e
-  detalhe projetam o primeiro encontro ativo com sessão autorizada
-  realmente ligada ao curso, a partir das rotas de agenda/detalhe de
-  Eventos ao vivo. A agenda é lida uma vez por requisição, e o resultado
-  não fica persistido no curso. Nenhum encontro de outra empresa é
-  reaproveitado só porque ela tem acesso ao mesmo curso.
+- Catálogo, jornada e curso entregam o conteúdo publicado filtrado pelo
+  pacote. O campo `encontro` permanece no contrato e sai `null` nas leituras
+  de Conteúdo. A UI lê a Agenda e compõe o encontro na tela.
 - O roteiro de QA oRPC verifica uma jornada inexistente, curso vazio,
   curso publicado, duas versões de ordem/título e exclusão de rascunho.
-  Confere também anterior/próxima, acesso a versões específicas e
-  troca de encontro sem publicar o curso de novo. A validação usa PG17
+  Confere também anterior/próxima e acesso a versões específicas. A validação usa PG17
   limpo, RLS FORCE e papel da aplicação. No mock, a mesma sequência é
   percorrida pelo cliente usado pelo navegador. Não é QA de UI renderizada.
+- Para indexar, a composição fornece ao Tutor `aulaAtual` e `documentoAtual`
+  do leitor de serviço existente. Cada operação lê o ponteiro vigente e o
+  material publicado na mesma consulta. O Tutor chama a leitura após obter
+  exclusão mútua por fonte; o evento fornece o ID da fonte. A busca do aluno
+  usa `fontesAutorizadas`, com o pacote vigente da empresa.
 - A gravação publicada automaticamente continua dependente da fonte
   verificada de Mídia e da decisão de produto sobre como ligar a
   gravação à aula ao vivo. Não são inferidos arquivos ou duração.
