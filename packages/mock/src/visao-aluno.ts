@@ -55,8 +55,11 @@ export const criarRotasVisaoAluno = (
       },
     });
     // Uma única recusa não distingue aluno de outra empresa de um ID inexistente.
-    if (aluno === undefined)
-      throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+    if (aluno === undefined) {
+      if (!podeVisualizar)
+        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+      throw new ORPCError("NAO_ENCONTRADO", errosBase.NAO_ENCONTRADO);
+    }
     return projetar(aluno, agora);
   };
 

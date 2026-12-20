@@ -204,7 +204,23 @@ export const decidirRecomendacao = (dados: DadosRecomendacao) => {
         .map(({ cursoId }) => ({ cursoId, origem: origemPadrao })),
     ],
   };
-  return { obrigatorios: listaObrigatorios, recomendados, catalogo };
+  const [primeira] = ranqueados;
+  const curso =
+    primeira === undefined ? undefined : cursos.get(primeira.cursoId);
+  const prioridade =
+    primeira === undefined || curso === undefined
+      ? null
+      : {
+          cursoId: curso.cursoId,
+          jornadaId: curso.jornadaId,
+          origem: primeira.origem,
+        };
+  return {
+    obrigatorios: listaObrigatorios,
+    recomendados,
+    catalogo,
+    prioridade,
+  };
 };
 
 export const selecionarTrilhaParaPerfil = (
@@ -238,5 +254,30 @@ export const selecionarTrilhaParaPerfil = (
         },
       };
   }
-  return null;
+  const pilarDoTema = {
+    "pressao-e-decisao": "flow",
+    "foco-e-energia": "flow",
+    "sentido-no-trabalho": "focus",
+    "conversas-e-conflito": "flow",
+    "time-e-confianca": "mastery",
+  } satisfies Record<NonNullable<PerfilAluno["tema"]>, Pilar>;
+  const tema = perfil.tema;
+  const cursoDoTema =
+    tema === null
+      ? undefined
+      : cursos.find((item) => item.pilar === pilarDoTema[tema]);
+  const [primeiro] = cursos;
+  const curso = cursoDoTema === undefined ? primeiro : cursoDoTema;
+  if (curso === undefined) return null;
+  const motivo = `Um bom começo na jornada ${curso.pilar}.`;
+  return {
+    cursoId: curso.cursoId,
+    jornadaId: curso.jornadaId,
+    motivo,
+    origem: {
+      camada: "padrao",
+      definidaPor: "ordem do catálogo",
+      textoVisivel: motivo,
+    },
+  };
 };

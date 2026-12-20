@@ -84,6 +84,16 @@ export const temaDesafioSchema = z.enum([
 ]);
 export type TemaDesafio = z.infer<typeof temaDesafioSchema>;
 
+const frasesJustificativa = new Intl.Segmenter("pt-BR", {
+  granularity: "sentence",
+});
+export const justificativaPerfilSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(280)
+  .refine((texto) => [...frasesJustificativa.segment(texto)].length === 1);
+
 export const perfilAlunoSchema = z.strictObject({
   cargo: z.string().trim().min(1).max(80),
   lidera: z.boolean(),
@@ -120,6 +130,11 @@ export const trilhaSugeridaSchema = z.strictObject({
   origem: origemSchema,
 });
 export type TrilhaSugerida = z.infer<typeof trilhaSugeridaSchema>;
+
+export const recomendacaoCalculadaSchema = trilhaSugeridaSchema.omit({
+  motivo: true,
+});
+export type RecomendacaoCalculada = z.infer<typeof recomendacaoCalculadaSchema>;
 
 export const resultadoPerfilInicialSchema = z.strictObject({
   perfil: perfilAlunoSchema,

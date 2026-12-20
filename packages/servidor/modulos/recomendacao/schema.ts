@@ -4,7 +4,7 @@ import type {
   PerfilAluno,
   RegraRecomendacao,
   SinalRecebidoPayload,
-  TrilhaSugerida,
+  RecomendacaoCalculada,
   UsuarioId,
 } from "@mind/contrato";
 import { sql, type SQLWrapper } from "drizzle-orm";
@@ -90,7 +90,7 @@ export const recomendacoesCalculadas = pgTable.withRLS(
     empresaId: empresa(),
     usuarioId: usuario(),
     calculadaEm: data("calculada_em").notNull(),
-    decisao: jsonb("decisao").$type<TrilhaSugerida>(),
+    decisao: jsonb("decisao").$type<RecomendacaoCalculada>(),
   },
   (tabela) => [
     primaryKey({ columns: [tabela.empresaId, tabela.usuarioId] }),
