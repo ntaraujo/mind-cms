@@ -21,3 +21,24 @@ Estimativa por pergunta, não uma medição: 250 tokens de embedding, 2.000 de r
 - Na mesma composição, o endpoint oRPC emitiu SSE com o filtro real de Privacidade: o contador registrou um CPF fictício, que não apareceu no histórico armazenado. Sem fontes liberadas, a pergunta foi concluída como recusa. A crise foi concluída com CVV 188 e sem etapa de busca. A sessão de conferência era fictícia, não um login Better Auth.
 - Avaliar e apagar retornaram HTTP 200. O histórico começou com três conversas e uma avaliação positiva; após apagar a conversa avaliada, ficaram duas conversas, nenhuma avaliação positiva e o alarme daquela conversa foi cancelado.
 - Nenhum atalho, credencial, fixture ou rota temporária foi incluído no código entregue. Ainda são necessárias a composição definitiva de sessão/privacidade/fontes e a verificação com Workers AI real, incluindo fonte clicável, manipulação de prompt e consumo medido.
+
+## Estado desta integração
+
+A verificação isolada pela API do Workers AI em `bbcaa7c9` usou o trecho
+autoral versionado de pré-mortem como fonte controlada. Embeddings BGE-M3,
+reordenação BGE, decisão Clef e geração Llama em stream responderam HTTP
+200. O Clef manteve apenas a fonte esperada (`c0`). A geração informou
+643 tokens/46,36188 neurônios; não foi uma medição da pergunta completa
+nem do consumo pelo Worker implantado. O código dos três adaptadores
+envolvidos (`modelos.ts`, `fluxo.ts` e `tutor-modelos.ts`) segue
+idêntico ao do ensaio. [Evidência no PR](https://github.com/ntaraujo/mind-cms/pull/32#issuecomment-7879297979).
+
+A leitura da versão publicada e a lista de versões autorizadas vêm do
+contrato de Conteúdo (#33), que ainda precisa estar na composição final
+do Worker junto com sessão de Identidade e o consumidor da fila. A
+transcrição/legendas de vídeo exige uma capacidade autorizada de Mídia:
+o módulo não recupera URLs informadas por um editor ou navegador. O
+relatório de avaliação do Tutor (#20) é independente e não roda no
+produto. Estado de indexação por aula e as projeções agregadas do painel
+#17 F não são expostos por este contrato: histórico e avaliações atuais
+são exclusivos do aluno, não um substituto para o painel.
