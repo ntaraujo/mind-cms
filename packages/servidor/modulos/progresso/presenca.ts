@@ -6,9 +6,10 @@ import type {
   JornadaId,
   JornadaPublicadaProgresso,
 } from "@mind/contrato";
+import { sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import type { ErroBanco, TransacaoComContexto } from "../../src/banco/servico";
+import type { TransacaoComContexto } from "../../src/banco/servico";
 import { criarConclusaoProgresso } from "./conclusao";
 import { persistirAcaoAula } from "./persistir-avanco";
 import { FalhaProgresso } from "./portas";
@@ -17,10 +18,6 @@ export interface DependenciasPresencaProgresso {
   readonly verificarVinculo: (
     atuacao: ContextoServicoCertificado,
   ) => Effect.Effect<boolean, FalhaProgresso>;
-  readonly prepararEscopo: (
-    tx: TransacaoComContexto,
-    atuacao: ContextoServicoCertificado,
-  ) => Effect.Effect<void, FalhaProgresso | ErroBanco>;
   readonly curso: (
     atuacao: ContextoServicoCertificado,
     cursoId: CursoId,
@@ -69,7 +66,10 @@ export const criarAplicarPresenca =
       const limite = yield* dependencias
         .limiteVideo(atuacao)
         .pipe(Effect.timeout("5 seconds"));
-      yield* dependencias.prepararEscopo(tx, atuacao);
+      const escopo = `progresso-presenca:${atuacao.alvo.usuarioId}`;
+      yield* tx.consultas.execute(
+        sql`select set_config('app.escopo', ${escopo}, true)`,
+      );
       const concluir = criarConclusaoProgresso({
         nome: () => dependencias.nome(atuacao),
         jornada: (_, jornadaId) => dependencias.jornada(atuacao, jornadaId),
@@ -82,6 +82,9 @@ export const criarAplicarPresenca =
         { tipo: "ao_vivo" },
         limite,
         { concluir },
+      );
+      yield* tx.consultas.execute(
+        sql`select set_config('app.escopo', ${"empresa"}, true)`,
       );
     }).pipe(
       Effect.mapError((causa) =>

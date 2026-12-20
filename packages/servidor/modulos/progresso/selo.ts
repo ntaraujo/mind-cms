@@ -1,5 +1,5 @@
 import type { SeloPublico } from "@mind/contrato";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { ErroBanco, TransacaoComContexto } from "../../src/banco/servico";
@@ -19,6 +19,9 @@ export const criarLerSelo =
   (banco: LeituraPublicaSelo) => (codigoSelo: string) =>
     banco.executarPorCodigo(codigoSelo, (tx) =>
       Effect.gen(function* () {
+        yield* tx.consultas.execute(
+          sql`select set_config('app.codigo_selo', ${codigoSelo}, true)`,
+        );
         const linhas = yield* tx.consultas
           .select({
             codigoSelo: certificados.codigoSelo,
@@ -37,6 +40,9 @@ export const criarLerSelo =
             causa: new Error("Selo não encontrado"),
           });
         }
+        yield* tx.consultas.execute(
+          sql`select set_config('app.codigo_selo', ${""}, true)`,
+        );
         return { ...selo, emitidoEm: selo.emitidoEm.toISOString() };
       }),
     );
