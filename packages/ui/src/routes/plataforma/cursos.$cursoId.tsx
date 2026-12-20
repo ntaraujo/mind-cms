@@ -13,6 +13,7 @@ import {
   type TipoAula,
 } from "@mind/contrato";
 
+import { EditorAula } from "@/componentes/editor-aula";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
@@ -65,6 +66,7 @@ function Curso() {
   const [moduloEditado, setModuloEditado] = useState<ModuloEditor | null>(null);
   const [tituloModulo, setTituloModulo] = useState("");
   const [moduloDaAula, setModuloDaAula] = useState<ModuloEditor | null>(null);
+  const [aulaEditando, setAulaEditando] = useState<AulaEditor | null>(null);
   const [tituloAula, setTituloAula] = useState("");
   const [duracaoAula, setDuracaoAula] = useState("");
   const [textoAula, setTextoAula] = useState("");
@@ -395,6 +397,18 @@ function Curso() {
     }
   }
 
+  if (aulaEditando !== null) {
+    return (
+      <EditorAula
+        key={aulaEditando.id}
+        aula={aulaEditando}
+        cliente={cliente}
+        aoFechar={() => setAulaEditando(null)}
+        aoAtualizar={() => router.invalidate()}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-titulo-2">{curso.rascunho.titulo}</h1>
@@ -561,6 +575,13 @@ function Curso() {
                           className="flex flex-wrap items-center gap-3"
                         >
                           <span>{aula.rascunho.titulo}</span>
+                          <Button
+                            variant="outline"
+                            disabled={ocupado}
+                            onClick={() => setAulaEditando(aula)}
+                          >
+                            Editar aula
+                          </Button>
                           <Button
                             variant="outline"
                             disabled={ocupado || indiceAula === 0}
