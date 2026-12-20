@@ -59,7 +59,7 @@ export const criarAcoesProgresso = ({
         const limite = yield* limiteVideo(contexto).pipe(
           Effect.timeout("5 seconds"),
         );
-        const banco = yield* abrirBanco;
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executarSerializable(contexto, (tx) =>
           persistirAcaoAula(
             tx,

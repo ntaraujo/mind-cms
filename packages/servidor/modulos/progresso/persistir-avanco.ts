@@ -175,7 +175,9 @@ export const persistirAcaoAula = (
     }
     const certificadosEmitidos =
       decisao.situacao === "concluida"
-        ? yield* dependencias.concluir(tx, titular, curso, agora)
+        ? yield* dependencias
+            .concluir(tx, titular, curso, agora)
+            .pipe(Effect.timeout("20 seconds"))
         : [];
     return {
       progresso: projetarAula(aula, registro, limite),

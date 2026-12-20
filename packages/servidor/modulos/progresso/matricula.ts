@@ -28,9 +28,13 @@ export const criarMatricular =
             causa: new Error("A matrícula pertence ao aluno"),
           });
         }
-        const publicado = yield* curso(contexto, cursoId);
-        const limite = yield* limiteVideo(contexto);
-        const banco = yield* abrirBanco;
+        const publicado = yield* curso(contexto, cursoId).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const limite = yield* limiteVideo(contexto).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executarSerializable(contexto, (transacao) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(transacao, contexto);

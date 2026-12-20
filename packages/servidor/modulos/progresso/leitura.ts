@@ -65,9 +65,13 @@ export const criarLerAula =
             causa: new Error("A leitura pertence ao aluno"),
           });
         }
-        const publicada = yield* aula(contexto, aulaId);
-        const limite = yield* limiteVideo(contexto);
-        const banco = yield* abrirBanco;
+        const publicada = yield* aula(contexto, aulaId).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const limite = yield* limiteVideo(contexto).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
             const registros = yield* criarRepositorioProgresso(
@@ -139,9 +143,13 @@ export const criarLerCurso =
             causa: new Error("A leitura pertence ao aluno"),
           });
         }
-        const publicado = yield* curso(contexto, cursoId);
-        const limite = yield* limiteVideo(contexto);
-        const banco = yield* abrirBanco;
+        const publicado = yield* curso(contexto, cursoId).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const limite = yield* limiteVideo(contexto).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(transacao, contexto);
