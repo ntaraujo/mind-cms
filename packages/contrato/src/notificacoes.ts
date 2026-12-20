@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   eventoAoVivoIdSchema,
   usuarioIdSchema,
 } from "./ids";
@@ -27,6 +28,15 @@ export const aparelhoNotificacaoIdSchema = z
   .uuid()
   .brand<"AparelhoNotificacaoId">();
 export type AparelhoNotificacaoId = z.infer<typeof aparelhoNotificacaoIdSchema>;
+
+export const entregaPushInternaSchema = z.strictObject({
+  trabalho: z.literal("notificacao.push"),
+  empresaId: empresaIdSchema,
+  usuarioId: usuarioIdSchema,
+  notificacaoId: notificacaoIdSchema,
+  aparelhoId: aparelhoNotificacaoIdSchema,
+});
+export type EntregaPushInterna = z.infer<typeof entregaPushInternaSchema>;
 
 /**
  * Cada tipo nasce de um evento: agenda e inscrição viram aviso de encontro;
