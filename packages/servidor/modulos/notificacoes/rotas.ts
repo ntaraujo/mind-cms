@@ -70,7 +70,10 @@ export const criarRotasNotificacoes = (
     acaoRapida: autenticada.acaoRapida.handler(
       async ({ context, input, errors, signal }) => {
         const notificacao = await Effect.runPromise(
-          repositorio.ler(context, input.notificacaoId),
+          repositorio
+            .ler(context, input.notificacaoId)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
         );
         if (notificacao === null) throw errors.NAO_ENCONTRADO();
         if (notificacao.acaoOriginal === null)
@@ -108,7 +111,10 @@ export const criarRotasNotificacoes = (
           }
         }
         const lida = await Effect.runPromise(
-          repositorio.marcarLida(context, input.notificacaoId, true),
+          repositorio
+            .marcarLida(context, input.notificacaoId, true)
+            .pipe(Effect.timeout("30 seconds")),
+          signal === undefined ? undefined : { signal },
         );
         if (lida === null) throw errors.NAO_ENCONTRADO();
         return lida;
