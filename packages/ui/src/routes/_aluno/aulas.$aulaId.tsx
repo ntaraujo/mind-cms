@@ -3,6 +3,7 @@ import {
   Link,
   createFileRoute,
   notFound,
+  useLocation,
   useRouter,
 } from "@tanstack/react-router";
 import {
@@ -12,6 +13,7 @@ import {
   Check,
   FileText,
   LoaderCircle,
+  MessageCircleQuestion,
   Video,
 } from "lucide-react";
 
@@ -37,9 +39,19 @@ import {
 } from "@/componentes/ui/breadcrumb";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { PainelTutor } from "@/componentes/tutor";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/componentes/ui/sheet";
 import { PlayerAula } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
 import { formatarDuracao } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -155,6 +167,8 @@ function TelaAula() {
   const [certificados, setCertificados] = useState<readonly Certificado[]>([]);
   const pilar = curso.jornada.pilar;
   const concluida = progresso.situacao === "concluida";
+  // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
+  const alvo = useLocation({ select: (local) => local.hash });
 
   useEffect(() => {
     setCertificados([]);
@@ -282,6 +296,30 @@ function TelaAula() {
             </Badge>
           ) : null}
         </div>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" className="w-fit">
+              <MessageCircleQuestion aria-hidden />
+              Perguntar ao tutor sobre esta aula
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="gap-0">
+            <SheetHeader>
+              <SheetTitle>Tutor</SheetTitle>
+              <SheetDescription>
+                Com “{aula.titulo}” como contexto. Respostas só das aulas e dos
+                documentos de apoio, com a fonte.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex min-h-0 flex-1 flex-col px-5 pb-5">
+              <PainelTutor
+                cliente={cliente}
+                aulaId={aula.id}
+                conversaInicial={null}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
         <nav aria-label="Etapas da aula">
           <ol className="flex flex-wrap gap-2">
             {grupos.map((grupo, indice) => (
@@ -308,7 +346,14 @@ function TelaAula() {
           titulo={PASSOS[grupo.passo]}
         >
           {grupo.blocos.map((bloco) => (
-            <div key={bloco.id} id={bloco.id} className="scroll-mt-24">
+            <div
+              key={bloco.id}
+              id={bloco.id}
+              className={cn(
+                "scroll-mt-24",
+                alvo === bloco.id && "alvo-da-fonte",
+              )}
+            >
               {renderizar(bloco)}
             </div>
           ))}

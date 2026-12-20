@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChartNoAxesColumn, House, LibraryBig, LogOut } from "lucide-react";
+import {
+  CalendarDays,
+  ChartNoAxesColumn,
+  House,
+  LibraryBig,
+  LogOut,
+  MessageCircleQuestion,
+  ShieldCheck,
+} from "lucide-react";
 
 import type { ClienteContrato, Perfil } from "@mind/contrato";
 
@@ -13,6 +21,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
+import { SinoNotificacoes } from "@/componentes/notificacoes";
 import { chamar } from "@/contrato/erros";
 import { cn } from "@/lib/utils";
 
@@ -26,8 +35,20 @@ const itens = [
     prefixos: ["/catalogo", "/jornadas", "/cursos", "/aulas"],
   },
   {
+    para: "/tutor",
+    rotulo: "Tutor",
+    Icone: MessageCircleQuestion,
+    prefixos: ["/tutor"],
+  },
+  {
+    para: "/eventos",
+    rotulo: "Encontros",
+    Icone: CalendarDays,
+    prefixos: ["/eventos"],
+  },
+  {
     para: "/progresso",
-    rotulo: "Meu progresso",
+    rotulo: "Progresso",
     Icone: ChartNoAxesColumn,
     prefixos: ["/progresso"],
   },
@@ -99,6 +120,12 @@ function MenuDaConta({
             {sessao.email}
           </span>
         </DropdownMenuLabel>
+        <DropdownMenuItem asChild>
+          <Link to="/privacidade">
+            <ShieldCheck aria-hidden />
+            Perfil e privacidade
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void sair()}>
           <LogOut aria-hidden />
           Sair
@@ -164,7 +191,10 @@ export function EstruturaAluno({
           <div className="md:hidden">
             <Marca />
           </div>
-          <MenuDaConta sessao={sessao} cliente={cliente} aoFalhar={setErro} />
+          <div className="flex items-center gap-1">
+            <SinoNotificacoes cliente={cliente} />
+            <MenuDaConta sessao={sessao} cliente={cliente} aoFalhar={setErro} />
+          </div>
         </header>
         {erro === null ? null : (
           <p
@@ -186,7 +216,7 @@ export function EstruturaAluno({
         aria-label="Principal"
         className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
       >
-        <ul className="grid grid-cols-3">
+        <ul className="grid grid-cols-5">
           {itens.map(({ para, rotulo, Icone, prefixos }) => (
             <li key={para}>
               <Link
@@ -199,7 +229,7 @@ export function EstruturaAluno({
               >
                 <span
                   className={cn(
-                    "grid h-8 w-14 place-items-center rounded-pilula transition-colors",
+                    "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
                     ativo(prefixos) && "bg-coral-16",
                   )}
                 >
