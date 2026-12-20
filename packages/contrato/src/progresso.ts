@@ -1,5 +1,22 @@
 import { z } from "zod";
 
+import type { EmpresaId, EventoDominioId, UsuarioId } from "./ids";
+
+/** Partição dos dados, não uma sessão ou autorização do aluno. */
+export interface AlvoProgresso {
+  readonly empresaId: EmpresaId;
+  readonly usuarioId: UsuarioId;
+}
+
+/** Origem do fato no canal interno, nunca sessão ou ator de navegador. */
+export interface AtuacaoPresencaProgresso {
+  readonly ator: {
+    readonly servico: "eventos-ao-vivo";
+    readonly recebimentoId: EventoDominioId;
+  };
+  readonly alvo: AlvoProgresso;
+}
+
 import {
   aulaIdSchema,
   certificadoIdSchema,
