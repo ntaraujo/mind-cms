@@ -124,6 +124,22 @@ const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
  */
 const prazoLeituraMs = 30_000;
 const prazoEnvioMs = 30 * 60_000;
+/** Cada chamada ao contrato no meio da anexação também tem prazo local. */
+const prazoChamadaMs = 2 * 60_000;
+
+/**
+ * Uma chamada ao contrato com prazo: ao vencer, cancela a requisição pelo
+ * sinal e falha dizendo qual passo passou do tempo.
+ */
+const chamarComPrazo = <T,>(
+  passo: string,
+  chamada: (sinal: AbortSignal) => Promise<T>,
+) =>
+  comPrazo(
+    prazoChamadaMs,
+    `${passo} passou de 2 minutos e foi cancelado.`,
+    (sinal) => enviarFormulario(chamada(sinal)),
+  );
 
 /** A duração vem do próprio arquivo, lida no aparelho antes do envio. */
 const lerDuracaoDoVideo = (arquivo: File, sinal: AbortSignal) =>
@@ -179,12 +195,17 @@ const anexarGravacao = async (
     (sinal) => lerDuracaoDoVideo(arquivo, sinal),
   );
   avisar("Pedindo o endereço de envio");
-  const pedido = await enviarFormulario(
-    cliente.midia.pedirUrlUpload({
-      nomeArquivo: arquivo.name,
-      escopo: "catalogo",
-      contentType: arquivo.type,
-    }),
+  const pedido = await chamarComPrazo(
+    "O pedido do endereço de envio",
+    (signal) =>
+      cliente.midia.pedirUrlUpload(
+        {
+          nomeArquivo: arquivo.name,
+          escopo: "catalogo",
+          contentType: arquivo.type,
+        },
+        { signal },
+      ),
   );
   if (!pedido.ok)
     return `Não conseguimos o endereço de envio: ${pedido.mensagem}`;
@@ -204,26 +225,30 @@ const anexarGravacao = async (
     return `O armazenamento recusou o vídeo (HTTP ${resposta.status}).`;
   }
   avisar("Confirmando o arquivo");
-  const confirmado = await enviarFormulario(
-    cliente.midia.confirmarUpload({
-      arquivoId: pedido.valor.arquivoId,
-      nomeArquivo: arquivo.name,
-      escopo: "catalogo",
-      tipo: "video",
-      tamanhoBytes: arquivo.size,
-      duracaoSegundos,
-    }),
+  const confirmado = await chamarComPrazo(
+    "A confirmação do arquivo",
+    (signal) =>
+      cliente.midia.confirmarUpload(
+        {
+          arquivoId: pedido.valor.arquivoId,
+          nomeArquivo: arquivo.name,
+          escopo: "catalogo",
+          tipo: "video",
+          tamanhoBytes: arquivo.size,
+          duracaoSegundos,
+        },
+        { signal },
+      ),
   );
   if (!confirmado.ok) {
     return `O vídeo subiu, mas não foi confirmado: ${confirmado.mensagem}`;
   }
   avisar("Anexando à sessão");
-  const anexado = await enviarFormulario(
-    cliente.eventosAoVivo.anexarGravacao({
-      empresaId,
-      sessaoId: sessao.id,
-      arquivoId: confirmado.valor.id,
-    }),
+  const anexado = await chamarComPrazo("A anexação à sessão", (signal) =>
+    cliente.eventosAoVivo.anexarGravacao(
+      { empresaId, sessaoId: sessao.id, arquivoId: confirmado.valor.id },
+      { signal },
+    ),
   );
   if (!anexado.ok) {
     return `O vídeo foi salvo, mas não foi anexado: ${anexado.mensagem}`;
