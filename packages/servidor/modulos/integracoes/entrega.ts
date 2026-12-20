@@ -1,11 +1,12 @@
 import type { TarefaWebhook } from "@mind/contrato";
-import { and, eq, lt, ne } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { Clock, Effect, Result } from "effect";
 import type {
   BancoComContexto,
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
+import { transicionarEntrega } from "./maquina";
 import type { EnvelopeSegredoWebhook, VinculoSegredoWebhook } from "./segredo";
 
 export type RequisicaoWebhook = VinculoSegredoWebhook & {
@@ -29,10 +30,18 @@ const iniciarTentativa = (
   Effect.gen(function* () {
     const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
+    const [atual] = yield* consultas
+      .select({ situacao: entregasWebhook.situacao })
+      .from(entregasWebhook)
+      .where(eq(entregasWebhook.id, tarefa.entregaId));
+    if (atual === undefined)
+      return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
+    const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
+    if (situacao === null) return null;
     const [gravada] = yield* consultas
       .update(entregasWebhook)
       .set({
-        situacao: "tentando",
+        situacao,
         tentativas: numero,
         ultimaTentativaEm: agora,
         codigoResposta: null,
@@ -41,8 +50,7 @@ const iniciarTentativa = (
         and(
           eq(entregasWebhook.id, tarefa.entregaId),
           lt(entregasWebhook.tentativas, numero),
-          ne(entregasWebhook.situacao, "entregue"),
-          ne(entregasWebhook.situacao, "cancelada"),
+          eq(entregasWebhook.situacao, atual.situacao),
         ),
       )
       .returning({
@@ -51,7 +59,20 @@ const iniciarTentativa = (
         eventoId: entregasWebhook.eventoId,
         destinoId: entregasWebhook.destinoId,
       });
-    if (gravada === undefined) return null;
+    if (gravada === undefined)
+      return yield* Effect.fail(
+        new Error("A tentativa de webhook concorreu com outra execução"),
+      );
+    yield* consultas
+      .update(tentativasWebhook)
+      .set({ resultado: "sem_confirmacao", finalizadaEm: agora })
+      .where(
+        and(
+          eq(tentativasWebhook.entregaId, tarefa.entregaId),
+          lt(tentativasWebhook.numero, numero),
+          isNull(tentativasWebhook.finalizadaEm),
+        ),
+      );
     const [destino] = yield* consultas
       .select({
         url: destinosWebhook.url,
@@ -90,6 +111,28 @@ const fecharTentativa = (
   Effect.gen(function* () {
     const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
+    const situacao =
+      resultado === "entregue"
+        ? transicionarEntrega("tentando", { type: "entregar" })
+        : resultado === "cancelada"
+          ? transicionarEntrega("tentando", { type: "cancelar" })
+          : transicionarEntrega("tentando", { type: "falhar" });
+    if (situacao === null) return;
+    const [gravada] = yield* consultas
+      .update(entregasWebhook)
+      .set({
+        situacao,
+        codigoResposta,
+      })
+      .where(
+        and(
+          eq(entregasWebhook.id, tarefa.entregaId),
+          eq(entregasWebhook.tentativas, numero),
+          eq(entregasWebhook.situacao, "tentando"),
+        ),
+      )
+      .returning({ id: entregasWebhook.id });
+    if (gravada === undefined) return;
     yield* consultas
       .update(tentativasWebhook)
       .set({
@@ -101,24 +144,59 @@ const fecharTentativa = (
         and(
           eq(tentativasWebhook.entregaId, tarefa.entregaId),
           eq(tentativasWebhook.numero, numero),
-        ),
-      );
-    yield* consultas
-      .update(entregasWebhook)
-      .set({
-        situacao:
-          resultado === "entregue" || resultado === "cancelada"
-            ? resultado
-            : "falhou",
-        codigoResposta,
-      })
-      .where(
-        and(
-          eq(entregasWebhook.id, tarefa.entregaId),
-          eq(entregasWebhook.tentativas, numero),
+          isNull(tentativasWebhook.finalizadaEm),
         ),
       );
   });
+
+export const esgotarEntregaWebhook = (
+  banco: BancoComContexto,
+  tarefa: TarefaWebhook,
+) =>
+  banco.executar({ empresaId: tarefa.empresaId, usuarioId: null }, (tx) =>
+    Effect.gen(function* () {
+      const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
+      const { consultas } = tx;
+      const [atual] = yield* consultas
+        .select({
+          situacao: entregasWebhook.situacao,
+          tentativas: entregasWebhook.tentativas,
+        })
+        .from(entregasWebhook)
+        .where(eq(entregasWebhook.id, tarefa.entregaId));
+      if (atual === undefined)
+        return yield* Effect.fail(
+          new Error("Entrega de webhook não encontrada"),
+        );
+      const situacao = transicionarEntrega(atual.situacao, { type: "esgotar" });
+      if (situacao === null) return;
+      const [gravada] = yield* consultas
+        .update(entregasWebhook)
+        .set({ situacao })
+        .where(
+          and(
+            eq(entregasWebhook.id, tarefa.entregaId),
+            eq(entregasWebhook.situacao, atual.situacao),
+            eq(entregasWebhook.tentativas, atual.tentativas),
+          ),
+        )
+        .returning({ id: entregasWebhook.id });
+      if (gravada === undefined)
+        return yield* Effect.fail(
+          new Error("O esgotamento concorreu com outra execução da entrega"),
+        );
+      yield* consultas
+        .update(tentativasWebhook)
+        .set({ resultado: "sem_confirmacao", finalizadaEm: agora })
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            eq(tentativasWebhook.numero, atual.tentativas),
+            isNull(tentativasWebhook.finalizadaEm),
+          ),
+        );
+    }),
+  );
 
 export class WebhookRecusado extends Error {
   constructor(readonly codigoResposta: number) {
@@ -151,7 +229,7 @@ export const executarTentativaWebhook = (
       ...entrega.destino,
       corpo: entrega.corpo,
       eventoId: entrega.eventoId,
-    }).pipe(Effect.result);
+    }).pipe(Effect.timeout("15 seconds"), Effect.result);
     if (Result.isFailure(resultado)) {
       yield* concluir("transporte", null);
       return yield* Effect.fail(resultado.failure);
