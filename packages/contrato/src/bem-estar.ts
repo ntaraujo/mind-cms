@@ -77,6 +77,7 @@ export const questionarioAtivoSchema = z.discriminatedUnion("estado", [
 export type QuestionarioAtivo = z.infer<typeof questionarioAtivoSchema>;
 
 export const responderCheckinSchema = z.strictObject({
+  momento: momentoCheckinSchema,
   questionarioId: questionarioBemEstarIdSchema,
   consentimentoId: consentimentoIdSchema,
   respostas: z

@@ -190,7 +190,7 @@ export const criarMockBemEstar = (
           });
         }
         const pendente = momentoPendente(context);
-        if (pendente === null) {
+        if (pendente === null || pendente.momento !== input.momento) {
           throw errors.CONFLITO({
             message: "Não há check-in para responder agora",
           });
