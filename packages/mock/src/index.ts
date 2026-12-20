@@ -1,8 +1,13 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  type RemoverTitularCliente,
+  type ContextoAutenticado,
+} from "@mind/contrato";
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
 import { criarMockAoVivo } from "./eventos-ao-vivo";
+import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 import { calcularDashboardMock } from "./metricas";
 
 const empresaDoDashboard = (
@@ -24,13 +29,25 @@ const empresaDoDashboard = (
   return context.empresaId;
 };
 import { criarMockEmpresas } from "./empresas";
+import { criarMockPrivacidade } from "./privacidade";
 
-export const criarMock = (resolver: ResolvedorContextos) => {
+const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
+  Promise.reject(
+    new Error(
+      "O contrato de remoção de Identidade ainda não está integrado neste mock",
+    ),
+  );
+
+export const criarMock = (
+  resolver: ResolvedorContextos,
+  autorizarCatalogo: AutorizarCatalogoMock,
+) => {
   const definidores = criarDefinidores(resolver);
   const { autenticada } = definidores;
 
   return {
     eventosAoVivo: criarMockAoVivo(definidores),
+    privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
     identidade: {
       sessaoAtual: autenticada(contrato.identidade.sessaoAtual).handler(
         ({ context }) => ({
@@ -56,5 +73,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
       ),
     },
     empresas: criarMockEmpresas(autenticada),
+    midia: criarMidiaMock(definidores, autorizarCatalogo),
   };
 };
