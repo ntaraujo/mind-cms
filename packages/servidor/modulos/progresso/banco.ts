@@ -28,7 +28,7 @@ import {
 
 import type { SituacaoMatricula } from "./maquinas";
 
-import { papelAplicacao } from "../../src/banco/role";
+import { papelAplicacao } from "../../src/banco/papel";
 
 const porEmpresa = (empresaId: AnyPgColumn) =>
   sql`${empresaId} = current_setting('app.empresa_id', true)`;

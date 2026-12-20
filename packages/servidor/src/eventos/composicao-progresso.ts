@@ -1,4 +1,9 @@
-import { consumirEventos, registrarRecebimento } from "./consumidor";
+import { Effect } from "effect";
+import {
+  consumirEventos,
+  FalhaRecebimento,
+  registrarRecebimento,
+} from "./consumidor";
 import type { criarServicoProgresso } from "../../modulos/progresso/servico";
 
 export const consumirEventosComProgresso = (
@@ -6,7 +11,16 @@ export const consumirEventosComProgresso = (
   progresso: ReturnType<typeof criarServicoProgresso>,
 ) =>
   consumirEventos(corpos, (evento) =>
-    evento.tipo === "presenca.registrada"
-      ? progresso.consumirPresenca(evento)
-      : registrarRecebimento(evento),
+    Effect.gen(function* () {
+      if (evento.tipo !== "presenca.registrada") {
+        return yield* registrarRecebimento(evento, () => Effect.void);
+      }
+      yield* progresso
+        .consumirPresenca(evento)
+        .pipe(
+          Effect.mapError(
+            (causa) => new FalhaRecebimento({ eventoId: evento.id, causa }),
+          ),
+        );
+    }),
   );

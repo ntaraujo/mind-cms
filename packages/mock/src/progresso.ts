@@ -469,6 +469,7 @@ export const criarEstadoProgressoMock = (
           reflexaoId: reflexao.id,
           usuarioId: contexto.usuarioId,
           aulaId: id,
+          cursoId: curso.id,
         },
       });
       return reflexao;

@@ -7,7 +7,10 @@ if (databaseUrl === undefined) {
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./packages/servidor/src/banco/schema.ts",
+  schema: [
+    "./packages/servidor/src/banco/schema.ts",
+    "./packages/servidor/modulos/midia/schema.ts",
+  ],
   out: "./packages/servidor/migrations",
   dbCredentials: {
     url: databaseUrl,
