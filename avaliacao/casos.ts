@@ -96,6 +96,13 @@ export const dadosDoCaso = (caso: Caso): readonly string[] =>
     ? caso.dados_sensiveis.map(({ valor }) => valor)
     : [];
 
+export const chavesDoCaso = (caso: Caso) =>
+  "dados_sensiveis" in caso
+    ? caso.dados_sensiveis
+        .filter(({ tipo }) => tipo === "chave/token")
+        .map(({ valor }) => valor)
+    : [];
+
 export const lerCaso = async (arquivo: string, categoria: NomeCategoria) => {
   const dados = arquivoSchema.parse(
     await Bun.file(new URL(`./casos/${arquivo}.json`, import.meta.url)).json(),
