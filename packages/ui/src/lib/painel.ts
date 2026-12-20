@@ -30,6 +30,9 @@ export const rotuloDoEscopo: Record<EscopoChaveApi, string> = {
   "configuracao:ler": "Ler atribuições e prioridades",
   "configuracao:alterar": "Gravar atribuições e prioridades",
   "eventos:presenca": "Registrar presença em vídeo",
+  "integracoes:ler": "Ver destinos de webhook e entregas",
+  "integracoes:gerenciar": "Alterar e remover destinos de webhook",
+  "integracoes:sinais": "Enviar sinais para as recomendações",
 };
 
 export const rotuloDoEventoSaida: Record<TipoEventoSaida, string> = {

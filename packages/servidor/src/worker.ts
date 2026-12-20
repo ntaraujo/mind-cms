@@ -6,7 +6,12 @@ import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { consumirFatosBase } from "./eventos/composicao-base";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
-import { registrarRecebimentos } from "./eventos/consumidor";
+import {
+  criarConsumidorFilaCompartilhada,
+  type CorpoFilaCompartilhada,
+} from "./eventos/fila-compartilhada";
+import { criarProtecaoWebhook } from "../modulos/integracoes/segredo";
+import { criarEnvioWebhook } from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
 import { criarRouter } from "./rotas";
 import type { ResolvedorContextos } from "./rotas/contexto";
@@ -50,20 +55,37 @@ const criarBancoWorker = (env: WorkerEnv) =>
     criarPublicadorFila(env.FILA_EVENTOS),
   );
 
-const consumirLote = (
-  mensagens: ReadonlyArray<{ readonly body: unknown }>,
+const protecaoWebhookWorker = (env: WorkerEnv) =>
+  criarProtecaoWebhook(Redacted.make(env.INTEGRACOES_CHAVE_PROTECAO));
+
+const consumirMensagem = (
+  mensagem: Message<CorpoFilaCompartilhada>,
   env: WorkerEnv,
 ) =>
   Effect.gen(function* () {
     const banco = yield* criarBancoWorker(env);
-    yield* registrarRecebimentos(
-      mensagens.map((mensagem) => mensagem.body),
-      consumirFatosBase,
-      (evento) =>
+    const protecao = protecaoWebhookWorker(env);
+    const consumir = criarConsumidorFilaCompartilhada({
+      banco,
+      fila: env.FILA_EVENTOS,
+      processarEvento: consumirFatosBase,
+      aposCommit: (evento) =>
         evento.tipo === "privacidade.marcador_expurgo_agendado"
           ? agendarExpurgoPrivacidade(env, evento)
           : Effect.void,
-    ).pipe(Effect.provideService(ServicoBanco, banco));
+      enviarWebhook: criarEnvioWebhook(protecao.abrir, (pedido) =>
+        fetch(pedido),
+      ),
+    });
+    const resultado = yield* consumir(mensagem);
+    if (resultado.estado === "nova_tentativa") {
+      // O estado da tentativa e a DLQ são a fonte do diagnóstico. Não logue causa,
+      // payload, headers nem dados do destino aqui: podem conter dados privados.
+      console.warn("Nova tentativa de mensagem da fila", {
+        id: mensagem.id,
+        numero: mensagem.attempts,
+      });
+    }
   });
 
 export const atenderWorker = async (
@@ -107,6 +129,7 @@ export const atenderWorker = async (
         ),
       },
       coordenadorQrDaSessao(env.QR_SESSAO),
+      protecaoWebhookWorker(env),
     ),
   );
   const { matched, response } = await rpcHandler.handle(request, {
@@ -142,9 +165,16 @@ export default {
   },
 
   async queue(
-    batch: MessageBatch<EventoDominio>,
+    batch: MessageBatch<CorpoFilaCompartilhada>,
     env: WorkerEnv,
   ): Promise<void> {
-    await Effect.runPromise(Effect.scoped(consumirLote(batch.messages, env)));
+    const [mensagem] = batch.messages;
+    if (mensagem === undefined) return;
+    if (batch.messages.length !== 1) {
+      throw new Error(
+        "A fila compartilhada exige exatamente uma mensagem por lote",
+      );
+    }
+    await Effect.runPromise(Effect.scoped(consumirMensagem(mensagem, env)));
   },
 };
