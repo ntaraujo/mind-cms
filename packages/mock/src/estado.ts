@@ -128,6 +128,28 @@ export class EstadoProgresso {
     this.#catalogo = catalogo;
     this.#empresas = empresas;
     for (const usuario of usuarios) this.#semear(usuario);
+    saida.ouvir((evento) => {
+      if (evento.tipo !== "presenca.registrada") return;
+      const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
+      const aluno = this.#alunos.get(usuarioId);
+      const aula = this.#catalogo.aulas.get(aulaId);
+      if (
+        aluno === undefined ||
+        aluno.usuario.empresaId !== evento.empresa ||
+        aluno.aulas.get(aulaId)?.situacao === "concluida" ||
+        aula === undefined ||
+        aula.cursoId !== cursoId ||
+        aula.publicada.tipo !== "ao_vivo" ||
+        aula.publicada.encontro.id !== eventoId ||
+        !this.cursosDaEmpresa(evento.empresa).some(
+          (curso) => curso.base.id === cursoId,
+        )
+      )
+        return;
+      const agora = new Date(evento.ocorridoEm);
+      this.#iniciar(usuarioId, aula, agora);
+      this.#concluir(usuarioId, aula, agora);
+    });
   }
 
   /**
@@ -165,7 +187,8 @@ export class EstadoProgresso {
       registro === undefined ? "nao_iniciada" : registro.situacao;
     switch (aula.publicada.tipo) {
       case "texto":
-        return { tipo: "texto", aulaId: aula.resumo.id, situacao };
+      case "ao_vivo":
+        return { tipo: aula.publicada.tipo, aulaId: aula.resumo.id, situacao };
       case "video":
         return {
           tipo: "video",
