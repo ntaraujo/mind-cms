@@ -8,6 +8,6 @@ Rotas por oRPC: `questionarioAtivo`, `responderCheckin`, `minhaEvolucao` e `agre
 
 ## Limites do rascunho
 
-- A integração depende do contrato do #34: Progresso classifica em tema fechado somente com consentimento vigente de finalidade `bem-estar.reflexoes-temas` e publica jornada e tema (ou nulo), nunca texto. Bem-estar não lê a reflexão.
+- A integração depende do contrato do #34: Progresso publica jornada e tema fechado somente sob consentimento vigente `bem-estar.reflexoes-temas`. Sem consentimento ou classificação envia tema nulo. Bem-estar não lê texto e só publica leitura agregada com cinco respondentes distintos por tema.
 - A composição de `sinal.recebido` é compartilhada com Recomendação/Integrações. Um limiar de classificação e seus usos precisam ser explícitos antes de emitir indicador derivado.
-- O contrato vigente infere o momento pelo check-in pendente. A chave única evita gravação simultânea duplicada da mesma etapa, mas um pedido antigo não carrega momento para que o servidor o distinga de um final futuro com o mesmo questionário. O fluxo da tela relê o estado; não se deve alegar replay tardio inequívoco até ligar a entrada ao momento.
+- O contrato exige o `momento` da oferta que a pessoa respondeu, inicial ou final. Resposta de momento divergente é recusada antes da escrita. Repetições concorrentes também não duplicam a linha ou o evento. A UI deve usar o momento do formulário mostrado, sem promovê-lo a uma etapa nova em releitura.

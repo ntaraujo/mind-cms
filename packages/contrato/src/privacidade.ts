@@ -49,6 +49,11 @@ export type FinalidadeConsentimento = z.infer<
   typeof finalidadeConsentimentoSchema
 >;
 
+/** Uso do tema fechado de reflexões para agregados de Bem-estar, não para check-in. */
+export const finalidadeTemasReflexao = finalidadeConsentimentoSchema.parse(
+  "bem-estar.reflexoes-temas",
+);
+
 export const decisaoConsentimentoSchema = z.enum(["concedido", "revogado"]);
 export type DecisaoConsentimento = z.infer<typeof decisaoConsentimentoSchema>;
 

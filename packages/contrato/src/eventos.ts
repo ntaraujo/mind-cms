@@ -9,6 +9,7 @@ import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
 import { tutorRespondidoPayloadSchema } from "./tutor";
 import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
+import { temaDesafioSchema } from "./recomendacao";
 
 import {
   alvoDaEmpresaConfiguracaoSchema,
@@ -49,12 +50,14 @@ const aulaProgresso = vinculoProgresso.extend({
   aulaId: aulaIdSchema,
   ordemAula: z.int().positive(),
 });
-/** A reflexão nunca leva o texto do aluno, só a referência. */
+/** Não leva texto cru nem mascarado. Tema fechado só sob consentimento. */
 const reflexaoEnviada = z.strictObject({
   usuarioId: usuarioIdSchema,
   reflexaoId: reflexaoIdSchema,
   aulaId: aulaIdSchema,
   cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  tema: temaDesafioSchema.nullable(),
 });
 const trilhaConcluida = z.strictObject({
   usuarioId: usuarioIdSchema,

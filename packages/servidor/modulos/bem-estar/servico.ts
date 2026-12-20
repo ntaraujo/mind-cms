@@ -4,6 +4,7 @@ import {
   eventoDominioIdSchema,
   minimoRespondentesBemEstar,
   pilarSchema,
+  rotuloTemaBemEstar,
   type AgregadosBemEstar,
   type ContextoAutenticado,
   type EvolucaoBemEstar,
@@ -14,7 +15,7 @@ import {
   type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, countDistinct, desc, eq, gte, lte } from "drizzle-orm";
 import { Clock, Data, Effect } from "effect";
 
 import {
@@ -26,6 +27,7 @@ import {
   bemEstarConclusoes,
   bemEstarObservacoes,
   bemEstarQuestionarios,
+  bemEstarTemas,
 } from "./schema";
 
 export class QuestionarioNaoConfigurado extends Data.TaggedError(
@@ -277,6 +279,24 @@ export const lerAgregadosBemEstar = (
           if (!porPessoa.has(usuarioId)) porPessoa.set(usuarioId, resultados);
         }
         const atuais = [...porPessoa.values()];
+        const t = bemEstarTemas;
+        const pessoas = countDistinct(t.usuarioId);
+        const temas = yield* transacao.consultas
+          .select({ tema: t.tema, pessoas })
+          .from(t)
+          .where(
+            and(
+              eq(t.empresaId, contexto.empresaId),
+              gte(t.ocorridoEm, new Date(filtro.inicio)),
+              lte(t.ocorridoEm, new Date(filtro.fim)),
+              filtro.jornadaId === null
+                ? undefined
+                : eq(t.jornadaId, filtro.jornadaId),
+            ),
+          )
+          .groupBy(t.tema)
+          .having(gte(pessoas, minimoRespondentesBemEstar));
+
         return {
           pulso:
             atuais.length < minimoRespondentesBemEstar
@@ -290,7 +310,15 @@ export const lerAgregadosBemEstar = (
                       0,
                     ) / atuais.length,
                 })),
-          temas: [],
+          temas: temas
+            .map(({ tema, pessoas }) => ({
+              tema: rotuloTemaBemEstar[tema],
+              pessoas,
+            }))
+            .sort(
+              (a, b) =>
+                b.pessoas - a.pessoas || a.tema.localeCompare(b.tema, "pt-BR"),
+            ),
         } satisfies AgregadosBemEstar;
       }),
     );

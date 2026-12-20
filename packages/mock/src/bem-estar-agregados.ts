@@ -3,12 +3,14 @@ import {
   jornadaIdSchema,
   minimoRespondentesBemEstar,
   pilarSchema,
+  rotuloTemaBemEstar,
   usuarioIdSchema,
   type AgregadosBemEstar,
   type EmpresaId,
   type FiltroAgregadosBemEstar,
   type JornadaId,
   type Pilar,
+  type TemaDesafio,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -21,12 +23,12 @@ export interface ObservacaoBemEstarMock {
   readonly resultadoPorPilar: Readonly<Record<Pilar, number>>;
 }
 
-interface ObservacaoTemaMock {
+export interface ObservacaoTemaMock {
   readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId;
   readonly jornadaId: JornadaId;
   readonly em: string;
-  readonly tema: string;
+  readonly tema: TemaDesafio;
 }
 
 /**
@@ -57,8 +59,8 @@ export const semearAgregadosBemEstarMock = (agora: Date) => {
           mastery: 3 + (i % 3),
         },
       });
-      if (i < 5) temas.push({ ...grupo, tema: "Foco e energia" });
-      if (i < 3) temas.push({ ...grupo, tema: "Conversas e conflitos" });
+      if (i < 5) temas.push({ ...grupo, tema: "foco-e-energia" });
+      if (i < 3) temas.push({ ...grupo, tema: "conversas-e-conflito" });
     }
   }
   return { observacoes, temas };
@@ -112,7 +114,7 @@ export const agregarBemEstarMock = (
           respondentes,
         }));
 
-  const pessoasPorTema = new Map<string, Set<UsuarioId>>();
+  const pessoasPorTema = new Map<TemaDesafio, Set<UsuarioId>>();
   for (const item of temas) {
     if (!noRecorte(item)) continue;
     const pessoas = pessoasPorTema.get(item.tema);
@@ -126,7 +128,10 @@ export const agregarBemEstarMock = (
     pulso,
     temas: [...pessoasPorTema]
       .filter(([, pessoas]) => pessoas.size >= minimoRespondentesBemEstar)
-      .map(([tema, pessoas]) => ({ tema, pessoas: pessoas.size }))
+      .map(([tema, pessoas]) => ({
+        tema: rotuloTemaBemEstar[tema],
+        pessoas: pessoas.size,
+      }))
       .sort(
         (a, b) =>
           b.pessoas - a.pessoas || a.tema.localeCompare(b.tema, "pt-BR"),

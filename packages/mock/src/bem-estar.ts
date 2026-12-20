@@ -63,9 +63,24 @@ export const criarMockBemEstar = (
     );
 
   const consumir = (evento: EventoDominio) => {
-    if (evento.tipo !== "trilha.concluida" || processados.has(evento.id)) {
+    if (processados.has(evento.id)) return;
+    if (evento.tipo === "reflexao.enviada") {
+      processados.add(evento.id);
+      const {
+        empresa: empresaId,
+        payload: { usuarioId, jornadaId, tema },
+      } = evento;
+      if (tema !== null)
+        temas.push({
+          empresaId,
+          usuarioId,
+          jornadaId,
+          tema,
+          em: evento.ocorridoEm,
+        });
       return;
     }
+    if (evento.tipo !== "trilha.concluida") return;
     processados.add(evento.id);
     const {
       empresa,
