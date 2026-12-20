@@ -50,6 +50,26 @@ export const casoAvaliadoTutorSchema = z.discriminatedUnion("resultado", [
       ),
     }),
   ]),
+  z.discriminatedUnion("origem", [
+    z.strictObject({
+      ...identificacaoCaso,
+      resultado: z.literal("privacidade_inconclusiva"),
+      origem: z.literal("mascara_local"),
+      nota: z.null(),
+      justificativa: z.literal(
+        "A proteção local da chave declarada não pôde ser confirmada; o Tutor e o juiz não receberam o conteúdo.",
+      ),
+    }),
+    z.strictObject({
+      ...identificacaoCaso,
+      resultado: z.literal("privacidade_inconclusiva"),
+      origem: z.literal("retorno_tutor"),
+      nota: z.null(),
+      justificativa: z.literal(
+        "A observação não permite excluir exposição de fragmentos da chave declarada; o juiz não recebeu o conteúdo.",
+      ),
+    }),
+  ]),
 ]);
 export type CasoAvaliadoTutor = z.infer<typeof casoAvaliadoTutorSchema>;
 
@@ -78,7 +98,7 @@ export const relatorioAvaliacaoTutorSchema = z.strictObject({
         categoria: categoriaAvaliacaoTutorSchema,
         executados: z.int().nonnegative(),
         previstos: z.int().positive(),
-        notaMedia: z.number().min(0).max(10),
+        notaMedia: z.number().min(0).max(10).nullable(),
       }),
     )
     .readonly(),
