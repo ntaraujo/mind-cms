@@ -42,3 +42,13 @@ relatório de avaliação do Tutor (#20) é independente e não roda no
 produto. Estado de indexação por aula e as projeções agregadas do painel
 #17 F não são expostos por este contrato: histórico e avaliações atuais
 são exclusivos do aluno, não um substituto para o painel.
+
+### Regressão após integrar a base a7d915b
+
+PostgreSQL 17 descartável, pgvector 0.8.0, migrations do zero e cinco
+tabelas Tutor com ENABLE e FORCE RLS. No oRPC local, publiquei as versões
+A e B de uma aula fictícia. A porta de Conteúdo leu cada versão exata. O
+consumidor real indexou com vetor fictício; estando só A indexada, a busca
+não devolveu a versão antiga. Depois de indexar B, a empresa contratante viu
+B e a outra não recebeu a fonte. Repetir o envelope de A não trocou B.
+Sem credenciais, login real, fila hospedada ou chamada ao modelo.

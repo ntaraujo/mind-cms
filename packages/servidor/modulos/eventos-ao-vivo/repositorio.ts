@@ -26,7 +26,8 @@ import {
 export class AoVivoNaoEncontrado extends Data.TaggedError(
   "AoVivoNaoEncontrado",
 )<{
-  readonly recurso: "evento" | "sessao" | "ingresso" | "presenca" | "gravacao";
+  readonly recurso:
+    "empresa" | "evento" | "sessao" | "ingresso" | "presenca" | "gravacao";
 }> {}
 
 const obter = <T>(
