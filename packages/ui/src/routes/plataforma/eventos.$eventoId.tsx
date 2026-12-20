@@ -38,6 +38,7 @@ import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
+import { comPrazo } from "@/lib/prazo";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
@@ -117,12 +118,24 @@ export interface AulaDaSessao {
 /** "2026-12-21T19:30" do campo de data e hora local vira instante ISO. */
 const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
 
+/**
+ * Prazos do envio da gravação. Ler a duração só abre o começo do arquivo;
+ * o envio dos bytes tem prazo largo, para caber uma gravação longa.
+ */
+const prazoLeituraMs = 30_000;
+const prazoEnvioMs = 30 * 60_000;
+
 /** A duração vem do próprio arquivo, lida no aparelho antes do envio. */
-const lerDuracaoDoVideo = (arquivo: File) =>
+const lerDuracaoDoVideo = (arquivo: File, sinal: AbortSignal) =>
   new Promise<number>((resolver, rejeitar) => {
     const url = URL.createObjectURL(arquivo);
     const video = document.createElement("video");
     video.preload = "metadata";
+    sinal.addEventListener("abort", () => {
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(url);
+    });
     video.onloadedmetadata = () => {
       URL.revokeObjectURL(url);
       if (!Number.isFinite(video.duration)) {
@@ -160,7 +173,11 @@ const anexarGravacao = async (
   avisar: (passo: string) => void,
 ): Promise<string | null> => {
   avisar("Lendo a duração do vídeo");
-  const duracaoSegundos = await lerDuracaoDoVideo(arquivo);
+  const duracaoSegundos = await comPrazo(
+    prazoLeituraMs,
+    "O navegador não leu a duração do vídeo em 30 segundos",
+    (sinal) => lerDuracaoDoVideo(arquivo, sinal),
+  );
   avisar("Pedindo o endereço de envio");
   const pedido = await enviarFormulario(
     cliente.midia.pedirUrlUpload({
@@ -174,7 +191,11 @@ const anexarGravacao = async (
   avisar("Enviando o vídeo");
   let resposta: Response;
   try {
-    resposta = await enviarUpload(pedido.valor, arquivo);
+    resposta = await comPrazo(
+      prazoEnvioMs,
+      "o envio não terminou em 30 minutos e foi cancelado",
+      (sinal) => enviarUpload(pedido.valor, arquivo, sinal),
+    );
   } catch (erro) {
     return `Não conseguimos chegar ao armazenamento para enviar o vídeo: ${mensagemDe(erro)}`;
   }

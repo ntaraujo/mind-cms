@@ -21,12 +21,14 @@ export const implementacao = lerImplementacao();
 
 /**
  * Envia os bytes de um arquivo para a URL assinada que a Mídia devolveu. No
- * servidor real é um PUT direto ao armazenamento; no mock, a mesma instância
- * em memória que reservou o envio recebe o PUT.
+ * servidor real é um PUT direto ao armazenamento, cancelado pelo sinal; no
+ * mock, a mesma instância em memória que reservou o envio recebe o PUT e
+ * responde na hora.
  */
 export type EnviarUpload = (
   envio: PedirUrlUploadSaida,
   arquivo: Blob,
+  sinal: AbortSignal,
 ) => Promise<Response>;
 
 interface Conexao {
@@ -51,11 +53,12 @@ const criarConexao = async (): Promise<Conexao> => {
               fetch(requisicao, { ...opcoes, credentials: "include" }),
           }),
         ),
-        enviarUpload: ({ urlUpload, cabecalhosUpload }, arquivo) =>
+        enviarUpload: ({ urlUpload, cabecalhosUpload }, arquivo, sinal) =>
           fetch(urlUpload, {
             method: "PUT",
             headers: cabecalhosUpload,
             body: arquivo,
+            signal: sinal,
           }),
       };
   }
