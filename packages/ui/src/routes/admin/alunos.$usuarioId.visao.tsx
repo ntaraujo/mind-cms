@@ -10,7 +10,12 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { usuarioIdSchema, type CursoId, type Origem } from "@mind/contrato";
+import {
+  descreverOrigemVisivel,
+  usuarioIdSchema,
+  type CursoId,
+  type Origem,
+} from "@mind/contrato";
 
 import { corDoPilar } from "@/componentes/pilar";
 import { Button } from "@/componentes/ui/button";
@@ -63,18 +68,22 @@ const cursoDe = (
   return item;
 };
 
-/** A camada de origem que só o painel vê, sobre o que o aluno vê. */
-function CamadaOrigem({ origem }: { origem: Origem }) {
+/**
+ * A camada de origem que só o painel vê e a explicação que o aluno lê em
+ * "Por que estou vendo isso?", montada pela mesma regra da Privacidade.
+ */
+function CamadaOrigem({ itemId, origem }: { itemId: string; origem: Origem }) {
+  const { explicacao } = descreverOrigemVisivel({
+    itemId,
+    camada: origem.camada,
+    textoVisivel: origem.textoVisivel,
+  });
   return (
     <div className="flex flex-col gap-1 rounded-quadro bg-amarelo px-4 py-3 text-sm">
       <p className="font-bold">
         Origem: {rotuloDaCamada[origem.camada]} · {origem.definidaPor}
       </p>
-      <p>
-        {origem.textoVisivel === null
-          ? "O aluno não vê o motivo deste item."
-          : `O aluno lê: “${origem.textoVisivel}”`}
-      </p>
+      <p>Em “Por que estou vendo isso?”, o aluno lê: “{explicacao}”</p>
     </div>
   );
 }
@@ -85,6 +94,7 @@ function Item({
   titulo,
   detalhe,
   pilar,
+  itemId,
   origem,
 }: {
   Icone: typeof Eye;
@@ -92,6 +102,8 @@ function Item({
   titulo: string;
   detalhe: ReactNode;
   pilar: keyof typeof corDoPilar;
+  /** O mesmo id que o botão "Por que estou vendo isso?" do aluno envia. */
+  itemId: string;
   origem: Origem;
 }) {
   return (
@@ -111,7 +123,7 @@ function Item({
         </p>
         <p className="text-titulo-3">{titulo}</p>
         <div className="text-muted-foreground">{detalhe}</div>
-        <CamadaOrigem origem={origem} />
+        <CamadaOrigem itemId={itemId} origem={origem} />
       </Card>
     </li>
   );
@@ -188,6 +200,7 @@ function TelaVisao() {
                 titulo={curso.titulo}
                 detalhe={`Prazo ${formatarPrazo(item.prazo)}`}
                 pilar={jornada.pilar}
+                itemId={`obrigatorio:${item.cursoId}`}
                 origem={item.origem}
               />
             );
@@ -199,6 +212,7 @@ function TelaVisao() {
               titulo={aulaContinuar.titulo}
               detalhe={cursoDe(porCurso, inicio.continuar.cursoId).curso.titulo}
               pilar={cursoDe(porCurso, inicio.continuar.cursoId).jornada.pilar}
+              itemId={`continuar:${inicio.continuar.aulaId}`}
               origem={inicio.continuar.origem}
             />
           )}
@@ -209,6 +223,7 @@ function TelaVisao() {
               titulo={inicio.proximoEvento.evento.titulo}
               detalhe={`${formatarDiaEHora(inicio.proximoEvento.evento.inicio)} · ${inicio.proximoEvento.evento.local}`}
               pilar={pilarDoEvento}
+              itemId={`evento:${inicio.proximoEvento.evento.id}`}
               origem={inicio.proximoEvento.origem}
             />
           )}
@@ -223,6 +238,7 @@ function TelaVisao() {
               pilar={
                 cursoDe(porCurso, inicio.lembreteReflexao.cursoId).jornada.pilar
               }
+              itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
               origem={inicio.lembreteReflexao.origem}
             />
           )}
@@ -236,6 +252,7 @@ function TelaVisao() {
                 titulo={curso.titulo}
                 detalhe={item.motivo}
                 pilar={jornada.pilar}
+                itemId={`recomendado:${item.cursoId}`}
                 origem={item.origem}
               />
             );
