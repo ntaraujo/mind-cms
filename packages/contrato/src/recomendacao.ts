@@ -218,6 +218,16 @@ export const sinalRecebidoPayloadSchema = z.union([
 ]);
 export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
 
+export const prioridadeDefinidaPayloadSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  textoVisivel: z.string().min(1).nullable(),
+});
+export type PrioridadeDefinidaPayload = z.infer<
+  typeof prioridadeDefinidaPayloadSchema
+>;
+
 export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
