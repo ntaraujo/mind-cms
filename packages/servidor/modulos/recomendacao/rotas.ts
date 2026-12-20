@@ -1,6 +1,9 @@
 import {
   decidirRecomendacao,
   atribuicoesParaRecomendacao,
+  origemDeProgressoNoInicio,
+  recomendadosParaInicio,
+  selecionarContinuacaoDoInicio,
   errosRecomendacao,
   recomendacaoContrato,
   type ClienteContrato,
@@ -48,12 +51,6 @@ export interface FontesRecomendacao {
   ) => Effect.Effect<AulaComContexto, Error>;
 }
 
-const origemProgresso: Origem = {
-  camada: "aluno",
-  definidaPor: "progresso",
-  textoVisivel: null,
-};
-
 const origemAgenda: Origem = {
   camada: "empresa",
   definidaPor: "agenda da empresa",
@@ -80,24 +77,10 @@ const gerarInicio = (
       .filter((curso) => cursosVisiveis.has(curso.cursoId))
       .sort((a, b) => ultimaAtividade(b) - ultimaAtividade(a));
 
-    let continuar: InicioAluno["continuar"] = null;
-    for (const curso of iniciados) {
-      if (curso.ultimaAtividadeEm === null) continue;
-      const aula = curso.aulas.find(
-        ({ situacao }) => situacao === "em_andamento",
-      );
-      const proxima =
-        aula === undefined
-          ? curso.aulas.find(({ situacao }) => situacao === "nao_iniciada")
-          : aula;
-      if (proxima === undefined) continue;
-      continuar = {
-        aulaId: proxima.aulaId,
-        cursoId: curso.cursoId,
-        origem: origemProgresso,
-      };
-      break;
-    }
+    const continuar = selecionarContinuacaoDoInicio(
+      entradas.progresso.cursos,
+      cursosVisiveis,
+    );
 
     const refletidas = new Set(
       entradas.progresso.reflexoes.map(({ aulaId }) => aulaId),
@@ -124,7 +107,7 @@ const gerarInicio = (
           aulaId,
           cursoId: curso.cursoId,
           acao,
-          origem: origemProgresso,
+          origem: origemDeProgressoNoInicio,
         };
         break procura;
       }
@@ -135,7 +118,7 @@ const gerarInicio = (
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
     return {
       obrigatorios: decisao.obrigatorios,
-      recomendados: decisao.recomendados,
+      recomendados: recomendadosParaInicio(decisao.recomendados),
       continuar,
       lembreteReflexao,
       proximoEvento:
@@ -188,14 +171,23 @@ export const criarRotasRecomendacao = (
   fontes: FontesRecomendacao,
   modelo: ModeloRecomendacao,
 ) => {
-  const lerAtribuicoes = (contexto: ContextoAutenticado, entradas: FontesDoAluno) =>
+  const lerAtribuicoes = (
+    contexto: ContextoAutenticado,
+    entradas: FontesDoAluno,
+  ) =>
     Effect.tryPromise({
       try: () => fontes.configuracao(contexto).minhaConfiguracao({}),
-      catch: (causa) => new Error("Falha na leitura da configuração do aluno", { cause: causa }),
+      catch: (causa) =>
+        new Error("Falha na leitura da configuração do aluno", {
+          cause: causa,
+        }),
     }).pipe(
       Effect.timeout("10 seconds"),
       Effect.map((configuracao) =>
-        atribuicoesParaRecomendacao(configuracao, entradas.jornadas.flatMap(({ cursos }) => cursos)),
+        atribuicoesParaRecomendacao(
+          configuracao,
+          entradas.jornadas.flatMap(({ cursos }) => cursos),
+        ),
       ),
     );
 
@@ -318,9 +310,10 @@ export const criarRotasRecomendacao = (
                 cursoId: curso.id,
                 jornadaId: curso.jornadaId,
                 motivo,
-                origem: "tipo" in escolhida.origem
-                  ? escolhida.origem
-                  : { ...escolhida.origem, textoVisivel: motivo },
+                origem:
+                  "tipo" in escolhida.origem
+                    ? escolhida.origem
+                    : { ...escolhida.origem, textoVisivel: motivo },
               },
             } satisfies ResultadoPerfilInicial;
           }),

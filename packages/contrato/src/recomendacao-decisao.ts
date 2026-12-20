@@ -1,6 +1,7 @@
 import type { MinhaConfiguracao, Origem } from "./configuracao";
 import type { JornadaComCursos } from "./conteudo";
 import type { CursoId, EventoDominioId } from "./ids";
+import type { MeuProgresso } from "./progresso";
 import type {
   InicioAluno,
   OrdemCatalogo,
@@ -18,6 +19,50 @@ export interface JornadaElegivelParaRecomendacao {
 }
 type Obrigatorio = InicioAluno["obrigatorios"][number];
 type Recomendado = InicioAluno["recomendados"][number];
+
+export const origemDeProgressoNoInicio: Origem = {
+  camada: "aluno",
+  definidaPor: "progresso",
+  textoVisivel: null,
+};
+
+export const recomendadosParaInicio = (recomendados: readonly Recomendado[]) =>
+  recomendados.slice(0, 3);
+
+export const selecionarContinuacaoDoInicio = (
+  cursos: MeuProgresso["cursos"],
+  cursosVisiveis: ReadonlySet<CursoId>,
+): InicioAluno["continuar"] => {
+  const recentes = cursos
+    .flatMap((curso) =>
+      cursosVisiveis.has(curso.cursoId) && curso.ultimaAtividadeEm !== null
+        ? [{ curso, instante: Date.parse(curso.ultimaAtividadeEm) }]
+        : [],
+    )
+    .sort(
+      (a, b) =>
+        b.instante - a.instante ||
+        a.curso.cursoId.localeCompare(b.curso.cursoId),
+    );
+
+  for (const { curso } of recentes) {
+    const atual = curso.aulas.find(
+      ({ situacao }) => situacao === "em_andamento",
+    );
+    const proxima =
+      atual === undefined
+        ? curso.aulas.find(({ situacao }) => situacao === "nao_iniciada")
+        : atual;
+    if (proxima !== undefined)
+      return {
+        aulaId: proxima.aulaId,
+        cursoId: curso.cursoId,
+        origem: origemDeProgressoNoInicio,
+      };
+  }
+
+  return null;
+};
 
 export interface SinalRegistrado {
   readonly id: EventoDominioId;
@@ -45,13 +90,26 @@ export const atribuicoesParaRecomendacao = (
     textoVisivel,
   });
   return {
-    obrigatorios: configuracao.obrigatorios.map(({ objeto, prazoEm, textoVisivel }) => ({
-      cursoId: objeto.cursoId, prazo: prazoEm, origem: origem(textoVisivel),
-    })),
-    priorizados: configuracao.prioridades.flatMap(({ objeto, prioridade, textoVisivel }) =>
-      cursos.filter(({ id, jornadaId }) =>
-        objeto.tipo === "curso" ? id === objeto.cursoId : jornadaId === objeto.jornadaId,
-      ).map(({ id }) => ({ cursoId: id, prioridade, origem: origem(textoVisivel) })),
+    obrigatorios: configuracao.obrigatorios.map(
+      ({ objeto, prazoEm, textoVisivel }) => ({
+        cursoId: objeto.cursoId,
+        prazo: prazoEm,
+        origem: origem(textoVisivel),
+      }),
+    ),
+    priorizados: configuracao.prioridades.flatMap(
+      ({ objeto, prioridade, textoVisivel }) =>
+        cursos
+          .filter(({ id, jornadaId }) =>
+            objeto.tipo === "curso"
+              ? id === objeto.cursoId
+              : jornadaId === objeto.jornadaId,
+          )
+          .map(({ id }) => ({
+            cursoId: id,
+            prioridade,
+            origem: origem(textoVisivel),
+          })),
     ),
   };
 };
@@ -106,7 +164,13 @@ const identidadeDoSinal = ({ origem, sinal }: SinalRecebidoPayload) => {
     case "contexto-tutor":
       return JSON.stringify([origem.tipo, emissor, sinal.tipo]);
     case "checkin-concluido":
-      return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.momento, sinal.jornadaId]);
+      return JSON.stringify([
+        origem.tipo,
+        emissor,
+        sinal.tipo,
+        sinal.momento,
+        sinal.jornadaId,
+      ]);
     case "checkin":
       return JSON.stringify([origem.tipo, emissor, sinal.tipo, sinal.moduloId]);
   }

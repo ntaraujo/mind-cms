@@ -64,7 +64,12 @@ export type InicioAluno = z.infer<typeof inicioAlunoSchema>;
 /** A ordem em que o catálogo aparece para o aluno, da maior prioridade. */
 export const ordemCatalogoSchema = z.strictObject({
   cursos: z
-    .array(z.strictObject({ cursoId: cursoIdSchema, origem: origemRecomendacaoSchema }))
+    .array(
+      z.strictObject({
+        cursoId: cursoIdSchema,
+        origem: origemRecomendacaoSchema,
+      }),
+    )
     .readonly(),
 });
 export type OrdemCatalogo = z.infer<typeof ordemCatalogoSchema>;

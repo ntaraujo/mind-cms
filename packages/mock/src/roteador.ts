@@ -14,6 +14,9 @@ import {
   type RemoverTitularCliente,
   type AulaId,
   atribuicoesParaRecomendacao,
+  origemDeProgressoNoInicio,
+  recomendadosParaInicio,
+  selecionarContinuacaoDoInicio,
   type MinhaConfiguracao,
   type ClienteContrato,
   type CursoId,
@@ -23,7 +26,6 @@ import {
   type InicioAluno,
   type Jornada,
   type JornadaComCursos,
-  type Origem,
   type PerfilAluno,
   type SessaoAtual,
   type UsuarioId,
@@ -99,7 +101,6 @@ export interface CookieSessao {
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const JANELA_LEMBRETE_DIAS = 10;
-const MAXIMO_RECOMENDADOS = 3;
 
 /** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
 const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
@@ -110,12 +111,6 @@ const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
   );
 };
 
-/** Origens das decisões do Início, como a Configuração as registraria. */
-const ORIGEM_PROGRESSO: Origem = {
-  camada: "padrao",
-  definidaPor: "progresso do aluno",
-  textoVisivel: null,
-};
 /**
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
@@ -329,25 +324,44 @@ export const criarMockComUpload = (
 
   const clienteConfiguracao: ClienteContrato["configuracao"] =
     createRouterClient(mockConfiguracao.router);
-  type ConfiguracaoDaProjecao = Pick<MinhaConfiguracao, "obrigatorios" | "prioridades">;
-  const configuracaoDaVisao = async (usuario: UsuarioMock): Promise<ConfiguracaoDaProjecao> => {
+  type ConfiguracaoDaProjecao = Pick<
+    MinhaConfiguracao,
+    "obrigatorios" | "prioridades"
+  >;
+  const configuracaoDaVisao = async (
+    usuario: UsuarioMock,
+  ): Promise<ConfiguracaoDaProjecao> => {
     // A visão autorizada preserva o ator de gestão; nunca fabrica uma sessão de aluno.
-    const contexto = { empresaId: usuario.empresaId, alunoId: usuario.id, recorte: null };
+    const contexto = {
+      empresaId: usuario.empresaId,
+      alunoId: usuario.id,
+      recorte: null,
+    };
     const [obrigatorios, prioridades] = await Promise.all([
       clienteConfiguracao.cadeia({ chave: "trilhaObrigatoria", contexto }),
       clienteConfiguracao.cadeia({ chave: "prioridadeTrilha", contexto }),
     ]);
     return {
-      obrigatorios: obrigatorios.flatMap(({ vencedora: { dado, textoVisivel } }) =>
-        dado.chave === "trilhaObrigatoria" ? [{ ...dado.valor, textoVisivel }] : [],
+      obrigatorios: obrigatorios.flatMap(
+        ({ vencedora: { dado, textoVisivel } }) =>
+          dado.chave === "trilhaObrigatoria"
+            ? [{ ...dado.valor, textoVisivel }]
+            : [],
       ),
-      prioridades: prioridades.flatMap(({ vencedora: { dado, textoVisivel } }) =>
-        dado.chave === "prioridadeTrilha" ? [{ ...dado.valor, textoVisivel }] : [],
+      prioridades: prioridades.flatMap(
+        ({ vencedora: { dado, textoVisivel } }) =>
+          dado.chave === "prioridadeTrilha"
+            ? [{ ...dado.valor, textoVisivel }]
+            : [],
       ),
     };
   };
 
-  const decidir = (usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao) => {
+  const decidir = (
+    usuario: UsuarioMock,
+    agora: Date,
+    configuracao: ConfiguracaoDaProjecao,
+  ) => {
     const visiveis = cursosVisiveis(usuario);
     const jornadas = catalogo.jornadas.map((jornada) => ({
       jornada,
@@ -355,7 +369,10 @@ export const criarMockComUpload = (
         .filter(({ base }) => base.jornadaId === jornada.id)
         .map(({ base }) => base),
     }));
-    const atribuicoes = atribuicoesParaRecomendacao(configuracao, visiveis.map(({ base }) => base));
+    const atribuicoes = atribuicoesParaRecomendacao(
+      configuracao,
+      visiveis.map(({ base }) => base),
+    );
     const perfil = perfis.ler(usuario.id);
     return recomendacao.decidir({
       empresaId: usuario.empresaId,
@@ -382,33 +399,10 @@ export const criarMockComUpload = (
     const decisao = decidir(usuario, agora, configuracao);
 
     const aulasVisiveis = visiveis.flatMap((curso) => curso.aulas);
-    const emAndamento = aulasVisiveis
-      .flatMap((aula) => {
-        const registro = registros.get(aula.resumo.id);
-        return registro !== undefined && registro.situacao === "em_andamento"
-          ? [{ aula, quando: registro.atualizadaEm.getTime() }]
-          : [];
-      })
-      .sort((a, b) => b.quando - a.quando);
-    const proximaDoCursoRecente = visiveis
-      .flatMap((curso) => {
-        const progresso = estado.progressoCurso(usuario.id, curso);
-        const proxima = curso.aulas.find(
-          (aula) => registros.get(aula.resumo.id)?.situacao !== "concluida",
-        );
-        return progresso.ultimaAtividadeEm === null || proxima === undefined
-          ? []
-          : [
-              {
-                aula: proxima,
-                quando: Date.parse(progresso.ultimaAtividadeEm),
-              },
-            ];
-      })
-      .sort((a, b) => b.quando - a.quando);
-    const [continuarCandidato] = [...emAndamento, ...proximaDoCursoRecente];
-    const continuarAula =
-      continuarCandidato === undefined ? undefined : continuarCandidato.aula;
+    const continuar = selecionarContinuacaoDoInicio(
+      visiveis.map((curso) => estado.progressoCurso(usuario.id, curso)),
+      new Set(visiveis.map(({ base }) => base.id)),
+    );
 
     const reflexoes = estado.aluno(usuario.id).reflexoes;
     const lembrete = aulasVisiveis
@@ -434,14 +428,7 @@ export const criarMockComUpload = (
 
     return {
       obrigatorios: decisao.obrigatorios,
-      continuar:
-        continuarAula === undefined
-          ? null
-          : {
-              aulaId: continuarAula.resumo.id,
-              cursoId: continuarAula.cursoId,
-              origem: ORIGEM_PROGRESSO,
-            },
+      continuar,
       proximoEvento:
         encontro === undefined
           ? null
@@ -460,17 +447,27 @@ export const criarMockComUpload = (
               aulaId: lembrete.aula.resumo.id,
               cursoId: lembrete.aula.cursoId,
               acao: lembrete.acao,
-              origem: ORIGEM_PROGRESSO,
+              origem: origemDeProgressoNoInicio,
             },
-      recomendados: decisao.recomendados.slice(0, MAXIMO_RECOMENDADOS),
+      recomendados: recomendadosParaInicio(decisao.recomendados),
     };
   };
 
   const projetarInicio = async (
-    usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao,
-  ) => inicio(usuario, agora, await agendaFuturaDoAluno(usuario.empresaId, agora), configuracao);
+    usuario: UsuarioMock,
+    agora: Date,
+    configuracao: ConfiguracaoDaProjecao,
+  ) =>
+    inicio(
+      usuario,
+      agora,
+      await agendaFuturaDoAluno(usuario.empresaId, agora),
+      configuracao,
+    );
   const projetarOrdem = (
-    usuario: UsuarioMock, agora: Date, configuracao: ConfiguracaoDaProjecao,
+    usuario: UsuarioMock,
+    agora: Date,
+    configuracao: ConfiguracaoDaProjecao,
   ) => decidir(usuario, agora, configuracao).ordem;
 
   const roteador = {
@@ -821,19 +818,37 @@ export const criarMockComUpload = (
       ),
       ...criarRotasVisaoAluno(autenticada, {
         usuarios: () => usuariosMock,
-        inicio: async (usuario, agora) => projetarInicio(usuario, agora, await configuracaoDaVisao(usuario)),
-        ordemCatalogo: async (usuario, agora) => projetarOrdem(usuario, agora, await configuracaoDaVisao(usuario)),
+        inicio: async (usuario, agora) =>
+          projetarInicio(usuario, agora, await configuracaoDaVisao(usuario)),
+        ordemCatalogo: async (usuario, agora) =>
+          projetarOrdem(usuario, agora, await configuracaoDaVisao(usuario)),
         saida,
       }),
-      inicio: autenticada(contrato.recomendacao.inicio).handler(async ({ context }) =>
-        projetarInicio(usuarioDe(context.usuarioId), new Date(), await clienteConfiguracao.minhaConfiguracao({})),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(
+        async ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return projetarInicio(
+            usuarioDe(context.usuarioId),
+            new Date(),
+            await clienteConfiguracao.minhaConfiguracao({}),
+          );
+        },
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-        async ({ context }) =>
-          projetarOrdem(usuarioDe(context.usuarioId), new Date(), await clienteConfiguracao.minhaConfiguracao({})),
+        async ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return projetarOrdem(
+            usuarioDe(context.usuarioId),
+            new Date(),
+            await clienteConfiguracao.minhaConfiguracao({}),
+          );
+        },
       ),
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
-        ({ context }) => perfis.ler(context.usuarioId),
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return perfis.ler(context.usuarioId);
+        },
       ),
       responderPerfilInicial: autenticada(
         contrato.recomendacao.responderPerfilInicial,
