@@ -157,7 +157,17 @@ export const criarMockBemEstar = (
   return {
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
-        if (!context.papeis.includes("admin")) throw errors.SEM_PERMISSAO();
+        if (!context.papeis.includes("admin")) {
+          saida.registrar(context.empresaId, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId: context.usuarioId,
+              acao: "acesso_negado",
+              recurso: "bemEstar.agregados",
+            },
+          });
+          throw errors.SEM_PERMISSAO();
+        }
         if (Date.parse(input.inicio) > Date.parse(input.fim)) {
           throw errors.ENTRADA_INVALIDA({
             message: "O início do período não pode ser depois do fim",

@@ -10,10 +10,7 @@ import {
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
-export const criarChavesApiMock = (
-  lerCredencial: () => string | null,
-  saida: Pick<SaidaEventos, "registrar">,
-) => {
+export const criarChavesApiMock = (saida: Pick<SaidaEventos, "registrar">) => {
   const chaves = new Map<
     ChaveApiId,
     { readonly empresaId: ContextoAutenticado["empresaId"]; dados: ChaveApi }
@@ -22,9 +19,7 @@ export const criarChavesApiMock = (
   // A credencial não faz parte do registro de metadados nem sai na listagem.
   const credenciaisPorChave = new Map<string, ChaveApiId>();
 
-  const resolverChaveApi = (): ContextoChaveApi | null => {
-    const credencial = lerCredencial();
-    if (credencial === null) return null;
+  const resolverChaveApi = (credencial: string): ContextoChaveApi | null => {
     const id = credenciaisPorChave.get(credencial);
     if (id === undefined) return null;
     const chave = chaves.get(id);
@@ -46,38 +41,34 @@ export const criarChavesApiMock = (
     return false;
   };
 
-  const criarRotas = ({ autenticada, comChaveApi }: Definidores) => {
-    const rotas = contrato.identidade;
+  const criarRotas = ({ autenticada }: Definidores) => {
+    const rotas = contrato.identidade.chavesApi;
     return {
-      criarChaveApi: autenticada(rotas.criarChaveApi).handler(
+      criar: autenticada(rotas.criar).handler(({ context, input, errors }) => {
+        if (!autorizado(context, "identidade.chavesApi.criar"))
+          throw errors.SEM_PERMISSAO();
+        const credencial = `mock_${crypto.randomUUID()}`;
+        const dados: ChaveApi = {
+          ...input,
+          id: chaveApiIdSchema.parse(crypto.randomUUID()),
+          prefixo: credencial.slice(0, 13),
+          criadaEm: new Date().toISOString(),
+          ultimoUsoEm: null,
+        };
+        chaves.set(dados.id, { empresaId: context.empresaId, dados });
+        credenciaisPorChave.set(credencial, dados.id);
+        return { ...dados, chave: credencial };
+      }),
+      listar: autenticada(rotas.listar).handler(({ context, errors }) => {
+        if (!autorizado(context, "identidade.chavesApi.listar"))
+          throw errors.SEM_PERMISSAO();
+        return [...chaves.values()]
+          .filter((chave) => chave.empresaId === context.empresaId)
+          .map((chave) => chave.dados);
+      }),
+      revogar: autenticada(rotas.revogar).handler(
         ({ context, input, errors }) => {
-          if (!autorizado(context, "identidade.criarChaveApi"))
-            throw errors.SEM_PERMISSAO();
-          const credencial = `mock_${crypto.randomUUID()}`;
-          const dados: ChaveApi = {
-            ...input,
-            id: chaveApiIdSchema.parse(crypto.randomUUID()),
-            prefixo: credencial.slice(0, 13),
-            criadaEm: new Date().toISOString(),
-            ultimoUsoEm: null,
-          };
-          chaves.set(dados.id, { empresaId: context.empresaId, dados });
-          credenciaisPorChave.set(credencial, dados.id);
-          return { ...dados, chave: credencial };
-        },
-      ),
-      listarChavesApi: autenticada(rotas.listarChavesApi).handler(
-        ({ context, errors }) => {
-          if (!autorizado(context, "identidade.listarChavesApi"))
-            throw errors.SEM_PERMISSAO();
-          return [...chaves.values()]
-            .filter((chave) => chave.empresaId === context.empresaId)
-            .map((chave) => chave.dados);
-        },
-      ),
-      revogarChaveApi: autenticada(rotas.revogarChaveApi).handler(
-        ({ context, input, errors }) => {
-          if (!autorizado(context, "identidade.revogarChaveApi"))
+          if (!autorizado(context, "identidade.chavesApi.revogar"))
             throw errors.SEM_PERMISSAO();
           const chave = chaves.get(input.id);
           if (chave?.empresaId !== context.empresaId)
@@ -91,9 +82,6 @@ export const criarChavesApiMock = (
           }
           return null;
         },
-      ),
-      chaveApiAtual: comChaveApi(rotas.chaveApiAtual).handler(
-        ({ context }) => context,
       ),
     };
   };

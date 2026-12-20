@@ -17,6 +17,7 @@ import {
   type QrSala,
   type SessaoId,
   type SessaoAoVivo,
+  type UsuarioId,
 } from "@mind/contrato";
 
 import type {
@@ -83,6 +84,7 @@ export const criarMockEventosAoVivo = (
   { autenticada, comChaveApi }: Definidores,
   lerPacote: LerPacote,
   registrarFato: RegistrarFato,
+  alunoDaEmpresa: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
 ) => {
   const inicioDemo = new Date();
   const { eventos, sessoes, ingressos, presencas } =
@@ -434,7 +436,11 @@ export const criarMockEventosAoVivo = (
         if (!context.escopos.includes(escopoPresencaVideo))
           throw errors.SEM_PERMISSAO();
         const item = sessaoDaEmpresa(context.empresaId, input.sessaoId);
-        if (item === undefined) throw errors.NAO_ENCONTRADO();
+        if (
+          item === undefined ||
+          !alunoDaEmpresa(context.empresaId, input.usuarioId)
+        )
+          throw errors.NAO_ENCONTRADO();
         if (item.link === null)
           throw errors.CONFLITO({ message: "Esta sessão não tem sala online" });
         return novaPresenca(
