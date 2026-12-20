@@ -177,18 +177,24 @@ const identidadeDoSinal = ({ origem, sinal }: SinalRecebidoPayload) => {
 };
 
 const sinaisVigentes = (sinais: readonly SinalRegistrado[], agora: string) => {
+  const instante = Date.parse(agora);
   const ultimo = new Map<string, SinalRecebidoPayload>();
-  for (const { payload } of [...sinais].sort(
-    (a, b) =>
-      b.ocorridoEm.localeCompare(a.ocorridoEm) || b.id.localeCompare(a.id),
-  )) {
+  const emOrdem = sinais
+    .map(({ id, ocorridoEm, payload }) => ({
+      id,
+      quando: Date.parse(ocorridoEm),
+      payload,
+    }))
+    .filter(({ quando }) => quando <= instante)
+    .sort((a, b) => b.quando - a.quando || b.id.localeCompare(a.id));
+  for (const { payload } of emOrdem) {
     // Conclusão de check-in é factual: não entra na priorização.
     if (payload.sinal.tipo === "checkin-concluido") continue;
     const identidade = identidadeDoSinal(payload);
     if (!ultimo.has(identidade)) ultimo.set(identidade, payload);
   }
   return [...ultimo.values()].filter(
-    ({ validoAte }) => validoAte === null || validoAte > agora,
+    ({ validoAte }) => validoAte === null || Date.parse(validoAte) > instante,
   );
 };
 
