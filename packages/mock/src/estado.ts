@@ -129,15 +129,21 @@ export class EstadoProgresso {
     for (const usuario of usuarios) this.#semear(usuario);
     saida.ouvir((evento) => {
       if (evento.tipo !== "presenca.registrada") return;
-      const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
+      const { usuarioId, aulaId, cursoId, jornadaId, eventoId } =
+        evento.payload;
       const aluno = this.#alunos.get(usuarioId);
       const aula = this.#catalogo.aulas.get(aulaId);
+      const curso = this.#catalogo.cursos.get(cursoId);
       if (
         aluno === undefined ||
         aluno.usuario.empresaId !== evento.empresa ||
+        !aluno.usuario.papeis.includes("aluno") ||
         aluno.aulas.get(aulaId)?.situacao === "concluida" ||
         aula === undefined ||
         aula.cursoId !== cursoId ||
+        curso === undefined ||
+        curso.base.jornadaId !== jornadaId ||
+        !curso.aulas.some(({ resumo }) => resumo.id === aulaId) ||
         aula.publicada.tipo !== "ao_vivo" ||
         aula.publicada.encontro.id !== eventoId ||
         !this.cursosDaEmpresa(evento.empresa).some(

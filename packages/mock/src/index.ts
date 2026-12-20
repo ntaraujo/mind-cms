@@ -11,8 +11,3 @@ export {
 } from "./roteador";
 export { criarMockConteudo } from "./conteudo";
 export { criarAcervoMock, type AcervoMock } from "./conteudo-dados";
-export {
-  criarEstadoProgressoMock,
-  criarRotasProgressoMock,
-  type IntegracaoProgressoMock,
-} from "./progresso";
