@@ -11,7 +11,7 @@ import * as Drizzle from "@alchemy.run/drizzle/Postgres";
 import { Context, Data, Effect, Ref, Result } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import {
@@ -43,6 +43,10 @@ class ReciboGlobalIndisponivel extends Data.TaggedError(
 export interface ContextoBanco {
   readonly empresaId: EmpresaId;
   readonly usuarioId: UsuarioId | null;
+}
+
+interface ContextoPerfilRecomendacao extends ContextoBanco {
+  readonly usuarioId: UsuarioId;
 }
 
 export interface ContextoGlobalConfiguracao {
@@ -104,6 +108,20 @@ export interface BancoComContexto {
       transacao: TransacaoComContexto,
     ) => Effect.Effect<EventoDominio | null, E, R>,
   ) => Effect.Effect<void, E | ErroBanco, R>;
+  readonly executarPerfilComSaida: <E, R>(
+    contexto: ContextoPerfilRecomendacao,
+    consumir: (
+      transacao: TransacaoComContexto,
+    ) => Effect.Effect<
+      Extract<EventoDominio, { tipo: "prioridade.definida" }> | null,
+      E,
+      R
+    >,
+  ) => Effect.Effect<
+    void,
+    E | ErroBanco | FalhaPublicacaoEventos | FalhaRecuperacaoDeSaidas,
+    R
+  >;
   readonly registrarEmpresasDoRecalculoGlobal: (
     evento: EventoConfiguracaoGlobal,
     ator: UsuarioId,
@@ -307,29 +325,33 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         }),
       );
 
-    const publicarSaidasDoRecebimento = (
-      contexto: ContextoBanco,
-      eventoId: EventoDominioId,
-    ) =>
+    const publicarSaidasPendentes = (contexto: ContextoBanco, filtro: SQL) =>
       Effect.gen(function* () {
         const pendentes = yield* executar(contexto, (tx) =>
           tx.consultas
-            .select({ escopo: eventosRecebidos.escopo })
+            .select({
+              id: eventosRecebidos.id,
+              escopo: eventosRecebidos.escopo,
+            })
             .from(eventosRecebidos)
             .where(
               and(
-                eq(eventosRecebidos.id, eventoId),
+                filtro,
                 eq(eventosRecebidos.empresaId, contexto.empresaId),
                 isNotNull(eventosRecebidos.saidaId),
                 isNull(eventosRecebidos.publicadoEm),
               ),
             )
-            .orderBy(asc(eventosRecebidos.escopo)),
+            .orderBy(
+              asc(eventosRecebidos.escopo),
+              asc(eventosRecebidos.recebidoEm),
+              asc(eventosRecebidos.id),
+            ),
         );
-        const resultados = yield* Effect.forEach(pendentes, ({ escopo }) =>
+        const resultados = yield* Effect.forEach(pendentes, ({ id, escopo }) =>
           executar(contexto, (tx) =>
             Effect.gen(function* () {
-              const recibo = chaveDoRecibo(eventoId, escopo);
+              const recibo = chaveDoRecibo(id, escopo);
               const [saida] = yield* tx.consultas
                 .select({
                   id: eventosSaida.id,
@@ -370,9 +392,47 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
           return yield* new FalhaRecuperacaoDeSaidas({ causas });
       });
 
+    const publicarSaidasDoRecebimento = (
+      contexto: ContextoBanco,
+      eventoId: EventoDominioId,
+    ) => publicarSaidasPendentes(contexto, eq(eventosRecebidos.id, eventoId));
+
+    const executarPerfilComSaida: BancoComContexto["executarPerfilComSaida"] = (
+      contexto,
+      consumir,
+    ) =>
+      Effect.gen(function* () {
+        const escopo = JSON.stringify([
+          "recomendacao-perfil",
+          contexto.empresaId,
+          contexto.usuarioId,
+        ]);
+        yield* db.transaction((tx) =>
+          executarNivel(tx, contexto, (transacao) =>
+            Effect.gen(function* () {
+              const saida = yield* consumir(transacao);
+              if (saida === null) return;
+              yield* transacao.registrarEvento(saida);
+              yield* tx.insert(eventosRecebidos).values({
+                id: saida.id,
+                tipo: saida.tipo,
+                escopo,
+                empresaId: contexto.empresaId,
+                saidaId: saida.id,
+              });
+            }),
+          ),
+        );
+        yield* publicarSaidasPendentes(
+          contexto,
+          eq(eventosRecebidos.escopo, escopo),
+        );
+      });
+
     return {
       executar,
       executarRecebimentoComSaida,
+      executarPerfilComSaida,
       registrarEmpresasDoRecalculoGlobal,
       publicarSaidasDoRecebimento,
     } satisfies BancoComContexto;

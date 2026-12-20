@@ -1,0 +1,1 @@
+CREATE INDEX "eventos_recebidos_saida_empresa_escopo_idx" ON "eventos_recebidos" ("empresa_id","escopo") WHERE ("saida_id" is not null);
