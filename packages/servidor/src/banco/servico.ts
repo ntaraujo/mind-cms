@@ -30,7 +30,7 @@ export type ContextoExecucaoBanco = ContextoBanco | ContextoGlobalConfiguracao;
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
 
-export interface TransacaoComContexto {
+interface OperacoesTransacao {
   readonly consultas: Pick<
     TransacaoPg,
     "select" | "insert" | "update" | "delete" | "execute"
@@ -45,6 +45,39 @@ export interface TransacaoComContexto {
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | ErroBanco, R>;
 }
+
+class TransacaoContextualizada {
+  readonly #contexto: ContextoExecucaoBanco;
+  readonly #operacoes: OperacoesTransacao;
+
+  constructor(contexto: ContextoExecucaoBanco, operacoes: OperacoesTransacao) {
+    this.#contexto = contexto;
+    this.#operacoes = operacoes;
+    Object.freeze(this);
+  }
+
+  get contexto() {
+    return this.#contexto;
+  }
+
+  get consultas() {
+    return this.#operacoes.consultas;
+  }
+
+  get registrarEvento() {
+    return this.#operacoes.registrarEvento;
+  }
+
+  get registrarRecebimento() {
+    return this.#operacoes.registrarRecebimento;
+  }
+
+  get transacaoAninhada() {
+    return this.#operacoes.transacaoAninhada;
+  }
+}
+
+export type TransacaoComContexto = TransacaoContextualizada;
 
 export interface BancoComContexto {
   readonly executar: <A, E, R>(
@@ -84,7 +117,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
 
         const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
 
-        const transacao: TransacaoComContexto = {
+        const transacao = new TransacaoContextualizada(contexto, {
           consultas: tx,
           registrarEvento: (evento) =>
             Effect.gen(function* () {
@@ -122,7 +155,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
               ]);
               return filho.valor;
             }),
-        };
+        });
 
         const valor = yield* corpo(transacao);
         const coletados = yield* Ref.get(eventos);
@@ -134,8 +167,9 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
       corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
     ) =>
       Effect.gen(function* () {
+        const contextoTransacao = Object.freeze({ ...contexto });
         const resultado = yield* db.transaction((tx) =>
-          executarNivel(tx, contexto, corpo),
+          executarNivel(tx, contextoTransacao, corpo),
         );
         yield* publicarEventosPosCommit(publicador, resultado.eventos);
         return resultado.valor;
