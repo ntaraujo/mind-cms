@@ -260,11 +260,10 @@ export const criarMockPrivacidade = (
       const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
       const decisoes = [...consentimentos.values()]
         .filter(doTitular)
-        .sort(
-          (a, b) =>
-            b.registradoEm.localeCompare(a.registradoEm) ||
-            b.id.localeCompare(a.id),
-        );
+        // Map preserva a ordem de gravação; a ordenação estável mantém
+        // a última gravação primeiro quando o relógio retorna o mesmo instante.
+        .reverse()
+        .sort((a, b) => b.registradoEm.localeCompare(a.registradoEm));
       for (const decisao of decisoes) {
         if (ultimas.has(decisao.finalidade)) continue;
         ultimas.set(decisao.finalidade, decisao);
