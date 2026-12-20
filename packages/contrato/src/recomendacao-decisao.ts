@@ -1,7 +1,7 @@
 import type { MinhaConfiguracao, Origem } from "./configuracao";
-import type { JornadaComCursos } from "./conteudo";
-import type { CursoId, EventoDominioId } from "./ids";
-import type { MeuProgresso } from "./progresso";
+import type { AulaPublicada, JornadaComCursos } from "./conteudo";
+import type { AulaId, CursoId, EventoDominioId } from "./ids";
+import type { ConclusaoAula, MeuProgresso } from "./progresso";
 import type {
   InicioAluno,
   OrdemCatalogo,
@@ -28,6 +28,40 @@ export const origemDeProgressoNoInicio: Origem = {
 
 export const recomendadosParaInicio = (recomendados: readonly Recomendado[]) =>
   recomendados.slice(0, 3);
+
+const JANELA_REFLEXAO_MS = 10 * 24 * 60 * 60 * 1000;
+
+export const aulasParaLembreteDeReflexao = (
+  conclusoes: readonly ConclusaoAula[],
+  aulasRefletidas: ReadonlySet<AulaId>,
+  agora: Date,
+) => {
+  const instante = agora.getTime();
+  return conclusoes
+    .map(({ aulaId, concluidaEm }) => ({
+      aulaId,
+      quando: Date.parse(concluidaEm),
+    }))
+    .filter(
+      ({ aulaId, quando }) =>
+        quando <= instante &&
+        instante - quando <= JANELA_REFLEXAO_MS &&
+        !aulasRefletidas.has(aulaId),
+    )
+    .sort((a, b) => b.quando - a.quando || a.aulaId.localeCompare(b.aulaId))
+    .map(({ aulaId }) => aulaId);
+};
+
+/** A mesma primeira frase de Aplique para mock e servidor. */
+export const acaoDoApliquePublicado = (aula: AulaPublicada): string | null => {
+  const aplique = aula.blocos.find((bloco) => bloco.tipo === "aplique");
+  if (aplique === undefined) return null;
+  const primeiro = aplique.conteudo.find((no) => no.tipo === "paragrafo");
+  if (primeiro === undefined) return null;
+  const texto = primeiro.trechos.map((trecho) => trecho.texto).join("");
+  const frase = /^.+?[.!?](?=\s|$)/.exec(texto)?.[0];
+  return frase === undefined ? texto : frase;
+};
 
 type AulaParaContinuacao = Pick<
   MeuProgresso["cursos"][number]["aulas"][number],

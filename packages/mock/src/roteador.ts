@@ -15,6 +15,7 @@ import {
   type AulaId,
   atribuicoesParaRecomendacao,
   origemDeProgressoNoInicio,
+  aulasParaLembreteDeReflexao,
   recomendadosParaInicio,
   selecionarContinuacaoDoInicio,
   type MinhaConfiguracao,
@@ -100,7 +101,6 @@ export interface CookieSessao {
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
-const JANELA_LEMBRETE_DIAS = 10;
 
 /** SHA-256 de `email:senha` em hexadecimal, o mesmo formato de `senhaHash`. */
 const resumoDaSenha = async (email: string, senha: string): Promise<string> => {
@@ -398,35 +398,47 @@ export const criarMockComUpload = (
     configuracao: ConfiguracaoDaProjecao,
   ): InicioAluno => {
     const visiveis = cursosVisiveis(usuario);
-    const registros = estado.registros(usuario.id);
-
     const decisao = decidir(usuario, agora, configuracao);
-
-    const aulasVisiveis = visiveis.flatMap((curso) => curso.aulas);
+    const progresso = visiveis.map((curso) =>
+      estado.progressoCurso(usuario.id, curso),
+    );
+    const aulasVisiveis = new Map(
+      visiveis.flatMap((curso) =>
+        curso.aulas.map((aula): [typeof aula.resumo.id, typeof aula] => [
+          aula.resumo.id,
+          aula,
+        ]),
+      ),
+    );
     const continuar = selecionarContinuacaoDoInicio(
-      visiveis.map((curso) => estado.progressoCurso(usuario.id, curso)),
+      progresso,
       new Set(visiveis.map(({ base }) => base.id)),
     );
-
-    const reflexoes = estado.aluno(usuario.id).reflexoes;
-    const lembrete = aulasVisiveis
-      .flatMap((aula) => {
-        const registro = registros.get(aula.resumo.id);
-        const acao = acaoDoAplique(aula);
-        if (
-          registro === undefined ||
-          registro.concluidaEm === null ||
-          acao === null ||
-          reflexoes.some((reflexao) => reflexao.aulaId === aula.resumo.id) ||
-          agora.getTime() - registro.concluidaEm.getTime() >
-            JANELA_LEMBRETE_DIAS * DIA_MS
-        ) {
-          return [];
-        }
-        return [{ aula, acao, quando: registro.concluidaEm.getTime() }];
-      })
-      .sort((a, b) => b.quando - a.quando)[0];
-
+    const refletidas = new Set(
+      estado.aluno(usuario.id).reflexoes.map(({ aulaId }) => aulaId),
+    );
+    const candidatas = aulasParaLembreteDeReflexao(
+      estado.conclusoesDasAulas(
+        usuario.id,
+        progresso.filter(({ matricula }) => matricula !== null),
+      ),
+      refletidas,
+      agora,
+    );
+    let lembreteReflexao: InicioAluno["lembreteReflexao"] = null;
+    for (const aulaId of candidatas) {
+      const aula = aulasVisiveis.get(aulaId);
+      if (aula === undefined) continue;
+      const acao = acaoDoAplique(aula);
+      if (acao === null) continue;
+      lembreteReflexao = {
+        aulaId,
+        cursoId: aula.cursoId,
+        acao,
+        origem: origemDeProgressoNoInicio,
+      };
+      break;
+    }
     const [proximo] = agenda;
     const encontro = proximo === undefined ? undefined : semSessoes(proximo);
 
@@ -444,15 +456,7 @@ export const criarMockComUpload = (
                 textoVisivel: null,
               },
             },
-      lembreteReflexao:
-        lembrete === undefined
-          ? null
-          : {
-              aulaId: lembrete.aula.resumo.id,
-              cursoId: lembrete.aula.cursoId,
-              acao: lembrete.acao,
-              origem: origemDeProgressoNoInicio,
-            },
+      lembreteReflexao,
       recomendados: recomendadosParaInicio(decisao.recomendados),
     };
   };
@@ -692,6 +696,7 @@ export const criarMockComUpload = (
           },
           metaSemanal: estado.metaSemanal(usuario.id, agora),
           cursos,
+          conclusoesAulas: estado.conclusoesDasAulas(usuario.id, cursos),
           certificados: [...aluno.certificados].reverse(),
           reflexoes: [...aluno.reflexoes].sort((a, b) =>
             b.enviadaEm.localeCompare(a.enviadaEm),

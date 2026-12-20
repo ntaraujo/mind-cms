@@ -4,6 +4,9 @@ import {
   type AlunoPertenceAMinhaEmpresaCliente,
   atribuicoesParaRecomendacao,
   origemDeProgressoNoInicio,
+  acaoDoApliquePublicado,
+  aulasParaLembreteDeReflexao,
+  type ConclusaoAula,
   recomendadosParaInicio,
   selecionarContinuacaoDoInicio,
   errosRecomendacao,
@@ -51,6 +54,7 @@ interface CursoNaProjecao extends CursoParaContinuacao {
 type ProgressoNaProjecao = {
   readonly cursos: readonly CursoNaProjecao[];
   readonly aulasRefletidas: readonly AulaId[];
+  readonly conclusoesAulas: readonly ConclusaoAula[];
 };
 
 interface FontesDaProjecao {
@@ -91,6 +95,7 @@ const prepararProjecaoPropria = ({
   progresso: {
     cursos: progresso.cursos,
     aulasRefletidas: progresso.reflexoes.map(({ aulaId }) => aulaId),
+    conclusoesAulas: progresso.conclusoesAulas,
   },
 });
 
@@ -113,9 +118,6 @@ const origemAgenda: Origem = {
   textoVisivel: null,
 };
 
-const ultimaAtividade = ({ ultimaAtividadeEm }: CursoParaContinuacao) =>
-  ultimaAtividadeEm === null ? 0 : Date.parse(ultimaAtividadeEm);
-
 const gerarInicio = (
   obterAula: (aulaId: AulaId) => Effect.Effect<AulaComContexto, Error>,
   entradas: FontesDaProjecao,
@@ -126,42 +128,45 @@ const gerarInicio = (
     const cursosVisiveis = new Set(
       entradas.jornadas.flatMap(({ cursos }) => cursos.map(({ id }) => id)),
     );
-    const iniciados = entradas.progresso.cursos
-      .filter((curso) => cursosVisiveis.has(curso.cursoId))
-      .sort((a, b) => ultimaAtividade(b) - ultimaAtividade(a));
-
+    const aulasVisiveis = new Map(
+      entradas.progresso.cursos
+        .filter(({ cursoId }) => cursosVisiveis.has(cursoId))
+        .flatMap(({ cursoId, aulas }) =>
+          aulas
+            .filter(({ situacao }) => situacao === "concluida")
+            .map(({ aulaId }): [AulaId, CursoParaContinuacao["cursoId"]] => [
+              aulaId,
+              cursoId,
+            ]),
+        ),
+    );
     const continuar = selecionarContinuacaoDoInicio(
       entradas.progresso.cursos,
       cursosVisiveis,
     );
-
-    const refletidas = new Set(entradas.progresso.aulasRefletidas);
+    const candidatas = aulasParaLembreteDeReflexao(
+      entradas.progresso.conclusoesAulas.filter(({ aulaId }) =>
+        aulasVisiveis.has(aulaId),
+      ),
+      new Set(entradas.progresso.aulasRefletidas),
+      new Date(agora),
+    );
     let lembreteReflexao: InicioAluno["lembreteReflexao"] = null;
-    procura: for (const curso of iniciados) {
-      for (const { aulaId, situacao } of [...curso.aulas].reverse()) {
-        if (situacao !== "concluida" || refletidas.has(aulaId)) continue;
-        const { aula } = yield* obterAula(aulaId).pipe(
-          Effect.timeout("10 seconds"),
-        );
-        const bloco = aula.blocos.find(({ tipo }) => tipo === "aplique");
-        if (bloco === undefined || bloco.tipo !== "aplique") continue;
-        const acao = bloco.conteudo
-          .flatMap((no) =>
-            no.tipo === "lista"
-              ? no.itens.flatMap((item) => item.map(({ texto }) => texto))
-              : no.trechos.map(({ texto }) => texto),
-          )
-          .join(" ")
-          .trim();
-        if (acao.length === 0) continue;
-        lembreteReflexao = {
-          aulaId,
-          cursoId: curso.cursoId,
-          acao,
-          origem: origemDeProgressoNoInicio,
-        };
-        break procura;
-      }
+    for (const aulaId of candidatas) {
+      const cursoId = aulasVisiveis.get(aulaId);
+      if (cursoId === undefined) continue;
+      const { aula } = yield* obterAula(aulaId).pipe(
+        Effect.timeout("10 seconds"),
+      );
+      const acao = acaoDoApliquePublicado(aula);
+      if (acao === null) continue;
+      lembreteReflexao = {
+        aulaId,
+        cursoId,
+        acao,
+        origem: origemDeProgressoNoInicio,
+      };
+      break;
     }
 
     const [evento] = entradas.agenda
