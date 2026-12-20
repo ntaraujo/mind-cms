@@ -22,6 +22,7 @@ export {
   empresaIdentidade,
   conviteIdentidade,
   membroIdentidade,
+  nomeCertificadoIdentidade,
   sessaoIdentidade,
   usuarioIdentidade,
   verificacaoIdentidade,
