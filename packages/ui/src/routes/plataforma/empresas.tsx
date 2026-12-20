@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent } from "react";
+import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
 
 import type { Empresa } from "@mind/contrato";
 
@@ -41,6 +41,11 @@ function Empresas() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
+  const emOperacao = useRef(false);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   function abrir(alvo: Empresa | null) {
     setEmpresa(alvo);
@@ -53,6 +58,8 @@ function Empresas() {
 
   async function criar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -72,11 +79,14 @@ function Empresas() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
 
   async function salvar(alvo: Empresa, operacao: "pacote" | "retencao") {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -112,6 +122,7 @@ function Empresas() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }

@@ -39,6 +39,11 @@ function PainelPlataforma() {
               <Link to="/plataforma">Cursos</Link>
             </li>
             <li>
+              <Link to="/plataforma" hash="documentos">
+                Documentos
+              </Link>
+            </li>
+            <li>
               <Link to="/plataforma/credenciamento">Credenciamento</Link>
             </li>
             <li>

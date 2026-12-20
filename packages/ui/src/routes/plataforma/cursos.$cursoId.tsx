@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
 
 import {
   blocoIdSchema,
@@ -82,6 +82,10 @@ function Curso() {
   const alterado =
     JSON.stringify({ ...dados, objetivos: objetivos.split("\n") }) !==
     JSON.stringify(salvos);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

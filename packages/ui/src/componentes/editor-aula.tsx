@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useBlocker } from "@tanstack/react-router";
 
 import {
   blocoIdSchema,
@@ -36,6 +37,12 @@ export function EditorAula({
   const [mensagem, setMensagem] = useState("");
   const operacao = useRef(false);
   const alterado = JSON.stringify(dados) !== JSON.stringify(salvos);
+  useBlocker({
+    shouldBlockFn: () =>
+      ocupado ||
+      (alterado && !window.confirm("Descartar as alterações não salvas?")),
+    enableBeforeUnload: ocupado || alterado,
+  });
 
   function substituir(bloco: BlocoAula) {
     setDados((atual) => ({

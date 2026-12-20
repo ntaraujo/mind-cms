@@ -1,8 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  useBlocker,
+  useRouter,
+} from "@tanstack/react-router";
 
 import type { Jornada } from "@mind/contrato";
 
+import { DocumentosPlataforma } from "@/componentes/documentos-plataforma";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
@@ -39,6 +45,10 @@ function Cursos() {
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
   const criando = useRef(false);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   async function criar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -182,6 +192,7 @@ function Cursos() {
           </fieldset>
         </form>
       </Card>
+      <DocumentosPlataforma cliente={cliente} />
     </section>
   );
 }
