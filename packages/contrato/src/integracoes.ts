@@ -70,9 +70,15 @@ export const entregaWebhookSchema = z.strictObject({
   id: entregaWebhookIdSchema,
   eventoId: eventoDominioIdSchema,
   tipo: tipoEventoSaidaSchema,
-  situacao: z.enum(["entregue", "falhou", "tentando"]),
-  tentativas: z.int().positive(),
-  ultimaTentativaEm: z.iso.datetime(),
+  situacao: z.enum([
+    "aguardando",
+    "entregue",
+    "falhou",
+    "tentando",
+    "cancelada",
+  ]),
+  tentativas: z.int().nonnegative(),
+  ultimaTentativaEm: z.iso.datetime().nullable(),
   codigoResposta: z.int().min(100).max(599).nullable(),
 });
 export type EntregaWebhook = z.infer<typeof entregaWebhookSchema>;

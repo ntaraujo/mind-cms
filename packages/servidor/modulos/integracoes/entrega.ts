@@ -42,6 +42,7 @@ const iniciarTentativa = (
           eq(entregasWebhook.id, tarefa.entregaId),
           lt(entregasWebhook.tentativas, numero),
           ne(entregasWebhook.situacao, "entregue"),
+          ne(entregasWebhook.situacao, "cancelada"),
         ),
       )
       .returning({
@@ -105,7 +106,10 @@ const fecharTentativa = (
     yield* consultas
       .update(entregasWebhook)
       .set({
-        situacao: resultado === "entregue" ? "entregue" : "falhou",
+        situacao:
+          resultado === "entregue" || resultado === "cancelada"
+            ? resultado
+            : "falhou",
         codigoResposta,
       })
       .where(

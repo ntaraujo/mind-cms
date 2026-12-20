@@ -141,16 +141,11 @@ export const historicoDestino = (
         desc(entregasWebhook.ultimaTentativaEm),
         asc(entregasWebhook.id),
       );
-    return linhas.flatMap((linha): EntregaWebhook[] => {
-      const { situacao, ultimaTentativaEm } = linha;
-      return situacao === "aguardando" || ultimaTentativaEm === null
-        ? []
-        : [
-            {
-              ...linha,
-              situacao,
-              ultimaTentativaEm: new Date(ultimaTentativaEm).toISOString(),
-            },
-          ];
-    });
+    return linhas.map((linha): EntregaWebhook => ({
+      ...linha,
+      ultimaTentativaEm:
+        linha.ultimaTentativaEm === null
+          ? null
+          : new Date(linha.ultimaTentativaEm).toISOString(),
+    }));
   });
