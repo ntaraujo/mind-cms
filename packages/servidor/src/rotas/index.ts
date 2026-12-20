@@ -1,3 +1,5 @@
+import { criarRotasQualidadeTutor } from "../../modulos/qualidade-tutor/rotas";
+import { lerRelatorioPublicado } from "../../modulos/qualidade-tutor/relatorio-publicado";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
@@ -114,6 +116,10 @@ export const criarRouter = (
                   cause,
                 }),
         }),
+    ),
+    qualidadeTutor: criarRotasQualidadeTutor(
+      definidores,
+      lerRelatorioPublicado,
     ),
     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
     identidade: {
