@@ -148,24 +148,39 @@ export const criarMockConteudo = (
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
     acervo;
+  const modulosRemovidos = new Map<ModuloId, CursoId>();
+  const aulasRemovidas = new Map<AulaId, ModuloId>();
 
   const modulosDoCurso = (id: CursoId) =>
     [...modulos.values()].filter((m) => m.cursoId === id).sort(porPosicao);
   const aulasDoModulo = (id: ModuloId) =>
     [...aulas.values()].filter((a) => a.moduloId === id).sort(porPosicao);
   const apagarAula = (id: AulaId, errors: ErrosMock) => {
+    const aula = exigir(aulas.get(id), errors);
     apagar(aulas, id, errors);
-    acervo.aulasPublicadasAtuais.set(id, null);
-    for (const [versaoId, versao] of versoes)
-      if (versao.id === id) versoes.delete(versaoId);
+    aulasRemovidas.set(id, aula.moduloId);
   };
   const apagarModulo = (id: ModuloId, errors: ErrosMock) => {
+    const modulo = exigir(modulos.get(id), errors);
     apagar(modulos, id, errors);
+    modulosRemovidos.set(id, modulo.cursoId);
     for (const aula of aulasDoModulo(id)) apagarAula(aula.id, errors);
   };
   const apagarCurso = (id: CursoId, errors: ErrosMock) => {
     apagar(cursos, id, errors);
     for (const modulo of modulosDoCurso(id)) apagarModulo(modulo.id, errors);
+    for (const [moduloId, cursoId] of modulosRemovidos) {
+      if (cursoId !== id) continue;
+      for (const [aulaId, aulaModuloId] of aulasRemovidas) {
+        if (aulaModuloId !== moduloId) continue;
+        acervo.aulasPublicadasAtuais.delete(aulaId);
+        for (const [versaoId, versao] of versoes)
+          if (versao.id === aulaId) versoes.delete(versaoId);
+        aulasRemovidas.delete(aulaId);
+      }
+      modulosRemovidos.delete(moduloId);
+    }
+    acervo.apagarTopologia(id);
   };
 
   const g = contrato.conteudoGestao;
@@ -298,7 +313,6 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarModulo(input.moduloId, errors);
-          acervo.atualizarPublicados();
         },
       ),
       reordenarModulos: autenticada(g.reordenarModulos).handler(
@@ -362,7 +376,6 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagarAula(input.aulaId, errors);
-          acervo.atualizarPublicados();
         },
       ),
       reordenarAulas: autenticada(g.reordenarAulas).handler(

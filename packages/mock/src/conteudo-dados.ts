@@ -298,6 +298,7 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
     aulas,
     aulasPublicadasAtuais,
     fotografarTopologia,
+    apagarTopologia: (id: CursoEditor["id"]) => topologias.delete(id),
     versoes,
     documentos,
     documentosPublicadosAtuais,
