@@ -4,7 +4,6 @@ import {
   empresaIdSchema,
   type ClienteContrato,
   type ContextoAutenticado,
-  type JornadaId,
   type PacoteContratado,
 } from "@mind/contrato";
 import { z } from "zod";
@@ -72,22 +71,31 @@ const idsJornadas = {
   "Mastery · Time": "jornada-mastery",
 } satisfies Record<PacoteEsperado[number], string>;
 
-export const mesmoPacote = (a: PacoteContratado, b: PacoteContratado) =>
-  a.jornadas.length === b.jornadas.length &&
-  a.cursos.length === b.cursos.length &&
-  a.jornadas.every((jornada) => b.jornadas.includes(jornada)) &&
-  a.cursos.every((curso) => b.cursos.includes(curso));
+export const jornadasDosCursos = async ({ cliente, pacote }: Sessao) => {
+  const concedidos = await Promise.all(
+    pacote.cursos.map((cursoId) =>
+      cliente.conteudo.curso(
+        { cursoId },
+        { signal: AbortSignal.timeout(prazoRpcMs) },
+      ),
+    ),
+  );
+  return concedidos.map(({ jornada }) => jornada.id);
+};
 
 export const pacoteConfere = (
-  { jornadas, cursos }: PacoteContratado,
+  { jornadas }: PacoteContratado,
+  jornadasCursos: Awaited<ReturnType<typeof jornadasDosCursos>>,
   esperado: PacoteEsperado,
 ) => {
   const ids: readonly string[] = esperado.map(
     (jornada) => idsJornadas[jornada],
   );
-  return (
-    cursos.length === 0 &&
-    jornadas.length === ids.length &&
-    jornadas.every((id: JornadaId) => ids.includes(id))
-  );
+  if (
+    jornadas.length !== ids.length ||
+    !jornadas.every((id) => ids.includes(id))
+  ) {
+    return false;
+  }
+  return jornadasCursos.every((jornada) => ids.includes(jornada));
 };

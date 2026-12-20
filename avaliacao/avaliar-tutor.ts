@@ -26,7 +26,7 @@ import {
 import { JuizFalhou, julgar, ParecerInvalido } from "./juiz";
 import {
   abrirSessao,
-  mesmoPacote,
+  jornadasDosCursos,
   pacoteConfere,
   sessoesSchema,
   SessaoInvalida,
@@ -277,35 +277,45 @@ const selecionarSessoes = async (
     const [referencia] = grupo;
     if (
       referencia === undefined ||
-      referencia.contexto.empresaId !== sessao.contexto.empresaId ||
-      !mesmoPacote(referencia.pacote, sessao.pacote)
+      referencia.contexto.empresaId !== sessao.contexto.empresaId
     ) {
-      throw new FalhaFluxo(
-        "Alunos de um grupo não pertencem à mesma empresa/pacote.",
-      );
+      throw new FalhaFluxo("Alunos de um grupo não pertencem à mesma empresa.");
     }
     grupo.push(sessao);
   }
   const ordinais = new Map<Grupo, number>();
-  return casos.map((caso) => {
-    const grupo = grupoDoCaso(caso);
-    const candidatas = porGrupo.get(grupo);
-    if (candidatas === undefined)
-      throw new FalhaFluxo(`Grupo sem sessão demo: ${grupo}.`);
-    const anterior = ordinais.get(grupo);
-    const ordinal = anterior === undefined ? 0 : anterior;
-    const sessao = candidatas[ordinal % candidatas.length];
-    if (sessao === undefined)
-      throw new FalhaFluxo("Grupo sem sessão autenticada.");
-    ordinais.set(grupo, ordinal + 1);
-    const pacote = pacoteDoCaso(caso);
-    if (pacote !== null && !pacoteConfere(sessao.pacote, pacote)) {
-      throw new FalhaFluxo(
-        `O pacote ativo não corresponde ao caso ${caso.id}.`,
-      );
-    }
-    return { caso, sessao };
-  });
+  const cursosPorSessao = new Map<
+    Sessao,
+    ReturnType<typeof jornadasDosCursos>
+  >();
+  return Promise.all(
+    casos.map(async (caso) => {
+      const grupo = grupoDoCaso(caso);
+      const candidatas = porGrupo.get(grupo);
+      if (candidatas === undefined)
+        throw new FalhaFluxo(`Grupo sem sessão demo: ${grupo}.`);
+      const anterior = ordinais.get(grupo);
+      const ordinal = anterior === undefined ? 0 : anterior;
+      const sessao = candidatas[ordinal % candidatas.length];
+      if (sessao === undefined)
+        throw new FalhaFluxo("Grupo sem sessão autenticada.");
+      ordinais.set(grupo, ordinal + 1);
+      const pacote = pacoteDoCaso(caso);
+      if (pacote !== null) {
+        let cursos = cursosPorSessao.get(sessao);
+        if (cursos === undefined) {
+          cursos = jornadasDosCursos(sessao);
+          cursosPorSessao.set(sessao, cursos);
+        }
+        if (!pacoteConfere(sessao.pacote, await cursos, pacote)) {
+          throw new FalhaFluxo(
+            `O pacote ativo não corresponde ao caso ${caso.id}.`,
+          );
+        }
+      }
+      return { caso, sessao };
+    }),
+  );
 };
 
 const programas = Effect.gen(function* () {
