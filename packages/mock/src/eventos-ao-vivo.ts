@@ -9,7 +9,6 @@ import {
   sessaoIdSchema,
   usuarioIdSchema,
   type ContextoAutenticado,
-  type CursoId,
   type EmpresaId,
   type EventoAoVivoId,
   type EventoAoVivoResumo,
@@ -252,7 +251,10 @@ const historia = (agora: Date) => {
     item.sessoes.map((sessao) => ({
       empresaId: item.empresaId,
       link: sessao.link,
-      segredo: crypto.randomUUID(),
+      // Na história, o segredo é fixo por sessão: a tela da sala e o celular
+      // do aluno rodam cada um o seu mock e precisam chegar ao mesmo código.
+      // No servidor ele fica guardado no Durable Object da sessão.
+      segredo: `sala:${sessao.id}`,
       sessao: {
         id: sessaoIdSchema.parse(sessao.id),
         eventoId: eventoAoVivoIdSchema.parse(item.id),
@@ -328,10 +330,46 @@ export const criarMockEventosAoVivo = (
   const dados = historia(new Date());
   const { eventos, sessoes, ingressos, presencas } = dados;
 
+  // A história entra na saída como aconteceu: agenda, inscrições e
+  // presenças, para quem consome os eventos montar o próprio estado.
   for (const evento of eventos) {
     saida.registrar(evento.empresaId, new Date(), {
       tipo: "evento.agendado",
       payload: evento.resumo,
+    });
+  }
+  for (const { empresaId, usuarioId, ingresso } of ingressos) {
+    const evento = eventos.find((item) => item.resumo.id === ingresso.eventoId);
+    if (evento === undefined) {
+      throw new Error(
+        `Ingresso para evento fora da história: ${ingresso.eventoId}`,
+      );
+    }
+    saida.registrar(empresaId, new Date(ingresso.confirmadoEm), {
+      tipo: "inscricao.confirmada",
+      payload: {
+        eventoId: ingresso.eventoId,
+        jornadaId: evento.resumo.jornadaId,
+        usuarioId,
+      },
+    });
+  }
+  for (const { empresaId, usuarioId, presenca } of presencas) {
+    const sessao = sessoes.find((item) => item.sessao.id === presenca.sessaoId);
+    if (sessao === undefined) {
+      throw new Error(
+        `Presença em sessão fora da história: ${presenca.sessaoId}`,
+      );
+    }
+    saida.registrar(empresaId, new Date(presenca.registradaEm), {
+      tipo: "presenca.registrada",
+      payload: {
+        eventoId: sessao.sessao.eventoId,
+        jornadaId: sessao.sessao.jornadaId,
+        usuarioId,
+        aulaId: sessao.sessao.aulaId,
+        cursoId: sessao.sessao.cursoId,
+      },
     });
   }
 
@@ -677,51 +715,24 @@ export const criarMockEventosAoVivo = (
         exigirPlataforma(context, errors.SEM_PERMISSAO);
         const sessao = sessaoVisivel(context.empresaId, input.sessaoId);
         if (sessao === undefined) throw errors.NAO_ENCONTRADO();
+        const agora = new Date();
         sessao.sessao = { ...sessao.sessao, gravacaoId: input.arquivoId };
+        saida.registrar(context.empresaId, agora, {
+          tipo: "gravacao.anexada",
+          payload: {
+            sessaoId: sessao.sessao.id,
+            eventoId: sessao.sessao.eventoId,
+            jornadaId: sessao.sessao.jornadaId,
+            cursoId: sessao.sessao.cursoId,
+            aulaId: sessao.sessao.aulaId,
+            titulo: sessao.sessao.titulo,
+            arquivoId: input.arquivoId,
+          },
+        });
         return sessao.sessao;
       },
     ),
   };
 
-  /** O próximo encontro da empresa que ainda não terminou. */
-  const proximoEvento = (empresaId: EmpresaId, agora: Date) =>
-    eventos
-      .filter(
-        (evento) => noPacote(empresaId, evento) && !terminou(evento, agora),
-      )
-      .map((evento) => evento.resumo)
-      .sort(ordemPorInicio)[0];
-
-  /** O encontro que ainda vai acontecer com sessão ligada ao curso. */
-  const encontroDoCurso = (
-    empresaId: EmpresaId,
-    cursoId: CursoId,
-    agora: Date,
-  ) =>
-    eventos
-      .filter(
-        (evento) =>
-          noPacote(empresaId, evento) &&
-          !terminou(evento, agora) &&
-          sessoes.some(
-            (sessao) =>
-              sessao.sessao.eventoId === evento.resumo.id &&
-              sessao.sessao.cursoId === cursoId,
-          ),
-      )
-      .map((evento) => evento.resumo)
-      .sort(ordemPorInicio)[0];
-
-  return {
-    roteador,
-    proximoEvento,
-    encontroDoCurso,
-    confirmarPresenca,
-    inscrito: (contexto: ContextoAutenticado, eventoId: EventoAoVivoId) =>
-      ingressoDe(contexto, eventoId) !== undefined,
-    resumo: (eventoId: EventoAoVivoId) =>
-      eventos.find((evento) => evento.resumo.id === eventoId)?.resumo,
-  };
+  return roteador;
 };
-
-export type MockEventosAoVivo = ReturnType<typeof criarMockEventosAoVivo>;
