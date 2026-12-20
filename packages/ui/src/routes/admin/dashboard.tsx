@@ -220,6 +220,8 @@ function LinhaEvento({
 }) {
   const fracao =
     presenca.inscritos === 0 ? 0 : presenca.presentes / presenca.inscritos;
+  // Um evento que ainda vai acontecer não tem presença para contar.
+  const aconteceu = Date.parse(evento.inicio) <= Date.now();
   return (
     <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center md:gap-6">
       <div className="min-w-0">
@@ -233,19 +235,26 @@ function LinhaEvento({
             )}
           />
           {formatarDataCurta(evento.inicio)} · {jornada.nome}
+          {aconteceu ? null : " · ainda vai acontecer"}
         </p>
       </div>
-      <BarraProgresso
-        fracao={fracao}
-        pilar={jornada.pilar}
-        rotulo={`${presenca.presentes} presentes de ${presenca.inscritos} inscritos em ${evento.titulo}`}
-      />
+      {aconteceu ? (
+        <BarraProgresso
+          fracao={fracao}
+          pilar={jornada.pilar}
+          rotulo={`${presenca.presentes} presentes de ${presenca.inscritos} inscritos em ${evento.titulo}`}
+        />
+      ) : (
+        <span aria-hidden />
+      )}
       <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
         <span className="text-titulo-3">
-          {numero.format(presenca.presentes)}
+          {numero.format(aconteceu ? presenca.presentes : presenca.inscritos)}
         </span>
         <span className="text-sm text-muted-foreground">
-          presentes de {plural(presenca.inscritos, "inscrito", "inscritos")}
+          {aconteceu
+            ? `presentes de ${plural(presenca.inscritos, "inscrito", "inscritos")}`
+            : plural(presenca.inscritos, "inscrito", "inscritos")}
         </span>
       </p>
     </li>
