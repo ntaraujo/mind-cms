@@ -10,6 +10,7 @@ import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { Award, Check } from "lucide-react";
 
 import { jornadaIdSchema } from "@mind/contrato";
+import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import {
   EncontroLigado,
@@ -30,13 +31,14 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
     stringify: (params) => ({ jornadaId: params.jornadaId }),
   },
   loader: async ({ context: { cliente }, params }) => {
-    const [jornada, progresso] = await Promise.all([
+    const [jornada, progresso, encontros] = await Promise.all([
       chamar(cliente.conteudo.jornada({ jornadaId: params.jornadaId })),
       cliente.progresso.meu(),
+      lerEncontrosDosCursos(cliente),
     ]);
     if (!jornada.ok && jornada.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!jornada.ok) throw new Error(jornada.mensagem);
-    return { ...jornada.valor, progresso };
+    return { ...jornadaComEncontros(jornada.valor, encontros), progresso };
   },
   head: ({ loaderData }) => ({
     meta: [
