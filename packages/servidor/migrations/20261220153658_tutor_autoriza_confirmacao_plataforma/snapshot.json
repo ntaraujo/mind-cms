@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6d7b7b7d-dbd8-46d2-9490-a5b9f6d7a0f3",
+  "prevIds": [
+    "8bb6c9dd-19db-4c75-9fcf-b6b037642012"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "tutor_publicacoes"
+      ],
+      "writes": [
+        "s|pol|public.tutor_publicacoes.tutor_publicacoes_confirmacao_exata"
+      ],
+      "reads": [
+        "n|tbl|public.tutor_publicacoes",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "0da261b7d506d02e"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"tutor_publicacoes\",\"tutor_publicacoes_confirmacao_exata\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'tutor-confirmacao-plataforma'\n        and nullif(current_setting('app.empresa_id', true), '') is not null\n        and nullif(current_setting('app.usuario_id', true), '') is not null\n        and \"tutor_publicacoes\".\"tipo\" = 'aula'\n        and \"tutor_publicacoes\".\"fonte_id\" = current_setting('app.tutor_confirmar_aula', true)\n        and \"tutor_publicacoes\".\"versao_id\" = current_setting('app.tutor_confirmar_versao', true)"
+      }
+    }
+  ]
+}

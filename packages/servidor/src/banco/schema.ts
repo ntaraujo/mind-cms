@@ -10,6 +10,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
+import { escopoDoContexto } from "./escopo";
 import { papelAplicacao } from "./papel";
 
 export { papelAplicacao };
@@ -39,8 +40,8 @@ export const eventosSaida = pgTable.withRLS(
     pgPolicy("eventos_saida_global_configuracao", {
       for: "all",
       to: papelAplicacao,
-      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
-      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
+      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and ${escopoDoContexto} = 'configuracao-global'`,
+      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and ${escopoDoContexto} = 'configuracao-global'`,
     }),
     pgPolicy("eventos_saida_por_empresa", {
       for: "all",
@@ -72,8 +73,8 @@ export const eventosRecebidos = pgTable.withRLS(
     pgPolicy("eventos_recebidos_global_configuracao", {
       for: "all",
       to: papelAplicacao,
-      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
-      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
+      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and ${escopoDoContexto} = 'configuracao-global'`,
+      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and ${escopoDoContexto} = 'configuracao-global'`,
     }),
     pgPolicy("eventos_recebidos_por_empresa", {
       for: "all",

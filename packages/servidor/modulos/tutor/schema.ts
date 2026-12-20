@@ -11,7 +11,7 @@ import {
   type TrechoRespostaTutor,
   type UsuarioId,
 } from "@mind/contrato";
-import { sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import {
   foreignKey,
   index,
@@ -26,6 +26,10 @@ import {
   type PgColumn,
 } from "drizzle-orm/pg-core";
 
+import {
+  escopoConfirmacaoIndexacaoTutor,
+  escopoDoContexto,
+} from "../../src/banco/escopo";
 import { papelAplicacao } from "../../src/banco/papel";
 
 const empresaDoContexto = (empresa: PgColumn): SQL =>
@@ -67,7 +71,8 @@ export const tutorPublicacoes = pgTable.withRLS(
     pgPolicy("tutor_publicacoes_confirmacao_exata", {
       for: "select",
       to: papelAplicacao,
-      using: sql`nullif(current_setting('app.empresa_id', true), '') is not null
+      using: sql`${eq(escopoDoContexto, escopoConfirmacaoIndexacaoTutor).inlineParams()}
+        and nullif(current_setting('app.empresa_id', true), '') is not null
         and nullif(current_setting('app.usuario_id', true), '') is not null
         and ${tabela.tipo} = 'aula'
         and ${tabela.fonteId} = current_setting('app.tutor_confirmar_aula', true)
