@@ -6,7 +6,7 @@ export const formatarDuracao = (minutos: number): string => {
   const resto = minutos % 60;
   return resto === 0
     ? `${horas}\u00a0h`
-    : `${horas}\u00a0h ${String(resto).padStart(2, "0")}\u00a0min`;
+    : `${horas}\u00a0h\u00a0${String(resto).padStart(2, "0")}\u00a0min`;
 };
 
 const dataCurta = new Intl.DateTimeFormat("pt-BR", {

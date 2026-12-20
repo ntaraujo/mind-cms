@@ -181,6 +181,12 @@ export function EstruturaPlataforma({
                   <Link
                     to={para}
                     aria-current={ativo(prefixo) ? "page" : undefined}
+                    onFocus={(evento) =>
+                      evento.currentTarget.scrollIntoView({
+                        inline: "nearest",
+                        block: "nearest",
+                      })
+                    }
                     className={cn(
                       "flex h-11 items-center gap-2 rounded-pilula px-4 text-sm font-bold text-muted-foreground",
                       ativo(prefixo) && "bg-card text-foreground",
