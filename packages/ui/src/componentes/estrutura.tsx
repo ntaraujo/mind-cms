@@ -2,11 +2,14 @@ import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Building2,
+  CalendarDays,
   ChartNoAxesColumn,
   House,
   LibraryBig,
   LogOut,
   type LucideIcon,
+  MessageCircleQuestion,
+  ShieldCheck,
 } from "lucide-react";
 
 import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
@@ -20,6 +23,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
+import { SinoNotificacoes } from "@/componentes/notificacoes";
 import { chamar } from "@/contrato/erros";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +37,20 @@ const itens = [
     prefixos: ["/catalogo", "/jornadas", "/cursos", "/aulas"],
   },
   {
+    para: "/tutor",
+    rotulo: "Tutor",
+    Icone: MessageCircleQuestion,
+    prefixos: ["/tutor"],
+  },
+  {
+    para: "/eventos",
+    rotulo: "Encontros",
+    Icone: CalendarDays,
+    prefixos: ["/eventos"],
+  },
+  {
     para: "/progresso",
-    rotulo: "Meu progresso",
+    rotulo: "Progresso",
     Icone: ChartNoAxesColumn,
     prefixos: ["/progresso"],
   },
@@ -66,9 +82,9 @@ const iniciais = (nome: string) =>
     .map((parte) => parte.charAt(0).toUpperCase())
     .join("");
 
-/** Atalho para a outra área a que a sessão tem acesso, ou nenhum. */
+/** Um destino do menu da conta: outra área da sessão ou uma tela da conta. */
 export interface AtalhoDeArea {
-  readonly para: "/inicio" | "/admin";
+  readonly para: "/inicio" | "/admin" | "/privacidade";
   readonly rotulo: string;
   readonly Icone: LucideIcon;
 }
@@ -76,12 +92,12 @@ export interface AtalhoDeArea {
 export function MenuDaConta({
   sessao,
   cliente,
-  atalho,
+  atalhos,
   aoFalhar,
 }: {
   sessao: Perfil;
   cliente: ClienteContrato;
-  atalho: AtalhoDeArea | null;
+  atalhos: readonly AtalhoDeArea[];
   aoFalhar: (mensagem: string) => void;
 }) {
   const router = useRouter();
@@ -116,14 +132,14 @@ export function MenuDaConta({
             {sessao.email}
           </span>
         </DropdownMenuLabel>
-        {atalho === null ? null : (
-          <DropdownMenuItem asChild>
-            <Link to={atalho.para}>
-              <atalho.Icone aria-hidden />
-              {atalho.rotulo}
+        {atalhos.map(({ para, rotulo, Icone }) => (
+          <DropdownMenuItem key={para} asChild>
+            <Link to={para}>
+              <Icone aria-hidden />
+              {rotulo}
             </Link>
           </DropdownMenuItem>
-        )}
+        ))}
         <DropdownMenuItem onSelect={() => void sair()}>
           <LogOut aria-hidden />
           Sair
@@ -145,9 +161,17 @@ export function EstruturaAluno({
   cliente: ClienteContrato;
   children: ReactNode;
 }) {
-  const atalho: AtalhoDeArea | null = papeis.includes("admin")
-    ? { para: "/admin", rotulo: "Painel da empresa", Icone: Building2 }
-    : null;
+  const privacidade: AtalhoDeArea = {
+    para: "/privacidade",
+    rotulo: "Perfil e privacidade",
+    Icone: ShieldCheck,
+  };
+  const atalhos: readonly AtalhoDeArea[] = papeis.includes("admin")
+    ? [
+        privacidade,
+        { para: "/admin", rotulo: "Painel da empresa", Icone: Building2 },
+      ]
+    : [privacidade];
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
@@ -194,12 +218,15 @@ export function EstruturaAluno({
           <div className="md:hidden">
             <Marca para="/inicio" />
           </div>
-          <MenuDaConta
-            sessao={sessao}
-            cliente={cliente}
-            atalho={atalho}
-            aoFalhar={setErro}
-          />
+          <div className="flex items-center gap-1">
+            <SinoNotificacoes cliente={cliente} />
+            <MenuDaConta
+              sessao={sessao}
+              cliente={cliente}
+              atalhos={atalhos}
+              aoFalhar={setErro}
+            />
+          </div>
         </header>
         {erro === null ? null : (
           <p
@@ -221,7 +248,7 @@ export function EstruturaAluno({
         aria-label="Principal"
         className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
       >
-        <ul className="grid grid-cols-3">
+        <ul className="grid grid-cols-5">
           {itens.map(({ para, rotulo, Icone, prefixos }) => (
             <li key={para}>
               <Link
@@ -234,7 +261,7 @@ export function EstruturaAluno({
               >
                 <span
                   className={cn(
-                    "grid h-8 w-14 place-items-center rounded-pilula transition-colors",
+                    "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
                     ativo(prefixos) && "bg-coral-16",
                   )}
                 >

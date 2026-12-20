@@ -19,5 +19,6 @@ export const criarClienteMockNoNavegador = (
       token = novo;
     },
   };
-  return createRouterClient(criarMock(arquivos, cookie));
+  // A aba não representa a fronteira de credenciais do provedor de vídeo.
+  return createRouterClient(criarMock(arquivos, cookie, () => null));
 };
