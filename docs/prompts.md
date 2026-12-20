@@ -44,6 +44,17 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (resumo fiel)**: reutilizar o mecanismo transacional e os eventos da #4; alinhar os payloads com o dono do fato, aplicar RLS em cada tabela e validar o fluxo manualmente no Postgres local isolado. Respeitar a regra de grupos de cinco pessoas para empresas, preservando as fórmulas e sem publicar números fictícios.
 - **Correções feitas no caminho**: o recebimento e a projeção ficaram na mesma transação, e uma entrega repetida não invalida cache; o resultado agrega eventos também por jornada e separa a visibilidade de empresa e plataforma. A publicação autenticada integrada depende da composição com a #6.
 
+## 2026-12-19 · App do aluno contra o mock (#2)
+
+- **Ferramenta**: Claude Code, numa sessão por voz e texto com o coordenador.
+- **Objetivo**: construir o front de verdade do aluno, que vai ser iterado até a entrega, e não um mockup: login, Início, Catálogo, Jornada, Curso, Aula e Meu progresso, contra o mock.
+- **Prompt do coordenador (resumo fiel)**: ler issues, docs e pacotes antes de escrever código; usar componentes do shadcn/ui instalados pela CLI, nunca feitos à mão; renderizar cada tela em 375 e 1280 px e revisar até ficar certo; nada na superfície do app pode falar em demonstração ou dados fictícios.
+- **Revisão independente no meio do caminho (resumo fiel)**: o mock tinha um catálogo próprio em paralelo ao conteúdo da #5; o contrato não seguia o formato de rota da #4; faltavam reflexão escrita, matrícula, selo compartilhável, live ligada no card, ordem por prioridade e "esqueci a senha"; as barras coral e verde não passavam de 3:1.
+- **Correções feitas no caminho**: o mock passou a ler o conteúdo da #5 (com os metadados de cursos e jornadas que faltavam) e o branch passou a partir da #4 com a main juntada; os blocos da aula seguem a ordem gravada, com id próprio e texto rico; os arquivos da Satoshi e os vídeos gerados não entram no repositório; mover o mock para um servidor HTTP e religar o SSR ficou para decisão do coordenador.
+- **Saída**: rotas de conteúdo, progresso e recomendação no `contrato`; mock com matrícula, eventos do Progresso e origem de cada item do Início; app em `packages/ui`.
+- **Revisão independente do PR #41 (resumo fiel)**: juntar a base atual da #4 sem force-push; o mock deve recusar jornada fora do pacote com NAO_ENCONTRADO e o catálogo não pode trazer jornada vazia; o certificado de jornada conta os cursos dela que estão no pacote da empresa, com a mesma régua no mock e na tela; ids de Métricas iguais aos de Empresas e do catálogo; sem `??` e `||` de valor padrão, inclusive nos componentes do shadcn; árvore de rotas sem `@ts-nocheck`; meta semanal na faixa inteira do contrato; foco visível no menu.
+- **Correções da revisão**: tudo acima foi feito. O cabeçalho da árvore de rotas agora é configurado no plugin; o `as any` dentro dela é escrito pelo próprio gerador do TanStack Router e só sai com `disableTypes`, que apagaria a tipagem das rotas.
+
 ## 2026-12-19 · Eventos ao vivo (#21)
 
 - **Ferramenta**: OpenAI Codex.
