@@ -243,25 +243,6 @@ export const criarRotasTutorMock = (
           : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
       };
 
-      fase = "limite";
-      const chave = chaveDoTitular(contexto);
-      const agora = Date.now();
-      const registradas = perguntasPorTitular.get(chave);
-      const naJanela =
-        registradas === undefined
-          ? []
-          : registradas.filter((quando) => agora - quando < janelaMs);
-      if (naJanela.length >= limitePorHora) {
-        yield { tipo: "falhou", fase, causa: "limite_de_uso" };
-        return;
-      }
-      perguntasPorTitular.set(chave, [...naJanela, agora]);
-      yield {
-        tipo: "etapa",
-        fase,
-        mensagem: `Pergunta ${naJanela.length + 1} de ${limitePorHora} na última hora.`,
-      };
-
       fase = "crise";
       let desfecho: Desfecho;
       let fonte: FonteTutor | undefined;
@@ -276,6 +257,24 @@ export const criarRotasTutorMock = (
         };
         desfecho = "crise";
       } else {
+        fase = "limite";
+        const chave = chaveDoTitular(contexto);
+        const agora = Date.now();
+        const registradas = perguntasPorTitular.get(chave);
+        const naJanela =
+          registradas === undefined
+            ? []
+            : registradas.filter((quando) => agora - quando < janelaMs);
+        if (naJanela.length >= limitePorHora) {
+          yield { tipo: "falhou", fase, causa: "limite_de_uso" };
+          return;
+        }
+        perguntasPorTitular.set(chave, [...naJanela, agora]);
+        yield {
+          tipo: "etapa",
+          fase,
+          mensagem: `Pergunta ${naJanela.length + 1} de ${limitePorHora} na última hora.`,
+        };
         fase = "busca";
         const fontes = await executarAteOPrazo((signal) =>
           fronteiras.fontesDisponiveis(contexto, signal),

@@ -295,14 +295,6 @@ export const perguntarTutor = (
             ? "Protegi dados pessoais antes de enviar ao tutor."
             : "Concluí a verificação de dados pessoais.",
         });
-        yield* marcar("limite");
-        const permitida = yield* fronteiras.aplicarLimite(contexto);
-        if (!permitida) return yield* Effect.fail(new LimiteTutor());
-        yield* publicar({
-          tipo: "etapa",
-          fase: "limite",
-          mensagem: "Limite de uso verificado.",
-        });
         yield* marcar("crise");
         const crise = indicaCrise(mascarada.texto);
         yield* publicar({
@@ -312,15 +304,26 @@ export const perguntarTutor = (
             ? "Preparei uma orientação para pedir ajuda agora."
             : "Verificação de segurança concluída.",
         });
-        const resposta = crise
-          ? yield* emitirRespostaFixa(publicar, "crise", textoDeCrise)
-          : yield* buscarECompor(
-              contexto,
-              mascarada.texto,
-              entrada.aulaId,
-              marcar,
-              publicar,
-            );
+        let resposta: ResultadoResposta;
+        if (crise) {
+          resposta = yield* emitirRespostaFixa(publicar, "crise", textoDeCrise);
+        } else {
+          yield* marcar("limite");
+          const permitida = yield* fronteiras.aplicarLimite(contexto);
+          if (!permitida) return yield* Effect.fail(new LimiteTutor());
+          yield* publicar({
+            tipo: "etapa",
+            fase: "limite",
+            mensagem: "Limite de uso verificado.",
+          });
+          resposta = yield* buscarECompor(
+            contexto,
+            mascarada.texto,
+            entrada.aulaId,
+            marcar,
+            publicar,
+          );
+        }
         yield* marcar("gravacao");
         const retencao =
           entrada.conversaId === null
