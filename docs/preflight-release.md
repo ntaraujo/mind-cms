@@ -1,0 +1,17 @@
+# Pré-voo de release e aceite manual · #27
+
+Este roteiro não autoriza deploy. Fixe o SHA revisado da composição, registre o que foi realmente executado e mantenha ensaio autorizado separado de produção. Em nenhuma etapa use credenciais reais fora do canal acordado ou faça reset de banco existente.
+
+## Evidência local já registrada
+
+O [ensaio em PostgreSQL descartável](https://app.slack.com/archives/D0CJYRQ0QEB/p1797776657240599) usou base `a7d915b` e heads `71926f8` (Tutor/A4), `011e210` (F1), `da5e10d` (#20), `5b31658` (A5), `ee18b83` (#52), `72933cd` (#24), `ee987af` (#26) e `b927bed` (#27), com composição local não publicada. Typecheck: 516 arquivos, seis projetos, zero erros. Drizzle não produziu alterações; 43 migrações oficiais foram aplicadas em PostgreSQL 17.12 novo com pgvector 0.8.0.
+
+Duas execuções de `db:seed` pelas rotas oRPC locais produziram o mesmo JSON, byte a byte: duas empresas, três jornadas, nove cursos, 54 aulas e quatro documentos publicados, dois eventos e duas sessões. O banco confirmou as publicações; 18 vídeos ficaram pendentes. As 22 tabelas auditadas de Conteúdo, Tutor, Recomendação e Notificações tinham ENABLE + FORCE RLS; o papel `mind_app`, sem BYPASSRLS, leu zero aulas/documentos sem contexto. Nada disso comprova upgrade, login, isolamento de escrita entre sessões reais, entrega de evento ou execução hospedada.
+
+## Gates antes do release
+
+- **Banco:** conferir ambiente, papel e SHA antes de agir. Validar instalação limpa no descartável separadamente de upgrade da base anterior, que requer cópia descartável povoada e caminho não destrutivo aprovado. Não usar reset como prova de upgrade.
+- **Seed:** validar a carga pelo fluxo normal sem inserir dados manualmente. Não inventar mídia, legendas, embeddings ou relatório do Tutor. Registro no outbox local não demonstra despacho ou ausência de tráfego. Não transportar o outbox do seed para produção. Validar fila/reentrega somente com um novo fato pelo fluxo normal em ensaio autorizado, após fontes reais e revisão.
+- **Percursos:** usar contas fictícias autorizadas de aluno, admin da empresa e plataforma. Conferir catálogo/acesso por pacote, aula, progresso, Tutor com fonte real e recusa, eventos e privacidade; admin com isolamento de empresa; plataforma com publicação/versionamento, qualidade e segurança. F1 sem relatório real deve indicar ausência. Ausência de sessão com resposta 401 não comprova login. Registrar resultado e evidência em 375 e 1280 px; não substituir aparelho físico por emulação.
+- **HTTPS e instalação:** no candidato hospedado autorizado, verificar front, manifesto, ícones, service worker, escopo e endpoint oRPC. Instalar no telefone e abrir pelo ícone; registrar aparelho, navegador, origem HTTPS e janela independente. No iOS, executar apenas em aparelho autorizado, pelo fluxo de adicionar à Tela de Início. Assets servidos localmente não provam instalação física nem funcionamento offline; não expor sessão anterior por cache.
+- **Caixa e Push:** com sessão real autorizada, validar caixa e retomada separadamente. Isso não comprova Push nativo. Quando transporte real e aparelho estiverem autorizados, registrar assinatura e entrega do sistema com app fechado. Se faltar HTTPS autorizado, dispositivo, sessão ou transporte real, marcar o aceite correspondente como não executado. Nenhum Worker, Push, login, deploy, teste de aparelho ou upgrade é alegado nesta rodada.
