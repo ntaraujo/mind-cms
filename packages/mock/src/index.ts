@@ -6,6 +6,7 @@ import {
 
 import type { ResolvedorContextos } from "./contexto";
 import { criarDefinidores } from "./contexto";
+import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 import { calcularDashboardMock } from "./metricas";
 
 const empresaDoDashboard = (
@@ -36,8 +37,12 @@ const removerTitularNaoIntegrado: RemoverTitularCliente = () =>
     ),
   );
 
-export const criarMock = (resolver: ResolvedorContextos) => {
-  const { autenticada } = criarDefinidores(resolver);
+export const criarMock = (
+  resolver: ResolvedorContextos,
+  autorizarCatalogo: AutorizarCatalogoMock,
+) => {
+  const definidores = criarDefinidores(resolver);
+  const { autenticada } = definidores;
 
   return {
     privacidade: criarMockPrivacidade(resolver, removerTitularNaoIntegrado),
@@ -66,5 +71,6 @@ export const criarMock = (resolver: ResolvedorContextos) => {
       ),
     },
     empresas: criarMockEmpresas(autenticada),
+    midia: criarMidiaMock(definidores, autorizarCatalogo),
   };
 };

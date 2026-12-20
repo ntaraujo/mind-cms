@@ -1,3 +1,4 @@
+import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
 import {
   empresaCriadaPayloadSchema,
@@ -74,6 +75,11 @@ const eventoSistemaExemplo = envelopeEventoBase.extend({
   payload: z.strictObject({}),
 });
 
+const eventoMidiaEnviada = envelopeEventoBase.extend({
+  tipo: z.literal("midia.enviada"),
+  payload: payloadMidiaEnviadaSchema,
+});
+
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
   evento("titular.pedido_criado").extend({
@@ -116,6 +122,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("pacote.alterado"),
     payload: pacoteAlteradoPayloadSchema,
   }),
+  eventoMidiaEnviada,
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;

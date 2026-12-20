@@ -1,7 +1,11 @@
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { contrato } from "@mind/contrato";
 import { Effect } from "effect";
 
-import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
 
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
@@ -13,13 +17,13 @@ export const criarRouter = (
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   removerTitular: Parameters<typeof criarRotasPrivacidade>[3],
-  abrirBanco: Effect.Effect<BancoComContexto>,
+  midia: DependenciasMidia,
 ) => {
   const { autenticada } = criarDefinidores(resolver);
 
   const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
     Effect.scoped(
-      abrirBanco.pipe(
+      midia.abrirBanco.pipe(
         Effect.flatMap((banco) => banco.executar(contexto, corpo)),
       ),
     );
@@ -41,6 +45,7 @@ export const criarRouter = (
         }),
       ),
     },
-    empresas: criarRotasEmpresas(autenticada, abrirBanco),
+    empresas: criarRotasEmpresas(autenticada, midia.abrirBanco),
+    midia: criarRotasMidia(autenticada, midia),
   };
 };
