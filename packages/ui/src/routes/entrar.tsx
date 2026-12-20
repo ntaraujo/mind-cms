@@ -5,14 +5,14 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-
-import type { Papel } from "@mind/contrato";
+import { Download, Eye, EyeOff, LoaderCircle, Share } from "lucide-react";
 
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "../contrato/erros";
+import { useInstalacao } from "@/lib/instalacao";
+import { destinoDaConta } from "@/lib/papeis";
 import { cn } from "@/lib/utils";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
@@ -20,10 +20,6 @@ const caminhoInterno = (valor: unknown): string | null =>
   typeof valor === "string" && valor.startsWith("/") && !valor.startsWith("//")
     ? valor
     : null;
-
-/** Quem só administra a empresa entra no painel; quem estuda, no Início. */
-const areaInicial = (papeis: readonly Papel[]): "/inicio" | "/admin" =>
-  !papeis.includes("aluno") && papeis.includes("admin") ? "/admin" : "/inicio";
 
 export const Route = createFileRoute("/entrar")({
   validateSearch: (
@@ -34,8 +30,9 @@ export const Route = createFileRoute("/entrar")({
   },
   beforeLoad: async ({ context }) => {
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
-    if (resultado.ok)
-      throw redirect({ to: areaInicial(resultado.valor.papeis) });
+    if (resultado.ok) {
+      throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
+    }
   },
   head: () => ({ meta: [{ title: "Entrar · Trilhas" }] }),
   component: TelaEntrar,
@@ -100,7 +97,7 @@ function TelaEntrar() {
       return;
     }
     if (voltarPara === undefined) {
-      await router.navigate({ to: areaInicial(resultado.valor.papeis) });
+      await router.navigate({ to: destinoDaConta(resultado.valor.papeis) });
     } else {
       router.history.push(voltarPara);
     }
@@ -227,8 +224,55 @@ function TelaEntrar() {
               {enviando ? "Entrando" : "Entrar"}
             </Button>
           </form>
+          <InstalarApp />
         </div>
       </section>
     </main>
   );
+}
+
+/** Instalar o app no celular, como pede a tela de login. */
+function InstalarApp() {
+  const instalacao = useInstalacao();
+  switch (instalacao.forma) {
+    case "indisponivel":
+    case "instalado":
+      return null;
+    case "botao":
+      return (
+        <div className="flex flex-col gap-2 rounded-quadro bg-card p-4">
+          <p className="text-sm">
+            Instale o app para abrir as trilhas direto da tela inicial.
+          </p>
+          <Button
+            variant="outline"
+            className="w-fit"
+            onClick={() => void instalacao.instalar()}
+          >
+            <Download aria-hidden />
+            Instalar o app
+          </Button>
+        </div>
+      );
+    case "falhou":
+      return (
+        <p role="status" className="rounded-quadro bg-amarelo p-4 text-sm">
+          <strong>O app não pode ser instalado agora.</strong>{" "}
+          {instalacao.etapa === "registro"
+            ? "O navegador não registrou o serviço de instalação"
+            : "O navegador recusou o pedido de instalação"}
+          : {instalacao.motivo}. Você pode usar as trilhas por aqui normalmente.
+        </p>
+      );
+    case "ios":
+      return (
+        <p className="flex items-start gap-3 rounded-quadro bg-card p-4 text-sm">
+          <Share aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Para instalar no iPhone, toque em <strong>Compartilhar</strong> e
+            depois em <strong>Adicionar à Tela de Início</strong>.
+          </span>
+        </p>
+      );
+  }
 }

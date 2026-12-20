@@ -43,9 +43,9 @@ export function EstruturaAdmin({
   const [erro, setErro] = useState<string | null>(null);
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
-  const atalho: AtalhoDeArea | null = papeis.includes("aluno")
-    ? { para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }
-    : null;
+  const atalhos: readonly AtalhoDeArea[] = papeis.includes("aluno")
+    ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
+    : [];
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
@@ -94,7 +94,7 @@ export function EstruturaAdmin({
             <MenuDaConta
               sessao={perfil}
               cliente={cliente}
-              atalho={atalho}
+              atalhos={atalhos}
               aoFalhar={setErro}
             />
           </div>

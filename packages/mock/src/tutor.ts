@@ -238,19 +238,20 @@ export const criarRotasTutorMock = (
       fase = "limite";
       const chave = chaveDoTitular(contexto);
       const agora = Date.now();
-      const anteriores =
-        perguntasPorTitular
-          .get(chave)
-          ?.filter((quando) => agora - quando < janelaMs) ?? [];
-      if (anteriores.length >= limitePorHora) {
+      const registradas = perguntasPorTitular.get(chave);
+      const naJanela =
+        registradas === undefined
+          ? []
+          : registradas.filter((quando) => agora - quando < janelaMs);
+      if (naJanela.length >= limitePorHora) {
         yield { tipo: "falhou", fase, causa: "limite_de_uso" };
         return;
       }
-      perguntasPorTitular.set(chave, [...anteriores, agora]);
+      perguntasPorTitular.set(chave, [...naJanela, agora]);
       yield {
         tipo: "etapa",
         fase,
-        mensagem: `Pergunta ${anteriores.length + 1} de ${limitePorHora} na última hora.`,
+        mensagem: `Pergunta ${naJanela.length + 1} de ${limitePorHora} na última hora.`,
       };
 
       fase = "crise";
@@ -409,8 +410,8 @@ export const criarRotasTutorMock = (
     apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        if (!conversasDe(context).delete(input.conversaId))
-          throw errors.NAO_ENCONTRADO();
+        const conversas = historicos.get(chaveDoTitular(context));
+        if (conversas !== undefined) conversas.delete(input.conversaId);
         return { agenda: "cancelada" };
       },
     ),

@@ -4,7 +4,7 @@ import type {
   FinalidadeConsentimento,
   MinhaPrivacidade,
 } from "@mind/contrato";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
@@ -32,19 +32,20 @@ export const lerMinhaPrivacidade = (contexto: ContextoAutenticado) =>
           .select()
           .from(consentimentos)
           .where(eq(consentimentos.usuarioId, contexto.usuarioId))
-          .orderBy(
-            desc(consentimentos.registradoEm),
-            // Sem ordem persistida para o mesmo instante, revogar prevalece.
-            desc(sql`${consentimentos.decisao} = 'revogado'`),
-            desc(consentimentos.id),
-          );
+          .orderBy(desc(consentimentos.registradoEm), desc(consentimentos.id));
         const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
         for (const linha of decisoes) {
-          if (ultimas.has(linha.finalidade)) continue;
-          ultimas.set(linha.finalidade, {
-            ...linha,
-            registradoEm: linha.registradoEm.toISOString(),
-          });
+          const registradoEm = linha.registradoEm.toISOString();
+          const anterior = ultimas.get(linha.finalidade);
+          // Sem ordem persistida para o mesmo instante, revogar prevalece.
+          if (
+            anterior === undefined ||
+            (anterior.registradoEm === registradoEm &&
+              anterior.decisao === "concedido" &&
+              linha.decisao === "revogado")
+          ) {
+            ultimas.set(linha.finalidade, { ...linha, registradoEm });
+          }
         }
         const pedidos = yield* transacao.consultas
           .select()
