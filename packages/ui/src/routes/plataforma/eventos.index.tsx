@@ -1,11 +1,17 @@
 import { useId, useState, type FormEvent } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { ChevronRight, LoaderCircle, Plus, X } from "lucide-react";
 
 import {
   modalidadeEventoSchema,
+  type EmpresaId,
   type EventoAoVivoResumo,
-  type JornadaComCursos,
+  type Jornada,
   type ModalidadeEvento,
 } from "@mind/contrato";
 
@@ -14,22 +20,29 @@ import {
   classeSelecao,
 } from "@/componentes/estrutura-plataforma";
 import { EstadoVazio } from "@/componentes/estados";
+import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
+import { lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 
 export const Route = createFileRoute("/plataforma/eventos/")({
-  loader: async ({ context: { cliente } }) => {
-    const [agenda, catalogo] = await Promise.all([
-      cliente.eventosAoVivo.agenda({}),
-      cliente.conteudo.catalogo(),
+  validateSearch: lerEmpresaAlvo,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context: { cliente }, deps: { empresa } }) => {
+    const [empresas, jornadas, agenda] = await Promise.all([
+      cliente.empresas.listar(),
+      cliente.conteudoGestao.listarJornadas(),
+      empresa === null
+        ? Promise.resolve([])
+        : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
     ]);
-    return { agenda, jornadas: catalogo.jornadas };
+    return { empresas, jornadas, agenda };
   },
   head: () => ({ meta: [{ title: "Eventos · Plataforma · Trilhas" }] }),
   component: TelaEventos,
@@ -44,33 +57,47 @@ const rotuloSituacao = {
 function LinhaEvento({
   evento,
   agora,
+  abreDetalhe,
 }: {
   evento: EventoAoVivoResumo;
   agora: Date;
+  abreDetalhe: boolean;
 }) {
   const situacao = situacaoDoEvento(evento, agora);
+  const conteudo = (
+    <>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-sm font-bold text-muted-foreground">
+          {formatarDiaEHora(evento.inicio)} ·{" "}
+          {formatarDuracao(evento.duracaoMinutos)}
+        </p>
+        <h3 className="text-lg font-black">{evento.titulo}</h3>
+        <p className="text-sm text-muted-foreground">
+          {rotuloModalidade[evento.modalidade]} · {evento.local}
+        </p>
+      </div>
+      <Badge variant={situacao === "agora" ? "sucesso" : "outline"}>
+        {rotuloSituacao[situacao]}
+      </Badge>
+    </>
+  );
+  // O detalhe, as sessões e a gravação ainda leem só a empresa da conta.
   return (
     <li>
-      <Link
-        to="/plataforma/eventos/$eventoId"
-        params={{ eventoId: evento.id }}
-        className="flex items-center gap-4 rounded-cartao bg-card p-5 transition-colors hover:bg-muted"
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="text-sm font-bold text-muted-foreground">
-            {formatarDiaEHora(evento.inicio)} ·{" "}
-            {formatarDuracao(evento.duracaoMinutos)}
-          </p>
-          <h3 className="text-lg font-black">{evento.titulo}</h3>
-          <p className="text-sm text-muted-foreground">
-            {rotuloModalidade[evento.modalidade]} · {evento.local}
-          </p>
+      {abreDetalhe ? (
+        <Link
+          to="/plataforma/eventos/$eventoId"
+          params={{ eventoId: evento.id }}
+          className="flex items-center gap-4 rounded-cartao bg-card p-5 transition-colors hover:bg-muted"
+        >
+          {conteudo}
+          <ChevronRight aria-hidden className="size-5 shrink-0" />
+        </Link>
+      ) : (
+        <div className="flex items-center gap-4 rounded-cartao bg-card p-5">
+          {conteudo}
         </div>
-        <Badge variant={situacao === "agora" ? "sucesso" : "outline"}>
-          {rotuloSituacao[situacao]}
-        </Badge>
-        <ChevronRight aria-hidden className="size-5 shrink-0" />
-      </Link>
+      )}
     </li>
   );
 }
@@ -79,10 +106,14 @@ function LinhaEvento({
 const instanteDoCampo = (valor: string) => new Date(valor).toISOString();
 
 function NovoEvento({
+  empresaId,
+  abreDetalhe,
   jornadas,
   aoFechar,
 }: {
-  jornadas: readonly JornadaComCursos[];
+  empresaId: EmpresaId;
+  abreDetalhe: boolean;
+  jornadas: readonly Jornada[];
   aoFechar: () => void;
 }) {
   const { cliente } = Route.useRouteContext();
@@ -97,7 +128,7 @@ function NovoEvento({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const jornada = jornadas.find((item) => item.jornada.id === jornadaId);
+  const jornada = jornadas.find((item) => item.id === jornadaId);
 
   const criar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -113,8 +144,9 @@ function NovoEvento({
     setErro(null);
     const resultado = await chamar(
       cliente.eventosAoVivo.criarEvento({
+        empresaId,
         titulo: titulo.trim(),
-        jornadaId: jornada.jornada.id,
+        jornadaId: jornada.id,
         inicio: instanteDoCampo(inicio),
         duracaoMinutos: Number(duracao),
         modalidade,
@@ -126,10 +158,15 @@ function NovoEvento({
       setErro(`Não conseguimos criar o evento: ${resultado.mensagem}`);
       return;
     }
-    await router.navigate({
-      to: "/plataforma/eventos/$eventoId",
-      params: { eventoId: resultado.valor.id },
-    });
+    if (abreDetalhe) {
+      await router.navigate({
+        to: "/plataforma/eventos/$eventoId",
+        params: { eventoId: resultado.valor.id },
+      });
+      return;
+    }
+    aoFechar();
+    await router.invalidate();
   };
 
   return (
@@ -174,7 +211,7 @@ function NovoEvento({
               <option value="" disabled>
                 Escolha
               </option>
-              {jornadas.map(({ jornada: item }) => (
+              {jornadas.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.nome}
                 </option>
@@ -252,8 +289,12 @@ function NovoEvento({
 }
 
 function TelaEventos() {
-  const { agenda, jornadas } = Route.useLoaderData();
+  const { empresas, agenda, jornadas } = Route.useLoaderData();
+  const { empresa } = Route.useSearch();
+  const { sessao } = Route.useRouteContext();
+  const navegar = useNavigate({ from: Route.fullPath });
   const [criando, setCriando] = useState(false);
+  const abreDetalhe = empresa === sessao.empresaId;
   const agora = new Date();
   const abertos = agenda.filter(
     (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
@@ -267,7 +308,7 @@ function TelaEventos() {
       <CabecalhoTela
         titulo="Eventos"
         acao={
-          criando ? null : (
+          criando || empresa === null ? null : (
             <Button onClick={() => setCriando(true)}>
               <Plus aria-hidden />
               Novo evento
@@ -278,44 +319,84 @@ function TelaEventos() {
         Lives e encontros presenciais, com as sessões de cada um e a gravação.
       </CabecalhoTela>
 
-      {criando ? (
-        <NovoEvento jornadas={jornadas} aoFechar={() => setCriando(false)} />
-      ) : null}
+      <SeletorEmpresa
+        empresas={empresas}
+        atual={empresa}
+        aoEscolher={(escolhida) => {
+          setCriando(false);
+          void navegar({ search: { empresa: escolhida } });
+        }}
+      />
 
-      <section
-        className="flex flex-col gap-4"
-        aria-labelledby="eventos-abertos"
-      >
-        <h2 id="eventos-abertos" className="text-titulo-3">
-          Agendados e acontecendo
-        </h2>
-        {abertos.length === 0 ? (
-          <EstadoVazio titulo="Nenhum evento agendado">
-            Os eventos criados aqui aparecem nesta lista até terminarem.
-          </EstadoVazio>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {abertos.map((evento) => (
-              <LinhaEvento key={evento.id} evento={evento} agora={agora} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {empresa === null ? (
+        <EstadoVazio titulo="Escolha a empresa" nivel="h2">
+          Os eventos são de cada empresa cliente. Escolha uma para ver a agenda
+          dela e criar eventos.
+        </EstadoVazio>
+      ) : (
+        <>
+          {criando ? (
+            <NovoEvento
+              empresaId={empresa}
+              abreDetalhe={abreDetalhe}
+              jornadas={jornadas}
+              aoFechar={() => setCriando(false)}
+            />
+          ) : null}
 
-      {encerrados.length === 0 ? null : (
-        <section
-          className="flex flex-col gap-4"
-          aria-labelledby="eventos-encerrados"
-        >
-          <h2 id="eventos-encerrados" className="text-titulo-3">
-            Encerrados
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {encerrados.map((evento) => (
-              <LinhaEvento key={evento.id} evento={evento} agora={agora} />
-            ))}
-          </ul>
-        </section>
+          {abreDetalhe ? null : (
+            <p className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold">
+              Sessões e gravação dos eventos desta empresa ainda não abrem por
+              aqui; a agenda e a criação de eventos já funcionam.
+            </p>
+          )}
+
+          <section
+            className="flex flex-col gap-4"
+            aria-labelledby="eventos-abertos"
+          >
+            <h2 id="eventos-abertos" className="text-titulo-3">
+              Agendados e acontecendo
+            </h2>
+            {abertos.length === 0 ? (
+              <EstadoVazio titulo="Nenhum evento agendado">
+                Os eventos criados aqui aparecem nesta lista até terminarem.
+              </EstadoVazio>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {abertos.map((evento) => (
+                  <LinhaEvento
+                    key={evento.id}
+                    evento={evento}
+                    agora={agora}
+                    abreDetalhe={abreDetalhe}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {encerrados.length === 0 ? null : (
+            <section
+              className="flex flex-col gap-4"
+              aria-labelledby="eventos-encerrados"
+            >
+              <h2 id="eventos-encerrados" className="text-titulo-3">
+                Encerrados
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {encerrados.map((evento) => (
+                  <LinhaEvento
+                    key={evento.id}
+                    evento={evento}
+                    agora={agora}
+                    abreDetalhe={abreDetalhe}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
     </div>
   );

@@ -552,6 +552,7 @@ function NovaSessao({
 
 function TelaEvento() {
   const { evento, cursos } = Route.useLoaderData();
+  const { sessao } = Route.useRouteContext();
   const [criando, setCriando] = useState(false);
   const sessoes = [...evento.sessoes].sort(
     (a, b) => Date.parse(a.inicio) - Date.parse(b.inicio),
@@ -561,6 +562,7 @@ function TelaEvento() {
     <div className="flex flex-col gap-8">
       <Link
         to="/plataforma/eventos"
+        search={{ empresa: sessao.empresaId }}
         className="inline-flex min-h-11 w-fit items-center gap-2 pt-4 text-sm font-bold underline underline-offset-4"
       >
         <ArrowLeft aria-hidden className="size-4" />

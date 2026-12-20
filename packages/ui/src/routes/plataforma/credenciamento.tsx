@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Camera, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 
 import { codigoQrSchema, type IngressoAoVivo } from "@mind/contrato";
@@ -9,22 +9,34 @@ import {
   classeSelecao,
 } from "@/componentes/estrutura-plataforma";
 import { EstadoVazio } from "@/componentes/estados";
+import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
+import { lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { lerQrDaFoto } from "@/lib/qr-foto";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/credenciamento")({
-  loader: async ({ context: { cliente } }) => {
-    const agenda = await cliente.eventosAoVivo.agenda({});
+  validateSearch: lerEmpresaAlvo,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context: { cliente }, deps: { empresa } }) => {
+    const [empresas, agenda] = await Promise.all([
+      cliente.empresas.listar(),
+      empresa === null
+        ? Promise.resolve([])
+        : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
+    ]);
     const agora = new Date();
-    return agenda.filter(
-      (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
-    );
+    return {
+      empresas,
+      eventos: agenda.filter(
+        (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
+      ),
+    };
   },
   head: () => ({ meta: [{ title: "Credenciamento · Plataforma · Trilhas" }] }),
   component: TelaCredenciamento,
@@ -44,13 +56,12 @@ type NovaLeitura =
   | Omit<Extract<Leitura, { tipo: "recusado" }>, "numero">;
 
 function TelaCredenciamento() {
-  const eventos = Route.useLoaderData();
+  const { empresas, eventos } = Route.useLoaderData();
+  const { empresa } = Route.useSearch();
+  const navegar = useNavigate({ from: Route.fullPath });
   const { cliente } = Route.useRouteContext();
   const id = useId();
-  const [primeiro] = eventos;
-  const [eventoId, setEventoId] = useState(
-    primeiro === undefined ? "" : primeiro.id,
-  );
+  const [eventoId, setEventoId] = useState("");
   const [lendo, setLendo] = useState(false);
   const [leituras, setLeituras] = useState<readonly Leitura[]>([]);
 
@@ -61,7 +72,7 @@ function TelaCredenciamento() {
     );
 
   const aoEscolher = async (arquivo: File) => {
-    if (evento === undefined) return;
+    if (evento === undefined || empresa === null) return;
     setLendo(true);
     try {
       const texto = await lerQrDaFoto(arquivo);
@@ -77,6 +88,7 @@ function TelaCredenciamento() {
       const antes = Date.now();
       const resultado = await chamar(
         cliente.eventosAoVivo.credenciar({
+          empresaId: empresa,
           eventoId: evento.id,
           codigoQr: codigo.data,
         }),
@@ -114,7 +126,21 @@ function TelaCredenciamento() {
         app.
       </CabecalhoTela>
 
-      {eventos.length === 0 ? (
+      <SeletorEmpresa
+        empresas={empresas}
+        atual={empresa}
+        aoEscolher={(escolhida) => {
+          setLeituras([]);
+          setEventoId("");
+          void navegar({ search: { empresa: escolhida } });
+        }}
+      />
+
+      {empresa === null ? (
+        <EstadoVazio titulo="Escolha a empresa" nivel="h2">
+          O ingresso é conferido na empresa que organiza o evento.
+        </EstadoVazio>
+      ) : eventos.length === 0 ? (
         <EstadoVazio titulo="Nenhum evento agendado" nivel="h2">
           O credenciamento abre para os eventos que ainda não terminaram.
         </EstadoVazio>
@@ -131,6 +157,9 @@ function TelaCredenciamento() {
                 setLeituras([]);
               }}
             >
+              <option value="" disabled>
+                Escolha o evento
+              </option>
               {eventos.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.titulo} · {formatarDiaEHora(item.inicio)}
@@ -143,7 +172,8 @@ function TelaCredenciamento() {
             className={cn(
               buttonVariants({ variant: "default" }),
               "h-14 w-full cursor-pointer has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
-              lendo && "pointer-events-none opacity-50",
+              (lendo || evento === undefined) &&
+                "pointer-events-none opacity-50",
             )}
           >
             {lendo ? (
@@ -157,6 +187,7 @@ function TelaCredenciamento() {
               type="file"
               accept="image/*"
               capture="environment"
+              disabled={evento === undefined}
               className="sr-only"
               onChange={(campo) => {
                 const [arquivo] =
