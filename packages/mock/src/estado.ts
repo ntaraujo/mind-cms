@@ -473,8 +473,9 @@ export class EstadoProgresso {
       tipo: "curso.concluido",
       payload: this.#vinculo(aluno, cursoId),
     });
-    // A jornada conta inteira: todos os cursos dela, não só os do pacote.
-    const daJornada = [...this.#catalogo.cursos.values()].filter(
+    // O certificado da jornada considera os cursos dela que estão no pacote
+    // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
+    const daJornada = this.cursosDaEmpresa(aluno.empresa.id).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
     if (daJornada.every(concluido)) {
