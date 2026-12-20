@@ -173,14 +173,23 @@ export const gestao = (
       .orderBy(asc(aulasConteudo.posicao))
       .pipe(
         Effect.map((linhas) =>
-          linhas.map(({ id, moduloId, posicao, rascunho, publicada, versaoPublicadaId }) => ({
-            id,
-            moduloId,
-            posicao,
-            rascunho: { id, ...rascunho },
-            publicada: publicada === null ? null : { id, ...publicada },
-            versaoPublicadaId,
-          })),
+          linhas.map(
+            ({
+              id,
+              moduloId,
+              posicao,
+              rascunho,
+              publicada,
+              versaoPublicadaId,
+            }) => ({
+              id,
+              moduloId,
+              posicao,
+              rascunho: { id, ...rascunho },
+              publicada: publicada === null ? null : { id, ...publicada },
+              versaoPublicadaId,
+            }),
+          ),
         ),
       );
 

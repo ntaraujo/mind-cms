@@ -14,6 +14,8 @@ import {
   type FonteTutor,
   type RespostaHistoricoTutor,
   type RespostaTutorId,
+  type SituacaoIndexacaoAula,
+  type VersaoAulaPublicadaRef,
   type TrechoRespostaTutor,
   type TutorExpiracao,
 } from "@mind/contrato";
@@ -37,6 +39,35 @@ export class ConversaTutorNaoEncontrada extends Data.TaggedError(
 export class RespostaTutorNaoEncontrada extends Data.TaggedError(
   "RespostaTutorNaoEncontrada",
 )<{}> {}
+
+export const confirmarIndexacaoAula = (
+  contexto: ContextoAutenticado,
+  { aulaId, versaoId }: VersaoAulaPublicadaRef,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, ({ consultas }) =>
+      Effect.gen(function* () {
+        yield* consultas.execute(sql`select
+          set_config('app.tutor_confirmar_aula', ${aulaId}, true),
+          set_config('app.tutor_confirmar_versao', ${versaoId}, true)`);
+        const [confirmada] = yield* consultas
+          .select({ versaoId: tutorPublicacoes.versaoId })
+          .from(tutorPublicacoes)
+          .where(
+            and(
+              eq(tutorPublicacoes.tipo, "aula"),
+              eq(tutorPublicacoes.fonteId, aulaId),
+              eq(tutorPublicacoes.versaoId, versaoId),
+            ),
+          )
+          .limit(1);
+        return {
+          situacao: confirmada === undefined ? "nao_confirmada" : "indexada",
+        } satisfies SituacaoIndexacaoAula;
+      }),
+    );
+  });
 
 export interface IndicePublicacaoTutor {
   readonly tipo: FonteTutor["tipo"];

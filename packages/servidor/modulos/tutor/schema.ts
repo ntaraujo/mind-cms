@@ -64,6 +64,15 @@ export const tutorPublicacoes = pgTable.withRLS(
   (tabela) => [
     primaryKey({ columns: [tabela.tipo, tabela.fonteId] }),
     politicaIndexador("tutor_publicacoes_indexador", tabela),
+    pgPolicy("tutor_publicacoes_confirmacao_exata", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`nullif(current_setting('app.empresa_id', true), '') is not null
+        and nullif(current_setting('app.usuario_id', true), '') is not null
+        and ${tabela.tipo} = 'aula'
+        and ${tabela.fonteId} = current_setting('app.tutor_confirmar_aula', true)
+        and ${tabela.versaoId} = current_setting('app.tutor_confirmar_versao', true)`,
+    }),
   ],
 );
 
