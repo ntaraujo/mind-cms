@@ -21,3 +21,10 @@ A composição foi exercitada num banco descartável `mind_cms_issue_11`, recria
 - Uma aula ao vivo publicada foi concluída ao consumir um envelope sintético pela entrada real do consumidor. Foram publicados dois fatos (início e conclusão); a reentrega do mesmo ID publicou zero.
 
 A prova não cobre login ou navegação no app. A composição final precisa usar a sessão real de Identidade (#6), o resolvedor da Configuração (#8) e o produtor real de presença (#21). A integração deve unificar os registradores de contrato e de schema, propagar os payloads de Métricas (#13) aos produtores do mock da #2, e verificar o app no fluxo completo, sem duplicar estado.
+
+### Revalidação sobre a base com Configuração e Integrações
+
+- PostgreSQL 17 local em banco isolado recriado pelas migrações. Sete tabelas do módulo com RLS/FORCE; papel de aplicação sem `BYPASSRLS` nem superusuário.
+- Pelas rotas oRPC, o papel plataforma criou empresa, evento e sessão; aluno da empresa se inscreveu e a chamada do webhook de vídeo produziu uma presença. O dispatcher recebeu o fato emitido pelo servidor. Uma falha no fechamento reverteu recibo, conclusão e saída; a reentrega depois da falha concluiu e emitiu certificados, e repetir o mesmo ID não emitiu nada. O hook foi observado após commit também para evento global de Configuração.
+- A rota real de reflexão consultou Privacidade com a mesma sessão. Um CPF fictício apareceu mascarado só no retorno do titular. Sem consentimento, com consentimento de check-in apenas, em outra empresa e após revogação, nenhum tema foi publicado. Com a finalidade dedicada, o envelope teve o tema fechado esperado e a jornada, sem campo de texto. O mesmo roteiro de consentimento, revogação e isolamento passou pelo cliente mock do navegador, com duas contas de demonstração.
+- Limites: o roteiro conecta rotas e persistência reais, mas as portas de Conteúdo publicado e de sessão/identidade foram sintéticas no host. A resolução por camada para o aluno e a ligação ao Worker implantado seguem para integração. Não houve alteração de UI, deploy, ligação ao Neon nem validação do painel agregado de Bem-estar sem o #23.
