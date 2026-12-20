@@ -4,6 +4,7 @@ import {
   type ArquivoMidiaId,
   type ConfirmarUploadEntrada,
   type ContextoAutenticado,
+  type DecisaoCatalogoMidia,
   type EmpresaId,
   type EventoDominio,
   type PedirUrlLeituraEntrada,
@@ -13,7 +14,7 @@ import {
   type RegistroArquivoMidia,
   type TipoMidia,
 } from "@mind/contrato";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
@@ -63,8 +64,12 @@ export interface ArmazenamentoMidia {
   ) => Effect.Effect<PedirUrlLeituraSaida, FalhaLinkMidia>;
 }
 
-const chaveDoArquivo = (empresa: EmpresaId, id: ArquivoMidiaId, nome: string) =>
-  `midia/e-${encodeURIComponent(empresa)}/a-${encodeURIComponent(id)}/n-${encodeURIComponent(nome)}`;
+const chaveDoArquivo = (
+  empresa: EmpresaId | null,
+  id: ArquivoMidiaId,
+  nome: string,
+) =>
+  `midia/${empresa === null ? "catalogo" : `e-${encodeURIComponent(empresa)}`}/a-${encodeURIComponent(id)}/n-${encodeURIComponent(nome)}`;
 
 const validadeUploadSegundos = 900;
 
@@ -80,7 +85,11 @@ export const pedirUpload = (
       "if-none-match": "*",
     };
     const link = yield* armazenamento.assinarUpload(
-      chaveDoArquivo(contexto.empresaId, arquivoId, entrada.nomeArquivo),
+      chaveDoArquivo(
+        entrada.escopo === "catalogo" ? null : contexto.empresaId,
+        arquivoId,
+        entrada.nomeArquivo,
+      ),
       cabecalhosUpload,
       validadeUploadSegundos,
     );
@@ -99,7 +108,7 @@ export const confirmarEnvio = (
 ) =>
   Effect.gen(function* () {
     const chaveR2 = chaveDoArquivo(
-      contexto.empresaId,
+      entrada.escopo === "catalogo" ? null : contexto.empresaId,
       entrada.arquivoId,
       entrada.nomeArquivo,
     );
@@ -116,18 +125,24 @@ export const confirmarEnvio = (
     }
     const registro: RegistroArquivoMidia = {
       id: entrada.arquivoId,
-      chaveR2,
+      ...(entrada.escopo === "catalogo"
+        ? { escopo: "catalogo", empresaId: null }
+        : { escopo: "privada", empresaId: contexto.empresaId }),
       tipo: entrada.tipo,
       tamanhoBytes: objeto.tamanho,
       duracaoSegundos: entrada.duracaoSegundos,
-      empresaId: contexto.empresaId,
       criadoEm: new Date().toISOString(),
     };
     return yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
+        if (registro.escopo === "catalogo") {
+          yield* tx.consultas.execute(
+            sql`select set_config('app.midia_plataforma', ${contexto.papeis.includes("plataforma") ? "sim" : "nao"}, true)`,
+          );
+        }
         const [inserido] = yield* tx.consultas
           .insert(arquivosMidia)
-          .values({ ...registro, etag: objeto.etag })
+          .values({ ...registro, chaveR2, etag: objeto.etag })
           .onConflictDoNothing()
           .returning({ id: arquivosMidia.id });
         if (inserido === undefined) {
@@ -136,7 +151,7 @@ export const confirmarEnvio = (
         const evento: EventoDominio = {
           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
           tipo: "midia.enviada",
-          empresa: registro.empresaId,
+          empresa: contexto.empresaId,
           versao: 1,
           ocorridoEm: registro.criadoEm,
           payload: {
@@ -152,11 +167,21 @@ export const confirmarEnvio = (
     );
   });
 
+export class AutorizacaoCatalogoIndisponivel extends Data.TaggedError(
+  "AutorizacaoCatalogoIndisponivel",
+) {}
+
+export type AutorizarCatalogo = (
+  contexto: ContextoAutenticado,
+  arquivoId: ArquivoMidiaId,
+) => Effect.Effect<DecisaoCatalogoMidia, Error>;
+
 export const pedirLeitura = (
   banco: BancoComContexto,
   armazenamento: ArmazenamentoMidia,
   contexto: ContextoAutenticado,
   entrada: PedirUrlLeituraEntrada,
+  autorizarCatalogo: AutorizarCatalogo,
 ) =>
   Effect.gen(function* () {
     const [arquivo] = yield* banco.executar(contexto, (tx) =>
@@ -165,6 +190,7 @@ export const pedirLeitura = (
           chaveR2: arquivosMidia.chaveR2,
           etag: arquivosMidia.etag,
           tipo: arquivosMidia.tipo,
+          escopo: arquivosMidia.escopo,
           tamanhoBytes: arquivosMidia.tamanhoBytes,
         })
         .from(arquivosMidia)
@@ -172,6 +198,18 @@ export const pedirLeitura = (
     );
     if (arquivo === undefined) {
       return yield* new MidiaNaoEncontrada();
+    }
+    if (
+      arquivo.escopo === "catalogo" &&
+      !contexto.papeis.includes("plataforma")
+    ) {
+      const decisao = yield* autorizarCatalogo(contexto, entrada.arquivoId);
+      if (decisao === "indisponivel") {
+        return yield* new AutorizacaoCatalogoIndisponivel();
+      }
+      if (decisao === "negada") {
+        return yield* new MidiaNaoEncontrada();
+      }
     }
     return yield* armazenamento.assinarLeitura(
       arquivo,

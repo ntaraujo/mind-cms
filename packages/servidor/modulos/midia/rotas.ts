@@ -1,4 +1,4 @@
-import { contrato } from "@mind/contrato";
+import { contrato, errosLeituraMidia } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -6,22 +6,25 @@ import type { criarDefinidores } from "../../src/rotas/contexto";
 import type { criarServicoBanco } from "../../src/banco/servico";
 import {
   confirmarEnvio,
+  AutorizacaoCatalogoIndisponivel,
   MidiaJaConfirmada,
   MidiaNaoEncontrada,
   MetadadosMidiaInvalidos,
   pedirLeitura,
   pedirUpload,
   type ArmazenamentoMidia,
+  type AutorizarCatalogo,
 } from "./servico";
 
 export interface DependenciasMidia {
   readonly abrirBanco: ReturnType<typeof criarServicoBanco>;
   readonly armazenamento: ArmazenamentoMidia;
+  readonly autorizarCatalogo: AutorizarCatalogo;
 }
 
 export const criarRotasMidia = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
-  { abrirBanco, armazenamento }: DependenciasMidia,
+  { abrirBanco, armazenamento, autorizarCatalogo }: DependenciasMidia,
 ) => ({
   pedirUrlUpload: autenticada(contrato.midia.pedirUrlUpload).handler(
     ({ context, input, errors }) => {
@@ -76,13 +79,27 @@ export const criarRotasMidia = (
         Effect.scoped(
           abrirBanco.pipe(
             Effect.flatMap((banco) =>
-              pedirLeitura(banco, armazenamento, context, input),
+              pedirLeitura(
+                banco,
+                armazenamento,
+                context,
+                input,
+                autorizarCatalogo,
+              ),
             ),
-            Effect.mapError((cause) =>
-              cause instanceof MidiaNaoEncontrada
-                ? errors.NAO_ENCONTRADO({ cause })
-                : new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
-            ),
+            Effect.mapError((cause) => {
+              if (cause instanceof AutorizacaoCatalogoIndisponivel) {
+                return new ORPCError("AUTORIZACAO_CATALOGO_INDISPONIVEL", {
+                  ...errosLeituraMidia.AUTORIZACAO_CATALOGO_INDISPONIVEL,
+                  defined: true,
+                  cause,
+                });
+              }
+              if (cause instanceof MidiaNaoEncontrada) {
+                return errors.NAO_ENCONTRADO({ cause });
+              }
+              return new ORPCError("INTERNAL_SERVER_ERROR", { cause });
+            }),
           ),
         ),
       );

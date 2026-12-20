@@ -1,5 +1,6 @@
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
+import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import {
   errosBase,
   eventoDominioIdSchema,
@@ -93,110 +94,123 @@ const consumirLote = (
     ).pipe(Effect.provideService(ServicoBanco, banco));
   });
 
-export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    const url = new URL(request.url);
-    const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
-    if (url.pathname === caminhoLeituraMidia) {
-      if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
-        return new Response(null, { status: 404 });
-      }
-      return Effect.runPromise(
-        entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
-      );
+export const atenderWorker = async (
+  request: Request,
+  env: WorkerEnv,
+  autorizarCatalogo: AutorizarCatalogo,
+): Promise<Response> => {
+  const url = new URL(request.url);
+  const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
+  if (url.pathname === caminhoLeituraMidia) {
+    if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
+      return new Response(null, { status: 404 });
     }
-    const { origin } = url;
-    if (
-      request.headers.has("origin") &&
-      request.headers.get("origin") !== origin
-    ) {
-      return new Response(null, { status: 403 });
-    }
-    const cookies: string[] = [];
-    const operacoes = criarOperacoesIdentidade(
-      env.CONEXAO_BANCO.connectionString,
-      origin,
-      env.SEGREDO_IDENTIDADE,
-      env.HASH_SENHA.getByName(crypto.randomUUID()),
-      request.headers,
+    return Effect.runPromise(
+      entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
     );
-    const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
-    const publicador = criarPublicadorFila(env.FILA_EVENTOS);
-    const executar: BancoComContexto["executar"] = (contexto, corpo) =>
-      Effect.scoped(
-        criarBancoWorker(env).pipe(
-          Effect.flatMap((banco) => banco.executar(contexto, corpo)),
-        ),
-      );
-    const rpcHandler = new RPCHandler(
-      criarRouterComTutor(
-        [
-          borda,
-          publicador,
-          async (contexto, recurso, permitido) => {
-            if (permitido) return;
-            await Effect.runPromise(
-              Effect.scoped(
-                Effect.gen(function* () {
-                  const banco = yield* criarServicoBanco(
-                    env.CONEXAO_BANCO.connectionString,
-                    publicador,
-                  );
-                  yield* banco.executar(contexto, (tx) =>
-                    tx.registrarEvento({
-                      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                      tipo: "auditoria.registro_solicitado",
-                      versao: 1,
-                      empresa: contexto.empresaId,
-                      ocorridoEm: new Date().toISOString(),
-                      payload: {
-                        usuarioId: contexto.usuarioId,
-                        acao: "acesso_negado",
-                        recurso,
-                      },
-                    }),
-                  );
-                }),
-              ),
-            );
-            throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-          },
-          criarBancoWorker(env),
-          executar,
-          (operacao) =>
-            Effect.runPromise(
-              Effect.scoped(
-                criarBancoWorker(env).pipe(
-                  Effect.flatMap((banco) =>
-                    operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-                  ),
+  }
+  const { origin } = url;
+  if (
+    request.headers.has("origin") &&
+    request.headers.get("origin") !== origin
+  ) {
+    return new Response(null, { status: 403 });
+  }
+  const cookies: string[] = [];
+  const operacoes = criarOperacoesIdentidade(
+    env.CONEXAO_BANCO.connectionString,
+    origin,
+    env.SEGREDO_IDENTIDADE,
+    env.HASH_SENHA.getByName(crypto.randomUUID()),
+    request.headers,
+  );
+  const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
+  const publicador = criarPublicadorFila(env.FILA_EVENTOS);
+  const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+    Effect.scoped(
+      criarBancoWorker(env).pipe(
+        Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+      ),
+    );
+  const rpcHandler = new RPCHandler(
+    criarRouterComTutor(
+      [
+        borda,
+        publicador,
+        async (contexto, recurso, permitido) => {
+          if (permitido) return;
+          await Effect.runPromise(
+            Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* criarServicoBanco(
+                  env.CONEXAO_BANCO.connectionString,
+                  publicador,
+                );
+                yield* banco.executar(contexto, (tx) =>
+                  tx.registrarEvento({
+                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                    tipo: "auditoria.registro_solicitado",
+                    versao: 1,
+                    empresa: contexto.empresaId,
+                    ocorridoEm: new Date().toISOString(),
+                    payload: {
+                      usuarioId: contexto.usuarioId,
+                      acao: "acesso_negado",
+                      recurso,
+                    },
+                  }),
+                );
+              }),
+            ),
+          );
+          throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+        },
+        criarBancoWorker(env),
+        executar,
+        (operacao) =>
+          Effect.runPromise(
+            Effect.scoped(
+              criarBancoWorker(env).pipe(
+                Effect.flatMap((banco) =>
+                  operacao.pipe(Effect.provideService(ServicoBanco, banco)),
                 ),
               ),
             ),
-          env.PRAZOS_TITULAR,
-          {
-            abrirBanco: criarBancoWorker(env),
-            armazenamento: criarArmazenamentoR2(
-              env.MIDIA,
-              env.MIDIA_UPLOAD,
-              env.MIDIA_ORIGEM,
-              segredo,
-            ),
-          },
-        ],
-        env,
-      ),
-    );
-    const { matched, response } = await rpcHandler.handle(request, {
-      prefix: "/rpc",
-    });
-    if (matched) {
-      const headers = new Headers(response.headers);
-      headers.set("cache-control", "no-store");
-      for (const cookie of cookies) headers.append("set-cookie", cookie);
-      return new Response(response.body, { status: response.status, headers });
-    }
-    return new Response("Not Found", { status: 404 });
+          ),
+        env.PRAZOS_TITULAR,
+        {
+          abrirBanco: criarBancoWorker(env),
+          autorizarCatalogo,
+          armazenamento: criarArmazenamentoR2(
+            env.MIDIA,
+            env.MIDIA_UPLOAD,
+            env.MIDIA_ORIGEM,
+            segredo,
+          ),
+        },
+      ],
+      env,
+    ),
+  );
+  const { matched, response } = await rpcHandler.handle(request, {
+    prefix: "/rpc",
+  });
+  if (matched) {
+    const headers = new Headers(response.headers);
+    headers.set("cache-control", "no-store");
+    for (const cookie of cookies) headers.append("set-cookie", cookie);
+    return new Response(response.body, { status: response.status, headers });
+  }
+  return new Response("Not Found", { status: 404 });
+};
+
+// A composição ainda não possui o vínculo público entre a mídia e o catálogo.
+const autorizarCatalogoSemConsumidor: AutorizarCatalogo = () =>
+  Effect.succeed("indisponivel");
+
+export default {
+  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    return atenderWorker(request, env, autorizarCatalogoSemConsumidor);
   },
 
   async queue(

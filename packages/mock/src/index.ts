@@ -1,4 +1,4 @@
-import { criarMidiaMock } from "./midia";
+import { criarMidiaMock, type AutorizarCatalogoMock } from "./midia";
 import { criarRotasTutorMock, type FronteirasTutorMock } from "./tutor";
 import { createRouterClient } from "@orpc/server";
 import {
@@ -61,6 +61,7 @@ const criarComposicaoMock = (
   inicial: ResolvedorContextos,
   contas: readonly ContaMock[],
   lerChaveApi: () => string | null,
+  autorizarCatalogo: AutorizarCatalogoMock,
 ) => {
   const porEmail = new Map(
     contas.map((conta) => [conta.email.toLowerCase(), conta]),
@@ -235,7 +236,7 @@ const criarComposicaoMock = (
       ),
     },
     empresas: empresas.router,
-    midia: criarMidiaMock(criarDefinidores(resolver)),
+    midia: criarMidiaMock(criarDefinidores(resolver), autorizarCatalogo),
   };
   return { router, resolver };
 };
@@ -258,6 +259,7 @@ export const criarMockComProgresso = (
 };
 
 export type { FronteirasTutorMock } from "./tutor";
+export type { AutorizarCatalogoMock } from "./midia";
 
 export const criarMockComTutor = (
   composicao: Parameters<typeof criarComposicaoMock>,

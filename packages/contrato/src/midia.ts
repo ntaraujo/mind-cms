@@ -29,8 +29,12 @@ export type DuracaoSegundos = z.infer<typeof duracaoSegundosSchema>;
 export const validadeSegundosSchema = z.int().min(1).max(604800);
 export type ValidadeSegundos = z.infer<typeof validadeSegundosSchema>;
 
+export const escopoMidiaSchema = z.enum(["catalogo", "privada"]);
+export type EscopoMidia = z.infer<typeof escopoMidiaSchema>;
+
 export const pedirUrlUploadEntradaSchema = z.strictObject({
   nomeArquivo: nomeArquivoSchema,
+  escopo: escopoMidiaSchema,
   contentType: contentTypeSchema,
 });
 export type PedirUrlUploadEntrada = z.infer<typeof pedirUrlUploadEntradaSchema>;
@@ -49,6 +53,7 @@ export type PedirUrlUploadSaida = z.infer<typeof pedirUrlUploadSaidaSchema>;
 export const confirmarUploadEntradaSchema = z.strictObject({
   arquivoId: arquivoMidiaIdSchema,
   nomeArquivo: nomeArquivoSchema,
+  escopo: escopoMidiaSchema,
   tipo: tipoMidiaSchema,
   tamanhoBytes: tamanhoBytesSchema,
   duracaoSegundos: duracaoSegundosSchema,
@@ -57,16 +62,23 @@ export type ConfirmarUploadEntrada = z.infer<
   typeof confirmarUploadEntradaSchema
 >;
 
-export const registroArquivoMidiaSchema = z.strictObject({
+const registroBase = z.strictObject({
   id: arquivoMidiaIdSchema,
-  chaveR2: z.string().min(1),
   tipo: tipoMidiaSchema,
   tamanhoBytes: tamanhoBytesSchema,
   duracaoSegundos: duracaoSegundosSchema,
-  empresaId: empresaIdSchema,
   criadoEm: z.iso.datetime(),
 });
+export const registroArquivoMidiaSchema = z.discriminatedUnion("escopo", [
+  registroBase.extend({ escopo: z.literal("catalogo"), empresaId: z.null() }),
+  registroBase.extend({
+    escopo: z.literal("privada"),
+    empresaId: empresaIdSchema,
+  }),
+]);
 export type RegistroArquivoMidia = z.infer<typeof registroArquivoMidiaSchema>;
+
+export type DecisaoCatalogoMidia = "aprovada" | "negada" | "indisponivel";
 
 export const pedirUrlLeituraEntradaSchema = z.strictObject({
   arquivoId: arquivoMidiaIdSchema,
@@ -90,6 +102,13 @@ export const payloadMidiaEnviadaSchema = z.strictObject({
 });
 export type PayloadMidiaEnviada = z.infer<typeof payloadMidiaEnviadaSchema>;
 
+export const errosLeituraMidia = {
+  AUTORIZACAO_CATALOGO_INDISPONIVEL: {
+    status: 503,
+    message: "Autorização do catálogo indisponível",
+  },
+};
+
 export const midiaContrato = {
   pedirUrlUpload: rotaAutenticada((base) =>
     base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
@@ -98,6 +117,9 @@ export const midiaContrato = {
     base.input(confirmarUploadEntradaSchema).output(registroArquivoMidiaSchema),
   ),
   pedirUrlLeitura: rotaAutenticada((base) =>
-    base.input(pedirUrlLeituraEntradaSchema).output(pedirUrlLeituraSaidaSchema),
+    base
+      .errors(errosLeituraMidia)
+      .input(pedirUrlLeituraEntradaSchema)
+      .output(pedirUrlLeituraSaidaSchema),
   ),
 };

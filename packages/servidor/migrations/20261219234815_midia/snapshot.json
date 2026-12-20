@@ -2,8 +2,8 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "be1ed350-5b84-49d1-9893-1739f2d5e58f",
-  "prevIds": ["b1851efa-fc91-4061-bf77-8fe1f46553a2"],
+  "id": "4e742b93-2cf8-4261-a161-ffbaba011734",
+  "prevIds": ["bcfc8d14-25e0-4d4f-9250-976dad2a39a3"],
   "footprints": [
     {
       "statementType": "create_table",
@@ -23,9 +23,24 @@
       "statementType": "create_policy",
       "statementTarget": ["table", "public", "arquivos_midia"],
       "writes": [
-        "s|pol|public.arquivos_midia.arquivos_midia_por_empresa",
-        "n|pol|public.arquivos_midia.arquivos_midia_por_empresa",
-        "e|pol|public.arquivos_midia.arquivos_midia_por_empresa"
+        "s|pol|public.arquivos_midia.arquivos_midia_leitura",
+        "n|pol|public.arquivos_midia.arquivos_midia_leitura",
+        "e|pol|public.arquivos_midia.arquivos_midia_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.arquivos_midia",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.arquivos_midia"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "arquivos_midia"],
+      "writes": [
+        "s|pol|public.arquivos_midia.arquivos_midia_insercao",
+        "n|pol|public.arquivos_midia.arquivos_midia_insercao",
+        "e|pol|public.arquivos_midia.arquivos_midia_insercao"
       ],
       "reads": [
         "n|tbl|public.arquivos_midia",
@@ -146,10 +161,26 @@
       "row": {
         "schema": "public",
         "table": "arquivos_midia",
-        "name": "empresa_id",
+        "name": "escopo",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
         "dimensions": 0,
         "default": null,
         "generated": null,
@@ -201,12 +232,36 @@
       "row": {
         "schema": "public",
         "table": "arquivos_midia",
-        "name": "arquivos_midia_por_empresa",
+        "name": "arquivos_midia_escopo_proprietario",
+        "value": "(\"escopo\" = 'catalogo' and \"empresa_id\" is null) or (\"escopo\" = 'privada' and \"empresa_id\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_leitura",
         "as": "PERMISSIVE",
-        "for": "ALL",
+        "for": "SELECT",
         "roles": ["mind_app"],
-        "using": "\"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)",
-        "withCheck": "\"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "using": "nullif(current_setting('app.usuario_id', true), '') is not null and\n        (\"arquivos_midia\".\"escopo\" = 'catalogo' or \"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "arquivos_midia",
+        "name": "arquivos_midia_insercao",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": ["mind_app"],
+        "using": null,
+        "withCheck": "nullif(current_setting('app.usuario_id', true), '') is not null and\n        ((\"arquivos_midia\".\"escopo\" = 'catalogo' and current_setting('app.midia_plataforma', true) = 'sim') or\n          (\"arquivos_midia\".\"escopo\" = 'privada' and \"arquivos_midia\".\"empresa_id\" = current_setting('app.empresa_id', true)))",
         "entityType": "policies"
       }
     }
