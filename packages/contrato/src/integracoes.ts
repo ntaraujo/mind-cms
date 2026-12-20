@@ -22,7 +22,9 @@ export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
 export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
 
 // A mensagem da fila carrega só uma referência; o fato permanece no banco.
+export const tipoTarefaWebhook = "integracoes.webhook_entregar";
 export const tarefaWebhookSchema = z.strictObject({
+  tipo: z.literal(tipoTarefaWebhook),
   entregaId: entregaWebhookIdSchema,
   empresaId: empresaIdSchema,
 });
