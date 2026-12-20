@@ -279,7 +279,7 @@ export const selecionarTrilhaParaPerfil = (
   perfil: PerfilAluno,
   regras: readonly RegraRecomendacao[],
   cursos: readonly CursoRecomendacao[],
-): TrilhaSugerida | null => {
+) => {
   const ordenadas = [...regras].sort(
     (a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id),
   );
@@ -296,14 +296,18 @@ export const selecionarTrilhaParaPerfil = (
     );
     if (curso !== undefined)
       return {
-        cursoId: curso.cursoId,
-        jornadaId: curso.jornadaId,
-        motivo: regra.textoVisivel,
-        origem: {
-          camada: "aluno",
-          definidaPor: `regra de recomendação: ${regra.id}`,
-          textoVisivel: regra.textoVisivel,
-        },
+        sugestao: {
+          cursoId: curso.cursoId,
+          jornadaId: curso.jornadaId,
+          motivo: regra.textoVisivel,
+          origem: {
+            camada: "aluno",
+            definidaPor: `regra de recomendação: ${regra.id}`,
+            textoVisivel: regra.textoVisivel,
+          },
+        } satisfies TrilhaSugerida,
+        objetivoAplicado: regra.condicao.objetivo,
+        pilar: curso.pilar,
       };
   }
   return null;

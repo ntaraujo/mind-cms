@@ -64,11 +64,11 @@ export interface ModeloRecomendacao {
     textoMascarado: string,
   ) => Effect.Effect<TemaDesafio | null, Error>;
   readonly justificar: (dados: {
-    readonly cargoMascarado: string;
     readonly lidera: PerfilAluno["lidera"];
     readonly objetivos: PerfilAluno["objetivos"];
     readonly tema: PerfilAluno["tema"];
-    readonly motivoMascarado: string;
+    readonly objetivoAplicado: PerfilAluno["objetivos"][number];
+    readonly pilar: CursoRecomendacao["pilar"];
   }) => Effect.Effect<string, Error>;
 }
 
@@ -284,24 +284,22 @@ export const criarRotasRecomendacao = (
                     .ler(context, context.usuarioId)
                     .pipe(Effect.timeout("10 seconds"));
                   const regras = yield* lerRegras(tx, context.empresaId);
-                  const sugestao = selecionarTrilhaParaPerfil(
+                  const selecao = selecionarTrilhaParaPerfil(
                     perfil,
                     regras,
                     fonte.cursos,
                   );
-                  if (sugestao === null)
+                  if (selecao === null)
                     return yield* Effect.fail(
                       errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
                     );
                   const texto = yield* modelo
                     .justificar({
-                      cargoMascarado: aplicarMascaramento(perfil.cargo).saida
-                        .texto,
                       lidera: perfil.lidera,
                       objetivos: perfil.objetivos,
                       tema: perfil.tema,
-                      motivoMascarado: aplicarMascaramento(sugestao.motivo)
-                        .saida.texto,
+                      objetivoAplicado: selecao.objetivoAplicado,
+                      pilar: selecao.pilar,
                     })
                     .pipe(Effect.timeout("10 seconds"));
                   const motivo = justificativaPerfilSchema.safeParse(texto);
@@ -325,7 +323,7 @@ export const criarRotasRecomendacao = (
                   return {
                     resultado: {
                       perfil,
-                      sugestao: { ...sugestao, motivo: motivo.data },
+                      sugestao: { ...selecao.sugestao, motivo: motivo.data },
                     },
                     saida: saida === null ? null : saida.id,
                   };
