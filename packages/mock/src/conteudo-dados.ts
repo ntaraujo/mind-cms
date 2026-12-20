@@ -115,18 +115,17 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
         if (origem === undefined)
           throw new Error(`Aula do módulo sem origem no seed: ${resumo.id}`);
         const publicada = origem.publicada;
+        const versaoPublicadaId = versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
         aulas.set(resumo.id, {
           id: resumo.id,
           moduloId: modulo.id,
           posicao: indice + 1,
           rascunho: publicada,
           publicada,
+          versaoPublicadaId,
         });
         aulasPublicadasAtuais.set(resumo.id, publicada);
-        versoes.set(
-          versaoConteudoIdSchema.parse(`semente-${resumo.id}`),
-          publicada,
-        );
+        versoes.set(versaoPublicadaId, publicada);
       }
     }
     fotografarTopologia(id);
