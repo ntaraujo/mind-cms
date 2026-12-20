@@ -1,5 +1,7 @@
 import {
   decidirRecomendacao,
+  eventoDominioIdSchema,
+  type AlunoPertenceAMinhaEmpresaCliente,
   atribuicoesParaRecomendacao,
   origemDeProgressoNoInicio,
   recomendadosParaInicio,
@@ -10,14 +12,17 @@ import {
   type AulaComContexto,
   type AulaId,
   type ContextoAutenticado,
+  type CursoParaContinuacao,
   type EventoAoVivoResumo,
   type InicioAluno,
   type JornadaComCursos,
   type MeuProgresso,
+  type MinhaConfiguracao,
   type Origem,
   type PerfilInicial,
   type ResultadoPerfilInicial,
   type PerfilAluno,
+  type UsuarioId,
 } from "@mind/contrato";
 import { Cause, Clock, Effect } from "effect";
 import { ORPCError } from "@orpc/server";
@@ -38,6 +43,57 @@ interface FontesDoAluno {
   readonly agenda: readonly EventoAoVivoResumo[];
 }
 
+interface CursoNaProjecao extends CursoParaContinuacao {
+  readonly aulasConcluidas: number;
+  readonly totalAulas: number;
+}
+
+type ProgressoNaProjecao = {
+  readonly cursos: readonly CursoNaProjecao[];
+  readonly aulasRefletidas: readonly AulaId[];
+};
+
+interface FontesDaProjecao {
+  readonly jornadas: readonly JornadaComCursos[];
+  readonly progresso: ProgressoNaProjecao;
+  readonly agenda: readonly EventoAoVivoResumo[];
+}
+
+/** Fonte administrativa explícita: o ator real não é substituído pelo aluno. */
+export interface FontesRecomendacaoAdministrativa {
+  readonly alunoPertenceAMinhaEmpresa: (
+    ator: ContextoAutenticado,
+  ) => AlunoPertenceAMinhaEmpresaCliente;
+  readonly ler: (
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+  ) => Effect.Effect<
+    FontesDaProjecao & {
+      readonly configuracao: Pick<
+        MinhaConfiguracao,
+        "obrigatorios" | "prioridades"
+      >;
+    },
+    Error
+  >;
+  readonly aula: (
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+    aulaId: AulaId,
+  ) => Effect.Effect<AulaComContexto, Error>;
+}
+
+const prepararProjecaoPropria = ({
+  progresso,
+  ...entradas
+}: FontesDoAluno): FontesDaProjecao => ({
+  ...entradas,
+  progresso: {
+    cursos: progresso.cursos,
+    aulasRefletidas: progresso.reflexoes.map(({ aulaId }) => aulaId),
+  },
+});
+
 export interface FontesRecomendacao {
   readonly configuracao: (
     contexto: ContextoAutenticado,
@@ -57,15 +113,12 @@ const origemAgenda: Origem = {
   textoVisivel: null,
 };
 
-const ultimaAtividade = ({
-  ultimaAtividadeEm,
-}: MeuProgresso["cursos"][number]) =>
+const ultimaAtividade = ({ ultimaAtividadeEm }: CursoParaContinuacao) =>
   ultimaAtividadeEm === null ? 0 : Date.parse(ultimaAtividadeEm);
 
 const gerarInicio = (
-  fontes: FontesRecomendacao,
-  contexto: ContextoAutenticado,
-  entradas: FontesDoAluno,
+  obterAula: (aulaId: AulaId) => Effect.Effect<AulaComContexto, Error>,
+  entradas: FontesDaProjecao,
   decisao: ReturnType<typeof decidirRecomendacao>,
   agora: string,
 ) =>
@@ -82,16 +135,14 @@ const gerarInicio = (
       cursosVisiveis,
     );
 
-    const refletidas = new Set(
-      entradas.progresso.reflexoes.map(({ aulaId }) => aulaId),
-    );
+    const refletidas = new Set(entradas.progresso.aulasRefletidas);
     let lembreteReflexao: InicioAluno["lembreteReflexao"] = null;
     procura: for (const curso of iniciados) {
       for (const { aulaId, situacao } of [...curso.aulas].reverse()) {
         if (situacao !== "concluida" || refletidas.has(aulaId)) continue;
-        const { aula } = yield* fontes
-          .aula(contexto, aulaId)
-          .pipe(Effect.timeout("10 seconds"));
+        const { aula } = yield* obterAula(aulaId).pipe(
+          Effect.timeout("10 seconds"),
+        );
         const bloco = aula.blocos.find(({ tipo }) => tipo === "aplique");
         if (bloco === undefined || bloco.tipo !== "aplique") continue;
         const acao = bloco.conteudo
@@ -150,7 +201,7 @@ const executar = <A, E>(operacao: Effect.Effect<A, E>) =>
     ),
   );
 
-const dadosDeOrdenacao = ({ progresso }: FontesDoAluno) => ({
+const dadosDeOrdenacao = ({ progresso }: FontesDaProjecao) => ({
   concluidos: new Set(
     progresso.cursos
       .filter(
@@ -170,10 +221,11 @@ export const criarRotasRecomendacao = (
   abrirBanco: ReturnType<typeof criarServicoBanco>,
   fontes: FontesRecomendacao,
   modelo: ModeloRecomendacao,
+  fontesAdministrativas: FontesRecomendacaoAdministrativa,
 ) => {
   const lerAtribuicoes = (
     contexto: ContextoAutenticado,
-    entradas: FontesDoAluno,
+    { jornadas }: Pick<FontesDaProjecao, "jornadas">,
   ) =>
     Effect.tryPromise({
       try: () => fontes.configuracao(contexto).minhaConfiguracao({}),
@@ -186,24 +238,58 @@ export const criarRotasRecomendacao = (
       Effect.map((configuracao) =>
         atribuicoesParaRecomendacao(
           configuracao,
-          entradas.jornadas.flatMap(({ cursos }) => cursos),
+          jornadas.flatMap(({ cursos }) => cursos),
         ),
       ),
     );
 
-  const calcular = (contexto: ContextoAutenticado) =>
+  const carregarPropria = (contexto: ContextoAutenticado) =>
+    Effect.gen(function* () {
+      const entradas = prepararProjecaoPropria(
+        yield* fontes.ler(contexto).pipe(Effect.timeout("10 seconds")),
+      );
+      return {
+        entradas,
+        atribuicoes: yield* lerAtribuicoes(contexto, entradas),
+      };
+    });
+
+  const carregarAdministrativa = (
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+  ) =>
+    fontesAdministrativas.ler(ator, alunoId).pipe(
+      Effect.timeout("10 seconds"),
+      Effect.map(({ configuracao, ...entradas }) => ({
+        entradas,
+        atribuicoes: atribuicoesParaRecomendacao(
+          configuracao,
+          entradas.jornadas.flatMap(({ cursos }) => cursos),
+        ),
+      })),
+    );
+
+  const calcular = <E>(
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+    carregar: Effect.Effect<
+      {
+        readonly entradas: FontesDaProjecao;
+        readonly atribuicoes: ReturnType<typeof atribuicoesParaRecomendacao>;
+      },
+      E
+    >,
+  ) =>
     Effect.scoped(
       Effect.gen(function* () {
         const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
-        const entradas = yield* fontes
-          .ler(contexto)
-          .pipe(Effect.timeout("10 seconds"));
-        const atribuicoes = yield* lerAtribuicoes(contexto, entradas);
+        const { entradas, atribuicoes } = yield* carregar;
+        const recorte = { empresaId: ator.empresaId, usuarioId: alunoId };
         const banco = yield* abrirBanco;
-        const decisao = yield* banco.executar(contexto, (tx) =>
+        const decisao = yield* banco.executar(ator, (tx) =>
           Effect.gen(function* () {
-            const dados = yield* lerDadosRecomendacao(tx, contexto);
-            const perfil = yield* lerPerfil(tx, contexto);
+            const dados = yield* lerDadosRecomendacao(tx, recorte);
+            const perfil = yield* lerPerfil(tx, recorte);
             return decidirRecomendacao({
               ...entradas,
               atribuicoes,
@@ -218,7 +304,122 @@ export const criarRotasRecomendacao = (
       }),
     );
 
+  const calcularPropria = (contexto: ContextoAutenticado) =>
+    calcular(contexto, contexto.usuarioId, carregarPropria(contexto));
+
+  type RecursoAdministrativo =
+    "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno";
+
+  const auditar = (
+    ator: ContextoAutenticado,
+    recurso: RecursoAdministrativo,
+    acao: "leitura_sensivel" | "acesso_negado",
+  ) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const banco = yield* abrirBanco;
+        const ocorridoEm = new Date(
+          yield* Clock.currentTimeMillis,
+        ).toISOString();
+        yield* banco.executar(ator, ({ registrarEvento }) =>
+          registrarEvento({
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "auditoria.registro_solicitado",
+            empresa: ator.empresaId,
+            ocorridoEm,
+            versao: 1,
+            payload: { usuarioId: ator.usuarioId, recurso, acao },
+          }),
+        );
+      }),
+    );
+
+  const calcularAdministrativa = (
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+    recurso: RecursoAdministrativo,
+    semPermissao: () => ORPCError<string, object>,
+    naoEncontrado: () => ORPCError<string, object>,
+  ) =>
+    Effect.gen(function* () {
+      if (!ator.papeis.includes("admin")) {
+        yield* auditar(ator, recurso, "acesso_negado");
+        return yield* Effect.fail(semPermissao());
+      }
+      const pertence = yield* Effect.tryPromise({
+        try: (signal) =>
+          fontesAdministrativas.alunoPertenceAMinhaEmpresa(ator)(
+            { usuarioId: alunoId },
+            { signal },
+          ),
+        catch: (causa) =>
+          new Error("Falha na leitura de vínculo do aluno na Identidade", {
+            cause: causa,
+          }),
+      }).pipe(Effect.timeout("10 seconds"));
+      if (!pertence) {
+        yield* auditar(ator, recurso, "acesso_negado");
+        return yield* Effect.fail(naoEncontrado());
+      }
+      return yield* calcular(
+        ator,
+        alunoId,
+        carregarAdministrativa(ator, alunoId),
+      );
+    });
+
   return {
+    inicioDoAluno: autenticada(recomendacaoContrato.inicioDoAluno).handler(
+      ({ context, input, errors }) =>
+        executar(
+          calcularAdministrativa(
+            context,
+            input.usuarioId,
+            "recomendacao.inicioDoAluno",
+            errors.SEM_PERMISSAO,
+            errors.NAO_ENCONTRADO,
+          ).pipe(
+            Effect.flatMap(({ entradas, decisao, agora }) =>
+              gerarInicio(
+                (aulaId) =>
+                  fontesAdministrativas.aula(context, input.usuarioId, aulaId),
+                entradas,
+                decisao,
+                agora,
+              ),
+            ),
+            Effect.tap(() =>
+              auditar(
+                context,
+                "recomendacao.inicioDoAluno",
+                "leitura_sensivel",
+              ),
+            ),
+          ),
+        ),
+    ),
+    ordemCatalogoDoAluno: autenticada(
+      recomendacaoContrato.ordemCatalogoDoAluno,
+    ).handler(({ context, input, errors }) =>
+      executar(
+        calcularAdministrativa(
+          context,
+          input.usuarioId,
+          "recomendacao.ordemCatalogoDoAluno",
+          errors.SEM_PERMISSAO,
+          errors.NAO_ENCONTRADO,
+        ).pipe(
+          Effect.map(({ decisao }) => decisao.ordem),
+          Effect.tap(() =>
+            auditar(
+              context,
+              "recomendacao.ordemCatalogoDoAluno",
+              "leitura_sensivel",
+            ),
+          ),
+        ),
+      ),
+    ),
     perfilInicial: autenticada(recomendacaoContrato.perfilInicial).handler(
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
@@ -271,7 +472,7 @@ export const criarRotasRecomendacao = (
               ...entradas,
               atribuicoes,
               ...dados,
-              ...dadosDeOrdenacao(entradas),
+              ...dadosDeOrdenacao(prepararProjecaoPropria(entradas)),
               perfil,
               agora,
             });
@@ -323,7 +524,7 @@ export const criarRotasRecomendacao = (
     porQue: autenticada(recomendacaoContrato.porQue).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const { decisao } = await executar(calcular(context));
+        const { decisao } = await executar(calcularPropria(context));
         const curso = decisao.ordem.cursos.find(
           ({ cursoId }) => cursoId === input.cursoId,
         );
@@ -338,9 +539,14 @@ export const criarRotasRecomendacao = (
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
         return executar(
-          calcular(context).pipe(
+          calcularPropria(context).pipe(
             Effect.flatMap(({ entradas, decisao, agora }) =>
-              gerarInicio(fontes, context, entradas, decisao, agora),
+              gerarInicio(
+                (aulaId) => fontes.aula(context, aulaId),
+                entradas,
+                decisao,
+                agora,
+              ),
             ),
           ),
         );
@@ -350,7 +556,9 @@ export const criarRotasRecomendacao = (
       ({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
         return executar(
-          calcular(context).pipe(Effect.map(({ decisao }) => decisao.ordem)),
+          calcularPropria(context).pipe(
+            Effect.map(({ decisao }) => decisao.ordem),
+          ),
         );
       },
     ),
