@@ -20,11 +20,6 @@ export interface FalhaEntregaMock {
   readonly causa: Error;
 }
 
-const comoErro = (causa: unknown): Error =>
-  causa instanceof Error
-    ? causa
-    : new Error("Valor lançado não é Error", { cause: causa });
-
 export type ResultadoSaidaMock =
   | { readonly estado: "entregue"; readonly evento: EventoDominio }
   | {
@@ -83,7 +78,10 @@ export class SaidaEventos {
           eventoId: evento.id,
           tipo: evento.tipo,
           etapa: "consumo",
-          causa: comoErro(falha),
+          causa:
+            falha instanceof Error
+              ? falha
+              : new Error("Valor lançado não é Error", { cause: falha }),
         });
       }
     }
@@ -96,7 +94,10 @@ export class SaidaEventos {
         falhasDeRegistro.push({
           ...falha,
           etapa: "registro_da_falha",
-          causa: comoErro(causa),
+          causa:
+            causa instanceof Error
+              ? causa
+              : new Error("Valor lançado não é Error", { cause: causa }),
         });
       }
     }
