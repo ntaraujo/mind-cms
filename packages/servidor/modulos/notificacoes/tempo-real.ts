@@ -166,7 +166,7 @@ export const criarFluxoNotificacoes = (
             .orderBy(asc(notificacoesEnviadas.sequencia)),
         );
         for (const linha of itens) {
-          if (terminou) return;
+          if (terminou) break;
           const item = montar(linha);
           yield withEventMeta(item, { id: item.id });
           cursor = linha.sequencia;
