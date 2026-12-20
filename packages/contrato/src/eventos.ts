@@ -14,12 +14,14 @@ import {
 
 import {
   aulaIdSchema,
+  certificadoIdSchema,
   cursoIdSchema,
   empresaIdSchema,
   eventoAoVivoIdSchema,
   eventoDominioIdSchema,
   jornadaIdSchema,
   matriculaIdSchema,
+  reflexaoIdSchema,
   usuarioIdSchema,
 } from "./ids";
 
@@ -32,6 +34,21 @@ const vinculoProgresso = z.strictObject({
 const aulaProgresso = vinculoProgresso.extend({
   aulaId: aulaIdSchema,
   ordemAula: z.int().positive(),
+});
+/** A reflexão nunca leva o texto do aluno, só a referência. */
+const reflexaoEnviada = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  reflexaoId: reflexaoIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const trilhaConcluida = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const certificadoEmitido = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  certificadoId: certificadoIdSchema,
 });
 const inscricaoAoVivo = z.strictObject({
   eventoId: eventoAoVivoIdSchema,
@@ -103,8 +120,9 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoComPayload("aula.iniciada", aulaProgresso),
   eventoComPayload("aula.concluida", aulaProgresso),
   eventoComPayload("curso.concluido", vinculoProgresso),
-  evento("trilha.concluida"),
-  evento("reflexao.enviada"),
+  eventoComPayload("trilha.concluida", trilhaConcluida),
+  eventoComPayload("reflexao.enviada", reflexaoEnviada),
+  eventoComPayload("certificado.emitido", certificadoEmitido),
   eventoComPayload("presenca.registrada", presencaAoVivo),
   eventoComPayload("inscricao.confirmada", inscricaoAoVivo),
   evento("evento.agendado"),
