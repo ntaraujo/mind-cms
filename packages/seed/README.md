@@ -22,3 +22,12 @@ cria contas ou sessões de login, matrículas, dados de progresso nem respostas 
 bem-estar. Isso depende dos módulos correspondentes na base de integração.
 A composição recebe um ator fictício apenas em memória, sem montar servidor
 HTTP, alterar autenticação ou publicar aplicação.
+
+O JSON da carga informa `conteudoPorReferencia.aulas` e
+`conteudoPorReferencia.documentos`: os nomes dos arquivos autorais (sem
+extensão) apontam para os IDs devolvidos pelo contrato desta base. Isso
+permite ao comando de avaliação resolver as referências dos casos
+versionados sem confundir o slug autoral com um ID do PostgreSQL. O mapa
+lista apenas conteúdo publicado nesta carga, não prova indexação e não
+substitui a verificação de pacote do aluno. Uma referência de vídeo não
+publicado fica ausente, sem ID fabricado.

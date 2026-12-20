@@ -3,7 +3,12 @@ import {
   empresasIniciais,
   lerDocumentosAutorais,
 } from "@mind/mock";
-import type { CursoId, JornadaId } from "@mind/contrato";
+import type {
+  AulaId,
+  CursoId,
+  DocumentoApoioId,
+  JornadaId,
+} from "@mind/contrato";
 import { criarClienteSeedLocal } from "@mind/servidor/seed-local";
 import { montarManifestoConteudoDemonstracao } from "./manifesto";
 import {
@@ -27,6 +32,7 @@ const arquivos = new Map(
 );
 montarManifestoConteudoDemonstracao(arquivos);
 const catalogo = carregarCatalogo(arquivos);
+const documentosAutorais = lerDocumentosAutorais(arquivos);
 const videosPendentes = [...catalogo.aulas.values()]
   .filter(({ publicada }) => publicada.tipo === "video")
   .map(({ slug }) => slug);
@@ -55,7 +61,7 @@ const dados: ConteudoDemonstracaoParaRotas = {
         })),
       })),
   })),
-  documentos: lerDocumentosAutorais(arquivos).map(({ dados }) => dados),
+  documentos: documentosAutorais.map(({ dados }) => dados),
 };
 
 const cliente = criarClienteSeedLocal();
@@ -72,7 +78,11 @@ const jornadaReal = (id: JornadaId) => {
   const jornada = catalogo.jornadas.find((item) => item.id === id);
   if (jornada === undefined)
     throw new Error(`Jornada de demonstração ausente: ${id}`);
-  return { nome: jornada.nome, id: buscar(conteudo.jornadas, jornada.nome) };
+  return {
+    nome: jornada.nome,
+    pilar: jornada.pilar,
+    id: buscar(conteudo.jornadas, jornada.nome),
+  };
 };
 
 const cursoReal = (id: CursoId) => {
@@ -84,6 +94,35 @@ const cursoReal = (id: CursoId) => {
     chave: `${jornada.nome}/${curso.base.titulo}`,
     id: buscar(conteudo.cursos, `${jornada.nome}/${curso.base.titulo}`),
   };
+};
+
+// Os casos do Tutor usam o nome do arquivo, não o ID do catálogo do mock.
+const conteudoPorReferencia = {
+  aulas: Object.fromEntries<AulaId>(
+    [...catalogo.cursos.values()].flatMap(({ base, aulas }) => {
+      const { pilar, nome } = jornadaReal(base.jornadaId);
+      return aulas.flatMap<readonly [string, AulaId]>(
+        ({ publicada, slug, moduloTitulo }) =>
+          publicada.tipo === "texto"
+            ? [
+                [
+                  `${pilar}-${slug}`,
+                  buscar(
+                    conteudo.aulas,
+                    `${nome}/${base.titulo}/${moduloTitulo}/${publicada.titulo}`,
+                  ),
+                ],
+              ]
+            : [],
+      );
+    }),
+  ),
+  documentos: Object.fromEntries<DocumentoApoioId>(
+    documentosAutorais.map(({ slug, dados }) => [
+      slug,
+      buscar(conteudo.documentos, dados.tipo),
+    ]),
+  ),
 };
 
 const empresas = await materializarEmpresasDemonstracao(
@@ -168,6 +207,7 @@ console.log(
         id: evento.id,
         sessoes: sessoes.map(({ id }) => id),
       })),
+      conteudoPorReferencia,
       videosPendentes,
       naoExecutado: [
         "contas e sessões",
