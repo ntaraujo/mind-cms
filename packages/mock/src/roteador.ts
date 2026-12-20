@@ -135,7 +135,9 @@ const carregarQuestionario = (arquivos: ArquivosConteudo) => {
   try {
     return questionarioBemEstarSchema.parse(JSON.parse(bruto));
   } catch (cause) {
-    throw new Error(`Questionário demonstrativo inválido: ${caminho}`, { cause });
+    throw new Error(`Questionário demonstrativo inválido: ${caminho}`, {
+      cause,
+    });
   }
 };
 

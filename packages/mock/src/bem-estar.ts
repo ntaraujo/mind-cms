@@ -162,24 +162,33 @@ export const criarMockBemEstar = (
 
   const rotas = contrato.bemEstar;
   return {
-    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(({ context }) => {
-      const meus = checkinsDe(context.empresaId, context.usuarioId);
-      const ponto = (momento: CheckinRegistrado["momento"]) => {
-        const checkin = meus.find((item) => item.registro.momento === momento);
-        return checkin === undefined
-          ? null
-          : { ...checkin.registro, resultados: checkin.resultados };
-      };
-      saida.registrar(context.empresaId, new Date(), {
-        tipo: "auditoria.registro_solicitado",
-        payload: {
-          usuarioId: context.usuarioId,
-          acao: "leitura_sensivel",
-          recurso: "bemEstar.minhaEvolucao",
-        },
-      });
-      return { inicial: ponto("inicial"), final: ponto("final") };
-    }),
+    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
+      async ({ context, errors }) => {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor)
+          throw errors.CONFLITO({
+            message: "O check-in de bem-estar está desligado na sua empresa",
+          });
+        const meus = checkinsDe(context.empresaId, context.usuarioId);
+        const ponto = (momento: CheckinRegistrado["momento"]) => {
+          const checkin = meus.find(
+            (item) => item.registro.momento === momento,
+          );
+          return checkin === undefined
+            ? null
+            : { ...checkin.registro, resultados: checkin.resultados };
+        };
+        saida.registrar(context.empresaId, new Date(), {
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: context.usuarioId,
+            acao: "leitura_sensivel",
+            recurso: "bemEstar.minhaEvolucao",
+          },
+        });
+        return { inicial: ponto("inicial"), final: ponto("final") };
+      },
+    ),
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("admin")) {

@@ -10,3 +10,5 @@ Rotas por oRPC: `questionarioAtivo`, `responderCheckin`, `minhaEvolucao` e `agre
 
 - A integração depende do contrato do #34: Progresso publica jornada e tema fechado somente sob consentimento vigente `bem-estar.reflexoes-temas`. Sem consentimento ou classificação envia tema nulo. Bem-estar não lê texto e só publica leitura agregada com cinco respondentes distintos por tema.
 - O contrato exige o `momento` da oferta que a pessoa respondeu, inicial ou final. Resposta de momento divergente é recusada antes da escrita. Repetições concorrentes também não duplicam a linha ou o evento. A UI deve usar o momento do formulário mostrado, sem promovê-lo a uma etapa nova em releitura.
+
+A ativação também protege `minhaEvolucao`: se a empresa desliga Bem-estar, a rota devolve `CONFLITO` antes de consultar ou auditar a evolução. Ao religar, a evolução armazenada volta a aparecer.

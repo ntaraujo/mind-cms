@@ -9,7 +9,11 @@ import {
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
 import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
-import { consentiuTemasReflexao, contrato, type ClienteContrato } from "@mind/contrato";
+import {
+  consentiuTemasReflexao,
+  contrato,
+  type ClienteContrato,
+} from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,

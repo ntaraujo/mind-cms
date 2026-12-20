@@ -107,7 +107,13 @@ export const criarRotasBemEstar = (
       },
     ),
     minhaEvolucao: autenticada(bemEstarContrato.minhaEvolucao).handler(
-      ({ context }) => rodar(lerMinhaEvolucao(context)),
+      async ({ context, errors }) => {
+        if (!(await lerBemEstarLigado(context)).valor)
+          throw errors.CONFLITO({
+            message: "O check-in de bem-estar está desligado na sua empresa",
+          });
+        return rodar(lerMinhaEvolucao(context));
+      },
     ),
     agregados: autenticada(bemEstarContrato.agregados).handler(
       async ({ context, input, errors }) => {
