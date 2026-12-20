@@ -60,8 +60,43 @@ export const criarRepositorioProgresso = (
       ),
   inserirMatricula: (dados: typeof matriculas.$inferInsert) =>
     db.insert(matriculas).values(dados),
+  concluirMatricula: (
+    cursoId: typeof matriculas.$inferSelect.cursoId,
+    data: Date,
+  ) =>
+    db
+      .update(matriculas)
+      .set({ concluidaEm: data })
+      .where(
+        and(
+          eq(matriculas.empresaId, titular.empresaId),
+          eq(matriculas.usuarioId, titular.usuarioId),
+          eq(matriculas.cursoId, cursoId),
+        ),
+      ),
   inserirAula: (dados: typeof aulas.$inferInsert) =>
     db.insert(aulas).values(dados),
+  atualizarAula: (
+    aulaId: typeof aulas.$inferSelect.aulaId,
+    dados: Pick<
+      typeof aulas.$inferInsert,
+      | "situacao"
+      | "posicaoSegundos"
+      | "trechos"
+      | "atualizadaEm"
+      | "concluidaEm"
+    >,
+  ) =>
+    db
+      .update(aulas)
+      .set(dados)
+      .where(
+        and(
+          eq(aulas.empresaId, titular.empresaId),
+          eq(aulas.usuarioId, titular.usuarioId),
+          eq(aulas.aulaId, aulaId),
+        ),
+      ),
   inserirCertificado: (dados: typeof certificados.$inferInsert) =>
     db.insert(certificados).values(dados),
   inserirReflexao: (dados: typeof reflexoes.$inferInsert) =>
