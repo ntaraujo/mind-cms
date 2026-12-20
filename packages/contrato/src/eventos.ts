@@ -1,12 +1,63 @@
+import { checkinRespondidoPayloadSchema } from "./bem-estar";
+import {
+  eventoAgendadoPayloadSchema,
+  gravacaoAnexadaPayloadSchema,
+  inscricaoConfirmadaPayloadSchema,
+  presencaRegistradaPayloadSchema,
+} from "./eventos-ao-vivo";
+import { notificacaoEnviadaPayloadSchema } from "./notificacoes";
+import { tutorRespondidoPayloadSchema } from "./tutor";
+import { payloadMidiaEnviadaSchema } from "./midia";
 import { z } from "zod";
-import { registroAuditoriaSolicitadoPayloadSchema } from "./auditoria";
-
 import {
   empresaCriadaPayloadSchema,
   pacoteAlteradoPayloadSchema,
 } from "./empresas";
-import { empresaIdSchema, eventoDominioIdSchema, usuarioIdSchema } from "./ids";
+import {
+  exclusaoUsuarioPayloadSchema,
+  expurgoMarcadorPayloadSchema,
+  pedidoTitularAtendidoPayloadSchema,
+  pedidoTitularCriadoPayloadSchema,
+  registroAuditoriaSolicitadoPayloadSchema,
+} from "./privacidade";
 
+import {
+  aulaIdSchema,
+  certificadoIdSchema,
+  cursoIdSchema,
+  empresaIdSchema,
+  eventoDominioIdSchema,
+  jornadaIdSchema,
+  matriculaIdSchema,
+  reflexaoIdSchema,
+  usuarioIdSchema,
+} from "./ids";
+
+const vinculoProgresso = z.strictObject({
+  matriculaId: matriculaIdSchema,
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const aulaProgresso = vinculoProgresso.extend({
+  aulaId: aulaIdSchema,
+  ordemAula: z.int().positive(),
+});
+/** A reflexão nunca leva o texto do aluno, só a referência. */
+const reflexaoEnviada = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  reflexaoId: reflexaoIdSchema,
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+});
+const trilhaConcluida = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  jornadaId: jornadaIdSchema,
+});
+const certificadoEmitido = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  certificadoId: certificadoIdSchema,
+});
 const envelopeEventoBase = z.strictObject({
   id: eventoDominioIdSchema,
   versao: z.int().positive(),
@@ -20,42 +71,62 @@ const evento = <const Tipo extends string>(tipo: Tipo) =>
     payload: z.never(),
   });
 
+const eventoComPayload = <const Tipo extends string, Payload extends z.ZodType>(
+  tipo: Tipo,
+  payload: Payload,
+) =>
+  envelopeEventoBase.extend({
+    tipo: z.literal(tipo),
+    payload,
+  });
+
 const eventoSistemaExemplo = envelopeEventoBase.extend({
   tipo: z.literal("sistema.exemplo"),
   payload: z.strictObject({}),
 });
 
-const eventoUsuario = <
-  const Tipo extends "usuario.criado" | "usuario.removido",
->(
-  tipo: Tipo,
-) =>
-  envelopeEventoBase.extend({
-    tipo: z.literal(tipo),
-    payload: z.strictObject({ usuarioId: usuarioIdSchema }),
-  });
+const eventoMidiaEnviada = envelopeEventoBase.extend({
+  tipo: z.literal("midia.enviada"),
+  payload: payloadMidiaEnviadaSchema,
+});
 
 export const eventoDominioSchema = z.discriminatedUnion("tipo", [
   eventoSistemaExemplo,
-  eventoUsuario("usuario.criado"),
-  eventoUsuario("usuario.removido"),
+  evento("usuario.criado").extend({
+    payload: z.strictObject({ usuarioId: usuarioIdSchema }),
+  }),
+  evento("titular.pedido_criado").extend({
+    payload: pedidoTitularCriadoPayloadSchema,
+  }),
+  evento("titular.pedido_atendido").extend({
+    payload: pedidoTitularAtendidoPayloadSchema,
+  }),
+  evento("usuario.removido").extend({ payload: exclusaoUsuarioPayloadSchema }),
+  evento("privacidade.exclusao_solicitada").extend({
+    payload: exclusaoUsuarioPayloadSchema,
+  }),
+  evento("privacidade.marcador_expurgo_agendado").extend({
+    payload: expurgoMarcadorPayloadSchema,
+  }),
   evento("auditoria.registro_solicitado").extend({
     payload: registroAuditoriaSolicitadoPayloadSchema,
   }),
   evento("aula.publicada"),
-  evento("matricula.criada"),
-  evento("aula.iniciada"),
-  evento("aula.concluida"),
-  evento("trilha.concluida"),
-  evento("reflexao.enviada"),
-  evento("presenca.registrada"),
-  evento("evento.agendado"),
-  evento("gravacao.anexada"),
+  eventoComPayload("matricula.criada", vinculoProgresso),
+  eventoComPayload("aula.iniciada", aulaProgresso),
+  eventoComPayload("aula.concluida", aulaProgresso),
+  eventoComPayload("curso.concluido", vinculoProgresso),
+  eventoComPayload("trilha.concluida", trilhaConcluida),
+  eventoComPayload("reflexao.enviada", reflexaoEnviada),
+  eventoComPayload("certificado.emitido", certificadoEmitido),
+  eventoComPayload("presenca.registrada", presencaRegistradaPayloadSchema),
+  eventoComPayload("inscricao.confirmada", inscricaoConfirmadaPayloadSchema),
+  eventoComPayload("evento.agendado", eventoAgendadoPayloadSchema),
+  eventoComPayload("gravacao.anexada", gravacaoAnexadaPayloadSchema),
   evento("documento_apoio.publicado"),
-  evento("tutor.respondido"),
-  evento("checkin.respondido"),
-  evento("sinal.recebido"),
-  evento("prioridade.definida"),
+  eventoComPayload("tutor.respondido", tutorRespondidoPayloadSchema),
+  eventoComPayload("checkin.respondido", checkinRespondidoPayloadSchema),
+  eventoComPayload("notificacao.enviada", notificacaoEnviadaPayloadSchema),
   envelopeEventoBase.extend({
     tipo: z.literal("empresa.criada"),
     payload: empresaCriadaPayloadSchema,
@@ -64,6 +135,7 @@ export const eventoDominioSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("pacote.alterado"),
     payload: pacoteAlteradoPayloadSchema,
   }),
+  eventoMidiaEnviada,
 ]);
 
 export type EventoDominio = z.infer<typeof eventoDominioSchema>;
