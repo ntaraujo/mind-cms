@@ -1,7 +1,13 @@
 import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
 import { criarLeituraBemEstarLigado } from "../../modulos/configuracao/leitura-bem-estar";
+import { criarRotasProgresso } from "../../modulos/progresso/rotas";
+import { criarServicoProgresso } from "../../modulos/progresso/servico";
+import {
+  FalhaDependenciaProgresso,
+  type DependenciasProgresso,
+} from "../../modulos/progresso/dependencias";
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
-import { contrato } from "@mind/contrato";
+import { consentiuTemasReflexao, contrato } from "@mind/contrato";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -82,5 +88,56 @@ export const criarRouter = (
     },
     empresas,
     midia: criarRotasMidia(autenticada, midia),
+  };
+};
+
+/** Composição de Progresso sem duplicar a rota pública de Privacidade. */
+export const criarRouterComProgresso = (
+  resolver: ResolvedorContextos,
+  banco: BancoComContexto,
+  dependencias: Omit<
+    DependenciasProgresso,
+    "mascararTexto" | "consentiuTemasReflexao"
+  >,
+  ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
+    ? Restante
+    : never
+) => {
+  const router = criarRouter(resolver, ...base);
+  const privacidade = createRouterClient(router.privacidade);
+  const falhaDaPrivacidade = <Causa>(operacao: string, causa: Causa) =>
+    new FalhaDependenciaProgresso({
+      operacao,
+      causa:
+        causa instanceof Error
+          ? causa
+          : new Error("Resposta inesperada do contrato", { cause: causa }),
+    });
+  return {
+    ...router,
+    progresso: criarRotasProgresso(
+      criarDefinidores(resolver),
+      banco,
+      criarServicoProgresso({
+        ...dependencias,
+        mascararTexto: (_contexto, texto) =>
+          Effect.tryPromise({
+            try: async () => (await privacidade.mascararTexto({ texto })).texto,
+            catch: (causa) => falhaDaPrivacidade("mascarar reflexão", causa),
+          }),
+        consentiuTemasReflexao: () =>
+          Effect.tryPromise({
+            try: async () =>
+              consentiuTemasReflexao(
+                (await privacidade.minhaPrivacidade()).consentimentos,
+              ),
+            catch: (causa) =>
+              falhaDaPrivacidade(
+                "consultar consentimento para temas de reflexão",
+                causa,
+              ),
+          }),
+      }),
+    ),
   };
 };

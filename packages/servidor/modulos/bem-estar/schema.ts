@@ -7,6 +7,8 @@ import type {
   QuestionarioBemEstar,
   QuestionarioBemEstarId,
   ResponderCheckin,
+  ReflexaoId,
+  TemaDesafio,
   ResultadoPorPilarBemEstar,
   UsuarioId,
 } from "@mind/contrato";
@@ -160,4 +162,32 @@ export const bemEstarConclusoes = pgTable.withRLS(
       }),
     ];
   },
+);
+
+/** Projeção sem palavras da reflexão; o titular opaco só conta pessoas distintas. */
+export const bemEstarTemas = pgTable.withRLS(
+  "bem_estar_temas",
+  {
+    reflexaoId: text("reflexao_id").$type<ReflexaoId>().primaryKey(),
+    empresaId: empresa(),
+    usuarioId: usuario(),
+    jornadaId: text("jornada_id").$type<JornadaId>().notNull(),
+    tema: text("tema").$type<TemaDesafio>().notNull(),
+    ocorridoEm: instante("ocorrido_em"),
+  },
+  (t) => [
+    index("bem_estar_tema_empresa_periodo").on(t.empresaId, t.ocorridoEm),
+    index("bem_estar_tema_empresa_jornada_periodo").on(
+      t.empresaId,
+      t.jornadaId,
+      t.ocorridoEm,
+    ),
+    index("bem_estar_tema_empresa_usuario").on(t.empresaId, t.usuarioId),
+    pgPolicy("bem_estar_tema_empresa", {
+      for: "all",
+      to: papelAplicacao,
+      using: escopoEmpresa(t.empresaId),
+      withCheck: escopoEmpresa(t.empresaId),
+    }),
+  ],
 );

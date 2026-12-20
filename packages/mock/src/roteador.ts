@@ -2,6 +2,7 @@ import { createRouterClient } from "@orpc/server";
 
 import {
   aplicarMascaramento,
+  consentiuTemasReflexao,
   contrato,
   type ContextoAutenticado,
   type RemoverTitularCliente,
@@ -186,6 +187,7 @@ export const criarMock = (
     removerTitularNaoIntegrado,
     saida,
   );
+  const clientePrivacidade = createRouterClient(mockPrivacidade);
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
     (empresaId) => empresas.get(empresaId)?.pacote,
@@ -775,14 +777,20 @@ export const criarMock = (
         };
       }),
       enviarReflexao: autenticada(contrato.progresso.enviarReflexao).handler(
-        ({ input, context, errors }) => {
+        async ({ input, context, errors }) => {
           const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
           if (aula === undefined) throw errors.NAO_ENCONTRADO();
+          const { texto } = await clientePrivacidade.mascararTexto({
+            texto: input.texto,
+          });
+          const { consentimentos } =
+            await clientePrivacidade.minhaPrivacidade();
           return estado.enviarReflexao(
             context.usuarioId,
             aula,
-            input.texto,
+            texto,
             new Date(),
+            consentiuTemasReflexao(consentimentos),
           );
         },
       ),
@@ -792,6 +800,14 @@ export const criarMock = (
         estado.definirMeta(context.usuarioId, input.aulasPorSemana);
         return estado.metaSemanal(context.usuarioId, new Date());
       }),
+      lerCertificados: autenticada(contrato.progresso.lerCertificados).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return {
+            certificados: [...estado.aluno(context.usuarioId).certificados],
+          };
+        },
+      ),
       selo: publica(contrato.progresso.selo).handler(({ input, errors }) => {
         for (const aluno of estado.alunos()) {
           const certificado = aluno.certificados.find(

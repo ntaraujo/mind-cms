@@ -3,7 +3,7 @@ import { and, eq, lte } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import { bemEstarCheckins, bemEstarConclusoes } from "./schema";
+import { bemEstarCheckins, bemEstarConclusoes, bemEstarTemas } from "./schema";
 
 export const consumirEventoBemEstar = (
   transacao: TransacaoComContexto,
@@ -32,11 +32,36 @@ export const consumirEventoBemEstar = (
         .insert(bemEstarConclusoes)
         .values({ empresaId, usuarioId, jornadaId, concluidaEm })
         .onConflictDoNothing();
+    } else if (evento.tipo === "reflexao.enviada") {
+      const {
+        empresa: empresaId,
+        payload: { usuarioId, jornadaId, reflexaoId, tema },
+      } = evento;
+      if (tema === null) return;
+      yield* transacao.consultas
+        .insert(bemEstarTemas)
+        .values({
+          reflexaoId,
+          empresaId,
+          usuarioId,
+          jornadaId,
+          tema,
+          ocorridoEm: new Date(evento.ocorridoEm),
+        })
+        .onConflictDoNothing();
     } else if (evento.tipo === "usuario.removido") {
       const {
         empresa,
         payload: { usuarioId },
       } = evento;
+      yield* transacao.consultas
+        .delete(bemEstarTemas)
+        .where(
+          and(
+            eq(bemEstarTemas.empresaId, empresa),
+            eq(bemEstarTemas.usuarioId, usuarioId),
+          ),
+        );
       yield* transacao.consultas
         .delete(bemEstarConclusoes)
         .where(

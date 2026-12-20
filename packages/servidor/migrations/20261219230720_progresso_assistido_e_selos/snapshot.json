@@ -1,0 +1,650 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b9b3dbaf-970d-4ad4-a575-35c7fec2513a",
+  "prevIds": [
+    "9291c240-47fc-417d-8667-c9fac527a534"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "selos_publicos"
+      ],
+      "writes": [
+        "s|tbl|public.selos_publicos",
+        "n|tbl|public.selos_publicos",
+        "e|tbl|public.selos_publicos",
+        "n|rel|public.selos_publicos",
+        "n|type|public.selos_publicos",
+        "n|rel|public.selos_publicos_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "certificados",
+        "alvo"
+      ],
+      "writes": [
+        "s|col|public.certificados.alvo",
+        "n|col|public.certificados.alvo",
+        "e|col|public.certificados.alvo"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "progresso_aulas",
+        "trechos_assistidos"
+      ],
+      "writes": [
+        "s|col|public.progresso_aulas.trechos_assistidos",
+        "n|col|public.progresso_aulas.trechos_assistidos",
+        "e|col|public.progresso_aulas.trechos_assistidos"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "reflexoes",
+        "curso_id"
+      ],
+      "writes": [
+        "s|col|public.reflexoes.curso_id",
+        "n|col|public.reflexoes.curso_id",
+        "e|col|public.reflexoes.curso_id"
+      ],
+      "reads": [
+        "n|tbl|public.reflexoes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "reflexoes",
+        "pergunta"
+      ],
+      "writes": [
+        "s|col|public.reflexoes.pergunta",
+        "n|col|public.reflexoes.pergunta",
+        "e|col|public.reflexoes.pergunta"
+      ],
+      "reads": [
+        "n|tbl|public.reflexoes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "certificados",
+        "tipo"
+      ],
+      "writes": [
+        "s|col|public.certificados.tipo",
+        "n|col|public.certificados.tipo",
+        "e|col|public.certificados.tipo"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "certificados",
+        "alvo_id"
+      ],
+      "writes": [
+        "s|col|public.certificados.alvo_id",
+        "n|col|public.certificados.alvo_id",
+        "e|col|public.certificados.alvo_id"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "progresso_aulas",
+        "posicao_atual_segundos"
+      ],
+      "writes": [
+        "s|colprop|public.progresso_aulas.posicao_atual_segundos.type",
+        "s|colprop|public.progresso_aulas.posicao_atual_segundos.default"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public",
+        "n|col|public.progresso_aulas.posicao_atual_segundos"
+      ],
+      "sqlHash": "ad4c70cd3ea87704"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "progresso_aulas",
+        "tempo_assistido_segundos"
+      ],
+      "writes": [
+        "s|colprop|public.progresso_aulas.tempo_assistido_segundos.type",
+        "s|colprop|public.progresso_aulas.tempo_assistido_segundos.default"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public",
+        "n|col|public.progresso_aulas.tempo_assistido_segundos"
+      ],
+      "sqlHash": "b17ecb46e58e98d0"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "certificados",
+        "certificados_alvo_unico"
+      ],
+      "writes": [
+        "s|idx|public.certificados_alvo_unico",
+        "n|idx|public.certificados_alvo_unico",
+        "e|idx|public.certificados_alvo_unico",
+        "n|rel|public.certificados_alvo_unico"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public",
+        "n|col|public.certificados.empresa_id",
+        "n|col|public.certificados.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "selos_publicos"
+      ],
+      "writes": [
+        "s|pol|public.selos_publicos.selos_publicos_emissao_do_titular",
+        "n|pol|public.selos_publicos.selos_publicos_emissao_do_titular",
+        "e|pol|public.selos_publicos.selos_publicos_emissao_do_titular"
+      ],
+      "reads": [
+        "n|tbl|public.selos_publicos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.selos_publicos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "selos_publicos"
+      ],
+      "writes": [
+        "s|pol|public.selos_publicos.selos_publicos_consulta_por_codigo",
+        "n|pol|public.selos_publicos.selos_publicos_consulta_por_codigo",
+        "e|pol|public.selos_publicos.selos_publicos_consulta_por_codigo"
+      ],
+      "reads": [
+        "n|tbl|public.selos_publicos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.selos_publicos"
+      ]
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "certificados"
+      ],
+      "writes": [
+        "s|pol|public.certificados.certificados_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "385b5b6a63add063"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conclusoes"
+      ],
+      "writes": [
+        "s|pol|public.conclusoes.conclusoes_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.conclusoes",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "36960476939b77ce"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "matriculas"
+      ],
+      "writes": [
+        "s|pol|public.matriculas.matriculas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.matriculas",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "418b5d911f4187b2"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metas_semanais"
+      ],
+      "writes": [
+        "s|pol|public.metas_semanais.metas_semanais_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metas_semanais",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "b0c126800936012a"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "progresso_aulas"
+      ],
+      "writes": [
+        "s|pol|public.progresso_aulas.progresso_aulas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "7f42c70466941e84"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "selos_publicos",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "certificados",
+        "name": "alvo",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "progresso_aulas",
+        "name": "trechos_assistidos",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reflexoes",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reflexoes",
+        "name": "pergunta",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "codigo_selo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "titulo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "pessoa",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "emitido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "selos_publicos_pkey",
+        "columns": [
+          "codigo_selo"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "selos_publicos_emissao_do_titular",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"selos_publicos\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"selos_publicos\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "selos_publicos",
+        "name": "selos_publicos_consulta_por_codigo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"selos_publicos\".\"codigo_selo\" = current_setting('app.codigo_selo', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"certificados\",\"tipo\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"certificados\",\"alvo_id\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"progresso_aulas\",\"posicao_atual_segundos\"]",
+      "set": {
+        "type": "double precision"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"progresso_aulas\",\"tempo_assistido_segundos\"]",
+      "set": {
+        "type": "double precision"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"certificados_alvo_unico\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "(\"alvo\"->>'tipo')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "(coalesce(\"alvo\"->>'cursoId', \"alvo\"->>'jornadaId'))",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"certificados\",\"certificados_por_empresa\"]",
+      "set": {
+        "using": "\"certificados\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"certificados\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "\"certificados\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"certificados\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"conclusoes\",\"conclusoes_por_empresa\"]",
+      "set": {
+        "using": "\"conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "\"conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"matriculas\",\"matriculas_por_empresa\"]",
+      "set": {
+        "using": "\"matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"matriculas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "\"matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"matriculas\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"metas_semanais\",\"metas_semanais_por_empresa\"]",
+      "set": {
+        "using": "\"metas_semanais\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"metas_semanais\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "\"metas_semanais\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"metas_semanais\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"progresso_aulas\",\"progresso_aulas_por_empresa\"]",
+      "set": {
+        "using": "\"progresso_aulas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"progresso_aulas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "\"progresso_aulas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"progresso_aulas\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    }
+  ]
+}

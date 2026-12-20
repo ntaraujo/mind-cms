@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pilarSchema } from "./conteudo";
 import { consentimentoIdSchema, jornadaIdSchema, usuarioIdSchema } from "./ids";
 import { finalidadeConsentimentoSchema } from "./privacidade";
+import type { TemaDesafio } from "./recomendacao";
 import { rotaAutenticada } from "./rota";
 
 export const questionarioBemEstarIdSchema = z
@@ -111,6 +112,14 @@ export type CheckinRespondidoPayload = z.infer<
 >;
 
 export const minimoRespondentesBemEstar = 5;
+
+export const rotuloTemaBemEstar = {
+  "pressao-e-decisao": "Pressão e decisão",
+  "foco-e-energia": "Foco e energia",
+  "sentido-no-trabalho": "Sentido no trabalho",
+  "conversas-e-conflito": "Conversas e conflitos",
+  "time-e-confianca": "Time e confiança",
+} satisfies Record<TemaDesafio, string>;
 
 export const filtroAgregadosBemEstarSchema = z.strictObject({
   inicio: z.iso.datetime(),

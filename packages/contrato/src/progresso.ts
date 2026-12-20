@@ -9,6 +9,83 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
+import { finalidadeTemasReflexao, type Consentimento } from "./privacidade";
+import type { TemaDesafio } from "./recomendacao";
+
+export const consentiuTemasReflexao = (
+  consentimentosVigentes: readonly Consentimento[],
+): boolean =>
+  consentimentosVigentes.some(
+    (registro) =>
+      registro.finalidade === finalidadeTemasReflexao &&
+      registro.decisao === "concedido",
+  );
+
+/** Regra lexical local de Progresso para a taxonomia já usada no produto.
+ * A composição só chama após o mascaramento e autorização específica.
+ * Sem correspondência, não há tema; se empatar, vale a ordem documentada.
+ */
+const sinaisPorTema: readonly [TemaDesafio, readonly string[]][] = [
+  [
+    "pressao-e-decisao",
+    ["decid", "decis", "pressa", "prazo", "urgen", "escolh", "incert"],
+  ],
+  [
+    "foco-e-energia",
+    [
+      "foco",
+      "focar",
+      "distra",
+      "interr",
+      "cansa",
+      "energi",
+      "burno",
+      "esgot",
+      "sobrec",
+      "ansie",
+      "reuni",
+    ],
+  ],
+  [
+    "sentido-no-trabalho",
+    ["sentid", "propo", "motiv", "signif", "desan", "valor"],
+  ],
+  [
+    "conversas-e-conflito",
+    ["conver", "confli", "discor", "dific", "brig", "tensa"],
+  ],
+  [
+    "time-e-confianca",
+    ["time", "equip", "confi", "segur", "lider", "feedb", "colab"],
+  ],
+];
+
+const palavras = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((palavra) => palavra.length >= 4);
+
+/** Encaixa a resposta aberta (já mascarada) num tema da lista, ou em nenhum. */
+export const classificarTemaReflexao = (
+  textoMascarado: string,
+): TemaDesafio | null => {
+  const termos = palavras(textoMascarado);
+  let melhor: TemaDesafio | null = null;
+  let maiorContagem = 0;
+  for (const [tema, sinais] of sinaisPorTema) {
+    const contagem = termos.filter((termo) =>
+      sinais.some((sinal) => termo.startsWith(sinal)),
+    ).length;
+    if (contagem > maiorContagem) {
+      melhor = tema;
+      maiorContagem = contagem;
+    }
+  }
+  return melhor;
+};
 
 export const situacaoAulaSchema = z.enum([
   "nao_iniciada",
@@ -230,6 +307,11 @@ export const progressoContrato = {
     base
       .input(z.strictObject({ aulasPorSemana: aulasPorSemanaSchema }))
       .output(metaSemanalSchema),
+  ),
+  lerCertificados: rotaAutenticada((base) =>
+    base.output(
+      z.strictObject({ certificados: z.array(certificadoSchema).readonly() }),
+    ),
   ),
   selo: rotaPublica((base) =>
     base
