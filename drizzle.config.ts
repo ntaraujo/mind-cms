@@ -9,6 +9,7 @@ export default defineConfig({
   dialect: "postgresql",
   schema: [
     "./packages/servidor/src/banco/schema.ts",
+    "./packages/servidor/modulos/eventos-ao-vivo/schema.ts",
     "./packages/servidor/modulos/midia/schema.ts",
   ],
   out: "./packages/servidor/migrations",
