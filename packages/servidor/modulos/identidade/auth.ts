@@ -26,7 +26,9 @@ import {
   chaveApiIdSchema,
   chaveApiSchema,
   escoposChaveSchema,
+  membroDaEmpresaSchema,
   type ChaveApi,
+  type MembroDaEmpresa,
   senhaMinima,
   senhaMaxima,
   nomeChaveApiMaximo,
@@ -462,6 +464,58 @@ export const criarOperacoesIdentidade = (
       executar(async (tx, auth) => {
         await contextoDaEmpresa(tx, contexto);
         await auth.api.deleteApiKey({ headers, body: { keyId: id } });
+      }),
+    listarMembros: (contexto: ContextoAutenticado) =>
+      executar(async (tx) => {
+        await contextoDaEmpresa(tx, contexto);
+        const linhas = await tx
+          .select({
+            usuarioId: membroIdentidade.userId,
+            nome: usuarioIdentidade.name,
+            email: usuarioIdentidade.email,
+            papel: membroIdentidade.role,
+          })
+          .from(membroIdentidade)
+          .innerJoin(
+            usuarioIdentidade,
+            eq(usuarioIdentidade.id, membroIdentidade.userId),
+          )
+          .where(eq(membroIdentidade.organizationId, contexto.empresaId))
+          .orderBy(membroIdentidade.createdAt, membroIdentidade.id);
+        const membros: MembroDaEmpresa[] = linhas.map((linha) =>
+          membroDaEmpresaSchema.parse({
+            usuarioId: linha.usuarioId,
+            nome: linha.nome,
+            email: linha.email,
+            papeis: [linha.papel],
+            // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
+            // como o contrato prevê, sem ler tabela alheia.
+            cargo: null,
+          }),
+        );
+        // Nome e e-mail de terceiros: leitura sensível auditada na mesma
+        // transação, publicada só depois do commit.
+        const evento = {
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "auditoria.registro_solicitado",
+          versao: 1,
+          empresa: contexto.empresaId,
+          ocorridoEm: new Date().toISOString(),
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "leitura_sensivel",
+            recurso: "identidade.membrosDaEmpresa",
+          },
+        } satisfies EventoDominio;
+        await tx.insert(eventosSaida).values({
+          id: evento.id,
+          tipo: evento.tipo,
+          versao: evento.versao,
+          empresaId: evento.empresa,
+          ocorridoEm: evento.ocorridoEm,
+          payload: evento.payload,
+        });
+        return { membros, evento };
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
       executar(async (tx, auth) => {

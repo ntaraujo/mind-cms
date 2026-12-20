@@ -155,6 +155,18 @@ export const rotasIdentidade = (
         operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
       );
     }),
+    membrosDaEmpresa: autenticada(procedimento.membrosDaEmpresa).handler(
+      async ({ context }) => {
+        await papelAdmin(context, "identidade.membrosDaEmpresa");
+        const listagem = await executarIdentidade(
+          operacoes.listarMembros(context),
+        );
+        await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [listagem.evento]),
+        );
+        return listagem.membros;
+      },
+    ),
     chavesApi: {
       listar: autenticada(procedimento.chavesApi.listar).handler(
         async ({ context }) => {
