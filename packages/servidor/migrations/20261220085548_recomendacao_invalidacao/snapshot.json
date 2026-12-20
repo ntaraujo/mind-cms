@@ -3,9 +3,7 @@
   "version": "9",
   "dialect": "postgres",
   "id": "6c1d079c-9767-4b29-b12f-003db7557218",
-  "prevIds": [
-    "a5e8bb45-2977-46cc-8647-0ff6a0005e38"
-  ],
+  "prevIds": ["a5e8bb45-2977-46cc-8647-0ff6a0005e38"],
   "footprints": [
     {
       "statementType": "add_column",
@@ -20,10 +18,7 @@
         "n|col|public.recomendacao_calculadas.invalidada_em",
         "e|col|public.recomendacao_calculadas.invalidada_em"
       ],
-      "reads": [
-        "n|tbl|public.recomendacao_calculadas",
-        "n|sch|public"
-      ]
+      "reads": ["n|tbl|public.recomendacao_calculadas", "n|sch|public"]
     }
   ],
   "deltas": [

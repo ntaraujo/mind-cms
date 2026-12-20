@@ -3,17 +3,11 @@
   "version": "9",
   "dialect": "postgres",
   "id": "e302fa1c-1ff3-4df9-8e2c-e9c6c04978c8",
-  "prevIds": [
-    "6c1d079c-9767-4b29-b12f-003db7557218"
-  ],
+  "prevIds": ["6c1d079c-9767-4b29-b12f-003db7557218"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "recomendacao_perfis"
-      ],
+      "statementTarget": ["table", "public", "recomendacao_perfis"],
       "writes": [
         "s|tbl|public.recomendacao_perfis",
         "n|tbl|public.recomendacao_perfis",
@@ -22,17 +16,11 @@
         "n|type|public.recomendacao_perfis",
         "n|rel|public.recomendacao_perfis_pkey"
       ],
-      "reads": [
-        "n|sch|public"
-      ]
+      "reads": ["n|sch|public"]
     },
     {
       "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
-        "recomendacao_perfis"
-      ],
+      "statementTarget": ["table", "public", "recomendacao_perfis"],
       "writes": [
         "s|pol|public.recomendacao_perfis.recomendacao_perfis_empresa",
         "n|pol|public.recomendacao_perfis.recomendacao_perfis_empresa",
@@ -126,10 +114,7 @@
         "schema": "public",
         "table": "recomendacao_perfis",
         "name": "recomendacao_perfis_pkey",
-        "columns": [
-          "empresa_id",
-          "usuario_id"
-        ],
+        "columns": ["empresa_id", "usuario_id"],
         "nameExplicit": false,
         "entityType": "pks"
       }
@@ -142,9 +127,7 @@
         "name": "recomendacao_perfis_empresa",
         "as": "PERMISSIVE",
         "for": "ALL",
-        "roles": [
-          "mind_app"
-        ],
+        "roles": ["mind_app"],
         "using": "\"recomendacao_perfis\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
         "withCheck": "\"recomendacao_perfis\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
         "entityType": "policies"
