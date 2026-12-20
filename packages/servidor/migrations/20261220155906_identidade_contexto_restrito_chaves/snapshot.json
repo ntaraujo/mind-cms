@@ -1,0 +1,107 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5e2f6459-6dd7-4cdc-a18d-4b3be4685574",
+  "prevIds": [
+    "64d25e37-7882-480e-a92f-12e453d91628"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|pol|public.identidade_sessao.identidade_sessao_propria_leitura",
+        "n|pol|public.identidade_sessao.identidade_sessao_propria_leitura",
+        "e|pol|public.identidade_sessao.identidade_sessao_propria_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_sessao"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|pol|public.identidade_sessao.identidade_sessao_propria_exclusao",
+        "n|pol|public.identidade_sessao.identidade_sessao_propria_exclusao",
+        "e|pol|public.identidade_sessao.identidade_sessao_propria_exclusao"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_sessao"
+      ]
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_usuario"
+      ],
+      "writes": [
+        "s|pol|public.identidade_usuario.identidade_usuario_membro_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "8515695ab859b9f4"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_propria_leitura",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_contexto_empresa', true) = 'sim' and \"identidade_sessao\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_propria_exclusao",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "current_setting('app.identidade_contexto_empresa', true) = 'sim' and \"identidade_sessao\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"identidade_usuario\",\"identidade_usuario_membro_empresa\"]",
+      "set": {
+        "using": "current_setting('app.identidade_contexto_empresa', true) = 'sim' and exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = \"identidade_usuario\".\"id\")"
+      }
+    }
+  ]
+}

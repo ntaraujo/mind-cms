@@ -1,0 +1,50 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "64d25e37-7882-480e-a92f-12e453d91628",
+  "prevIds": [
+    "53a26377-3b6f-4635-b44a-5d50d10a7152",
+    "4ec3f53c-bd33-4ee6-a112-215d64b9eb7c",
+    "64bfa9ea-e3c1-42cd-b0cf-0004169414b7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_usuario"
+      ],
+      "writes": [
+        "s|pol|public.identidade_usuario.identidade_usuario_membro_empresa",
+        "n|pol|public.identidade_usuario.identidade_usuario_membro_empresa",
+        "e|pol|public.identidade_usuario.identidade_usuario_membro_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_usuario"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "identidade_usuario_membro_empresa",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "exists (select 1 from identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = \"identidade_usuario\".\"id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

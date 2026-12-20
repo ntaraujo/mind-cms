@@ -155,6 +155,39 @@ export const rotasIdentidade = (
         operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
       );
     }),
+    membrosDaEmpresa: autenticada(procedimento.membrosDaEmpresa).handler(
+      async ({ context }) => {
+        await papelAdmin(context, "identidade.membrosDaEmpresa");
+        const listagem = await executarIdentidade(
+          operacoes.listarMembros(context),
+        );
+        await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [listagem.evento]),
+        );
+        return listagem.membros;
+      },
+    ),
+    chavesApi: {
+      listar: autenticada(procedimento.chavesApi.listar).handler(
+        async ({ context }) => {
+          await papelAdmin(context, "identidade.chavesApi.listar");
+          return executarIdentidade(operacoes.listarChaves(context));
+        },
+      ),
+      criar: autenticada(procedimento.chavesApi.criar).handler(
+        async ({ context, input }) => {
+          await papelAdmin(context, "identidade.chavesApi.criar");
+          return executarIdentidade(operacoes.criarChave(context, input));
+        },
+      ),
+      revogar: autenticada(procedimento.chavesApi.revogar).handler(
+        async ({ context, input }) => {
+          await papelAdmin(context, "identidade.chavesApi.revogar");
+          await executarIdentidade(operacoes.revogarChave(context, input.id));
+          return null;
+        },
+      ),
+    },
     cadastrarAluno: autenticada(procedimento.cadastrarAluno).handler(
       async ({ context, input }) => {
         await papelAdmin(context, "identidade.cadastrarAluno");
