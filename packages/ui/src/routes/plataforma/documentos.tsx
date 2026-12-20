@@ -152,7 +152,13 @@ function EdicaoDocumento({
           ) : null}
           Salvar rascunho
         </Button>
-        <Button variant="outline" onClick={aoFechar}>
+        <Button
+          variant="outline"
+          aria-disabled={salvando}
+          onClick={() => {
+            if (!salvando) aoFechar();
+          }}
+        >
           Cancelar
         </Button>
       </div>

@@ -194,7 +194,10 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
             variant="ghost"
             size="icon"
             aria-label="Fechar a nova empresa"
-            onClick={aoFechar}
+            aria-disabled={enviando}
+            onClick={() => {
+              if (!enviando) aoFechar();
+            }}
           >
             <X aria-hidden />
           </Button>
@@ -369,7 +372,14 @@ function Retencao({ empresa }: { empresa: Empresa }) {
           ) : null}
           Salvar
         </Button>
-        <Button type="button" variant="outline" onClick={() => alternar(false)}>
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={salvando}
+          onClick={() => {
+            if (!salvando) alternar(false);
+          }}
+        >
           Cancelar
         </Button>
       </div>
@@ -456,7 +466,13 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
                 ) : null}
                 Salvar pacote
               </Button>
-              <Button variant="outline" onClick={() => setEditando(false)}>
+              <Button
+                variant="outline"
+                aria-disabled={salvando}
+                onClick={() => {
+                  if (!salvando) setEditando(false);
+                }}
+              >
                 Cancelar
               </Button>
             </div>

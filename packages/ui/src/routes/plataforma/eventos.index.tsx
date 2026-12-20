@@ -121,10 +121,14 @@ function NovoEvento({
   empresaId,
   jornadas,
   aoFechar,
+  enviando,
+  setEnviando,
 }: {
   empresaId: EmpresaId;
   jornadas: readonly Jornada[];
   aoFechar: () => void;
+  enviando: boolean;
+  setEnviando: (enviando: boolean) => void;
 }) {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
@@ -135,7 +139,6 @@ function NovoEvento({
   const [duracao, setDuracao] = useState("60");
   const [modalidade, setModalidade] = useState<ModalidadeEvento>("online");
   const [local, setLocal] = useState("");
-  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const jornada = jornadas.find((item) => item.id === jornadaId);
@@ -167,8 +170,8 @@ function NovoEvento({
         { signal },
       ),
     );
-    setEnviando(false);
     if (!resultado.ok) {
+      setEnviando(false);
       setErro(motivoDaFalha("criar o evento", resultado));
       return;
     }
@@ -177,6 +180,7 @@ function NovoEvento({
       params: { eventoId: resultado.valor.id },
       search: { empresa: empresaId },
     });
+    setEnviando(false);
   };
 
   return (
@@ -190,7 +194,10 @@ function NovoEvento({
             variant="ghost"
             size="icon"
             aria-label="Fechar o novo evento"
-            onClick={aoFechar}
+            aria-disabled={enviando}
+            onClick={() => {
+              if (!enviando) aoFechar();
+            }}
           >
             <X aria-hidden />
           </Button>
@@ -324,7 +331,8 @@ function TelaEventos() {
   const { empresas, agenda, jornadas } = Route.useLoaderData();
   const empresa = empresaEscolhida(Route.useSearch());
   const navegar = useNavigate({ from: Route.fullPath });
-  const [criando, setCriando] = useState(false);
+  const [criando, setCriando] = useState<EmpresaId | null>(null);
+  const [enviando, setEnviando] = useState(false);
   const agora = new Date();
   const abertos = agenda.filter(
     (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
@@ -338,8 +346,8 @@ function TelaEventos() {
       <CabecalhoTela
         titulo="Eventos"
         acao={
-          criando || empresa === null ? null : (
-            <Button onClick={() => setCriando(true)}>
+          criando !== null || empresa === null ? null : (
+            <Button onClick={() => setCriando(empresa)}>
               <Plus aria-hidden />
               Novo evento
             </Button>
@@ -349,14 +357,26 @@ function TelaEventos() {
         Lives e encontros presenciais, com as sessões de cada um e a gravação.
       </CabecalhoTela>
 
-      <SeletorEmpresa
-        empresas={empresas}
-        atual={empresa}
-        aoEscolher={(escolhida) => {
-          setCriando(false);
-          void navegar({ search: { empresa: escolhida } });
-        }}
-      />
+      <fieldset disabled={enviando}>
+        <SeletorEmpresa
+          empresas={empresas}
+          atual={empresa}
+          aoEscolher={(escolhida) => {
+            setCriando(null);
+            void navegar({ search: { empresa: escolhida } });
+          }}
+        />
+      </fieldset>
+
+      {criando === null ? null : (
+        <NovoEvento
+          empresaId={criando}
+          jornadas={jornadas}
+          aoFechar={() => setCriando(null)}
+          enviando={enviando}
+          setEnviando={setEnviando}
+        />
+      )}
 
       {empresa === null ? (
         <EstadoVazio titulo="Escolha a empresa" nivel="h2">
@@ -365,14 +385,6 @@ function TelaEventos() {
         </EstadoVazio>
       ) : (
         <>
-          {criando ? (
-            <NovoEvento
-              empresaId={empresa}
-              jornadas={jornadas}
-              aoFechar={() => setCriando(false)}
-            />
-          ) : null}
-
           <section
             className="flex flex-col gap-4"
             aria-labelledby="eventos-abertos"
