@@ -8,10 +8,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
-import {
-  cursosDashboardMock,
-  gruposMembrosDashboard,
-} from "./membros-dashboard";
+import { gruposMembrosDashboard } from "./membros-dashboard";
 
 /**
  * Empresas, pessoas e o histórico com que o mock sobe. As datas são relativas
@@ -58,39 +55,20 @@ const ponte = empresaIdSchema.parse("empresa-ponte");
 
 const usuariosDashboardMock: readonly UsuarioMock[] =
   gruposMembrosDashboard.flatMap(({ id: empresaId, membros }) =>
-    membros.map(({ id, nome, email }): UsuarioMock => {
-      const agora = Date.now();
-      const diasAtras = (data: string) =>
-        (agora - Date.parse(data)) / 86_400_000;
-
-      return {
-        id,
-        empresaId,
-        nome,
-        email,
-        senhaHash: null,
-        papeis: ["aluno"],
-        perfil: null,
-        metaSemanal: null,
-        matriculas: cursosDashboardMock.matriculas
-          .filter((registro) => registro.alunoId === id)
-          .map((registro) => ({
-            cursoSlug: registro.cursoId.replace(/^curso-/, ""),
-            diasAtras: diasAtras(registro.data),
-          })),
-        // O histórico existente suporta conclusões e vídeos pausados, mas
-        // não um simples início de aula de texto. Nunca o converta em conclusão.
-        atividades: cursosDashboardMock.conclusoesAula
-          .filter((registro) => registro.alunoId === id)
-          .map((registro) => ({
-            cursoSlug: registro.cursoId.replace(/^curso-/, ""),
-            aula: registro.ordemAula,
-            diasAtras: diasAtras(registro.data),
-            fracaoVideo: null,
-          })),
-        reflexoes: [],
-      };
-    }),
+    membros.map(({ id, nome, email }): UsuarioMock => ({
+      id,
+      empresaId,
+      nome,
+      email,
+      senhaHash: null,
+      papeis: ["aluno"],
+      perfil: null,
+      metaSemanal: null,
+      // O histórico deste grupo é lido diretamente de membros-dashboard.
+      matriculas: [],
+      atividades: [],
+      reflexoes: [],
+    })),
   );
 
 export const usuariosMock: readonly UsuarioMock[] = [

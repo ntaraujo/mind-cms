@@ -137,18 +137,7 @@ export const criarMock = (
   });
   const partida = new Date();
   const configuracao = criarMockConfiguracao(partida, saida);
-  const estado = new EstadoProgresso(
-    catalogo,
-    empresas,
-    usuariosMock,
-    saida,
-    (usuario) =>
-      configuracao
-        .efetivas(usuario.empresaId, usuario.id, partida)
-        .flatMap(({ dado }) =>
-          dado.chave === "trilhaObrigatoria" ? [dado.valor.objeto.cursoId] : [],
-        ),
-  );
+  const estado = new EstadoProgresso(catalogo, empresas, usuariosMock, saida);
   const origemConfigurada = (reg: Sobrescrita): Origem => ({
     camada: reg.alvo.camada,
     definidaPor:
@@ -748,7 +737,7 @@ export const criarMock = (
       ),
     },
     progresso: {
-      doAluno: criarRotaProgressoDoAluno(autenticada, estado),
+      doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
       matricular: autenticada(contrato.progresso.matricular).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);
