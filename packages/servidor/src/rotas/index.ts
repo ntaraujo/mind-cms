@@ -1,3 +1,4 @@
+import { criarLeitorProgressoAdmin } from "../../modulos/progresso/administracao";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarServicoProgresso } from "../../modulos/progresso/servico";
 import {
@@ -10,6 +11,7 @@ import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
 import {
   consentiuTemasReflexao,
   contrato,
+  type AlunoPertenceAMinhaEmpresaCliente,
   type ClienteContrato,
 } from "@mind/contrato";
 import {
@@ -147,6 +149,7 @@ export const criarRouterComProgresso = (
     | "consentiuTemasReflexao"
     | "configuracao"
   >,
+  alunoPertenceAMinhaEmpresa: AlunoPertenceAMinhaEmpresaCliente,
   ...base: Parameters<typeof criarRouter> extends [unknown, ...infer Restante]
     ? Restante
     : never
@@ -208,6 +211,10 @@ export const criarRouterComProgresso = (
               ),
           }),
       }),
+      criarLeitorProgressoAdmin(
+        alunoPertenceAMinhaEmpresa,
+        dependencias.cursos,
+      ),
     ),
   };
 };

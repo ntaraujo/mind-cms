@@ -1,6 +1,11 @@
-import type { EmpresaId, EventoDominio, UsuarioId } from "@mind/contrato";
+import type {
+  ContextoAutenticado,
+  EmpresaId,
+  EventoDominio,
+  UsuarioId,
+} from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Effect, Ref, Result } from "effect";
+import { Context, Data, Effect, Ref, Result } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
 import { sql } from "drizzle-orm";
@@ -26,6 +31,17 @@ export interface ContextoGlobalConfiguracao {
 
 export type ContextoExecucaoBanco = ContextoBanco | ContextoGlobalConfiguracao;
 
+type ContextoProgressoAdmin = {
+  readonly escopo: "progresso-admin";
+  readonly empresaId: EmpresaId;
+  readonly usuarioId: UsuarioId;
+  readonly alunoId: UsuarioId;
+};
+
+export class AcessoProgressoAdminNegado extends Data.TaggedError(
+  "AcessoProgressoAdminNegado",
+) {}
+
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
 
@@ -45,12 +61,34 @@ export interface TransacaoComContexto {
   ) => Effect.Effect<A, E | ErroBanco, R>;
 }
 
+type EventoAuditoria = Extract<
+  EventoDominio,
+  { tipo: "auditoria.registro_solicitado" }
+>;
+
+export interface LeituraProgressoAdmin {
+  readonly consultas: Pick<TransacaoPg, "select">;
+  readonly registrarAuditoria: (
+    evento: EventoAuditoria,
+  ) => Effect.Effect<void, ErroBanco>;
+}
+
 export interface BancoComContexto {
   /** Única leitura sem sessão: capacidade de selo público, sem escrita ou SQL livre. */
   readonly lerPorCodigoDeSelo: <A, E, R>(
     codigoSelo: string,
     ler: (consulta: Pick<TransacaoPg, "select">) => Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | ErroBanco, R>;
+
+  readonly lerProgressoAdministrativo: <A, E, R>(
+    ator: ContextoAutenticado,
+    alunoId: UsuarioId,
+    ler: (capacidade: LeituraProgressoAdmin) => Effect.Effect<A, E, R>,
+  ) => Effect.Effect<
+    A,
+    E | ErroBanco | FalhaPublicacaoEventos | AcessoProgressoAdminNegado,
+    R
+  >;
 
   readonly executar: <A, E, R>(
     contexto: ContextoExecucaoBanco,
@@ -103,13 +141,17 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
 
     const executarNivel = <A, E, R>(
       tx: TransacaoPg,
-      contexto: ContextoExecucaoBanco,
+      contexto: ContextoExecucaoBanco | ContextoProgressoAdmin,
       corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
     ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
       Effect.gen(function* () {
-        const global = "escopo" in contexto;
-        const empresa = global ? "" : contexto.empresaId;
-        const escopo = global ? contexto.escopo : "empresa";
+        const empresa = "empresaId" in contexto ? contexto.empresaId : "";
+        const escopo =
+          "alunoId" in contexto
+            ? `progresso-admin:${contexto.alunoId}`
+            : "escopo" in contexto
+              ? contexto.escopo
+              : "empresa";
         yield* tx.execute(
           sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${contexto.usuarioId}::text, ''), true)`,
         );
@@ -161,8 +203,8 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         return { valor, eventos: coletados };
       });
 
-    const executar = <A, E, R>(
-      contexto: ContextoExecucaoBanco,
+    const executarNoContexto = <A, E, R>(
+      contexto: ContextoExecucaoBanco | ContextoProgressoAdmin,
       corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
     ) =>
       Effect.gen(function* () {
@@ -172,6 +214,14 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         yield* publicarEventos(resultado.eventos);
         return resultado.valor;
       });
+
+    const executar: BancoComContexto["executar"] = (contexto, corpo) =>
+      executarNoContexto(
+        "empresaId" in contexto
+          ? { empresaId: contexto.empresaId, usuarioId: contexto.usuarioId }
+          : { escopo: "configuracao-global", usuarioId: contexto.usuarioId },
+        corpo,
+      );
 
     const lerPorCodigoDeSelo: BancoComContexto["lerPorCodigoDeSelo"] = (
       codigoSelo,
@@ -186,5 +236,39 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         }),
       );
 
-    return { executar, lerPorCodigoDeSelo } satisfies BancoComContexto;
+    const lerProgressoAdministrativo: BancoComContexto["lerProgressoAdministrativo"] =
+      (ator, alunoId, ler) =>
+        Effect.gen(function* () {
+          if (!ator.papeis.includes("admin")) {
+            return yield* new AcessoProgressoAdminNegado();
+          }
+          return yield* executarNoContexto(
+            {
+              escopo: "progresso-admin",
+              empresaId: ator.empresaId,
+              usuarioId: ator.usuarioId,
+              alunoId,
+            },
+            ({ consultas, registrarEvento }) =>
+              ler({
+                consultas: { select: consultas.select.bind(consultas) },
+                registrarAuditoria: (evento) =>
+                  registrarEvento({
+                    ...evento,
+                    empresa: ator.empresaId,
+                    payload: {
+                      ...evento.payload,
+                      usuarioId: ator.usuarioId,
+                      recurso: "progresso.doAluno",
+                    },
+                  }),
+              }),
+          );
+        });
+
+    return {
+      executar,
+      lerPorCodigoDeSelo,
+      lerProgressoAdministrativo,
+    } satisfies BancoComContexto;
   });
