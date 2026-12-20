@@ -1,4 +1,5 @@
 import {
+  arquivoMidiaIdSchema,
   aulaIdSchema,
   codigoQrSchema,
   cursoIdSchema,
@@ -271,7 +272,10 @@ export const historiaEventosAoVivo = (agora: Date) => {
         aulaId: aulaIdSchema.parse(`aula-${sessao.aula}`),
         modalidade: sessao.modalidade,
         sala: sessao.sala,
-        gravacaoId: null,
+        gravacaoId:
+          item.id === eventosDemonstracao.lumen.passada.id
+            ? arquivoMidiaIdSchema.parse("video-decisao-sob-pressao")
+            : null,
       },
     })),
   );
@@ -279,6 +283,7 @@ export const historiaEventosAoVivo = (agora: Date) => {
   const ingressos: IngressoMock[] = [
     eventosDemonstracao.lumen.presencial.id,
     eventosDemonstracao.lumen.passada.id,
+    eventosDemonstracao.lumen.online.id,
   ].map((id) => ({
     empresaId: lumen,
     usuarioId: marina,
@@ -286,7 +291,10 @@ export const historiaEventosAoVivo = (agora: Date) => {
       eventoId: eventoAoVivoIdSchema.parse(id),
       codigoQr: codigoQrSchema.parse(crypto.randomUUID()),
       confirmadoEm,
-      credenciadoEm: null,
+      credenciadoEm:
+        id === eventosDemonstracao.lumen.presencial.id
+          ? oficina.toISOString()
+          : null,
     },
   }));
   const presencas: PresencaMock[] = [

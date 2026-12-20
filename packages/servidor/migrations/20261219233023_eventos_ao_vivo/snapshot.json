@@ -1,0 +1,1268 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "496863f4-fc84-4094-b2bd-d55de09cb942",
+  "prevIds": ["b1851efa-fc91-4061-bf77-8fe1f46553a2"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "eventos_ao_vivo"],
+      "writes": [
+        "s|tbl|public.eventos_ao_vivo",
+        "n|tbl|public.eventos_ao_vivo",
+        "e|tbl|public.eventos_ao_vivo",
+        "n|rel|public.eventos_ao_vivo",
+        "n|type|public.eventos_ao_vivo",
+        "n|rel|public.eventos_ao_vivo_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ingressos_ao_vivo"],
+      "writes": [
+        "s|tbl|public.ingressos_ao_vivo",
+        "n|tbl|public.ingressos_ao_vivo",
+        "e|tbl|public.ingressos_ao_vivo",
+        "n|rel|public.ingressos_ao_vivo",
+        "n|type|public.ingressos_ao_vivo",
+        "n|rel|public.ingressos_ao_vivo_pkey",
+        "n|rel|public.ingresso_codigo_unico_na_empresa"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "inscricoes_ao_vivo"],
+      "writes": [
+        "s|tbl|public.inscricoes_ao_vivo",
+        "n|tbl|public.inscricoes_ao_vivo",
+        "e|tbl|public.inscricoes_ao_vivo",
+        "n|rel|public.inscricoes_ao_vivo",
+        "n|type|public.inscricoes_ao_vivo",
+        "n|rel|public.inscricoes_ao_vivo_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "presencas_ao_vivo"],
+      "writes": [
+        "s|tbl|public.presencas_ao_vivo",
+        "n|tbl|public.presencas_ao_vivo",
+        "e|tbl|public.presencas_ao_vivo",
+        "n|rel|public.presencas_ao_vivo",
+        "n|type|public.presencas_ao_vivo",
+        "n|rel|public.presencas_ao_vivo_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "sessoes_ao_vivo"],
+      "writes": [
+        "s|tbl|public.sessoes_ao_vivo",
+        "n|tbl|public.sessoes_ao_vivo",
+        "e|tbl|public.sessoes_ao_vivo",
+        "n|rel|public.sessoes_ao_vivo",
+        "n|type|public.sessoes_ao_vivo",
+        "n|rel|public.sessoes_ao_vivo_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "eventos_ao_vivo",
+        "ev_ao_vivo_por_agenda"
+      ],
+      "writes": [
+        "s|idx|public.ev_ao_vivo_por_agenda",
+        "n|idx|public.ev_ao_vivo_por_agenda",
+        "e|idx|public.ev_ao_vivo_por_agenda",
+        "n|rel|public.ev_ao_vivo_por_agenda"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_ao_vivo",
+        "n|sch|public",
+        "n|col|public.eventos_ao_vivo.empresa_id",
+        "n|col|public.eventos_ao_vivo.inicio",
+        "n|col|public.eventos_ao_vivo.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "presencas_ao_vivo",
+        "presencas_por_titular"
+      ],
+      "writes": [
+        "s|idx|public.presencas_por_titular",
+        "n|idx|public.presencas_por_titular",
+        "e|idx|public.presencas_por_titular",
+        "n|rel|public.presencas_por_titular"
+      ],
+      "reads": [
+        "n|tbl|public.presencas_ao_vivo",
+        "n|sch|public",
+        "n|col|public.presencas_ao_vivo.empresa_id",
+        "n|col|public.presencas_ao_vivo.usuario_id",
+        "n|col|public.presencas_ao_vivo.registrada_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sessoes_ao_vivo",
+        "sessoes_por_evento_e_inicio"
+      ],
+      "writes": [
+        "s|idx|public.sessoes_por_evento_e_inicio",
+        "n|idx|public.sessoes_por_evento_e_inicio",
+        "e|idx|public.sessoes_por_evento_e_inicio",
+        "n|rel|public.sessoes_por_evento_e_inicio"
+      ],
+      "reads": [
+        "n|tbl|public.sessoes_ao_vivo",
+        "n|sch|public",
+        "n|col|public.sessoes_ao_vivo.empresa_id",
+        "n|col|public.sessoes_ao_vivo.evento_id",
+        "n|col|public.sessoes_ao_vivo.inicio",
+        "n|col|public.sessoes_ao_vivo.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "ingressos_ao_vivo"],
+      "writes": [
+        "s|fk|public.ingressos_ao_vivo.ingresso_da_inscricao",
+        "n|fk|public.ingressos_ao_vivo.ingresso_da_inscricao",
+        "e|fk|public.ingressos_ao_vivo.ingresso_da_inscricao",
+        "n|con|public.ingressos_ao_vivo.ingresso_da_inscricao"
+      ],
+      "reads": [
+        "n|tbl|public.ingressos_ao_vivo",
+        "n|sch|public",
+        "n|tbl|public.inscricoes_ao_vivo",
+        "n|sch|public",
+        "n|col|public.ingressos_ao_vivo.empresa_id",
+        "n|col|public.ingressos_ao_vivo.evento_id",
+        "n|col|public.ingressos_ao_vivo.usuario_id",
+        "n|col|public.inscricoes_ao_vivo.empresa_id",
+        "n|col|public.inscricoes_ao_vivo.evento_id",
+        "n|col|public.inscricoes_ao_vivo.usuario_id",
+        "e|uniqueness|public.inscricoes_ao_vivo.empresa_id.evento_id.usuario_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "inscricoes_ao_vivo"],
+      "writes": [
+        "s|fk|public.inscricoes_ao_vivo.inscricao_do_evento",
+        "n|fk|public.inscricoes_ao_vivo.inscricao_do_evento",
+        "e|fk|public.inscricoes_ao_vivo.inscricao_do_evento",
+        "n|con|public.inscricoes_ao_vivo.inscricao_do_evento"
+      ],
+      "reads": [
+        "n|tbl|public.inscricoes_ao_vivo",
+        "n|sch|public",
+        "n|tbl|public.eventos_ao_vivo",
+        "n|sch|public",
+        "n|col|public.inscricoes_ao_vivo.empresa_id",
+        "n|col|public.inscricoes_ao_vivo.evento_id",
+        "n|col|public.eventos_ao_vivo.empresa_id",
+        "n|col|public.eventos_ao_vivo.id",
+        "e|uniqueness|public.eventos_ao_vivo.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "presencas_ao_vivo"],
+      "writes": [
+        "s|fk|public.presencas_ao_vivo.presenca_da_sessao",
+        "n|fk|public.presencas_ao_vivo.presenca_da_sessao",
+        "e|fk|public.presencas_ao_vivo.presenca_da_sessao",
+        "n|con|public.presencas_ao_vivo.presenca_da_sessao"
+      ],
+      "reads": [
+        "n|tbl|public.presencas_ao_vivo",
+        "n|sch|public",
+        "n|tbl|public.sessoes_ao_vivo",
+        "n|sch|public",
+        "n|col|public.presencas_ao_vivo.empresa_id",
+        "n|col|public.presencas_ao_vivo.sessao_id",
+        "n|col|public.sessoes_ao_vivo.empresa_id",
+        "n|col|public.sessoes_ao_vivo.id",
+        "e|uniqueness|public.sessoes_ao_vivo.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "sessoes_ao_vivo"],
+      "writes": [
+        "s|fk|public.sessoes_ao_vivo.sessao_do_evento",
+        "n|fk|public.sessoes_ao_vivo.sessao_do_evento",
+        "e|fk|public.sessoes_ao_vivo.sessao_do_evento",
+        "n|con|public.sessoes_ao_vivo.sessao_do_evento"
+      ],
+      "reads": [
+        "n|tbl|public.sessoes_ao_vivo",
+        "n|sch|public",
+        "n|tbl|public.eventos_ao_vivo",
+        "n|sch|public",
+        "n|col|public.sessoes_ao_vivo.empresa_id",
+        "n|col|public.sessoes_ao_vivo.evento_id",
+        "n|col|public.eventos_ao_vivo.empresa_id",
+        "n|col|public.eventos_ao_vivo.id",
+        "e|uniqueness|public.eventos_ao_vivo.empresa_id.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "eventos_ao_vivo"],
+      "writes": [
+        "s|pol|public.eventos_ao_vivo.eventos_ao_vivo_por_empresa",
+        "n|pol|public.eventos_ao_vivo.eventos_ao_vivo_por_empresa",
+        "e|pol|public.eventos_ao_vivo.eventos_ao_vivo_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_ao_vivo",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.eventos_ao_vivo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "ingressos_ao_vivo"],
+      "writes": [
+        "s|pol|public.ingressos_ao_vivo.ingressos_ao_vivo_por_empresa",
+        "n|pol|public.ingressos_ao_vivo.ingressos_ao_vivo_por_empresa",
+        "e|pol|public.ingressos_ao_vivo.ingressos_ao_vivo_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.ingressos_ao_vivo",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.ingressos_ao_vivo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "inscricoes_ao_vivo"],
+      "writes": [
+        "s|pol|public.inscricoes_ao_vivo.inscricoes_ao_vivo_por_empresa",
+        "n|pol|public.inscricoes_ao_vivo.inscricoes_ao_vivo_por_empresa",
+        "e|pol|public.inscricoes_ao_vivo.inscricoes_ao_vivo_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.inscricoes_ao_vivo",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.inscricoes_ao_vivo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "presencas_ao_vivo"],
+      "writes": [
+        "s|pol|public.presencas_ao_vivo.presencas_ao_vivo_por_empresa",
+        "n|pol|public.presencas_ao_vivo.presencas_ao_vivo_por_empresa",
+        "e|pol|public.presencas_ao_vivo.presencas_ao_vivo_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.presencas_ao_vivo",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.presencas_ao_vivo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "sessoes_ao_vivo"],
+      "writes": [
+        "s|pol|public.sessoes_ao_vivo.sessoes_ao_vivo_por_empresa",
+        "n|pol|public.sessoes_ao_vivo.sessoes_ao_vivo_por_empresa",
+        "e|pol|public.sessoes_ao_vivo.sessoes_ao_vivo_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.sessoes_ao_vivo",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.sessoes_ao_vivo"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "eventos_ao_vivo",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ingressos_ao_vivo",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "inscricoes_ao_vivo",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "presencas_ao_vivo",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sessoes_ao_vivo",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "titulo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "inicio",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "duracao_minutos",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "modalidade",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "local",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "codigo_qr",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "credenciado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "confirmado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "sessao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "registrada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "origem",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "duracao_segundos",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "titulo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "inicio",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "fim",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "modalidade",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sala",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "link",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "aula_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "gravacao_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "ev_ao_vivo_por_agenda",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "inicio",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "presencas_por_titular",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "usuario_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "registrada_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessoes_por_evento_e_inicio",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "evento_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "inicio",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "ingresso_da_inscricao",
+        "nameExplicit": true,
+        "columns": ["empresa_id", "evento_id", "usuario_id"],
+        "schemaTo": "public",
+        "tableTo": "inscricoes_ao_vivo",
+        "columnsTo": ["empresa_id", "evento_id", "usuario_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "inscricao_do_evento",
+        "nameExplicit": true,
+        "columns": ["empresa_id", "evento_id"],
+        "schemaTo": "public",
+        "tableTo": "eventos_ao_vivo",
+        "columnsTo": ["empresa_id", "id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "presenca_da_sessao",
+        "nameExplicit": true,
+        "columns": ["empresa_id", "sessao_id"],
+        "schemaTo": "public",
+        "tableTo": "sessoes_ao_vivo",
+        "columnsTo": ["empresa_id", "id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessao_do_evento",
+        "nameExplicit": true,
+        "columns": ["empresa_id", "evento_id"],
+        "schemaTo": "public",
+        "tableTo": "eventos_ao_vivo",
+        "columnsTo": ["empresa_id", "id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "eventos_ao_vivo_pkey",
+        "columns": ["empresa_id", "id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "ingressos_ao_vivo_pkey",
+        "columns": ["empresa_id", "evento_id", "usuario_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "inscricoes_ao_vivo_pkey",
+        "columns": ["empresa_id", "evento_id", "usuario_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "presencas_ao_vivo_pkey",
+        "columns": ["empresa_id", "sessao_id", "usuario_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessoes_ao_vivo_pkey",
+        "columns": ["empresa_id", "id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "ingresso_codigo_unico_na_empresa",
+        "nameExplicit": true,
+        "columns": ["empresa_id", "codigo_qr"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessao_janela_valida",
+        "value": "\"inicio\" < \"fim\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessao_meios_da_modalidade",
+        "value": "(\n    (\"modalidade\" = 'online' and \"sala\" is null and \"link\" is not null) or\n    (\"modalidade\" = 'presencial' and \"sala\" is not null and \"link\" is null) or\n    (\"modalidade\" = 'hibrido' and \"sala\" is not null and \"link\" is not null)\n  )",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_ao_vivo",
+        "name": "eventos_ao_vivo_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["mind_app"],
+        "using": "\"eventos_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"eventos_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingressos_ao_vivo",
+        "name": "ingressos_ao_vivo_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["mind_app"],
+        "using": "\"ingressos_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"ingressos_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "inscricoes_ao_vivo",
+        "name": "inscricoes_ao_vivo_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["mind_app"],
+        "using": "\"inscricoes_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"inscricoes_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "presencas_ao_vivo",
+        "name": "presencas_ao_vivo_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["mind_app"],
+        "using": "\"presencas_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"presencas_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessoes_ao_vivo",
+        "name": "sessoes_ao_vivo_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["mind_app"],
+        "using": "\"sessoes_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"sessoes_ao_vivo\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

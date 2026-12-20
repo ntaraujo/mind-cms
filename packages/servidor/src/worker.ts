@@ -2,6 +2,7 @@ import type { EventoDominio } from "@mind/contrato";
 import { Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
+import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
@@ -16,6 +17,8 @@ import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
+
+export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 
 const agendarExpurgoPrivacidade = (
   env: WorkerEnv,
@@ -108,6 +111,7 @@ export const atenderWorker = async (
           segredo,
         ),
       },
+      coordenadorQrDaSessao(env.QR_SESSAO),
     ),
   );
   const { matched, response } = await rpcHandler.handle(request, {
