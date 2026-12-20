@@ -128,8 +128,6 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
-export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
-export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 const objetoSinalSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
   z.strictObject({ tipo: z.literal("jornada"), jornadaId: jornadaIdSchema }),
@@ -220,6 +218,9 @@ export const sinalRecebidoPayloadSchema = z.union([
   }),
 ]);
 export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
+
+export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
+export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
   inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),

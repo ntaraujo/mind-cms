@@ -83,6 +83,7 @@ export const eventosRecebidos = pgTable.withRLS(
     }),
   ],
 );
+export * from "../../modulos/conteudo/schema";
 
 export {
   empresas,
