@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent } from "react";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 
 import {
   modalidadeEventoSchema,
@@ -45,8 +45,15 @@ function Eventos() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
   const [mensagem, setMensagem] = useState("");
+  const emOperacao = useRef(false);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   async function selecionar(alvo: Empresa) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -63,13 +70,15 @@ function Eventos() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
 
   async function criar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (empresa === null || jornada === null) return;
+    if (emOperacao.current || empresa === null || jornada === null) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     setMensagem("");
@@ -101,6 +110,7 @@ function Eventos() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
