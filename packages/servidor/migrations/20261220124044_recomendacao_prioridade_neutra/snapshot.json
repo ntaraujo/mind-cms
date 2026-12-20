@@ -17,9 +17,7 @@
         "recomendacao_calculadas",
         "decisao"
       ],
-      "writes": [
-        "s|colprop|public.recomendacao_calculadas.decisao.notNull"
-      ],
+      "writes": ["s|colprop|public.recomendacao_calculadas.decisao.notNull"],
       "reads": [
         "n|tbl|public.recomendacao_calculadas",
         "n|sch|public",
