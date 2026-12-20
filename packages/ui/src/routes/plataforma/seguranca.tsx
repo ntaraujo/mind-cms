@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
 
 import type {
   Empresa,
@@ -38,8 +38,15 @@ function Seguranca() {
   >([]);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<Error | null>(null);
+  const emOperacao = useRef(false);
+  useBlocker({
+    shouldBlockFn: () => ocupado,
+    enableBeforeUnload: ocupado,
+  });
 
   async function carregarAuditoria(alvo: Empresa) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -55,11 +62,14 @@ function Seguranca() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
 
   async function atender(pedido: ResumoPedidoTitular) {
+    if (emOperacao.current) return;
+    emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     try {
@@ -77,6 +87,7 @@ function Seguranca() {
       if (!(falha instanceof Error)) throw falha;
       setErro(falha);
     } finally {
+      emOperacao.current = false;
       setOcupado(false);
     }
   }
