@@ -5,12 +5,13 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Download, Eye, EyeOff, LoaderCircle, Share } from "lucide-react";
 
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "../contrato/erros";
+import { useInstalacao } from "@/lib/instalacao";
 import { cn } from "@/lib/utils";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
@@ -220,8 +221,45 @@ function TelaEntrar() {
               {enviando ? "Entrando" : "Entrar"}
             </Button>
           </form>
+          <InstalarApp />
         </div>
       </section>
     </main>
   );
+}
+
+/** Instalar o app no celular, como pede a tela de login. */
+function InstalarApp() {
+  const instalacao = useInstalacao();
+  switch (instalacao.forma) {
+    case "indisponivel":
+    case "instalado":
+      return null;
+    case "botao":
+      return (
+        <div className="flex flex-col gap-2 rounded-quadro bg-card p-4">
+          <p className="text-sm">
+            Instale o app para abrir as trilhas direto da tela inicial.
+          </p>
+          <Button
+            variant="outline"
+            className="w-fit"
+            onClick={() => void instalacao.instalar()}
+          >
+            <Download aria-hidden />
+            Instalar o app
+          </Button>
+        </div>
+      );
+    case "ios":
+      return (
+        <p className="flex items-start gap-3 rounded-quadro bg-card p-4 text-sm">
+          <Share aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Para instalar no iPhone, toque em <strong>Compartilhar</strong> e
+            depois em <strong>Adicionar à Tela de Início</strong>.
+          </span>
+        </p>
+      );
+  }
 }
