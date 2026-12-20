@@ -34,7 +34,13 @@ const porEmpresa = (empresaId: AnyPgColumn) =>
   sql`${empresaId} = current_setting('app.empresa_id', true)`;
 
 const porTitular = (empresaId: AnyPgColumn, usuarioId: AnyPgColumn) =>
-  sql`${porEmpresa(empresaId)} and ${usuarioId} = current_setting('app.usuario_id', true)`;
+  sql`current_setting('app.escopo', true) = 'empresa' and ${porEmpresa(empresaId)} and ${usuarioId} = current_setting('app.usuario_id', true)`;
+
+const porAlvoAdministrativo = (
+  empresaId: AnyPgColumn,
+  usuarioId: AnyPgColumn,
+) =>
+  sql`${porEmpresa(empresaId)} and current_setting('app.escopo', true) = concat('progresso-admin:', ${usuarioId})`;
 
 const colunaEmpresa = () => text("empresa_id").notNull().$type<EmpresaId>();
 
@@ -71,6 +77,11 @@ export const matriculas = pgTable.withRLS(
       tabela.empresaId,
       tabela.jornadaId,
     ),
+    pgPolicy("matriculas_leitura_admin_alvo", {
+      for: "select",
+      to: papelAplicacao,
+      using: porAlvoAdministrativo(tabela.empresaId, tabela.usuarioId),
+    }),
     pgPolicy("matriculas_por_empresa", {
       for: "all",
       to: papelAplicacao,
@@ -117,6 +128,11 @@ export const progressoAulas = pgTable.withRLS(
       tabela.empresaId,
       tabela.matriculaId,
     ),
+    pgPolicy("progresso_aulas_leitura_admin_alvo", {
+      for: "select",
+      to: papelAplicacao,
+      using: porAlvoAdministrativo(tabela.empresaId, tabela.usuarioId),
+    }),
     pgPolicy("progresso_aulas_por_empresa", {
       for: "all",
       to: papelAplicacao,

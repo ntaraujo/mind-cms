@@ -2,15 +2,21 @@ import { progressoContrato, type RotaImplementavel } from "@mind/contrato";
 import { Effect } from "effect";
 import { ORPCError } from "@orpc/server";
 
-import { ServicoBanco, type BancoComContexto } from "../../src/banco/servico";
+import {
+  AcessoProgressoAdminNegado,
+  ServicoBanco,
+  type BancoComContexto,
+} from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
 import { ConflitoProgresso, ProgressoNaoEncontrado } from "./dependencias";
+import type { criarLeitorProgressoAdmin } from "./administracao";
 import type { criarServicoProgresso } from "./servico";
 
 export const criarRotasProgresso = (
   { autenticada, publica }: ReturnType<typeof criarDefinidores>,
   banco: BancoComContexto,
   servico: ReturnType<typeof criarServicoProgresso>,
+  lerProgressoAdmin: ReturnType<typeof criarLeitorProgressoAdmin>,
 ) => {
   const executar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
     Effect.runPromise(
@@ -18,6 +24,12 @@ export const criarRotasProgresso = (
         operacao.pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) => {
+            if (causa instanceof AcessoProgressoAdminNegado) {
+              return new ORPCError("SEM_PERMISSAO", {
+                status: 403,
+                cause: causa,
+              });
+            }
             if (causa instanceof ProgressoNaoEncontrado) {
               return new ORPCError("NAO_ENCONTRADO", {
                 status: 404,
@@ -51,6 +63,10 @@ export const criarRotasProgresso = (
     meu: aluno(progressoContrato.meu).handler(({ context }) => {
       return executar(servico.meu(context));
     }),
+    doAluno: autenticada(progressoContrato.doAluno).handler(
+      ({ input, context }) =>
+        executar(lerProgressoAdmin(context, input.usuarioId)),
+    ),
     doCurso: aluno(progressoContrato.doCurso).handler(({ input, context }) => {
       return executar(servico.doCurso(context, input.cursoId));
     }),

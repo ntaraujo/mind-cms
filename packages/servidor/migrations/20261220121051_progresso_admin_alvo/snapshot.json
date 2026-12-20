@@ -1,0 +1,259 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "abe69780-148b-4337-867a-b57e5cf994b8",
+  "prevIds": [
+    "53a26377-3b6f-4635-b44a-5d50d10a7152",
+    "4ec3f53c-bd33-4ee6-a112-215d64b9eb7c",
+    "f09dfe48-7b88-4913-991c-c33c5f29b2b0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "matriculas"
+      ],
+      "writes": [
+        "s|pol|public.matriculas.matriculas_leitura_admin_alvo",
+        "n|pol|public.matriculas.matriculas_leitura_admin_alvo",
+        "e|pol|public.matriculas.matriculas_leitura_admin_alvo"
+      ],
+      "reads": [
+        "n|tbl|public.matriculas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.matriculas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "progresso_aulas"
+      ],
+      "writes": [
+        "s|pol|public.progresso_aulas.progresso_aulas_leitura_admin_alvo",
+        "n|pol|public.progresso_aulas.progresso_aulas_leitura_admin_alvo",
+        "e|pol|public.progresso_aulas.progresso_aulas_leitura_admin_alvo"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.progresso_aulas"
+      ]
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "certificados"
+      ],
+      "writes": [
+        "s|pol|public.certificados.certificados_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.certificados",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "cc3a2914d4a06c9c"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "conclusoes"
+      ],
+      "writes": [
+        "s|pol|public.conclusoes.conclusoes_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.conclusoes",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "5d3e0ee26399c9bb"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "matriculas"
+      ],
+      "writes": [
+        "s|pol|public.matriculas.matriculas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.matriculas",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "99e59afc6542e412"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metas_semanais"
+      ],
+      "writes": [
+        "s|pol|public.metas_semanais.metas_semanais_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metas_semanais",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "cd8175736c3e0e9a"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "progresso_aulas"
+      ],
+      "writes": [
+        "s|pol|public.progresso_aulas.progresso_aulas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_aulas",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "d5ad3a4b2f177caa"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "reflexoes"
+      ],
+      "writes": [
+        "s|pol|public.reflexoes.reflexoes_do_proprio_aluno"
+      ],
+      "reads": [
+        "n|tbl|public.reflexoes",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "19c18539ec313f09"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "selos_publicos"
+      ],
+      "writes": [
+        "s|pol|public.selos_publicos.selos_publicos_emissao_do_titular"
+      ],
+      "reads": [
+        "n|tbl|public.selos_publicos",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "7647b67041889369"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "matriculas",
+        "name": "matriculas_leitura_admin_alvo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-admin:', \"matriculas\".\"usuario_id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "progresso_aulas",
+        "name": "progresso_aulas_leitura_admin_alvo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"progresso_aulas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-admin:', \"progresso_aulas\".\"usuario_id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"certificados\",\"certificados_por_empresa\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"certificados\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"certificados\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"certificados\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"certificados\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"conclusoes\",\"conclusoes_por_empresa\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"conclusoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"conclusoes\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"matriculas\",\"matriculas_por_empresa\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"matriculas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"matriculas\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"metas_semanais\",\"metas_semanais_por_empresa\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"metas_semanais\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"metas_semanais\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"metas_semanais\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"metas_semanais\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"progresso_aulas\",\"progresso_aulas_por_empresa\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"progresso_aulas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"progresso_aulas\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"progresso_aulas\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"progresso_aulas\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"reflexoes\",\"reflexoes_do_proprio_aluno\"]",
+      "set": {
+        "using": "current_setting('app.escopo', true) = 'empresa' and \"reflexoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"reflexoes\".\"usuario_id\" = current_setting('app.usuario_id', true)",
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"reflexoes\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"reflexoes\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"selos_publicos\",\"selos_publicos_emissao_do_titular\"]",
+      "set": {
+        "withCheck": "current_setting('app.escopo', true) = 'empresa' and \"selos_publicos\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"selos_publicos\".\"usuario_id\" = current_setting('app.usuario_id', true)"
+      }
+    }
+  ]
+}
