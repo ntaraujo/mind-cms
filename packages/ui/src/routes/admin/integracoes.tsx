@@ -45,7 +45,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/admin/integracoes")({
   loader: async ({ context: { cliente } }) => {
     const [chaves, destinos] = await Promise.all([
-      cliente.identidade.listarChavesApi(),
+      cliente.identidade.chavesApi.listar(),
       cliente.integracoes.destinos.listar({}),
     ]);
     // Integrações é dona das entregas; uma leitura por destino.
@@ -165,7 +165,7 @@ function NovaChave() {
     setEnviando(true);
     setErro(null);
     const resultado = await chamar(
-      cliente.identidade.criarChaveApi({ nome: nome.trim(), escopos }),
+      cliente.identidade.chavesApi.criar({ nome: nome.trim(), escopos }),
     );
     setEnviando(false);
     if (!resultado.ok) {
@@ -311,12 +311,8 @@ function LinhaChave({ chave }: { chave: ChaveApi }) {
       <div className="flex min-w-0 flex-col gap-1">
         <p className="font-bold">{chave.nome}</p>
         <p className="text-sm text-muted-foreground">
-          {chave.prefixo === null ? (
-            "Sem prefixo"
-          ) : (
-            <code>{chave.prefixo}…</code>
-          )}{" "}
-          · criada em {formatarDataCurta(chave.criadaEm)} ·{" "}
+          <code>{chave.prefixo}…</code> · criada em{" "}
+          {formatarDataCurta(chave.criadaEm)} ·{" "}
           {chave.ultimoUsoEm === null
             ? "nunca usada"
             : `último uso em ${formatarDataCurta(chave.ultimoUsoEm)}`}
@@ -336,7 +332,7 @@ function LinhaChave({ chave }: { chave: ChaveApi }) {
         confirmar="Revogar"
         acao={async () => {
           const resultado = await chamar(
-            cliente.identidade.revogarChaveApi({ id: chave.id }),
+            cliente.identidade.chavesApi.revogar({ id: chave.id }),
           );
           if (!resultado.ok) {
             return {

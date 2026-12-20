@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/admin/atribuicoes")({
   loader: async ({ context: { cliente } }) => {
     const [sobrescritas, catalogo, membros] = await Promise.all([
-      cliente.configuracao.sobrescritas({}),
+      cliente.configuracao.sobrescritas({ chave: null, alvo: null }),
       cliente.conteudo.catalogo(),
       cliente.identidade.membrosDaEmpresa(),
     ]);
