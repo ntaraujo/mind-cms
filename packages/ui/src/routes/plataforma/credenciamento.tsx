@@ -31,8 +31,8 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
         : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
     ]);
     // O contrato não fecha o credenciamento no fim do evento, então nenhum
-    // evento sai da lista: os que já terminaram pelo horário vão para o fim,
-    // marcados.
+    // evento sai da lista: os que já terminaram pelo horário ficam num grupo
+    // à parte, no fim.
     const agora = new Date();
     const comSituacao = agenda.map((evento) => ({
       ...evento,
@@ -183,12 +183,28 @@ function TelaCredenciamento() {
               <option value="" disabled>
                 Escolha o evento
               </option>
-              {eventos.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.titulo} · {formatarDiaEHora(item.inicio)}
-                  {item.encerrado ? " · já terminou" : ""}
-                </option>
-              ))}
+              {eventos.some((item) => !item.encerrado) ? (
+                <optgroup label="Agendados e acontecendo">
+                  {eventos
+                    .filter((item) => !item.encerrado)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.titulo} · {formatarDiaEHora(item.inicio)}
+                      </option>
+                    ))}
+                </optgroup>
+              ) : null}
+              {eventos.some((item) => item.encerrado) ? (
+                <optgroup label="Já terminaram">
+                  {eventos
+                    .filter((item) => item.encerrado)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.titulo} · {formatarDiaEHora(item.inicio)}
+                      </option>
+                    ))}
+                </optgroup>
+              ) : null}
             </select>
           </div>
           <label
