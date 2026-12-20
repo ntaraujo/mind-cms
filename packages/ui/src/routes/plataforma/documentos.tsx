@@ -12,7 +12,7 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 
 export const Route = createFileRoute("/plataforma/documentos")({
@@ -64,7 +64,7 @@ function EdicaoDocumento({
     }
     setSalvando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.editarDocumento({
         documentoId: documento.id,
         dados: {
@@ -129,7 +129,7 @@ function CartaoDocumento({ documento }: { documento: DocumentoEditor }) {
 
   const publicar = async () => {
     setPublicando(true);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.conteudoGestao.publicarDocumento({ documentoId: documento.id }),
     );
     setPublicando(false);

@@ -26,7 +26,7 @@ import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
@@ -144,7 +144,7 @@ function NovoEvento({
     }
     setEnviando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.eventosAoVivo.criarEvento({
         empresaId,
         titulo: titulo.trim(),

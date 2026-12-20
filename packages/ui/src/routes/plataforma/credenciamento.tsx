@@ -13,7 +13,7 @@ import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { situacaoDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
@@ -86,7 +86,7 @@ function TelaCredenciamento() {
         return;
       }
       const antes = Date.now();
-      const resultado = await chamar(
+      const resultado = await enviarFormulario(
         cliente.eventosAoVivo.credenciar({
           empresaId: empresa,
           eventoId: evento.id,

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { LoaderCircle, Pencil, Plus, X } from "lucide-react";
 
@@ -17,7 +17,7 @@ import { Card } from "@/componentes/ui/card";
 import { Checkbox } from "@/componentes/ui/checkbox";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { chamar } from "@/contrato/erros";
+import { enviarFormulario } from "@/lib/envio-formulario";
 import { plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -155,7 +155,7 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
     formulario.preventDefault();
     setEnviando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.empresas.criar({
         nome: nome.trim(),
         pacote: pacoteLimpo(pacote, cursos),
@@ -251,12 +251,27 @@ function Retencao({ empresa }: { empresa: Empresa }) {
   const [dias, setDias] = useState(String(empresa.retencao.conversasTutorDias));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const botaoMudar = useRef<HTMLButtonElement>(null);
+  const campoDias = useRef<HTMLInputElement>(null);
+  const abriuOuFechou = useRef(false);
+
+  // Ao abrir, o foco vai para o campo; ao fechar, volta para "Mudar".
+  useEffect(() => {
+    if (!abriuOuFechou.current) return;
+    (editando ? campoDias.current : botaoMudar.current)?.focus();
+  }, [editando]);
+
+  const alternar = (abrir: boolean) => {
+    abriuOuFechou.current = true;
+    setErro(null);
+    setEditando(abrir);
+  };
 
   const salvar = async (formulario: FormEvent<HTMLFormElement>) => {
     formulario.preventDefault();
     setSalvando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.empresas.alterarRetencao({
         empresaId: empresa.id,
         retencao: { conversasTutorDias: Number(dias) },
@@ -267,8 +282,8 @@ function Retencao({ empresa }: { empresa: Empresa }) {
       setErro(`Não conseguimos mudar a retenção: ${resultado.mensagem}`);
       return;
     }
-    setEditando(false);
     await router.invalidate();
+    alternar(false);
   };
 
   if (!editando) {
@@ -279,12 +294,13 @@ function Retencao({ empresa }: { empresa: Empresa }) {
           {plural(empresa.retencao.conversasTutorDias, "dia", "dias")}
         </span>
         <Button
+          ref={botaoMudar}
           variant="outline"
           className="h-11"
           aria-label={`Mudar a retenção de ${empresa.nome}`}
           onClick={() => {
             setDias(String(empresa.retencao.conversasTutorDias));
-            setEditando(true);
+            alternar(true);
           }}
         >
           <Pencil aria-hidden />
@@ -297,11 +313,12 @@ function Retencao({ empresa }: { empresa: Empresa }) {
     <form
       onSubmit={(formulario) => void salvar(formulario)}
       className="flex flex-col gap-2"
-      noValidate
     >
       <Label htmlFor={`${id}-dias`}>Dias guardadas</Label>
       <Input
+        ref={campoDias}
         id={`${id}-dias`}
+        required
         type="number"
         inputMode="numeric"
         min={1}
@@ -321,11 +338,7 @@ function Retencao({ empresa }: { empresa: Empresa }) {
           ) : null}
           Salvar
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setEditando(false)}
-        >
+        <Button type="button" variant="outline" onClick={() => alternar(false)}>
           Cancelar
         </Button>
       </div>
@@ -352,7 +365,7 @@ function CartaoEmpresa({ empresa }: { empresa: Empresa }) {
   const salvar = async () => {
     setSalvando(true);
     setErro(null);
-    const resultado = await chamar(
+    const resultado = await enviarFormulario(
       cliente.empresas.alterarPacote({
         empresaId: empresa.id,
         pacote: pacoteLimpo(pacote, cursos),
