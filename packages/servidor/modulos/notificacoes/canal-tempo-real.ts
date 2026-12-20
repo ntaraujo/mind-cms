@@ -1,10 +1,19 @@
-import type { UsuarioId } from "@mind/contrato";
+import { usuarioIdSchema, type UsuarioId } from "@mind/contrato";
 import { DurableObject } from "cloudflare:workers";
 
 const despertar = "novo";
+export const cabecalhoUsuarioCanalNotificacoes = "x-mind-usuario-canal";
+export const enderecoCanalNotificacoes = "http://notificacoes/tempo-real";
 
 export class NotificacoesDaEmpresa extends DurableObject {
-  abrir(usuarioId: UsuarioId): Response {
+  override fetch(request: Request): Response {
+    if (request.headers.get("upgrade") !== "websocket")
+      return new Response(null, { status: 426 });
+    const usuario = usuarioIdSchema.safeParse(
+      request.headers.get(cabecalhoUsuarioCanalNotificacoes),
+    );
+    if (!usuario.success) return new Response(null, { status: 403 });
+    const usuarioId = usuario.data;
     const par = new WebSocketPair();
     const navegador = par[0];
     const interno = par[1];

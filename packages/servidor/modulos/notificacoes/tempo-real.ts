@@ -21,7 +21,11 @@ import {
 import type { AcompanharNotificacoes } from "./rotas";
 import { notificacoesEnviadas } from "./schema";
 
-import type { NotificacoesDaEmpresa } from "./canal-tempo-real";
+import {
+  cabecalhoUsuarioCanalNotificacoes,
+  enderecoCanalNotificacoes,
+  type NotificacoesDaEmpresa,
+} from "./canal-tempo-real";
 
 const prazoConexaoMs = 10 * 60 * 1000;
 export { NotificacoesDaEmpresa } from "./canal-tempo-real";
@@ -94,7 +98,14 @@ export const criarFluxoNotificacoes = (
     const resposta = await Effect.runPromise(
       Effect.tryPromise({
         try: () =>
-          namespace.getByName(contexto.empresaId).abrir(contexto.usuarioId),
+          namespace
+            .getByName(contexto.empresaId)
+            .fetch(enderecoCanalNotificacoes, {
+              headers: {
+                upgrade: "websocket",
+                [cabecalhoUsuarioCanalNotificacoes]: contexto.usuarioId,
+              },
+            }),
         catch: (cause) =>
           new Error("Falha na conexão de Notificações", { cause }),
       }).pipe(Effect.timeout("30 seconds")),

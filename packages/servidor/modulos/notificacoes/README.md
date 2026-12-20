@@ -26,8 +26,10 @@ já entregue. Uma conexão com erro não impede o despertar das outras.
 ## Limites do candidato
 
 O cadastro de um aparelho armazena a inscrição de Push, não comprova um envio
-externo. O serviço Web Push depende de transporte e configuração VAPID
-aprovados, e o Service Worker permanece na frente de interface. A entrega
+externo. O plano interno usa uma mensagem tipada por aparelho na fila existente,
+sem URL, chaves ou texto na mensagem. Preferências e expiração são relidas
+antes da preparação de cada tentativa. O despacho e o transporte efetivo
+continuam dependentes de configuração VAPID e biblioteca aprovadas, e o Service Worker permanece na frente de interface. A entrega
 integrada de agenda e reflexão depende das rotas públicas dos donos do
 público elegível (Identidade/Empresas) e do bloco "aplique isso" publicado
 (Conteúdo); o consumidor tem portas tipadas, sem buscar tabelas de outros
