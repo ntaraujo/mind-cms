@@ -65,7 +65,7 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
       obterEnvioUpload(),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!detalhe.ok) throw detalhe.erro;
     const empresa = empresas.find((item) => item.id === empresaId);
     return {
       empresaId,
