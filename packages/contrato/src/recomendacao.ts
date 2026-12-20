@@ -164,7 +164,19 @@ export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
 
+export const errosLeituraRecomendacao = {
+  RECOMENDACAO_INDISPONIVEL: {
+    status: 503,
+    message: "Recomendação indisponível",
+  },
+  RECOMENDACAO_PRAZO_EXCEDIDO: {
+    status: 504,
+    message: "Prazo da recomendação excedido",
+  },
+} as const;
+
 export const errosRecomendacao = {
+  ...errosLeituraRecomendacao,
   REGRA_RECOMENDACAO_INDISPONIVEL: {
     status: 503,
     message: "Configuração de regras de recomendação indisponível",
@@ -274,14 +286,24 @@ export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
-  inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
-  ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
+  inicio: rotaAutenticada((base) =>
+    base.errors(errosLeituraRecomendacao).output(inicioAlunoSchema),
+  ),
+  ordemCatalogo: rotaAutenticada((base) =>
+    base.errors(errosLeituraRecomendacao).output(ordemCatalogoSchema),
+  ),
   /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
   inicioDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+    base
+      .errors(errosLeituraRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(inicioAlunoSchema),
   ),
   ordemCatalogoDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+    base
+      .errors(errosLeituraRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(ordemCatalogoSchema),
   ),
   perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
   responderPerfilInicial: rotaAutenticada((base) =>
