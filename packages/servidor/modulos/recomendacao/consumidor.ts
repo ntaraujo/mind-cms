@@ -1,8 +1,9 @@
 import { type EventoDominio, type EventoDominioId } from "@mind/contrato";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { decidirRecomendacao, type DadosRecomendacao } from "./decisao";
+import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
 import {
   bloquearPrioridade,
   gravarSinal,
@@ -62,12 +63,20 @@ export const consumirRecomendacaoPorAluno = (
     yield* bloquearPrioridade(tx, alvo, new Date().toISOString());
     const agora = new Date().toISOString();
     if (fato.tipo === "sinal.recebido") yield* gravarSinal(tx, fato);
-    const [fontes, perfil, regras, sinais] = yield* Effect.all([
-      portas.lerFontes(fato, alvo),
+    const fontes = yield* portas.lerFontes(fato, alvo).pipe(
+      Effect.mapError(
+        (causa) => new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
+      ),
+      Effect.timeout("10 seconds"),
+      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+        Effect.fail(new PrazoRecomendacao({ etapa: "fontes", causa })),
+      ),
+    );
+    const [perfil, regras, sinais] = yield* Effect.all([
       lerPerfil(tx, alvo),
       lerRegras(tx, alvo.empresaId),
       lerSinais(tx, alvo),
-    ]).pipe(Effect.timeout("10 seconds"));
+    ]);
     const decisao = decidirRecomendacao({
       ...fontes,
       perfil,

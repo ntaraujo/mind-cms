@@ -3,7 +3,7 @@ import type {
   InicioAluno,
   UsuarioId,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
 import {
@@ -11,6 +11,7 @@ import {
   type CursoRecomendacao,
   type DadosRecomendacao,
 } from "./decisao";
+import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
 import { lerPerfil, lerRegras, lerSinais } from "./repositorio";
 
 export interface FontesRecomendacao {
@@ -43,9 +44,15 @@ export const projetarRecomendacao = (
   aluno: UsuarioId,
 ) =>
   Effect.gen(function* () {
-    const fonte = yield* fontes
-      .ler(contexto, aluno)
-      .pipe(Effect.timeout("10 seconds"));
+    const fonte = yield* fontes.ler(contexto, aluno).pipe(
+      Effect.mapError(
+        (causa) => new FalhaDependenciaRecomendacao({ etapa: "fontes", causa }),
+      ),
+      Effect.timeout("10 seconds"),
+      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+        Effect.fail(new PrazoRecomendacao({ etapa: "fontes", causa })),
+      ),
+    );
     return yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
         const alvo = { empresaId: contexto.empresaId, usuarioId: aluno };

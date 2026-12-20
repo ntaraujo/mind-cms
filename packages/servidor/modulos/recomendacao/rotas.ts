@@ -13,7 +13,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { implement } from "@orpc/server";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 
 import type {
   BancoComContexto,
@@ -26,6 +26,7 @@ import {
   type CursoRecomendacao,
 } from "./decisao";
 import { projetarRecomendacao, type FontesRecomendacao } from "./projecao";
+import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
 import {
   bloquearPrioridade,
   gravarPerfil,
@@ -104,16 +105,55 @@ export const criarRotasRecomendacao = (
         );
       }),
     );
+  const alunoAtivo = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
+    fontes.alunoAtivo(contexto, aluno).pipe(
+      Effect.mapError(
+        (causa) =>
+          new FalhaDependenciaRecomendacao({ etapa: "vinculo", causa }),
+      ),
+      Effect.timeout("10 seconds"),
+      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+        Effect.fail(new PrazoRecomendacao({ etapa: "vinculo", causa })),
+      ),
+    );
   return {
     inicio: rotas.inicio.handler(async ({ context, errors }) => {
       if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-      return (await Effect.runPromise(projetar(context, context.usuarioId)))
-        .inicio;
+      return (
+        await Effect.runPromise(
+          projetar(context, context.usuarioId).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof PrazoRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+            ),
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaDependenciaRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+            ),
+          ),
+        )
+      ).inicio;
     }),
     ordemCatalogo: rotas.ordemCatalogo.handler(async ({ context, errors }) => {
       if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-      return (await Effect.runPromise(projetar(context, context.usuarioId)))
-        .ordem;
+      return (
+        await Effect.runPromise(
+          projetar(context, context.usuarioId).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof PrazoRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+            ),
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaDependenciaRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+            ),
+          ),
+        )
+      ).ordem;
     }),
     inicioDoAluno: rotas.inicioDoAluno.handler(
       async ({ context, input, errors }) => {
@@ -128,7 +168,18 @@ export const criarRotasRecomendacao = (
         }
         if (
           !(await Effect.runPromise(
-            fontes.alunoAtivo(context, input.usuarioId),
+            alunoAtivo(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof PrazoRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+              ),
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaDependenciaRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+              ),
+            ),
           ))
         ) {
           await Effect.runPromise(
@@ -139,8 +190,22 @@ export const criarRotasRecomendacao = (
         await Effect.runPromise(
           auditar(context, "leitura_sensivel", "recomendacao.inicioDoAluno"),
         );
-        return (await Effect.runPromise(projetar(context, input.usuarioId)))
-          .inicio;
+        return (
+          await Effect.runPromise(
+            projetar(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof PrazoRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+              ),
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaDependenciaRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+              ),
+            ),
+          )
+        ).inicio;
       },
     ),
     ordemCatalogoDoAluno: rotas.ordemCatalogoDoAluno.handler(
@@ -160,7 +225,18 @@ export const criarRotasRecomendacao = (
         }
         if (
           !(await Effect.runPromise(
-            fontes.alunoAtivo(context, input.usuarioId),
+            alunoAtivo(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof PrazoRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+              ),
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaDependenciaRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+              ),
+            ),
           ))
         ) {
           await Effect.runPromise(
@@ -179,8 +255,22 @@ export const criarRotasRecomendacao = (
             "recomendacao.ordemCatalogoDoAluno",
           ),
         );
-        return (await Effect.runPromise(projetar(context, input.usuarioId)))
-          .ordem;
+        return (
+          await Effect.runPromise(
+            projetar(context, input.usuarioId).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof PrazoRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+              ),
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaDependenciaRecomendacao,
+                (cause) =>
+                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+              ),
+            ),
+          )
+        ).ordem;
       },
     ),
     perfilInicial: rotas.perfilInicial.handler(async ({ context, errors }) => {
@@ -212,7 +302,24 @@ export const criarRotasRecomendacao = (
                       .classificar(
                         aplicarMascaramento(input.desafio).saida.texto,
                       )
-                      .pipe(Effect.timeout("10 seconds"));
+                      .pipe(
+                        Effect.mapError(
+                          (causa) =>
+                            new FalhaDependenciaRecomendacao({
+                              etapa: "classificacao",
+                              causa,
+                            }),
+                        ),
+                        Effect.timeout("10 seconds"),
+                        Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                          Effect.fail(
+                            new PrazoRecomendacao({
+                              etapa: "classificacao",
+                              causa,
+                            }),
+                          ),
+                        ),
+                      );
               const temaDecodificado = temaDesafioSchema
                 .nullable()
                 .safeParse(classificacao);
@@ -233,7 +340,21 @@ export const criarRotasRecomendacao = (
                   );
                   const fonte = yield* fontes
                     .ler(context, context.usuarioId)
-                    .pipe(Effect.timeout("10 seconds"));
+                    .pipe(
+                      Effect.mapError(
+                        (causa) =>
+                          new FalhaDependenciaRecomendacao({
+                            etapa: "fontes",
+                            causa,
+                          }),
+                      ),
+                      Effect.timeout("10 seconds"),
+                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                        Effect.fail(
+                          new PrazoRecomendacao({ etapa: "fontes", causa }),
+                        ),
+                      ),
+                    );
                   const regras = yield* lerRegras(tx, context.empresaId);
                   const selecao = selecionarTrilhaParaPerfil(
                     perfil,
@@ -252,7 +373,24 @@ export const criarRotasRecomendacao = (
                       objetivoAplicado: selecao.objetivoAplicado,
                       pilar: selecao.pilar,
                     })
-                    .pipe(Effect.timeout("10 seconds"));
+                    .pipe(
+                      Effect.mapError(
+                        (causa) =>
+                          new FalhaDependenciaRecomendacao({
+                            etapa: "justificativa",
+                            causa,
+                          }),
+                      ),
+                      Effect.timeout("10 seconds"),
+                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                        Effect.fail(
+                          new PrazoRecomendacao({
+                            etapa: "justificativa",
+                            causa,
+                          }),
+                        ),
+                      ),
+                    );
                   const motivo = justificativaPerfilSchema.safeParse(texto);
                   if (!motivo.success) return yield* Effect.fail(motivo.error);
                   const agora = new Date().toISOString();
@@ -281,6 +419,17 @@ export const criarRotasRecomendacao = (
                 }),
               );
             }),
+          ).pipe(
+            Effect.catchIf(
+              (cause) => cause instanceof PrazoRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+            ),
+            Effect.catchIf(
+              (cause) => cause instanceof FalhaDependenciaRecomendacao,
+              (cause) =>
+                Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+            ),
           ),
         );
       },
