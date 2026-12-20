@@ -6,7 +6,6 @@ import { notificacoesContrato } from "./notificacoes";
 import { tutorContrato } from "./tutor";
 import { conteudoContrato } from "./conteudo";
 import { configuracaoContrato } from "./configuracao";
-import { configuracaoAtribuicoesContrato } from "./configuracao-atribuicoes";
 import { empresasContrato } from "./empresas";
 import { identidadeContrato } from "./identidade";
 import { metricasContrato } from "./metricas";
@@ -16,7 +15,6 @@ import { progressoContrato } from "./progresso";
 import { recomendacaoContrato } from "./recomendacao";
 
 export * from "./configuracao";
-export * from "./configuracao-atribuicoes";
 export * from "./agendamento";
 export * from "./bem-estar";
 export * from "./notificacoes";
@@ -40,7 +38,7 @@ export * from "./recomendacao";
 export * from "./rota";
 
 export const contrato = {
-  configuracao: { ...configuracaoContrato, ...configuracaoAtribuicoesContrato },
+  configuracao: configuracaoContrato,
   identidade: identidadeContrato,
   empresas: empresasContrato,
   metricas: metricasContrato,
