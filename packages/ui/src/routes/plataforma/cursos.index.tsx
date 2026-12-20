@@ -9,7 +9,11 @@ import { corDoPilar } from "@/componentes/pilar";
 import { SeloSituacao } from "@/componentes/situacao-conteudo";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { formatarDuracao } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
 import { cn } from "@/lib/utils";
@@ -17,8 +21,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/plataforma/cursos/")({
   loader: async ({ context: { cliente } }) => {
     const [jornadas, cursos] = await Promise.all([
-      cliente.conteudoGestao.listarJornadas(),
-      cliente.conteudoGestao.listarCursos(),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
+      ),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarCursos(undefined, { signal }),
+      ),
     ]);
     return { jornadas, cursos };
   },

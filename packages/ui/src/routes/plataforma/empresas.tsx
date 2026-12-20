@@ -17,16 +17,24 @@ import { Card } from "@/componentes/ui/card";
 import { Checkbox } from "@/componentes/ui/checkbox";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/empresas")({
   loader: async ({ context: { cliente } }) => {
     const [empresas, jornadas, cursos] = await Promise.all([
-      cliente.empresas.listar(),
-      cliente.conteudoGestao.listarJornadas(),
-      cliente.conteudoGestao.listarCursos(),
+      lerComPrazo((signal) => cliente.empresas.listar(undefined, { signal })),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
+      ),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarCursos(undefined, { signal }),
+      ),
     ]);
     return { empresas, jornadas, cursos };
   },

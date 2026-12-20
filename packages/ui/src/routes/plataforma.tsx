@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { Carregando } from "@/componentes/estados";
 import { EstruturaPlataforma } from "@/componentes/estrutura-plataforma";
-import { enviarFormulario } from "@/lib/envio-formulario";
+import { enviarFormulario, lerComPrazo } from "@/lib/envio-formulario";
 import { destinoDaConta } from "@/lib/papeis";
 
 /**
@@ -14,7 +14,7 @@ import { destinoDaConta } from "@/lib/papeis";
 export const Route = createFileRoute("/plataforma")({
   beforeLoad: async ({ context, location }) => {
     const resultado = await enviarFormulario((signal) =>
-      context.cliente.identidade.sessaoAtual({ signal }),
+      context.cliente.identidade.sessaoAtual(undefined, { signal }),
     );
     if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
@@ -23,7 +23,9 @@ export const Route = createFileRoute("/plataforma")({
     if (!resultado.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
     }
-    const perfil = await context.cliente.identidade.perfil();
+    const perfil = await lerComPrazo((signal) =>
+      context.cliente.identidade.perfil(undefined, { signal }),
+    );
     return { sessao: resultado.valor, perfil };
   },
   pendingComponent: () => (

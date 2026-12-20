@@ -13,7 +13,11 @@ import { SeletorEmpresa } from "@/componentes/seletor-empresa";
 import { buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { lerQrDaFoto } from "@/lib/qr-foto";
@@ -24,10 +28,12 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
   loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
     const [empresas, agenda] = await Promise.all([
-      cliente.empresas.listar(),
+      lerComPrazo((signal) => cliente.empresas.listar(undefined, { signal })),
       empresa === null
         ? Promise.resolve([])
-        : cliente.eventosAoVivo.agenda({ empresaId: empresa }),
+        : lerComPrazo((signal) =>
+            cliente.eventosAoVivo.agenda({ empresaId: empresa }, { signal }),
+          ),
     ]);
     // O contrato não fecha o credenciamento no fim do evento, então a tela
     // lista a agenda inteira, na ordem em que ela vem, sem julgar pelo relógio

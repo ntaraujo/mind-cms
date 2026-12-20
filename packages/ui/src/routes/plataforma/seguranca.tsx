@@ -22,7 +22,11 @@ import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
 
 type Auditoria =
@@ -38,13 +42,17 @@ export const Route = createFileRoute("/plataforma/seguranca")({
   loaderDeps: ({ search }) => ({ empresa: empresaEscolhida(search) }),
   loader: async ({ context: { cliente }, deps: { empresa } }) => {
     const [empresas, pedidos] = await Promise.all([
-      cliente.empresas.listar(),
-      cliente.privacidade.listarPedidosTitular({ estado: null }),
+      lerComPrazo((signal) => cliente.empresas.listar(undefined, { signal })),
+      lerComPrazo((signal) =>
+        cliente.privacidade.listarPedidosTitular({ estado: null }, { signal }),
+      ),
     ]);
     let auditoria: Auditoria = { fase: "sem_empresa" };
     if (empresa !== null) {
       const [erro, saida] = await safe(
-        cliente.privacidade.lerAuditoria({ empresaId: empresa }),
+        lerComPrazo((signal) =>
+          cliente.privacidade.lerAuditoria({ empresaId: empresa }, { signal }),
+        ),
       );
       auditoria =
         erro === null

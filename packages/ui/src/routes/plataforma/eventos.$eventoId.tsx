@@ -34,7 +34,11 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { obterEnvioUpload, type EnviarUpload } from "@/contrato/cliente";
-import { enviarFormulario, motivoDaFalha } from "@/lib/envio-formulario";
+import {
+  enviarFormulario,
+  motivoDaFalha,
+  lerComPrazo,
+} from "@/lib/envio-formulario";
 import { empresaEscolhida, lerEmpresaAlvo } from "@/lib/empresa-alvo";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao, formatarHora } from "@/lib/formato";
@@ -62,8 +66,10 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
           { signal },
         ),
       ),
-      cliente.conteudoGestao.listarCursos(),
-      cliente.empresas.listar(),
+      lerComPrazo((signal) =>
+        cliente.conteudoGestao.listarCursos(undefined, { signal }),
+      ),
+      lerComPrazo((signal) => cliente.empresas.listar(undefined, { signal })),
       obterEnvioUpload(),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
@@ -345,7 +351,7 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
           "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
           arrastando &&
             "border-dashed border-foreground bg-muted outline-3 outline-offset-2 outline-dashed outline-dark",
-          envio.fase === "enviando" && "pointer-events-none opacity-50",
+          envio.fase === "enviando" && "pointer-events-none cursor-progress",
         )}
       >
         {envio.fase === "enviando" ? (
@@ -368,7 +374,11 @@ function GravacaoDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
           type="file"
           accept="video/mp4"
           className="sr-only"
-          disabled={envio.fase === "enviando"}
+          aria-disabled={envio.fase === "enviando"}
+          onClick={(evento) => {
+            // Durante o envio o campo segue focável, mas não abre outro.
+            if (envio.fase === "enviando") evento.preventDefault();
+          }}
           onChange={(evento) => {
             const [arquivo] =
               evento.target.files === null ? [] : evento.target.files;
@@ -468,10 +478,22 @@ function NovaSessao({
       const modulos = await enviarFormulario((signal) =>
         cliente.conteudoGestao.listarModulos({ cursoId: curso.id }, { signal }),
       );
-      if (!modulos.ok) return { fase: "falhou", motivo: modulos.mensagem };
+      if (!modulos.ok)
+        return {
+          fase: "falhou",
+          motivo:
+            modulos.codigo === "SEM_RESPOSTA"
+              ? modulos.mensagem
+              : `Não conseguimos ler as aulas: ${modulos.mensagem}`,
+        };
       const listas = await Promise.all(
         modulos.valor.map((modulo) =>
-          cliente.conteudoGestao.listarAulas({ moduloId: modulo.id }),
+          lerComPrazo((signal) =>
+            cliente.conteudoGestao.listarAulas(
+              { moduloId: modulo.id },
+              { signal },
+            ),
+          ),
         ),
       );
       return {
@@ -490,7 +512,14 @@ function NovaSessao({
         if (ativo) setAulas(resultado);
       },
       (falha: unknown) => {
-        if (ativo) setAulas({ fase: "falhou", motivo: mensagemDe(falha) });
+        if (ativo)
+          setAulas({
+            fase: "falhou",
+            motivo:
+              falha instanceof PrazoVencido
+                ? falha.message
+                : `Não conseguimos ler as aulas: ${mensagemDe(falha)}`,
+          });
       },
     );
     return () => {
@@ -662,7 +691,7 @@ function NovaSessao({
                 role="alert"
                 className="text-sm font-bold text-destructive"
               >
-                Não conseguimos ler as aulas: {aulas.motivo}
+                {aulas.motivo}
               </p>
             ) : null}
           </div>
