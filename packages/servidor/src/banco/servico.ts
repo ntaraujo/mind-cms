@@ -57,7 +57,17 @@ export interface ContextoGlobalConfiguracao {
   readonly usuarioId: UsuarioId;
 }
 
-export type ContextoExecucaoBanco = ContextoBanco | ContextoGlobalConfiguracao;
+/**
+ * Leitura pública, sem sessão nem empresa: só as políticas de RLS feitas para
+ * isso deixam ver alguma linha (como a do selo, pelo código).
+ */
+export interface ContextoLeituraPublica {
+  readonly escopo: "leitura-publica";
+  readonly usuarioId: null;
+}
+
+export type ContextoExecucaoBanco =
+  ContextoBanco | ContextoGlobalConfiguracao | ContextoLeituraPublica;
 
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
