@@ -4,15 +4,18 @@ import {
   contrato,
   descreverOrigemVisivel,
   empresaIdSchema,
+  finalidadeCheckinBemEstar,
   finalidadeConsentimentoSchema,
   pedidoTitularIdSchema,
   prazosTitularPadrao,
   registroAuditoriaIdSchema,
   somarDiasPrazoTitular,
   usuarioIdSchema,
+  verificarConsentimentoCheckinTransacional,
   limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
+  type ContextoInicialTransacaoTitular,
   type EmpresaId,
   type EventoDominioId,
   type FinalidadeConsentimento,
@@ -216,7 +219,9 @@ export const criarMockPrivacidade = (
       ({ input }) => aplicarMascaramento(input.texto).saida,
     ),
     registrarConsentimento: rotas.registrarConsentimento.handler(
-      ({ context, input }) => {
+      ({ context, input, errors }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId))
+          throw errors.SEM_PERMISSAO();
         const registro = {
           ...input,
           id: consentimentoIdSchema.parse(crypto.randomUUID()),
@@ -424,12 +429,7 @@ export const criarMockPrivacidade = (
         item.usuarioId === context.usuarioId &&
         item.empresaId === context.empresaId;
       const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
-      const decisoes = [...consentimentos.values()]
-        .filter(doTitular)
-        // Map preserva a ordem de gravação; a ordenação estável mantém
-        // a última gravação primeiro quando o relógio retorna o mesmo instante.
-        .reverse()
-        .sort((a, b) => b.registradoEm.localeCompare(a.registradoEm));
+      const decisoes = [...consentimentos.values()].filter(doTitular).reverse();
       for (const decisao of decisoes) {
         if (ultimas.has(decisao.finalidade)) continue;
         ultimas.set(decisao.finalidade, decisao);
@@ -445,5 +445,36 @@ export const criarMockPrivacidade = (
       };
     }),
   };
-  return { router, resolverExclusao };
+  const criarRotaConsentimentoCheckin = (
+    autenticar: (
+      capacidade: object,
+    ) => Pick<ContextoAutenticado, "empresaId" | "usuarioId"> | null,
+  ) =>
+    implement(verificarConsentimentoCheckinTransacional)
+      .$context<ContextoInicialTransacaoTitular>()
+      .use(({ context, errors, next }) => {
+        if (context.capacidadeTransacao === null)
+          throw errors.NAO_AUTENTICADO();
+        const titular = autenticar(context.capacidadeTransacao);
+        if (titular === null) throw errors.NAO_AUTENTICADO();
+        return next({ context: titular });
+      })
+      .handler(({ context, input }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId))
+          return false;
+        const decisao = [...consentimentos.values()]
+          .reverse()
+          .find(
+            (item) =>
+              item.empresaId === context.empresaId &&
+              item.usuarioId === context.usuarioId &&
+              item.finalidade === finalidadeCheckinBemEstar,
+          );
+        return (
+          decisao !== undefined &&
+          decisao.id === input.consentimentoId &&
+          decisao.decisao === "concedido"
+        );
+      });
+  return { router, resolverExclusao, criarRotaConsentimentoCheckin };
 };
