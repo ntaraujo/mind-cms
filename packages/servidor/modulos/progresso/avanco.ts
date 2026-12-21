@@ -67,6 +67,7 @@ export const decidirConclusaoCurso = (
   Effect.gen(function* () {
     if (
       situacao === "concluida" ||
+      aulasPublicadas.length === 0 ||
       !aulasPublicadas.every((aula) => aulasConcluidas.includes(aula))
     ) {
       return { situacao, concluiu: false };
@@ -81,4 +82,5 @@ export const decidirConclusaoJornada = (
   jornadaConcluida: boolean,
 ) =>
   !jornadaConcluida &&
+  cursosPublicados.length > 0 &&
   cursosPublicados.every((curso) => cursosConcluidos.includes(curso));
