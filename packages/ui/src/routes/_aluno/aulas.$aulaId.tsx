@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import {
   Link,
   createFileRoute,
@@ -17,12 +17,7 @@ import {
   Video,
 } from "lucide-react";
 
-import {
-  aulaIdSchema,
-  type AulaId,
-  type BlocoAula,
-  type Certificado,
-} from "@mind/contrato";
+import { aulaIdSchema, type BlocoAula, type Certificado } from "@mind/contrato";
 
 import {
   BlocoAplique,
@@ -32,6 +27,10 @@ import {
   BlocoReflita,
   BlocoTexto,
 } from "@/componentes/blocos";
+import {
+  useConclusaoAula,
+  type EstadoConclusao,
+} from "../../componentes/conclusao-aula";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import {
@@ -161,18 +160,6 @@ function Etapa({
   );
 }
 
-type EstadoConclusao = {
-  concluindo: boolean;
-  erro: string | null;
-  certificados: readonly Certificado[];
-};
-
-const estadoInicial: EstadoConclusao = {
-  concluindo: false,
-  erro: null,
-  certificados: [],
-};
-
 function TelaAula() {
   const { aula } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
@@ -180,24 +167,7 @@ function TelaAula() {
   const situacaoRef = useRef<HTMLParagraphElement>(null);
   const aulaAtual = useRef(aula.id);
   aulaAtual.current = aula.id;
-  const [estados, setEstados] = useState(new Map<AulaId, EstadoConclusao>());
-  const salvo = estados.get(aula.id);
-  const estado = salvo === undefined ? estadoInicial : salvo;
-
-  const atualizar = (
-    id: AulaId,
-    alterar: (atual: EstadoConclusao) => EstadoConclusao,
-  ) => {
-    setEstados((anteriores) => {
-      const proximos = new Map(anteriores);
-      const anterior = anteriores.get(id);
-      proximos.set(
-        id,
-        alterar(anterior === undefined ? estadoInicial : anterior),
-      );
-      return proximos;
-    });
-  };
+  const { estado, atualizar } = useConclusaoAula(aula.id);
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
     if (emitidos.length > 0)
