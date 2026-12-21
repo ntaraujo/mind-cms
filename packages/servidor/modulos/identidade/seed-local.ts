@@ -1,4 +1,3 @@
-import { senhaMaxima, senhaMinima } from "@mind/contrato";
 import { Effect } from "effect";
 
 import {
@@ -6,21 +5,7 @@ import {
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "../../src/banco/config-local";
-import { carregarIdentidadesLocais } from "./carga-local";
-
-const lerSenhaDemo = (variavel: string) => {
-  const valor = process.env[variavel];
-  if (
-    valor === undefined ||
-    valor.length < senhaMinima ||
-    valor.length > senhaMaxima
-  ) {
-    throw new Error(
-      `Defina ${variavel} com ${senhaMinima} a ${senhaMaxima} caracteres`,
-    );
-  }
-  return valor;
-};
+import { carregarIdentidadesLocais, lerSenhaDemo } from "./carga-local";
 
 const banco = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
 const url = `postgres://mind_app@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`;

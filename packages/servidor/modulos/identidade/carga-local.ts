@@ -1,3 +1,4 @@
+import { senhaMaxima, senhaMinima } from "@mind/contrato";
 import { Effect } from "effect";
 
 import { criarOperacoesIdentidade, transacaoIdentidade } from "./auth";
@@ -68,3 +69,18 @@ export const comSessaoPlataformaLocal = <A, E, R>(
         }).pipe(Effect.andThen(operacoes.sair()), Effect.asVoid),
     );
   });
+
+/** A senha de uma conta de demonstração, lida da variável indicada. */
+export const lerSenhaDemo = (variavel: string) => {
+  const valor = process.env[variavel];
+  if (
+    valor === undefined ||
+    valor.length < senhaMinima ||
+    valor.length > senhaMaxima
+  ) {
+    throw new Error(
+      `Defina ${variavel} com ${senhaMinima} a ${senhaMaxima} caracteres`,
+    );
+  }
+  return valor;
+};
