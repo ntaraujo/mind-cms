@@ -37,8 +37,9 @@ bun run typecheck    # tem de dar zero erros
 
 ## 2. Variáveis de ambiente (só os nomes; valores ficam com o Nathan)
 
-Coloque num arquivo `.env` na raiz do repositório (o `alchemy deploy` lê `.env` por
-padrão; use `--env-file` para outro caminho). O `.env` não pode ser commitado.
+Coloque as variáveis num arquivo **fora do repositório** (ex.: `../mind-cms.env`) e passe
+com `--env-file`. O `.gitignore` de hoje não lista `.env`, então um `.env` na raiz
+poderia ser commitado por engano.
 
 | Nome | Para quê |
 |---|---|
@@ -75,7 +76,7 @@ Os segredos podem ser gerados com `openssl rand -base64 48`, guardados só no `.
 ## 4. Deploy
 
 ```sh
-bun run alchemy deploy --stage "$ALCHEMY_STAGE" --env-file .env
+bun run alchemy deploy --stage "$ALCHEMY_STAGE" --env-file ../mind-cms.env
 ```
 
 O modo real é o padrão do `deploy` (o modo mock/local é o `alchemy dev`). O stack
@@ -85,7 +86,7 @@ consumidor, o bucket R2 `Midia` privado, a conexão Hyperdrive para o Neon, os
 Durable Objects (`QrSessao`, `HashSenha`, `AgendaMind`, `NotificacoesDaEmpresa`),
 Workers AI (`IA_TUTOR`), Images e o limite de taxa do Tutor.
 
-Para conferir antes sem criar nada: `bun run alchemy plan --stage "$ALCHEMY_STAGE" --env-file .env`.
+Para conferir antes sem criar nada: `bun run alchemy plan --stage "$ALCHEMY_STAGE" --env-file ../mind-cms.env`.
 
 O estado do Alchemy fica local (`Alchemy.localState()`), na pasta `.alchemy` do
 repositório. Guarde essa pasta: sem ela, um próximo deploy não reconhece os recursos
