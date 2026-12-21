@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import type {
+  CaixaNotificacoes,
   ClienteContrato,
   Notificacao,
   TipoNotificacao,
@@ -17,6 +18,7 @@ import type {
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
+import { TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 
 const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 
@@ -41,19 +43,30 @@ const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
   lembrete_reflexao: "Reflexão",
 };
 
-/** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
+/**
+ * Os avisos de uma lista e o que se faz com eles, pelo contrato. A lista
+ * começa na primeira página da caixa e cresce com "Carregar mais"; a contagem
+ * de não lidos é a da caixa inteira, não só do que está na tela.
+ */
 export const useAvisos = (
   cliente: ClienteContrato,
-  iniciais: readonly Notificacao[],
+  primeira: CaixaNotificacoes,
 ) => {
-  const [itens, setItens] = useState<readonly Notificacao[]>(iniciais);
+  const lista = usePaginas(primeira, (cursor) =>
+    cliente.notificacoes.caixa({ limite: TAMANHO_PAGINA, cursor }),
+  );
+  const [naoLidas, setNaoLidas] = useState(primeira.naoLidas);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const atualizarItem = (atualizada: Notificacao) =>
-    setItens((atuais) =>
+  const atualizarItem = (anterior: Notificacao, atualizada: Notificacao) => {
+    lista.setItens((atuais) =>
       atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
     );
+    if (anterior.lidaEm === null && atualizada.lidaEm !== null) {
+      setNaoLidas((atual) => Math.max(0, atual - 1));
+    }
+  };
 
   const marcarLida = async (notificacao: Notificacao) => {
     if (notificacao.lidaEm !== null) return;
@@ -64,7 +77,7 @@ export const useAvisos = (
       setErro(`Não conseguimos marcar como lido: ${resultado.mensagem}`);
       return;
     }
-    atualizarItem(resultado.valor);
+    atualizarItem(notificacao, resultado.valor);
   };
 
   const acaoRapida = async (notificacao: Notificacao) => {
@@ -78,38 +91,49 @@ export const useAvisos = (
       setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
       return;
     }
-    atualizarItem(resultado.valor);
+    atualizarItem(notificacao, resultado.valor);
   };
 
+  /** Marca tudo e relê a primeira página, que já vem lida. */
   const marcarTodas = async () => {
     setOcupado("todas");
     setErro(null);
-    const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
-    setOcupado(null);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos marcar como lidos: ${resultado.mensagem}`);
+    const marcadas = await chamar(cliente.notificacoes.marcarTodasLidas());
+    if (!marcadas.ok) {
+      setOcupado(null);
+      setErro(`Não conseguimos marcar como lidos: ${marcadas.mensagem}`);
       return;
     }
-    const lidas = new Map(resultado.valor.itens.map((item) => [item.id, item]));
-    setItens((atuais) =>
-      atuais.map((item) => {
-        const lida = lidas.get(item.id);
-        return lida === undefined ? item : lida;
-      }),
+    const caixa = await chamar(
+      cliente.notificacoes.caixa({ limite: TAMANHO_PAGINA, cursor: null }),
     );
+    setOcupado(null);
+    if (!caixa.ok) {
+      setNaoLidas(marcadas.valor.naoLidas);
+      setErro(
+        `Marcamos tudo como lido, mas não conseguimos reler a lista: ${caixa.mensagem}`,
+      );
+      return;
+    }
+    lista.recomecar(caixa.valor);
+    setNaoLidas(caixa.valor.naoLidas);
   };
 
-  const receber = (nova: Notificacao) =>
-    setItens((atuais) => [nova, ...atuais]);
+  const receber = (nova: Notificacao) => {
+    lista.setItens((atuais) => [nova, ...atuais]);
+    if (nova.lidaEm === null) setNaoLidas((atual) => atual + 1);
+  };
 
   return {
-    itens,
+    itens: lista.itens,
+    naoLidas,
     ocupado,
     erro,
     marcarLida,
     acaoRapida,
     marcarTodas,
     receber,
+    paginas: lista,
   };
 };
 

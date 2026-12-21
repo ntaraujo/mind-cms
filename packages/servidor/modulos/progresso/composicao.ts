@@ -11,7 +11,11 @@ import {
 } from "./leitura";
 import { criarMatricular } from "./matricula";
 import { criarDefinirMetaSemanal } from "./meta";
-import { criarLerMeuProgresso, type DependenciasMeuProgresso } from "./meu";
+import {
+  criarLerMeuProgresso,
+  criarLerMinhasReflexoes,
+  type DependenciasMeuProgresso,
+} from "./meu";
 import type { OperacoesProgresso } from "./portas";
 import { criarEnviarReflexao, type DependenciasReflexao } from "./reflexao";
 import { criarLerProgressoRecomendacao } from "./recomendacao";
@@ -57,6 +61,7 @@ export const criarOperacoesProgresso = (
       ...leitura,
       metaPadrao: dependencias.metaPadrao,
     }),
+    minhasReflexoes: criarLerMinhasReflexoes(leitura),
     paraRecomendacao: criarLerProgressoRecomendacao(dependencias.abrirBanco),
     doAluno: criarLerProgressoAdmin({
       ...leitura,
