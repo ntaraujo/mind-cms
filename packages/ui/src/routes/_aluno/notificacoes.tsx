@@ -83,11 +83,6 @@ function TelaNotificacoes() {
     setItens((atuais) => [nova, ...atuais]),
   );
 
-  const trocar = (atualizada: Notificacao) =>
-    setItens((atuais) =>
-      atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
-    );
-
   const marcarLida = async (notificacao: Notificacao) => {
     if (notificacao.lidaEm !== null) return;
     const resultado = await chamar(
@@ -117,7 +112,18 @@ function TelaNotificacoes() {
       setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
       return;
     }
-    trocar(resultado.valor);
+    setItens((atuais) =>
+      atuais.map((item) =>
+        item.id === resultado.valor.id
+          ? {
+              ...item,
+              lidaEm:
+                item.lidaEm === null ? resultado.valor.lidaEm : item.lidaEm,
+              acaoRapida: resultado.valor.acaoRapida,
+            }
+          : item,
+      ),
+    );
   };
 
   const marcarTodas = async () => {
@@ -128,7 +134,21 @@ function TelaNotificacoes() {
       setErro(`Não conseguimos marcar como lidas: ${resultado.mensagem}`);
       return;
     }
-    setItens(resultado.valor.itens);
+    setItens((atuais) => {
+      const ids = new Set(resultado.valor.itens.map((item) => item.id));
+      return [
+        ...atuais.filter((item) => !ids.has(item.id)),
+        ...resultado.valor.itens.map((atualizada) => {
+          const item = atuais.find((atual) => atual.id === atualizada.id);
+          return item === undefined
+            ? atualizada
+            : {
+                ...item,
+                lidaEm: item.lidaEm === null ? atualizada.lidaEm : item.lidaEm,
+              };
+        }),
+      ];
+    });
   };
 
   const naoLidas = itens.filter((item) => item.lidaEm === null).length;
