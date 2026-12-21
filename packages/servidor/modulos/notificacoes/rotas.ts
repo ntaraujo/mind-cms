@@ -7,9 +7,16 @@ import {
   type NotificacaoId,
 } from "@mind/contrato";
 import { implement, ORPCError } from "@orpc/server";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import type { ResolvedorContextos } from "../../src/rotas/contexto";
 import type { RepositorioNotificacoes } from "./portas";
+
+/** Confirmação de presença falhou sem erro do contrato (prazo, cancelamento, rede). */
+class FalhaConfirmacaoPresenca extends Data.TaggedError(
+  "FalhaConfirmacaoPresenca",
+)<{
+  readonly cause: unknown;
+}> {}
 
 export interface DependenciasNotificacoes {
   readonly repositorio: RepositorioNotificacoes;
@@ -108,30 +115,40 @@ export const criarRotasNotificacoes = (
           if (signal?.aborted === true) cancelar();
           const prazo = new Error("Prazo da confirmação de presença excedido");
           let temporizador: ReturnType<typeof setTimeout> | null = null;
-          try {
-            await Promise.race([
-              confirmarPresenca(
-                context,
-                { eventoId: notificacao.acaoOriginal.eventoId },
-                controle.signal,
+          const { eventoId } = notificacao.acaoOriginal;
+          await Effect.runPromise(
+            Effect.tryPromise({
+              try: () =>
+                Promise.race([
+                  confirmarPresenca(context, { eventoId }, controle.signal),
+                  new Promise<never>((_, rejeitar) => {
+                    temporizador = setTimeout(() => {
+                      rejeitar(prazo);
+                      controle.abort(prazo);
+                    }, 30_000);
+                  }),
+                ]),
+              catch: (causa) => {
+                if (!(causa instanceof ORPCError))
+                  return new FalhaConfirmacaoPresenca({ cause: causa });
+                if (causa.code === "NAO_ENCONTRADO")
+                  return errors.NAO_ENCONTRADO({ cause: causa });
+                if (causa.code === "CONFLITO")
+                  return errors.CONFLITO({
+                    cause: causa,
+                    message: causa.message,
+                  });
+                return causa;
+              },
+            }).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  signal?.removeEventListener("abort", cancelar);
+                  if (temporizador !== null) clearTimeout(temporizador);
+                }),
               ),
-              new Promise<never>((_, rejeitar) => {
-                temporizador = setTimeout(() => {
-                  rejeitar(prazo);
-                  controle.abort(prazo);
-                }, 30_000);
-              }),
-            ]);
-          } catch (causa) {
-            if (causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO")
-              throw errors.NAO_ENCONTRADO({ cause: causa });
-            if (causa instanceof ORPCError && causa.code === "CONFLITO")
-              throw errors.CONFLITO({ cause: causa, message: causa.message });
-            throw causa;
-          } finally {
-            signal?.removeEventListener("abort", cancelar);
-            if (temporizador !== null) clearTimeout(temporizador);
-          }
+            ),
+          );
         }
         const lida = await Effect.runPromise(
           repositorio

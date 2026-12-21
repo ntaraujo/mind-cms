@@ -28,19 +28,21 @@ export const criarRotasConfiguracaoPorFato = (
       async ({ context, errors, signal }) => {
         const contexto = { capacidadeServico: context.capacidadeServico };
         const auditar = criarClienteAuditoria(contexto);
-        const negar = async () => {
+        const negar = () => {
           const negacao = errors.SEM_PERMISSAO();
-          try {
-            await auditar({
-              acao: "acesso_negado",
-              recurso: "configuracao.atribuicoesRecomendacao",
-            });
-          } catch (causa) {
-            throw new ORPCError("INTERNAL_SERVER_ERROR", {
-              cause: new AggregateError([negacao, causa]),
-            });
-          }
-          throw negacao;
+          return Effect.runPromise(
+            Effect.tryPromise({
+              try: () =>
+                auditar({
+                  acao: "acesso_negado",
+                  recurso: "configuracao.atribuicoesRecomendacao",
+                }),
+              catch: (causa) =>
+                new ORPCError("INTERNAL_SERVER_ERROR", {
+                  cause: new AggregateError([negacao, causa]),
+                }),
+            }).pipe(Effect.andThen(Effect.fail(negacao))),
+          );
         };
         if (
           context.servico !== "recomendacao" ||

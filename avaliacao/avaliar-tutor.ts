@@ -398,29 +398,30 @@ writeSync(1, `Rodada de avaliação: ${rodada}\n`);
 
 const programas = Effect.gen(function* () {
   const inicio = new Date();
-  const casos = yield* Effect.tryPromise({
-    try: async () => {
-      const matriz = (
-        await Promise.all(
-          Object.entries(categorias).map(([arquivo, grupo]) =>
-            lerCaso(arquivo, grupo).catch((causa) => {
-              throw new FalhaLeituraCaso(grupo, causa);
-            }),
-          ),
-        )
-      ).flat();
-      if (new Set(matriz.map(({ id }) => id)).size !== matriz.length) {
-        throw new FalhaFluxo(
-          "A matriz declara identificador de caso duplicado.",
-        );
-      }
-      return matriz;
-    },
-    catch: (causa) => falhaNaEtapa("ler matriz versionada", causa),
-  });
-  const config = yield* Effect.tryPromise({
-    try: async () => {
-      const ambiente = ambienteSchema.parse({
+  const casos = (
+    yield* Effect.all(
+      Object.entries(categorias).map(([arquivo, grupo]) =>
+        Effect.tryPromise({
+          try: () => lerCaso(arquivo, grupo),
+          catch: (causa) =>
+            falhaNaEtapa(
+              "ler matriz versionada",
+              new FalhaLeituraCaso(grupo, causa),
+            ),
+        }),
+      ),
+      { concurrency: "unbounded" },
+    )
+  ).flat();
+  if (new Set(casos.map(({ id }) => id)).size !== casos.length) {
+    return yield* falhaNaEtapa(
+      "ler matriz versionada",
+      new FalhaFluxo("A matriz declara identificador de caso duplicado."),
+    );
+  }
+  const ambiente = yield* Effect.try({
+    try: () =>
+      ambienteSchema.parse({
         url: process.env["MIND_AVALIACAO_TUTOR_URL"],
         cadastros: process.env["MIND_AVALIACAO_SESSOES"],
         prompt: process.env["MIND_AVALIACAO_VERSAO_PROMPT"],
@@ -429,18 +430,20 @@ const programas = Effect.gen(function* () {
         tutorModelo: process.env["MIND_AVALIACAO_TUTOR_MODELO"],
         juizConta: process.env["MIND_AVALIACAO_JUIZ_CONTA"],
         juizChave: process.env["MIND_AVALIACAO_JUIZ_CHAVE"],
-      });
-      try {
-        return {
-          ...ambiente,
-          cadastros: sessoesSchema.parse(JSON.parse(ambiente.cadastros)),
-        };
-      } catch (causa) {
-        throw new FalhaConfiguracaoSessoes(causa);
-      }
-    },
+      }),
     catch: (causa) => falhaNaEtapa("ler configuração local", causa),
   });
+  const config = {
+    ...ambiente,
+    cadastros: yield* Effect.try({
+      try: () => sessoesSchema.parse(JSON.parse(ambiente.cadastros)),
+      catch: (causa) =>
+        falhaNaEtapa(
+          "ler configuração local",
+          new FalhaConfiguracaoSessoes(causa),
+        ),
+    }),
+  };
   if (config.tutorModelo === modeloJuiz) {
     return yield* new FalhaAvaliacao({
       etapa: "selecionar juiz",

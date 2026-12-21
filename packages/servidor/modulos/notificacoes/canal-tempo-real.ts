@@ -1,5 +1,13 @@
 import { usuarioIdSchema, type UsuarioId } from "@mind/contrato";
 import { DurableObject } from "cloudflare:workers";
+import { Effect } from "effect";
+
+/** O envio do despertar para uma conexão aberta falhou. */
+class FalhaDespertarConexao extends Error {
+  constructor(cause: unknown) {
+    super("Falha ao despertar conexão de Notificações", { cause });
+  }
+}
 
 export const cabecalhoUsuarioCanalNotificacoes = "x-mind-usuario-canal";
 export const enderecoCanalNotificacoes = "http://notificacoes/tempo-real";
@@ -21,19 +29,24 @@ export class NotificacoesDaEmpresa extends DurableObject {
   }
 
   despertar(usuarioId: UsuarioId): void {
-    const falhas: Error[] = [];
-    for (const conexao of this.ctx.getWebSockets(usuarioId)) {
-      if (conexao.readyState !== WebSocket.OPEN) continue;
-      try {
-        conexao.send("novo");
-      } catch (cause) {
-        falhas.push(
-          new Error("Falha ao despertar conexão de Notificações", { cause }),
-        );
-      }
-    }
-    if (falhas.length > 0)
-      throw new AggregateError(falhas, "Falha em conexões de Notificações");
+    Effect.runSync(
+      Effect.validate(
+        this.ctx.getWebSockets(usuarioId),
+        (conexao) =>
+          conexao.readyState !== WebSocket.OPEN
+            ? Effect.void
+            : Effect.try({
+                try: () => conexao.send("novo"),
+                catch: (cause) => new FalhaDespertarConexao(cause),
+              }),
+        { discard: true },
+      ).pipe(
+        Effect.mapError(
+          (falhas) =>
+            new AggregateError(falhas, "Falha em conexões de Notificações"),
+        ),
+      ),
+    );
   }
 
   override webSocketMessage(

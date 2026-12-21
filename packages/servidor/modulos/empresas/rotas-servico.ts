@@ -27,22 +27,24 @@ export const criarRotaPacoteVigentePorFato = (
       const auditar = criarClienteAuditoria({
         capacidadeServico: context.capacidadeServico,
       });
-      const negar = async () => {
+      const negar = () => {
         const negacao = errors.SEM_PERMISSAO();
-        try {
-          await auditar({
-            acao: "acesso_negado",
-            recurso: "empresas.pacoteVigentePorFato",
-          });
-        } catch (causa) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new FalhaNegacaoAuditada(
-              negacao,
-              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-            ),
-          });
-        }
-        throw negacao;
+        return Effect.runPromise(
+          Effect.tryPromise({
+            try: () =>
+              auditar({
+                acao: "acesso_negado",
+                recurso: "empresas.pacoteVigentePorFato",
+              }),
+            catch: (causa) =>
+              new ORPCError("INTERNAL_SERVER_ERROR", {
+                cause: new FalhaNegacaoAuditada(
+                  negacao,
+                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                ),
+              }),
+          }).pipe(Effect.andThen(Effect.fail(negacao))),
+        );
       };
       const permitido =
         (context.servico === "progresso" &&

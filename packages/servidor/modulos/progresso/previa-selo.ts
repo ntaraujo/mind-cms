@@ -1,4 +1,5 @@
 import type { SeloPublico } from "@mind/contrato";
+import { Data, Effect } from "effect";
 
 import { ALTURA_IMAGEM_SELO, LARGURA_IMAGEM_SELO } from "./desenho-selo";
 import { descricaoDoSelo, tituloDoSelo } from "./textos-selo";
@@ -9,6 +10,13 @@ import { descricaoDoSelo, tituloDoSelo } from "./textos-selo";
  */
 const PADRAO_SELO = /^\/selo\/([^/]+)(\/imagem\.png)?$/;
 
+/** O trecho do endereço não é um componente de URI válido. */
+class EnderecoSeloMalformado extends Data.TaggedError(
+  "EnderecoSeloMalformado",
+)<{
+  readonly cause: unknown;
+}> {}
+
 export type CaminhoSelo =
   | { readonly tipo: "pagina"; readonly codigoSelo: string }
   | { readonly tipo: "imagem"; readonly codigoSelo: string };
@@ -17,17 +25,23 @@ export const lerCaminhoSelo = (caminho: string): CaminhoSelo | null => {
   const achado = PADRAO_SELO.exec(caminho);
   const trecho = achado?.[1];
   if (achado === null || trecho === undefined) return null;
-  let codigoSelo: string;
-  try {
-    codigoSelo = decodeURIComponent(trecho);
-  } catch {
-    // Endereço malformado não é selo; a interface responde como a qualquer outro.
-    return null;
-  }
-  if (codigoSelo === "") return null;
-  return achado[2] === undefined
-    ? { tipo: "pagina", codigoSelo }
-    : { tipo: "imagem", codigoSelo };
+  return Effect.runSync(
+    Effect.try({
+      try: () => decodeURIComponent(trecho),
+      catch: (cause) => new EnderecoSeloMalformado({ cause }),
+    }).pipe(
+      Effect.match({
+        // Endereço malformado não é selo; a interface responde como a qualquer outro.
+        onFailure: (): CaminhoSelo | null => null,
+        onSuccess: (codigoSelo): CaminhoSelo | null => {
+          if (codigoSelo === "") return null;
+          return achado[2] === undefined
+            ? { tipo: "pagina", codigoSelo }
+            : { tipo: "imagem", codigoSelo };
+        },
+      }),
+    ),
+  );
 };
 
 export const caminhoImagemSelo = (codigoSelo: string) =>
