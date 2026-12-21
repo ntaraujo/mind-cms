@@ -12,7 +12,8 @@ export class FatoColetivoRecomendacaoNaoImplementado extends Data.TaggedError(
 }> {}
 
 export class PrazoRecomendacao extends Data.TaggedError("PrazoRecomendacao")<{
-  readonly etapa: "vinculo" | "fontes" | "classificacao" | "justificativa";
+  readonly etapa:
+    "vinculo" | "fontes" | "classificacao" | "justificativa" | "operacao";
   readonly causa: Cause.TimeoutError;
 }> {}
 
