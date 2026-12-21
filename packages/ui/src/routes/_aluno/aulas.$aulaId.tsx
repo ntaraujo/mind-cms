@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import {
   Link,
   createFileRoute,
@@ -59,6 +59,7 @@ import {
 } from "@/componentes/ui/sheet";
 import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
+import { daPromessa } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
@@ -185,6 +186,11 @@ function Etapa({
 const TOPO_FIXO = 120;
 /** Folga para contar como fim da página mesmo com arredondamento de pixels. */
 const FOLGA_FIM = 8;
+
+/** O avanço do vídeo não foi registrado; a causa é a original. */
+class AvancoNaoRegistrado extends Data.TaggedError("AvancoNaoRegistrado")<{
+  readonly cause: unknown;
+}> {}
 
 interface EtapaLida {
   readonly passo: Passo;
@@ -475,7 +481,7 @@ function ConteudoAula({
     trechosPreparados: Promise<readonly TrechoAssistido[]>,
   ) => {
     const { posicaoSegundos } = dados;
-    return chamar(
+    const registro = chamar(
       filaProgressoVideo.registrar(
         cliente,
         { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
@@ -483,31 +489,43 @@ function ConteudoAula({
         posicaoSegundos,
         trechosPreparados,
       ),
-    )
-      .then(async (resposta) => {
-        if (!resposta.ok) {
-          aoFalharAvanco({
-            ...dados,
-            trechos: await trechosPreparados,
-            mensagem: resposta.mensagem,
-          });
-          return false;
-        }
-        const { resultado, origem, sequencia } = resposta.valor;
-        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
-        aoEmitir(resultado.certificadosEmitidos);
-        if (resultado.progresso.situacao !== progresso.situacao)
-          void router.invalidate();
-        return true;
-      })
-      .catch(async (causa: unknown) => {
-        aoFalharAvanco({
-          ...dados,
-          trechos: await trechosPreparados,
-          mensagem: causa instanceof Error ? causa.message : String(causa),
-        });
-        return false;
-      });
+    );
+    return Effect.runPromise(
+      Effect.tryPromise({
+        try: async () => {
+          const resposta = await registro;
+          if (!resposta.ok) {
+            aoFalharAvanco({
+              ...dados,
+              trechos: await trechosPreparados,
+              mensagem: resposta.mensagem,
+            });
+            return false;
+          }
+          const { resultado, origem, sequencia } = resposta.valor;
+          aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+          aoEmitir(resultado.certificadosEmitidos);
+          if (resultado.progresso.situacao !== progresso.situacao)
+            void router.invalidate();
+          return true;
+        },
+        catch: (causa) => new AvancoNaoRegistrado({ cause: causa }),
+      }).pipe(
+        Effect.catch((falha) =>
+          daPromessa(async () => {
+            aoFalharAvanco({
+              ...dados,
+              trechos: await trechosPreparados,
+              mensagem:
+                falha.cause instanceof Error
+                  ? falha.cause.message
+                  : String(falha.cause),
+            });
+            return false;
+          }),
+        ),
+      ),
+    );
   };
   const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;
