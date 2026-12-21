@@ -1,12 +1,22 @@
 import { senhaMaxima, senhaMinima } from "@mind/contrato";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
-import { criarOperacoesIdentidade, transacaoIdentidade } from "./auth";
+import {
+  criarOperacoesIdentidade,
+  ErroIdentidade,
+  transacaoIdentidade,
+} from "./auth";
 import {
   carregarIdentidadesDemonstracao,
   emailPlataformaDemonstracao,
 } from "./carga";
-import { gerarHashSenha, verificarHashSenha } from "./hash-credencial";
+import { gerarHashSenhaMedido, verificarHashSenha } from "./hash-credencial";
+
+export class SenhaDemoInvalida extends Data.TaggedError("SenhaDemoInvalida")<{
+  readonly variavel: string;
+  readonly minimo: number;
+  readonly maximo: number;
+}> {}
 
 export const carregarIdentidadesLocais = (
   url: string,
@@ -28,12 +38,14 @@ const operacoesPlataformaLocal = (
     origem,
     segredo,
     {
-      async gerarHash(valor) {
-        const inicio = performance.now();
-        const derivada = await gerarHashSenha(valor);
-        return { ...derivada, duracaoMs: performance.now() - inicio };
-      },
-      verificarHash: verificarHashSenha,
+      gerarHash: (valor) =>
+        gerarHashSenhaMedido(valor).pipe(
+          Effect.mapError((causa) => new ErroIdentidade({ causa })),
+        ),
+      verificarHash: (valor, sal, hash) =>
+        verificarHashSenha(valor, sal, hash).pipe(
+          Effect.mapError((causa) => new ErroIdentidade({ causa })),
+        ),
     },
     cabecalhos,
   );
@@ -71,16 +83,18 @@ export const comSessaoPlataformaLocal = <A, E, R>(
   });
 
 /** A senha de uma conta de demonstração, lida da variável indicada. */
-export const lerSenhaDemo = (variavel: string) => {
-  const valor = process.env[variavel];
-  if (
-    valor === undefined ||
-    valor.length < senhaMinima ||
-    valor.length > senhaMaxima
-  ) {
-    throw new Error(
-      `Defina ${variavel} com ${senhaMinima} a ${senhaMaxima} caracteres`,
-    );
-  }
-  return valor;
-};
+export const lerSenhaDemo = (variavel: string) =>
+  Effect.suspend(() => {
+    const valor = process.env[variavel];
+    return valor === undefined ||
+      valor.length < senhaMinima ||
+      valor.length > senhaMaxima
+      ? Effect.fail(
+          new SenhaDemoInvalida({
+            variavel,
+            minimo: senhaMinima,
+            maximo: senhaMaxima,
+          }),
+        )
+      : Effect.succeed(valor);
+  });
