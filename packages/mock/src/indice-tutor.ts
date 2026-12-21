@@ -77,7 +77,7 @@ export interface LeitorIndexacaoTutorMock {
     entrada: Parameters<ClienteContrato["midiaTutorServico"]["lerLegenda"]>[0],
     contexto: ContextoInicialServico,
     signal: AbortSignal,
-  ) => Promise<{ webvtt: string }>;
+  ) => Effect.Effect<{ webvtt: string }, unknown>;
   readonly lerAulaAtual: (
     evento: Extract<EventoIndexacaoTutorMock, { tipo: "aula.publicada" }>,
     contexto: ContextoInicialServico,
@@ -326,24 +326,22 @@ export const criarIndiceTutorMock = (
               if (bloco.tipo !== "video") continue;
               temVideo = true;
               if (transcricoes.has(bloco.id)) continue;
-              const leitura = yield* Effect.tryPromise({
-                try: () =>
-                  leitor.lerLegenda(
-                    { blocoId: bloco.id, versaoId: publicacao.versaoId },
-                    contexto,
-                    signal,
-                  ),
-                catch: (causa) => causa,
-              }).pipe(
-                Effect.flatMap(({ webvtt }) => textoWebVtt(webvtt)),
-                Effect.match({
-                  onFailure: (causa) => ({ tipo: "falha" as const, causa }),
-                  onSuccess: (trechos) => ({
-                    tipo: "sucesso" as const,
-                    trechos,
+              const leitura = yield* leitor
+                .lerLegenda(
+                  { blocoId: bloco.id, versaoId: publicacao.versaoId },
+                  contexto,
+                  signal,
+                )
+                .pipe(
+                  Effect.flatMap(({ webvtt }) => textoWebVtt(webvtt)),
+                  Effect.match({
+                    onFailure: (causa) => ({ tipo: "falha" as const, causa }),
+                    onSuccess: (trechos) => ({
+                      tipo: "sucesso" as const,
+                      trechos,
+                    }),
                   }),
-                }),
-              );
+                );
               if (leitura.tipo === "falha") {
                 falhas.push({ blocoId: bloco.id, causa: leitura.causa });
                 continue;
