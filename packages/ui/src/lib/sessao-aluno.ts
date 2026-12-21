@@ -18,7 +18,7 @@ export const exigirAluno = async (
   if (!resultado.ok && resultado.codigo === "NAO_AUTENTICADO") {
     throw redirect({ to: "/entrar", search: { voltarPara } });
   }
-  if (!resultado.ok) throw new Error(resultado.mensagem);
+  if (!resultado.ok) throw resultado.erro;
   if (!resultado.valor.papeis.includes("aluno")) {
     throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
   }

@@ -34,9 +34,9 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!detalhe.ok) throw detalhe.erro;
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
-      throw new Error(ingresso.mensagem);
+      throw ingresso.erro;
     }
     return {
       evento: detalhe.valor,

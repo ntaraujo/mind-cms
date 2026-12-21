@@ -47,13 +47,13 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
       cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }),
     );
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!detalhe.ok) throw detalhe.erro;
     const [ingresso, catalogo] = await Promise.all([
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
       cliente.conteudo.catalogo(),
     ]);
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
-      throw new Error(ingresso.mensagem);
+      throw ingresso.erro;
     }
     return {
       evento: detalhe.valor,

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/selo/$codigoSelo")({
       cliente.progresso.selo({ codigoSelo: params.codigoSelo }),
     );
     if (!selo.ok && selo.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!selo.ok) throw new Error(selo.mensagem);
+    if (!selo.ok) throw selo.erro;
     return selo.valor;
   },
   head: ({ loaderData }) => {

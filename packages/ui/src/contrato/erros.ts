@@ -10,13 +10,20 @@ export type CodigoErroBase =
 
 /**
  * Chama o contrato e separa os erros de negócio que a tela trata. Qualquer
- * outro erro sobe sem alteração para a tela de erro da rota.
+ * outro erro sobe sem alteração para a tela de erro da rota. A falha traz o
+ * erro original, para a tela que não trata o código repassá-lo com código e
+ * causa em vez de trocá-lo por um erro genérico.
  */
 export const chamar = async <T>(
   promessa: Promise<T>,
 ): Promise<
   | { ok: true; valor: T }
-  | { ok: false; codigo: CodigoErroBase; mensagem: string }
+  | {
+      ok: false;
+      codigo: CodigoErroBase;
+      mensagem: string;
+      erro: ORPCError<string, unknown>;
+    }
 > => {
   const [erro, valor] = await safe(promessa);
   if (erro === null) return { ok: true, valor };
@@ -30,7 +37,7 @@ export const chamar = async <T>(
       codigo === "ENTREGA_INDISPONIVEL" ||
       codigo === "CONFLITO"
     ) {
-      return { ok: false, codigo, mensagem: erro.message };
+      return { ok: false, codigo, mensagem: erro.message, erro };
     }
   }
   throw erro;

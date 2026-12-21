@@ -75,7 +75,7 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   }) => {
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!aula.ok) throw new Error(aula.mensagem);
+    if (!aula.ok) throw aula.erro;
     const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
       filaProgressoVideo.ler(
         cliente,

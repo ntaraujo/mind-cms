@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
       lerEncontrosDosCursos(cliente),
     ]);
     if (!jornada.ok && jornada.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!jornada.ok) throw new Error(jornada.mensagem);
+    if (!jornada.ok) throw jornada.erro;
     return { ...jornadaComEncontros(jornada.valor, encontros), progresso };
   },
   head: ({ loaderData }) => ({
