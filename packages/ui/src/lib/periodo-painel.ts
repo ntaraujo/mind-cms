@@ -1,3 +1,5 @@
+import type { SearchSchemaInput } from "@tanstack/react-router";
+
 import { jornadaIdSchema, type JornadaId } from "@mind/contrato";
 
 /** Os recortes de tempo que o painel oferece, contados a partir de agora. */
@@ -26,19 +28,48 @@ export interface RecortePainel {
 const ehPeriodo = (valor: unknown): valor is PeriodoPainel =>
   periodosDoPainel.some((periodo) => periodo === valor);
 
-/** Lê o recorte do endereço. Um valor que não existe é erro, não um padrão. */
-export const lerRecorte = (search: Record<string, unknown>): RecortePainel => {
-  const periodo = search["periodo"];
+/**
+ * O recorte lido do endereço, ou por que ele não vale. Um valor que não
+ * existe é falha, mostrada na tela, não um padrão.
+ */
+export type LeituraRecorte =
+  | ({ readonly valido: true } & RecortePainel)
+  | { readonly valido: false; readonly motivo: string };
+
+/**
+ * O recorte como está no endereço, ainda sem ler. Quem navega passa um
+ * `RecortePainel`; o endereço pode ter sido digitado, então cada valor fica
+ * desconhecido até `lerRecorte`. O roteador grava de volta no endereço o
+ * que esta função devolve, por isso ela devolve só as duas chaves.
+ */
+export const recorteDoEndereco = (
+  search: RecortePainel & SearchSchemaInput,
+): { readonly periodo: unknown; readonly jornada: unknown } => ({
+  periodo: search.periodo,
+  jornada: search.jornada,
+});
+
+/** Lê o recorte do endereço, na borda: o valor que não existe é falha. */
+export const lerRecorte = (
+  search: ReturnType<typeof recorteDoEndereco>,
+): LeituraRecorte => {
+  const periodo = search.periodo;
   if (!ehPeriodo(periodo)) {
-    throw new Error(
-      `Período do painel desconhecido: ${JSON.stringify(periodo)}`,
-    );
+    return {
+      valido: false,
+      motivo: `Período do painel desconhecido: ${JSON.stringify(periodo)}`,
+    };
   }
-  const jornada = search["jornada"];
-  return {
-    periodo,
-    jornada: jornada === "todas" ? "todas" : jornadaIdSchema.parse(jornada),
-  };
+  const jornada = search.jornada;
+  if (jornada === "todas") return { valido: true, periodo, jornada };
+  const jornadaId = jornadaIdSchema.safeParse(jornada);
+  if (!jornadaId.success) {
+    return {
+      valido: false,
+      motivo: `Jornada do painel inválida: ${JSON.stringify(jornada)}`,
+    };
+  }
+  return { valido: true, periodo, jornada: jornadaId.data };
 };
 
 export const intervaloDoPeriodo = (

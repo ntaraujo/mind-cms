@@ -4,19 +4,21 @@ import { cn } from "@/lib/utils";
 
 const TARJA = /\[(NOME|CPF|CNPJ|E-MAIL|TELEFONE|ENDEREÇO|CHAVE|SAÚDE)\]/g;
 
-const rotuloDaTarja: Readonly<Record<string, string>> = {
-  NOME: "nome",
-  CPF: "CPF",
-  CNPJ: "CNPJ",
-  "E-MAIL": "e-mail",
-  TELEFONE: "telefone",
-  ENDEREÇO: "endereço",
-  CHAVE: "chave ou senha",
-  SAÚDE: "dado de saúde",
-};
+/** O rótulo de cada tarja que a expressão `TARJA` reconhece. */
+const rotuloDaTarja: ReadonlyMap<string, string> = new Map([
+  ["NOME", "nome"],
+  ["CPF", "CPF"],
+  ["CNPJ", "CNPJ"],
+  ["E-MAIL", "e-mail"],
+  ["TELEFONE", "telefone"],
+  ["ENDEREÇO", "endereço"],
+  ["CHAVE", "chave ou senha"],
+  ["SAÚDE", "dado de saúde"],
+]);
 
 interface Parte {
   readonly texto: string;
+  /** O rótulo da tarja, ou `null` para o texto que passou. */
   readonly tarja: string | null;
 }
 
@@ -26,28 +28,23 @@ const partesDoTexto = (texto: string): Parte[] => {
   let inicio = 0;
   for (const encontrado of texto.matchAll(TARJA)) {
     const [inteiro, tipo] = encontrado;
-    if (tipo === undefined) continue;
+    // A expressão só reconhece tarjas que têm rótulo; o que não casar fica
+    // no texto que passou, como foi escrito.
+    const rotulo = tipo === undefined ? undefined : rotuloDaTarja.get(tipo);
+    if (rotulo === undefined) continue;
     if (encontrado.index > inicio) {
       partes.push({
         texto: texto.slice(inicio, encontrado.index),
         tarja: null,
       });
     }
-    partes.push({ texto: inteiro, tarja: tipo });
+    partes.push({ texto: inteiro, tarja: rotulo });
     inicio = encontrado.index + inteiro.length;
   }
   if (inicio < texto.length) {
     partes.push({ texto: texto.slice(inicio), tarja: null });
   }
   return partes;
-};
-
-const rotuloDe = (tarja: string) => {
-  const rotulo = rotuloDaTarja[tarja];
-  if (rotulo === undefined) {
-    throw new Error(`Tarja sem rótulo: ${tarja}`);
-  }
-  return rotulo;
 };
 
 /**
@@ -78,7 +75,7 @@ export function TextoComTarjas({
             />
             <span className="relative text-light">
               <span className="sr-only">dado protegido: </span>
-              {rotuloDe(parte.tarja)}
+              {parte.tarja}
             </span>
           </span>
         );
@@ -162,7 +159,7 @@ function DadoRiscado({
         className="pointer-events-none absolute bottom-full left-0 mb-0.5 origin-bottom-left -rotate-3 animate-tarjar text-[0.8125rem] leading-none font-bold whitespace-nowrap text-coral motion-reduce:animate-none"
         style={{ animationDelay: `${atraso + ATRASO_DA_ANOTACAO_MS}ms` }}
       >
-        {rotuloDe(tarja)}
+        {tarja}
       </span>
     </span>
   );
@@ -194,7 +191,7 @@ export function TextoRedigido({
           .map((parte) =>
             parte.tarja === null
               ? parte.texto
-              : `dado protegido: ${rotuloDe(parte.tarja)}`,
+              : `dado protegido: ${parte.tarja}`,
           )
           .join("")}
       </p>

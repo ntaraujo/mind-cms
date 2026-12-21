@@ -57,8 +57,17 @@ function documentoDe(texto: TextoRico): JSONContent {
   };
 }
 
-function textoDe(documento: NoProsemirror) {
+/**
+ * O documento do editor como texto do contrato. Um nó que o contrato não
+ * tem volta como falha, com o motivo, para a tela mostrar em vez de gravar.
+ */
+function textoDe(
+  documento: NoProsemirror,
+):
+  | { readonly ok: true; readonly texto: NoTexto[] }
+  | { readonly ok: false; readonly motivo: string } {
   const resultado: NoTexto[] = [];
+  const falhas: string[] = [];
   function linha(no: NoProsemirror) {
     const trechos: Trecho[] = [];
     no.forEach((filho) => {
@@ -77,8 +86,10 @@ function textoDe(documento: NoProsemirror) {
     }
     if (no.type.name === "heading") {
       const nivel = no.attrs["level"];
-      if (nivel !== 2 && nivel !== 3)
-        throw new Error("Nível de título não suportado");
+      if (nivel !== 2 && nivel !== 3) {
+        falhas.push(`Nível de título não suportado: ${String(nivel)}`);
+        return;
+      }
       resultado.push({ tipo: "titulo", nivel, trechos: linha(no) });
       return;
     }
@@ -94,9 +105,11 @@ function textoDe(documento: NoProsemirror) {
       });
       return;
     }
-    throw new Error(`Tipo de texto não suportado: ${no.type.name}`);
+    falhas.push(`Tipo de texto não suportado: ${no.type.name}`);
   });
-  return resultado;
+  return falhas.length === 0
+    ? { ok: true, texto: resultado }
+    : { ok: false, motivo: falhas.join("; ") };
 }
 
 export function EditorTexto({
@@ -111,6 +124,7 @@ export function EditorTexto({
   rotulo: string;
 }) {
   const [erroColagem, setErroColagem] = useState("");
+  const [erroConversao, setErroConversao] = useState("");
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -150,7 +164,15 @@ export function EditorTexto({
         return true;
       },
     },
-    onUpdate: ({ editor: atual }) => aoMudar(textoDe(atual.state.doc)),
+    onUpdate: ({ editor: atual }) => {
+      const texto = textoDe(atual.state.doc);
+      if (!texto.ok) {
+        setErroConversao(texto.motivo);
+        return;
+      }
+      setErroConversao("");
+      aoMudar(texto.texto);
+    },
   });
   const formatacao = useEditorState({
     editor,
@@ -272,6 +294,11 @@ export function EditorTexto({
         </Button>
       </div>
       {erroColagem === "" ? null : <p role="alert">{erroColagem}</p>}
+      {erroConversao === "" ? null : (
+        <p role="alert">
+          A alteração não foi aplicada ao texto: {erroConversao}
+        </p>
+      )}
       <EditorContent editor={editor} />
     </div>
   );

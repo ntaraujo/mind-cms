@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Link,
-  useRouter,
-  type ErrorComponentProps,
-} from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 
 import { Button } from "@/componentes/ui/button";
 import {
@@ -59,8 +55,11 @@ function TelaDeAviso({
   );
 }
 
-/** Falha explícita: mostra a causa original, sem tentar de novo escondido. */
-export function TelaErro({ error }: ErrorComponentProps) {
+/**
+ * Falha explícita: mostra a causa original, sem tentar de novo escondido.
+ * Serve à rota que falhou e à tela que recebeu a falha como valor do loader.
+ */
+export function TelaErro({ error }: { error: unknown }) {
   const router = useRouter();
   return (
     <TelaDeAviso

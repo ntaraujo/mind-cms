@@ -1,5 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 
+import { criarConclusoesAula } from "./componentes/conclusao-aula";
 import { EsqueletoGenerico } from "./componentes/esqueletos";
 import { TelaErro, TelaNaoEncontrada } from "./componentes/estados";
 import { criarTransporte } from "./contrato/cliente";
@@ -12,6 +13,7 @@ export const getRouter = () => {
     routeTree,
     context: {
       filaProgressoVideo: criarFilaProgressoVideo(),
+      conclusoesAula: criarConclusoesAula(),
       obterTransporte: () => {
         if (transporte === null) transporte = criarTransporte();
         return transporte;

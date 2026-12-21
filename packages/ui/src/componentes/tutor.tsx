@@ -568,16 +568,9 @@ export function PainelTutor({
     respostaId: RespostaTutorId,
     avaliacao: AvaliacaoTutor,
   ) => {
-    const chamada = await resultadoDe(() =>
-      chamar(cliente.tutor.avaliarResposta({ respostaId, avaliacao })),
+    const resultado = await chamar(
+      cliente.tutor.avaliarResposta({ respostaId, avaliacao }),
     );
-    if (!chamada.ok) {
-      setErro(
-        `Não conseguimos guardar a avaliação: ${motivoDe(chamada.falha)}`,
-      );
-      return;
-    }
-    const resultado = chamada.valor;
     if (!resultado.ok) {
       setErro(`Não conseguimos guardar a avaliação: ${resultado.mensagem}`);
       return;

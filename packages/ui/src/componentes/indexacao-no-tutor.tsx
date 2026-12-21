@@ -8,6 +8,7 @@ import type {
 } from "@mind/contrato";
 
 import { Badge } from "@/componentes/ui/badge";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { comPrazo } from "@/lib/prazo";
 
 type Leitura =
@@ -33,19 +34,26 @@ export function IndexacaoNoTutor({
     if (aulaId === null || versaoId === null) return;
     let ativa = true;
     const atual = { aulaId, versaoId };
-    void comPrazo(
-      120_000,
-      "Prazo de leitura da situação no tutor excedido",
-      (signal) => cliente.tutor.situacaoIndexacaoAula(atual, { signal }),
-    ).then(
-      ({ situacao }) => {
-        if (ativa) setLeitura({ referencia: atual, fase: "lida", situacao });
-      },
-      (erro) => {
-        if (!(erro instanceof Error)) throw erro;
-        if (ativa) setLeitura({ referencia: atual, fase: "falhou", erro });
-      },
-    );
+    // Toda falha, com o valor rejeitado mesmo que não seja um Error, vira a
+    // leitura "falhou" com a causa.
+    void resultadoDe(() =>
+      comPrazo(
+        120_000,
+        "Prazo de leitura da situação no tutor excedido",
+        (signal) => cliente.tutor.situacaoIndexacaoAula(atual, { signal }),
+      ),
+    ).then((resultado) => {
+      if (!ativa) return;
+      setLeitura(
+        resultado.ok
+          ? {
+              referencia: atual,
+              fase: "lida",
+              situacao: resultado.valor.situacao,
+            }
+          : { referencia: atual, fase: "falhou", erro: resultado.falha },
+      );
+    });
     return () => {
       ativa = false;
     };
@@ -85,7 +93,8 @@ export function IndexacaoNoTutor({
           </>
         ) : leituraAtual.fase === "falhou" ? (
           <span className="font-bold text-destructive">
-            Não conseguimos ler a situação no tutor: {leituraAtual.erro.message}
+            Não conseguimos ler a situação no tutor:{" "}
+            {motivoDe(leituraAtual.erro)}
           </span>
         ) : (
           <>
