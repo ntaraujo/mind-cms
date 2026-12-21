@@ -408,7 +408,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     if (!atualizacao.ok) {
       falhar(
         new Error(
-          "A aula foi concluída, mas não conseguimos atualizar os dados.",
+          `A aula foi concluída, mas não conseguimos atualizar os dados: ${motivoDe(atualizacao.falha)}`,
           { cause: atualizacao.falha },
         ),
       );
