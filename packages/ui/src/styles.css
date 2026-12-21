@@ -91,6 +91,46 @@
 
   --animate-revelar: revelar 420ms var(--ease-mind) both;
   --animate-tarjar: tarjar 420ms var(--ease-mind) both;
+  --animate-percurso-barra: percurso-barra 8400ms linear both;
+  --animate-percurso-etapa: percurso-etapa 2400ms var(--ease-mind) both;
+  --animate-percurso-marca: percurso-marca 420ms var(--ease-mind) both;
+
+  /* A vitrine da entrada: a barra anda as três etapas e segura no fim. */
+  @keyframes percurso-barra {
+    from {
+      transform: scaleX(0);
+    }
+    85%,
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes percurso-etapa {
+    from {
+      opacity: 0.4;
+      transform: translateX(0);
+    }
+    20% {
+      opacity: 1;
+      transform: translateX(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes percurso-marca {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 
   /* A tarja cobre o dado pessoal da esquerda para a direita. */
   @keyframes tarjar {
