@@ -55,7 +55,10 @@ import { FalhaProgresso } from "../../modulos/progresso/portas";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarRotasRecomendacao } from "../../modulos/recomendacao/rotas";
 import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
-import { criarRotasNotificacoes } from "../../modulos/notificacoes/rotas";
+import {
+  criarRotasNotificacoes,
+  FalhaConfirmacaoPresenca,
+} from "../../modulos/notificacoes/rotas";
 import { criarRotasTutor } from "../../modulos/tutor/rotas";
 import { FalhaFronteiraTutor } from "../../modulos/tutor/fluxo";
 import { projetarFontesTutor } from "./tutor-fontes";
@@ -432,8 +435,15 @@ export const criarRouter = (
       },
       notificacoes: criarRotasNotificacoes(borda.resolver, {
         ...familias.notificacoes,
-        confirmarPresenca: (_contexto, entrada, signal) =>
-          clienteEventosAoVivo.inscrever(entrada, { signal }),
+        confirmarPresenca: (_contexto, entrada) =>
+          Effect.tryPromise({
+            try: (signal) =>
+              clienteEventosAoVivo.inscrever(entrada, { signal }),
+            catch: (causa) =>
+              causa instanceof ORPCError
+                ? causa
+                : new FalhaConfirmacaoPresenca({ cause: causa }),
+          }),
       }),
       qualidadeTutor: criarRotasQualidadeTutor(
         definidores,

@@ -3,19 +3,18 @@ import {
   type ContextoAutenticado,
   type EventoAoVivoId,
   type IngressoAoVivo,
-  type Notificacao,
-  type NotificacaoId,
 } from "@mind/contrato";
-import { implement, ORPCError } from "@orpc/server";
-import { Data, Effect } from "effect";
+import { AsyncIteratorClass, implement, ORPCError } from "@orpc/server";
+import { Cause, Data, Effect, Fiber, Pull, Queue, Stream } from "effect";
 import {
   exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
 import type { RepositorioNotificacoes } from "./portas";
+import type { criarFluxoNotificacoes } from "./tempo-real";
 
 /** Confirmação de presença falhou sem erro do contrato (prazo, cancelamento, rede). */
-class FalhaConfirmacaoPresenca extends Data.TaggedError(
+export class FalhaConfirmacaoPresenca extends Data.TaggedError(
   "FalhaConfirmacaoPresenca",
 )<{
   readonly cause: unknown;
@@ -26,14 +25,47 @@ export interface DependenciasNotificacoes {
   readonly confirmarPresenca: (
     contexto: ContextoAutenticado,
     entrada: { readonly eventoId: EventoAoVivoId },
-    signal: AbortSignal,
-  ) => Promise<IngressoAoVivo>;
-  readonly acompanhar: (
-    contexto: ContextoAutenticado,
-    cursor: NotificacaoId | null,
-    signal: AbortSignal | undefined,
-  ) => AsyncGenerator<Notificacao, void, void>;
+  ) => Effect.Effect<
+    IngressoAoVivo,
+    ORPCError<string, unknown> | FalhaConfirmacaoPresenca
+  >;
+  readonly acompanhar: ReturnType<typeof criarFluxoNotificacoes>;
 }
+
+/**
+ * Fronteira com o oRPC, que exige um iterador assíncrono para o evento: o
+ * fluxo roda numa fibra que enche uma fila de um item, e cada `next` só tira
+ * da fila. Abandonar o iterador ou abortar a requisição interrompe a fibra,
+ * que libera o que o fluxo abriu.
+ */
+const paraIteradorDeEventos = <A, E>(
+  fluxo: Stream.Stream<A, E>,
+  signal: AbortSignal | undefined,
+) => {
+  const fila = Effect.runSync(Queue.bounded<A, E | Cause.Done>(1));
+  const produtor = Effect.runFork(
+    Stream.runIntoQueue(fluxo, fila).pipe(Effect.ensuring(Queue.end(fila))),
+    signal === undefined ? undefined : { signal },
+  );
+  return new AsyncIteratorClass<A, void, void>(
+    () =>
+      Effect.runPromise(
+        Queue.take(fila).pipe(
+          Effect.map((value): IteratorResult<A, void> => ({
+            done: false,
+            value,
+          })),
+          Pull.catchDone(() =>
+            Effect.succeed<IteratorResult<A, void>>({
+              done: true,
+              value: undefined,
+            }),
+          ),
+        ),
+      ),
+    () => Effect.runPromise(Fiber.interrupt(produtor)),
+  );
+};
 
 export const criarRotasNotificacoes = (
   resolver: ResolvedorContextos,
@@ -113,12 +145,9 @@ export const criarRotasNotificacoes = (
               // Prazo de 30 s: ao vencer, a chamada é cancelada pelo sinal e
               // a confirmação falha por prazo.
               yield* comPrazo(
-                Effect.tryPromise({
-                  try: (sinal) =>
-                    confirmarPresenca(context, { eventoId }, sinal),
-                  catch: (causa) => {
-                    if (!(causa instanceof ORPCError))
-                      return new FalhaConfirmacaoPresenca({ cause: causa });
+                confirmarPresenca(context, { eventoId }).pipe(
+                  Effect.mapError((causa) => {
+                    if (!(causa instanceof ORPCError)) return causa;
                     if (causa.code === "NAO_ENCONTRADO")
                       return errors.NAO_ENCONTRADO({ cause: causa });
                     if (causa.code === "CONFLITO")
@@ -127,8 +156,8 @@ export const criarRotasNotificacoes = (
                         message: causa.message,
                       });
                     return causa;
-                  },
-                }),
+                  }),
+                ),
               );
             }
             return yield* encontrada(
@@ -142,7 +171,7 @@ export const criarRotasNotificacoes = (
         ),
     ),
     acompanhar: autenticada.acompanhar.handler(({ context, input, signal }) =>
-      acompanhar(context, input.cursor, signal),
+      paraIteradorDeEventos(acompanhar(context, input.cursor), signal),
     ),
   };
 };

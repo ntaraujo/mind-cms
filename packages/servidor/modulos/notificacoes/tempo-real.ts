@@ -6,7 +6,7 @@ import {
 } from "@mind/contrato";
 import { ORPCError, withEventMeta } from "@orpc/server";
 import { and, asc, eq, gt } from "drizzle-orm";
-import { Effect } from "effect";
+import { Cause, Data, Effect, Queue, Ref, Stream } from "effect";
 import type {
   criarServicoBanco,
   TransacaoComContexto,
@@ -51,131 +51,152 @@ export const acordarNotificacoes = (
       new Error("Falha no despertar de Notificações", { cause }),
   }).pipe(Effect.timeout("30 seconds"));
 
-export const criarFluxoNotificacoes = (
-  namespace: DurableObjectNamespace<NotificacoesDaEmpresa>,
-  abrirBanco: ReturnType<typeof criarServicoBanco>,
-) =>
-  async function* (
-    contexto: ContextoAutenticado,
-    ultimoId: NotificacaoId | null,
-    signal: AbortSignal | undefined,
-  ) {
-    const cancelado = () => signal?.aborted === true;
-    if (cancelado()) return;
+export class FalhaConexaoNotificacoes extends Data.TaggedError(
+  "FalhaConexaoNotificacoes",
+)<{ readonly causa: unknown }> {}
+
+export class CanalNotificacoesSemWebSocket extends Data.TaggedError(
+  "CanalNotificacoesSemWebSocket",
+)<{}> {}
+
+export class WebSocketNotificacoesEncerrado extends Data.TaggedError(
+  "WebSocketNotificacoesEncerrado",
+)<{ readonly causa: CloseEvent }> {}
+
+export class WebSocketNotificacoesComErro extends Data.TaggedError(
+  "WebSocketNotificacoesComErro",
+)<{ readonly causa: Event }> {}
+
+export class PrazoConexaoNotificacoes extends Data.TaggedError(
+  "PrazoConexaoNotificacoes",
+)<{}> {}
+
+type FimDoCanal = WebSocketNotificacoesEncerrado | WebSocketNotificacoesComErro;
+
+/**
+ * Cada mensagem do canal acorda uma leitura; enquanto uma leitura está
+ * pendente, novas mensagens não acumulam (uma basta). O canal é liberado
+ * quando o fluxo termina, falha ou é abandonado.
+ */
+const despertaresDoCanal = (socket: WebSocket) =>
+  Stream.callback<void, FimDoCanal>(
+    (fila) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const acordar = () => {
+            Queue.offerUnsafe(fila, undefined);
+          };
+          const fechado = (causa: CloseEvent) => {
+            Queue.failCauseUnsafe(
+              fila,
+              Cause.fail(new WebSocketNotificacoesEncerrado({ causa })),
+            );
+          };
+          const erro = (causa: Event) => {
+            Queue.failCauseUnsafe(
+              fila,
+              Cause.fail(new WebSocketNotificacoesComErro({ causa })),
+            );
+          };
+          socket.addEventListener("message", acordar);
+          socket.addEventListener("close", fechado);
+          socket.addEventListener("error", erro);
+          socket.accept();
+          // A primeira leitura não espera mensagem: entrega o que já existe.
+          acordar();
+          return { acordar, fechado, erro };
+        }),
+        ({ acordar, fechado, erro }) =>
+          Effect.sync(() => {
+            socket.removeEventListener("message", acordar);
+            socket.removeEventListener("close", fechado);
+            socket.removeEventListener("error", erro);
+            if (socket.readyState === WebSocket.OPEN)
+              socket.close(1000, "Fluxo encerrado");
+          }),
+      ),
+    { bufferSize: 1, strategy: "dropping" },
+  );
+
+export const criarFluxoNotificacoes =
+  (
+    namespace: DurableObjectNamespace<NotificacoesDaEmpresa>,
+    abrirBanco: ReturnType<typeof criarServicoBanco>,
+  ) =>
+  (contexto: ContextoAutenticado, ultimoId: NotificacaoId | null) => {
     const consultar = <A, E>(
       corpo: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
     ) =>
-      Effect.runPromise(
-        Effect.scoped(
-          abrirBanco.pipe(
-            Effect.flatMap((banco) => banco.executar(contexto, corpo)),
-            Effect.timeout("30 seconds"),
-          ),
+      Effect.scoped(
+        abrirBanco.pipe(
+          Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+          Effect.timeout("30 seconds"),
         ),
-        signal === undefined ? undefined : { signal },
       );
-    let cursor = await consultar((tx) =>
-      resolverCursor(tx, contexto, ultimoId),
+    return Stream.unwrap(
+      Effect.gen(function* () {
+        const inicial = yield* consultar((tx) =>
+          resolverCursor(tx, contexto, ultimoId),
+        );
+        const cursor = yield* Ref.make(inicial);
+        const resposta = yield* Effect.tryPromise({
+          try: (signalConexao) =>
+            namespace
+              .getByName(contexto.empresaId)
+              .fetch(enderecoCanalNotificacoes, {
+                headers: {
+                  upgrade: "websocket",
+                  [cabecalhoUsuarioCanalNotificacoes]: contexto.usuarioId,
+                },
+                signal: signalConexao,
+              }),
+          catch: (causa) => new FalhaConexaoNotificacoes({ causa }),
+        }).pipe(Effect.timeout("30 seconds"));
+        const socket = resposta.webSocket;
+        if (socket === null) return yield* new CanalNotificacoesSemWebSocket();
+        return despertaresDoCanal(socket).pipe(
+          Stream.mapEffect(() =>
+            Ref.get(cursor).pipe(
+              Effect.flatMap((desde) =>
+                consultar((tx) =>
+                  tx.consultas
+                    .select({
+                      sequencia: notificacoesEnviadas.sequencia,
+                      ...campos,
+                    })
+                    .from(notificacoesEnviadas)
+                    .where(
+                      and(
+                        doDono(contexto),
+                        gt(notificacoesEnviadas.sequencia, desde),
+                      ),
+                    )
+                    .orderBy(asc(notificacoesEnviadas.sequencia)),
+                ),
+              ),
+            ),
+          ),
+          Stream.flattenIterable,
+          Stream.tap((linha) =>
+            Ref.set(cursor, linha.sequencia).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  if (socket.readyState === WebSocket.OPEN)
+                    socket.send(String(linha.sequencia));
+                }),
+              ),
+            ),
+          ),
+          Stream.map((linha) => {
+            const item = montar(linha);
+            return withEventMeta(item, { id: item.id });
+          }),
+          Stream.interruptWhen(
+            Effect.sleep("10 minutes").pipe(
+              Effect.andThen(Effect.fail(new PrazoConexaoNotificacoes())),
+            ),
+          ),
+        );
+      }),
     );
-    const resposta = await Effect.runPromise(
-      Effect.tryPromise({
-        try: (signalConexao) =>
-          namespace
-            .getByName(contexto.empresaId)
-            .fetch(enderecoCanalNotificacoes, {
-              headers: {
-                upgrade: "websocket",
-                [cabecalhoUsuarioCanalNotificacoes]: contexto.usuarioId,
-              },
-              signal: signalConexao,
-            }),
-        catch: (cause) =>
-          new Error("Falha na conexão de Notificações", { cause }),
-      }).pipe(Effect.timeout("30 seconds")),
-      signal === undefined ? undefined : { signal },
-    );
-    const socket = resposta.webSocket;
-    if (socket === null) throw new Error("Durable Object não abriu WebSocket");
-    let terminou = false;
-    let houveMudanca = true;
-    let resolver: (() => void) | null = null;
-    let falha: Error | null = null;
-    let prazoVencido = false;
-    const acordar = () => {
-      houveMudanca = true;
-      if (resolver !== null) resolver();
-    };
-    const terminar = () => {
-      terminou = true;
-      if (resolver !== null) resolver();
-    };
-    const fechado = (causa: CloseEvent) => {
-      if (terminou) return;
-      falha = new Error("WebSocket de Notificações encerrado inesperadamente", {
-        cause: causa,
-      });
-      terminar();
-    };
-    const erro = (causa: Event) => {
-      if (terminou) return;
-      falha = new Error("WebSocket de Notificações encerrou com erro", {
-        cause: causa,
-      });
-      terminar();
-    };
-    socket.addEventListener("message", acordar);
-    socket.addEventListener("close", fechado);
-    socket.addEventListener("error", erro);
-    signal?.addEventListener("abort", terminar, { once: true });
-    if (cancelado()) terminar();
-    const temporizador = setTimeout(
-      () => {
-        prazoVencido = true;
-        terminar();
-      },
-      10 * 60 * 1000,
-    );
-    // Liberação garantida quando o fluxo termina, falha ou o consumidor
-    // abandona a iteração (`return` do gerador), na mesma ordem de antes.
-    using _liberacao = {
-      [Symbol.dispose]: () => {
-        clearTimeout(temporizador);
-        signal?.removeEventListener("abort", terminar);
-        socket.removeEventListener("message", acordar);
-        socket.removeEventListener("close", fechado);
-        socket.removeEventListener("error", erro);
-        if (socket.readyState === WebSocket.OPEN)
-          socket.close(1000, "Fluxo encerrado");
-      },
-    };
-    socket.accept();
-    while (!terminou) {
-      if (!houveMudanca) {
-        await new Promise<void>((retomar) => {
-          resolver = retomar;
-        });
-        resolver = null;
-        continue;
-      }
-      houveMudanca = false;
-      const itens = await consultar((tx) =>
-        tx.consultas
-          .select({ sequencia: notificacoesEnviadas.sequencia, ...campos })
-          .from(notificacoesEnviadas)
-          .where(
-            and(doDono(contexto), gt(notificacoesEnviadas.sequencia, cursor)),
-          )
-          .orderBy(asc(notificacoesEnviadas.sequencia)),
-      );
-      for (const linha of itens) {
-        if (terminou) break;
-        const item = montar(linha);
-        yield withEventMeta(item, { id: item.id });
-        cursor = linha.sequencia;
-        if (socket.readyState === WebSocket.OPEN) socket.send(String(cursor));
-      }
-    }
-    if (falha !== null) throw falha;
-    if (prazoVencido)
-      throw new Error("Prazo da conexão de Notificações excedido");
   };
