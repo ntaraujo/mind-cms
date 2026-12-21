@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "system": "sala\\sala.tear.tsx",
+  "testId": "sala-aberta-antes",
+  "operation": "test",
+  "status": "fail",
+  "verdict": "pass",
+  "seed": 0,
+  "schedule": null,
+  "bug": null,
+  "replayToken": "tpbt1_VFBCVAEDAAAAAAAAAAAAPhnUjA",
+  "epochNs": "1767225600000000000",
+  "hosts": [
+    "ui"
+  ],
+  "failure": {
+    "origin": {
+      "property": "sala-aberta-antes",
+      "operator": "node:ui",
+      "verdict": "nodeFailed"
+    },
+    "kind": {
+      "kind": "nodeFailed",
+      "step": null,
+      "node": "ui",
+      "error": "the host link broke: host ui (open id 1): host timed out after 30s"
+    },
+    "scope": "batch",
+    "note": "the run failed as a batch; the recorded trial (its last) passed"
+  },
+  "steps": [],
+  "artifacts": [
+    {
+      "node": "ui",
+      "kind": "frame-series",
+      "mime": "application/vnd.tear.frame-series+jsonl",
+      "path": "ui/frames.jsonl",
+      "meta": {
+        "width": 1280,
+        "height": 800,
+        "frames": 1
+      },
+      "host": "ui"
+    }
+  ],
+  "pacing": {
+    "frameMs": 200,
+    "clockJumpThresholdMs": 500,
+    "clockJumpPauseMs": 600
+  }
+}

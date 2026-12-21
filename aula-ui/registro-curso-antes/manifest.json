@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "system": "aula-ui\\retorno-curso.tear.tsx",
+  "testId": "retorno-curso-aula-pendente",
+  "operation": "test",
+  "status": "fail",
+  "verdict": "fail",
+  "seed": 0,
+  "schedule": null,
+  "bug": null,
+  "replayToken": "tpbt1_VFBCVAEBAAAAAAAAAAADAAABAAAAAAAAAQAAAAAAAAEAAAAArM2DFQ",
+  "epochNs": "1767225600000000000",
+  "hosts": [
+    "ui"
+  ],
+  "failure": {
+    "origin": {
+      "property": "retorno-curso-aula-pendente",
+      "operator": "assert:aula-a-pendente-apos-retorno",
+      "verdict": "assert"
+    },
+    "kind": {
+      "kind": "assert",
+      "step": 2,
+      "phase": "check",
+      "name": "aula-a-pendente-apos-retorno",
+      "message": "aula-a-pendente-apos-retorno does not hold"
+    }
+  },
+  "steps": [
+    {
+      "index": 0,
+      "action": {
+        "ui": {
+          "kind": "concluir"
+        }
+      },
+      "label": "ui/concluir",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "state": {
+        "fase": 1,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Curso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula",
+          "concluir": false
+        }
+      },
+      "events": [
+        {
+          "node": "api",
+          "name": "request",
+          "tNs": "1767225600000000000",
+          "data": {
+            "call": "api#1",
+            "method": "POST",
+            "path": "/concluir/aula-a"
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "action": {
+        "ui": {
+          "kind": "curso"
+        }
+      },
+      "label": "ui/curso",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "state": {
+        "fase": 2,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Curso fictício",
+          "texto": "Curso fictício\nVoltar à aula A",
+          "concluir": false
+        }
+      }
+    },
+    {
+      "index": 2,
+      "action": {
+        "ui": {
+          "kind": "retornar"
+        }
+      },
+      "label": "ui/retornar",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "state": {
+        "fase": 3,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Curso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula",
+          "concluir": true
+        }
+      },
+      "failures": [
+        {
+          "message": "check assertion aula-a-pendente-apos-retorno failed at step 3: aula-a-pendente-apos-retorno does not hold"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "node": "ui",
+      "kind": "frame-series",
+      "mime": "application/vnd.tear.frame-series+jsonl",
+      "path": "ui/frames.jsonl",
+      "meta": {
+        "width": 1280,
+        "height": 800,
+        "frames": 4
+      },
+      "host": "ui"
+    }
+  ],
+  "pacing": {
+    "frameMs": 200,
+    "clockJumpThresholdMs": 500,
+    "clockJumpPauseMs": 600
+  },
+  "services": [
+    "api"
+  ],
+  "boot": {
+    "state": {
+      "fase": 0,
+      "resultado": ""
+    }
+  },
+  "failedStep": 2
+}

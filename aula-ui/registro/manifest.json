@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "system": "aula-ui\\aula.tear.tsx",
+  "testId": "navegacao-durante-conclusao",
+  "operation": "test",
+  "status": "fail",
+  "verdict": "fail",
+  "seed": 0,
+  "schedule": null,
+  "bug": null,
+  "replayToken": "tpbt1_VFBCVAEBqgarYNsGQZECAAACAAAAAAAAAgAAAAD09ajv",
+  "epochNs": "1767225600000000000",
+  "hosts": [
+    "ui"
+  ],
+  "failure": {
+    "origin": {
+      "property": "navegacao-durante-conclusao",
+      "operator": "assert:outra-aula-nao-bloqueada",
+      "verdict": "assert"
+    },
+    "kind": {
+      "kind": "assert",
+      "step": 1,
+      "phase": "check",
+      "name": "outra-aula-nao-bloqueada",
+      "message": "outra-aula-nao-bloqueada does not hold"
+    }
+  },
+  "steps": [
+    {
+      "index": 0,
+      "action": {
+        "ui": {
+          "kind": "concluir"
+        }
+      },
+      "label": "ui/concluir",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Curso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula",
+          "concluir": false
+        }
+      },
+      "events": [
+        {
+          "node": "api",
+          "name": "request",
+          "tNs": "1767225600000000000",
+          "data": {
+            "call": "api#1",
+            "method": "POST",
+            "path": "/concluir/aula-a"
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "action": {
+        "ui": {
+          "kind": "proxima"
+        }
+      },
+      "label": "ui/proxima",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula B",
+          "texto": "Curso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula B\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaVoltar ao curso\nAula anteriorAula A",
+          "concluir": false
+        }
+      },
+      "failures": [
+        {
+          "message": "check assertion outra-aula-nao-bloqueada failed at step 2: outra-aula-nao-bloqueada does not hold"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "node": "ui",
+      "kind": "frame-series",
+      "mime": "application/vnd.tear.frame-series+jsonl",
+      "path": "ui/frames.jsonl",
+      "meta": {
+        "width": 1280,
+        "height": 800,
+        "frames": 3
+      },
+      "host": "ui"
+    }
+  ],
+  "pacing": {
+    "frameMs": 200,
+    "clockJumpThresholdMs": 500,
+    "clockJumpPauseMs": 600
+  },
+  "services": [
+    "api"
+  ],
+  "failedStep": 1
+}

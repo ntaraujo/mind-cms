@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "system": "aula-ui\\transporte.tear.tsx",
+  "testId": "erro-transporte-apos-retorno",
+  "operation": "test",
+  "status": "fail",
+  "verdict": "fail",
+  "seed": 0,
+  "schedule": null,
+  "bug": null,
+  "replayToken": "tpbt1_VFBCVAEBAAAAAAAAAAAEAAABAAAAAAAAAQAAAAAAAAEAAAAAAAABAAAAAHrbHLU",
+  "epochNs": "1767225600000000000",
+  "hosts": [
+    "ui"
+  ],
+  "failure": {
+    "origin": {
+      "property": "erro-transporte-apos-retorno",
+      "operator": "assert:falha-desbloqueia-conclusao",
+      "verdict": "assert"
+    },
+    "kind": {
+      "kind": "assert",
+      "step": 3,
+      "phase": "check",
+      "name": "falha-desbloqueia-conclusao",
+      "message": "{\"titulo\":\"Aula A\",\"texto\":\"Pular para o conteúdo\\nTrilhas\\nInício\\nCatálogo\\nTutor\\nEncontros\\nProgresso\\nTrilhas\\nEFEstudante fictício\\nCurso fictício\\nMódulo 1 · Módulo\\nJornada fictícia · Tema\\nAula A\\nLeitura · 5 min\\nPerguntar ao tutor sobre esta aula\\n\\nTerminou a leitura e o exercício?\\n\\nMarcar como concluídaPróxima aula\\nInício\\nCatálogo\\nTutor\\nEncontros\\nProgresso\",\"concluir\":false}"
+    }
+  },
+  "steps": [
+    {
+      "index": 0,
+      "action": {
+        "ui": {
+          "kind": "concluir"
+        }
+      },
+      "label": "ui/concluir",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "state": {
+        "fase": 1,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Pular para o conteúdo\nTrilhas\nInício\nCatálogo\nTutor\nEncontros\nProgresso\nTrilhas\nEFEstudante fictício\nCurso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula\nInício\nCatálogo\nTutor\nEncontros\nProgresso",
+          "concluir": false
+        }
+      },
+      "events": [
+        {
+          "node": "api",
+          "name": "request",
+          "tNs": "1767225600000000000",
+          "data": {
+            "call": "api#1",
+            "method": "POST",
+            "path": "/concluir/aula-a"
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "action": {
+        "ui": {
+          "kind": "curso"
+        }
+      },
+      "label": "ui/curso",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "state": {
+        "fase": 2,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Curso fictício",
+          "texto": "Pular para o conteúdo\nTrilhas\nInício\nCatálogo\nTutor\nEncontros\nProgresso\nTrilhas\nEFEstudante fictício\nCurso fictício\nVoltar à aula A\nInício\nCatálogo\nTutor\nEncontros\nProgresso",
+          "concluir": false
+        }
+      }
+    },
+    {
+      "index": 2,
+      "action": {
+        "ui": {
+          "kind": "retornar"
+        }
+      },
+      "label": "ui/retornar",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 0,
+      "reply": null,
+      "state": {
+        "fase": 3,
+        "resultado": ""
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Pular para o conteúdo\nTrilhas\nInício\nCatálogo\nTutor\nEncontros\nProgresso\nTrilhas\nEFEstudante fictício\nCurso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula\nInício\nCatálogo\nTutor\nEncontros\nProgresso",
+          "concluir": false
+        }
+      }
+    },
+    {
+      "index": 3,
+      "action": {
+        "api": {
+          "call": "api#1",
+          "part": {
+            "kind": "cut"
+          },
+          "resultado": "transporte"
+        }
+      },
+      "label": "api",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225600000000000",
+      "clockJumpMs": 0.0,
+      "turns": 1,
+      "state": {
+        "fase": 4,
+        "resultado": "transporte"
+      },
+      "snapshot": {
+        "ui": {
+          "titulo": "Aula A",
+          "texto": "Pular para o conteúdo\nTrilhas\nInício\nCatálogo\nTutor\nEncontros\nProgresso\nTrilhas\nEFEstudante fictício\nCurso fictício\nMódulo 1 · Módulo\nJornada fictícia · Tema\nAula A\nLeitura · 5 min\nPerguntar ao tutor sobre esta aula\n\nTerminou a leitura e o exercício?\n\nMarcar como concluídaPróxima aula\nInício\nCatálogo\nTutor\nEncontros\nProgresso",
+          "concluir": false
+        }
+      },
+      "events": [
+        {
+          "node": "api",
+          "name": "reply",
+          "tNs": "1767225600000000000",
+          "data": {
+            "call": "api#1",
+            "part": {
+              "kind": "cut"
+            }
+          }
+        }
+      ],
+      "failures": [
+        {
+          "message": "check assertion falha-desbloqueia-conclusao failed at step 4: {\"titulo\":\"Aula A\",\"texto\":\"Pular para o conteúdo\\nTrilhas\\nInício\\nCatálogo\\nTutor\\nEncontros\\nProgresso\\nTrilhas\\nEFEstudante fictício\\nCurso fictício\\nMódulo 1 · Módulo\\nJornada fictícia · Tema\\nAula A\\nLeitura · 5 min\\nPerguntar ao tutor sobre esta aula\\n\\nTerminou a leitura e o exercício?\\n\\nMarcar como concluídaPróxima aula\\nInício\\nCatálogo\\nTutor\\nEncontros\\nProgresso\",\"concluir\":false}"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "node": "ui",
+      "kind": "frame-series",
+      "mime": "application/vnd.tear.frame-series+jsonl",
+      "path": "ui/frames.jsonl",
+      "meta": {
+        "width": 1280,
+        "height": 800,
+        "frames": 4
+      },
+      "host": "ui"
+    }
+  ],
+  "pacing": {
+    "frameMs": 200,
+    "clockJumpThresholdMs": 500,
+    "clockJumpPauseMs": 600
+  },
+  "services": [
+    "api"
+  ],
+  "boot": {
+    "state": {
+      "fase": 0,
+      "resultado": ""
+    }
+  },
+  "failedStep": 3
+}

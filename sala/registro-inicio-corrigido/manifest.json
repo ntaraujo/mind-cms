@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "system": "sala\\sala.tear.tsx",
+  "testId": "sala-aberta-antes",
+  "operation": "test",
+  "status": "pass",
+  "verdict": "pass",
+  "seed": 0,
+  "schedule": null,
+  "bug": null,
+  "replayToken": "tpbt1_VFBCVAEDAAAAAAAAAAABAAABAAAAAMpRdCg",
+  "epochNs": "1767225600000000000",
+  "hosts": [
+    "ui"
+  ],
+  "failure": null,
+  "steps": [
+    {
+      "index": 0,
+      "action": {
+        "env": {
+          "kind": "advance",
+          "by": {
+            "ms": 2000
+          }
+        }
+      },
+      "label": "env/advance",
+      "tStartNs": "1767225600000000000",
+      "tEndNs": "1767225602000000000",
+      "clockJumpMs": 2000.0,
+      "turns": 1,
+      "snapshot": {
+        "ui": {
+          "text": "Equipe da plataforma\n\nQR da sala\n\nDeixe esta tela aberta na sala. O aluno fotografa o QR pelo app para registrar presença.\n\nSair\n\nEvento fictício\n\nSala fictícia\n\nSessão fictícia · até 00:00\n\nTroca às 00:00.",
+          "qr": true
+        }
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "node": "ui",
+      "kind": "frame-series",
+      "mime": "application/vnd.tear.frame-series+jsonl",
+      "path": "ui/frames.jsonl",
+      "meta": {
+        "width": 1280,
+        "height": 800,
+        "frames": 2
+      },
+      "host": "ui"
+    }
+  ],
+  "pacing": {
+    "frameMs": 200,
+    "clockJumpThresholdMs": 500,
+    "clockJumpPauseMs": 600
+  }
+}

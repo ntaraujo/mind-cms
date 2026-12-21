@@ -1,0 +1,4 @@
+{"seq":0,"tNs":"1767225600000000000","file":"frames/0000.png","w":1280,"h":800,"label":"boot"}
+{"seq":1,"tNs":"1767225600000000000","file":"frames/0001.png","w":1280,"h":800,"label":"act {\"kind\":\"concluir\"}"}
+{"seq":2,"tNs":"1767225600000000000","file":"frames/0002.png","w":1280,"h":800,"label":"act {\"kind\":\"curso\"}"}
+{"seq":3,"tNs":"1767225600000000000","file":"frames/0003.png","w":1280,"h":800,"label":"act {\"kind\":\"retornar\"}"}

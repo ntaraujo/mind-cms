@@ -1,0 +1,44 @@
+[
+  {
+    "source": "aula-ui/registro/manifest.json",
+    "test": "navegacao-durante-conclusao",
+    "status": "fail",
+    "token": "tpbt1_VFBCVAEBqgarYNsGQZECAAACAAAAAAAAAgAAAAD09ajv"
+  },
+  {
+    "source": "aula-ui/registro-curso-antes/manifest.json",
+    "test": "retorno-curso-aula-pendente",
+    "status": "fail",
+    "token": "tpbt1_VFBCVAEBAAAAAAAAAAADAAABAAAAAAAAAQAAAAAAAAEAAAAArM2DFQ"
+  },
+  {
+    "source": "aula-ui/registro-retorno-antes/manifest.json",
+    "test": "retorno-aula-pendente",
+    "status": "fail",
+    "token": "tpbt1_VFBCVAEBAAAAAAAAAAADAAABAAAAAAAAAQAAAAAAAAEAAAAArM2DFQ"
+  },
+  {
+    "source": "aula-ui/registro-transporte-antes/manifest.json",
+    "test": "erro-transporte-apos-retorno",
+    "status": "fail",
+    "token": "tpbt1_VFBCVAEBAAAAAAAAAAAEAAABAAAAAAAAAQAAAAAAAAEAAAAAAAABAAAAAHrbHLU"
+  },
+  {
+    "source": "sala/registro/manifest.json",
+    "test": "sala-aberta-antes",
+    "status": "fail",
+    "token": "tpbt1_VFBCVAEDAAAAAAAAAAAAPhnUjA"
+  },
+  {
+    "source": "sala/registro-fim-corrigido/manifest.json",
+    "test": "sala-encerrada",
+    "status": "pass",
+    "token": "tpbt1_VFBCVAEDAAAAAAAAAAABAAABAAAAAMpRdCg"
+  },
+  {
+    "source": "sala/registro-inicio-corrigido/manifest.json",
+    "test": "sala-aberta-antes",
+    "status": "pass",
+    "token": "tpbt1_VFBCVAEDAAAAAAAAAAABAAABAAAAAMpRdCg"
+  }
+]

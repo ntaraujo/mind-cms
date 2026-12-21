@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["../../mind-cms/packages/ui/src/*"],
+      "@orpc/client": ["../../mind-cms/packages/ui/node_modules/@orpc/client"]
+    }
+  }
+}

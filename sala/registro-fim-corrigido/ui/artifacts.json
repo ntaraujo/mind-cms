@@ -1,0 +1,13 @@
+[
+  {
+    "node": "ui",
+    "kind": "frame-series",
+    "mime": "application/vnd.tear.frame-series+jsonl",
+    "path": "frames.jsonl",
+    "meta": {
+      "width": 1280,
+      "height": 800,
+      "frames": 2
+    }
+  }
+]
