@@ -26,6 +26,7 @@ import {
   type criarOperacoesIdentidade,
   type criarRedefinicaoSenha,
   type ErroIdentidade,
+  UsuarioSemEmpresa,
 } from "./auth";
 
 const erroDoContrato = (erro: ErroIdentidade) => {
@@ -37,6 +38,12 @@ const erroDoContrato = (erro: ErroIdentidade) => {
     causa.cause.constraint === "identidade_usuario_email_key"
   ) {
     return new ORPCError("CONFLITO", { ...errosBase.CONFLITO, cause: erro });
+  }
+  if (causa instanceof UsuarioSemEmpresa) {
+    return new ORPCError("SEM_PERMISSAO", {
+      ...errosBase.SEM_PERMISSAO,
+      cause: erro,
+    });
   }
   if (causa instanceof APIError) {
     switch (causa.statusCode) {

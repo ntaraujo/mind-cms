@@ -47,6 +47,7 @@ import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
 import { criarModeloRecomendacao } from "./rotas/recomendacao-modelo";
 import { criarAgendaRetencaoTutor } from "./rotas/tutor-retencao";
+import { operacoesHashSenhaRemotas } from "./hash-senha";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
@@ -219,7 +220,9 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     return Effect.succeed(new Response(null, { status: 403 }));
   }
   const cookies: string[] = [];
-  const hashSenha = env.HASH_SENHA.getByName(crypto.randomUUID());
+  const hashSenha = operacoesHashSenhaRemotas(
+    env.HASH_SENHA.getByName(crypto.randomUUID()),
+  );
   const operacoes = criarOperacoesIdentidade(
     env.CONEXAO_BANCO.connectionString,
     origin,
