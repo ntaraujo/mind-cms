@@ -25,9 +25,7 @@ import {
   type EventoDominioId,
   contextoChaveApiSchema,
   chaveApiCriadaSchema,
-  chaveApiIdSchema,
   chaveApiSchema,
-  escoposChaveSchema,
   membroDaEmpresaSchema,
   type ChaveApi,
   type MembroDaEmpresa,
@@ -129,6 +127,19 @@ export interface OperacoesHashSenha {
 export const naIdentidade = <A>(chamada: () => PromiseLike<A>) =>
   Effect.tryPromise({
     try: chamada,
+    catch: (causa) => new ErroIdentidade({ causa }),
+  });
+
+/**
+ * Decodifica pela forma do contrato o que vem do banco ou do Better Auth: a
+ * forma inválida falha como `ErroIdentidade`, com o erro do Zod como causa.
+ */
+const decodificar = <A>(
+  schema: { readonly parse: (valor: unknown) => A },
+  valor: unknown,
+) =>
+  Effect.try({
+    try: () => schema.parse(valor),
     catch: (causa) => new ErroIdentidade({ causa }),
   });
 
@@ -530,8 +541,9 @@ export const criarLeituraNomeCertificado =
                   ),
                 ),
             ).pipe(
-              Effect.map(([linha]) =>
-                nomeCertificadoSchema.parse(
+              Effect.flatMap(([linha]) =>
+                decodificar(
+                  nomeCertificadoSchema,
                   linha === undefined || linha.nome === null
                     ? { situacao: "sem_vinculo" }
                     : { situacao: "confirmado", nome: linha.nome },
@@ -596,16 +608,17 @@ const resolverSessao = (
     const plataforma = sessao.user.role === "plataforma";
     const verComoAluno =
       sessao.session.verComoAluno && (plataforma || vinculo.papel === "admin");
+    const contexto = yield* decodificar(contextoAutenticadoSchema, {
+      usuarioId: sessao.user.id,
+      empresaId: vinculo.empresaId,
+      papeis: verComoAluno
+        ? ["aluno"]
+        : plataforma
+          ? ["plataforma", vinculo.papel]
+          : [vinculo.papel],
+    });
     return {
-      contexto: contextoAutenticadoSchema.parse({
-        usuarioId: sessao.user.id,
-        empresaId: vinculo.empresaId,
-        papeis: verComoAluno
-          ? ["aluno"]
-          : plataforma
-            ? ["plataforma", vinculo.papel]
-            : [vinculo.papel],
-      }),
+      contexto,
       perfil: { nome: sessao.user.name, email: sessao.user.email },
       verComoAluno,
       podeVerComoAluno: plataforma || vinculo.papel === "admin",
@@ -625,7 +638,7 @@ type ChavePersistida = {
 /** Metadados públicos da chave: nunca o segredo nem o hash. */
 const projetarChave = (
   chave: ChavePersistida,
-): Effect.Effect<ChaveApi, ChaveApiPersistidaIncompleta> => {
+): Effect.Effect<ChaveApi, ChaveApiPersistidaIncompleta | ErroIdentidade> => {
   if (chave.name === null) {
     return Effect.fail(
       new ChaveApiPersistidaIncompleta({ chaveApiId: chave.id, campo: "nome" }),
@@ -640,17 +653,15 @@ const projetarChave = (
     );
   }
   const { name: nome, start: prefixo } = chave;
-  return Effect.sync(() =>
-    chaveApiSchema.parse({
-      id: chaveApiIdSchema.parse(chave.id),
-      nome,
-      escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
-      prefixo,
-      criadaEm: chave.createdAt.toISOString(),
-      ultimoUsoEm:
-        chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
-    }),
-  );
+  return decodificar(chaveApiSchema, {
+    id: chave.id,
+    nome,
+    escopos: chave.permissions?.["mind"],
+    prefixo,
+    criadaEm: chave.createdAt.toISOString(),
+    ultimoUsoEm:
+      chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
+  });
 };
 
 export const criarRedefinicaoSenha = (
@@ -858,19 +869,23 @@ export const criarOperacoesIdentidade = (
               tx.execute(sql`select set_config('app.escopo', '', true)`),
             );
             const ocorridoEm = new Date().toISOString();
-            return yield* Effect.forEach(vinculos, (vinculo) => {
-              const evento = {
-                id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                tipo: "usuario.removido",
-                versao: 1,
-                empresa: empresaIdSchema.parse(vinculo.empresaId),
-                ocorridoEm,
-                payload: { usuarioId },
-              } satisfies EventoDominio;
-              return aplicarEmpresaEvento(tx, evento.empresa).pipe(
-                Effect.andThen(() => inserirFatoIdentidade(tx, url, evento)),
-              );
-            });
+            return yield* Effect.forEach(vinculos, (vinculo) =>
+              Effect.gen(function* () {
+                const evento = {
+                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                  tipo: "usuario.removido",
+                  versao: 1,
+                  empresa: yield* decodificar(
+                    empresaIdSchema,
+                    vinculo.empresaId,
+                  ),
+                  ocorridoEm,
+                  payload: { usuarioId },
+                } satisfies EventoDominio;
+                yield* aplicarEmpresaEvento(tx, evento.empresa);
+                return yield* inserirFatoIdentidade(tx, url, evento);
+              }),
+            );
           }),
       ),
     verificarChave: (chave: string) =>
@@ -908,7 +923,7 @@ export const criarOperacoesIdentidade = (
                   }
                   return null;
                 }
-                return contextoChaveApiSchema.parse({
+                return yield* decodificar(contextoChaveApiSchema, {
                   empresaId: resposta.key.referenceId,
                   chaveApiId: resposta.key.id,
                   escopos: resposta.key.permissions?.["mind"],
@@ -932,7 +947,7 @@ export const criarOperacoesIdentidade = (
           );
           // O segredo sai só aqui, na emissão; a listagem projeta metadados.
           const projetada = yield* projetarChave(criada);
-          return chaveApiCriadaSchema.parse({
+          return yield* decodificar(chaveApiCriadaSchema, {
             ...projetada,
             chave: criada.key,
           });
@@ -983,16 +998,18 @@ export const criarOperacoesIdentidade = (
               .where(eq(membroIdentidade.organizationId, contexto.empresaId))
               .orderBy(membroIdentidade.createdAt, membroIdentidade.id),
           );
-          const membros: MembroDaEmpresa[] = linhas.map((linha) =>
-            membroDaEmpresaSchema.parse({
-              usuarioId: linha.usuarioId,
-              nome: linha.nome,
-              email: linha.email,
-              papeis: [linha.papel],
-              // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
-              // como o contrato prevê, sem ler tabela alheia.
-              cargo: null,
-            }),
+          const membros: readonly MembroDaEmpresa[] = yield* Effect.forEach(
+            linhas,
+            (linha) =>
+              decodificar(membroDaEmpresaSchema, {
+                usuarioId: linha.usuarioId,
+                nome: linha.nome,
+                email: linha.email,
+                papeis: [linha.papel],
+                // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
+                // como o contrato prevê, sem ler tabela alheia.
+                cargo: null,
+              }),
           );
           // Nome e e-mail de terceiros: leitura sensível auditada na mesma
           // transação, publicada só depois do commit.
