@@ -12,20 +12,21 @@ import {
   FileText,
 } from "lucide-react";
 
-import type { CursoId, EventoAoVivoId, ProgressoAula } from "@mind/contrato";
+import type {
+  CursoId,
+  EventoAoVivoId,
+  Pilar,
+  ProgressoAula,
+} from "@mind/contrato";
 import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import { PorQueEstouVendo } from "@/componentes/por-que";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 
-import { CartaoCurso, rotuloAvanco } from "../../componentes/curso";
+import { rotuloAvanco } from "../../componentes/curso";
 import { EstadoVazio } from "../../componentes/estados";
-import {
-  BarraProgresso,
-  EtiquetaJornada,
-  corDoPilar,
-} from "../../componentes/pilar";
+import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { buttonVariants } from "@/componentes/ui/button";
 import {
   avancoDoCurso,
@@ -111,43 +112,57 @@ const saudacao = (agora: Date) => {
   return "Boa noite";
 };
 
-function Secao({
-  rotulo,
-  titulo,
-  tamanho,
-  children,
-}: {
-  rotulo: string;
-  titulo: string;
-  /** A coluna lateral do painel usa títulos menores. */
-  tamanho: "principal" | "lateral";
-  children: ReactNode;
-}) {
+function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="flex animate-revelar flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <p className="rotulo">{rotulo}</p>
-        <h2
-          className={
-            tamanho === "principal"
-              ? "text-titulo-3 md:text-titulo-2"
-              : "text-titulo-3"
-          }
-        >
-          {titulo}
-        </h2>
-      </div>
+    <section className="flex animate-revelar flex-col gap-3">
+      <h2 className="text-base font-black tracking-[-0.02em]">{titulo}</h2>
       {children}
     </section>
   );
 }
 
-/** O prazo em destaque na faixa de obrigatórios: quanto falta, em dias. */
-const textoDoPrazo = (dias: number): string => {
-  if (dias < 0) return "Venceu";
+/** A jornada em ponto de cor e nome curto, no lugar da etiqueta grande. */
+function PontoJornada({
+  pilar,
+  nome,
+  escuro,
+}: {
+  pilar: Pilar;
+  nome: string;
+  /** Sobre o cartão escuro o texto fica claro. */
+  escuro: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-xs font-bold",
+        escuro ? "text-cinza-100" : "text-muted-foreground",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "size-2 rounded-redondo",
+          corDoPilar[pilar].preenchimento,
+        )}
+      />
+      {nome}
+    </span>
+  );
+}
+
+/** O "por que estou vendo isso?" sempre no canto superior direito do cartão. */
+function CantoPorQue({ children }: { children: ReactNode }) {
+  return <div className="absolute top-2 right-2 z-10">{children}</div>;
+}
+
+/** O prazo em texto: quanto falta e até quando. */
+const textoDoPrazo = (prazo: string): string => {
+  const dias = diasAte(prazo);
+  if (dias < 0) return `Venceu em ${formatarDataCurta(prazo)}`;
   if (dias === 0) return "Vence hoje";
-  if (dias === 1) return "Amanhã";
-  return `${dias} dias`;
+  if (dias === 1) return "Vence amanhã";
+  return `Faltam ${dias} dias · até ${formatarDataCurta(prazo)}`;
 };
 
 /**
@@ -288,7 +303,7 @@ function TelaInicio() {
         : null;
 
   return (
-    <div className="flex flex-col gap-12 pt-4 md:pt-6">
+    <div className="flex flex-col gap-10 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-titulo-2 md:text-titulo-1">
           {saudacao(new Date())}, {primeiroNome}
@@ -302,37 +317,35 @@ function TelaInicio() {
       </header>
 
       {perfilInicial.estado === "pendente" ? (
-        <section className="flex animate-revelar flex-col gap-4 rounded-cartao bg-coral-8 p-6 md:flex-row md:items-center md:justify-between md:p-8">
-          <div className="flex flex-col gap-2">
-            <p className="rotulo">Opcional · 3 minutos</p>
-            <h2 className="text-titulo-3">
+        <Card className="animate-revelar gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-black tracking-[-0.02em]">
               Conte um pouco de você para a gente sugerir uma trilha
             </h2>
             <p className="leitura text-sm text-muted-foreground">
-              Cargo, objetivos e o tempo que você tem por semana. O check-in de
-              bem-estar só entra se você consentir.
+              Opcional, 3 minutos: cargo, objetivos e o tempo que você tem por
+              semana. O check-in de bem-estar só entra se você consentir.
             </p>
           </div>
           <Link
             to="/perfil-inicial"
-            className={buttonVariants({ variant: "default" })}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "shrink-0",
+            )}
           >
             Responder o perfil
             <ArrowRight aria-hidden />
           </Link>
-        </section>
+        </Card>
       ) : null}
 
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:grid-rows-[auto_auto_auto_1fr] lg:gap-x-10">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:grid-rows-[auto_auto_auto_1fr] lg:gap-x-10">
         <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-1">
           {continuar === null ? null : (
-            <Secao
-              rotulo="Continuar"
-              titulo="De onde você parou"
-              tamanho="principal"
-            >
+            <Secao titulo="De onde você parou">
               <article className="superficie-escura relative flex flex-col gap-3 overflow-hidden rounded-cartao bg-dark p-6 text-light md:p-8">
-                <div className="absolute top-3 right-3 md:top-5 md:right-5">
+                <CantoPorQue>
                   <PorQueEstouVendo
                     forma="icone"
                     cliente={cliente}
@@ -340,27 +353,24 @@ function TelaInicio() {
                     origem={continuar.origem}
                     assunto={`a aula ${continuar.aula.aula.titulo} para continuar`}
                   />
-                </div>
-                <div className="flex flex-col gap-3 pr-10">
-                  <EtiquetaJornada
+                </CantoPorQue>
+                <div className="flex flex-col gap-2 pr-10">
+                  <PontoJornada
                     pilar={continuar.aula.curso.jornada.pilar}
                     nome={continuar.aula.curso.jornada.nome}
-                    tema={continuar.aula.curso.jornada.tema}
-                    className="w-fit bg-card"
+                    escuro
                   />
-                  <p className="text-sm text-cinza-100">
-                    {continuar.aula.curso.titulo} · Módulo{" "}
-                    {continuar.aula.modulo.posicao}
-                  </p>
                   <h3 className="text-titulo-3 md:text-titulo-2">
                     {continuar.aula.aula.titulo}
                   </h3>
-                  <p className="flex items-center gap-2 text-sm text-cinza-100">
+                  <p className="flex flex-wrap items-center gap-x-2 text-sm text-cinza-100">
                     {continuar.aula.aula.tipo === "texto" ? (
                       <FileText aria-hidden className="size-4" />
                     ) : (
                       <Video aria-hidden className="size-4" />
                     )}
+                    {continuar.aula.curso.titulo} · Módulo{" "}
+                    {continuar.aula.modulo.posicao} ·{" "}
                     {formatarDuracao(continuar.aula.aula.duracaoMinutos)} ·{" "}
                     {textoAndamento(continuar.progressoAula)}
                   </p>
@@ -390,100 +400,235 @@ function TelaInicio() {
             </Secao>
           )}
         </div>
+
         <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-2">
-          {inicio.obrigatorios.length > 0 ? (
-            <Secao
-              rotulo="Da sua empresa"
-              titulo="Obrigatórios com prazo"
-              tamanho="principal"
-            >
+          {inicio.obrigatorios.length === 0 ? null : (
+            <Secao titulo="Obrigatórios da sua empresa">
               <ul className="flex flex-col gap-3">
                 {inicio.obrigatorios.map((obrigatorio) => {
                   const { curso, jornada } = cursoDe(obrigatorio.cursoId);
-                  const dias = diasAte(obrigatorio.prazo);
-                  const perto = dias <= 14;
+                  const perto = diasAte(obrigatorio.prazo) <= 14;
                   return (
                     <li key={obrigatorio.cursoId}>
-                      <Card
-                        asChild
-                        className="group relative flex-col gap-4 p-4 transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5 md:flex-row md:items-center md:gap-6 md:p-5"
-                      >
-                        <article>
-                          <div
+                      <Card className="relative gap-2 p-5 transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5 md:p-5">
+                        <CantoPorQue>
+                          <PorQueEstouVendo
+                            forma="icone"
+                            cliente={cliente}
+                            itemId={`obrigatorio:${obrigatorio.cursoId}`}
+                            origem={obrigatorio.origem}
+                            assunto={`o curso ${curso.titulo} como obrigatório`}
+                          />
+                        </CantoPorQue>
+                        <div className="flex flex-col gap-1 pr-10">
+                          <PontoJornada
+                            pilar={jornada.pilar}
+                            nome={jornada.nome}
+                            escuro={false}
+                          />
+                          <h3 className="text-lg font-black tracking-[-0.02em]">
+                            <Link
+                              to="/cursos/$cursoId"
+                              params={{ cursoId: curso.id }}
+                              className="outline-none after:absolute after:inset-0 after:content-['']"
+                            >
+                              {curso.titulo}
+                            </Link>
+                          </h3>
+                        </div>
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          <span
                             className={cn(
-                              "flex shrink-0 flex-col justify-center gap-0.5 rounded-quadro px-4 py-3 md:w-44",
-                              perto ? "bg-amarelo" : "bg-cinza-50",
+                              "font-bold",
+                              perto
+                                ? "text-coral-escuro"
+                                : "text-muted-foreground",
                             )}
                           >
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.04em] uppercase">
-                              <CalendarDays aria-hidden className="size-3.5" />
-                              Prazo
-                            </span>
-                            <span className="text-titulo-3">
-                              {textoDoPrazo(dias)}
-                            </span>
-                            <span className="text-sm text-muted-foreground">
-                              {dias < 0 ? "venceu em" : "até"}{" "}
-                              {formatarDataCurta(obrigatorio.prazo)}
-                            </span>
-                          </div>
-                          <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            <EtiquetaJornada
-                              pilar={jornada.pilar}
-                              nome={jornada.nome}
-                              tema={jornada.tema}
-                              className="w-fit"
-                            />
-                            <h3 className="text-titulo-3">
-                              <Link
-                                to="/cursos/$cursoId"
-                                params={{ cursoId: curso.id }}
-                                className="outline-none after:absolute after:inset-0 after:content-['']"
-                              >
-                                {curso.titulo}
-                              </Link>
-                            </h3>
-                            {obrigatorio.origem.textoVisivel === null ? null : (
-                              <p className="text-sm text-muted-foreground">
-                                {obrigatorio.origem.textoVisivel}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-center justify-between gap-3 md:flex-col md:items-end">
-                            <span className="text-sm font-bold">
-                              {rotuloAvanco(avancoDoCurso(progresso, curso.id))}
-                            </span>
-                            <PorQueEstouVendo
-                              forma="icone"
-                              cliente={cliente}
-                              itemId={`obrigatorio:${obrigatorio.cursoId}`}
-                              origem={obrigatorio.origem}
-                              assunto={`o curso ${curso.titulo} como obrigatório`}
-                            />
-                          </div>
-                        </article>
+                            {textoDoPrazo(obrigatorio.prazo)}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {rotuloAvanco(avancoDoCurso(progresso, curso.id))}
+                          </span>
+                        </p>
+                        {obrigatorio.origem.textoVisivel === null ? null : (
+                          <p className="text-sm text-muted-foreground">
+                            {obrigatorio.origem.textoVisivel}
+                          </p>
+                        )}
                       </Card>
                     </li>
                   );
                 })}
               </ul>
             </Secao>
-          ) : null}
+          )}
         </div>
+
         <aside className="flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-span-4 lg:row-start-1">
+          {inicio.proximoEvento === null ? null : (
+            <Secao titulo="Próximo encontro">
+              {(() => {
+                const { evento } = inicio.proximoEvento;
+                const jornada = catalogo.jornadas.find(
+                  (item) => item.jornada.id === evento.jornadaId,
+                )?.jornada;
+                const hoje = ehHoje(evento.inicio);
+                return (
+                  <Card className="relative gap-3 p-5 md:p-5">
+                    <CantoPorQue>
+                      <PorQueEstouVendo
+                        forma="icone"
+                        cliente={cliente}
+                        itemId={`evento:${evento.id}`}
+                        origem={inicio.proximoEvento.origem}
+                        assunto="este encontro"
+                      />
+                    </CantoPorQue>
+                    <div className="flex flex-col gap-1 pr-10">
+                      {jornada === undefined ? null : (
+                        <PontoJornada
+                          pilar={jornada.pilar}
+                          nome={jornada.nome}
+                          escuro={false}
+                        />
+                      )}
+                      <h3 className="font-black tracking-[-0.02em]">
+                        {evento.titulo}
+                      </h3>
+                    </div>
+                    <div className="flex flex-col gap-1 text-sm">
+                      <p className="flex items-center gap-1.5">
+                        <CalendarDays aria-hidden className="size-4 shrink-0" />
+                        <span
+                          className={cn(
+                            "first-letter:uppercase",
+                            hoje && "font-bold",
+                          )}
+                        >
+                          {hoje
+                            ? `Hoje · ${formatarHora(evento.inicio)}`
+                            : formatarDiaEHora(evento.inicio)}{" "}
+                          · {formatarDuracao(evento.duracaoMinutos)}
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-1.5 text-muted-foreground">
+                        <MapPin
+                          aria-hidden
+                          className="mt-0.5 size-4 shrink-0"
+                        />
+                        <span>
+                          {evento.modalidade === "online"
+                            ? "Online"
+                            : evento.modalidade === "presencial"
+                              ? "Presencial"
+                              : "Híbrido"}{" "}
+                          · {evento.local}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {ingresso === null ? (
+                        <Button
+                          size="sm"
+                          onClick={() => void confirmarPresenca(evento.id)}
+                          disabled={confirmando}
+                        >
+                          {confirmando ? (
+                            <LoaderCircle
+                              aria-hidden
+                              className="animate-spin"
+                            />
+                          ) : (
+                            <CalendarCheck aria-hidden />
+                          )}
+                          Confirmar presença
+                        </Button>
+                      ) : (
+                        <Link
+                          to="/eventos/$eventoId/ingresso"
+                          params={{ eventoId: evento.id }}
+                          className={buttonVariants({ size: "sm" })}
+                        >
+                          <Ticket aria-hidden />
+                          Ver ingresso
+                        </Link>
+                      )}
+                      <Link
+                        to="/eventos/$eventoId"
+                        params={{ eventoId: evento.id }}
+                        className={buttonVariants({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        Ver sessões
+                      </Link>
+                    </div>
+                    {erroPresenca === null ? null : (
+                      <p
+                        role="alert"
+                        className="text-sm font-bold text-destructive"
+                      >
+                        {erroPresenca}
+                      </p>
+                    )}
+                  </Card>
+                );
+              })()}
+            </Secao>
+          )}
+
+          {inicio.lembreteReflexao === null || lembrete === null ? null : (
+            <Secao titulo="Conseguiu aplicar?">
+              <Card className="relative gap-3 p-5 md:p-5">
+                <CantoPorQue>
+                  <PorQueEstouVendo
+                    forma="icone"
+                    cliente={cliente}
+                    itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
+                    origem={inicio.lembreteReflexao.origem}
+                    assunto={`o lembrete de reflexão da aula ${lembrete.aula.titulo}`}
+                  />
+                </CantoPorQue>
+                <p className="pr-10 text-sm text-muted-foreground">
+                  Na aula “{lembrete.aula.titulo}” você combinou:
+                </p>
+                <p className="font-black tracking-[-0.02em]">
+                  {inicio.lembreteReflexao.acao}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Escreva no seu diário o que mudou desde então. Só você lê.
+                </p>
+                <Link
+                  to="/aulas/$aulaId"
+                  params={{ aulaId: inicio.lembreteReflexao.aulaId }}
+                  hash="refletir"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "w-fit",
+                  )}
+                >
+                  Refletir agora
+                  <ArrowRight aria-hidden />
+                </Link>
+              </Card>
+            </Secao>
+          )}
+
           {resumoJornadas.length === 0 ? null : (
-            <Secao rotulo="Seu avanço" titulo="Por jornada" tamanho="lateral">
-              <Card className="gap-4 p-5">
+            <Secao titulo="Seu avanço por jornada">
+              <Card className="gap-4 p-5 md:p-5">
                 <ul className="flex flex-col gap-4">
                   {resumoJornadas.map(({ jornada, concluidas, total }) => (
                     <li key={jornada.id} className="flex flex-col gap-2">
                       <div className="flex items-center justify-between gap-3">
-                        <EtiquetaJornada
+                        <PontoJornada
                           pilar={jornada.pilar}
-                          nome={jornada.nome}
-                          tema={jornada.tema}
+                          nome={`${jornada.nome} · ${jornada.tema}`}
+                          escuro={false}
                         />
-                        <span className="text-sm font-bold">
+                        <span className="text-xs font-bold">
                           {concluidas} de {total} aulas
                         </span>
                       </div>
@@ -505,182 +650,10 @@ function TelaInicio() {
               </Card>
             </Secao>
           )}
-          {inicio.proximoEvento === null ? null : (
-            <Secao rotulo="Ao vivo" titulo="Próximo encontro" tamanho="lateral">
-              {(() => {
-                const { evento } = inicio.proximoEvento;
-                const jornada = catalogo.jornadas.find(
-                  (item) => item.jornada.id === evento.jornadaId,
-                )?.jornada;
-                return (
-                  <Card asChild className="gap-4 p-5">
-                    <article>
-                      {ehHoje(evento.inicio) ? (
-                        <div
-                          className={cn(
-                            "flex size-20 shrink-0 flex-col items-center justify-center gap-1 rounded-quadro",
-                            jornada === undefined
-                              ? "bg-dark text-light"
-                              : cn(
-                                  corDoPilar[jornada.pilar].preenchimento,
-                                  corDoPilar[jornada.pilar]
-                                    .textoSobrePreenchimento,
-                                ),
-                          )}
-                        >
-                          <span className="text-xl leading-none font-black tracking-[-0.03em]">
-                            Hoje
-                          </span>
-                          <span className="text-sm font-bold">
-                            {formatarHora(evento.inicio)}
-                          </span>
-                        </div>
-                      ) : (
-                        <div
-                          className={cn(
-                            "flex size-20 shrink-0 flex-col items-center justify-center rounded-quadro",
-                            jornada === undefined
-                              ? "bg-cinza-50"
-                              : corDoPilar[jornada.pilar].tom16,
-                          )}
-                        >
-                          <span className="text-xs font-bold uppercase">
-                            {new Intl.DateTimeFormat("pt-BR", {
-                              month: "short",
-                            })
-                              .format(new Date(evento.inicio))
-                              .replace(".", "")}
-                          </span>
-                          <span className="text-[2rem] leading-none font-black">
-                            {new Date(evento.inicio).getDate()}
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex flex-col gap-2">
-                        {jornada === undefined ? null : (
-                          <EtiquetaJornada
-                            pilar={jornada.pilar}
-                            nome={jornada.nome}
-                            tema={jornada.tema}
-                            className="w-fit"
-                          />
-                        )}
-                        <h3 className="text-titulo-3">{evento.titulo}</h3>
-                        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5 first-letter:uppercase">
-                            <CalendarDays aria-hidden className="size-4" />
-                            {formatarDiaEHora(evento.inicio)} ·{" "}
-                            {formatarDuracao(evento.duracaoMinutos)}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin aria-hidden className="size-4" />
-                            {evento.modalidade === "online"
-                              ? "Online"
-                              : evento.modalidade === "presencial"
-                                ? "Presencial"
-                                : "Híbrido"}{" "}
-                            · {evento.local}
-                          </span>
-                        </p>
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
-                          {ingresso === null ? (
-                            <Button
-                              onClick={() => void confirmarPresenca(evento.id)}
-                              disabled={confirmando}
-                            >
-                              {confirmando ? (
-                                <LoaderCircle
-                                  aria-hidden
-                                  className="animate-spin"
-                                />
-                              ) : (
-                                <CalendarCheck aria-hidden />
-                              )}
-                              Confirmar presença
-                            </Button>
-                          ) : (
-                            <Link
-                              to="/eventos/$eventoId/ingresso"
-                              params={{ eventoId: evento.id }}
-                              className={buttonVariants({ variant: "default" })}
-                            >
-                              <Ticket aria-hidden />
-                              Ver ingresso
-                            </Link>
-                          )}
-                          <Link
-                            to="/eventos/$eventoId"
-                            params={{ eventoId: evento.id }}
-                            className={buttonVariants({ variant: "outline" })}
-                          >
-                            Ver sessões
-                          </Link>
-                          <PorQueEstouVendo
-                            forma="icone"
-                            cliente={cliente}
-                            itemId={`evento:${evento.id}`}
-                            origem={inicio.proximoEvento.origem}
-                            assunto="este encontro"
-                          />
-                        </div>
-                        {erroPresenca === null ? null : (
-                          <p
-                            role="alert"
-                            className="text-sm font-bold text-destructive"
-                          >
-                            {erroPresenca}
-                          </p>
-                        )}
-                      </div>
-                    </article>
-                  </Card>
-                );
-              })()}
-            </Secao>
-          )}
-
-          {inicio.lembreteReflexao === null || lembrete === null ? null : (
-            <Secao
-              rotulo="Reflexão"
-              titulo="Conseguiu aplicar?"
-              tamanho="lateral"
-            >
-              <article className="flex flex-col gap-4 rounded-cartao bg-amarelo p-5">
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm font-bold">
-                    Na aula “{lembrete.aula.titulo}” você combinou:
-                  </p>
-                  <p className="text-titulo-3">
-                    {inicio.lembreteReflexao.acao}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Escreva no seu diário o que mudou desde então. Só você lê.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    to="/aulas/$aulaId"
-                    params={{ aulaId: inicio.lembreteReflexao.aulaId }}
-                    hash="refletir"
-                    className={buttonVariants({ variant: "default" })}
-                  >
-                    Refletir agora
-                    <ArrowRight aria-hidden />
-                  </Link>
-                  <PorQueEstouVendo
-                    forma="icone"
-                    cliente={cliente}
-                    itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
-                    origem={inicio.lembreteReflexao.origem}
-                    assunto={`o lembrete de reflexão da aula ${lembrete.aula.titulo}`}
-                  />
-                </div>
-              </article>
-            </Secao>
-          )}
         </aside>
+
         <div className="min-w-0 lg:col-start-1 lg:row-start-3">
-          <Secao rotulo="Para você" titulo="Recomendado" tamanho="principal">
+          <Secao titulo="Recomendados para você">
             {inicio.recomendados.length === 0 ? (
               <EstadoVazio
                 titulo={
@@ -702,33 +675,53 @@ function TelaInicio() {
                   : "Explore o catálogo para começar; as sugestões aparecem conforme você avança."}
               </EstadoVazio>
             ) : (
-              <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4">
+              <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
                 {inicio.recomendados.map((recomendado) => {
                   const { curso, jornada } = cursoDe(recomendado.cursoId);
                   return (
                     <li key={recomendado.cursoId} className="flex">
-                      <CartaoCurso
-                        curso={curso}
-                        jornada={jornada}
-                        avanco={avancoDoCurso(progresso, curso.id)}
-                        className="flex-1"
-                      >
-                        <div className="flex items-start gap-2 rounded-quadro bg-cinza-50 p-3">
-                          <p className="flex-1 text-sm">
-                            <span className="font-bold">Por que este? </span>
-                            {recomendado.motivo}
-                          </p>
-                          <div className="-my-2 -mr-2">
-                            <PorQueEstouVendo
-                              forma="icone"
-                              cliente={cliente}
-                              itemId={`recomendado:${recomendado.cursoId}`}
-                              origem={recomendado.origem}
-                              assunto={`a recomendação de ${curso.titulo}`}
-                            />
-                          </div>
+                      <Card className="relative flex-1 gap-2 p-5 transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5 md:p-5">
+                        <CantoPorQue>
+                          <PorQueEstouVendo
+                            forma="icone"
+                            cliente={cliente}
+                            itemId={`recomendado:${recomendado.cursoId}`}
+                            origem={recomendado.origem}
+                            assunto={`a recomendação de ${curso.titulo}`}
+                          />
+                        </CantoPorQue>
+                        <div className="flex flex-col gap-1 pr-10">
+                          <PontoJornada
+                            pilar={jornada.pilar}
+                            nome={jornada.nome}
+                            escuro={false}
+                          />
+                          <h3 className="text-lg font-black tracking-[-0.02em]">
+                            <Link
+                              to="/cursos/$cursoId"
+                              params={{ cursoId: curso.id }}
+                              className="outline-none after:absolute after:inset-0 after:content-['']"
+                            >
+                              {curso.titulo}
+                            </Link>
+                          </h3>
                         </div>
-                      </CartaoCurso>
+                        <p className="line-clamp-2 text-sm text-muted-foreground">
+                          {recomendado.motivo}
+                        </p>
+                        <p className="mt-auto flex items-center justify-between gap-3 pt-1 text-sm">
+                          <span className="text-muted-foreground">
+                            {formatarDuracao(curso.duracaoMinutos)} ·{" "}
+                            {curso.totalAulas === 1
+                              ? "1 aula"
+                              : `${curso.totalAulas} aulas`}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-bold">
+                            Ver curso
+                            <ArrowRight aria-hidden className="size-4" />
+                          </span>
+                        </p>
+                      </Card>
                     </li>
                   );
                 })}
