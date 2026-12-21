@@ -1,0 +1,93 @@
+{
+  "destaque": "Qual critério encerra a busca e marca que a decisão foi tomada?\nEm qual data ou situação a decisão será revisada?",
+  "orientacoes": [
+    {
+      "linha": 22,
+      "aposIndice": 3,
+      "cenas": [
+        {
+          "wav": "pausa-01.wav",
+          "texto": "Live: decidir com informação incompleta\nQual decisão está esperando por mais informação?"
+        }
+      ]
+    },
+    {
+      "linha": 36,
+      "aposIndice": 8,
+      "cenas": [
+        {
+          "wav": "pausa-02.wav",
+          "texto": "Resultado desejado · critérios essenciais · custo de esperar · informação que muda a escolha"
+        }
+      ]
+    },
+    {
+      "linha": 52,
+      "aposIndice": 14,
+      "cenas": [
+        {
+          "wav": "pausa-03.wav",
+          "texto": "O que é possível desfazer?\nQual é o custo de voltar atrás?"
+        }
+      ]
+    },
+    {
+      "linha": 68,
+      "aposIndice": 20,
+      "cenas": [
+        {
+          "wav": "pausa-04.wav",
+          "texto": "Vamos testar a opção A durante uma semana com um grupo pequeno. A busca termina agora porque conhecemos o suficiente sobre responsabilidade, prazo e custo de retorno. Lia acompanha o registro dos pedidos. Na sexta-feira, o grupo avalia se encontrou os responsáveis e se os pedidos ficaram visíveis."
+        },
+        {
+          "wav": "pausa-05.wav",
+          "texto": "Vamos testar a opção A durante uma semana com um grupo pequeno. A busca termina agora porque conhecemos o suficiente sobre responsabilidade, prazo e custo de retorno. Lia acompanha o registro dos pedidos. Na sexta-feira, o grupo avalia se encontrou os responsáveis e se os pedidos ficaram visíveis."
+        }
+      ]
+    },
+    {
+      "linha": 84,
+      "aposIndice": 26,
+      "cenas": [
+        {
+          "wav": "pausa-06.wav",
+          "texto": "Revisão por data combinada · informação nova relevante · mudança de contexto"
+        }
+      ]
+    },
+    {
+      "linha": 104,
+      "aposIndice": 34,
+      "cenas": [
+        {
+          "wav": "pausa-07.wav",
+          "texto": "Exemplo fictício\nFila única: teste de uma semana.\nGrupo pequeno; Lia acompanha pedidos.\nRevisão na sexta-feira.\nNo seu registro, observe a escolha, a pessoa responsável e o acompanhamento."
+        }
+      ]
+    },
+    {
+      "linha": 119,
+      "aposIndice": 41,
+      "cenas": [
+        {
+          "wav": "pausa-08.wav",
+          "texto": "A decisão é reversível? Qual é o custo de voltar atrás?\nQuais informações são necessárias para escolher entre as melhores opções?\nQual critério encerra a busca e marca que a decisão foi tomada?\nEm qual data ou situação a decisão será revisada?"
+        },
+        {
+          "wav": "pausa-09.wav",
+          "texto": "A decisão é reversível? Qual é o custo de voltar atrás?\nQuais informações são necessárias para escolher entre as melhores opções?\nQual critério encerra a busca e marca que a decisão foi tomada?\nEm qual data ou situação a decisão será revisada?"
+        }
+      ]
+    },
+    {
+      "linha": 127,
+      "aposIndice": 43,
+      "cenas": [
+        {
+          "wav": "pausa-10.wav",
+          "texto": "Live: decidir com informação incompleta\nQuando parar de decidir e quando revisar"
+        }
+      ]
+    }
+  ]
+}
