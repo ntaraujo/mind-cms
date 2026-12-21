@@ -167,3 +167,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz, resumo fiel)**: a aba da plataforma "não faz nenhum sentido"; era para ter o editor Tiptap e coisas complexas e bem feitas; refazer o front da plataforma por completo.
 - **Mudança de rumo**: o front sai do Effect (AGENTS 2.1 de hoje); a área parte da main, usa o PR #57 como referência e ganha rota própria para o editor de aula; o mock ganha dados fictícios para cada tela.
 - **Saída**: PR contra a main com a área refeita, a rota de contagens de mascaramento e os prints em 1280 e 375.
+
+## 2026-12-21 · Ajustes da plataforma revisando o mock
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com Nathan revisando o mock por voz.
+- **Prompt (Nathan, por voz, resumo fiel)**: o fundo do item "Documentos de apoio" no menu termina colado no texto e deveria ser maior; e, perguntado se a paginação de cursos e jornadas entrava agora, "sim, eu quero que você coloque agora".
+- **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
+- **Saída**: PR único contra a main com a lista de ajustes.
