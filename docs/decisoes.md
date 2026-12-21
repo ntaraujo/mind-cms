@@ -16,6 +16,8 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Postgres (Neon) via Hyperdrive, não D1**: RLS para isolar empresas no banco, pgvector na mesma transação, folga de escrita para eventos. D1 não tem RLS e exigiria índice vetorial separado.
 - **R2 para mídia**: compatível com S3, sem custo de saída, aceita leitura por faixa. Descartado: mídia no banco; streaming adaptativo pago.
 - **`@distilled.cloud/aws4signer` como dependência direta para SigV4 do R2** (Mídia #12): assina o upload direto e a leitura assinada de mídia no R2; o pacote já está no lockfile como transitiva do Alchemy e o runtime do Worker não tem mecanismo nativo equivalente de presign S3/SigV4. Descartado: implementar SigV4 à mão; passar todo upload pelo Worker; depender de pacote transitivo sem declarar.
+- **App no endereço grátis do workers.dev, sem domínio próprio**: o Worker se chama `mind-cms`, então o endereço é previsível e vai em `MIND_APP_ORIGEM`. Descartado: exigir um domínio próprio para implantar.
+- **Estado do Alchemy na conta Cloudflare (`Cloudflare.state()`)**, e em disco só no modo local: o estado em disco ficava na máquina de quem implantou e se perdia com ela. Descartado: estado só local; bucket S3 de outra nuvem.
 - **Durable Object guarda só estado de coordenação recriável**. Nada que o dashboard ou a LGPD precisem consultar fica fora do Postgres.
 
 ## Segurança e dados
