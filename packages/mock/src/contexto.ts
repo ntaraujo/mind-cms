@@ -44,7 +44,7 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     M extends Meta,
   >(
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"publico">,
-  ) => implement(rota).$context<Record<never, never>>(),
+  ) => implement(rota).$context<ContextoInicialServico>(),
 
   autenticada: <
     I extends AnySchema,
@@ -55,7 +55,7 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"autenticado">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
+      .$context<ContextoInicialServico>()
       .use(({ errors, next }) => {
         const contexto = resolver.autenticado();
         if (contexto === null) {
@@ -73,7 +73,7 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"chave-api">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
+      .$context<ContextoInicialServico>()
       .use(({ errors, next }) => {
         const contexto = resolver.chaveApi();
         if (contexto === null) {
@@ -91,7 +91,7 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"sessao-ou-chave-api">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
+      .$context<ContextoInicialServico>()
       .use(({ errors, next }) => {
         const credencial = (): CredencialGestao => {
           const chave = resolver.chaveApi();

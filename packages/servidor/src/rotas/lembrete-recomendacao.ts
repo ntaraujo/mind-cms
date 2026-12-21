@@ -12,8 +12,12 @@ export const criarLembreteTitular = (
   rotasProgresso: ReturnType<typeof criarRotasProgresso>,
   rotasConteudo: ReturnType<typeof criarRotasConteudo>["conteudo"],
 ) => {
-  const progresso = createRouterClient(rotasProgresso);
-  const conteudo = createRouterClient(rotasConteudo);
+  const progresso = createRouterClient(rotasProgresso, {
+    context: { capacidadeServico: null },
+  });
+  const conteudo = createRouterClient(rotasConteudo, {
+    context: { capacidadeServico: null },
+  });
 
   const ler: FontesRecomendacao["lerLembreteTitular"] = () =>
     Effect.tryPromise(async (signal) => {

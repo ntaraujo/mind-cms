@@ -18,6 +18,7 @@ export const criarConfirmarPresencaNotificacoes =
     });
     const eventos = createRouterClient(
       criarRotasAoVivo(definidores, dependencias),
+      { context: { capacidadeServico: null } },
     );
     return eventos.inscrever(entrada, { signal });
   };

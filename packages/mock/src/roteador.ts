@@ -315,7 +315,9 @@ export const criarMockComUpload = async (
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
-  const clienteEmpresas = createRouterClient(mockEmpresas);
+  const clienteEmpresas = createRouterClient(mockEmpresas, {
+    context: { capacidadeServico: null },
+  });
   const lerPacoteConteudo = async () =>
     (await clienteEmpresas.configuracao()).pacote;
   const mockConteudo = criarMockConteudo(
@@ -349,6 +351,7 @@ export const criarMockComUpload = async (
     });
     const clienteEmpresasDaSessao = createRouterClient(
       criarMockEmpresas(definidoresDaSessao.autenticada, empresas),
+      { context: { capacidadeServico: null } },
     );
     const buscar = criarBuscaIndexadaTutorMock(indiceTutor, () => {
       const { conteudoVersoes } = criarMockConteudo(
@@ -358,7 +361,9 @@ export const criarMockComUpload = async (
         (empresa, em, fato) => saida.registrar(empresa, em, fato),
         (sessao) => lerPacoteDaEmpresa(sessao.empresaId),
       );
-      return createRouterClient(conteudoVersoes);
+      return createRouterClient(conteudoVersoes, {
+        context: { capacidadeServico: null },
+      });
     });
     return {
       verificarSessao,
@@ -384,7 +389,9 @@ export const criarMockComUpload = async (
     };
   };
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
-  const clienteConfiguracao = createRouterClient(mockConfiguracao.router);
+  const clienteConfiguracao = createRouterClient(mockConfiguracao.router, {
+    context: { capacidadeServico: null },
+  });
   const limiteVideoDaSessao = async () =>
     (await clienteConfiguracao.minhaConfiguracao({})).limiteConclusaoVideo;
   const privacidade = criarMockPrivacidade(
@@ -658,6 +665,7 @@ export const criarMockComUpload = async (
     });
     const empresasDaSessao = createRouterClient(
       criarMockEmpresas(autenticadaDaSessao, empresas),
+      { context: { capacidadeServico: null } },
     );
     return createRouterClient(
       criarLeiturasMockConteudo(
@@ -665,6 +673,7 @@ export const criarMockComUpload = async (
         acervo,
         async () => (await empresasDaSessao.configuracao()).pacote,
       ),
+      { context: { capacidadeServico: null } },
     );
   };
   const cargaLegendas = await carregarLegendasIniciais(lerAcervo, catalogo);
@@ -704,7 +713,9 @@ export const criarMockComUpload = async (
   for (const falha of indiceTutor.diagnosticosTranscricaoInicial) {
     console.error("Falha de transcrição inicial do Tutor mock", falha);
   }
-  const clienteMidia = createRouterClient(midia.rotas);
+  const clienteMidia = createRouterClient(midia.rotas, {
+    context: { capacidadeServico: null },
+  });
   const lerMidia = async (
     contexto: ContextoAutenticado,
     arquivoId: ArquivoMidiaId,
@@ -722,6 +733,7 @@ export const criarMockComUpload = async (
           ? "aprovada"
           : "negada",
       ),
+      { context: { capacidadeServico: null } },
     );
     return (
       await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
@@ -739,7 +751,9 @@ export const criarMockComUpload = async (
     historiaEventos,
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
-    createRouterClient(mockEventosAoVivo);
+    createRouterClient(mockEventosAoVivo, {
+      context: { capacidadeServico: null },
+    });
 
   type AgendaFutura = readonly Awaited<
     ReturnType<ClienteContrato["eventosAoVivo"]["detalhe"]>
