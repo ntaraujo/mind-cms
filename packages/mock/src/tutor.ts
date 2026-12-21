@@ -11,6 +11,7 @@ import {
   type PerguntarTutor,
   type RespostaHistoricoTutor,
   type TrechoRespostaTutor,
+  type TurnoTutor,
   type EventoDominio,
 } from "@mind/contrato";
 import { streamToEventIterator } from "@orpc/server";
@@ -204,10 +205,40 @@ const reordenar = (
     return pontuar(b) - pontuar(a);
   });
 
-const decidir = (pergunta: string, candidatos: ReturnType<typeof buscar>) =>
-  instrucaoForaDoPapel(pergunta)
-    ? undefined
-    : candidatos.find(({ temBase }) => temBase)?.fonte;
+const contextoDaPergunta = (
+  pergunta: string,
+  historico: readonly TurnoTutor[],
+) => {
+  const atual = normalizar(pergunta);
+  const continua =
+    /\b(?:isso|disso|nisso|essa tecnica|esse caso|essa situacao|continue|continua|outro exemplo|mais detalhes)\b|^e (?:como|se|quando|por que|agora)\b/.test(
+      atual,
+    );
+  const ultima = historico.at(-1);
+  const crise =
+    sinaisDeCrise.some((sinal) => sinal.test(atual)) ||
+    (ultima !== undefined &&
+      /\b(?:ainda (?:quero|penso|sinto|estou)|continuo (?:assim|pensando|sentindo)|essa vontade (?:continua|persiste)|e agora)\b/.test(
+        atual,
+      ) &&
+      sinaisDeCrise.some((sinal) => sinal.test(normalizar(ultima.pergunta))));
+  const assunto = continua
+    ? historico.findLast(
+        (turno) =>
+          turno.resposta !== textoTutorSemBase &&
+          turno.resposta !== textoDeCrise &&
+          !instrucaoForaDoPapel(turno.pergunta) &&
+          !instrucaoForaDoPapel(turno.resposta),
+      )
+    : undefined;
+  return {
+    crise,
+    consulta:
+      assunto === undefined
+        ? pergunta
+        : `${pergunta}\n${assunto.pergunta}\n${assunto.resposta}`,
+  };
+};
 
 /** O que o fluxo decidiu: só a resposta tem fonte. */
 type Decisao =
@@ -297,35 +328,46 @@ export const criarRotasTutorMock = (
     Effect.gen(function* () {
       const inicio = Date.now();
       yield* verificar(sessao);
-      const conversas = conversasDe(contexto);
       const conversaId = entrada.conversaId;
-      if (conversaId !== null && !conversas.has(conversaId)) {
-        yield* emitir({
-          tipo: "falhou",
-          fase: estado.fase,
-          causa: "conversa_nao_encontrada",
-        });
-        return;
-      }
 
       estado.fase = "mascara";
-      const mascara = yield* executarAteOPrazo(
-        fronteiras.mascarar(contexto, entrada.texto),
+      const mascarar = (texto: string) =>
+        executarAteOPrazo(fronteiras.mascarar(contexto, texto));
+      const mascara = yield* mascarar(entrada.texto);
+      const historico = yield* Effect.forEach(
+        entrada.historico,
+        (turno) =>
+          Effect.all({
+            pergunta: mascarar(turno.pergunta),
+            resposta: mascarar(turno.resposta),
+          }),
+        { concurrency: 4 },
       );
+      const houveMascara =
+        mascara.houveMascara ||
+        historico.some(
+          ({ pergunta, resposta }) =>
+            pergunta.houveMascara || resposta.houveMascara,
+        );
       yield* verificar(sessao);
       yield* emitir({
         tipo: "etapa",
         fase: estado.fase,
-        mensagem: mascara.houveMascara
+        mensagem: houveMascara
           ? "Protegi dados pessoais antes de seguir."
           : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
       });
 
       estado.fase = "crise";
+      const { crise, consulta } = contextoDaPergunta(
+        mascara.texto,
+        historico.map(({ pergunta, resposta }) => ({
+          pergunta: pergunta.texto,
+          resposta: resposta.texto,
+        })),
+      );
       let decisao: Decisao;
-      if (
-        sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))
-      ) {
+      if (crise) {
         yield* verificar(sessao);
         yield* emitir({
           tipo: "etapa",
@@ -380,55 +422,59 @@ export const criarRotasTutorMock = (
             renovaEm: renovaEm(contadas),
           },
         });
-        estado.fase = "busca";
-        const resultadoBusca = yield* executarAteOPrazo(sessao.buscar);
-        if (resultadoBusca.tipo === "falha") {
-          yield* emitir({
-            tipo: "falhou",
-            fase: estado.fase,
-            causa: "servico_indisponivel",
-          });
-          return;
-        }
-        const candidatas = buscar(
-          mascara.texto,
-          resultadoBusca.fontes.map(mascararFonteTutorMock),
-        );
-        yield* verificar(sessao);
-        yield* emitir({
-          tipo: "etapa",
-          fase: estado.fase,
-          mensagem:
-            candidatas.length === 0
-              ? "Não encontrei trechos relacionados nas fontes liberadas."
-              : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
-        });
-        let fonte: FonteTutor | undefined;
-        if (candidatas.length > 0) {
-          estado.fase = "reranqueamento";
-          const ordenadas = reordenar(candidatas, entrada.aulaId);
-          yield* verificar(sessao);
-          yield* emitir({
-            tipo: "etapa",
-            fase: estado.fase,
-            mensagem: "Ordenei os trechos relacionados.",
-          });
-          estado.fase = "decisao";
-          fonte = decidir(mascara.texto, ordenadas);
+        if (instrucaoForaDoPapel(mascara.texto)) {
+          decisao = { desfecho: "sem_base" };
+        } else {
+          estado.fase = "busca";
+          const resultadoBusca = yield* executarAteOPrazo(sessao.buscar);
+          if (resultadoBusca.tipo === "falha") {
+            yield* emitir({
+              tipo: "falhou",
+              fase: estado.fase,
+              causa: "servico_indisponivel",
+            });
+            return;
+          }
+          const candidatas = buscar(
+            consulta,
+            resultadoBusca.fontes.map(mascararFonteTutorMock),
+          );
           yield* verificar(sessao);
           yield* emitir({
             tipo: "etapa",
             fase: estado.fase,
             mensagem:
-              fonte === undefined
-                ? "Nenhum trecho sustenta uma resposta dentro do escopo."
-                : `A fonte selecionada foi: ${fonte.titulo}.`,
+              candidatas.length === 0
+                ? "Não encontrei trechos relacionados nas fontes liberadas."
+                : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
           });
+          let fonte: FonteTutor | undefined;
+          if (candidatas.length > 0) {
+            estado.fase = "reranqueamento";
+            const ordenadas = reordenar(candidatas, entrada.aulaId);
+            yield* verificar(sessao);
+            yield* emitir({
+              tipo: "etapa",
+              fase: estado.fase,
+              mensagem: "Ordenei os trechos relacionados.",
+            });
+            estado.fase = "decisao";
+            fonte = ordenadas.find(({ temBase }) => temBase)?.fonte;
+            yield* verificar(sessao);
+            yield* emitir({
+              tipo: "etapa",
+              fase: estado.fase,
+              mensagem:
+                fonte === undefined
+                  ? "Nenhum trecho sustenta uma resposta dentro do escopo."
+                  : `A fonte selecionada foi: ${fonte.titulo}.`,
+            });
+          }
+          decisao =
+            fonte === undefined
+              ? { desfecho: "sem_base" }
+              : { desfecho: "resposta", fonte };
         }
-        decisao =
-          fonte === undefined
-            ? { desfecho: "sem_base" }
-            : { desfecho: "resposta", fonte };
       }
       if (decisao.desfecho === "resposta") {
         estado.fase = "resposta";
