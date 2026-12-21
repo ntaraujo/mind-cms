@@ -23,6 +23,19 @@ type OuvinteAssincrono = (
 
 const prazoEntregaMs = 8_000;
 
+const criarProjecao = (sequencia: number, eventos: readonly EventoDominio[]) =>
+  Object.freeze({ sequencia, eventos });
+
+export const criarProjecaoSaidaMock = () => criarProjecao(0, Object.freeze([]));
+
+export type ProjecaoSaidaMock = ReturnType<typeof criarProjecaoSaidaMock>;
+
+type FatoSaidaMock = {
+  readonly empresa: EmpresaId;
+  readonly agora: Date;
+  readonly conteudo: ConteudoEvento;
+};
+
 export interface FalhaEntregaMock {
   readonly eventoId: EventoDominio["id"];
   readonly tipo: EventoDominio["tipo"];
@@ -51,20 +64,26 @@ export type ResultadoSaidaMock =
  * idempotente pelo id do evento.
  */
 export class SaidaEventos {
-  readonly #eventos: EventoDominio[] = [];
   readonly #falhas: FalhaEntregaMock[] = [];
   readonly #ouvintes = new Set<Ouvinte>();
   readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
-  #sequencia = 0;
   readonly #reportar: (falha: FalhaEntregaMock) => undefined;
+  readonly #lerSaida: () => ProjecaoSaidaMock;
+  readonly #trocarSaida: (saida: ProjecaoSaidaMock) => undefined;
 
-  constructor(reportar: (falha: FalhaEntregaMock) => undefined) {
+  constructor(
+    reportar: (falha: FalhaEntregaMock) => undefined,
+    lerSaida: () => ProjecaoSaidaMock,
+    trocarSaida: (saida: ProjecaoSaidaMock) => undefined,
+  ) {
     this.#reportar = reportar;
+    this.#lerSaida = lerSaida;
+    this.#trocarSaida = trocarSaida;
   }
 
   /** Os eventos registrados, do mais antigo ao mais novo. */
   get eventos(): readonly EventoDominio[] {
-    return this.#eventos;
+    return this.#lerSaida().eventos;
   }
 
   /** Falhas retidas no mock para diagnóstico, sem desfazer fatos já registrados. */
@@ -77,36 +96,73 @@ export class SaidaEventos {
     agora: Date,
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
-    return this.#publicar({
-      ...this.#envelopar(agora),
+    const saidaAtual = this.#lerSaida();
+    const evento = {
+      ...this.#envelopar(saidaAtual.sequencia + 1, agora),
       empresa,
       ...conteudo,
-    });
+    };
+    this.#trocarSaida(this.#projetar(saidaAtual, [evento]));
+    return this.#publicar(evento);
+  }
+
+  prepararLote(saidaAtual: ProjecaoSaidaMock, fatos: readonly FatoSaidaMock[]) {
+    const eventos = fatos.map(({ empresa, agora, conteudo }, indice) => ({
+      ...this.#envelopar(saidaAtual.sequencia + indice + 1, agora),
+      empresa,
+      ...conteudo,
+    }));
+    return this.#prepararEntrega(saidaAtual, eventos);
   }
 
   registrarConfiguracaoGlobal(
     agora: Date,
     payload: EventoConfiguracaoGlobal["payload"],
   ): ResultadoSaidaMock {
-    return this.#publicar({
-      ...this.#envelopar(agora),
+    const saidaAtual = this.#lerSaida();
+    const evento = {
+      ...this.#envelopar(saidaAtual.sequencia + 1, agora),
       tipo: "configuracao.alterada",
       empresa: null,
       payload,
-    });
+    } satisfies EventoConfiguracaoGlobal;
+    this.#trocarSaida(this.#projetar(saidaAtual, [evento]));
+    return this.#publicar(evento);
   }
 
-  #envelopar(agora: Date) {
-    this.#sequencia += 1;
+  #envelopar(sequencia: number, agora: Date) {
     return {
-      id: eventoDominioIdSchema.parse(`evento-${this.#sequencia}`),
+      id: eventoDominioIdSchema.parse(`evento-${sequencia}`),
       versao: 1,
       ocorridoEm: agora.toISOString(),
     };
   }
 
+  #projetar(saidaAtual: ProjecaoSaidaMock, eventos: readonly EventoDominio[]) {
+    return Object.freeze({
+      sequencia: saidaAtual.sequencia + eventos.length,
+      eventos: Object.freeze([...saidaAtual.eventos, ...eventos]),
+    });
+  }
+
+  #prepararEntrega(
+    saidaAtual: ProjecaoSaidaMock,
+    eventos: readonly EventoDominio[],
+  ) {
+    const saida = this.#projetar(saidaAtual, eventos);
+    let entregue = false;
+    const entregar = () => {
+      if (entregue) throw new Error("Lote já entregue");
+      if (this.#lerSaida() !== saida) {
+        throw new Error("Lote não confirmado");
+      }
+      entregue = true;
+      return eventos.map((evento) => this.#publicar(evento));
+    };
+    return { saida, entregar };
+  }
+
   #publicar(evento: EventoDominio): ResultadoSaidaMock {
-    this.#eventos.push(evento);
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
       try {
