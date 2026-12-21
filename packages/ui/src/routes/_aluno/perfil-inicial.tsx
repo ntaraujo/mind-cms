@@ -355,7 +355,9 @@ function Resultado({ resultado }: { resultado: ResultadoPerfilInicial }) {
             cliente={cliente}
             itemId={`sugestao:${curso.id}`}
             origem={resultado.sugestao.origem}
-            assunto={`a sugestão de ${curso.titulo}`}
+            titulo="Por que esta sugestão"
+            item={curso.titulo}
+            motivo={resultado.sugestao.motivo}
           />
         </div>
       </Card>
