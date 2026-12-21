@@ -335,6 +335,12 @@ function Eventos() {
       etapa = proxima;
       setEtapaUpload(`${proxima} · ${alvo}`);
     };
+    const falhar = (falha: Error) => {
+      setErro(falha);
+      setMensagem(
+        `Espera encerrada na etapa de ${etapa} · ${alvo}. ${resultadoConfirmado}`,
+      );
+    };
     await executarNaTela(
       async () => {
         mostrarEtapa("leitura da duração");
@@ -367,10 +373,13 @@ function Eventos() {
           (signal) => enviarUpload(reserva, arquivo, signal),
         );
         if (!resposta.ok) {
-          throw new Error(
-            `O envio da gravação falhou com HTTP ${resposta.status}.`,
-            { cause: resposta },
+          falhar(
+            new Error(
+              `O envio da gravação falhou com HTTP ${resposta.status}.`,
+              { cause: resposta },
+            ),
           );
+          return;
         }
         resultadoConfirmado = "Envio da gravação confirmado pelo transporte.";
         mostrarEtapa("confirmação da gravação");
@@ -411,12 +420,7 @@ function Eventos() {
         );
         setMensagem(`Gravação anexada · ${alvo}`);
       },
-      (falha) => {
-        setErro(falha);
-        setMensagem(
-          `Espera encerrada na etapa de ${etapa} · ${alvo}. ${resultadoConfirmado}`,
-        );
-      },
+      falhar,
       () => {
         setEtapaUpload("");
         emOperacao.current = false;
