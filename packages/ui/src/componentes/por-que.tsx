@@ -70,9 +70,6 @@ export function PorQueEstouVendo({
         textoVisivel: origem.textoVisivel,
       }),
     );
-    if (!resultado.ok) {
-      console.error(`Explicação do item ${itemId}: ${resultado.mensagem}`);
-    }
     setExplicacao(
       resultado.ok
         ? { fase: "pronta", texto: resultado.valor.explicacao }
@@ -90,7 +87,9 @@ export function PorQueEstouVendo({
       ) : null}
       {explicacao.fase === "pronta" ? explicacao.texto : null}
       {explicacao.fase === "falhou" ? (
-        <span role="alert">Não conseguimos buscar a origem agora.</span>
+        <span role="alert">
+          Não conseguimos buscar a origem: {explicacao.motivo}
+        </span>
       ) : null}
     </>
   );
