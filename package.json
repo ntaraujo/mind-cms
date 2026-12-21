@@ -16,7 +16,8 @@
     "db:local:reset": "bun run packages/servidor/src/banco/reset-local.ts",
     "db:local:recriar-demonstracao": "bun run packages/seed/src/recriar-local.ts",
     "db:remoto:carregar-demonstracao": "bun run packages/seed/src/carregar-demonstracao-remota.ts",
-    "db:local:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-local.ts"
+    "db:local:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-local.ts",
+    "db:remoto:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-remoto.ts"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",

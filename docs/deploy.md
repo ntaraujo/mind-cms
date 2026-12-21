@@ -45,16 +45,16 @@ Os três segredos são valores aleatórios. Gere cada um assim e guarde só no `
 openssl rand -base64 48
 ```
 
-**Migrations e carga** (além das de cima)
+**Migrations e cargas** (além das de cima)
 
 | Nome | Para quê |
 |---|---|
 | `DATABASE_URL` | URL do Neon com o **dono** do banco. Usada pelas migrations e pela carga |
 | `MIND_DEMO_SENHA_ALUNO`, `MIND_DEMO_SENHA_ADMIN`, `MIND_DEMO_SENHA_PLATAFORMA` | Senhas das contas de demonstração (aluna, admin da empresa e Laura Nascimento, da equipe da plataforma) |
-| `MIND_DEMO_REFERENCIA` | Data e hora ISO com fuso do dia da demonstração (ex.: `2026-12-22T09:00:00-03:00`) |
-| `MIND_DEMO_MIDIAS` | Manifesto JSON das mídias no R2 (formato no README, "Recriação local da demonstração") |
-| `MIDIA_UPLOAD` | JSON de acesso ao R2 (`endpoint`, `bucketName`, `region` = `auto`, `accessKeyId`, `secretAccessKey`) |
-| `MIND_CARGA_IA_CONTA`, `MIND_CARGA_IA_CHAVE` | Conta e chave do Workers AI, para os embeddings do Tutor |
+| `MIND_DEMO_REFERENCIA` | Só no passo 6. Data e hora ISO com fuso do dia da demonstração (ex.: `2026-12-22T09:00:00-03:00`) |
+| `MIND_DEMO_MIDIAS` | Só no passo 6. Manifesto JSON das mídias no R2 (formato no README, "Recriação local da demonstração") |
+| `MIDIA_UPLOAD` | Só no passo 6. JSON de acesso ao R2 (`endpoint`, `bucketName`, `region` = `auto`, `accessKeyId`, `secretAccessKey`) |
+| `MIND_CARGA_IA_CONTA`, `MIND_CARGA_IA_CHAVE` | Só no passo 6: account ID e token com permissão de Workers AI, para os embeddings do Tutor |
 
 ## 3. Banco no Neon
 
@@ -87,24 +87,39 @@ Tutor, Images e o limite de taxa do Tutor.
 cobrar por uso. Confira no painel antes do `deploy`; se precisar de plano pago,
 pare e pergunte ao Nathan.
 
-## 5. Conteúdo de demonstração
+## 5. Contas de demonstração (dá para fazer já)
 
-_Passo em preparação em `docs/conteudo-demo.md` (mídias e manifesto)._ Antes da carga,
-os vídeos e legendas precisam estar no bucket R2 `Midia` com as chaves descritas no
-README, e o manifesto em `MIND_DEMO_MIDIAS`.
-
-## 6. Carga das contas e da história de demonstração
-
-Rode **uma vez**, com o banco migrado e ainda vazio:
+Com o banco migrado e vazio, carregue só as contas:
 
 ```sh
-bun run db:remoto:carregar-demonstracao
+bun run db:remoto:seed-identidade   # lê DATABASE_URL_APP e MIND_DEMO_SENHA_*
 ```
 
-Cria as contas de demonstração (com as senhas das variáveis), as empresas, o
-catálogo, a agenda, o progresso e indexa as aulas do Tutor pelo Workers AI. Não apaga
-nada: se falhar no meio, recrie o banco no Neon, aplique as migrations de novo e
-repita. Não insira dados à mão e não use dados pessoais reais.
+Cria a aluna, a admin da empresa e a Laura Nascimento (equipe da plataforma), com as
+senhas das variáveis. Com isso já dá para entrar; o catálogo fica vazio até o passo 6.
+Não insira dados à mão e não use dados pessoais reais.
+
+## 6. Conteúdo e história de demonstração (depois)
+
+_Mídias e manifesto em preparação em `docs/conteudo-demo.md`._ Quando estiverem prontos
+(vídeos e legendas no bucket R2 `Midia`, manifesto em `MIND_DEMO_MIDIAS`):
+
+1. Recrie o banco no Neon (um banco ou branch novo), aplique as migrations do passo 3
+   e dê a senha ao `mind_app` de novo. A carga completa cria as contas outra vez e
+   falharia num banco que já tem as contas do passo 5.
+2. Rode, uma vez:
+   ```sh
+   bun run db:remoto:carregar-demonstracao
+   ```
+   Cria contas, empresas, catálogo, agenda e progresso, e indexa as aulas do Tutor.
+   Não apaga nada: se falhar no meio, recrie o banco e repita.
+3. Se o `DATABASE_URL_APP` mudou, atualize a variável e rode o `deploy` de novo.
+
+**Chave do Workers AI:** o Worker publicado usa o Workers AI pelo binding, sem chave.
+Só a carga do passo 6 chama a API REST da Cloudflare: `MIND_CARGA_IA_CONTA` é o
+mesmo account ID de `CLOUDFLARE_ACCOUNT_ID`, e `MIND_CARGA_IA_CHAVE` é um token de API
+com permissão de Workers AI (pode ser o mesmo `CLOUDFLARE_API_TOKEN`, se ele tiver
+essa permissão).
 
 ## 7. Conferência rápida
 
