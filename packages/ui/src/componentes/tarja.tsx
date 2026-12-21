@@ -153,10 +153,10 @@ function DadoRiscado({
       <svg
         viewBox="0 0 100 24"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute -inset-x-1 inset-y-0 h-full w-[calc(100%+0.5rem)] -rotate-1 animate-tarjar fill-coral motion-reduce:animate-none"
+        className="pointer-events-none absolute -inset-y-0.5 -left-1 h-[calc(100%+0.25rem)] w-[calc(100%+0.375rem)] -rotate-1 animate-tarjar fill-coral motion-reduce:animate-none"
         style={{ animationDelay: `${atraso}ms` }}
       >
-        <path d="M1.5 6.5C14 3.2 27 4.6 41 3.4S71 2.6 86 3.7c5 .4 9.5-.4 12.5.6.9 4.2.3 9.6 1 14.1-12 2.6-25 1.2-38 2.2S33 22 19 20.6C12 20 6 21.4.6 19.8 0 15.4 1.6 10.7 1.5 6.5Z" />
+        <path d="M2 2.5C15 .8 30 2 45 1.2S75 .5 90 1.5c4 .3 7 .2 9 1 .8 6 .2 12.5.8 19-12 2-26 .8-40 1.6S30 23.6 16 22.8C9 22.4 4 23.4.8 22 0 16 1.6 8.5 2 2.5Z" />
       </svg>
       <span
         className="pointer-events-none absolute bottom-full left-0 mb-0.5 origin-bottom-left -rotate-3 animate-tarjar text-[0.8125rem] leading-none font-bold whitespace-nowrap text-coral motion-reduce:animate-none"
