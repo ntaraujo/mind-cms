@@ -1,5 +1,6 @@
 import {
   minimoPessoasNoDashboardDaEmpresa,
+  montarSerie,
   type Dashboard,
   type EmpresaId,
   type FiltroDashboard,
@@ -14,6 +15,7 @@ import {
   exists,
   gt,
   gte,
+  lte,
   notExists,
   sql,
   type SQLWrapper,
@@ -240,8 +242,66 @@ export const calcularDashboard = (
       )
       .orderBy(registros.eventoId);
 
+    // As séries saem dos mesmos fatos dos indicadores; a regra do mínimo de
+    // pessoas por ponto é a do contrato, igual no mock.
+    const datasMatriculas = yield* tx
+      .select({
+        data: sql`${metricasMatriculas.criadaEm}`.mapWith((valor) =>
+          new Date(String(valor)).toISOString(),
+        ),
+        alunoId: metricasMatriculas.alunoId,
+      })
+      .from(metricasMatriculas)
+      .where(
+        and(
+          eq(metricasMatriculas.empresaId, empresaId),
+          // Toda a história até o fim do período: os trechos não dependem
+          // do começo escolhido.
+          lte(metricasMatriculas.criadaEm, sql`${filtro.fim}::timestamptz`),
+          filtro.jornadaId === null
+            ? undefined
+            : eq(metricasMatriculas.jornadaId, filtro.jornadaId),
+        ),
+      );
+    const datasConclusoes = yield* tx
+      .select({
+        data: sql`${metricasConclusoesCurso.concluidoEm}`.mapWith((valor) =>
+          new Date(String(valor)).toISOString(),
+        ),
+        alunoId: metricasConclusoesCurso.alunoId,
+      })
+      .from(metricasConclusoesCurso)
+      .where(
+        and(
+          eq(metricasConclusoesCurso.empresaId, empresaId),
+          // Toda a história até o fim do período: os trechos não dependem
+          // do começo escolhido.
+          lte(
+            metricasConclusoesCurso.concluidoEm,
+            sql`${filtro.fim}::timestamptz`,
+          ),
+          filtro.jornadaId === null
+            ? undefined
+            : eq(metricasConclusoesCurso.jornadaId, filtro.jornadaId),
+        ),
+      );
+
     return {
       ...indicadores,
+      serieMatriculas: montarSerie({
+        inicio: filtro.inicio,
+        fim: filtro.fim,
+        registros: datasMatriculas,
+        contar: "registros",
+        restrito,
+      }),
+      serieConclusoes: montarSerie({
+        inicio: filtro.inicio,
+        fim: filtro.fim,
+        registros: datasConclusoes,
+        contar: "pessoas",
+        restrito,
+      }),
       aulasMaisAbandono,
       eventos,
     } satisfies Dashboard;

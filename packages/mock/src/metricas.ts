@@ -3,6 +3,7 @@ import {
   cursoIdSchema,
   eventoAoVivoIdSchema,
   minimoPessoasNoDashboardDaEmpresa,
+  montarSerie,
   type Dashboard,
   type FiltroDashboard,
 } from "@mind/contrato";
@@ -109,6 +110,20 @@ const noFiltro = (
   registro.empresaId === empresaId &&
   (filtro.jornadaId === null || registro.jornadaId === filtro.jornadaId) &&
   Date.parse(registro.data) >= Date.parse(filtro.inicio) &&
+  Date.parse(registro.data) <= Date.parse(filtro.fim);
+
+/** Toda a história até o fim do período, como as séries do servidor. */
+const ateOFim = (
+  registro: {
+    readonly empresaId: string;
+    readonly jornadaId: string;
+    readonly data: string;
+  },
+  empresaId: string,
+  filtro: FiltroDashboard,
+) =>
+  registro.empresaId === empresaId &&
+  (filtro.jornadaId === null || registro.jornadaId === filtro.jornadaId) &&
   Date.parse(registro.data) <= Date.parse(filtro.fim);
 
 export const calcularDashboardMock = (
@@ -283,6 +298,24 @@ export const calcularDashboardMock = (
   return {
     matriculas: podeExibir(alunosMatriculados.size) ? matriculas.length : null,
     taxaConclusao,
+    serieMatriculas: montarSerie({
+      inicio: filtro.inicio,
+      fim: filtro.fim,
+      registros: dadosMock.matriculas.filter((registro) =>
+        ateOFim(registro, empresaId, filtro),
+      ),
+      contar: "registros",
+      restrito: !plataforma,
+    }),
+    serieConclusoes: montarSerie({
+      inicio: filtro.inicio,
+      fim: filtro.fim,
+      registros: dadosMock.conclusoesCurso.filter((registro) =>
+        ateOFim(registro, empresaId, filtro),
+      ),
+      contar: "pessoas",
+      restrito: !plataforma,
+    }),
     aulasMaisAbandono,
     eventos,
   };
