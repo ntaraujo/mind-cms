@@ -3,7 +3,7 @@
   "short_name": "Trilhas",
   "description": "Trilhas de aprendizagem: aprender, aplicar e refletir.",
   "lang": "pt-BR",
-  "start_url": "/inicio",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f6f6f9",
