@@ -13,9 +13,8 @@ import { lerLegendaR2, MidiaNaoEncontrada } from "./servico";
 export const criarRotasMidiaTutorServico = (
   comServico: ReturnType<typeof criarDefinidores>["comServico"],
   transacao: TransacaoComContexto | null,
-  lerPublicacaoAtual: (
-    signal: AbortSignal | undefined,
-  ) => Promise<PublicacaoAtualAulaParaIndice>,
+  /** A publicação atual da aula do fato; a falha sobe com a causa. */
+  lerPublicacaoAtual: Effect.Effect<PublicacaoAtualAulaParaIndice, unknown>,
   bucket: R2Bucket,
 ) => ({
   lerLegenda: comServico(midiaTutorServicoContrato.lerLegenda).handler(
@@ -28,10 +27,7 @@ export const criarRotasMidiaTutorServico = (
             context.fato.tipo !== "aula.publicada"
           )
             return yield* Effect.fail(errors.SEM_PERMISSAO());
-          const { aula, versaoId } = yield* Effect.tryPromise({
-            try: () => lerPublicacaoAtual(signal),
-            catch: (causa) => causa,
-          });
+          const { aula, versaoId } = yield* lerPublicacaoAtual;
           if (versaoId !== input.versaoId)
             return yield* Effect.fail(errors.CONFLITO());
           const bloco = aula.blocos.find((item) => item.id === input.blocoId);

@@ -153,11 +153,11 @@ const consumirMensagem = (
                       criarRotasMidiaTutorServico(
                         comServico,
                         transacao,
-                        (signal) =>
-                          publicacao.aulaAtual(
-                            undefined,
-                            signal === undefined ? {} : { signal },
-                          ),
+                        Effect.tryPromise({
+                          try: (signal) =>
+                            publicacao.aulaAtual(undefined, { signal }),
+                          catch: (causa) => causa,
+                        }),
                         env.MIDIA,
                       ),
                       { context: tentativa.contexto },

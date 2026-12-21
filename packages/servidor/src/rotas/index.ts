@@ -381,11 +381,10 @@ export const criarRouter = (
       midiaTutorServico: criarRotasMidiaTutorServico(
         definidores.comServico,
         null,
-        (signal) =>
-          publicacao.aulaAtual(
-            undefined,
-            signal === undefined ? {} : { signal },
-          ),
+        Effect.tryPromise({
+          try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+          catch: (causa) => causa,
+        }),
         midia.bucket,
       ),
       configuracaoServico: criarRotasConfiguracaoPorFato(
