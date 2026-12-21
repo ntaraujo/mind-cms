@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { Data, Effect } from "effect";
 import {
   Link,
   createFileRoute,
@@ -58,6 +59,7 @@ import {
 } from "@/componentes/ui/sheet";
 import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
+import { daPromessa } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
@@ -185,36 +187,57 @@ const TOPO_FIXO = 120;
 /** Folga para contar como fim da página mesmo com arredondamento de pixels. */
 const FOLGA_FIM = 8;
 
-interface Leitura {
-  readonly fracao: Partial<Record<Passo, number>>;
-  readonly atual: Passo | null;
+/** O avanço do vídeo não foi registrado; a causa é a original. */
+class AvancoNaoRegistrado extends Data.TaggedError("AvancoNaoRegistrado")<{
+  readonly cause: unknown;
+}> {}
+
+interface EtapaLida {
+  readonly passo: Passo;
+  /** Quanto da etapa já passou pela linha de leitura, de 0 a 1. */
+  readonly fracao: number;
+  /** A etapa onde a pessoa está: a primeira, enquanto nenhuma chegou à linha. */
+  readonly atual: boolean;
 }
+
+/** Antes da primeira medida: nada lido, e a primeira etapa é a atual. */
+const leituraInicial = (passos: readonly Passo[]): readonly EtapaLida[] =>
+  passos.map((passo, indice) => ({ passo, fracao: 0, atual: indice === 0 }));
 
 /**
  * Quanto de cada etapa já passou pela linha de leitura (o meio da área
  * visível abaixo do topo fixo). No fim da página, tudo conta como lido: a
  * última etapa pode ser curta e nunca chegar ao meio da tela.
  */
-const medirLeitura = (passos: readonly Passo[]): Leitura => {
+const medirLeitura = (passos: readonly Passo[]): readonly EtapaLida[] => {
   const altura = window.innerHeight;
   const linha = TOPO_FIXO + (altura - TOPO_FIXO) / 2;
   const noFim =
     window.scrollY + altura >=
     document.documentElement.scrollHeight - FOLGA_FIM;
-  const fracao: Partial<Record<Passo, number>> = {};
-  let atual: Passo | null = null;
-  for (const passo of passos) {
+  // A leitura começa na primeira etapa: ela conta como alcançada mesmo
+  // antes de chegar à linha. Uma etapa que ainda não está na página não
+  // passou pela linha.
+  const medidas = passos.map((passo, indice) => {
     const secao = document.getElementById(passo);
-    if (secao === null) continue;
+    if (secao === null) return { passo, fracao: 0, alcancada: indice === 0 };
     const { top, height } = secao.getBoundingClientRect();
-    fracao[passo] = noFim
-      ? 1
-      : height === 0
-        ? 0
-        : Math.min(1, Math.max(0, (linha - top) / height));
-    if (noFim || top <= linha) atual = passo;
-  }
-  return { fracao, atual };
+    return {
+      passo,
+      fracao: noFim
+        ? 1
+        : height === 0
+          ? 0
+          : Math.min(1, Math.max(0, (linha - top) / height)),
+      alcancada: indice === 0 || noFim || top <= linha,
+    };
+  });
+  const indiceAtual = medidas.findLastIndex((medida) => medida.alcancada);
+  return medidas.map(({ passo, fracao }, indice) => ({
+    passo,
+    fracao,
+    atual: indice === indiceAtual,
+  }));
 };
 
 /**
@@ -224,7 +247,7 @@ const medirLeitura = (passos: readonly Passo[]): Leitura => {
  * clicar leva à etapa.
  */
 function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
-  const [leitura, setLeitura] = useState<Leitura>({ fracao: {}, atual: null });
+  const [leitura, setLeitura] = useState(() => leituraInicial(passos));
   const chave = passos.join(",");
   useEffect(() => {
     let quadro: number | null = null;
@@ -246,9 +269,6 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
     // A lista muda só quando a aula muda; `chave` a representa.
   }, [chave]);
 
-  const lido = leitura.fracao;
-  const atual = leitura.atual ?? passos.at(0);
-
   return (
     <nav
       aria-label="Etapas da aula"
@@ -260,9 +280,7 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
           gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))`,
         }}
       >
-        {passos.map((passo, indice) => {
-          const fracao = lido[passo] ?? 0;
-          const ehAtual = passo === atual;
+        {leitura.map(({ passo, fracao, atual: ehAtual }, indice) => {
           return (
             <li key={passo}>
               <a
@@ -339,55 +357,54 @@ function TelaAula() {
 
   const concluirTexto = async () => {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
-    let resultado;
-    try {
-      resultado = await chamar(
-        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
-      );
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
-          { cause: causa },
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const resultado = yield* Effect.tryPromise({
+          try: () =>
+            chamar(cliente.progresso.concluirAulaTexto({ aulaId: aula.id })),
+          catch: (causa) =>
+            new Error(
+              "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+              { cause: causa },
+            ),
+        });
+        if (!resultado.ok) {
+          return yield* Effect.fail(
+            new Error(
+              `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+              {
+                cause: resultado,
+              },
+            ),
+          );
+        }
+        atualizar(aula.id, (atual) => ({
+          ...atual,
+          confirmada: true,
+        }));
+        aoEmitir(resultado.valor.certificadosEmitidos);
+        yield* Effect.tryPromise({
+          try: () => router.invalidate(),
+          catch: (causa) =>
+            new Error(
+              "A aula foi concluída, mas não conseguimos atualizar os dados.",
+              { cause: causa },
+            ),
+        });
+        atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+        if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
+      }).pipe(
+        Effect.catch((erro) =>
+          Effect.sync(() => {
+            atualizar(aula.id, (atual) => ({
+              ...atual,
+              concluindo: false,
+              erro,
+            }));
+          }),
         ),
-      }));
-      return;
-    }
-    if (!resultado.ok) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          `Não conseguimos concluir a aula: ${resultado.mensagem}`,
-          {
-            cause: resultado,
-          },
-        ),
-      }));
-      return;
-    }
-    atualizar(aula.id, (atual) => ({
-      ...atual,
-      confirmada: true,
-    }));
-    aoEmitir(resultado.valor.certificadosEmitidos);
-    try {
-      await router.invalidate();
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          "A aula foi concluída, mas não conseguimos atualizar os dados.",
-          { cause: causa },
-        ),
-      }));
-      return;
-    }
-    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
-    if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
+      ),
+    );
   };
 
   return (
@@ -464,7 +481,7 @@ function ConteudoAula({
     trechosPreparados: Promise<readonly TrechoAssistido[]>,
   ) => {
     const { posicaoSegundos } = dados;
-    return chamar(
+    const registro = chamar(
       filaProgressoVideo.registrar(
         cliente,
         { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
@@ -472,31 +489,43 @@ function ConteudoAula({
         posicaoSegundos,
         trechosPreparados,
       ),
-    )
-      .then(async (resposta) => {
-        if (!resposta.ok) {
-          aoFalharAvanco({
-            ...dados,
-            trechos: await trechosPreparados,
-            mensagem: resposta.mensagem,
-          });
-          return false;
-        }
-        const { resultado, origem, sequencia } = resposta.valor;
-        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
-        aoEmitir(resultado.certificadosEmitidos);
-        if (resultado.progresso.situacao !== progresso.situacao)
-          void router.invalidate();
-        return true;
-      })
-      .catch(async (causa: unknown) => {
-        aoFalharAvanco({
-          ...dados,
-          trechos: await trechosPreparados,
-          mensagem: causa instanceof Error ? causa.message : String(causa),
-        });
-        return false;
-      });
+    );
+    return Effect.runPromise(
+      Effect.tryPromise({
+        try: async () => {
+          const resposta = await registro;
+          if (!resposta.ok) {
+            aoFalharAvanco({
+              ...dados,
+              trechos: await trechosPreparados,
+              mensagem: resposta.mensagem,
+            });
+            return false;
+          }
+          const { resultado, origem, sequencia } = resposta.valor;
+          aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+          aoEmitir(resultado.certificadosEmitidos);
+          if (resultado.progresso.situacao !== progresso.situacao)
+            void router.invalidate();
+          return true;
+        },
+        catch: (causa) => new AvancoNaoRegistrado({ cause: causa }),
+      }).pipe(
+        Effect.catch((falha) =>
+          daPromessa(async () => {
+            aoFalharAvanco({
+              ...dados,
+              trechos: await trechosPreparados,
+              mensagem:
+                falha.cause instanceof Error
+                  ? falha.cause.message
+                  : String(falha.cause),
+            });
+            return false;
+          }),
+        ),
+      ),
+    );
   };
   const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import jsQR from "jsqr";
+import { Effect } from "effect";
 
 import {
   codigoQrSchema,
@@ -14,6 +15,7 @@ import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { formatarDiaEHora } from "@/lib/formato";
 import { comPrazo } from "@/lib/prazo";
+import { daPromessa, doCalculo, executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/credenciamento")({
   loader: ({ context: { cliente } }) =>
@@ -30,26 +32,34 @@ type Resultado = {
   { ingresso: IngressoAoVivo; erro: null } | { ingresso: null; erro: Error }
 );
 
-async function lerFoto(arquivo: File) {
-  const bitmap = await createImageBitmap(arquivo);
-  try {
-    const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-    const tela = new OffscreenCanvas(
-      Math.round(bitmap.width * escala),
-      Math.round(bitmap.height * escala),
-    );
-    const contexto = tela.getContext("2d");
-    if (contexto === null)
-      throw new Error("O aparelho não conseguiu ler a foto");
-    contexto.drawImage(bitmap, 0, 0, tela.width, tela.height);
-    const pixels = contexto.getImageData(0, 0, tela.width, tela.height);
-    const qr = jsQR(pixels.data, tela.width, tela.height);
-    if (qr === null) throw new Error("QR de ingresso não encontrado na foto");
-    return codigoQrSchema.parse(qr.data);
-  } finally {
-    bitmap.close();
-  }
-}
+/** A foto aberta é fechada no fim, tenha a leitura achado o QR ou falhado. */
+const lerFoto = (arquivo: File) =>
+  Effect.runPromise(
+    Effect.acquireUseRelease(
+      daPromessa(() => createImageBitmap(arquivo)),
+      (bitmap) =>
+        doCalculo(() => {
+          const escala = Math.min(
+            1,
+            1200 / Math.max(bitmap.width, bitmap.height),
+          );
+          const tela = new OffscreenCanvas(
+            Math.round(bitmap.width * escala),
+            Math.round(bitmap.height * escala),
+          );
+          const contexto = tela.getContext("2d");
+          if (contexto === null)
+            throw new Error("O aparelho não conseguiu ler a foto");
+          contexto.drawImage(bitmap, 0, 0, tela.width, tela.height);
+          const pixels = contexto.getImageData(0, 0, tela.width, tela.height);
+          const qr = jsQR(pixels.data, tela.width, tela.height);
+          if (qr === null)
+            throw new Error("QR de ingresso não encontrado na foto");
+          return codigoQrSchema.parse(qr.data);
+        }),
+      (bitmap) => Effect.sync(() => bitmap.close()),
+    ),
+  );
 
 function Credenciamento() {
   const empresas = Route.useLoaderData();
@@ -71,23 +81,29 @@ function Credenciamento() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
-    try {
-      const agenda = await comPrazo(
-        120_000,
-        "Prazo da agenda excedido",
-        (signal) =>
-          cliente.eventosAoVivo.agenda({ empresaId: escolhida.id }, { signal }),
-      );
-      setEmpresa(escolhida);
-      setEventos(agenda);
-      setEvento(null);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const agenda = await comPrazo(
+          120_000,
+          "Prazo da agenda excedido",
+          (signal) =>
+            cliente.eventosAoVivo.agenda(
+              { empresaId: escolhida.id },
+              { signal },
+            ),
+        );
+        setEmpresa(escolhida);
+        setEventos(agenda);
+        setEvento(null);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function credenciar(
@@ -98,45 +114,48 @@ function Credenciamento() {
     if (emOperacao.current) return;
     emOperacao.current = true;
     setOcupado(true);
-    try {
-      const codigoQr = await comPrazo(
-        30_000,
-        "Prazo de leitura da foto excedido",
-        () => lerFoto(arquivo),
-      );
-      const ingresso = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta do credenciamento no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.eventosAoVivo.credenciar(
-            { empresaId: alvoEmpresa.id, eventoId: alvoEvento.id, codigoQr },
-            { signal },
-          ),
-      );
-      setResultados((atuais) => [
-        {
-          empresa: alvoEmpresa.nome,
-          evento: alvoEvento.titulo,
-          ingresso,
-          erro: null,
-        },
-        ...atuais,
-      ]);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setResultados((atuais) => [
-        {
-          empresa: alvoEmpresa.nome,
-          evento: alvoEvento.titulo,
-          ingresso: null,
-          erro: falha,
-        },
-        ...atuais,
-      ]);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const codigoQr = await comPrazo(
+          30_000,
+          "Prazo de leitura da foto excedido",
+          () => lerFoto(arquivo),
+        );
+        const ingresso = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta do credenciamento no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.eventosAoVivo.credenciar(
+              { empresaId: alvoEmpresa.id, eventoId: alvoEvento.id, codigoQr },
+              { signal },
+            ),
+        );
+        setResultados((atuais) => [
+          {
+            empresa: alvoEmpresa.nome,
+            evento: alvoEvento.titulo,
+            ingresso,
+            erro: null,
+          },
+          ...atuais,
+        ]);
+      },
+      (falha) => {
+        setResultados((atuais) => [
+          {
+            empresa: alvoEmpresa.nome,
+            evento: alvoEvento.titulo,
+            ingresso: null,
+            erro: falha,
+          },
+          ...atuais,
+        ]);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (
