@@ -27,64 +27,63 @@ import {
   type ErroIdentidade,
 } from "./auth";
 
-export const executarIdentidade = <A>(
-  efeito: Effect.Effect<A, ErroIdentidade>,
-) =>
-  Effect.runPromise(
-    Effect.matchEffect(efeito, {
-      onSuccess: (valor) => Effect.succeed(valor),
-      onFailure: (erro) =>
-        Effect.sync(() => {
-          const { causa } = erro;
-          if (
-            causa instanceof DrizzleQueryError &&
-            causa.cause instanceof DatabaseError &&
-            causa.cause.code === "23505" &&
-            causa.cause.constraint === "identidade_usuario_email_key"
-          ) {
-            throw new ORPCError("CONFLITO", {
-              ...errosBase.CONFLITO,
+const erroDoContrato = (erro: ErroIdentidade) => {
+  const { causa } = erro;
+  if (
+    causa instanceof DrizzleQueryError &&
+    causa.cause instanceof DatabaseError &&
+    causa.cause.code === "23505" &&
+    causa.cause.constraint === "identidade_usuario_email_key"
+  ) {
+    return new ORPCError("CONFLITO", { ...errosBase.CONFLITO, cause: erro });
+  }
+  if (causa instanceof APIError) {
+    switch (causa.statusCode) {
+      case 400:
+        return causa.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+          ? new ORPCError("CONFLITO", { ...errosBase.CONFLITO, cause: erro })
+          : new ORPCError("ENTRADA_INVALIDA", {
+              ...errosBase.ENTRADA_INVALIDA,
               cause: erro,
             });
-          }
-          if (causa instanceof APIError) {
-            switch (causa.statusCode) {
-              case 400:
-                if (
-                  causa.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-                ) {
-                  throw new ORPCError("CONFLITO", {
-                    ...errosBase.CONFLITO,
-                    cause: erro,
-                  });
-                }
-                throw new ORPCError("ENTRADA_INVALIDA", {
-                  ...errosBase.ENTRADA_INVALIDA,
-                  cause: erro,
-                });
-              case 401:
-                throw new ORPCError("NAO_AUTENTICADO", {
-                  ...errosBase.NAO_AUTENTICADO,
-                  cause: erro,
-                });
-              case 403:
-                throw new ORPCError("SEM_PERMISSAO", {
-                  ...errosBase.SEM_PERMISSAO,
-                  cause: erro,
-                });
-              case 404:
-                throw new ORPCError("NAO_ENCONTRADO", {
-                  ...errosBase.NAO_ENCONTRADO,
-                  cause: erro,
-                });
-              case 409:
-              case 422:
-                throw new ORPCError("CONFLITO", { status: 409, cause: erro });
-            }
-          }
-          throw new ORPCError("INTERNAL_SERVER_ERROR", { cause: erro });
-        }),
-    }),
+      case 401:
+        return new ORPCError("NAO_AUTENTICADO", {
+          ...errosBase.NAO_AUTENTICADO,
+          cause: erro,
+        });
+      case 403:
+        return new ORPCError("SEM_PERMISSAO", {
+          ...errosBase.SEM_PERMISSAO,
+          cause: erro,
+        });
+      case 404:
+        return new ORPCError("NAO_ENCONTRADO", {
+          ...errosBase.NAO_ENCONTRADO,
+          cause: erro,
+        });
+      case 409:
+      case 422:
+        return new ORPCError("CONFLITO", { status: 409, cause: erro });
+    }
+  }
+  return new ORPCError("INTERNAL_SERVER_ERROR", { cause: erro });
+};
+
+/**
+ * Executa um efeito de Identidade na borda do handler. Falha de Identidade
+ * vira o erro do contrato com a causa original; um erro do contrato já
+ * decidido dentro do efeito passa como está.
+ */
+export const executarIdentidade = <
+  A,
+  E extends ErroIdentidade | ORPCError<string, unknown>,
+>(
+  efeito: Effect.Effect<A, E>,
+) =>
+  Effect.runPromise(
+    Effect.mapError(efeito, (erro) =>
+      erro instanceof ORPCError ? erro : erroDoContrato(erro),
+    ),
   );
 
 type SessaoResolvida = Awaited<
@@ -102,13 +101,13 @@ export const rotasRedefinicaoSenha = (
       contrato.identidade.pedirRedefinicaoSenha,
     ).handler(async ({ input, errors }) => {
       await executarIdentidade(
-        operacoes.pedirRedefinicaoSenha(input.email).pipe(
-          Effect.catchTag("EntregaRedefinicaoIndisponivel", () =>
-            Effect.sync(() => {
-              throw errors.ENTREGA_INDISPONIVEL();
-            }),
+        operacoes
+          .pedirRedefinicaoSenha(input.email)
+          .pipe(
+            Effect.catchTag("EntregaRedefinicaoIndisponivel", (causa) =>
+              Effect.fail(errors.ENTREGA_INDISPONIVEL({ cause: causa })),
+            ),
           ),
-        ),
       );
       return null;
     }),
@@ -126,7 +125,8 @@ export const criarBordaIdentidade = (
   let sessaoPendente:
     | ReturnType<
         typeof executarIdentidade<
-          Effect.Success<ReturnType<Operacoes["sessaoAtual"]>>
+          Effect.Success<ReturnType<Operacoes["sessaoAtual"]>>,
+          ErroIdentidade
         >
       >
     | undefined;
