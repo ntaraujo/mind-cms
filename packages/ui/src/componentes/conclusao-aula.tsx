@@ -1,11 +1,19 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { AulaId, Certificado } from "@mind/contrato";
 
+import type { FalhaAvancoVideo } from "./video";
+import type { criarFilaProgressoVideo } from "@/lib/progresso-video";
+
 export type EstadoConclusao = {
   concluindo: boolean;
   confirmada: boolean;
   erro: Error | null;
   certificados: readonly Certificado[];
+  falhasAvanco: readonly FalhaAvancoVideo[];
+  projecoes: ReadonlyMap<
+    string,
+    Awaited<ReturnType<ReturnType<typeof criarFilaProgressoVideo>["ler"]>>
+  >;
 };
 
 const estadoInicial: EstadoConclusao = {
@@ -13,6 +21,8 @@ const estadoInicial: EstadoConclusao = {
   confirmada: false,
   erro: null,
   certificados: [],
+  falhasAvanco: [],
+  projecoes: new Map(),
 };
 
 const ContextoConclusao = createContext<{

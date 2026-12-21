@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1ca742ba-0369-40da-8df0-1b4df1a1a8ea",
+  "prevIds": [
+    "29ff4c9c-0f6d-4315-9266-615a94375254"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "progresso_matriculas"
+      ],
+      "writes": [
+        "s|pol|public.progresso_matriculas.progresso_matriculas_recomendacao",
+        "n|pol|public.progresso_matriculas.progresso_matriculas_recomendacao",
+        "e|pol|public.progresso_matriculas.progresso_matriculas_recomendacao"
+      ],
+      "reads": [
+        "n|tbl|public.progresso_matriculas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.progresso_matriculas"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "progresso_matriculas",
+        "name": "progresso_matriculas_recomendacao",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"progresso_matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-recomendacao:', \"progresso_matriculas\".\"usuario_id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

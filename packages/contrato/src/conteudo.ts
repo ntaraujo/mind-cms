@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
+import { arquivoMidiaIdSchema } from "./midia";
 import {
   aulaIdSchema,
   blocoIdSchema,
@@ -9,6 +10,7 @@ import {
   moduloIdSchema,
 } from "./ids";
 import { rotaAutenticada } from "./rota";
+import { jornadaPublicadaProgressoSchema } from "./progresso";
 
 /** Os três pilares da Mind. O pilar dá a cor da jornada em toda a interface. */
 export const pilarSchema = z.enum(["flow", "focus", "mastery"]);
@@ -91,6 +93,12 @@ export type NoTexto = z.infer<typeof noTextoSchema>;
 export const textoRicoSchema = z.array(noTextoSchema).min(1).readonly();
 export type TextoRico = z.infer<typeof textoRicoSchema>;
 
+export const leituraMidiaAulaSchema = z.discriminatedUnion("situacao", [
+  z.strictObject({ situacao: z.literal("disponivel"), url: z.string().min(1) }),
+  z.strictObject({ situacao: z.literal("falhou"), codigo: z.string().min(1) }),
+]);
+export type LeituraMidiaAula = z.infer<typeof leituraMidiaAulaSchema>;
+
 /**
  * A aula é a lista de blocos na ordem em que o editor gravou. Cada bloco
  * tem id próprio, para o tutor apontar a fonte no ponto certo.
@@ -104,14 +112,14 @@ export const blocoAulaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({
     id: blocoIdSchema,
     tipo: z.literal("video"),
-    url: z.string().min(1),
-    legendasUrl: z.string().min(1),
+    url: leituraMidiaAulaSchema,
+    legendasUrl: leituraMidiaAulaSchema,
     duracaoSegundos: z.int().positive(),
   }),
   z.strictObject({
     id: blocoIdSchema,
     tipo: z.literal("imagem"),
-    url: z.string().min(1),
+    url: leituraMidiaAulaSchema,
     descricao: z.string().min(1),
     legenda: z.string().min(1).nullable(),
   }),
@@ -135,10 +143,34 @@ export const blocoAulaSchema = z.discriminatedUnion("tipo", [
     id: blocoIdSchema,
     tipo: z.literal("material"),
     titulo: z.string().min(1),
-    url: z.string().min(1),
+    url: leituraMidiaAulaSchema,
   }),
 ]);
 export type BlocoAula = z.infer<typeof blocoAulaSchema>;
+
+const [
+  blocoTexto,
+  blocoVideo,
+  blocoImagem,
+  blocoCitacao,
+  blocoAplique,
+  blocoReflita,
+  blocoMaterial,
+] = blocoAulaSchema.options;
+
+export const blocoAulaPersistidoSchema = z.discriminatedUnion("tipo", [
+  blocoTexto,
+  blocoVideo.omit({ url: true, legendasUrl: true }).extend({
+    arquivoId: arquivoMidiaIdSchema,
+    legendaId: arquivoMidiaIdSchema,
+  }),
+  blocoImagem.omit({ url: true }).extend({ arquivoId: arquivoMidiaIdSchema }),
+  blocoCitacao,
+  blocoAplique,
+  blocoReflita,
+  blocoMaterial.omit({ url: true }).extend({ arquivoId: arquivoMidiaIdSchema }),
+]);
+export type BlocoAulaPersistido = z.infer<typeof blocoAulaPersistidoSchema>;
 
 const aulaPublicadaBase = z.strictObject({
   id: aulaIdSchema,
@@ -156,6 +188,19 @@ export const aulaPublicadaSchema = z.discriminatedUnion("tipo", [
   }),
 ]);
 export type AulaPublicada = z.infer<typeof aulaPublicadaSchema>;
+
+const aulaPersistidaBase = aulaPublicadaBase.extend({
+  blocos: z.array(blocoAulaPersistidoSchema).min(1).readonly(),
+});
+export const aulaPersistidaSchema = z.discriminatedUnion("tipo", [
+  aulaPersistidaBase.extend({ tipo: z.literal("texto") }),
+  aulaPersistidaBase.extend({ tipo: z.literal("video") }),
+  aulaPersistidaBase.extend({
+    tipo: z.literal("ao_vivo"),
+    encontro: eventoAoVivoResumoSchema,
+  }),
+]);
+export type AulaPersistida = z.infer<typeof aulaPersistidaSchema>;
 
 export const aulaComContextoSchema = z.strictObject({
   aula: aulaPublicadaSchema,
@@ -192,6 +237,11 @@ export const conteudoContrato = {
       .input(z.strictObject({ jornadaId: jornadaIdSchema }))
       .output(jornadaComCursosSchema),
   ),
+  jornadaParaConclusao: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ jornadaId: jornadaIdSchema }))
+      .output(jornadaPublicadaProgressoSchema),
+  ),
   curso: rotaAutenticada((base) =>
     base
       .input(z.strictObject({ cursoId: cursoIdSchema }))
@@ -203,5 +253,14 @@ export const conteudoContrato = {
     base
       .input(z.strictObject({ aulaId: aulaIdSchema }))
       .output(aulaComContextoSchema),
+  ),
+  autorizarMidia: rotaAutenticada((base) =>
+    base
+      .input(
+        z.strictObject({
+          arquivosIds: z.array(arquivoMidiaIdSchema).readonly(),
+        }),
+      )
+      .output(z.array(arquivoMidiaIdSchema).readonly()),
   ),
 };

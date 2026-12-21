@@ -13,15 +13,29 @@ export const decidirAvancoVideo = (
   anterior: {
     readonly situacao: SituacaoAula;
     readonly trechos: readonly TrechoAssistido[];
+    readonly posicaoSegundos: number;
   },
   entrada: {
     readonly trechos: readonly TrechoAssistido[];
     readonly posicaoSegundos: number;
-    readonly duracaoSegundos: number;
+    readonly duracaoSegundos: number | null;
     readonly limite: number;
   },
 ) =>
   Effect.gen(function* () {
+    if (entrada.duracaoSegundos === null) {
+      const situacao = yield* transitarAula(anterior.situacao, {
+        type: "INICIAR",
+      });
+      return {
+        situacao,
+        trechos: anterior.trechos,
+        posicaoSegundos: anterior.posicaoSegundos,
+        fracaoAssistida: 0,
+        iniciou: anterior.situacao === "nao_iniciada",
+        concluiu: false,
+      };
+    }
     const trechos = consolidarTrechos(
       anterior.trechos,
       entrada.trechos,

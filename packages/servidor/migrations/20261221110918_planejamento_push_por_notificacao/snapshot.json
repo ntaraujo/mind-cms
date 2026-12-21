@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "29ff4c9c-0f6d-4315-9266-615a94375254",
+  "prevIds": [
+    "6ff41181-0c01-4be6-bed5-41c091616edf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notificacao_enviadas",
+        "planejamento_push"
+      ],
+      "writes": [
+        "s|col|public.notificacao_enviadas.planejamento_push",
+        "n|col|public.notificacao_enviadas.planejamento_push",
+        "e|col|public.notificacao_enviadas.planejamento_push"
+      ],
+      "reads": [
+        "n|tbl|public.notificacao_enviadas",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notificacao_enviadas",
+        "name": "planejamento_push",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

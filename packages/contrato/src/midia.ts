@@ -26,6 +26,52 @@ export type TamanhoBytes = z.infer<typeof tamanhoBytesSchema>;
 export const duracaoSegundosSchema = z.int32().nonnegative().nullable();
 export type DuracaoSegundos = z.infer<typeof duracaoSegundosSchema>;
 
+export const gravacaoDemonstracaoSchema = z.strictObject({
+  arquivoId: arquivoMidiaIdSchema,
+  legendaId: arquivoMidiaIdSchema,
+  duracaoSegundos: duracaoSegundosSchema.unwrap().positive(),
+});
+export type GravacaoDemonstracao = z.infer<typeof gravacaoDemonstracaoSchema>;
+
+export const arquivosMidiasDemonstracaoSchema = z
+  .record(z.string(), nomeArquivoSchema)
+  .transform((arquivos) => Object.entries(arquivos))
+  .pipe(
+    z.array(
+      z.tuple([
+        arquivoMidiaIdSchema,
+        nomeArquivoSchema.refine(
+          (nome) =>
+            !/^[A-Za-z]:/.test(nome) &&
+            !/[\\\x00-\x1f\x7f]/.test(nome) &&
+            nome
+              .split("/")
+              .every(
+                (parte) => parte !== "" && parte !== "." && parte !== "..",
+              ),
+          { error: "Caminho de arquivo inválido" },
+        ),
+      ]),
+    ),
+  )
+  .transform((arquivos) => new Map(arquivos));
+
+export const midiasDemonstracaoSchema = z
+  .strictObject({
+    gravacao: gravacaoDemonstracaoSchema,
+    linkPassado: z.url({ protocol: /^https$/ }),
+    linkFuturo: z.url({ protocol: /^https$/ }),
+    arquivos: arquivosMidiasDemonstracaoSchema,
+  })
+  .refine((midias) => midias.arquivos.has(midias.gravacao.arquivoId), {
+    path: ["gravacao", "arquivoId"],
+    error: "Gravação ausente do mapa de arquivos",
+  })
+  .refine((midias) => midias.arquivos.has(midias.gravacao.legendaId), {
+    path: ["gravacao", "legendaId"],
+    error: "Legenda da gravação ausente do mapa de arquivos",
+  });
+
 export const validadeSegundosSchema = z.int().min(1).max(604800);
 export type ValidadeSegundos = z.infer<typeof validadeSegundosSchema>;
 

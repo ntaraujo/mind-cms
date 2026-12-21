@@ -23,7 +23,12 @@ import {
   Video,
 } from "lucide-react";
 
-import { aulaIdSchema, type BlocoAula, type Certificado } from "@mind/contrato";
+import {
+  aulaIdSchema,
+  type BlocoAula,
+  type Certificado,
+  type TrechoAssistido,
+} from "@mind/contrato";
 
 import { TAMANHO_PAGINA } from "@/lib/paginacao";
 import {
@@ -37,7 +42,7 @@ import {
 import {
   useConclusaoAula,
   type EstadoConclusao,
-} from "../../componentes/conclusao-aula";
+} from "@/componentes/conclusao-aula";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
@@ -51,7 +56,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/componentes/ui/sheet";
-import { PlayerAula } from "@/componentes/video";
+import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -62,12 +67,19 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     parse: (params) => ({ aulaId: aulaIdSchema.parse(params.aulaId) }),
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
-  loader: async ({ context: { cliente }, params }) => {
+  loader: async ({
+    context: { cliente, filaProgressoVideo, sessao },
+    params,
+  }) => {
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!aula.ok) throw new Error(aula.mensagem);
     const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
-      cliente.progresso.daAula({ aulaId: params.aulaId }),
+      filaProgressoVideo.ler(
+        cliente,
+        { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+        params.aulaId,
+      ),
       // As reflexões desta aula, das mais recentes; são poucas por aula.
       cliente.progresso.minhasReflexoes({
         aulaId: params.aulaId,
@@ -385,20 +397,49 @@ function TelaAula() {
       situacaoRef={situacaoRef}
       concluirTexto={concluirTexto}
       aoEmitir={aoEmitir}
+      aoFalharAvanco={(falha) =>
+        atualizar(aula.id, (atual) => ({
+          ...atual,
+          falhasAvanco: [...atual.falhasAvanco, falha],
+        }))
+      }
+      aoProjetar={(projecao) =>
+        atualizar(aula.id, (atual) => {
+          const anterior = atual.projecoes.get(projecao.origem);
+          if (anterior !== undefined && anterior.sequencia > projecao.sequencia)
+            return atual;
+          const projecoes = new Map(atual.projecoes);
+          projecoes.set(projecao.origem, projecao);
+          return { ...atual, projecoes };
+        })
+      }
     />
   );
 }
 
 function ConteudoAula({
-  estado: { concluindo, confirmada, erro, certificados },
+  estado: {
+    concluindo,
+    confirmada,
+    erro,
+    certificados,
+    falhasAvanco,
+    projecoes,
+  },
   situacaoRef,
   concluirTexto,
   aoEmitir,
+  aoFalharAvanco,
+  aoProjetar,
 }: {
   estado: EstadoConclusao;
   situacaoRef: RefObject<HTMLParagraphElement | null>;
   concluirTexto: () => Promise<void>;
   aoEmitir: (emitidos: readonly Certificado[]) => void;
+  aoFalharAvanco: (falha: FalhaAvancoVideo) => void;
+  aoProjetar: (
+    projecao: NonNullable<ReturnType<EstadoConclusao["projecoes"]["get"]>>,
+  ) => void;
 }) {
   const {
     aula,
@@ -406,13 +447,58 @@ function ConteudoAula({
     modulo,
     anterior,
     proxima,
-    progresso,
+    progresso: progressoLoader,
     reflexoes,
     detalhe,
     progressoCurso,
   } = Route.useLoaderData();
-  const { cliente } = Route.useRouteContext();
+  const { cliente, filaProgressoVideo, sessao } = Route.useRouteContext();
   const router = useRouter();
+  const projecao = projecoes.get(progressoLoader.origem);
+  const progresso =
+    projecao !== undefined && projecao.sequencia > progressoLoader.sequencia
+      ? projecao.progresso
+      : progressoLoader.progresso;
+  const enfileirarVideo = (
+    dados: Omit<FalhaAvancoVideo, "mensagem">,
+    trechosPreparados: Promise<readonly TrechoAssistido[]>,
+  ) => {
+    const { posicaoSegundos } = dados;
+    return chamar(
+      filaProgressoVideo.registrar(
+        cliente,
+        { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+        aula.id,
+        posicaoSegundos,
+        trechosPreparados,
+      ),
+    )
+      .then(async (resposta) => {
+        if (!resposta.ok) {
+          aoFalharAvanco({
+            ...dados,
+            trechos: await trechosPreparados,
+            mensagem: resposta.mensagem,
+          });
+          return false;
+        }
+        const { resultado, origem, sequencia } = resposta.valor;
+        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+        aoEmitir(resultado.certificadosEmitidos);
+        if (resultado.progresso.situacao !== progresso.situacao)
+          void router.invalidate();
+        return true;
+      })
+      .catch(async (causa: unknown) => {
+        aoFalharAvanco({
+          ...dados,
+          trechos: await trechosPreparados,
+          mensagem: causa instanceof Error ? causa.message : String(causa),
+        });
+        return false;
+      });
+  };
+  const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;
   const concluida = progresso.situacao === "concluida" || confirmada;
   // A tela é montada de novo a cada aula: guardar como ela abriu diz se a
@@ -428,22 +514,88 @@ function ConteudoAula({
     switch (bloco.tipo) {
       case "texto":
         return <BlocoTexto bloco={bloco} />;
-      case "video":
+      case "video": {
+        const leituraVideo = bloco.url;
+        const leituraLegenda = bloco.legendasUrl;
         return progresso.tipo === "video" ? (
           <PlayerAula
-            cliente={cliente}
-            aulaId={aula.id}
+            key={JSON.stringify([
+              sessao.empresaId,
+              sessao.usuarioId,
+              aula.id,
+              bloco.id,
+            ])}
             titulo={aula.titulo}
             pilar={pilar}
             video={bloco}
+            ultimoVideo={
+              aula.blocos.findLast((item) => item.tipo === "video")?.id ===
+              bloco.id
+            }
+            deslocamentoSegundos={aula.blocos
+              .slice(
+                0,
+                aula.blocos.findIndex((item) => item.id === bloco.id),
+              )
+              .reduce(
+                (total, item) =>
+                  item.tipo === "video" ? total + item.duracaoSegundos : total,
+                0,
+              )}
             progresso={progresso}
-            aoRegistrar={(resultado) => {
-              aoEmitir(resultado.certificadosEmitidos);
-              if (resultado.progresso.situacao !== progresso.situacao)
-                void router.invalidate();
-            }}
+            falhasAvanco={falhasAvanco.filter(
+              (falha) => falha.blocoId === bloco.id,
+            )}
+            enfileirar={enfileirarVideo}
           />
-        ) : null;
+        ) : (
+          <figure className="flex flex-col gap-3">
+            {leituraVideo.situacao === "disponivel" ? (
+              <video
+                controls
+                preload="metadata"
+                playsInline
+                aria-label={`Vídeo da aula: ${aula.titulo}`}
+                className="aspect-video w-full rounded-cartao bg-dark"
+                src={leituraVideo.url}
+                onError={() =>
+                  setFalhasMidia((atuais) => [...atuais, leituraVideo.url])
+                }
+              >
+                {leituraLegenda.situacao === "disponivel" ? (
+                  <track
+                    kind="captions"
+                    srcLang="pt-BR"
+                    label="Português"
+                    src={leituraLegenda.url}
+                    onError={() =>
+                      setFalhasMidia((atuais) => [
+                        ...atuais,
+                        leituraLegenda.url,
+                      ])
+                    }
+                  />
+                ) : null}
+              </video>
+            ) : (
+              <p role="alert">
+                Falha ao emitir o vídeo: {leituraVideo.codigo}.
+              </p>
+            )}
+            {leituraVideo.situacao === "disponivel" &&
+            falhasMidia.includes(leituraVideo.url) ? (
+              <p role="alert">Não foi possível carregar o vídeo.</p>
+            ) : null}
+            {leituraLegenda.situacao === "falhou" ? (
+              <p role="alert">
+                Falha ao emitir a legenda: {leituraLegenda.codigo}.
+              </p>
+            ) : falhasMidia.includes(leituraLegenda.url) ? (
+              <p role="alert">Não foi possível carregar a legenda.</p>
+            ) : null}
+          </figure>
+        );
+      }
       case "imagem":
         return <BlocoImagem bloco={bloco} />;
       case "citacao":

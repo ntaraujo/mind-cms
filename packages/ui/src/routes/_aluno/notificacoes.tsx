@@ -3,27 +3,32 @@ import { BellOff, CheckCheck, Settings2 } from "lucide-react";
 
 import { EstadoVazio } from "@/componentes/estados";
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
-import { useNotificacoesNovas } from "@/componentes/notificacoes";
+import { useProjecaoNotificacoes } from "@/componentes/projecao-notificacoes";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoAvisos } from "@/componentes/esqueletos";
-import { CarregarMais, TAMANHO_PAGINA } from "@/lib/paginacao";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/notificacoes")({
-  loader: ({ context: { cliente } }) =>
-    cliente.notificacoes.caixa({ limite: TAMANHO_PAGINA, cursor: null }),
   head: () => ({ meta: [{ title: "Avisos · Trilhas" }] }),
   pendingComponent: EsqueletoAvisos,
   component: TelaNotificacoes,
 });
 
 function TelaNotificacoes() {
-  const caixa = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const avisos = useAvisos(cliente, caixa);
-  const conexao = useNotificacoesNovas(cliente, avisos.receber);
-  const { naoLidas } = avisos;
+  const avisos = useAvisos(cliente);
+  const { projecao, conexao, tentarNovamente } = useProjecaoNotificacoes();
+  const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
+
+  if (projecao.estado === "lendo") return <EsqueletoAvisos />;
+  if (projecao.estado === "falhou")
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 pt-4">
+        <p>Não conseguimos carregar os avisos: {projecao.falha}</p>
+        <Button onClick={tentarNovamente}>Tentar de novo</Button>
+      </div>
+    );
 
   return (
     <div className="flex max-w-3xl flex-col gap-6 pt-4 md:pt-6">
@@ -42,7 +47,7 @@ function TelaNotificacoes() {
               variant="outline"
               size="sm"
               onClick={() => void avisos.marcarTodas()}
-              disabled={avisos.ocupado !== null}
+              disabled={avisos.estaPendente({ tipo: "marcarTodas" })}
               title="Marcar todos como lidos"
               className="max-sm:w-11 max-sm:px-0"
             >
@@ -89,15 +94,6 @@ function TelaNotificacoes() {
         </div>
       )}
 
-      {avisos.erro === null ? null : (
-        <p
-          role="alert"
-          className="rounded-quadro bg-amarelo px-4 py-3 font-bold"
-        >
-          {avisos.erro}
-        </p>
-      )}
-
       {avisos.itens.length === 0 ? (
         <>
           <EstadoVazio titulo="Nenhum aviso por enquanto">
@@ -116,7 +112,14 @@ function TelaNotificacoes() {
               <li key={notificacao.id}>
                 <ItemAviso
                   notificacao={notificacao}
-                  ocupado={avisos.ocupado === notificacao.id}
+                  ocupado={avisos.estaPendente({
+                    tipo: "acaoRapida",
+                    id: notificacao.id,
+                  })}
+                  marcando={avisos.estaPendente({
+                    tipo: "marcarLida",
+                    id: notificacao.id,
+                  })}
                   aoAbrir={() => void avisos.marcarLida(notificacao)}
                   aoMarcarLida={() => void avisos.marcarLida(notificacao)}
                   aoAcaoRapida={() => void avisos.acaoRapida(notificacao)}
@@ -126,7 +129,6 @@ function TelaNotificacoes() {
           </ul>
         </Card>
       )}
-      <CarregarMais {...avisos.paginas} />
     </div>
   );
 }

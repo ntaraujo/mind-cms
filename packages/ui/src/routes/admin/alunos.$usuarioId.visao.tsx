@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   CalendarDays,
   Eye,
-  NotebookPen,
   PlayCircle,
   Sparkles,
   TriangleAlert,
@@ -158,7 +157,6 @@ function TelaVisao() {
     inicio.obrigatorios.length === 0 &&
     inicio.continuar === null &&
     inicio.proximoEvento === null &&
-    inicio.lembreteReflexao === null &&
     inicio.recomendados.length === 0;
 
   return (
@@ -175,7 +173,7 @@ function TelaVisao() {
           </Link>
         }
         titulo={`O Início de ${aluno.nome}`}
-        descricao="O que a pessoa vê agora, na mesma ordem. A faixa amarela mostra de onde cada item veio, e só você a vê."
+        descricao="Os itens disponíveis para administração, na mesma ordem. A faixa amarela mostra de onde cada item veio, e só você a vê."
       />
 
       {vazio ? (
@@ -221,21 +219,6 @@ function TelaVisao() {
               origem={inicio.proximoEvento.origem}
             />
           )}
-          {inicio.lembreteReflexao === null ? null : (
-            <Item
-              Icone={NotebookPen}
-              rotulo="Conseguiu aplicar?"
-              titulo={inicio.lembreteReflexao.acao}
-              detalhe={
-                cursoDe(porCurso, inicio.lembreteReflexao.cursoId).curso.titulo
-              }
-              pilar={
-                cursoDe(porCurso, inicio.lembreteReflexao.cursoId).jornada.pilar
-              }
-              itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
-              origem={inicio.lembreteReflexao.origem}
-            />
-          )}
           {inicio.recomendados.map((item) => {
             const { curso, jornada } = cursoDe(porCurso, item.cursoId);
             return (
@@ -263,8 +246,13 @@ function TelaVisao() {
           </p>
         </div>
         <ol className="divide-y divide-border">
-          {ordem.cursos.map((item, indice) => {
-            const { curso, jornada } = cursoDe(porCurso, item.cursoId);
+          {ordem.faixas.flat().map((cursoId, indice) => {
+            const { curso, jornada } = cursoDe(porCurso, cursoId);
+            const item = ordem.origens.find(
+              (origem) => origem.cursoId === cursoId,
+            );
+            if (item === undefined)
+              throw new Error(`Origem ausente para ${cursoId}`);
             return (
               <li
                 key={item.cursoId}

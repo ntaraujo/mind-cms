@@ -5,7 +5,11 @@ import {
   type CursoEditor,
   type DocumentoEditor,
   type Jornada,
+  type JornadaId,
   type ModuloEditor,
+  type PacoteContratado,
+  type PublicacaoAtualAulaParaIndice,
+  type PublicacaoAtualDocumentoParaIndice,
 } from "@mind/contrato";
 
 import {
@@ -25,8 +29,16 @@ const tiposDocumento = new Map<string, DocumentoEditor["rascunho"]["tipo"]>([
 ]);
 
 /** Uma única origem autoral por composição; o catálogo é uma projeção publicada. */
-export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
-  const semente = carregarCatalogo(arquivos);
+export const criarAcervoMock = (
+  arquivos: ArquivosConteudo,
+  publicacoesAoVivo: Parameters<typeof carregarCatalogo>[1],
+) => {
+  const semente = carregarCatalogo(arquivos, publicacoesAoVivo);
+  const versoesAoVivo = new Map(
+    publicacoesAoVivo.map(({ aula, versaoId }) => [aula.id, versaoId]),
+  );
+  const aulasIniciais: PublicacaoAtualAulaParaIndice[] = [];
+  const documentosIniciais: PublicacaoAtualDocumentoParaIndice[] = [];
   const jornadas = new Map(
     semente.jornadas.map((jornada) => [jornada.id, jornada]),
   );
@@ -93,6 +105,14 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       readonly dados: DocumentoEditor["rascunho"];
     }
   >();
+  const versoesPublicadasAulas = new Map<
+    AulaEditor["id"],
+    ReturnType<typeof versaoConteudoIdSchema.parse>
+  >();
+  const documentosPublicadosAtuais = new Map<
+    DocumentoEditor["id"],
+    ReturnType<typeof versaoConteudoIdSchema.parse>
+  >();
 
   for (const { base, aulas: aulasCurso } of semente.cursos.values()) {
     const {
@@ -115,9 +135,12 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
         if (origem === undefined)
           throw new Error(`Aula do módulo sem origem no seed: ${resumo.id}`);
         const publicada = origem.publicada;
-        const versaoPublicadaId = versaoConteudoIdSchema.parse(
-          `semente-${resumo.id}`,
-        );
+        const versaoPublicadaId =
+          publicada.tipo === "ao_vivo"
+            ? versoesAoVivo.get(publicada.id)
+            : versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
+        if (versaoPublicadaId === undefined)
+          throw new Error(`Aula ao vivo sem versão publicada: ${publicada.id}`);
         aulas.set(resumo.id, {
           id: resumo.id,
           moduloId: modulo.id,
@@ -127,7 +150,14 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
           versaoPublicadaId,
         });
         aulasPublicadasAtuais.set(resumo.id, publicada);
+        versoesPublicadasAulas.set(resumo.id, versaoPublicadaId);
         versoes.set(versaoPublicadaId, publicada);
+        aulasIniciais.push({
+          aula: publicada,
+          cursoId: id,
+          jornadaId: dados.jornadaId,
+          versaoId: versaoPublicadaId,
+        });
       }
     }
     fotografarTopologia(id);
@@ -155,10 +185,13 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       conteudo: textoRicoDe(corpo.replace(/^## /gm, "### ")),
     };
     documentos.set(id, { id, rascunho: publicado, publicado });
-    versoesDocs.set(versaoConteudoIdSchema.parse(`semente-${id}`), {
+    const versaoId = versaoConteudoIdSchema.parse(`semente-${id}`);
+    versoesDocs.set(versaoId, {
       id,
       dados: publicado,
     });
+    documentosPublicadosAtuais.set(id, versaoId);
+    documentosIniciais.push({ versaoId, documento: { id, ...publicado } });
   }
 
   let publicado = semente;
@@ -220,8 +253,8 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
             video !== undefined &&
             videoOriginal !== undefined &&
             video.id === videoOriginal.id &&
-            video.url === videoOriginal.url &&
-            video.legendasUrl === videoOriginal.legendasUrl &&
+            video.arquivoId === videoOriginal.arquivoId &&
+            video.legendaId === videoOriginal.legendaId &&
             video.duracaoSegundos === videoOriginal.duracaoSegundos
               ? original.roteiro
               : [];
@@ -281,19 +314,42 @@ export const criarAcervoMock = (arquivos: ArquivosConteudo) => {
       publicado === null ? [] : [{ id, ...publicado }],
     );
 
+  const cursosPublicadosDaJornada = (
+    pacote: PacoteContratado,
+    jornadaId: JornadaId,
+  ) =>
+    [...cursos.values()]
+      .filter(
+        (curso) =>
+          curso.publicado !== null &&
+          curso.publicado.jornadaId === jornadaId &&
+          (pacote.jornadas.includes(jornadaId) ||
+            pacote.cursos.includes(curso.id)),
+      )
+      .map((curso) => curso.id)
+      .sort();
+
   return {
+    publicacoesIniciais: {
+      aulas: aulasIniciais,
+      documentos: documentosIniciais,
+    },
     catalogo,
     jornadas,
     cursos,
     modulos,
     aulas,
     aulasPublicadasAtuais,
+    versoesPublicadasAulas,
+    documentosPublicadosAtuais,
     fotografarTopologia,
+    apagarTopologia: (id: CursoEditor["id"]) => topologias.delete(id),
     versoes,
     documentos,
     versoesDocs,
     atualizarPublicados,
     documentosPublicados,
+    cursosPublicadosDaJornada,
   };
 };
 

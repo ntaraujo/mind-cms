@@ -1,0 +1,161 @@
+import {
+  eventoEncerrado,
+  eventoNoPacote,
+  projetarFontesRecomendacao,
+  type ClienteContrato,
+  type ContextoAutenticado,
+  type LerAtribuicoesRecomendacao,
+  type Origem,
+  type UsuarioId,
+} from "@mind/contrato";
+import { createRouterClient } from "@orpc/server";
+import { Effect } from "effect";
+
+import type { criarRotasConteudo } from "../../modulos/conteudo/rotas";
+import type { criarRotasAoVivo } from "../../modulos/eventos-ao-vivo/rotas";
+import type { rotasIdentidade } from "../../modulos/identidade/rotas";
+import type { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
+import type { criarLembreteTitular } from "./lembrete-recomendacao";
+import type { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
+
+export const criarLeiturasRecomendacao = (
+  rotas: {
+    readonly conteudo: ReturnType<typeof criarRotasConteudo>["conteudo"];
+    readonly eventos: ReturnType<typeof criarRotasAoVivo>;
+    readonly identidade: Pick<
+      ReturnType<typeof rotasIdentidade>,
+      "alunoPertenceAMinhaEmpresa"
+    >;
+  },
+  configuracao: ReturnType<typeof criarFonteConfiguracaoRecomendacao>,
+  progresso: ReturnType<typeof criarFonteProgressoRecomendacao>,
+  lerLembreteTitular: ReturnType<typeof criarLembreteTitular>,
+  lerAtribuicoes: LerAtribuicoesRecomendacao,
+  empresas: Pick<ClienteContrato["empresas"], "configuracao">,
+) => {
+  const conteudo = createRouterClient(rotas.conteudo);
+  const eventos = createRouterClient(rotas.eventos);
+  const identidade = createRouterClient(rotas.identidade);
+
+  const ler = (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
+    Effect.gen(function* () {
+      const titular =
+        contexto.usuarioId === usuarioId && contexto.papeis.includes("aluno");
+      const { catalogo, atribuicoes, dados, proximoEvento } = yield* Effect.all(
+        {
+          catalogo: Effect.tryPromise((signal) =>
+            conteudo.catalogo(undefined, { signal }),
+          ),
+          atribuicoes: titular
+            ? Effect.tryPromise(() => lerAtribuicoes(contexto))
+            : configuracao.administrativa(usuarioId),
+          dados: titular
+            ? progresso.titular()
+            : progresso.administrativa(usuarioId).pipe(
+                Effect.map(({ cursos, aulas }) => ({
+                  matriculas: cursos,
+                  aulas,
+                })),
+              ),
+          proximoEvento: Effect.tryPromise(async (signal) => {
+            const agora = Date.now();
+            const agenda = await eventos.agenda({}, { signal });
+            const pacoteGlobal = contexto.papeis.includes("plataforma")
+              ? (await empresas.configuracao(undefined, { signal })).pacote
+              : null;
+            const candidatos = agenda
+              .filter((evento) => !eventoEncerrado(evento, agora))
+              .sort(
+                (a, b) =>
+                  Date.parse(a.inicio) - Date.parse(b.inicio) ||
+                  a.id.localeCompare(b.id),
+              );
+            for (const evento of candidatos) {
+              if (pacoteGlobal !== null) {
+                const detalhe = await eventos.detalhe(
+                  { eventoId: evento.id },
+                  { signal },
+                );
+                if (!eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes))
+                  continue;
+              }
+              return {
+                evento,
+                origem: {
+                  camada: "padrao",
+                  definidaPor: "primeiro evento elegível da agenda",
+                  textoVisivel: null,
+                } satisfies Origem,
+              };
+            }
+            return null;
+          }),
+        },
+      );
+      const fontes = projetarFontesRecomendacao(
+        catalogo.jornadas,
+        atribuicoes,
+        dados.matriculas,
+      );
+      const { cursos, concluidos } = fontes;
+      const visiveis = new Set(cursos.map(({ cursoId }) => cursoId));
+      const atividades = dados.aulas.filter(
+        ({ cursoId }) => visiveis.has(cursoId) && !concluidos.has(cursoId),
+      );
+      const cursosRecentes = [
+        ...new Set(
+          [...atividades]
+            .sort((a, b) => b.atualizadaEm.localeCompare(a.atualizadaEm))
+            .map(({ cursoId }) => cursoId),
+        ),
+      ];
+      const situacoes = new Map(
+        atividades.map(({ aulaId, situacao }) => [aulaId, situacao]),
+      );
+      const continuar = yield* Effect.gen(function* () {
+        for (const cursoId of cursosRecentes) {
+          const { curso } = yield* Effect.tryPromise((signal) =>
+            conteudo.curso({ cursoId }, { signal }),
+          );
+          const publicadas = curso.modulos.flatMap(({ aulas }) => aulas);
+          const [parcial] = atividades
+            .filter(
+              (item) =>
+                item.cursoId === cursoId &&
+                item.situacao === "em_andamento" &&
+                publicadas.some(({ id }) => id === item.aulaId),
+            )
+            .sort((a, b) => b.atualizadaEm.localeCompare(a.atualizadaEm));
+          const aulaId =
+            parcial === undefined
+              ? publicadas.find(({ id }) => situacoes.get(id) !== "concluida")
+                  ?.id
+              : parcial.aulaId;
+          if (aulaId !== undefined)
+            return {
+              aulaId,
+              cursoId,
+              origem: {
+                camada: "padrao",
+                definidaPor: "progresso do aluno",
+                textoVisivel: null,
+              } satisfies Origem,
+            };
+        }
+        return null;
+      });
+      return {
+        ...fontes,
+        continuar,
+        proximoEvento,
+      };
+    });
+  return {
+    ler,
+    alunoAtivo: (usuarioId: UsuarioId) =>
+      Effect.tryPromise((signal) =>
+        identidade.alunoPertenceAMinhaEmpresa({ usuarioId }, { signal }),
+      ),
+    lerLembreteTitular,
+  };
+};

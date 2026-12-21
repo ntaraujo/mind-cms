@@ -7,7 +7,7 @@ import {
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { Clock, Effect, Redacted } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import { destinosWebhook, entregasWebhook } from "./schema";
+import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
 import type { ProtecaoWebhook } from "./segredo";
 
 const dados = {
@@ -120,37 +120,72 @@ export const historicoDestino = (
   destinoId: DestinoWebhook["id"],
 ) =>
   Effect.gen(function* () {
-    const [destino] = yield* consultas
-      .select({ id: destinosWebhook.id })
-      .from(destinosWebhook)
-      .where(destinoAtivo(destinoId));
-    if (destino === undefined) return null;
     const linhas = yield* consultas
       .select({
-        id: entregasWebhook.id,
-        eventoId: entregasWebhook.eventoId,
-        tipo: entregasWebhook.tipo,
-        situacao: entregasWebhook.situacao,
-        tentativas: entregasWebhook.tentativas,
-        ultimaTentativaEm: entregasWebhook.ultimaTentativaEm,
-        codigoResposta: entregasWebhook.codigoResposta,
+        destinoId: destinosWebhook.id,
+        entrega: {
+          id: entregasWebhook.id,
+          eventoId: entregasWebhook.eventoId,
+          tipo: entregasWebhook.tipo,
+          situacao: entregasWebhook.situacao,
+          tentativas: entregasWebhook.tentativas,
+          ultimaTentativaEm: entregasWebhook.ultimaTentativaEm,
+          codigoResposta: entregasWebhook.codigoResposta,
+        },
+        tentativa: {
+          numero: tentativasWebhook.numero,
+          iniciadaEm: tentativasWebhook.iniciadaEm,
+          finalizadaEm: tentativasWebhook.finalizadaEm,
+          resultado: tentativasWebhook.resultado,
+          codigoResposta: tentativasWebhook.codigoResposta,
+        },
       })
-      .from(entregasWebhook)
-      .where(eq(entregasWebhook.destinoId, destinoId))
+      .from(destinosWebhook)
+      .leftJoin(
+        entregasWebhook,
+        and(
+          eq(entregasWebhook.empresaId, destinosWebhook.empresaId),
+          eq(entregasWebhook.destinoId, destinosWebhook.id),
+        ),
+      )
+      .leftJoin(
+        tentativasWebhook,
+        and(
+          eq(tentativasWebhook.empresaId, entregasWebhook.empresaId),
+          eq(tentativasWebhook.entregaId, entregasWebhook.id),
+        ),
+      )
+      .where(destinoAtivo(destinoId))
       .orderBy(
         desc(entregasWebhook.ultimaTentativaEm),
         asc(entregasWebhook.id),
+        asc(tentativasWebhook.numero),
       );
-    return linhas.flatMap((linha): EntregaWebhook[] => {
-      const { situacao, ultimaTentativaEm } = linha;
-      return situacao === "aguardando" || ultimaTentativaEm === null
-        ? []
-        : [
-            {
-              ...linha,
-              situacao,
-              ultimaTentativaEm: new Date(ultimaTentativaEm).toISOString(),
-            },
-          ];
-    });
+    if (linhas.length === 0) return null;
+    const entregas = new Map<EntregaWebhook["id"], EntregaWebhook>();
+    for (const { entrega, tentativa } of linhas) {
+      if (entrega === null) continue;
+      const existente = entregas.get(entrega.id);
+      const historicoTentativas =
+        existente === undefined ? [] : [...existente.historicoTentativas];
+      if (tentativa !== null) {
+        historicoTentativas.push({
+          ...tentativa,
+          iniciadaEm: new Date(tentativa.iniciadaEm).toISOString(),
+          finalizadaEm:
+            tentativa.finalizadaEm === null
+              ? null
+              : new Date(tentativa.finalizadaEm).toISOString(),
+        });
+      }
+      entregas.set(entrega.id, {
+        ...entrega,
+        ultimaTentativaEm:
+          entrega.ultimaTentativaEm === null
+            ? null
+            : new Date(entrega.ultimaTentativaEm).toISOString(),
+        historicoTentativas,
+      });
+    }
+    return [...entregas.values()];
   });
