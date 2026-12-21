@@ -61,21 +61,23 @@ export function DocumentosPlataforma({
 
   useEffect(() => {
     let ativo = true;
-    comPrazo(120_000, "Prazo da lista de documentos excedido", (signal) =>
-      cliente.conteudoGestao.listarDocumentos(undefined, { signal }),
-    )
-      .then(
-        (lista) => {
-          if (ativo) setDocumentos(lista);
-        },
-        (falha) => {
-          if (!(falha instanceof Error)) throw falha;
-          if (ativo) setErro(falha);
-        },
-      )
-      .finally(() => {
+    void executarNaTela(
+      async () => {
+        const lista = await comPrazo(
+          120_000,
+          "Prazo da lista de documentos excedido",
+          (signal) =>
+            cliente.conteudoGestao.listarDocumentos(undefined, { signal }),
+        );
+        if (ativo) setDocumentos(lista);
+      },
+      (falha) => {
+        if (ativo) setErro(falha);
+      },
+      () => {
         if (ativo) setCarregando(false);
-      });
+      },
+    );
     return () => {
       ativo = false;
     };
