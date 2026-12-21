@@ -68,6 +68,7 @@ const aulaEditor = z.strictObject({
   posicao: z.int().positive(),
   rascunho: aulaPublicadaSchema,
   publicada: aulaPublicadaSchema.nullable(),
+  versaoPublicadaId: versaoConteudoIdSchema.nullable(),
 });
 const documentoEditor = z.strictObject({
   id: documentoApoioIdSchema,
