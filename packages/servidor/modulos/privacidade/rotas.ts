@@ -23,7 +23,7 @@ import {
   type ConsultarEmpresaParaAuditoria,
 } from "./auditoria";
 import { registrarConsentimento } from "./consentimentos";
-import { mascararTexto } from "./mascaramento";
+import { lerContagensMascaramento, mascararTexto } from "./mascaramento";
 import { lerMeusPedidos, lerMinhaPrivacidade } from "./minha-privacidade";
 import { listarPedidosTitular } from "./pedidos-plataforma";
 import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
@@ -162,6 +162,26 @@ export const criarRotasPrivacidade = (
           ),
         ),
       ),
+    ),
+    contagensMascaramento: rotas.contagensMascaramento.handler(
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          executar(
+            lerContagensMascaramento(
+              context,
+              input.empresaId,
+              empresaExiste,
+            ).pipe(
+              Effect.mapError((cause) => {
+                if (cause instanceof AcessoNegado)
+                  return errors.SEM_PERMISSAO({ cause });
+                if (cause instanceof EscopoAuditoriaNaoEncontrado)
+                  return errors.NAO_ENCONTRADO({ cause });
+                return errors.MASCARAMENTOS_INDISPONIVEIS({ cause });
+              }),
+            ),
+          ),
+        ),
     ),
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),

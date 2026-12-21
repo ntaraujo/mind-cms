@@ -280,6 +280,7 @@ function CatalogoDaSessao({ dados }: { dados: DadosCatalogo }) {
             })),
           ].map((opcao) => ({
             valor: opcao.valor,
+            desabilitado: false,
             conteudo: (
               <>
                 {opcao.cor === null ? null : (

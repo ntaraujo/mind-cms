@@ -55,6 +55,7 @@ export function FiltrosDoPainel({
           itens={periodosDoPainel.map((item) => ({
             valor: item,
             conteudo: rotuloDoPeriodo[item],
+            desabilitado: false,
           }))}
         />
       </div>
@@ -72,9 +73,10 @@ export function FiltrosDoPainel({
           spacing={2}
           className="flex-wrap justify-start"
           itens={[
-            { valor: "todas", conteudo: "Todas" },
+            { valor: "todas", conteudo: "Todas", desabilitado: false },
             ...jornadas.map((item) => ({
               valor: item.id,
+              desabilitado: false,
               conteudo: (
                 <>
                   <span

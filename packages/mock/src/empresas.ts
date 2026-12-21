@@ -28,8 +28,53 @@ const ponte: Empresa = {
   },
   retencao: { conversasTutorDias: 90 },
 };
+/**
+ * Clientes sem contas: só nome, pacote e retenção, para a lista da equipe da
+ * plataforma mostrar pacotes de formas diferentes. Ninguém entra por elas.
+ */
+const atlas: Empresa = {
+  id: empresaIdSchema.parse("empresa-atlas"),
+  nome: "Atlas Logística",
+  pacote: {
+    jornadas: [jornadaIdSchema.parse("jornada-focus")],
+    cursos: [],
+  },
+  retencao: { conversasTutorDias: 60 },
+};
+const clara: Empresa = {
+  id: empresaIdSchema.parse("empresa-clara"),
+  nome: "Clara Saúde",
+  pacote: {
+    jornadas: [],
+    cursos: [
+      cursoIdSchema.parse("curso-conversas-dificeis"),
+      cursoIdSchema.parse("curso-significado-no-trabalho"),
+      cursoIdSchema.parse("curso-seguranca-psicologica-na-pratica"),
+    ],
+  },
+  retencao: { conversasTutorDias: 15 },
+};
+const vertice: Empresa = {
+  id: empresaIdSchema.parse("empresa-vertice"),
+  nome: "Vértice Engenharia",
+  pacote: {
+    jornadas: [
+      jornadaIdSchema.parse("jornada-flow"),
+      jornadaIdSchema.parse("jornada-focus"),
+      jornadaIdSchema.parse("jornada-mastery"),
+    ],
+    cursos: [],
+  },
+  retencao: { conversasTutorDias: 180 },
+};
 /** As empresas com que o mock sobe. O pacote de cada uma decide o catálogo do aluno. */
-export const empresasIniciais: readonly Empresa[] = [lumen, ponte];
+export const empresasIniciais: readonly Empresa[] = [
+  lumen,
+  ponte,
+  atlas,
+  clara,
+  vertice,
+];
 
 export type EmpresasMock = Map<EmpresaId, Empresa>;
 

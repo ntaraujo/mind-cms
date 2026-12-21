@@ -7,7 +7,6 @@ import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
 import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
-  aplicarMascaramento,
   AulaDoLembreteAusente,
   contrato,
   errosBase,
@@ -333,7 +332,7 @@ export const criarMockComUpload = (
     const celulaExclusao = saida.criarCelulaExclusao(
       gate,
       criarProjecaoIdentidadeMock(contasIniciais),
-      criarProjecaoPedidosPrivacidadeMock(),
+      criarProjecaoPedidosPrivacidadeMock(partida),
     );
     const reportarExclusao = (registro: {
       etapa: "cookie" | "despacho" | "privacidade";
@@ -511,6 +510,7 @@ export const criarMockComUpload = (
       consumirTitular,
       celulaExclusao,
       reportarExclusao,
+      partida,
     );
     const consentimentoCheckin =
       privacidade.criarRotaConsentimentoCheckin(autenticarTitular);
@@ -1165,9 +1165,12 @@ export const criarMockComUpload = (
         historico: saida.criarHistoricoTutor(),
         ouvir: (consumir) => saida.ouvir(consumir),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
-        mascarar: (_contexto, texto) =>
+        mascarar: (contexto, texto) =>
           Effect.sync(() => {
-            const { saida: mascara } = aplicarMascaramento(texto);
+            const mascara = privacidade.mascararNaEmpresa(
+              contexto.empresaId,
+              texto,
+            );
             return {
               texto: mascara.texto,
               houveMascara: mascara.tiposMascarados.length > 0,
