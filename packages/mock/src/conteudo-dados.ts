@@ -20,6 +20,7 @@ import {
   type CursoCatalogo,
 } from "./dados/catalogo";
 import { textoRicoDe } from "./dados/markdown";
+import { Effect } from "effect";
 
 const tiposDocumento = new Map<string, DocumentoEditor["rascunho"]["tipo"]>([
   ["faq-da-plataforma", "faq"],
@@ -33,7 +34,7 @@ export const criarAcervoMock = (
   arquivos: ArquivosConteudo,
   publicacoesAoVivo: Parameters<typeof carregarCatalogo>[1],
 ) => {
-  const semente = carregarCatalogo(arquivos, publicacoesAoVivo);
+  const semente = Effect.runSync(carregarCatalogo(arquivos, publicacoesAoVivo));
   const versoesAoVivo = new Map(
     publicacoesAoVivo.map(({ aula, versaoId }) => [aula.id, versaoId]),
   );
@@ -182,7 +183,7 @@ export const criarAcervoMock = (
     const publicado = {
       tipo,
       titulo,
-      conteudo: textoRicoDe(corpo.replace(/^## /gm, "### ")),
+      conteudo: Effect.runSync(textoRicoDe(corpo.replace(/^## /gm, "### "))),
     };
     documentos.set(id, { id, rascunho: publicado, publicado });
     const versaoId = versaoConteudoIdSchema.parse(`semente-${id}`);

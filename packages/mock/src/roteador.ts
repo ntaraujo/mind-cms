@@ -270,7 +270,8 @@ export const criarMockComUpload = (
   ...contas: [] | [readonly UsuarioMock[]]
 ) =>
   Effect.gen(function* () {
-    const participantes = carregarParticipantesDemonstracaoMock(arquivos);
+    const participantes =
+      yield* carregarParticipantesDemonstracaoMock(arquivos);
     const grupos = criarGruposMembrosDashboard(participantes);
     const partida = new Date();
     const turma = demonstracao.selecionarTurmaDemonstracao(participantes);

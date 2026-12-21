@@ -162,8 +162,10 @@ const preparar = Effect.gen(function* () {
     "inventario_leitura",
     carregarAcervoDemonstracao,
   );
-  const videos = yield* naEtapa("inventario_validacao", () =>
-    listarVideosDoAcervo(acervo),
+  const videos = yield* listarVideosDoAcervo(acervo).pipe(
+    Effect.mapError(
+      (causa) => new FalhaEtapa({ etapa: "inventario_validacao", causa }),
+    ),
   );
 
   const projecao = yield* naEtapa("projecao", () =>
