@@ -12,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/componentes/ui/card";
-import { Skeleton } from "@/componentes/ui/skeleton";
 
 export function EstadoVazio({
   titulo,
@@ -103,21 +102,3 @@ export function TelaNaoEncontrada() {
 }
 
 /** Esqueleto com o mesmo respiro do conteúdo, para a troca de tela não pular. */
-export function Carregando() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex flex-col gap-6 pt-4 md:pt-6"
-    >
-      <span className="sr-only">Carregando</span>
-      <Skeleton className="h-4 w-28 rounded-pilula" />
-      <Skeleton className="h-12 w-3/4 max-w-lg rounded-pilula" />
-      <Skeleton className="h-44 w-full rounded-cartao bg-card" />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-56 w-full rounded-cartao bg-card" />
-        <Skeleton className="h-56 w-full rounded-cartao bg-card" />
-      </div>
-    </div>
-  );
-}

@@ -6,7 +6,8 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 
-import { Carregando, TelaErro } from "../componentes/estados";
+import { CascaCarregando, EsqueletoPainel } from "../componentes/esqueletos";
+import { TelaErro } from "../componentes/estados";
 import { EstruturaAdmin } from "../componentes/estrutura-admin";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "../contrato/erros";
@@ -39,9 +40,9 @@ export const Route = createFileRoute("/admin")({
     return { sessao: sessao.valor, perfil, empresa: empresa.valor };
   },
   pendingComponent: () => (
-    <div className="mx-auto w-full max-w-[1200px] px-5 pt-[72px] md:px-10">
-      <Carregando />
-    </div>
+    <CascaCarregando larguraMaxima="painel">
+      <EsqueletoPainel />
+    </CascaCarregando>
   ),
   errorComponent: ErroDoPainel,
   component: LayoutAdmin,

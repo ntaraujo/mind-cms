@@ -6,10 +6,12 @@ import { ItemAviso, useAvisos } from "@/componentes/avisos";
 import { useNotificacoesNovas } from "@/componentes/notificacoes";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { EsqueletoAvisos } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/notificacoes")({
   loader: ({ context: { cliente } }) => cliente.notificacoes.caixa(),
   head: () => ({ meta: [{ title: "Avisos · Trilhas" }] }),
+  pendingComponent: EsqueletoAvisos,
   component: TelaNotificacoes,
 });
 

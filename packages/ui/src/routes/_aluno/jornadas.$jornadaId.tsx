@@ -24,6 +24,7 @@ import { avancoDoCurso } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import { formatarDataLonga, plural } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
+import { EsqueletoCurso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
   params: {
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
       },
     ],
   }),
+  pendingComponent: EsqueletoCurso,
   component: TelaJornada,
 });
 

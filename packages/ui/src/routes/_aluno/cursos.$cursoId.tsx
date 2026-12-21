@@ -48,6 +48,7 @@ import {
   porcentagem,
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
+import { EsqueletoCurso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
   params: {
@@ -82,6 +83,7 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
       },
     ],
   }),
+  pendingComponent: EsqueletoCurso,
   component: TelaCurso,
 });
 

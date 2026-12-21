@@ -32,6 +32,7 @@ import {
   plural,
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
+import { EsqueletoProgresso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/progresso")({
   loader: async ({ context: { cliente } }) => {
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/_aluno/progresso")({
     return { progresso, catalogo };
   },
   head: () => ({ meta: [{ title: "Meu progresso · Trilhas" }] }),
+  pendingComponent: EsqueletoProgresso,
   component: TelaProgresso,
 });
 
