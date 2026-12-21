@@ -165,6 +165,14 @@ export const persistirAcaoAula = (
       });
     }
     if (decisao.concluiu) {
+      const trechosMedidos =
+        aula.tipo !== "video"
+          ? null
+          : acao.tipo === "video"
+            ? registro.trechos
+            : anterior !== undefined && anterior.trechos.length > 0
+              ? anterior.trechos
+              : null;
       yield* tx.registrarEvento({
         id: eventoDominioIdSchema.parse(crypto.randomUUID()),
         tipo: "aula.concluida",
@@ -174,7 +182,7 @@ export const persistirAcaoAula = (
         payload: {
           ...payload,
           tempoAssistidoSegundos:
-            aula.tipo === "video" ? segundosAssistidos(registro.trechos) : null,
+            trechosMedidos === null ? null : segundosAssistidos(trechosMedidos),
         },
       });
     }
