@@ -122,33 +122,30 @@ export const montarSerie = ({
 }): Serie => {
   const comeco = Date.parse(inicio);
   const termino = Date.parse(fim);
-  const instantes = registros
-    .map((registro) => Date.parse(registro.data))
-    .filter((instante) => instante <= termino);
+  const doPeriodo = registros
+    .map((registro) => ({
+      semana: inicioDaSemana(Date.parse(registro.data)),
+      instante: Date.parse(registro.data),
+      alunoId: registro.alunoId,
+    }))
+    .filter(({ instante }) => instante <= termino);
   const primeiraSemana = inicioDaSemana(
-    instantes.reduce((menor, instante) => Math.min(menor, instante), comeco),
+    doPeriodo.reduce(
+      (menor, { instante }) => Math.min(menor, instante),
+      comeco,
+    ),
   );
+  // Cada semana conta os registros que caem nela: a série começa na semana
+  // do registro mais antigo, então todo registro tem a sua semana.
   const semanas: Trecho[] = [];
   for (let semana = primeiraSemana; semana <= termino; semana += UMA_SEMANA) {
+    const daSemana = doPeriodo.filter((registro) => registro.semana === semana);
     semanas.push({
       inicio: semana,
       fim: semana + UMA_SEMANA,
-      registros: 0,
-      pessoas: new Set(),
+      registros: daSemana.length,
+      pessoas: new Set(daSemana.map(({ alunoId }) => alunoId)),
     });
-  }
-  for (const registro of registros) {
-    const instante = Date.parse(registro.data);
-    if (instante > termino) continue;
-    const indice = Math.floor(
-      (inicioDaSemana(instante) - primeiraSemana) / UMA_SEMANA,
-    );
-    const semana = semanas[indice];
-    if (semana === undefined) {
-      throw new Error(`Registro de ${registro.data} fora das semanas da série`);
-    }
-    semana.registros += 1;
-    semana.pessoas.add(registro.alunoId);
   }
 
   const juntar = (a: Trecho, b: Trecho): Trecho => ({
