@@ -10,10 +10,10 @@ import { Download, Eye, EyeOff, LoaderCircle, Share } from "lucide-react";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
+import { PercursoEntrada } from "@/componentes/percurso-entrada";
 import { chamar } from "../contrato/erros";
 import { useInstalacao } from "@/lib/instalacao";
 import { destinoDaConta } from "@/lib/papeis";
-import { cn } from "@/lib/utils";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
 const caminhoInterno = (valor: unknown): string | null =>
@@ -37,27 +37,6 @@ export const Route = createFileRoute("/entrar")({
   head: () => ({ meta: [{ title: "Entrar · Trilhas" }] }),
   component: TelaEntrar,
 });
-
-const jornadas = [
-  {
-    nome: "Flow",
-    tema: "Você",
-    frase: "Liderar a si sob pressão",
-    cor: "bg-coral",
-  },
-  {
-    nome: "Focus",
-    tema: "Trabalho",
-    frase: "Dar sentido ao trabalho",
-    cor: "bg-roxo",
-  },
-  {
-    nome: "Mastery",
-    tema: "Time",
-    frase: "Times que falam cedo",
-    cor: "bg-verde",
-  },
-] as const;
 
 function TelaEntrar() {
   const { voltarPara } = Route.useSearch();
@@ -119,27 +98,7 @@ function TelaEntrar() {
           <h1 className="max-w-lg text-titulo-2 md:text-titulo-1">
             Aprender, aplicar, refletir<span className="text-coral">.</span>
           </h1>
-          <ul className="hidden max-w-md flex-col gap-3 sm:flex">
-            {jornadas.map((jornada) => (
-              <li
-                key={jornada.nome}
-                className="flex items-center gap-4 rounded-quadro bg-cinza-300 p-4"
-              >
-                <span
-                  aria-hidden
-                  className={cn("h-10 w-1.5 rounded-pilula", jornada.cor)}
-                />
-                <span>
-                  <span className="block font-bold">
-                    {jornada.nome} · {jornada.tema}
-                  </span>
-                  <span className="block text-sm text-cinza-100">
-                    {jornada.frase}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PercursoEntrada />
         </div>
         <p className="hidden text-sm text-cinza-100 lg:block">
           Trilhas de liderança e bem-estar para a sua empresa.
