@@ -13,7 +13,7 @@ import { questionarioDemonstracao } from "./questionario";
 import { montarRegrasRecomendacao } from "./recomendacao";
 import { historicoIndividualDemonstracaoSchema } from "@mind/contrato";
 import { Data, Effect } from "effect";
-import type { montarAulaGravacaoDemonstracao } from "./aula-gravacao";
+import type { montarAulasGravacaoDemonstracao } from "./aula-gravacao";
 import { montarMarcosPublicacaoDemonstracao } from "./plano-progresso";
 
 /** Falha ao ler ou decodificar o histórico individual da demonstração. */
@@ -52,7 +52,7 @@ const lerHistoricoIndividual = () =>
 export const montarHistoriaDemonstracao = (
   referencia: Date,
   meios: {
-    gravacao: Parameters<typeof montarAulaGravacaoDemonstracao>[1];
+    gravacao: Parameters<typeof montarAulasGravacaoDemonstracao>[1];
     linkPassado: string;
     linkFuturo: string;
   },
@@ -93,7 +93,7 @@ export const montarHistoriaDemonstracao = (
         participantesDemonstracao,
         referencia,
       ),
-      progresso: montarProgressoDemonstracao(
+      progresso: yield* montarProgressoDemonstracao(
         referencia,
         publicacao,
         agenda,
@@ -105,7 +105,7 @@ export const montarHistoriaDemonstracao = (
       reflexoesIndividuais: {
         empresaId: historicoIndividual.empresaId,
         usuarioId: historicoIndividual.usuarioId,
-        itens: montarReflexoesIndividuais(
+        itens: yield* montarReflexoesIndividuais(
           referencia,
           publicacao,
           historicoIndividual,

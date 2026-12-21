@@ -110,12 +110,11 @@ export const carregarHistoriaDemonstracao = (
       const certificados =
         progresso.matricula.concluidaEm === null
           ? []
-          : yield* Effect.gen(function* () {
-              const nome = yield* lerNomeCertificado({ empresaId, usuarioId });
-              return yield* Effect.try(() =>
-                projetarCertificadosDemonstracao(historia, progresso, nome),
-              );
-            });
+          : projetarCertificadosDemonstracao(
+              historia,
+              progresso,
+              yield* lerNomeCertificado({ empresaId, usuarioId }),
+            );
       yield* banco.executar({ empresaId, usuarioId }, (tx) =>
         gravarProgressoDemonstracao(tx, progresso, certificados),
       );
