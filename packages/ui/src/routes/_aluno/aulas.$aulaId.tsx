@@ -200,7 +200,7 @@ function IndiceEtapas({ passos }: { passos: readonly Passo[] }) {
   return (
     <nav
       aria-label="Etapas da aula"
-      className="sticky top-[72px] z-20 -mx-2 -my-4 bg-background/95 px-2 backdrop-blur"
+      className="sticky top-[72px] z-20 md:top-0 -mx-2 -my-4 bg-background/95 px-2 backdrop-blur"
     >
       <ol className="flex gap-5">
         {passos.map((passo, indice) => (
@@ -403,7 +403,7 @@ function ConteudoAula({
     >
       {sumarioAberto ? (
         <aside className="hidden lg:block">
-          <div className="sticky top-[88px] flex max-h-[calc(100dvh-104px)] flex-col gap-3 overflow-y-auto pb-6">
+          <div className="sticky top-6 flex max-h-[calc(100dvh-3rem)] flex-col gap-3 overflow-y-auto pb-6">
             <p className="px-2 font-black tracking-[-0.02em]">{curso.titulo}</p>
             {sumario}
           </div>
