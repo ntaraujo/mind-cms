@@ -483,42 +483,68 @@ function ConteudoAula({
   // ou chegar pelo teclado; bem estreito, vira gaveta.
   return (
     <div className="@container/aula pt-4 md:pt-6">
-      <nav
-        aria-label="Você está em"
-        className="mb-6 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-      >
-        <Link
-          to="/cursos/$cursoId"
-          params={{ cursoId: curso.id }}
-          className="inline-flex min-w-0 items-center gap-2 rounded-pilula py-1 pr-1 font-bold transition-colors hover:text-foreground"
-        >
-          <ArrowLeft aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">
-            <span className="sr-only">Voltar para </span>
-            {curso.titulo}
-          </span>
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="min-w-0 truncate">
-          Módulo {modulo.posicao} · {modulo.titulo}
-        </span>
-      </nav>
+      {/* A linha inteira volta ao curso: no celular o nome do curso encurta e
+          o módulo ocupa quase tudo, então um toque no módulo também precisa
+          funcionar. No celular, o sumário mora num botão nesta mesma linha. */}
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <nav aria-label="Você está em" className="min-w-0">
+          <Link
+            to="/cursos/$cursoId"
+            params={{ cursoId: curso.id }}
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-pilula pr-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">
+              <span className="sr-only">Voltar para </span>
+              <span className="font-bold">{curso.titulo}</span>
+              <span aria-hidden> / </span>
+              <span className="sr-only">, </span>
+              Módulo {modulo.posicao} · {modulo.titulo}
+            </span>
+          </Link>
+        </nav>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 @2xl/aula:hidden"
+            >
+              <ListTree aria-hidden />
+              Sumário
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="gap-0">
+            <SheetHeader>
+              <SheetTitle>Sumário do curso</SheetTitle>
+              <SheetDescription>{curso.titulo}</SheetDescription>
+            </SheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
+              {sumario}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
       <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
-        {/* Recolhido, o sumário fica fixo no meio da altura da tela, como os
-            índices em barrinhas (sem `left`, ele fica na coluna de onde
-            saiu); aberto, volta ao topo da coluna. */}
-        <aside className="group/sumario fixed top-1/2 z-30 hidden -translate-y-1/2 @2xl/aula:block @5xl/aula:sticky @5xl/aula:top-6 @5xl/aula:translate-y-0">
-          <FaixaSumario
-            curso={detalhe.curso}
-            progresso={progressoCurso}
-            aulaAtual={aula.id}
-          />
-          <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:max-h-[calc(100dvh-3rem)] @5xl/aula:w-auto @5xl/aula:translate-y-0 @5xl/aula:opacity-100 @5xl/aula:shadow-none">
-            <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
-            {sumario}
+        {/* Recolhido, o sumário fica no meio da altura da tela, como os
+            índices em barrinhas: a coluna acompanha a aula inteira e, dentro
+            dela, uma caixa da altura da tela fica presa no topo e centraliza
+            a faixa. (`fixed` não serve: a área da aula é um container e
+            prende o que é fixo a ela, não à tela.) Aberto, volta ao topo. */}
+        <aside className="hidden self-stretch @2xl/aula:block">
+          <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @5xl/aula:top-6 @5xl/aula:h-auto @5xl/aula:items-start">
+            <FaixaSumario
+              curso={detalhe.curso}
+              progresso={progressoCurso}
+              aulaAtual={aula.id}
+            />
+            <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:max-h-[calc(100dvh-3rem)] @5xl/aula:w-full @5xl/aula:translate-y-0 @5xl/aula:opacity-100 @5xl/aula:shadow-none">
+              <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
+              {sumario}
+            </div>
           </div>
         </aside>
-        <article className="flex max-w-3xl min-w-0 flex-col gap-10">
+        <article className="flex max-w-3xl min-w-0 flex-col gap-8 md:gap-10">
           <div className="flex flex-col gap-5">
             <header className="flex flex-col gap-4">
               <EtiquetaJornada
@@ -549,27 +575,6 @@ function ConteudoAula({
                     Concluída
                   </Badge>
                 ) : null}
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="@2xl/aula:hidden"
-                    >
-                      <ListTree aria-hidden />
-                      Sumário do curso
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="left" className="gap-0">
-                    <SheetHeader>
-                      <SheetTitle>Sumário do curso</SheetTitle>
-                      <SheetDescription>{curso.titulo}</SheetDescription>
-                    </SheetHeader>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
-                      {sumario}
-                    </div>
-                  </SheetContent>
-                </Sheet>
               </div>
             </header>
           </div>
