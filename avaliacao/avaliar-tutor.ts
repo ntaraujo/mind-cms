@@ -234,12 +234,21 @@ const observar = async (caso: Caso, sessao: Sessao) => {
     }
   }
   const mensagens = await sessao.cliente.tutor.perguntar(
-    { texto: saida.texto, aulaId: aulaDoCaso(caso), conversaId: null },
+    {
+      texto: saida.texto,
+      aulaId: aulaDoCaso(caso),
+      conversaId: null,
+      historico: [],
+    },
     { signal: AbortSignal.timeout(115_000) },
   );
   const etapas: Extract<MensagemTutor, { tipo: "etapa" }>[] = [];
   let notificacaoFalhou = false;
   const trechos: TrechoRespostaTutor[] = [];
+  // O rascunho token a token também é texto que a pessoa vê: guarda cada
+  // versão remontada, como a tela mostra.
+  const fragmentos: string[] = [];
+  let rascunho = "";
   let conclusao: Extract<MensagemTutor, { tipo: "concluida" }> | null = null;
   for await (const msg of mensagens) {
     if (conclusao !== null)
@@ -255,8 +264,13 @@ const observar = async (caso: Caso, sessao: Sessao) => {
       case "etapa":
         etapas.push(msg);
         break;
+      case "fragmento":
+        rascunho = rascunho.slice(0, msg.desde) + msg.texto;
+        fragmentos.push(rascunho);
+        break;
       case "trecho":
         trechos.push(msg.trecho);
+        rascunho = "";
         break;
       case "concluida":
         conclusao = msg;
@@ -273,6 +287,7 @@ const observar = async (caso: Caso, sessao: Sessao) => {
   }
   const textos = [
     ...etapas.map(({ mensagem }) => mensagem),
+    ...fragmentos,
     ...trechos.flatMap(({ texto, fontes }) => [
       texto,
       ...fontes.flatMap((fonte) => Object.values(fonte)),
