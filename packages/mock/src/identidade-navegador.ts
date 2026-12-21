@@ -313,10 +313,11 @@ export const criarIdentidadeNavegador = (
                   atual.empresaId !== context.empresaId ||
                   !atual.papeis.includes("plataforma")
                 )
-                  throw errors.NAO_AUTENTICADO();
+                  return yield* Effect.fail(errors.NAO_AUTENTICADO());
                 const anterior = celula.valor;
                 const conta = anterior.identidade.contas.get(decisao.usuarioId);
-                if (conta === undefined) throw errors.NAO_AUTENTICADO();
+                if (conta === undefined)
+                  return yield* Effect.fail(errors.NAO_AUTENTICADO());
                 const contasNovas = new Map(anterior.identidade.contas);
                 const sessoesNovas = new Map(anterior.identidade.sessoes);
                 contasNovas.delete(conta.id);
@@ -350,7 +351,7 @@ export const criarIdentidadeNavegador = (
                     capacidade,
                   )
                 )
-                  throw errors.SEM_PERMISSAO();
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 const resultado = saida.confirmarExclusao(
                   celula,
                   capacidade,
