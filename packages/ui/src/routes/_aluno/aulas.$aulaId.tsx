@@ -388,7 +388,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     if (!resultado.ok && resultado.codigo === "OUTRA_FALHA") {
       falhar(
         new Error(
-          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+          `Não conseguimos confirmar a conclusão da aula (${resultado.mensagem}). Confira seu progresso antes de tentar novamente.`,
           { cause: resultado.erro },
         ),
       );
