@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LinkDoSelo } from "@/componentes/certificado";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Award, BookOpenCheck, Clock, Lock, Target } from "lucide-react";
+import { Award, BookOpenCheck, Check, Clock, Lock, Target } from "lucide-react";
 
 import { META_SEMANAL_MAXIMA, META_SEMANAL_MINIMA } from "@mind/contrato";
 import type { MetaSemanal } from "@mind/contrato";
@@ -13,7 +13,6 @@ import {
   corDoPilar,
 } from "../../componentes/pilar";
 import { Button, buttonVariants } from "@/componentes/ui/button";
-import { Progress } from "@/componentes/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -163,9 +162,13 @@ function TelaProgresso() {
   const meta = progresso.metaSemanal;
   const hoje = new Date();
   const chaveHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-  const emAndamento = progresso.cursos.filter(
-    (curso) => curso.aulasConcluidas < curso.totalAulas,
-  );
+  // Em andamento primeiro; os concluídos continuam na lista, com a marca.
+  const concluido = (curso: { aulasConcluidas: number; totalAulas: number }) =>
+    curso.aulasConcluidas >= curso.totalAulas;
+  const seusCursos = [
+    ...progresso.cursos.filter((curso) => !concluido(curso)),
+    ...progresso.cursos.filter(concluido),
+  ];
   const tituloCurso = (cursoId: string) => {
     const item = [...cursos.values()].find(({ curso }) => curso.id === cursoId);
     if (item === undefined)
@@ -178,25 +181,24 @@ function TelaProgresso() {
   return (
     <div className="flex flex-col gap-12 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
-        <p className="rotulo">Meu progresso</p>
         <h1 className="text-titulo-2 md:text-titulo-1">
-          Seu ritmo, sem placar
+          Seu ritmo, sem placar<span className="text-coral">.</span>
         </h1>
         <p className="leitura text-corpo text-muted-foreground">
           O que você já fez, a meta que escolheu e o que escreveu pelo caminho.
-          A sua empresa vê só aulas e cursos concluídos; as reflexões são só
-          suas.
         </p>
       </header>
 
-      <Card asChild className="gap-5 p-6 md:p-8">
+      <Card asChild className="gap-4 p-5 md:p-6">
         <section aria-labelledby="titulo-meta">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex flex-col gap-1">
-              <p className="rotulo">Meta semanal</p>
-              <h2 id="titulo-meta" className="text-titulo-3">
-                {meta.semana.aulasConcluidas} de{" "}
-                {plural(meta.aulasPorSemana, "aula", "aulas")} nesta semana
+              <h2
+                id="titulo-meta"
+                className="text-lg font-black tracking-[-0.02em]"
+              >
+                Meta da semana: {meta.semana.aulasConcluidas} de{" "}
+                {plural(meta.aulasPorSemana, "aula", "aulas")}
               </h2>
               <p className="text-sm text-muted-foreground">
                 {meta.origem === "padrao"
@@ -208,26 +210,16 @@ function TelaProgresso() {
             </div>
             <AjustarMeta meta={meta} />
           </div>
-          <Progress
-            value={Math.min(
-              100,
-              Math.round(
-                (meta.semana.aulasConcluidas / meta.aulasPorSemana) * 100,
-              ),
-            )}
-            aria-label="Progresso na meta semanal"
-            className="h-3"
-          />
           <ol
-            className="grid grid-cols-7 gap-1 md:gap-2"
+            className="flex max-w-md justify-between gap-1"
             aria-label="Aulas concluídas por dia"
           >
             {meta.semana.dias.map((dia, indice) => (
-              <li key={dia.data} className="flex flex-col items-center gap-2">
+              <li key={dia.data} className="flex flex-col items-center gap-1">
                 <span
                   aria-hidden
                   className={cn(
-                    "grid size-9 place-items-center rounded-redondo text-sm font-black md:size-12",
+                    "grid size-7 place-items-center rounded-redondo text-xs font-black",
                     dia.aulasConcluidas > 0
                       ? "bg-primary text-primary-foreground"
                       : "bg-background text-muted-foreground",
@@ -269,7 +261,11 @@ function TelaProgresso() {
       >
         <Numero
           valor={String(progresso.totais.aulasConcluidas)}
-          rotulo="aulas concluídas"
+          rotulo={
+            progresso.totais.aulasConcluidas === 1
+              ? "aula concluída"
+              : "aulas concluídas"
+          }
           Icone={BookOpenCheck}
         />
         <Numero
@@ -279,12 +275,18 @@ function TelaProgresso() {
         />
         <Numero
           valor={String(progresso.totais.cursosConcluidos)}
-          rotulo="cursos concluídos"
+          rotulo={
+            progresso.totais.cursosConcluidos === 1
+              ? "curso concluído"
+              : "cursos concluídos"
+          }
           Icone={Target}
         />
         <Numero
           valor={String(progresso.certificados.length)}
-          rotulo="certificados"
+          rotulo={
+            progresso.certificados.length === 1 ? "certificado" : "certificados"
+          }
           Icone={Award}
         />
       </section>
@@ -293,10 +295,13 @@ function TelaProgresso() {
         aria-labelledby="titulo-andamento"
         className="flex flex-col gap-4"
       >
-        <h2 id="titulo-andamento" className="text-titulo-3 md:text-titulo-2">
+        <h2
+          id="titulo-andamento"
+          className="text-lg font-black tracking-[-0.02em]"
+        >
           Seus cursos
         </h2>
-        {emAndamento.length === 0 ? (
+        {seusCursos.length === 0 ? (
           <EstadoVazio
             titulo="Nenhum curso ainda"
             acao={
@@ -309,8 +314,9 @@ function TelaProgresso() {
           </EstadoVazio>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {emAndamento.map((andamento) => {
+            {seusCursos.map((andamento) => {
               const { curso, jornada } = tituloCurso(andamento.cursoId);
+              const terminado = concluido(andamento);
               return (
                 <li key={andamento.cursoId}>
                   <Card
@@ -324,18 +330,32 @@ function TelaProgresso() {
                         tema={jornada.tema}
                         className="w-fit"
                       />
-                      <span className="text-titulo-3">{curso.titulo}</span>
-                      <BarraProgresso
-                        fracao={
-                          andamento.aulasConcluidas / andamento.totalAulas
-                        }
-                        pilar={jornada.pilar}
-                        rotulo={`Progresso em ${curso.titulo}`}
-                      />
-                      <span className="text-sm font-bold">
-                        {andamento.aulasConcluidas} de{" "}
-                        {plural(andamento.totalAulas, "aula", "aulas")}
+                      <span className="text-lg font-black tracking-[-0.02em]">
+                        {curso.titulo}
                       </span>
+                      {terminado ? (
+                        <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                          <Check aria-hidden className="size-4" />
+                          Concluído ·{" "}
+                          {plural(andamento.totalAulas, "aula", "aulas")}
+                        </span>
+                      ) : (
+                        <>
+                          {/* O número logo abaixo já diz até onde foi: sem o traço no fim da barra. */}
+                          <BarraProgresso
+                            fracao={
+                              andamento.aulasConcluidas / andamento.totalAulas
+                            }
+                            pilar={jornada.pilar}
+                            rotulo={`Progresso em ${curso.titulo}`}
+                            className="*:data-[slot=progress-indicator]:border-r-0"
+                          />
+                          <span className="text-sm font-bold">
+                            {andamento.aulasConcluidas} de{" "}
+                            {plural(andamento.totalAulas, "aula", "aulas")}
+                          </span>
+                        </>
+                      )}
                     </Link>
                   </Card>
                 </li>
@@ -349,7 +369,10 @@ function TelaProgresso() {
         aria-labelledby="titulo-certificados"
         className="flex flex-col gap-4"
       >
-        <h2 id="titulo-certificados" className="text-titulo-3 md:text-titulo-2">
+        <h2
+          id="titulo-certificados"
+          className="text-lg font-black tracking-[-0.02em]"
+        >
           Certificados
         </h2>
         {progresso.certificados.length === 0 ? (
@@ -400,7 +423,9 @@ function TelaProgresso() {
                           ? "Certificado de curso"
                           : "Certificado de jornada"}
                       </p>
-                      <p className="text-titulo-3">{titulo}</p>
+                      <p className="text-lg font-black tracking-[-0.02em]">
+                        {titulo}
+                      </p>
                       <p className="text-sm text-muted-foreground">
                         {formatarDataLonga(certificado.emitidoEm)} · Selo{" "}
                         {certificado.codigoSelo}
@@ -417,7 +442,10 @@ function TelaProgresso() {
 
       <section aria-labelledby="titulo-diario" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="titulo-diario" className="text-titulo-3 md:text-titulo-2">
+          <h2
+            id="titulo-diario"
+            className="text-lg font-black tracking-[-0.02em]"
+          >
             Diário de reflexões
           </h2>
           <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
