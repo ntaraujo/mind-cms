@@ -1,86 +1,98 @@
 import {
   recomendacaoContrato,
-  errosBase,
   type ContextoAutenticado,
   type InicioAdministrativo,
   type OrdemCatalogo,
   type UsuarioId,
 } from "@mind/contrato";
-import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { Definidores } from "./contexto";
 import type { PessoaMock } from "./identidade-navegador";
 import type { SaidaEventos } from "./saida";
 
-interface DependenciasVisaoAluno {
+interface DependenciasVisaoAluno<FalhaAluno, FalhaInicio, FalhaOrdem> {
   /** O aluno com vínculo ativo de aluno na empresa, lido da identidade viva. */
   readonly aluno: (
     empresaId: ContextoAutenticado["empresaId"],
     usuarioId: UsuarioId,
-  ) => PessoaMock | undefined;
+  ) => Effect.Effect<PessoaMock | undefined, FalhaAluno>;
   readonly inicio: (
     aluno: PessoaMock,
     agora: Date,
-  ) => Promise<InicioAdministrativo>;
+  ) => Effect.Effect<InicioAdministrativo, FalhaInicio>;
   readonly ordemCatalogo: (
     aluno: PessoaMock,
     agora: Date,
-  ) => Promise<OrdemCatalogo>;
+  ) => Effect.Effect<OrdemCatalogo, FalhaOrdem>;
   readonly saida: SaidaEventos;
 }
 
-export const criarRotasVisaoAluno = (
+export const criarRotasVisaoAluno = <FalhaAluno, FalhaInicio, FalhaOrdem>(
   autenticada: Definidores["autenticada"],
-  dependencias: DependenciasVisaoAluno,
+  dependencias: DependenciasVisaoAluno<FalhaAluno, FalhaInicio, FalhaOrdem>,
 ) => {
-  const consultar = <T>(
+  const consultar = <T, Negado, Ausente, FalhaProjecao>(
     contexto: ContextoAutenticado,
     usuarioId: UsuarioId,
     recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
-    projetar: (aluno: PessoaMock, agora: Date) => Promise<T>,
-  ): Promise<T> => {
-    const podeVisualizar =
-      contexto.papeis.includes("admin") ||
-      contexto.papeis.includes("plataforma");
-    const aluno = podeVisualizar
-      ? dependencias.aluno(contexto.empresaId, usuarioId)
-      : undefined;
-    const agora = new Date();
-    dependencias.saida.registrar(contexto.empresaId, agora, {
-      tipo: "auditoria.registro_solicitado",
-      payload: {
-        usuarioId: contexto.usuarioId,
-        acao: aluno === undefined ? "acesso_negado" : "leitura_sensivel",
-        recurso,
-      },
+    recusas: {
+      readonly SEM_PERMISSAO: () => Negado;
+      readonly NAO_ENCONTRADO: () => Ausente;
+    },
+    projetar: (
+      aluno: PessoaMock,
+      agora: Date,
+    ) => Effect.Effect<T, FalhaProjecao>,
+  ) =>
+    Effect.gen(function* () {
+      const podeVisualizar =
+        contexto.papeis.includes("admin") ||
+        contexto.papeis.includes("plataforma");
+      const aluno = podeVisualizar
+        ? yield* dependencias.aluno(contexto.empresaId, usuarioId)
+        : undefined;
+      const agora = new Date();
+      dependencias.saida.registrar(contexto.empresaId, agora, {
+        tipo: "auditoria.registro_solicitado",
+        payload: {
+          usuarioId: contexto.usuarioId,
+          acao: aluno === undefined ? "acesso_negado" : "leitura_sensivel",
+          recurso,
+        },
+      });
+      // Uma única recusa não distingue aluno de outra empresa de um ID inexistente.
+      if (aluno === undefined) {
+        if (!podeVisualizar) return yield* Effect.fail(recusas.SEM_PERMISSAO());
+        return yield* Effect.fail(recusas.NAO_ENCONTRADO());
+      }
+      return yield* projetar(aluno, agora);
     });
-    // Uma única recusa não distingue aluno de outra empresa de um ID inexistente.
-    if (aluno === undefined) {
-      if (!podeVisualizar)
-        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-      throw new ORPCError("NAO_ENCONTRADO", errosBase.NAO_ENCONTRADO);
-    }
-    return projetar(aluno, agora);
-  };
 
   return {
     inicioDoAluno: autenticada(recomendacaoContrato.inicioDoAluno).handler(
-      ({ context, input }) =>
-        consultar(
-          context,
-          input.usuarioId,
-          "recomendacao.inicioDoAluno",
-          dependencias.inicio,
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          consultar(
+            context,
+            input.usuarioId,
+            "recomendacao.inicioDoAluno",
+            errors,
+            dependencias.inicio,
+          ),
         ),
     ),
     ordemCatalogoDoAluno: autenticada(
       recomendacaoContrato.ordemCatalogoDoAluno,
-    ).handler(({ context, input }) =>
-      consultar(
-        context,
-        input.usuarioId,
-        "recomendacao.ordemCatalogoDoAluno",
-        dependencias.ordemCatalogo,
+    ).handler(({ context, input, errors }) =>
+      Effect.runPromise(
+        consultar(
+          context,
+          input.usuarioId,
+          "recomendacao.ordemCatalogoDoAluno",
+          errors,
+          dependencias.ordemCatalogo,
+        ),
       ),
     ),
   };
