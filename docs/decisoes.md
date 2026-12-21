@@ -29,7 +29,11 @@ Formato: decisão · por quê · alternativas descartadas.
 ## IA
 
 - **Workers AI como provedor padrão do tutor**: cota gratuita, dados ficam na mesma infraestrutura. Provedor atrás de serviço configurável.
-- **Modelo de decisão (Clef-flash) escolhe o contexto**, com validação rígida de manter ou fechar por candidato. Validar consumo de cota no início.
+- **Clef-flash lê o catálogo inteiro quando cabe**: até quatro janelas de 24.576 tokens em paralelo, manter ou fechar por trecho, com validação rígida. O Clef é barato; o custo que se vigia é a latência. Acima disso, pgvector com reranqueamento, sem Clef. Descartado: sempre buscar por vetor antes de decidir, que perde trecho pertinente fora dos mais próximos.
+- **Segurança numa chamada separada do Clef** (crise, tentativa de mudar regras, LGPD), antes do limite de uso. Descartado: lista fixa de expressões para crise, que não reconhece o que foge das frases previstas.
+- **Histórico da conversa na tela, em memória**, enviado a cada pergunta e mascarado de novo no servidor. Descartado: o servidor remontar o contexto pelas conversas gravadas.
+- **Resposta token a token**, com o rascunho mascarado no servidor e o parágrafo fechado pela citação. Descartado: esperar o parágrafo inteiro.
+- **Adiado**: framework de agente (Pi), ferramentas e cache de prompt. Cache de prompt não é desejado.
 - **Recusa por regra no código** quando nada foi mantido, não por pedido no prompt.
 - **Descartado: login com ChatGPT usando o plano do usuário**: só vale para assinantes pagos, o app pode precisar ser aceito pela OpenAI, e o dado da empresa passaria pela conta pessoal do aluno.
 - **Descartado: modelos gratuitos de agregadores**: vários rodam em provedores que podem treinar com os prompts, sem alternativa de servidor, e somem em meses.

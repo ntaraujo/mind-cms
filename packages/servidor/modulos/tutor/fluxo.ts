@@ -5,6 +5,7 @@ import type {
   MensagemTutor,
   PerguntarTutor,
   TrechoRespostaTutor,
+  TurnoTutor,
 } from "@mind/contrato";
 import { textoTutorSemBase } from "@mind/contrato";
 import {
@@ -18,9 +19,15 @@ import {
   Stream,
 } from "effect";
 
-import { indicaCrise, textoDeCrise } from "./crise";
+import { textoDeCrise } from "./crise";
 import { mascararFonteTutor, mascararTextoFonteTutor } from "./mascara-fontes";
-import { FalhaModeloTutor, ModelosTutor } from "./modelos";
+import {
+  dividirEmJanelas,
+  janelasEmParalelo,
+  trechosNaLeituraCompleta,
+} from "./janelas";
+import { FalhaModeloTutor, ModelosTutor, type CandidatoTutor } from "./modelos";
+import { criarRedacao } from "./redacao";
 import {
   ArmazenamentoTutor,
   ConversaTutorNaoEncontrada,
@@ -122,9 +129,42 @@ const emitirRespostaFixa = (
     return { desfecho, trechos: [trecho] } satisfies ResultadoResposta;
   });
 
-const buscarECompor = (
+/** Pela busca vetorial, só os primeiros depois do reranqueamento seguem. */
+const mantidosPelaBusca = 5;
+
+const semBase = (
+  publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
+  fase: Etapa,
+  mensagem: string,
+) =>
+  publicar({ tipo: "etapa", fase, mensagem }).pipe(
+    Effect.andThen(emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase)),
+  );
+
+const comChaves = (fontes: readonly FonteTutor[]) => {
+  const mascaradas = fontes.map(mascararFonteTutor);
+  const candidatos: CandidatoTutor[] = mascaradas.map((fonte, posicao) => ({
+    chave: `c${posicao}`,
+    titulo: fonte.titulo,
+    trecho: fonte.trecho,
+  }));
+  return {
+    candidatos,
+    porChave: new Map<string, FonteTutor>(
+      mascaradas.map((fonte, posicao) => [`c${posicao}`, fonte]),
+    ),
+  };
+};
+
+/**
+ * Escolhe o contexto da resposta. Se o catálogo liberado cabe em até quatro
+ * janelas do Clef, ele lê tudo em paralelo e decide trecho a trecho; se não
+ * cabe, a busca vetorial traz os mais próximos e o reranker ordena, sem Clef.
+ */
+const escolherContexto = (
   contexto: ContextoAutenticado,
-  perguntaMascarada: string,
+  pergunta: string,
+  historico: readonly TurnoTutor[],
   aulaId: PerguntarTutor["aulaId"],
   marcar: (etapa: Etapa) => Effect.Effect<void>,
   publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
@@ -139,20 +179,68 @@ const buscarECompor = (
       Object.keys(autorizadas.versoesAulaPorId).length === 0 &&
       Object.keys(autorizadas.versoesDocumentoPorId).length === 0
     ) {
+      return null;
+    }
+    yield* publicar({
+      tipo: "etapa",
+      fase: "busca",
+      mensagem: "Lendo o conteúdo liberado para você.",
+    });
+    const catalogo = yield* armazenamento.listarTrechos(
+      contexto,
+      autorizadas,
+      aulaId,
+      trechosNaLeituraCompleta + 1,
+    );
+    if (catalogo.fontes.length === 0) return null;
+    const completo = comChaves(catalogo.fontes);
+    const janelas = dividirEmJanelas(
+      JSON.stringify({
+        pergunta,
+        historico,
+        aulaAberta: catalogo.aulaAberta,
+      }),
+      completo.candidatos,
+    );
+
+    if (janelas !== null) {
       yield* publicar({
         tipo: "etapa",
         fase: "busca",
-        mensagem: "Não há fontes publicadas liberadas para você.",
+        mensagem:
+          janelas.length === 1
+            ? `Vou ler os ${completo.candidatos.length} trechos liberados de uma vez.`
+            : `Vou ler os ${completo.candidatos.length} trechos liberados em ${janelas.length} partes ao mesmo tempo.`,
       });
-      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
+      yield* marcar("decisao");
+      const mantidas = yield* Effect.forEach(
+        janelas,
+        (candidatos) =>
+          modelos.filtrar({
+            pergunta,
+            historico,
+            aulaAberta:
+              catalogo.aulaAberta === null
+                ? null
+                : mascararTextoFonteTutor(catalogo.aulaAberta),
+            candidatos,
+          }),
+        { concurrency: janelasEmParalelo },
+      );
+      const chaves = new Set(mantidas.flat());
+      return {
+        mantidos: completo.candidatos.filter(({ chave }) => chaves.has(chave)),
+        porChave: completo.porChave,
+      };
     }
 
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
-      mensagem: "Procurando nas fontes liberadas para você.",
+      mensagem:
+        "O conteúdo liberado é grande demais para ler inteiro; vou buscar os trechos mais próximos da pergunta.",
     });
-    const [vetor] = yield* modelos.embeddings([perguntaMascarada]);
+    const [vetor] = yield* modelos.embeddings([pergunta]);
     if (vetor === undefined) {
       return yield* Effect.fail(
         new FalhaModeloTutor({
@@ -167,35 +255,20 @@ const buscarECompor = (
       vetor,
       aulaId,
     );
-    if (encontradas.fontes.length === 0) {
-      yield* publicar({
-        tipo: "etapa",
-        fase: "busca",
-        mensagem: "A busca não encontrou fontes liberadas.",
-      });
-      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
-    }
-    const fontesMascaradas = encontradas.fontes.map(mascararFonteTutor);
-    const candidatos = fontesMascaradas.map((fonte, posicao) => ({
-      chave: `c${posicao}`,
-      titulo: fonte.titulo,
-      trecho: fonte.trecho,
-    }));
-    const fontes = new Map<string, FonteTutor>(
-      fontesMascaradas.map((fonte, posicao) => [`c${posicao}`, fonte]),
-    );
-    const catalogo = new Map(
-      candidatos.map((candidato) => [candidato.chave, candidato]),
-    );
+    if (encontradas.fontes.length === 0) return null;
+    const proximos = comChaves(encontradas.fontes);
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
-      mensagem: `A busca encontrou ${candidatos.length} trechos.`,
+      mensagem: `A busca encontrou ${proximos.candidatos.length} trechos.`,
     });
     yield* marcar("reranqueamento");
-    const ordem = yield* modelos.reordenar(perguntaMascarada, candidatos);
+    const ordem = yield* modelos.reordenar(pergunta, proximos.candidatos);
+    const catalogoProximo = new Map(
+      proximos.candidatos.map((candidato) => [candidato.chave, candidato]),
+    );
     const ordenados = yield* Effect.forEach(ordem, (chave) => {
-      const candidato = catalogo.get(chave);
+      const candidato = catalogoProximo.get(chave);
       return candidato === undefined
         ? Effect.fail(
             new ModeloSemFonteTutor({
@@ -207,62 +280,103 @@ const buscarECompor = (
     yield* publicar({
       tipo: "etapa",
       fase: "reranqueamento",
-      mensagem: "Ordenei os trechos por relevância.",
+      mensagem: `Ordenei os trechos por relevância e fiquei com os ${Math.min(mantidosPelaBusca, ordenados.length)} primeiros.`,
     });
-    yield* marcar("decisao");
-    const decisao = yield* modelos.decidir(
-      perguntaMascarada,
-      encontradas.aulaAberta === null
-        ? null
-        : mascararTextoFonteTutor(encontradas.aulaAberta),
-      ordenados,
+    return {
+      mantidos: ordenados.slice(0, mantidosPelaBusca),
+      porChave: proximos.porChave,
+    };
+  });
+
+const buscarECompor = (
+  contexto: ContextoAutenticado,
+  pergunta: string,
+  historico: readonly TurnoTutor[],
+  lgpd: boolean,
+  aulaId: PerguntarTutor["aulaId"],
+  marcar: (etapa: Etapa) => Effect.Effect<void>,
+  publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
+) =>
+  Effect.gen(function* () {
+    const modelos = yield* ModelosTutor;
+    const fronteiras = yield* FronteirasTutor;
+    const escolha = yield* escolherContexto(
+      contexto,
+      pergunta,
+      historico,
+      aulaId,
+      marcar,
+      publicar,
     );
-    if (decisao.foraDoEscopo || decisao.manteve.length === 0) {
-      yield* publicar({
-        tipo: "etapa",
-        fase: "decisao",
-        mensagem: "Nenhum trecho sustenta uma resposta dentro do escopo.",
-      });
-      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
+    if (escolha === null) {
+      return yield* semBase(
+        publicar,
+        "busca",
+        "Não há trechos publicados liberados para você.",
+      );
     }
-    const chavesMantidas = new Set(decisao.manteve);
-    const mantidos = ordenados.filter(({ chave }) => chavesMantidas.has(chave));
+    if (escolha.mantidos.length === 0) {
+      return yield* semBase(
+        publicar,
+        "decisao",
+        "Nenhum trecho sustenta uma resposta dentro do escopo.",
+      );
+    }
+    const chavesMantidas = new Set(escolha.mantidos.map(({ chave }) => chave));
     yield* publicar({
       tipo: "etapa",
       fase: "decisao",
-      mensagem: `Fontes selecionadas: ${[...new Set(mantidos.map(({ titulo }) => titulo))].join(", ")}.`,
+      mensagem: `Fontes selecionadas: ${[...new Set(escolha.mantidos.map(({ titulo }) => titulo))].join(", ")}.`,
     });
     yield* marcar("resposta");
     const trechos: TrechoRespostaTutor[] = [];
-    yield* modelos.responder(perguntaMascarada, mantidos, decisao.lgpd).pipe(
-      Stream.runForEach((item) =>
+    const fecharParagrafo = (paragrafo: {
+      readonly texto: string;
+      readonly chaves: readonly string[];
+    }) =>
+      Effect.gen(function* () {
+        const citadas = yield* Effect.forEach(paragrafo.chaves, (chave) => {
+          const fonte = escolha.porChave.get(chave);
+          if (fonte === undefined || !chavesMantidas.has(chave)) {
+            return Effect.fail(
+              new ModeloSemFonteTutor({
+                causa: new Error("O modelo tentou citar uma fonte não mantida"),
+              }),
+            );
+          }
+          return Effect.succeed(fonte);
+        });
+        const texto = yield* fronteiras.mascarar(contexto, paragrafo.texto);
+        const trecho: TrechoRespostaTutor = {
+          texto: texto.texto,
+          fontes: citadas,
+        };
+        yield* publicar({ tipo: "trecho", trecho });
+        trechos.push(trecho);
+      });
+    const redacao = criarRedacao();
+    yield* modelos.responder(pergunta, historico, escolha.mantidos, lgpd).pipe(
+      Stream.runForEach((token) =>
         Effect.gen(function* () {
-          const citadas = yield* Effect.forEach(
-            [...new Set(item.fontes)],
-            (chave) => {
-              const fonte = fontes.get(chave);
-              if (fonte === undefined || !chavesMantidas.has(chave)) {
-                return Effect.fail(
-                  new ModeloSemFonteTutor({
-                    causa: new Error(
-                      "O modelo tentou citar uma fonte não mantida",
-                    ),
-                  }),
-                );
-              }
-              return Effect.succeed(fonte);
-            },
-          );
-          const texto = yield* fronteiras.mascarar(contexto, item.texto);
-          const trecho: TrechoRespostaTutor = {
-            texto: texto.texto,
-            fontes: citadas,
-          };
-          yield* publicar({ tipo: "trecho", trecho });
-          trechos.push(trecho);
+          const lido = redacao.receber(token);
+          yield* Effect.forEach(lido.paragrafos, fecharParagrafo, {
+            discard: true,
+          });
+          if (lido.rascunho !== null) {
+            yield* publicar({ tipo: "fragmento", ...lido.rascunho });
+          }
         }),
       ),
     );
+    const sobra = redacao.encerrar();
+    if (sobra.tipo === "sem_citacao") {
+      return yield* Effect.fail(
+        new ModeloSemFonteTutor({
+          causa: new Error("A resposta terminou com texto sem fonte citada"),
+        }),
+      );
+    }
+    if (sobra.tipo === "paragrafo") yield* fecharParagrafo(sobra.paragrafo);
     if (trechos.length === 0) {
       return yield* Effect.fail(
         new ModeloSemFonteTutor({
@@ -290,24 +404,50 @@ export const perguntarTutor = (
       const executar = Effect.gen(function* () {
         const inicio = Date.now();
         const mascarada = yield* fronteiras.mascarar(contexto, entrada.texto);
+        const historico = yield* Effect.forEach(
+          entrada.historico,
+          (turno) =>
+            Effect.all({
+              pergunta: fronteiras.mascarar(contexto, turno.pergunta),
+              resposta: fronteiras.mascarar(contexto, turno.resposta),
+            }),
+          { concurrency: 4 },
+        );
+        const houveMascara =
+          mascarada.houveMascara ||
+          historico.some(
+            ({ pergunta, resposta }) =>
+              pergunta.houveMascara || resposta.houveMascara,
+          );
+        const turnos: readonly TurnoTutor[] = historico.map(
+          ({ pergunta, resposta }) => ({
+            pergunta: pergunta.texto,
+            resposta: resposta.texto,
+          }),
+        );
         yield* publicar({
           tipo: "etapa",
           fase: "mascara",
-          mensagem: mascarada.houveMascara
+          mensagem: houveMascara
             ? "Protegi dados pessoais antes de enviar ao tutor."
             : "Concluí a verificação de dados pessoais.",
         });
         yield* marcar("crise");
-        const crise = indicaCrise(mascarada.texto);
+        const seguranca = yield* (yield* ModelosTutor).seguranca(
+          mascarada.texto,
+          turnos,
+        );
         yield* publicar({
           tipo: "etapa",
           fase: "crise",
-          mensagem: crise
+          mensagem: seguranca.crise
             ? "Preparei uma orientação para pedir ajuda agora."
-            : "Verificação de segurança concluída.",
+            : seguranca.manipulacao
+              ? "A pergunta tenta mudar as regras do tutor; não vou buscar nas fontes."
+              : "Verificação de segurança concluída.",
         });
         let resposta: ResultadoResposta;
-        if (crise) {
+        if (seguranca.crise) {
           resposta = yield* emitirRespostaFixa(publicar, "crise", textoDeCrise);
         } else {
           yield* marcar("limite");
@@ -322,13 +462,17 @@ export const perguntarTutor = (
             medicao: { situacao: "indisponivel" },
           });
           if (!permitida) return yield* Effect.fail(new LimiteTutor());
-          resposta = yield* buscarECompor(
-            contexto,
-            mascarada.texto,
-            entrada.aulaId,
-            marcar,
-            publicar,
-          );
+          resposta = seguranca.manipulacao
+            ? yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase)
+            : yield* buscarECompor(
+                contexto,
+                mascarada.texto,
+                turnos,
+                seguranca.lgpd,
+                entrada.aulaId,
+                marcar,
+                publicar,
+              );
         }
         yield* marcar("gravacao");
         const retencao =
