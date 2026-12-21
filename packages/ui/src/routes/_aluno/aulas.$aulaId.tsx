@@ -162,24 +162,38 @@ function Etapa({
   );
 }
 
+/** Altura do que fica fixo acima da linha (cabeçalho do celular e a própria linha). */
+const TOPO_FIXO = 120;
+const LIMIARES = Array.from({ length: 21 }, (_, indice) => indice / 20);
+
 /**
- * Índice discreto das etapas, fixo no topo enquanto a aula rola. Marca a
- * etapa que está no alto da tela; quem avisa é o navegador, ao cruzar cada
- * seção, sem medir a rolagem.
+ * A linha de progresso das etapas, fixa no topo enquanto a aula rola: cada
+ * etapa enche conforme a pessoa passa por ela, e a atual fica em destaque.
+ * Quem avisa é o navegador, ao cruzar cada pedaço da seção, sem ouvir a
+ * rolagem; clicar leva à etapa.
  */
-function IndiceEtapas({ passos }: { passos: readonly Passo[] }) {
-  const [atual, setAtual] = useState<Passo | null>(null);
+function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
+  const [lido, setLido] = useState<Partial<Record<Passo, number>>>({});
   const chave = passos.join(",");
   useEffect(() => {
+    setLido({});
     const observador = new IntersectionObserver(
       (entradas) => {
-        for (const entrada of entradas) {
-          if (!entrada.isIntersecting) continue;
-          const passo = passos.find((item) => item === entrada.target.id);
-          if (passo !== undefined) setAtual(passo);
-        }
+        setLido((atual) => {
+          const proximo = { ...atual };
+          for (const entrada of entradas) {
+            const passo = passos.find((item) => item === entrada.target.id);
+            if (passo === undefined) continue;
+            const { top, height } = entrada.boundingClientRect;
+            proximo[passo] =
+              height === 0
+                ? 0
+                : Math.min(1, Math.max(0, (TOPO_FIXO - top) / height));
+          }
+          return proximo;
+        });
       },
-      { rootMargin: "-96px 0px -65% 0px" },
+      { rootMargin: `-${TOPO_FIXO}px 0px 0px 0px`, threshold: LIMIARES },
     );
     for (const passo of passos) {
       const secao = document.getElementById(passo);
@@ -188,29 +202,58 @@ function IndiceEtapas({ passos }: { passos: readonly Passo[] }) {
     return () => observador.disconnect();
     // A lista muda só quando a aula muda; `chave` a representa.
   }, [chave]);
+
+  // A etapa atual é a última em que a pessoa já entrou.
+  const atual =
+    passos.findLast((passo) => (lido[passo] ?? 0) > 0) ?? passos.at(0);
+
   return (
     <nav
       aria-label="Etapas da aula"
-      className="sticky top-[72px] z-20 md:top-0 -mx-2 -my-4 bg-background/95 px-2 backdrop-blur"
+      className="sticky top-[72px] z-20 -mx-2 -my-4 bg-background/95 px-2 py-3 backdrop-blur md:top-0"
     >
-      <ol className="flex gap-5">
-        {passos.map((passo, indice) => (
-          <li key={passo}>
-            <a
-              href={`#${passo}`}
-              aria-current={atual === passo ? "location" : undefined}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 border-b-2 border-transparent text-sm font-bold text-muted-foreground transition-colors hover:text-foreground",
-                atual === passo && "border-coral text-foreground",
-              )}
-            >
-              <span aria-hidden className="text-xs">
-                {indice + 1}
-              </span>
-              {PASSOS[passo]}
-            </a>
-          </li>
-        ))}
+      <ol
+        className="grid gap-3"
+        style={{
+          gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))`,
+        }}
+      >
+        {passos.map((passo, indice) => {
+          const fracao = lido[passo] ?? 0;
+          const ehAtual = passo === atual;
+          return (
+            <li key={passo}>
+              <a
+                href={`#${passo}`}
+                aria-current={ehAtual ? "step" : undefined}
+                className={cn(
+                  "flex flex-col gap-2 rounded-quadro py-1 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground",
+                  ehAtual && "text-foreground",
+                )}
+              >
+                <span className="truncate">
+                  <span aria-hidden>{indice + 1}. </span>
+                  {PASSOS[passo]}
+                  {fracao >= 1 ? (
+                    <span className="sr-only"> (lida)</span>
+                  ) : null}
+                </span>
+                <span
+                  aria-hidden
+                  className="h-1 overflow-hidden rounded-pilula bg-muted"
+                >
+                  <span
+                    style={{ width: `${fracao * 100}%` }}
+                    className={cn(
+                      "block h-full rounded-pilula transition-[width] duration-200 ease-mind",
+                      ehAtual ? "bg-coral" : "bg-foreground",
+                    )}
+                  />
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
@@ -465,7 +508,7 @@ function ConteudoAula({
           </div>
         </aside>
         <article className="flex max-w-3xl min-w-0 flex-col gap-10">
-          <IndiceEtapas passos={grupos.map((grupo) => grupo.passo)} />
+          <LinhaEtapas passos={grupos.map((grupo) => grupo.passo)} />
 
           {grupos.map((grupo, indice) => (
             <Etapa
