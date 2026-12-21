@@ -5,6 +5,7 @@ import {
   midiasDemonstracaoSchema,
   projetarMidiasPublicasDemonstracao,
 } from "@mind/contrato";
+import { BunRuntime } from "@effect/platform-bun";
 import { listarVideosDoAcervo } from "@mind/mock";
 import { Data, Effect, Redacted } from "effect";
 import { carregarAcervoDemonstracao } from "./acervo";
@@ -62,11 +63,8 @@ const naEtapa = <A>(etapa: Etapa, executar: () => A) =>
     catch: (causa) => new FalhaEtapa({ etapa, causa }),
   });
 
-const naEtapaAssincrona = <A>(etapa: Etapa, executar: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: executar,
-    catch: (causa) => new FalhaEtapa({ etapa, causa }),
-  });
+const naCausa = (etapa: Etapa) => (causa: unknown) =>
+  new FalhaEtapa({ etapa, causa });
 
 const falharNaEtapa = (etapa: Etapa, causa: unknown) =>
   Effect.fail(new FalhaEtapa({ etapa, causa }));
@@ -148,9 +146,10 @@ const preparar = Effect.gen(function* () {
   }
   const midias = resultadoManifesto.data;
 
-  const textoDuracoes = yield* naEtapaAssincrona("duracoes_leitura", () =>
-    readFile(caminhoDuracoes, "utf8"),
-  );
+  const textoDuracoes = yield* Effect.tryPromise({
+    try: () => readFile(caminhoDuracoes, "utf8"),
+    catch: naCausa("duracoes_leitura"),
+  });
   const duracoesBrutas = yield* naEtapa("duracoes_json", (): unknown =>
     JSON.parse(textoDuracoes),
   );
@@ -158,9 +157,8 @@ const preparar = Effect.gen(function* () {
     duracoesVideosDemonstracaoSchema.parse(duracoesBrutas),
   );
 
-  const acervo = yield* naEtapaAssincrona(
-    "inventario_leitura",
-    carregarAcervoDemonstracao,
+  const acervo = yield* carregarAcervoDemonstracao().pipe(
+    Effect.mapError(({ causa }) => naCausa("inventario_leitura")(causa)),
   );
   const videos = yield* naEtapa("inventario_validacao", () =>
     listarVideosDoAcervo(acervo),
@@ -177,12 +175,14 @@ const preparar = Effect.gen(function* () {
     () => `${JSON.stringify(publico, null, 2)}\n`,
   );
 
-  const repositorio = yield* naEtapaAssincrona("destino", () =>
-    realpath(new URL("../../../", import.meta.url)),
-  );
-  const pastaDestino = yield* naEtapaAssincrona("destino", () =>
-    realpath(dirname(destino)),
-  );
+  const repositorio = yield* Effect.tryPromise({
+    try: () => realpath(new URL("../../../", import.meta.url)),
+    catch: naCausa("destino"),
+  });
+  const pastaDestino = yield* Effect.tryPromise({
+    try: () => realpath(dirname(destino)),
+    catch: naCausa("destino"),
+  });
   const distancia = relative(repositorio, pastaDestino);
   if (
     distancia === "" ||
@@ -196,16 +196,18 @@ const preparar = Effect.gen(function* () {
     );
   }
 
-  yield* naEtapaAssincrona("gravacao", () =>
-    writeFile(join(pastaDestino, basename(destino)), textoPublico, {
-      encoding: "utf8",
-      flag: "wx",
-    }),
-  );
+  yield* Effect.tryPromise({
+    try: () =>
+      writeFile(join(pastaDestino, basename(destino)), textoPublico, {
+        encoding: "utf8",
+        flag: "wx",
+      }),
+    catch: naCausa("gravacao"),
+  });
   console.log("Metadados públicos preparados no destino informado.");
 });
 
-await Effect.runPromise(
+BunRuntime.runMain(
   preparar.pipe(
     Effect.mapError(
       (falha) =>

@@ -3,20 +3,36 @@ import {
   type EmpresaId,
   type RegraRecomendacao,
 } from "@mind/contrato";
+import { Data, Effect } from "effect";
 
 import { lerRegrasRecomendacao } from "./regras-recomendacao";
 
-export const montarRegrasRecomendacao = async () =>
-  regrasRecomendacaoPorEmpresaSchema.parse(
-    JSON.parse(await lerRegrasRecomendacao()),
+/** O arquivo de regras de recomendação não é um JSON válido do contrato. */
+export class RegrasRecomendacaoInvalidas extends Data.TaggedError(
+  "RegrasRecomendacaoInvalidas",
+)<{ readonly causa: unknown }> {}
+
+export const montarRegrasRecomendacao = () =>
+  lerRegrasRecomendacao().pipe(
+    Effect.flatMap((texto) =>
+      Effect.try({
+        try: () => regrasRecomendacaoPorEmpresaSchema.parse(JSON.parse(texto)),
+        catch: (causa) => new RegrasRecomendacaoInvalidas({ causa }),
+      }),
+    ),
   );
 
-export const carregarRegrasRecomendacao = async (
+export const carregarRegrasRecomendacao = <E>(
   gravar: (
     empresaId: EmpresaId,
     regras: readonly RegraRecomendacao[],
-  ) => Promise<void>,
-) => {
-  const empresas = await montarRegrasRecomendacao();
-  for (const { empresaId, regras } of empresas) await gravar(empresaId, regras);
-};
+  ) => Effect.Effect<void, E>,
+) =>
+  montarRegrasRecomendacao().pipe(
+    Effect.flatMap((empresas) =>
+      Effect.forEach(empresas, ({ empresaId, regras }) =>
+        gravar(empresaId, regras),
+      ),
+    ),
+    Effect.asVoid,
+  );

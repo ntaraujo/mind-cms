@@ -4,7 +4,7 @@ import { Data, Effect } from "effect";
 
 import { empresasDemonstracao } from "../../../seed/src/empresas";
 import { carregarParticipantesDemonstracao } from "../../../seed/src/participantes";
-import { ErroIdentidade, naIdentidade, type transacaoIdentidade } from "./auth";
+import { naIdentidade, type transacaoIdentidade } from "./auth";
 import { gerarHashSenha } from "./hash-credencial";
 import {
   contaIdentidade,
@@ -29,10 +29,8 @@ export const carregarIdentidadesDemonstracao = (
   agora: Date,
 ) =>
   Effect.gen(function* () {
-    const participantesDemonstracao = yield* Effect.tryPromise({
-      try: () => carregarParticipantesDemonstracao(),
-      catch: (causa) => new ErroIdentidade({ causa }),
-    });
+    const participantesDemonstracao =
+      yield* carregarParticipantesDemonstracao();
     const criadoEm = new Date(agora.getTime() - 72 * 86_400_000);
     const vinculadoEm = new Date(criadoEm.getTime() + 1);
     const perfis = [
