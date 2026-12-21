@@ -342,7 +342,12 @@ export function EstruturaAluno({
         )}
         <main
           id="conteudo"
-          className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pt-8 md:pb-16"
+          className={cn(
+            "mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-40 md:pt-8 md:pb-16 md:pl-10",
+            // O botão do Tutor fica na faixa da direita: o conteúdo não passa
+            // por baixo dele. Com o Tutor aberto ao lado, o botão some.
+            tutorAberto ? "md:pr-10" : "md:pr-24",
+          )}
         >
           {children}
         </main>

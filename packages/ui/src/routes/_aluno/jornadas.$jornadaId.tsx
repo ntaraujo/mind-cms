@@ -82,7 +82,9 @@ function TelaJornada() {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Jornada {jornada.nome}</BreadcrumbPage>
+            <BreadcrumbPage>
+              {jornada.nome} · {jornada.tema}
+            </BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
