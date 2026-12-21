@@ -3,7 +3,7 @@ import { CalendarDays, MapPin } from "lucide-react";
 
 import type { EventoAoVivoResumo, Jornada } from "@mind/contrato";
 
-import { EstadoVazio } from "@/componentes/estados";
+import { EstadoVazio, TelaErro } from "@/componentes/estados";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import { Card } from "@/componentes/ui/card";
@@ -11,23 +11,30 @@ import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { EsqueletoEventos } from "@/componentes/esqueletos";
 import { executar } from "@/lib/chamada";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
-    const [agenda, encerrados, catalogo] = await Promise.all([
-      cliente.eventosAoVivo.agenda({}),
-      cliente.eventosAoVivo.encerrados({
-        limite: TAMANHO_PAGINA,
-        cursor: null,
-      }),
-      cliente.conteudo.catalogo(),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.eventosAoVivo.agenda({}),
+        cliente.eventosAoVivo.encerrados({
+          limite: TAMANHO_PAGINA,
+          cursor: null,
+        }),
+        cliente.conteudo.catalogo(),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [agenda, encerrados, catalogo] = leitura.valor;
     return {
+      ok: true,
       agenda,
       encerrados,
       jornadas: catalogo.jornadas.map((item) => item.jornada),
-    };
+    } as const;
   },
   head: () => ({ meta: [{ title: "Encontros · Trilhas" }] }),
   pendingComponent: EsqueletoEventos,
@@ -82,7 +89,16 @@ function CartaoEncontro({
 }
 
 function TelaAgenda() {
-  const { agenda, encerrados, jornadas } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Agenda {...dados} />;
+}
+
+function Agenda({
+  agenda,
+  encerrados,
+  jornadas,
+}: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>) {
   const { cliente } = Route.useRouteContext();
   // A agenda traz o que ainda não terminou; os que já passaram vêm em páginas.
   const passados = usePaginas(encerrados, (cursor) =>
