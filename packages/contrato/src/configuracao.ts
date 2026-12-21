@@ -349,11 +349,14 @@ const ehDadoEscalarDaChave = <Chave extends ChaveEscalar>(
   chave: Chave,
 ): dado is DadoEscalarDaChave<Chave> => dado.chave === chave;
 
-const resolverEscalar = <Chave extends ChaveEscalar>(
+export const resolverEscalar = <Chave extends ChaveEscalar>(
   chave: Chave,
-  vigentes: readonly SobrescritaConfiguracao[],
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
 ): DadoEscalarDaChave<Chave> =>
-  vigentes.reduce<DadoEscalarDaChave<Chave>>(
+  ordenarSobrescritasVigentes(registros, agora).reduce<
+    DadoEscalarDaChave<Chave>
+  >(
     (vencedora, { dado }) =>
       ehDadoEscalarDaChave(dado, chave) ? dado : vencedora,
     padroesConfiguracao[chave],
@@ -394,7 +397,6 @@ export const resolverMinhaConfiguracao = (
   registros: readonly SobrescritaConfiguracao[],
   agora: number,
 ): MinhaConfiguracao => {
-  const vigentes = ordenarSobrescritasVigentes(registros, agora);
   const vencedoras = (chave: ChaveConfiguracao) =>
     resolverCadeiasConfiguracao(
       chave,
@@ -402,9 +404,13 @@ export const resolverMinhaConfiguracao = (
       agora,
     ).map(({ vencedora }) => vencedora);
   return {
-    metaSemanalPadrao: resolverEscalar("metaSemanalPadrao", vigentes).valor,
-    limiteConclusaoVideo: resolverEscalar("limiteConclusaoVideo", vigentes)
+    metaSemanalPadrao: resolverEscalar("metaSemanalPadrao", registros, agora)
       .valor,
+    limiteConclusaoVideo: resolverEscalar(
+      "limiteConclusaoVideo",
+      registros,
+      agora,
+    ).valor,
     obrigatorios: vencedoras("trilhaObrigatoria").flatMap(
       ({ dado, textoVisivel }) =>
         dado.chave === "trilhaObrigatoria"
