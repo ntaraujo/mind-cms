@@ -1,0 +1,32 @@
+diff --git a/packages/servidor/modulos/tutor/rotas.ts b/packages/servidor/modulos/tutor/rotas.ts
+index 54be136298bdadadc353de1c65a2a8597a7638b9..3da7e56b70f61378804de20bf4e042baa9edae88 100644
+--- a/packages/servidor/modulos/tutor/rotas.ts
++++ b/packages/servidor/modulos/tutor/rotas.ts
+@@ -9,0 +10 @@ import type { criarDefinidores } from "../../src/rotas/contexto";
++import { buscarCursosTutor } from "./busca-cursos";
+@@ -34 +35 @@ export interface DependenciasRotasTutor {
+-  readonly relatarFalhaNotificacao: Fronteiras["relatarFalhaNotificacao"];
++  readonly relatarFalhaAgendamento: Fronteiras["relatarFalhaAgendamento"];
+@@ -71 +72 @@ export const criarRotasTutor = (
+-    relatarFalhaNotificacao: dependencias.relatarFalhaNotificacao,
++    relatarFalhaAgendamento: dependencias.relatarFalhaAgendamento,
+@@ -79,0 +81,12 @@ export const criarRotasTutor = (
++    buscarCursos: autenticada(contrato.tutor.buscarCursos).handler(
++      ({ input, context, errors, signal }) => {
++        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
++        return Effect.runPromise(
++          buscarCursosTutor(context, input.consulta).pipe(
++            Effect.provide(camadas),
++            Effect.mapError(erroServidor),
++          ),
++          { signal },
++        );
++      },
++    ),
+@@ -161 +174,5 @@ export const criarRotasTutor = (
+-              Effect.mapError(erroServidor),
++              Effect.mapError((causa) =>
++                causa._tag === "ConversaTutorNaoEncontrada"
++                  ? errors.NAO_ENCONTRADO({ cause: causa })
++                  : erroServidor(causa),
++              ),

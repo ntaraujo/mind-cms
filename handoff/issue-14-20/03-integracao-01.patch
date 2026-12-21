@@ -1,0 +1,31 @@
+diff --git a/packages/contrato/src/tutor.ts b/packages/contrato/src/tutor.ts
+index 5b85a8f7d9dff1d06b032bd82526cace1d044eec..782324fcb9179b688772da47f4f47b11c1035512 100644
+--- a/packages/contrato/src/tutor.ts
++++ b/packages/contrato/src/tutor.ts
+@@ -4 +4,6 @@ import { z } from "zod";
+-import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
++import {
++  aulaIdSchema,
++  cursoIdSchema,
++  empresaIdSchema,
++  usuarioIdSchema,
++} from "./ids";
+@@ -66,0 +72,3 @@ export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
++export const textoTutorSemBase =
++  "Não encontrei, nos trechos consultados das fontes liberadas para você, base para responder a essa pergunta.";
++
+@@ -139,0 +148,14 @@ export const tutorContrato = {
++  buscarCursos: rotaAutenticada((rota) =>
++    rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
++      z.strictObject({
++        cursoIds: z
++          .array(cursoIdSchema)
++          .refine((ids) => new Set(ids).size === ids.length)
++          .readonly(),
++        cobertura: z.strictObject({
++          aulasAutorizadas: z.int().nonnegative(),
++          aulasComTrechosVisiveis: z.int().nonnegative(),
++        }),
++      }),
++    ),
++  ),

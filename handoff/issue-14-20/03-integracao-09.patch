@@ -1,0 +1,24 @@
+diff --git a/packages/servidor/modulos/tutor/mascara-fontes.ts b/packages/servidor/modulos/tutor/mascara-fontes.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..96601758c804da7d60b1f35c15863badd500ba6b
+--- /dev/null
++++ b/packages/servidor/modulos/tutor/mascara-fontes.ts
+@@ -0,0 +1,18 @@
++import { aplicarMascaramento, type FonteTutor } from "@mind/contrato";
++
++export const mascararTextoFonteTutor = (texto: string) =>
++  aplicarMascaramento(texto).saida.texto;
++
++export const mascararFonteTutor = (fonte: FonteTutor): FonteTutor => {
++  const titulo = mascararTextoFonteTutor(fonte.titulo);
++  const trecho = mascararTextoFonteTutor(fonte.trecho);
++  if (fonte.tipo === "documento") {
++    return {
++      ...fonte,
++      titulo,
++      trecho,
++      secao: mascararTextoFonteTutor(fonte.secao),
++    };
++  }
++  return { ...fonte, titulo, trecho };
++};

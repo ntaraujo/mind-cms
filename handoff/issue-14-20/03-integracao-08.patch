@@ -1,0 +1,313 @@
+diff --git a/packages/servidor/modulos/tutor/indexador.ts b/packages/servidor/modulos/tutor/indexador.ts
+index 401e3f73aa6fd5d47651745e9b23174b5f126262..225a80f033fbcae1511229e9d54c9816d9e9f354 100644
+--- a/packages/servidor/modulos/tutor/indexador.ts
++++ b/packages/servidor/modulos/tutor/indexador.ts
+@@ -2,2 +1,0 @@ import {
+-  usuarioIdSchema,
+-  type AulaId,
+@@ -5 +2,0 @@ import {
+-  type DocumentoApoioId,
+@@ -9 +6 @@ import {
+-  type PublicacaoAtualDocumentoParaIndice,
++  type ClienteContrato,
+@@ -12 +9,2 @@ import {
+-import { Data, Effect } from "effect";
++import { ORPCError } from "@orpc/server";
++import { Context, Data, Effect, Redacted } from "effect";
+@@ -14,2 +12,3 @@ import { Data, Effect } from "effect";
+-import type { ContextoBanco } from "../../src/banco/servico";
+-import { ModelosTutor } from "./modelos";
++import type { TransacaoComContexto } from "../../src/banco/servico";
++import { mascararFonteTutor } from "./mascara-fontes";
++import type { criarModelosWorkersAI } from "./modelos";
+@@ -17,0 +17 @@ import { tutorPublicacoes } from "./schema";
++import { textoWebVtt } from "@mind/contrato";
+@@ -28,8 +28,3 @@ export type EventoPublicacaoTutor = Extract<
+-export interface LeitorPublicacaoTutor {
+-  readonly aulaAtual: (entrada: {
+-    aulaId: AulaId;
+-  }) => Promise<PublicacaoAtualAulaParaIndice>;
+-  readonly documentoAtual: (entrada: {
+-    documentoId: DocumentoApoioId;
+-  }) => Promise<PublicacaoAtualDocumentoParaIndice>;
+-}
++export type LeitorPublicacaoTutor =
++  ClienteContrato["conteudoPublicacaoServico"] &
++    ClienteContrato["midiaTutorServico"];
+@@ -37 +32 @@ export interface LeitorPublicacaoTutor {
+-interface MaterialIndexavelTutor {
++export interface MaterialIndexavelTutor {
+@@ -38,0 +34 @@ interface MaterialIndexavelTutor {
++  readonly falhaTranscricao: FalhaCargaTutor | null;
+@@ -41 +37,18 @@ interface MaterialIndexavelTutor {
+-const usuarioSistema = usuarioIdSchema.parse("sistema");
++const codigoFalhaLeitura = (
++  causa: unknown,
++): Extract<
++  (typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number],
++  { etapa: "leitura" }
++>["codigo"] => {
++  if (causa instanceof ORPCError) {
++    switch (causa.code) {
++      case "NAO_ENCONTRADO":
++        return "nao_encontrado";
++      case "CONFLITO":
++        return "conflito";
++      case "SEM_PERMISSAO":
++        return "sem_permissao";
++    }
++  }
++  return "falha_servico";
++};
+@@ -48 +61 @@ const linhasPublicadas = (no: NoTexto) =>
+-const fontesDaAula = ({
++export const fontesDaAula = ({
+@@ -76 +89 @@ const fontesDaAula = ({
+-const fontesDoDocumento = ({ id, titulo, conteudo }: DocumentoApoio) => {
++export const fontesDoDocumento = ({ id, titulo, conteudo }: DocumentoApoio) => {
+@@ -92,0 +106,13 @@ const fontesDoDocumento = ({ id, titulo, conteudo }: DocumentoApoio) => {
++export const fontesDaLegenda = (
++  aula: PublicacaoAtualAulaParaIndice["aula"],
++  blocoId: PublicacaoAtualAulaParaIndice["aula"]["blocos"][number]["id"],
++  webvtt: string,
++): FonteTutor[] =>
++  textoWebVtt(webvtt).map((trecho) => ({
++    tipo: "aula",
++    aulaId: aula.id,
++    titulo: aula.titulo,
++    href: `/aulas/${encodeURIComponent(aula.id)}#${encodeURIComponent(blocoId)}`,
++    trecho,
++  }));
++
+@@ -110,0 +137,39 @@ const fracionar = (fonte: FonteTutor): FonteTutor[] => {
++export class EmbeddingsTutor extends Context.Service<
++  EmbeddingsTutor,
++  ReturnType<typeof criarModelosWorkersAI>["embeddings"]
++>()("@mind/servidor/tutor/embeddings") {}
++
++export const prepararEmbeddingsTutor = (
++  fontesOriginais: readonly FonteTutor[],
++) =>
++  Effect.gen(function* () {
++    const fontes = fontesOriginais.map(mascararFonteTutor).flatMap(fracionar);
++    if (fontes.length === 0) {
++      return [];
++    }
++    const embeddings = yield* EmbeddingsTutor;
++    const lotes: FonteTutor[][] = [];
++    for (let inicio = 0; inicio < fontes.length; inicio += 16) {
++      lotes.push(fontes.slice(inicio, inicio + 16));
++    }
++    const indexados = yield* Effect.forEach(lotes, (lote) =>
++      Effect.gen(function* () {
++        const vetores = yield* embeddings(
++          lote.map(({ titulo, trecho }) => `${titulo}\n${trecho}`),
++        );
++        return yield* Effect.forEach(lote, (fonte, posicao) => {
++          const vetor = vetores[posicao];
++          if (vetor === undefined) {
++            return Effect.fail(
++              new FalhaCargaTutor({
++                causa: new Error("A posição do trecho não tem vetor"),
++              }),
++            );
++          }
++          return Effect.succeed({ fonte, vetor });
++        });
++      }),
++    );
++    return indexados.flat();
++  });
++
+@@ -112,2 +177,2 @@ const indexarFontesPublicadas = (
+-  contexto: ContextoBanco,
+-  fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
++  transacao: TransacaoComContexto,
++  evento: EventoPublicacaoTutor,
+@@ -118,0 +184 @@ const indexarFontesPublicadas = (
++      falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
+@@ -123,31 +189,2 @@ const indexarFontesPublicadas = (
+-  indexarPublicacao(contexto, fonte, lerVersao, (material) =>
+-    Effect.gen(function* () {
+-      const fontes = material.fontes.flatMap(fracionar);
+-      if (fontes.length === 0) {
+-        return [];
+-      }
+-      const modelos = yield* ModelosTutor;
+-      const lotes: FonteTutor[][] = [];
+-      for (let inicio = 0; inicio < fontes.length; inicio += 16) {
+-        lotes.push(fontes.slice(inicio, inicio + 16));
+-      }
+-      const indexados = yield* Effect.forEach(lotes, (lote) =>
+-        Effect.gen(function* () {
+-          const vetores = yield* modelos.embeddings(
+-            lote.map(({ titulo, trecho }) => `${titulo}\n${trecho}`),
+-          );
+-          return yield* Effect.forEach(lote, (fonte, posicao) => {
+-            const vetor = vetores[posicao];
+-            if (vetor === undefined) {
+-              return Effect.fail(
+-                new FalhaCargaTutor({
+-                  causa: new Error("A posição do trecho não tem vetor"),
+-                }),
+-              );
+-            }
+-            return Effect.succeed({ fonte, vetor });
+-          });
+-        }),
+-      );
+-      return indexados.flat();
+-    }),
++  indexarPublicacao(transacao, evento, lerVersao, (material) =>
++    prepararEmbeddingsTutor(material.fontes),
+@@ -155 +192 @@ const indexarFontesPublicadas = (
+-    Effect.flatMap((resultado) => {
++    Effect.map((resultado) => {
+@@ -160,7 +197,4 @@ const indexarFontesPublicadas = (
+-        return Effect.fail(
+-          new FalhaCargaTutor({
+-            causa: new Error(
+-              "A leitura autorizada da transcrição publicada ainda não está disponível",
+-            ),
+-          }),
+-        );
++        return {
++          resultado,
++          falhaTranscricao: resultado.material.falhaTranscricao,
++        };
+@@ -168 +202 @@ const indexarFontesPublicadas = (
+-      return Effect.succeed(resultado);
++      return { resultado, falhaTranscricao: null };
+@@ -174 +208 @@ export const indexarAulaPublicadaTutor = (
+-  contexto: ContextoBanco,
++  transacao: TransacaoComContexto,
+@@ -176 +210 @@ export const indexarAulaPublicadaTutor = (
+-  aulaId: AulaId,
++  evento: Extract<EventoPublicacaoTutor, { tipo: "aula.publicada" }>,
+@@ -179,2 +213,2 @@ export const indexarAulaPublicadaTutor = (
+-    contexto,
+-    { tipo: "aula", fonteId: aulaId },
++    transacao,
++    evento,
+@@ -182 +216 @@ export const indexarAulaPublicadaTutor = (
+-      try: () => leitor.aulaAtual({ aulaId }),
++      try: (signal) => leitor.aulaAtual(undefined, { signal }),
+@@ -185,7 +219,72 @@ export const indexarAulaPublicadaTutor = (
+-      Effect.map(({ aula, cursoId, versaoId }) => ({
+-        chave: { tipo: "aula", fonteId: aulaId, versaoId, cursoId },
+-        material: { fontes: fontesDaAula(aula) },
+-        transcricao: aula.blocos.some(({ tipo }) => tipo === "video")
+-          ? "indisponivel"
+-          : "nao_necessaria",
+-      })),
++      Effect.flatMap(({ aula, cursoId, versaoId }) =>
++        Effect.gen(function* () {
++          const fontes = fontesDaAula(aula);
++          const falhasTranscricao: ((typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number] & {
++            falha: FalhaCargaTutor;
++          })[] = [];
++          let temVideo = false;
++          for (const bloco of aula.blocos) {
++            if (bloco.tipo !== "video") continue;
++            temVideo = true;
++            const leitura = yield* Effect.tryPromise({
++              try: (signal) =>
++                leitor.lerLegenda({ blocoId: bloco.id, versaoId }, { signal }),
++              catch: (causa) => ({
++                etapa: "leitura" as const,
++                codigo: codigoFalhaLeitura(causa),
++                falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
++              }),
++            }).pipe(
++              Effect.flatMap(({ webvtt }) =>
++                Effect.try({
++                  try: () => fontesDaLegenda(aula, bloco.id, webvtt),
++                  catch: (causa) => ({
++                    etapa: "interpretacao" as const,
++                    codigo: "falha_interpretacao" as const,
++                    falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
++                  }),
++                }),
++              ),
++              Effect.match({
++                onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),
++                onSuccess: (trechos) => ({ tipo: "sucesso" as const, trechos }),
++              }),
++            );
++            if (leitura.tipo === "falha") {
++              falhasTranscricao.push({
++                origem: "publicacao",
++                eventoId: evento.id,
++                blocoId: bloco.id,
++                falha: leitura.falha,
++                ...(leitura.etapa === "leitura"
++                  ? { etapa: leitura.etapa, codigo: leitura.codigo }
++                  : { etapa: leitura.etapa, codigo: leitura.codigo }),
++              });
++              continue;
++            }
++            fontes.push(...leitura.trechos);
++          }
++          const falhaTranscricao =
++            falhasTranscricao.length === 0
++              ? null
++              : new FalhaCargaTutor({ causa: falhasTranscricao });
++          return {
++            chave: {
++              tipo: "aula" as const,
++              fonteId: evento.payload.aulaId,
++              versaoId,
++              cursoId,
++            },
++            material: { fontes, falhaTranscricao },
++            falhasTranscricao: falhasTranscricao.map(
++              ({ falha, ...diagnostico }) => diagnostico,
++            ),
++            transcricao:
++              falhaTranscricao !== null
++                ? ("indisponivel" as const)
++                : temVideo
++                  ? ("indexada" as const)
++                  : ("nao_necessaria" as const),
++          };
++        }),
++      ),
+@@ -196 +295 @@ export const indexarDocumentoPublicadoTutor = (
+-  contexto: ContextoBanco,
++  transacao: TransacaoComContexto,
+@@ -198 +297 @@ export const indexarDocumentoPublicadoTutor = (
+-  documentoId: DocumentoApoioId,
++  evento: Extract<EventoPublicacaoTutor, { tipo: "documento_apoio.publicado" }>,
+@@ -201,2 +300,2 @@ export const indexarDocumentoPublicadoTutor = (
+-    contexto,
+-    { tipo: "documento", fonteId: documentoId },
++    transacao,
++    evento,
+@@ -204 +303 @@ export const indexarDocumentoPublicadoTutor = (
+-      try: () => leitor.documentoAtual({ documentoId }),
++      try: (signal) => leitor.documentoAtual(undefined, { signal }),
+@@ -210 +309 @@ export const indexarDocumentoPublicadoTutor = (
+-          fonteId: documentoId,
++          fonteId: evento.payload.documentoId,
+@@ -214 +313,4 @@ export const indexarDocumentoPublicadoTutor = (
+-        material: { fontes: fontesDoDocumento(documento) },
++        material: {
++          fontes: fontesDoDocumento(documento),
++          falhaTranscricao: null,
++        },
+@@ -215,0 +318 @@ export const indexarDocumentoPublicadoTutor = (
++        falhasTranscricao: [],
+@@ -220,0 +324 @@ export const consumirPublicacaoTutor = (
++  transacao: TransacaoComContexto,
+@@ -224 +327,0 @@ export const consumirPublicacaoTutor = (
+-  const contexto = { empresaId: evento.empresa, usuarioId: usuarioSistema };
+@@ -226 +329 @@ export const consumirPublicacaoTutor = (
+-    return indexarAulaPublicadaTutor(contexto, leitor, evento.payload.aulaId);
++    return indexarAulaPublicadaTutor(transacao, leitor, evento);
+@@ -228,5 +331 @@ export const consumirPublicacaoTutor = (
+-  return indexarDocumentoPublicadoTutor(
+-    contexto,
+-    leitor,
+-    evento.payload.documentoId,
+-  );
++  return indexarDocumentoPublicadoTutor(transacao, leitor, evento);

@@ -1,0 +1,93 @@
+diff --git a/avaliacao/avaliar-tutor.ts b/avaliacao/avaliar-tutor.ts
+index 6cff042ffd3de1baca9a47fd8b88d23a6c95cfdd..6a19d377aa6bfcdd750f227031141291df46fc0e 100644
+--- a/avaliacao/avaliar-tutor.ts
++++ b/avaliacao/avaliar-tutor.ts
+@@ -247,0 +248,7 @@ const observar = async (caso: Caso, sessao: Sessao) => {
++      case "uso":
++        switch (msg.medicao.situacao) {
++          case "disponivel":
++          case "indisponivel":
++            break;
++        }
++        break;
+diff --git a/packages/contrato/src/tutor.ts b/packages/contrato/src/tutor.ts
+index 606758091505f1277e3834fee65e8214c70d000f..ad1ba2ea588b6af3322f0b8449e2f22445597a48 100644
+--- a/packages/contrato/src/tutor.ts
++++ b/packages/contrato/src/tutor.ts
+@@ -111,3 +111,9 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
+-    usadas: z.int().min(0),
+-    limite: z.int().min(1),
+-    renovaEm: z.iso.datetime(),
++    medicao: z.discriminatedUnion("situacao", [
++      z.strictObject({
++        situacao: z.literal("disponivel"),
++        usadas: z.int().min(0),
++        limite: z.int().min(1),
++        renovaEm: z.iso.datetime(),
++      }),
++      z.strictObject({ situacao: z.literal("indisponivel") }),
++    ]),
+diff --git a/packages/mock/src/tutor.ts b/packages/mock/src/tutor.ts
+index 2a5297f7a2239fc77229da5bfc4d54d1a31f1994..862ad156273eb228b25f037a5424f05fd026b8ae 100644
+--- a/packages/mock/src/tutor.ts
++++ b/packages/mock/src/tutor.ts
+@@ -325,3 +325,6 @@ export const criarRotasTutorMock = (
+-            usadas: naJanela.length,
+-            limite: limitePorHora,
+-            renovaEm: renovaEm(naJanela),
++            medicao: {
++              situacao: "disponivel",
++              usadas: naJanela.length,
++              limite: limitePorHora,
++              renovaEm: renovaEm(naJanela),
++            },
+@@ -342,3 +345,6 @@ export const criarRotasTutorMock = (
+-          usadas: contadas.length,
+-          limite: limitePorHora,
+-          renovaEm: renovaEm(contadas),
++          medicao: {
++            situacao: "disponivel",
++            usadas: contadas.length,
++            limite: limitePorHora,
++            renovaEm: renovaEm(contadas),
++          },
+diff --git a/packages/servidor/modulos/tutor/fluxo.ts b/packages/servidor/modulos/tutor/fluxo.ts
+index 9a7e997f8d4b22cc269ce44327ad57ff95a396e8..902bfb861cd251b830eb960f58e0b7f1daf71f38 100644
+--- a/packages/servidor/modulos/tutor/fluxo.ts
++++ b/packages/servidor/modulos/tutor/fluxo.ts
+@@ -315 +314,0 @@ export const perguntarTutor = (
+-          if (!permitida) return yield* Effect.fail(new LimiteTutor());
+@@ -320,0 +320,5 @@ export const perguntarTutor = (
++          yield* publicar({
++            tipo: "uso",
++            medicao: { situacao: "indisponivel" },
++          });
++          if (!permitida) return yield* Effect.fail(new LimiteTutor());
+diff --git a/packages/ui/src/componentes/tutor.tsx b/packages/ui/src/componentes/tutor.tsx
+index 819fa3a52ceddeaf5cf75b01955b573e0d77156f..837dd878ad70a88ff4cd637c8623cb1f59216017 100644
+--- a/packages/ui/src/componentes/tutor.tsx
++++ b/packages/ui/src/componentes/tutor.tsx
+@@ -281 +281,8 @@ function MedidorUso({ uso }: { uso: UsoTutor }) {
+-  const fracao = Math.min(1, uso.usadas / uso.limite);
++  if (uso.medicao.situacao === "indisponivel") {
++    return (
++      <span className="text-xs text-muted-foreground">
++        Medição de uso indisponível.
++      </span>
++    );
++  }
++  const fracao = Math.min(1, uso.medicao.usadas / uso.medicao.limite);
+@@ -283 +290 @@ function MedidorUso({ uso }: { uso: UsoTutor }) {
+-  const descricao = `${uso.usadas} de ${uso.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.renovaEm)}.`;
++  const descricao = `${uso.medicao.usadas} de ${uso.medicao.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.medicao.renovaEm)}.`;
+@@ -309 +316 @@ function MedidorUso({ uso }: { uso: UsoTutor }) {
+-        {uso.usadas} de {uso.limite}
++        {uso.medicao.usadas} de {uso.medicao.limite}
+@@ -418,0 +426,2 @@ export function PainelTutor({
++    setUso(null);
++    setLimiteEsgotado(false);
+@@ -700 +709,3 @@ export function PainelTutor({
+-              : `A próxima libera às ${formatarHora(uso.renovaEm)}.`}{" "}
++              : uso.medicao.situacao === "indisponivel"
++                ? "A medição de uso está indisponível."
++                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}{" "}

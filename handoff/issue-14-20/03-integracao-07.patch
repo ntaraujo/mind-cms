@@ -1,0 +1,50 @@
+diff --git a/packages/servidor/modulos/tutor/fluxo.ts b/packages/servidor/modulos/tutor/fluxo.ts
+index ff7a51e91b0169ce2dfc405af6a5fcd6e3b26665..9a7e997f8d4b22cc269ce44327ad57ff95a396e8 100644
+--- a/packages/servidor/modulos/tutor/fluxo.ts
++++ b/packages/servidor/modulos/tutor/fluxo.ts
+@@ -8,0 +9 @@ import type {
++import { textoTutorSemBase } from "@mind/contrato";
+@@ -20,0 +22 @@ import { indicaCrise, textoDeCrise } from "./crise";
++import { mascararFonteTutor, mascararTextoFonteTutor } from "./mascara-fontes";
+@@ -29 +30,0 @@ import {
+-import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
+@@ -80,2 +81,3 @@ export interface Fronteiras {
+-  readonly relatarFalhaNotificacao: (
+-    causa: FalhaPublicacaoEventos,
++  readonly relatarFalhaAgendamento: (
++    registro: AgendamentoRetencaoTutor,
++    causa: FalhaFronteiraTutor,
+@@ -123,3 +124,0 @@ const emitirRespostaFixa = (
+-const recusa =
+-  "Não encontrei base nas aulas nem nos documentos de apoio para responder a essa pergunta.";
+-
+@@ -148 +147 @@ const buscarECompor = (
+-      return yield* emitirRespostaFixa(publicar, "sem_base", recusa);
++      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
+@@ -177 +176 @@ const buscarECompor = (
+-      return yield* emitirRespostaFixa(publicar, "sem_base", recusa);
++      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
+@@ -179 +178,2 @@ const buscarECompor = (
+-    const candidatos = encontradas.fontes.map((fonte, posicao) => ({
++    const fontesMascaradas = encontradas.fontes.map(mascararFonteTutor);
++    const candidatos = fontesMascaradas.map((fonte, posicao) => ({
+@@ -185 +185 @@ const buscarECompor = (
+-      encontradas.fontes.map((fonte, posicao) => [`c${posicao}`, fonte]),
++      fontesMascaradas.map((fonte, posicao) => [`c${posicao}`, fonte]),
+@@ -215 +215,3 @@ const buscarECompor = (
+-      encontradas.aulaAberta,
++      encontradas.aulaAberta === null
++        ? null
++        : mascararTextoFonteTutor(encontradas.aulaAberta),
+@@ -224 +226 @@ const buscarECompor = (
+-      return yield* emitirRespostaFixa(publicar, "sem_base", recusa);
++      return yield* emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase);
+@@ -345,3 +347,5 @@ export const perguntarTutor = (
+-        if (gravada.resultado.notificacao === "falhou") {
+-          yield* fronteiras.relatarFalhaNotificacao(gravada.resultado.causa);
+-          yield* publicar({ tipo: "notificacao_falhou" });
++        if (gravada.agenda.situacao === "falhou") {
++          yield* fronteiras.relatarFalhaAgendamento(
++            gravada.agenda.registro,
++            gravada.agenda.causa,
++          );

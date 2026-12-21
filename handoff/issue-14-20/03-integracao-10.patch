@@ -1,0 +1,33 @@
+diff --git a/packages/servidor/modulos/tutor/portas.ts b/packages/servidor/modulos/tutor/portas.ts
+index 3679f84243a7ac7db0246c3b5cea8a55eb7dbec0..f27ce386ca12f65ce7072a2169dec0b0ddcb4aaa 100644
+--- a/packages/servidor/modulos/tutor/portas.ts
++++ b/packages/servidor/modulos/tutor/portas.ts
+@@ -18 +17,0 @@ import { Context, Data, Effect } from "effect";
+-import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
+@@ -59,0 +59,8 @@ export interface ArmazenamentoTutorPorta {
++  readonly buscarCursosPorVetor: (
++    contexto: ContextoAutenticado,
++    autorizacao: AutorizacaoIndiceTutor,
++    vetor: number[],
++  ) => Effect.Effect<
++    readonly { readonly cursoId: CursoId | null; readonly aulaId: string }[],
++    FalhaArmazenamentoTutor
++  >;
+@@ -97,2 +104,3 @@ export interface ArmazenamentoTutorPorta {
+-      readonly resultado:
+-        | { readonly notificacao: "publicada" }
++      readonly agenda:
++        | { readonly situacao: "nao_necessaria" }
++        | { readonly situacao: "agendada" }
+@@ -100,2 +108,3 @@ export interface ArmazenamentoTutorPorta {
+-            readonly notificacao: "falhou";
+-            readonly causa: FalhaPublicacaoEventos;
++            readonly situacao: "falhou";
++            readonly registro: AgendamentoRetencaoTutor;
++            readonly causa: FalhaFronteiraTutor;
+@@ -120 +129,4 @@ export interface ArmazenamentoTutorPorta {
+-  ) => Effect.Effect<void, FalhaArmazenamentoTutor>;
++  ) => Effect.Effect<
++    void,
++    FalhaArmazenamentoTutor | ConversaTutorNaoEncontrada
++  >;

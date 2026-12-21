@@ -1,0 +1,23 @@
+diff --git a/packages/servidor/modulos/tutor/armazenamento.ts b/packages/servidor/modulos/tutor/armazenamento.ts
+index fb20741c1d65604b9a03a37a628304feb3c5e2a6..ee44f40efe1c6c845b4ce439ac853ba3e9ec5f15 100644
+--- a/packages/servidor/modulos/tutor/armazenamento.ts
++++ b/packages/servidor/modulos/tutor/armazenamento.ts
+@@ -12,0 +13 @@ import {
++  buscarCursosPorVetor,
+@@ -23,0 +25,5 @@ export const camadaArmazenamentoTutor = Layer.effect(
++      buscarCursosPorVetor: (contexto, autorizacao, vetor) =>
++        buscarCursosPorVetor(contexto, autorizacao, vetor).pipe(
++          Effect.provideService(ServicoBanco, banco),
++          Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
++        ),
+@@ -38,2 +44 @@ export const camadaArmazenamentoTutor = Layer.effect(
+-            causa instanceof ConversaTutorNaoEncontrada ||
+-            causa._tag === "FalhaFronteiraTutor"
++            causa instanceof ConversaTutorNaoEncontrada
+@@ -61 +66,5 @@ export const camadaArmazenamentoTutor = Layer.effect(
+-          Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
++          Effect.mapError((causa) =>
++            causa instanceof ConversaTutorNaoEncontrada
++              ? causa
++              : new FalhaArmazenamentoTutor({ causa }),
++          ),

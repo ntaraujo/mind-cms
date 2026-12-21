@@ -1,0 +1,360 @@
+diff --git a/packages/servidor/modulos/tutor/repositorio.ts b/packages/servidor/modulos/tutor/repositorio.ts
+index c5e7bc2420c8df14c0a536b773397666994c6d7c..b1672935bb07b643a793328e66f6eb36d225a580 100644
+--- a/packages/servidor/modulos/tutor/repositorio.ts
++++ b/packages/servidor/modulos/tutor/repositorio.ts
+@@ -20 +20 @@ import {
+-import { and, asc, cosineDistance, eq, sql } from "drizzle-orm";
++import { and, asc, cosineDistance, eq, ne, sql } from "drizzle-orm";
+@@ -23,2 +23,5 @@ import { Effect } from "effect";
+-import { ServicoBanco, type ContextoBanco } from "../../src/banco/servico";
+-import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
++import {
++  ServicoBanco,
++  type TransacaoComContexto,
++} from "../../src/banco/servico";
++import { FalhaFronteiraTutor } from "./fluxo";
+@@ -67 +70 @@ export const confirmarIndexacaoAula = (
+-              eq(tutorPublicacoes.transcricao, "nao_necessaria"),
++              ne(tutorPublicacoes.transcricao, "indisponivel"),
+@@ -85,7 +87,0 @@ interface RespostaMascarada {
+-type ResultadoGravacao =
+-  | { readonly notificacao: "publicada" }
+-  | {
+-      readonly notificacao: "falhou";
+-      readonly causa: FalhaPublicacaoEventos;
+-    };
+-
+@@ -103 +99,8 @@ const temaEvento = (resposta: RespostaMascarada) => {
+-/** Forma local das autorizações que as políticas RLS leem da transação. */
++const autorizarIndice = (
++  { consultas }: TransacaoComContexto,
++  autorizacao: AutorizacaoIndiceTutor,
++) =>
++  consultas.execute(sql`select
++          set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(autorizacao.versoesAulaPorId)}, true),
++          set_config('app.tutor_documentos_autorizados', ${JSON.stringify(autorizacao.versoesDocumentoPorId)}, true)`);
++
+@@ -112 +115 @@ export const buscarTrechos = (
+-    return yield* banco.executar(contexto, ({ consultas }) =>
++    return yield* banco.executar(contexto, (transacao) =>
+@@ -114,3 +117,2 @@ export const buscarTrechos = (
+-        yield* consultas.execute(sql`select
+-          set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(autorizacao.versoesAulaPorId)}, true),
+-          set_config('app.tutor_documentos_autorizados', ${JSON.stringify(autorizacao.versoesDocumentoPorId)}, true)`);
++        const { consultas } = transacao;
++        yield* autorizarIndice(transacao, autorizacao);
+@@ -145,0 +148,26 @@ export const buscarTrechos = (
++export const buscarCursosPorVetor = (
++  contexto: ContextoAutenticado,
++  autorizacao: AutorizacaoIndiceTutor,
++  vetor: number[],
++) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    return yield* banco.executar(contexto, (transacao) =>
++      Effect.gen(function* () {
++        const { consultas } = transacao;
++        yield* autorizarIndice(transacao, autorizacao);
++        return yield* consultas
++          .select({
++            cursoId: tutorTrechos.cursoId,
++            aulaId: tutorTrechos.fonteId,
++          })
++          .from(tutorTrechos)
++          .where(eq(tutorTrechos.tipo, "aula"))
++          .orderBy(
++            cosineDistance(tutorTrechos.vetor, vetor),
++            asc(tutorTrechos.cursoId),
++          );
++      }),
++    );
++  });
++
+@@ -173,8 +200,0 @@ export const gravarResposta = <E>(
+-    if (retencao.tipo === "nova" && expiraEm !== null) {
+-      yield* retencao.agendar({
+-        empresaId: contexto.empresaId,
+-        usuarioId: contexto.usuarioId,
+-        conversaId,
+-        expiraEm,
+-      });
+-    }
+@@ -193,24 +213,8 @@ export const gravarResposta = <E>(
+-    const resultado = yield* banco
+-      .executar(contexto, ({ consultas, registrarEvento }) =>
+-        Effect.gen(function* () {
+-          const dono = {
+-            empresaId: contexto.empresaId,
+-            usuarioId: contexto.usuarioId,
+-          };
+-          if (expiraEm !== null) {
+-            yield* consultas.insert(tutorConversas).values({
+-              ...dono,
+-              id: conversaId,
+-              criadaEm: agora,
+-              expiraEm,
+-            });
+-          } else {
+-            const [existente] = yield* consultas
+-              .select({ id: tutorConversas.id })
+-              .from(tutorConversas)
+-              .where(eq(tutorConversas.id, conversaId));
+-            if (existente === undefined) {
+-              return yield* Effect.fail(new ConversaTutorNaoEncontrada());
+-            }
+-          }
+-          yield* consultas.insert(tutorRespostas).values({
++    yield* banco.executar(contexto, ({ consultas, registrarEvento }) =>
++      Effect.gen(function* () {
++        const dono = {
++          empresaId: contexto.empresaId,
++          usuarioId: contexto.usuarioId,
++        };
++        if (expiraEm !== null) {
++          yield* consultas.insert(tutorConversas).values({
+@@ -218,6 +222,3 @@ export const gravarResposta = <E>(
+-            id: respostaId,
+-            conversaId,
+-            pergunta: resposta.pergunta,
+-            trechos: resposta.trechos,
+-            respondidaEm: agora,
+-            desfecho: resposta.desfecho,
++            id: conversaId,
++            criadaEm: agora,
++            expiraEm,
+@@ -225,13 +226,57 @@ export const gravarResposta = <E>(
+-          yield* registrarEvento(evento);
+-          return { notificacao: "publicada" } satisfies ResultadoGravacao;
+-        }),
+-      )
+-      .pipe(
+-        Effect.catchTag("FalhaPublicacaoEventos", (causa) =>
+-          Effect.succeed({
+-            notificacao: "falhou",
+-            causa,
+-          } satisfies ResultadoGravacao),
+-        ),
+-      );
+-    return { conversaId, respostaId, resultado };
++        } else {
++          const [existente] = yield* consultas
++            .select({ id: tutorConversas.id })
++            .from(tutorConversas)
++            .where(eq(tutorConversas.id, conversaId));
++          if (existente === undefined) {
++            return yield* Effect.fail(new ConversaTutorNaoEncontrada());
++          }
++        }
++        yield* consultas.insert(tutorRespostas).values({
++          ...dono,
++          id: respostaId,
++          conversaId,
++          pergunta: resposta.pergunta,
++          trechos: resposta.trechos,
++          respondidaEm: agora,
++          desfecho: resposta.desfecho,
++        });
++        yield* registrarEvento(evento);
++      }),
++    );
++    const agenda =
++      retencao.tipo === "nova" && expiraEm !== null
++        ? yield* retencao
++            .agendar({
++              empresaId: contexto.empresaId,
++              usuarioId: contexto.usuarioId,
++              conversaId,
++              expiraEm,
++            })
++            .pipe(
++              Effect.timeoutOrElse({
++                duration: "15 seconds",
++                orElse: () =>
++                  Effect.fail(
++                    new FalhaFronteiraTutor({
++                      fronteira: "retencao",
++                      causa: new Error("Prazo do agendamento esgotado"),
++                    }),
++                  ),
++              }),
++              Effect.match({
++                onFailure: (causa) => ({
++                  situacao: "falhou" as const,
++                  registro: {
++                    empresaId: contexto.empresaId,
++                    usuarioId: contexto.usuarioId,
++                    conversaId,
++                    expiraEm,
++                  },
++                  causa,
++                }),
++                onSuccess: () => ({ situacao: "agendada" as const }),
++              }),
++            )
++        : { situacao: "nao_necessaria" as const };
++    return { conversaId, respostaId, agenda };
+@@ -298 +343,9 @@ export const apagarConversaTutor = (
+-      consultas.delete(tutorConversas).where(eq(tutorConversas.id, id)),
++      Effect.gen(function* () {
++        const [conversa] = yield* consultas
++          .delete(tutorConversas)
++          .where(eq(tutorConversas.id, id))
++          .returning({ id: tutorConversas.id });
++        if (conversa === undefined) {
++          return yield* Effect.fail(new ConversaTutorNaoEncontrada());
++        }
++      }),
+@@ -340,2 +393,5 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-  contexto: ContextoBanco,
+-  fonte: Pick<IndicePublicacaoTutor, "tipo" | "fonteId">,
++  transacao: TransacaoComContexto,
++  evento: Extract<
++    EventoDominio,
++    { tipo: "aula.publicada" | "documento_apoio.publicado" }
++  >,
+@@ -346,0 +403 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
++      readonly falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
+@@ -360,8 +417,14 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-    const banco = yield* ServicoBanco;
+-    return yield* banco.executar(contexto, ({ consultas }) =>
+-      Effect.gen(function* () {
+-        const { tipo, fonteId } = fonte;
+-        yield* consultas.execute(
+-          sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["mind.tutor.indexacao", tipo, fonteId])}, 0))`,
+-        );
+-        yield* consultas.execute(sql`select
++    const { consultas } = transacao;
++    const tipo: FonteTutor["tipo"] =
++      evento.tipo === "aula.publicada" ? "aula" : "documento";
++    const fonteId =
++      evento.tipo === "aula.publicada"
++        ? evento.payload.aulaId
++        : evento.payload.documentoId;
++    yield* consultas.execute(
++      sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["mind.tutor.indexacao", tipo, fonteId])}, 0))`,
++    );
++    yield* consultas.execute(sql`select
++            set_config('app.tutor_indexar_ator', ${"tutor"}, true),
++            set_config('app.tutor_indexar_fato', ${evento.tipo}, true),
++            set_config('app.tutor_indexar_evento', ${evento.id}, true),
+@@ -370,41 +433,44 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-        const { chave, material, transcricao } = yield* lerAtual;
+-        const { versaoId, cursoId } = chave;
+-        const [existente] = yield* consultas
+-          .select({
+-            versaoId: tutorPublicacoes.versaoId,
+-            transcricao: tutorPublicacoes.transcricao,
+-          })
+-          .from(tutorPublicacoes)
+-          .where(
+-            and(
+-              eq(tutorPublicacoes.tipo, tipo),
+-              eq(tutorPublicacoes.fonteId, fonteId),
+-            ),
+-          );
+-        if (
+-          existente !== undefined &&
+-          existente.versaoId === versaoId &&
+-          existente.transcricao === "nao_necessaria"
+-        )
+-          return { estado: "ja_processada_ou_substituida" } as const;
+-        const preparada = yield* preparar(material);
+-        yield* consultas
+-          .insert(tutorPublicacoes)
+-          .values({
+-            tipo,
+-            fonteId,
+-            versaoId,
+-            transcricao,
+-          })
+-          .onConflictDoUpdate({
+-            target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
+-            set: { versaoId, transcricao },
+-          });
+-        yield* consultas
+-          .delete(tutorTrechos)
+-          .where(
+-            and(eq(tutorTrechos.tipo, tipo), eq(tutorTrechos.fonteId, fonteId)),
+-          );
+-        if (preparada.length > 0) {
+-          yield* consultas.insert(tutorTrechos).values(
+-            preparada.map(({ fonte, vetor }, ordem) => ({
++    const { chave, material, transcricao, falhasTranscricao } = yield* lerAtual;
++    const { versaoId, cursoId } = chave;
++    const [existente] = yield* consultas
++      .select({
++        versaoId: tutorPublicacoes.versaoId,
++        transcricao: tutorPublicacoes.transcricao,
++      })
++      .from(tutorPublicacoes)
++      .where(
++        and(
++          eq(tutorPublicacoes.tipo, tipo),
++          eq(tutorPublicacoes.fonteId, fonteId),
++        ),
++      );
++    if (
++      existente !== undefined &&
++      existente.versaoId === versaoId &&
++      existente.transcricao !== "indisponivel"
++    )
++      return { estado: "ja_processada_ou_substituida" } as const;
++    const preparada = yield* preparar(material);
++    yield* consultas
++      .insert(tutorPublicacoes)
++      .values({
++        tipo,
++        fonteId,
++        versaoId,
++        transcricao,
++        falhasTranscricao,
++      })
++      .onConflictDoUpdate({
++        target: [tutorPublicacoes.tipo, tutorPublicacoes.fonteId],
++        set: { versaoId, transcricao, falhasTranscricao },
++      });
++    yield* consultas
++      .delete(tutorTrechos)
++      .where(
++        and(eq(tutorTrechos.tipo, tipo), eq(tutorTrechos.fonteId, fonteId)),
++      );
++    if (preparada.length > 0) {
++      yield* consultas.insert(tutorTrechos).values(
++        preparada.map(
++          ({ fonte, vetor }, ordem) =>
++            ({
+@@ -418,11 +484,20 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-            })),
+-          );
+-        }
+-        return {
+-          estado: "texto_indexado",
+-          trechos: preparada.length,
+-          transcricao,
+-        } as const;
+-      }),
+-    );
+-  });
++            }) satisfies typeof tutorTrechos.$inferInsert,
++        ),
++      );
++    }
++    return {
++      estado: "texto_indexado",
++      trechos: preparada.length,
++      transcricao,
++      material,
++    } as const;
++  }).pipe(
++    Effect.tap(() =>
++      transacao.consultas.execute(sql`select
++        set_config('app.tutor_indexar_ator', ${""}, true),
++        set_config('app.tutor_indexar_fato', ${""}, true),
++        set_config('app.tutor_indexar_evento', ${""}, true),
++        set_config('app.tutor_indexar_tipo', ${""}, true),
++        set_config('app.tutor_indexar_fonte', ${""}, true)`),
++    ),
++  );
+@@ -452 +527 @@ export const apagarConversaExpirada = (registro: AgendamentoRetencaoTutor) =>
+-        }),
++        }).pipe(Effect.timeout("30 seconds")),

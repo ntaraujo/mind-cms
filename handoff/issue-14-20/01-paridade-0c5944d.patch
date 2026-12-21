@@ -1,0 +1,379 @@
+diff --git a/packages/mock/src/indice-tutor.ts b/packages/mock/src/indice-tutor.ts
+index ccc9ba9160c57bdb51f91b934fce0da06caddb5b..fd715b6b6ff3790988186d9817a806b0aef7d95f 100644
+--- a/packages/mock/src/indice-tutor.ts
++++ b/packages/mock/src/indice-tutor.ts
+@@ -168,0 +169 @@ export const criarIndiceTutorMock = (
++      transcricoes: Map<string, FonteTutor[]>;
+@@ -189 +190 @@ export const criarIndiceTutorMock = (
+-    const fontes = [...inicial.fontes];
++    const transcricoes = new Map<string, FonteTutor[]>();
+@@ -205,8 +206,11 @@ export const criarIndiceTutorMock = (
+-        fontes.push(
+-          ...textoWebVtt(webvtt).map((trecho): FonteTutor => ({
+-            tipo: "aula",
+-            aulaId: publicacao.aula.id,
+-            titulo: publicacao.aula.titulo,
+-            href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
+-            trecho,
+-          })),
++        transcricoes.set(
++          bloco.id,
++          textoWebVtt(webvtt)
++            .map((trecho): FonteTutor => ({
++              tipo: "aula",
++              aulaId: publicacao.aula.id,
++              titulo: publicacao.aula.titulo,
++              href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
++              trecho,
++            }))
++            .map(mascararFonteTutorMock),
+@@ -241 +245,5 @@ export const criarIndiceTutorMock = (
+-      fontes: fontes.map(mascararFonteTutorMock),
++      fontes: [
++        ...inicial.fontes.map(mascararFonteTutorMock),
++        ...Array.from(transcricoes.values()).flat(),
++      ],
++      transcricoes,
+@@ -276,0 +285,12 @@ export const criarIndiceTutorMock = (
++            const anterior = aulas.get(evento.payload.aulaId);
++            if (
++              anterior !== undefined &&
++              anterior.versaoId === publicacao.versaoId &&
++              anterior.cursoId === publicacao.cursoId &&
++              anterior.transcricao.situacao !== "indisponivel"
++            ) {
++              return {
++                tipo: "aula" as const,
++                transcricao: anterior.transcricao,
++              };
++            }
+@@ -278 +298,6 @@ export const criarIndiceTutorMock = (
+-            const fontes = [...indiceInicial.fontes];
++            const transcricoes =
++              anterior !== undefined &&
++              anterior.versaoId === publicacao.versaoId &&
++              anterior.cursoId === publicacao.cursoId
++                ? new Map(anterior.transcricoes)
++                : new Map<string, FonteTutor[]>();
+@@ -284,0 +310 @@ export const criarIndiceTutorMock = (
++              if (transcricoes.has(bloco.id)) continue;
+@@ -312,8 +338,11 @@ export const criarIndiceTutorMock = (
+-              fontes.push(
+-                ...leitura.trechos.map((trecho): FonteTutor => ({
+-                  tipo: "aula",
+-                  aulaId: publicacao.aula.id,
+-                  titulo: publicacao.aula.titulo,
+-                  href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
+-                  trecho,
+-                })),
++              transcricoes.set(
++                bloco.id,
++                leitura.trechos
++                  .map((trecho): FonteTutor => ({
++                    tipo: "aula",
++                    aulaId: publicacao.aula.id,
++                    titulo: publicacao.aula.titulo,
++                    href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
++                    trecho,
++                  }))
++                  .map(mascararFonteTutorMock),
+@@ -336,0 +366,3 @@ export const criarIndiceTutorMock = (
++            const coberturaCompleta = publicacao.aula.blocos.every(
++              (bloco) => bloco.tipo !== "video" || transcricoes.has(bloco.id),
++            );
+@@ -339,2 +371,9 @@ export const criarIndiceTutorMock = (
+-              fontes: fontes.map(mascararFonteTutorMock),
+-              transcricao,
++              fontes: [
++                ...indiceInicial.fontes.map(mascararFonteTutorMock),
++                ...Array.from(transcricoes.values()).flat(),
++              ],
++              transcricoes,
++              transcricao:
++                coberturaCompleta && temVideo
++                  ? { situacao: "indexada" as const }
++                  : transcricao,
+@@ -354 +393 @@ export const criarIndiceTutorMock = (
+-            return { tipo: "aula" as const, transcricao: indice.transcricao };
++            return { tipo: "aula" as const, transcricao };
+@@ -360,0 +400,7 @@ export const criarIndiceTutorMock = (
++          const anterior = documentos.get(evento.payload.documentoId);
++          if (
++            anterior !== undefined &&
++            anterior.versaoId === publicacao.versaoId
++          ) {
++            return { tipo: "documento" as const };
++          }
+diff --git a/packages/servidor/modulos/tutor/indexador.ts b/packages/servidor/modulos/tutor/indexador.ts
+index 225a80f033fbcae1511229e9d54c9816d9e9f354..e2a158097b4c588deb2edd28967cce983dab312d 100644
+--- a/packages/servidor/modulos/tutor/indexador.ts
++++ b/packages/servidor/modulos/tutor/indexador.ts
+@@ -182,3 +182,11 @@ const indexarFontesPublicadas = (
+-      material: MaterialIndexavelTutor;
+-      transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
+-      falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
++      carregar: (
++        pendentes:
++          typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
++      ) => Effect.Effect<
++        {
++          material: MaterialIndexavelTutor;
++          transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
++          falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
++        },
++        FalhaCargaTutor
++      >;
+@@ -193,10 +201,7 @@ const indexarFontesPublicadas = (
+-      if (
+-        resultado.estado === "texto_indexado" &&
+-        resultado.transcricao === "indisponivel"
+-      ) {
+-        return {
+-          resultado,
+-          falhaTranscricao: resultado.material.falhaTranscricao,
+-        };
+-      }
+-      return { resultado, falhaTranscricao: null };
++      return {
++        resultado,
++        falhaTranscricao:
++          resultado.estado === "texto_indexado"
++            ? resultado.material.falhaTranscricao
++            : null,
++      };
+@@ -219,26 +224,55 @@ export const indexarAulaPublicadaTutor = (
+-      Effect.flatMap(({ aula, cursoId, versaoId }) =>
+-        Effect.gen(function* () {
+-          const fontes = fontesDaAula(aula);
+-          const falhasTranscricao: ((typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number] & {
+-            falha: FalhaCargaTutor;
+-          })[] = [];
+-          let temVideo = false;
+-          for (const bloco of aula.blocos) {
+-            if (bloco.tipo !== "video") continue;
+-            temVideo = true;
+-            const leitura = yield* Effect.tryPromise({
+-              try: (signal) =>
+-                leitor.lerLegenda({ blocoId: bloco.id, versaoId }, { signal }),
+-              catch: (causa) => ({
+-                etapa: "leitura" as const,
+-                codigo: codigoFalhaLeitura(causa),
+-                falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
+-              }),
+-            }).pipe(
+-              Effect.flatMap(({ webvtt }) =>
+-                Effect.try({
+-                  try: () => fontesDaLegenda(aula, bloco.id, webvtt),
+-                  catch: (causa) => ({
+-                    etapa: "interpretacao" as const,
+-                    codigo: "falha_interpretacao" as const,
+-                    falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
++      Effect.map(({ aula, cursoId, versaoId }) => ({
++        chave: {
++          tipo: "aula" as const,
++          fonteId: evento.payload.aulaId,
++          versaoId,
++          cursoId,
++        },
++        carregar: (
++          pendentes:
++            typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
++        ) =>
++          Effect.gen(function* () {
++            const fontes = pendentes === null ? fontesDaAula(aula) : [];
++            const blocosPendentes =
++              pendentes === null
++                ? null
++                : new Set(pendentes.map(({ blocoId }) => blocoId));
++            const falhasTranscricao: ((typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number] & {
++              falha: FalhaCargaTutor;
++            })[] = [];
++            let temVideo = false;
++            for (const bloco of aula.blocos) {
++              if (bloco.tipo !== "video") continue;
++              temVideo = true;
++              if (blocosPendentes !== null && !blocosPendentes.has(bloco.id))
++                continue;
++              const leitura = yield* Effect.tryPromise({
++                try: (signal) =>
++                  leitor.lerLegenda(
++                    { blocoId: bloco.id, versaoId },
++                    { signal },
++                  ),
++                catch: (causa) => ({
++                  etapa: "leitura" as const,
++                  codigo: codigoFalhaLeitura(causa),
++                  falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
++                }),
++              }).pipe(
++                Effect.flatMap(({ webvtt }) =>
++                  Effect.try({
++                    try: () => fontesDaLegenda(aula, bloco.id, webvtt),
++                    catch: (causa) => ({
++                      etapa: "interpretacao" as const,
++                      codigo: "falha_interpretacao" as const,
++                      falha: new FalhaCargaTutor({
++                        causa: Redacted.make(causa),
++                      }),
++                    }),
++                  }),
++                ),
++                Effect.match({
++                  onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),
++                  onSuccess: (trechos) => ({
++                    tipo: "sucesso" as const,
++                    trechos,
+@@ -247,17 +281,14 @@ export const indexarAulaPublicadaTutor = (
+-              ),
+-              Effect.match({
+-                onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),
+-                onSuccess: (trechos) => ({ tipo: "sucesso" as const, trechos }),
+-              }),
+-            );
+-            if (leitura.tipo === "falha") {
+-              falhasTranscricao.push({
+-                origem: "publicacao",
+-                eventoId: evento.id,
+-                blocoId: bloco.id,
+-                falha: leitura.falha,
+-                ...(leitura.etapa === "leitura"
+-                  ? { etapa: leitura.etapa, codigo: leitura.codigo }
+-                  : { etapa: leitura.etapa, codigo: leitura.codigo }),
+-              });
+-              continue;
++              );
++              if (leitura.tipo === "falha") {
++                falhasTranscricao.push({
++                  origem: "publicacao",
++                  eventoId: evento.id,
++                  blocoId: bloco.id,
++                  falha: leitura.falha,
++                  ...(leitura.etapa === "leitura"
++                    ? { etapa: leitura.etapa, codigo: leitura.codigo }
++                    : { etapa: leitura.etapa, codigo: leitura.codigo }),
++                });
++                continue;
++              }
++              fontes.push(...leitura.trechos);
+@@ -265,26 +296,18 @@ export const indexarAulaPublicadaTutor = (
+-            fontes.push(...leitura.trechos);
+-          }
+-          const falhaTranscricao =
+-            falhasTranscricao.length === 0
+-              ? null
+-              : new FalhaCargaTutor({ causa: falhasTranscricao });
+-          return {
+-            chave: {
+-              tipo: "aula" as const,
+-              fonteId: evento.payload.aulaId,
+-              versaoId,
+-              cursoId,
+-            },
+-            material: { fontes, falhaTranscricao },
+-            falhasTranscricao: falhasTranscricao.map(
+-              ({ falha, ...diagnostico }) => diagnostico,
+-            ),
+-            transcricao:
+-              falhaTranscricao !== null
+-                ? ("indisponivel" as const)
+-                : temVideo
+-                  ? ("indexada" as const)
+-                  : ("nao_necessaria" as const),
+-          };
+-        }),
+-      ),
++            const falhaTranscricao =
++              falhasTranscricao.length === 0
++                ? null
++                : new FalhaCargaTutor({ causa: falhasTranscricao });
++            return {
++              material: { fontes, falhaTranscricao },
++              falhasTranscricao: falhasTranscricao.map(
++                ({ falha, ...diagnostico }) => diagnostico,
++              ),
++              transcricao:
++                falhaTranscricao !== null
++                  ? ("indisponivel" as const)
++                  : temVideo
++                    ? ("indexada" as const)
++                    : ("nao_necessaria" as const),
++            };
++          }),
++      })),
+@@ -313,6 +336,9 @@ export const indexarDocumentoPublicadoTutor = (
+-        material: {
+-          fontes: fontesDoDocumento(documento),
+-          falhaTranscricao: null,
+-        },
+-        transcricao: "nao_necessaria",
+-        falhasTranscricao: [],
++        carregar: () =>
++          Effect.succeed({
++            material: {
++              fontes: fontesDoDocumento(documento),
++              falhaTranscricao: null,
++            },
++            transcricao: "nao_necessaria" as const,
++            falhasTranscricao: [],
++          }),
+diff --git a/packages/servidor/modulos/tutor/repositorio.ts b/packages/servidor/modulos/tutor/repositorio.ts
+index b1672935bb07b643a793328e66f6eb36d225a580..42edfce9249b9d44559c9b2d01e87a17bb30a2a3 100644
+--- a/packages/servidor/modulos/tutor/repositorio.ts
++++ b/packages/servidor/modulos/tutor/repositorio.ts
+@@ -401,3 +401,12 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-      readonly material: A;
+-      readonly transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
+-      readonly falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
++      readonly carregar: (
++        pendentes:
++          typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
++      ) => Effect.Effect<
++        {
++          readonly material: A;
++          readonly transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
++          readonly falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
++        },
++        E,
++        R
++      >;
+@@ -433 +442 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-    const { chave, material, transcricao, falhasTranscricao } = yield* lerAtual;
++    const { chave, carregar } = yield* lerAtual;
+@@ -438,0 +448 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
++        falhasTranscricao: tutorPublicacoes.falhasTranscricao,
+@@ -452,0 +463,5 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
++    const mesmaVersao =
++      existente !== undefined && existente.versaoId === versaoId;
++    const { material, transcricao, falhasTranscricao } = yield* carregar(
++      mesmaVersao ? existente.falhasTranscricao : null,
++    );
+@@ -453,0 +469,13 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
++    const anteriores = mesmaVersao
++      ? yield* consultas
++          .select({ fonte: tutorTrechos.fonte, vetor: tutorTrechos.vetor })
++          .from(tutorTrechos)
++          .where(
++            and(
++              eq(tutorTrechos.tipo, tipo),
++              eq(tutorTrechos.fonteId, fonteId),
++              eq(tutorTrechos.versaoId, versaoId),
++            ),
++          )
++      : [];
++    const trechos = [...anteriores, ...preparada];
+@@ -465 +493,5 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-        set: { versaoId, transcricao, falhasTranscricao },
++        set: {
++          versaoId,
++          transcricao,
++          falhasTranscricao,
++        },
+@@ -472 +504 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-    if (preparada.length > 0) {
++    if (trechos.length > 0) {
+@@ -474 +506 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-        preparada.map(
++        trechos.map(
+@@ -490 +522 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
+-      trechos: preparada.length,
++      trechos: trechos.length,

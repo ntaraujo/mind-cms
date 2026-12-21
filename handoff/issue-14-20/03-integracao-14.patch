@@ -1,0 +1,18 @@
+diff --git a/packages/servidor/src/rotas/tutor-limite.ts b/packages/servidor/src/rotas/tutor-limite.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e0e256d88f98ce78e39b18a21e72c77a7e1910c
+--- /dev/null
++++ b/packages/servidor/src/rotas/tutor-limite.ts
+@@ -0,0 +1,12 @@
++import type { ContextoAutenticado } from "@mind/contrato";
++import { Effect } from "effect";
++
++import type { WorkerEnv } from "../../../../alchemy.run";
++import { FalhaFronteiraTutor } from "../../modulos/tutor/fluxo";
++
++export const criarLimiteTutor =
++  (limite: WorkerEnv["LIMITE_TUTOR"]) => (contexto: ContextoAutenticado) =>
++    Effect.tryPromise({
++      try: () => limite.limit({ key: contexto.usuarioId }),
++      catch: (causa) => new FalhaFronteiraTutor({ fronteira: "limite", causa }),
++    }).pipe(Effect.map(({ success }) => success));

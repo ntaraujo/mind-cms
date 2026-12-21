@@ -1,0 +1,41 @@
+diff --git a/packages/servidor/modulos/tutor/schema.ts b/packages/servidor/modulos/tutor/schema.ts
+index 4dd4e6c20860303c47d1b944e2887430e9d15a40..f7b2a532156586372c35d7abd2222dc47d2ba5cd 100644
+--- a/packages/servidor/modulos/tutor/schema.ts
++++ b/packages/servidor/modulos/tutor/schema.ts
+@@ -3,0 +4,2 @@ import {
++  type BlocoId,
++  type EventoDominioId,
+@@ -40,0 +43,7 @@ const politicaIndexador = (
++    and current_setting('app.tutor_indexar_ator', true) = 'tutor'
++    and current_setting('app.tutor_indexar_fato', true) =
++      case ${fonte.tipo}
++        when 'aula' then 'aula.publicada'
++        when 'documento' then 'documento_apoio.publicado'
++      end
++    and nullif(current_setting('app.tutor_indexar_evento', true), '') is not null
+@@ -58 +67 @@ export const tutorPublicacoes = pgTable.withRLS(
+-      enum: ["nao_necessaria", "indisponivel"],
++      enum: ["nao_necessaria", "indexada", "indisponivel"],
+@@ -59,0 +69,22 @@ export const tutorPublicacoes = pgTable.withRLS(
++    falhasTranscricao: jsonb("falhas_transcricao").notNull().$type<
++      readonly ({
++        blocoId: BlocoId;
++      } & (
++        | { origem: "carga_inicial" }
++        | { origem: "publicacao"; eventoId: EventoDominioId }
++      ) &
++        (
++          | {
++              etapa: "leitura";
++              codigo:
++                | "nao_encontrado"
++                | "conflito"
++                | "sem_permissao"
++                | "falha_servico";
++            }
++          | {
++              etapa: "interpretacao";
++              codigo: "falha_interpretacao";
++            }
++        ))[]
++    >(),
