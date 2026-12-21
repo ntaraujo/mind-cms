@@ -7,6 +7,7 @@ import type {
   ProgressoAula,
   ProgressoCurso,
   ProgressoDoAluno,
+  ProgressoRecomendacao,
   Reflexao,
   ResultadoAcaoProgresso,
   SeloPublico,
@@ -28,6 +29,9 @@ export interface OperacoesProgresso {
   readonly meu: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<MeuProgresso, FalhaProgresso>;
+  readonly paraRecomendacao: (
+    contexto: ContextoAutenticado,
+  ) => Effect.Effect<ProgressoRecomendacao, FalhaProgresso>;
   readonly doAluno: (
     contexto: ContextoAutenticado,
     usuarioId: UsuarioId,

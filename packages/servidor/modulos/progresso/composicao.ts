@@ -14,6 +14,7 @@ import { criarDefinirMetaSemanal } from "./meta";
 import { criarLerMeuProgresso, type DependenciasMeuProgresso } from "./meu";
 import type { OperacoesProgresso } from "./portas";
 import { criarEnviarReflexao, type DependenciasReflexao } from "./reflexao";
+import { criarLerProgressoRecomendacao } from "./recomendacao";
 import { criarLerSelo, type LeituraPublicaSelo } from "./selo";
 import type { Effect } from "effect";
 
@@ -56,6 +57,7 @@ export const criarOperacoesProgresso = (
       ...leitura,
       metaPadrao: dependencias.metaPadrao,
     }),
+    paraRecomendacao: criarLerProgressoRecomendacao(dependencias.abrirBanco),
     doAluno: criarLerProgressoAdmin({
       ...leitura,
       verificarVinculo: dependencias.verificarVinculo,
