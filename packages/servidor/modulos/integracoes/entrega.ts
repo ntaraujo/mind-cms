@@ -1,6 +1,6 @@
 import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
 import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
-import { Cause, Clock, Effect, Exit, Ref, Result } from "effect";
+import { Cause, Clock, Data, Effect, Exit, Ref, Result } from "effect";
 import type {
   BancoComContexto,
   ErroBanco,
@@ -46,18 +46,26 @@ const estadosAceitamEntrega =
       transicionarEntrega(situacao, { type: "entregar" }) === "entregue",
   );
 
-export class TentativaWebhookRepetida extends Error {
-  constructor(
-    readonly numero: number,
-    readonly numeroAtual: number,
-    readonly situacao: typeof entregasWebhook.$inferSelect.situacao,
-    readonly motivo:
-      "sem_registro" | "em_andamento" | "encerrada" | "concluida",
-    readonly resultado: ResultadoTentativa | null,
-  ) {
-    super("Tentativa de webhook já registrada");
-  }
-}
+export class TentativaWebhookRepetida extends Data.TaggedError(
+  "TentativaWebhookRepetida",
+)<{
+  readonly numero: number;
+  readonly numeroAtual: number;
+  readonly situacao: typeof entregasWebhook.$inferSelect.situacao;
+  readonly motivo: "sem_registro" | "em_andamento" | "encerrada" | "concluida";
+  readonly resultado: ResultadoTentativa | null;
+}> {}
+
+export class EntregaWebhookNaoEncontrada extends Data.TaggedError(
+  "EntregaWebhookNaoEncontrada",
+)<{ readonly entregaId: TarefaWebhook["entregaId"] }> {}
+
+export class ConcorrenciaEntregaWebhook extends Data.TaggedError(
+  "ConcorrenciaEntregaWebhook",
+)<{
+  readonly entregaId: TarefaWebhook["entregaId"];
+  readonly operacao: "iniciar_tentativa" | "esgotar";
+}> {}
 
 const iniciarTentativa = (
   tx: TransacaoComContexto,
@@ -75,7 +83,9 @@ const iniciarTentativa = (
       .from(entregasWebhook)
       .where(eq(entregasWebhook.id, tarefa.entregaId));
     if (atual === undefined)
-      return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
+      return yield* new EntregaWebhookNaoEncontrada({
+        entregaId: tarefa.entregaId,
+      });
     const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
     if (situacao === null) return null;
     if (numero <= atual.tentativas) {
@@ -89,20 +99,18 @@ const iniciarTentativa = (
           ),
         );
       if (tentativa === undefined)
-        return yield* Effect.fail(
-          new TentativaWebhookRepetida(
-            numero,
-            atual.tentativas,
-            atual.situacao,
-            "sem_registro",
-            null,
-          ),
-        );
-      return yield* Effect.fail(
-        new TentativaWebhookRepetida(
+        return yield* new TentativaWebhookRepetida({
           numero,
-          atual.tentativas,
-          atual.situacao,
+          numeroAtual: atual.tentativas,
+          situacao: atual.situacao,
+          motivo: "sem_registro",
+          resultado: null,
+        });
+      return yield* new TentativaWebhookRepetida({
+        numero,
+        numeroAtual: atual.tentativas,
+        situacao: atual.situacao,
+        motivo:
           tentativa.resultado === null
             ? "em_andamento"
             : tentativa.resultado === "encerrada_por_nova_tentativa" ||
@@ -110,9 +118,8 @@ const iniciarTentativa = (
                 tentativa.resultado === "esgotada"
               ? "encerrada"
               : "concluida",
-          tentativa.resultado,
-        ),
-      );
+        resultado: tentativa.resultado,
+      });
     }
     const [gravada] = yield* consultas
       .update(entregasWebhook)
@@ -136,9 +143,10 @@ const iniciarTentativa = (
         destinoId: entregasWebhook.destinoId,
       });
     if (gravada === undefined)
-      return yield* Effect.fail(
-        new Error("A tentativa de webhook concorreu com outra execução"),
-      );
+      return yield* new ConcorrenciaEntregaWebhook({
+        entregaId: tarefa.entregaId,
+        operacao: "iniciar_tentativa",
+      });
     yield* consultas
       .update(tentativasWebhook)
       .set({ resultado: "encerrada_por_nova_tentativa", finalizadaEm: agora })
@@ -270,9 +278,9 @@ export const esgotarEntregaWebhook = (
         .from(entregasWebhook)
         .where(eq(entregasWebhook.id, tarefa.entregaId));
       if (atual === undefined)
-        return yield* Effect.fail(
-          new Error("Entrega de webhook não encontrada"),
-        );
+        return yield* new EntregaWebhookNaoEncontrada({
+          entregaId: tarefa.entregaId,
+        });
       const situacao = transicionarEntrega(atual.situacao, { type: "esgotar" });
       if (situacao !== null) {
         const [gravada] = yield* consultas
@@ -287,9 +295,10 @@ export const esgotarEntregaWebhook = (
           )
           .returning({ id: entregasWebhook.id });
         if (gravada === undefined)
-          return yield* Effect.fail(
-            new Error("O esgotamento concorreu com outra execução da entrega"),
-          );
+          return yield* new ConcorrenciaEntregaWebhook({
+            entregaId: tarefa.entregaId,
+            operacao: "esgotar",
+          });
       }
       yield* consultas
         .update(tentativasWebhook)
@@ -309,70 +318,48 @@ export const esgotarEntregaWebhook = (
     }),
   );
 
-export class WebhookRecusado extends Error {
-  constructor(
-    readonly codigoResposta: number,
-    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null,
-    readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null,
-  ) {
-    super("Destino recusou o webhook");
-  }
-}
+export class WebhookRecusado extends Data.TaggedError("WebhookRecusado")<{
+  readonly codigoResposta: number;
+  readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null;
+  readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null;
+}> {}
 
-export class FalhaRegistroTentativaWebhook extends Error {
-  readonly _tag = "FalhaRegistroTentativaWebhook";
-  constructor(
-    readonly causaOriginal:
-      | Effect.Error<ReturnType<EnviarWebhook>>
-      | Cause.TimeoutError
-      | WebhookRecusado,
-    readonly falhaRegistro:
-      ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente,
-  ) {
-    super("Falha ao registrar resultado da tentativa de webhook", {
-      cause: causaOriginal,
-    });
-  }
-}
+export class FalhaRegistroTentativaWebhook extends Data.TaggedError(
+  "FalhaRegistroTentativaWebhook",
+)<{
+  readonly causaOriginal:
+    | Effect.Error<ReturnType<EnviarWebhook>>
+    | Cause.TimeoutError
+    | WebhookRecusado;
+  readonly falhaRegistro:
+    ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente;
+}> {}
 
-export class FalhaConclusaoRespostaWebhook extends Error {
-  readonly _tag = "FalhaConclusaoRespostaWebhook";
-  constructor(
-    readonly codigoResposta: number,
-    readonly falhaConclusao:
-      ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente,
-    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null,
-    readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null,
-  ) {
-    super("Falha ao concluir o registro da resposta de webhook", {
-      cause: falhaConclusao,
-    });
-  }
-}
+export class FalhaConclusaoRespostaWebhook extends Data.TaggedError(
+  "FalhaConclusaoRespostaWebhook",
+)<{
+  readonly codigoResposta: number;
+  readonly falhaConclusao:
+    ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente;
+  readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null;
+  readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null;
+}> {}
 
-export class ResultadoHttpNaoRegistrado extends Error {
-  readonly _tag = "ResultadoHttpNaoRegistrado";
-  constructor() {
-    super("Resultado HTTP da tentativa não está registrado");
-  }
-}
+export class ResultadoHttpNaoRegistrado extends Data.TaggedError(
+  "ResultadoHttpNaoRegistrado",
+)<{}> {}
 
-export class FalhaRegistroLiberacaoWebhook extends Error {
-  readonly _tag = "FalhaRegistroLiberacaoWebhook";
-  constructor(
-    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook,
-    readonly falhaRegistro:
-      | ErroBanco
-      | FalhaPublicacaoEventos
-      | FalhaTransacaoAmbiente
-      | Cause.TimeoutError
-      | ResultadoHttpNaoRegistrado,
-  ) {
-    super("Falha ao registrar a liberação da resposta de webhook", {
-      cause: falhaRegistro,
-    });
-  }
-}
+export class FalhaRegistroLiberacaoWebhook extends Data.TaggedError(
+  "FalhaRegistroLiberacaoWebhook",
+)<{
+  readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook;
+  readonly falhaRegistro:
+    | ErroBanco
+    | FalhaPublicacaoEventos
+    | FalhaTransacaoAmbiente
+    | Cause.TimeoutError
+    | ResultadoHttpNaoRegistrado;
+}> {}
 
 export const executarTentativaWebhook = (
   banco: BancoComContexto,
@@ -454,10 +441,10 @@ export const executarTentativaWebhook = (
               Effect.timeout("5 seconds"),
               Effect.mapError(
                 (falhaRegistro) =>
-                  new FalhaRegistroLiberacaoWebhook(
+                  new FalhaRegistroLiberacaoWebhook({
                     falhaLiberacao,
                     falhaRegistro,
-                  ),
+                  }),
               ),
               Effect.result,
             );
@@ -546,7 +533,10 @@ export const executarTentativaWebhook = (
       yield* concluir(resultadoTentativa, null).pipe(
         Effect.mapError(
           (falhaRegistro) =>
-            new FalhaRegistroTentativaWebhook(causa, falhaRegistro),
+            new FalhaRegistroTentativaWebhook({
+              causaOriginal: causa,
+              falhaRegistro,
+            }),
         ),
       );
       return yield* Effect.fail(resultado.failure);
@@ -568,12 +558,12 @@ export const executarTentativaWebhook = (
     if (codigo >= 200 && codigo < 300) {
       if (Result.isFailure(fechamento)) {
         return yield* Effect.fail(
-          new FalhaConclusaoRespostaWebhook(
-            codigo,
-            fechamento.failure,
+          new FalhaConclusaoRespostaWebhook({
+            codigoResposta: codigo,
+            falhaConclusao: fechamento.failure,
             falhaLiberacao,
             falhaRegistroLiberacao,
-          ),
+          }),
         );
       }
       if (falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook) {
@@ -582,14 +572,17 @@ export const executarTentativaWebhook = (
       if (falhaLiberacao !== null) return yield* Effect.fail(falhaLiberacao);
       return;
     }
-    const recusado = new WebhookRecusado(
-      codigo,
+    const recusado = new WebhookRecusado({
+      codigoResposta: codigo,
       falhaLiberacao,
       falhaRegistroLiberacao,
-    );
+    });
     if (Result.isFailure(fechamento)) {
       return yield* Effect.fail(
-        new FalhaRegistroTentativaWebhook(recusado, fechamento.failure),
+        new FalhaRegistroTentativaWebhook({
+          causaOriginal: recusado,
+          falhaRegistro: fechamento.failure,
+        }),
       );
     }
     return yield* Effect.fail(recusado);
