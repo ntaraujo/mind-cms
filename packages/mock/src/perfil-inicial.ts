@@ -1,20 +1,18 @@
 import {
   aplicarMascaramento,
-  errosBase,
-  type ObjetivoAluno,
+  errosRecomendacao,
   type PerfilAluno,
   type PerfilInicial,
-  type Pilar,
   type ResponderPerfilInicial,
   type ResultadoPerfilInicial,
+  type RegraRecomendacao,
   type TemaDesafio,
-  type TrilhaSugerida,
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 
 import type { Catalogo, CursoCatalogo } from "./dados/catalogo";
-import { regrasRecomendacao } from "./dados/contas";
+import { selecionarTrilhaParaPerfil } from "./decisao-recomendacao";
 
 /**
  * A lista fechada de temas, com os radicais que encaixam a resposta aberta
@@ -55,23 +53,6 @@ const sinaisPorTema: readonly [TemaDesafio, readonly string[]][] = [
   ],
 ];
 
-/** O pilar que cada tema puxa quando os objetivos não decidem. */
-const pilarDoTema: Readonly<Record<TemaDesafio, Pilar>> = {
-  "pressao-e-decisao": "flow",
-  "foco-e-energia": "flow",
-  "conversas-e-conflito": "flow",
-  "sentido-no-trabalho": "focus",
-  "time-e-confianca": "mastery",
-};
-
-const rotuloDoTema: Readonly<Record<TemaDesafio, string>> = {
-  "pressao-e-decisao": "pressão e decisões",
-  "foco-e-energia": "foco e energia",
-  "sentido-no-trabalho": "sentido no trabalho",
-  "conversas-e-conflito": "conversas e conflitos",
-  "time-e-confianca": "confiança no time",
-};
-
 const palavras = (texto: string) =>
   texto
     .normalize("NFD")
@@ -97,70 +78,30 @@ const classificarDesafio = (texto: string): TemaDesafio | null => {
   return melhor;
 };
 
-/**
- * A trilha sugerida pelo perfil: a primeira regra cujo objetivo a pessoa
- * marcou e cujo curso está no pacote; sem regra, o tema puxa a jornada; sem
- * tema, o primeiro curso do pacote. O porquê cita as respostas.
- */
 const sugerirTrilha = (
   perfil: PerfilAluno,
   visiveis: readonly CursoCatalogo[],
   catalogo: Catalogo,
-): TrilhaSugerida => {
-  const doTema =
-    perfil.tema === null
-      ? ""
-      : ` E você contou que vive agora um desafio de ${rotuloDoTema[perfil.tema]}.`;
-  const origem = (motivo: string): TrilhaSugerida["origem"] => ({
-    camada: "aluno",
-    definidaPor: "perfil inicial",
-    textoVisivel: motivo,
-  });
-
-  for (const regra of regrasRecomendacao) {
-    if (!perfil.objetivos.includes(regra.objetivo)) continue;
-    const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
-    if (curso === undefined) continue;
-    const motivo = `${regra.motivo}${doTema}`;
+  regras: readonly RegraRecomendacao[],
+) => {
+  const cursos = visiveis.map((curso) => {
+    const jornada = catalogo.jornadas.find(
+      (item) => item.id === curso.base.jornadaId,
+    );
+    if (jornada === undefined)
+      throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
     return {
-      jornadaId: curso.base.jornadaId,
       cursoId: curso.base.id,
-      motivo,
-      origem: origem(motivo),
+      jornadaId: jornada.id,
+      pilar: jornada.pilar,
     };
-  }
-
-  const pilar = perfil.tema === null ? null : pilarDoTema[perfil.tema];
-  const daJornada =
-    pilar === null
-      ? undefined
-      : visiveis.find((curso) =>
-          catalogo.jornadas.some(
-            (jornada) =>
-              jornada.id === curso.base.jornadaId && jornada.pilar === pilar,
-          ),
-        );
-  const [primeiro] = visiveis;
-  const curso = daJornada === undefined ? primeiro : daJornada;
-  if (curso === undefined) {
-    throw new ORPCError("CONFLITO", {
-      ...errosBase.CONFLITO,
-      message: "A empresa não tem nenhum curso no pacote",
-    });
-  }
-  const jornada = catalogo.jornadas.find(
-    (item) => item.id === curso.base.jornadaId,
-  );
-  if (jornada === undefined) {
-    throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
-  }
-  const motivo = `Um bom começo na jornada ${jornada.nome} · ${jornada.tema}.${doTema}`;
-  return {
-    jornadaId: curso.base.jornadaId,
-    cursoId: curso.base.id,
-    motivo,
-    origem: origem(motivo),
-  };
+  });
+  const selecao = selecionarTrilhaParaPerfil(perfil, regras, cursos);
+  if (selecao !== null) return selecao.sugestao;
+  throw new ORPCError("REGRA_RECOMENDACAO_INDISPONIVEL", {
+    ...errosRecomendacao.REGRA_RECOMENDACAO_INDISPONIVEL,
+    defined: true,
+  });
 };
 
 /** O perfil pertence ao aluno; a instância do mock delimita seu estado. */
@@ -177,15 +118,11 @@ export const criarMockPerfilInicial = (
       : { estado: "respondido", perfil };
   };
 
-  const objetivos = (usuarioId: UsuarioId): readonly ObjetivoAluno[] => {
-    const perfil = ler(usuarioId);
-    return perfil.estado === "respondido" ? perfil.perfil.objetivos : [];
-  };
-
   const responder = (
     usuarioId: UsuarioId,
     input: ResponderPerfilInicial,
     cursosVisiveis: readonly CursoCatalogo[],
+    regras: readonly RegraRecomendacao[],
   ): ResultadoPerfilInicial => {
     const perfil: PerfilAluno = {
       cargo: input.cargo,
@@ -198,14 +135,13 @@ export const criarMockPerfilInicial = (
           ? null
           : classificarDesafio(aplicarMascaramento(input.desafio).saida.texto),
     };
-    const sugestao = sugerirTrilha(perfil, cursosVisiveis, catalogo);
+    const sugestao = sugerirTrilha(perfil, cursosVisiveis, catalogo, regras);
     perfis.set(usuarioId, perfil);
     return { perfil, sugestao };
   };
 
   return {
     ler,
-    objetivos,
     responder,
     excluir: (usuarioId: UsuarioId) => perfis.delete(usuarioId),
   };

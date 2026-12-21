@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
+import { pilarSchema } from "./conteudo";
 import { eventoAoVivoResumoSchema } from "./eventos-ao-vivo";
 import {
   aulaIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
+  eventoDominioIdSchema,
   jornadaIdSchema,
   moduloIdSchema,
   usuarioIdSchema,
@@ -43,13 +46,17 @@ export const inicioAlunoSchema = z.strictObject({
     .array(
       z.strictObject({
         cursoId: cursoIdSchema,
-        motivo: z.string().min(1),
+        motivo: z.string().min(1).nullable(),
         origem: origemSchema,
       }),
     )
     .readonly(),
 });
 export type InicioAluno = z.infer<typeof inicioAlunoSchema>;
+export const inicioAdministrativoSchema = inicioAlunoSchema.omit({
+  lembreteReflexao: true,
+});
+export type InicioAdministrativo = z.infer<typeof inicioAdministrativoSchema>;
 
 /** A ordem em que o catálogo aparece para o aluno, da maior prioridade. */
 export const ordemCatalogoSchema = z.strictObject({
@@ -82,6 +89,16 @@ export const temaDesafioSchema = z.enum([
   "time-e-confianca",
 ]);
 export type TemaDesafio = z.infer<typeof temaDesafioSchema>;
+
+const frasesJustificativa = new Intl.Segmenter("pt-BR", {
+  granularity: "sentence",
+});
+export const justificativaPerfilSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(280)
+  .refine((texto) => [...frasesJustificativa.segment(texto)].length === 1);
 
 export const perfilAlunoSchema = z.strictObject({
   cargo: z.string().trim().min(1).max(80),
@@ -120,6 +137,30 @@ export const trilhaSugeridaSchema = z.strictObject({
 });
 export type TrilhaSugerida = z.infer<typeof trilhaSugeridaSchema>;
 
+export const provenienciaRecomendacaoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("atribuicao") }),
+  z.strictObject({ tipo: z.literal("regra"), regraId: z.string().min(1) }),
+  z.strictObject({
+    tipo: z.literal("sinal"),
+    sinalId: eventoDominioIdSchema,
+    regraId: z.string().min(1).nullable(),
+  }),
+]);
+export const recomendacaoCalculadaSchema = trilhaSugeridaSchema
+  .omit({ motivo: true })
+  .extend({
+    proveniencia: provenienciaRecomendacaoSchema,
+    proveniencias: z
+      .array(
+        z.strictObject({
+          cursoId: cursoIdSchema,
+          proveniencia: provenienciaRecomendacaoSchema,
+        }),
+      )
+      .readonly(),
+  });
+export type RecomendacaoCalculada = z.infer<typeof recomendacaoCalculadaSchema>;
+
 export const resultadoPerfilInicialSchema = z.strictObject({
   perfil: perfilAlunoSchema,
   sugestao: trilhaSugeridaSchema,
@@ -127,6 +168,33 @@ export const resultadoPerfilInicialSchema = z.strictObject({
 export type ResultadoPerfilInicial = z.infer<
   typeof resultadoPerfilInicialSchema
 >;
+
+export const erroBloqueioRecomendacao = {
+  RECOMENDACAO_BLOQUEIO_INDISPONIVEL: {
+    status: 503,
+    message: "Bloqueio de recomendação indisponível",
+  },
+} as const;
+
+export const errosLeituraRecomendacao = {
+  ...erroBloqueioRecomendacao,
+  RECOMENDACAO_INDISPONIVEL: {
+    status: 503,
+    message: "Recomendação indisponível",
+  },
+  RECOMENDACAO_PRAZO_EXCEDIDO: {
+    status: 504,
+    message: "Prazo da recomendação excedido",
+  },
+} as const;
+
+export const errosRecomendacao = {
+  ...errosLeituraRecomendacao,
+  REGRA_RECOMENDACAO_INDISPONIVEL: {
+    status: 503,
+    message: "Configuração de regras de recomendação indisponível",
+  },
+} as const;
 
 const objetoSinalSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
@@ -139,6 +207,38 @@ export const indicadorSinalSchema = z.strictObject({
   nivel: z.enum(["baixo", "medio", "alto"]),
 });
 export type IndicadorSinal = z.infer<typeof indicadorSinalSchema>;
+
+export const regraRecomendacaoSchema = z.strictObject({
+  id: z.string().min(1),
+  ordem: z.int().nonnegative(),
+  condicao: z.discriminatedUnion("tipo", [
+    z.strictObject({
+      tipo: z.literal("objetivo"),
+      objetivo: objetivoAlunoSchema,
+    }),
+    z.strictObject({
+      tipo: z.literal("indicador"),
+      indicador: indicadorSinalSchema.shape.indicador,
+      nivel: indicadorSinalSchema.shape.nivel,
+      requerLideranca: z.boolean(),
+    }),
+  ]),
+  alvo: z.discriminatedUnion("tipo", [
+    z.strictObject({ tipo: z.literal("curso"), cursoId: cursoIdSchema }),
+    z.strictObject({ tipo: z.literal("pilar"), pilar: pilarSchema }),
+  ]),
+  textoVisivel: z.string().min(1),
+});
+export type RegraRecomendacao = z.infer<typeof regraRecomendacaoSchema>;
+
+export const regrasRecomendacaoPorEmpresaSchema = z
+  .array(
+    z.strictObject({
+      empresaId: empresaIdSchema,
+      regras: z.array(regraRecomendacaoSchema).readonly(),
+    }),
+  )
+  .readonly();
 
 export const sinalIntegracaoSchema = z.discriminatedUnion("tipo", [
   z.strictObject({
@@ -194,22 +294,45 @@ export const sinalRecebidoPayloadSchema = z.union([
 ]);
 export type SinalRecebidoPayload = z.infer<typeof sinalRecebidoPayloadSchema>;
 
+export const prioridadeDefinidaPayloadSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  cursoId: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  textoVisivel: z.string().min(1).nullable(),
+});
+export type PrioridadeDefinidaPayload = z.infer<
+  typeof prioridadeDefinidaPayloadSchema
+>;
+
 export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
-  inicio: rotaAutenticada((base) => base.output(inicioAlunoSchema)),
-  ordemCatalogo: rotaAutenticada((base) => base.output(ordemCatalogoSchema)),
+  inicio: rotaAutenticada((base) =>
+    base.errors(errosLeituraRecomendacao).output(inicioAlunoSchema),
+  ),
+  ordemCatalogo: rotaAutenticada((base) =>
+    base.errors(errosLeituraRecomendacao).output(ordemCatalogoSchema),
+  ),
   /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
   inicioDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(inicioAlunoSchema),
+    base
+      .errors(errosLeituraRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(inicioAdministrativoSchema),
   ),
   ordemCatalogoDoAluno: rotaAutenticada((base) =>
-    base.input(visaoAlunoSchema).output(ordemCatalogoSchema),
+    base
+      .errors(errosLeituraRecomendacao)
+      .input(visaoAlunoSchema)
+      .output(ordemCatalogoSchema),
   ),
-  perfilInicial: rotaAutenticada((base) => base.output(perfilInicialSchema)),
+  perfilInicial: rotaAutenticada((base) =>
+    base.errors(erroBloqueioRecomendacao).output(perfilInicialSchema),
+  ),
   responderPerfilInicial: rotaAutenticada((base) =>
     base
+      .errors(errosRecomendacao)
       .input(responderPerfilInicialSchema)
       .output(resultadoPerfilInicialSchema),
   ),
