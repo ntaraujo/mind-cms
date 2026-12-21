@@ -1,3 +1,5 @@
+import { Effect, Result } from "effect";
+
 const origemUploadMock = "mind-midia-mock://navegador";
 const caminhoUpload = "/upload/";
 
@@ -65,6 +67,16 @@ export const responderFalhaLeitura = (
   return resposta;
 };
 
+const falhaLeitura =
+  (mensagem: string) =>
+  (causa: unknown): FalhaLeituraUpload => ({
+    tipo: "falhou",
+    causa:
+      causa instanceof Error || causa instanceof DOMException
+        ? causa
+        : new Error(mensagem, { cause: causa }),
+  });
+
 export const lerCorpoUpload = async (
   pedido: Request,
   restanteMs: number,
@@ -76,18 +88,17 @@ export const lerCorpoUpload = async (
       causa: new Error("O corpo da requisição já foi aberto"),
     };
   }
-  let leitor: ReadableStreamDefaultReader<Uint8Array>;
-  try {
-    leitor = pedido.body.getReader();
-  } catch (causa) {
-    return {
-      tipo: "falhou",
-      causa:
-        causa instanceof Error || causa instanceof DOMException
-          ? causa
-          : new Error("Falha ao abrir o corpo do upload", { cause: causa }),
-    };
-  }
+  const corpo = pedido.body;
+  const abertura = Effect.runSync(
+    Effect.result(
+      Effect.try({
+        try: () => corpo.getReader(),
+        catch: falhaLeitura("Falha ao abrir o corpo do upload"),
+      }),
+    ),
+  );
+  if (Result.isFailure(abertura)) return abertura.failure;
+  const leitor = abertura.success;
   const partes: BlobPart[] = [];
   const prazo = AbortSignal.any([
     pedido.signal,
@@ -102,8 +113,7 @@ export const lerCorpoUpload = async (
     });
   };
 
-  prazo.addEventListener("abort", cancelar, { once: true });
-  try {
+  const ler = async (): Promise<CorpoUpload> => {
     if (prazo.aborted) return { tipo: "vencido" };
     for (;;) {
       const { done, value } = await leitor.read();
@@ -113,16 +123,22 @@ export const lerCorpoUpload = async (
       if (done) return { tipo: "recebido", bytes: new Blob(partes) };
       partes.push(value.slice());
     }
-  } catch (causa) {
-    return {
-      tipo: "falhou",
-      causa:
-        causa instanceof Error || causa instanceof DOMException
-          ? causa
-          : new Error("Falha ao ler upload", { cause: causa }),
-    };
-  } finally {
-    prazo.removeEventListener("abort", cancelar);
-    leitor.releaseLock();
-  }
+  };
+
+  prazo.addEventListener("abort", cancelar, { once: true });
+  return Effect.runPromise(
+    Effect.tryPromise({
+      try: ler,
+      catch: falhaLeitura("Falha ao ler upload"),
+    }).pipe(
+      Effect.result,
+      Effect.map(Result.merge),
+      Effect.ensuring(
+        Effect.sync(() => {
+          prazo.removeEventListener("abort", cancelar);
+          leitor.releaseLock();
+        }),
+      ),
+    ),
+  );
 };
