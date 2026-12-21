@@ -1,9 +1,9 @@
 import { certificadoIdSchema } from "@mind/contrato";
 
 import type { certificados } from "../../servidor/modulos/progresso/schema";
-import type { montarHistoriaDemonstracao } from "./historia";
+import type { HistoriaDemonstracao } from "./historia";
 
-type Historia = Awaited<ReturnType<typeof montarHistoriaDemonstracao>>;
+type Historia = HistoriaDemonstracao;
 
 export const projetarCertificadosDemonstracao = (
   historia: Historia,

@@ -24,7 +24,9 @@ export const carregarIdentidadesDemonstracao = async (
   senhas: { aluno: string; admin: string; plataforma: string },
   agora: Date,
 ) => {
-  const participantesDemonstracao = await carregarParticipantesDemonstracao();
+  const participantesDemonstracao = await Effect.runPromise(
+    carregarParticipantesDemonstracao(),
+  );
   const criadoEm = new Date(agora.getTime() - 72 * 86_400_000);
   const vinculadoEm = new Date(criadoEm.getTime() + 1);
   const perfis = [
