@@ -1,0 +1,490 @@
+{
+  "fonte": "gravacao-decisao.md",
+  "sha256_fonte": "25545b58da9732d6b09e133ecfb0b2c8a006a2bad8bf6f379d39fc46fae66e17",
+  "aprovacao": "Coordenação confirmou o texto candidato; revisor independente confirmou aprovação editorial da versão examinada. Revisão adicional antes da síntese conforme coordenação.",
+  "duracao_prevista_fonte": "45 minutos: estimativa editorial, sem medição de mídia.",
+  "regras": [
+    "A lista de quatro perguntas é falada por Marina em ordem.",
+    "Orientações de produção permanecem separadas e não são vocalizadas.",
+    "As marcações de tempo da fonte são planejamento editorial, não duração medida.",
+    "Os nomes WAV são índices locais deste manifesto; o diretório e a identidade da gravação dependem da configuração acordada."
+  ],
+  "falas": [
+    {
+      "indice": 1,
+      "wav": "0001.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Facilitadora — Marina",
+      "linha": 16,
+      "secao_original": "00:00–04:00 · Abertura",
+      "texto": "Boas-vindas à nossa conversa sobre decidir com informação incompleta. Hoje vamos trabalhar uma pergunta prática: quando já temos informação suficiente para escolher, agir e combinar uma revisão?"
+    },
+    {
+      "indice": 2,
+      "wav": "0002.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 18,
+      "secao_original": "00:00–04:00 · Abertura",
+      "texto": "Ao longo da sessão, vamos distinguir decisões reversíveis das que têm consequências difíceis de desfazer. Também vamos separar o que precisamos saber agora do que seria interessante descobrir depois. Ao final, cada pessoa terá um pequeno registro para levar a uma decisão da sua rotina."
+    },
+    {
+      "indice": 3,
+      "wav": "0003.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 20,
+      "secao_original": "00:00–04:00 · Abertura",
+      "texto": "Usem os exemplos como exercício. Na vida real, considerem as pessoas afetadas, as responsabilidades do seu contexto e o custo de cada escolha."
+    },
+    {
+      "indice": 4,
+      "wav": "0004.wav",
+      "falante": "Lia",
+      "papel": "participante",
+      "rotulo_original": "Participante — Lia",
+      "linha": 26,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto": "Minha equipe precisa escolher como organizar os pedidos que chegam durante a semana. Temos duas opções viáveis, mas sempre aparece alguém sugerindo mais uma ferramenta. Como saber se já dá para decidir?"
+    },
+    {
+      "indice": 5,
+      "wav": "0005.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 28,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto": "Comecem pelo resultado que querem observar. Por exemplo: conseguir identificar quem está responsável por cada pedido e quando ele precisa de resposta. Depois, escolham os critérios que realmente distinguem as opções: clareza de responsabilidade, esforço para começar e facilidade de mudar de ideia."
+    },
+    {
+      "indice": 6,
+      "wav": "0006.wav",
+      "falante": "Lia",
+      "papel": "participante",
+      "rotulo_original": "Lia",
+      "linha": 30,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto": "Então eu posso perguntar se cada opção atende a esses critérios com o que já sabemos?"
+    },
+    {
+      "indice": 7,
+      "wav": "0007.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 32,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto": "Exatamente. Identifiquem também o custo de esperar: pedidos podem continuar sem responsável enquanto a equipe compara soluções. Se as duas opções atendem aos critérios essenciais e a escolha é reversível, um teste pequeno pode produzir a informação que falta."
+    },
+    {
+      "indice": 8,
+      "wav": "0008.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 34,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto": "Uma informação necessária altera a escolha ou ajuda a manter o teste dentro de um limite aceitável. Uma curiosidade pode ser útil em outro momento. Por exemplo, saber quanto esforço levará para migrar os pedidos do teste é relevante para escolher; conhecer todas as funções de cada ferramenta pode ficar para depois."
+    },
+    {
+      "indice": 9,
+      "wav": "0009.wav",
+      "falante": "Caio",
+      "papel": "participante",
+      "rotulo_original": "Participante — Caio",
+      "linha": 40,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "Se uma decisão é reversível, basta escolher rápido?"
+    },
+    {
+      "indice": 10,
+      "wav": "0010.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 42,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "A reversibilidade pede uma segunda pergunta: quanto custa voltar atrás? Um teste de uma semana com pedidos fictícios ou de baixo impacto pode ser simples de interromper. Mudar todo o fluxo da equipe de uma vez exige considerar treinamento, trabalho de migração e efeito sobre quem depende das respostas."
+    },
+    {
+      "indice": 11,
+      "wav": "0011.wav",
+      "falante": "Caio",
+      "papel": "participante",
+      "rotulo_original": "Caio",
+      "linha": 44,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "Podemos limitar o teste a um grupo e combinar como encerrar?"
+    },
+    {
+      "indice": 12,
+      "wav": "0012.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 46,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "Essa é uma boa forma de tornar o aprendizado mais controlado. Definam o grupo, o período, quem acompanha os pedidos e como retornar ao processo anterior. Avisem às pessoas envolvidas qual é o combinado."
+    },
+    {
+      "indice": 13,
+      "wav": "0013.wav",
+      "falante": "Bia",
+      "papel": "participante",
+      "rotulo_original": "Participante — Bia",
+      "linha": 48,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "E se a decisão envolver uma contratação ou uma reestruturação?"
+    },
+    {
+      "indice": 14,
+      "wav": "0014.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 50,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto": "Essas escolhas podem trazer consequências duradouras para pessoas e para o trabalho. Reservem mais tempo para examinar impactos, ouvir perspectivas divergentes e esclarecer quem tem responsabilidade pela decisão. A revisão também precisa ser planejada, reconhecendo que voltar atrás pode ter custo alto ou alcance limitado."
+    },
+    {
+      "indice": 15,
+      "wav": "0015.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 56,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "Vamos usar um caso fictício. A equipe de uma pequena empresa recebe pedidos internos por vários canais. Durante uma semana, quer experimentar uma fila única. Duas opções atendem à necessidade de registrar responsável e prazo. A opção A já está disponível para o grupo; a opção B exige uma preparação adicional. Ambas podem ser abandonadas ao fim do teste."
+    },
+    {
+      "indice": 16,
+      "wav": "0016.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 58,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "Proponho o seguinte registro: “Vamos testar a opção A durante uma semana com um grupo pequeno. A busca termina agora porque conhecemos o suficiente sobre responsabilidade, prazo e custo de retorno. Lia acompanha o registro dos pedidos. Na sexta-feira, o grupo avalia se encontrou os responsáveis e se os pedidos ficaram visíveis”."
+    },
+    {
+      "indice": 17,
+      "wav": "0017.wav",
+      "falante": "Lia",
+      "papel": "participante",
+      "rotulo_original": "Lia",
+      "linha": 60,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "E se na terça alguém sugerir uma terceira opção?"
+    },
+    {
+      "indice": 18,
+      "wav": "0018.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 62,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "Registrem a sugestão para a revisão combinada. Se surgir uma informação nova relevante — por exemplo, uma limitação que impeça o grupo de acompanhar os pedidos —, tragam a questão antes. O gatilho precisa estar relacionado ao propósito ou ao limite do teste."
+    },
+    {
+      "indice": 19,
+      "wav": "0019.wav",
+      "falante": "Caio",
+      "papel": "participante",
+      "rotulo_original": "Caio",
+      "linha": 64,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "Como a gente comunica que decidiu?"
+    },
+    {
+      "indice": 20,
+      "wav": "0020.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 66,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto": "Digam qual opção será testada, por quem, por quanto tempo, como voltar atrás e quando revisar. Compartilhem o registro com as pessoas envolvidas para que todos saibam qual ação está em curso."
+    },
+    {
+      "indice": 21,
+      "wav": "0021.wav",
+      "falante": "Davi",
+      "papel": "participante",
+      "rotulo_original": "Participante — Davi",
+      "linha": 72,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "Marcamos uma revisão, mas o assunto volta em toda reunião. Como manter a clareza?"
+    },
+    {
+      "indice": 22,
+      "wav": "0022.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 74,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "Na comunicação inicial, indiquem a data e os acontecimentos que justificam uma revisão antecipada. No caso da fila, sexta-feira é o momento combinado. Uma mudança relevante seria a impossibilidade de identificar responsáveis durante o teste. Uma preferência pessoal por outra ferramenta pode ser anotada para sexta."
+    },
+    {
+      "indice": 23,
+      "wav": "0023.wav",
+      "falante": "Davi",
+      "papel": "participante",
+      "rotulo_original": "Davi",
+      "linha": 76,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "E se a informação nova mostrar que nosso critério estava incompleto?"
+    },
+    {
+      "indice": 24,
+      "wav": "0024.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 78,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "Atualizem o registro: descrevam a informação, o impacto percebido e quem precisa participar da nova escolha. A revisão pode confirmar a decisão, ajustá-la ou encerrá-la. O importante é deixar claro qual decisão vale depois da conversa."
+    },
+    {
+      "indice": 25,
+      "wav": "0025.wav",
+      "falante": "Bia",
+      "papel": "participante",
+      "rotulo_original": "Bia",
+      "linha": 80,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "Uma data de revisão serve também para uma decisão difícil de reverter?"
+    },
+    {
+      "indice": 26,
+      "wav": "0026.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 82,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto": "Serve para acompanhar seus efeitos e avaliar ações possíveis. Para escolhas de impacto duradouro, definam antecipadamente quem será ouvido, quais sinais serão acompanhados e quais ajustes continuam viáveis."
+    },
+    {
+      "indice": 27,
+      "wav": "0027.wav",
+      "falante": "Nara",
+      "papel": "participante",
+      "rotulo_original": "Participante — Nara",
+      "linha": 88,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "Tenho medo de decidir e parecer que ignorei a opinião de alguém. O que devo registrar?"
+    },
+    {
+      "indice": 28,
+      "wav": "0028.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 90,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "Registre quem foi ouvido, os critérios usados e a razão da escolha. Depois, comunique a decisão e o momento de revisão às pessoas envolvidas. Quando a escolha tiver impacto relevante sobre alguém, inclua essa perspectiva antes de encerrar a busca."
+    },
+    {
+      "indice": 29,
+      "wav": "0029.wav",
+      "falante": "Nara",
+      "papel": "participante",
+      "rotulo_original": "Nara",
+      "linha": 92,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "E se as opiniões continuarem diferentes?"
+    },
+    {
+      "indice": 30,
+      "wav": "0030.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 94,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "As diferenças podem aparecer no registro junto com os critérios que orientaram a decisão. Quem tem a responsabilidade pela escolha explicita o caminho escolhido e o acompanhamento combinado."
+    },
+    {
+      "indice": 31,
+      "wav": "0031.wav",
+      "falante": "Ravi",
+      "papel": "participante",
+      "rotulo_original": "Participante — Ravi",
+      "linha": 96,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "Posso usar um prazo curto para qualquer decisão?"
+    },
+    {
+      "indice": 32,
+      "wav": "0032.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 98,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "Escolha o prazo considerando a importância, a reversibilidade, o custo de esperar e o que é necessário saber. Um teste limitado de uma semana e uma contratação exigem cuidados distintos. O prazo deve permitir as conversas e informações essenciais ao contexto."
+    },
+    {
+      "indice": 33,
+      "wav": "0033.wav",
+      "falante": "Ravi",
+      "papel": "participante",
+      "rotulo_original": "Ravi",
+      "linha": 100,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "E se eu perceber depois que minha hipótese estava errada?"
+    },
+    {
+      "indice": 34,
+      "wav": "0034.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 102,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto": "Leve a informação para o momento ou gatilho de revisão. Descreva a hipótese, o que foi observado e o ajuste possível. Aprender com a escolha faz parte de uma decisão revisável."
+    },
+    {
+      "indice": 35,
+      "wav": "0035.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 108,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Vamos fechar o registro em quatro perguntas:"
+    },
+    {
+      "indice": 36,
+      "wav": "0036.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 110,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "A decisão é reversível? Qual é o custo de voltar atrás?",
+      "marcador_original": "1."
+    },
+    {
+      "indice": 37,
+      "wav": "0037.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 111,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Quais informações são necessárias para escolher entre as melhores opções?",
+      "marcador_original": "2."
+    },
+    {
+      "indice": 38,
+      "wav": "0038.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 112,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Qual critério encerra a busca e marca que a decisão foi tomada?",
+      "marcador_original": "3."
+    },
+    {
+      "indice": 39,
+      "wav": "0039.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 113,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Em qual data ou situação a decisão será revisada?",
+      "marcador_original": "4."
+    },
+    {
+      "indice": 40,
+      "wav": "0040.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 115,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Acrescente a escolha, quem acompanha e como o combinado será comunicado. Para a próxima semana, compartilhe esse registro com as pessoas envolvidas e execute a primeira ação prevista."
+    },
+    {
+      "indice": 41,
+      "wav": "0041.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 117,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto": "Para refletir: qual decisão você vem adiando em busca de certeza absoluta? O que ganharia ao assumir uma escolha suficientemente informada, com revisão combinada?"
+    },
+    {
+      "indice": 42,
+      "wav": "0042.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 123,
+      "secao_original": "43:00–45:00 · Encerramento",
+      "texto": "Hoje vimos que decidir envolve escolher critérios, considerar o custo de esperar e entender a possibilidade de voltar atrás. Um teste delimitado ajuda a aprender em decisões reversíveis; escolhas de impacto duradouro pedem atenção proporcional às consequências."
+    },
+    {
+      "indice": 43,
+      "wav": "0043.wav",
+      "falante": "Marina",
+      "papel": "facilitadora",
+      "rotulo_original": "Marina",
+      "linha": 125,
+      "secao_original": "43:00–45:00 · Encerramento",
+      "texto": "Levem consigo o registro da decisão e comuniquem o momento ou o acontecimento que abrirá a revisão. Obrigada pela participação."
+    }
+  ],
+  "orientacoes_producao": [
+    {
+      "linha": 22,
+      "secao_original": "00:00–04:00 · Abertura",
+      "texto_original": "Apresentar o título da sessão. Reservar um minuto para leitura da pergunta na tela: “Qual decisão está esperando por mais informação?”."
+    },
+    {
+      "linha": 36,
+      "secao_original": "04:00–10:00 · O que é informação suficiente?",
+      "texto_original": "Exibir na tela: “Resultado desejado · critérios essenciais · custo de esperar · informação que muda a escolha”. Fazer uma pausa para os participantes anotarem um critério e uma informação necessária."
+    },
+    {
+      "linha": 52,
+      "secao_original": "10:00–16:00 · Reversibilidade e custo de voltar atrás",
+      "texto_original": "Mostrar duas perguntas: “O que é possível desfazer?” e “Qual é o custo de voltar atrás?”. Reservar dois minutos para uma anotação individual."
+    },
+    {
+      "linha": 68,
+      "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
+      "texto_original": "Manter o registro do caso na tela. Reservar três minutos para cada pessoa escrever uma decisão própria, seus critérios de encerramento da busca e a pessoa responsável por comunicá-la. Deixar um minuto para releitura silenciosa."
+    },
+    {
+      "linha": 84,
+      "secao_original": "23:00–30:00 · Quando revisar",
+      "texto_original": "Exibir: “Revisão por data combinada · informação nova relevante · mudança de contexto”. Reservar um minuto para cada pessoa completar seu próprio gatilho de revisão."
+    },
+    {
+      "linha": 104,
+      "secao_original": "30:00–37:00 · Perguntas da turma",
+      "texto_original": "Reservar dois minutos para leitura silenciosa dos registros. Em seguida, retomar as duas perguntas finais."
+    },
+    {
+      "linha": 119,
+      "secao_original": "37:00–43:00 · Aplique e reflita",
+      "texto_original": "Deixar as perguntas na tela por três minutos para escrita. Reservar mais um minuto para releitura."
+    },
+    {
+      "linha": 127,
+      "secao_original": "43:00–45:00 · Encerramento",
+      "texto_original": "Encerrar com o título da sessão e a referência à aula “Quando parar de decidir e quando revisar”."
+    }
+  ]
+}
