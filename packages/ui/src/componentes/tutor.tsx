@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { ORPCError } from "@orpc/client";
 import {
   BookOpen,
   FileText,
@@ -38,7 +39,7 @@ import {
   DialogTitle,
 } from "@/componentes/ui/dialog";
 import { Textarea } from "@/componentes/ui/textarea";
-import { chamar } from "@/contrato/erros";
+import { chamar, type CodigoErroBase } from "@/contrato/erros";
 import { useFiltroPrivacidade, type EstadoFiltro } from "@/privacidade/filtro";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,15 @@ const mensagemDaFalha: Readonly<Record<FalhaTutor, string>> = {
     "Esta conversa não existe mais: ela foi apagada ou passou do prazo de guarda. Comece uma conversa nova.",
   prazo: "O tutor demorou demais para responder e a pergunta foi encerrada.",
   servico_indisponivel: "O tutor está fora do ar agora.",
+};
+
+const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
+  NAO_AUTENTICADO:
+    "Sua sessão expirou. Entre novamente para apagar a conversa.",
+  SEM_PERMISSAO: "Você está sem permissão para apagar esta conversa.",
+  NAO_ENCONTRADO: "Esta conversa não foi encontrada.",
+  ENTRADA_INVALIDA: "O pedido de exclusão é inválido.",
+  CONFLITO: "Ocorreu um conflito ao apagar a conversa.",
 };
 
 interface Troca {
@@ -292,7 +302,9 @@ export function PainelTutor({
   );
   const [uso, setUso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [falhaApagamento, setFalhaApagamento] = useState<Error | null>(null);
   const [apagando, setApagando] = useState(false);
+  const [apagamentoEmAndamento, setApagamentoEmAndamento] = useState(false);
   const fimRef = useRef<HTMLDivElement>(null);
   const idCampo = useId();
 
@@ -308,7 +320,13 @@ export function PainelTutor({
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
     const pergunta = texto.trim();
-    if (pergunta === "" || fase !== "livre" || estado.fase !== "pronto") return;
+    if (
+      pergunta === "" ||
+      fase !== "livre" ||
+      apagamentoEmAndamento ||
+      estado.fase !== "pronto"
+    )
+      return;
     setErro(null);
     setFase("protegendo");
     let protegido: string;
@@ -415,28 +433,48 @@ export function PainelTutor({
   };
 
   const apagar = async () => {
-    if (conversaId === null) return;
-    const resultado = await chamar(
-      cliente.tutor.apagarConversa({ conversaId }),
-    );
-    setApagando(false);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos apagar a conversa: ${resultado.mensagem}`);
-      return;
-    }
-    // A conversa só sai da tela quando o apagamento ficou agendado.
-    if (resultado.valor.agenda === "falhou") {
-      setErro(
-        "Não conseguimos agendar o apagamento da conversa. Ela continua guardada; tente apagar de novo.",
+    if (conversaId === null || apagamentoEmAndamento) return;
+    setApagamentoEmAndamento(true);
+    setErro(null);
+    setFalhaApagamento(null);
+    try {
+      const resultado = await cliente.tutor.apagarConversa({ conversaId });
+      setApagando(false);
+      if (resultado.agenda === "falhou") {
+        setErro(
+          "A conversa foi apagada, mas o cancelamento da retenção falhou.",
+        );
+      }
+      setConversaId(null);
+      setTrocas([]);
+      setUso(null);
+    } catch (causa) {
+      setApagando(false);
+      if (causa instanceof ORPCError && causa.defined) {
+        const codigo: string = causa.code;
+        switch (codigo) {
+          case "NAO_AUTENTICADO":
+          case "SEM_PERMISSAO":
+          case "NAO_ENCONTRADO":
+          case "ENTRADA_INVALIDA":
+          case "CONFLITO":
+            setFalhaApagamento(
+              new Error(mensagemErroApagamento[codigo], { cause: causa }),
+            );
+            return;
+        }
+      }
+      setFalhaApagamento(
+        new Error("Não foi possível confirmar a exclusão da conversa.", {
+          cause: causa,
+        }),
       );
-      return;
+    } finally {
+      setApagamentoEmAndamento(false);
     }
-    setConversaId(null);
-    setTrocas([]);
-    setUso(null);
   };
 
-  const ocupado = fase !== "livre";
+  const ocupado = fase !== "livre" || apagamentoEmAndamento;
   const podeEnviar = estado.fase === "pronto" && !ocupado;
 
   return (
@@ -503,6 +541,11 @@ export function PainelTutor({
       {erro === null ? null : (
         <p role="alert" className="text-sm font-bold text-destructive">
           {erro}
+        </p>
+      )}
+      {falhaApagamento === null ? null : (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {falhaApagamento.message}
         </p>
       )}
 
@@ -574,7 +617,11 @@ export function PainelTutor({
             <DialogClose asChild>
               <Button variant="outline">Manter</Button>
             </DialogClose>
-            <Button variant="destructive" onClick={() => void apagar()}>
+            <Button
+              variant="destructive"
+              disabled={apagamentoEmAndamento}
+              onClick={() => void apagar()}
+            >
               Apagar conversa
             </Button>
           </DialogFooter>
