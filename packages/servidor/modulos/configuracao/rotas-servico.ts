@@ -1,5 +1,6 @@
 import {
   configuracaoServicoContrato,
+  FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
   type ClienteContrato,
   type ContextoInicialServico,
@@ -25,44 +26,55 @@ export const criarRotasConfiguracaoPorFato = (
   const rotaAtribuicoes = configuracaoServicoContrato.atribuicoesRecomendacao;
   return {
     atribuicoesRecomendacao: comServico(rotaAtribuicoes).handler(
-      async ({ context, errors, signal }) => {
+      ({ context, errors, signal }) => {
         const contexto = { capacidadeServico: context.capacidadeServico };
         const auditar = criarClienteAuditoria(contexto);
         const negar = () => {
           const negacao = errors.SEM_PERMISSAO();
-          return Effect.runPromise(
-            Effect.tryPromise({
-              try: () =>
-                auditar({
-                  acao: "acesso_negado",
-                  recurso: "configuracao.atribuicoesRecomendacao",
-                }),
-              catch: (causa) =>
-                new ORPCError("INTERNAL_SERVER_ERROR", {
-                  cause: new AggregateError([negacao, causa]),
-                }),
-            }).pipe(Effect.andThen(Effect.fail(negacao))),
-          );
+          return Effect.tryPromise({
+            try: () =>
+              auditar({
+                acao: "acesso_negado",
+                recurso: "configuracao.atribuicoesRecomendacao",
+              }),
+            catch: (causa) =>
+              new ORPCError("INTERNAL_SERVER_ERROR", {
+                cause: new FalhaNegacaoAuditada(
+                  negacao,
+                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                ),
+              }),
+          }).pipe(Effect.andThen(Effect.fail(negacao)));
         };
-        if (
-          context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido")
-        )
-          return negar();
-        const vinculo = await criarClienteVinculo(contexto)();
-        if (vinculo.situacao === "ausente") return negar();
-        if (context.capacidadeServico === null) return negar();
-        const transacao = transacaoDaCapacidade(context.capacidadeServico);
-        if (transacao === null) return negar();
-        const { registros, agora } = await Effect.runPromise(
-          lerConfiguracaoPorFato(transacao, vinculo),
+        const capacidade = context.capacidadeServico;
+        return Effect.runPromise(
+          Effect.gen(function* () {
+            if (
+              context.servico !== "recomendacao" ||
+              (context.fato.tipo !== "matricula.criada" &&
+                context.fato.tipo !== "aula.concluida" &&
+                context.fato.tipo !== "curso.concluido" &&
+                context.fato.tipo !== "trilha.concluida" &&
+                context.fato.tipo !== "sinal.recebido")
+            )
+              return yield* negar();
+            // Fronteira com o cliente oRPC do vínculo: a falha sobe com a causa.
+            const vinculo = yield* Effect.tryPromise({
+              try: () => criarClienteVinculo(contexto)(),
+              catch: (causa) => causa,
+            });
+            if (vinculo.situacao === "ausente") return yield* negar();
+            const transacao =
+              capacidade === null ? null : transacaoDaCapacidade(capacidade);
+            if (transacao === null) return yield* negar();
+            const { registros, agora } = yield* lerConfiguracaoPorFato(
+              transacao,
+              vinculo,
+            );
+            return resolverAtribuicoesRecomendacao(registros, agora);
+          }),
           { signal },
         );
-        return resolverAtribuicoesRecomendacao(registros, agora);
       },
     ),
   };
