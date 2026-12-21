@@ -1,7 +1,25 @@
 import type { AgendamentoDuravel } from "@mind/contrato";
 import { DurableObject } from "cloudflare:workers";
+import { Data, Effect } from "effect";
 
 const chaveRegistro = "agendamento";
+
+/** O armazenamento do Durable Object falhou. */
+export class FalhaArmazenamentoAgenda extends Data.TaggedError(
+  "FalhaArmazenamentoAgenda",
+)<{ readonly etapa: string; readonly causa: unknown }> {}
+
+/** O alarme chegou antes do vencimento do agendamento. */
+export class AlarmeAntecipado extends Data.TaggedError("AlarmeAntecipado")<{
+  readonly executarEm: string;
+}> {}
+
+/** Fronteira com o armazenamento do Durable Object, que só fala Promise. */
+const armazenar = <A>(etapa: string, chamada: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: chamada,
+    catch: (causa) => new FalhaArmazenamentoAgenda({ etapa, causa }),
+  });
 
 /** Um identificador por operação agendada, sem varredura global nem dados de negócio. */
 export abstract class AgendaDuravel<
@@ -10,30 +28,65 @@ export abstract class AgendaDuravel<
 > extends DurableObject<Ambiente> {
   protected abstract executar(
     agendamento: AgendamentoDuravel<Acao>,
-  ): Promise<void>;
+  ): Effect.Effect<void, unknown>;
 
-  async agendar(agendamento: AgendamentoDuravel<Acao>): Promise<void> {
-    await this.ctx.storage.transaction(async (transacao) => {
-      await transacao.put(chaveRegistro, agendamento);
-      await transacao.setAlarm(Date.parse(agendamento.executarEm));
-    });
+  agendar(agendamento: AgendamentoDuravel<Acao>) {
+    return Effect.runPromise(
+      armazenar("agendar", () =>
+        this.ctx.storage.transaction((transacao) =>
+          Effect.runPromise(
+            armazenar("registrar", () =>
+              transacao.put(chaveRegistro, agendamento),
+            ).pipe(
+              Effect.andThen(
+                armazenar("alarme", () =>
+                  transacao.setAlarm(Date.parse(agendamento.executarEm)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  async cancelar(): Promise<void> {
-    await this.ctx.storage.transaction(async (transacao) => {
-      await transacao.deleteAlarm();
-      await transacao.delete(chaveRegistro);
-    });
+  cancelar() {
+    return Effect.runPromise(
+      armazenar("cancelar", () =>
+        this.ctx.storage.transaction((transacao) =>
+          Effect.runPromise(
+            armazenar("remover_alarme", () => transacao.deleteAlarm()).pipe(
+              Effect.andThen(
+                armazenar("remover_registro", () =>
+                  transacao.delete(chaveRegistro),
+                ),
+              ),
+              Effect.asVoid,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  override async alarm(): Promise<void> {
-    const agendamento =
-      await this.ctx.storage.get<AgendamentoDuravel<Acao>>(chaveRegistro);
-    if (agendamento === undefined) return; // Entrega repetida ou operação cancelada.
-    if (Date.now() < Date.parse(agendamento.executarEm)) {
-      throw new Error("O alarme chegou antes de seu vencimento");
-    }
-    await this.executar(agendamento);
-    await this.ctx.storage.delete(chaveRegistro);
+  override alarm() {
+    const armazenamento = this.ctx.storage;
+    const executar = (agendamento: AgendamentoDuravel<Acao>) =>
+      this.executar(agendamento);
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        const agendamento = yield* armazenar("ler", () =>
+          armazenamento.get<AgendamentoDuravel<Acao>>(chaveRegistro),
+        );
+        if (agendamento === undefined) return; // Entrega repetida ou operação cancelada.
+        if (Date.now() < Date.parse(agendamento.executarEm)) {
+          return yield* new AlarmeAntecipado({
+            executarEm: agendamento.executarEm,
+          });
+        }
+        yield* executar(agendamento);
+        yield* armazenar("concluir", () => armazenamento.delete(chaveRegistro));
+      }),
+    );
   }
 }
