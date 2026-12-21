@@ -17,12 +17,7 @@ import {
   FileText,
 } from "lucide-react";
 
-import type {
-  CursoId,
-  EventoAoVivoId,
-  Pilar,
-  ProgressoAula,
-} from "@mind/contrato";
+import type { EventoAoVivoId, Pilar, ProgressoAula } from "@mind/contrato";
 import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import { PorQueEstouVendo } from "@/componentes/por-que";
@@ -30,14 +25,10 @@ import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 
 import { rotuloAvanco } from "../../componentes/curso";
-import { EstadoVazio } from "../../componentes/estados";
+import { EstadoVazio, TelaErro } from "../../componentes/estados";
 import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { buttonVariants } from "@/componentes/ui/button";
-import {
-  avancoDoCurso,
-  indexarCatalogo,
-  type CursoComJornada,
-} from "../../lib/catalogo";
+import { avancoDoCurso, juntarAoCatalogo } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import {
   ehHoje,
@@ -54,7 +45,10 @@ import { perfilInicialFoiPulado } from "@/lib/perfil-inicial-pulado";
 import { EsqueletoInicio } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/inicio")({
-  loader: async ({ context: { cliente, sessao } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
+    const { sessao, perfil } = acesso;
     const [
       inicio,
       catalogoSemEncontro,
@@ -83,19 +77,27 @@ export const Route = createFileRoute("/_aluno/inicio")({
         jornadaComEncontros(item, encontros),
       ),
     };
-    const ingresso =
+    const leituraIngresso =
       inicio.proximoEvento === null
         ? null
         : await chamar(
             cliente.eventosAoVivo.ingresso({
               eventoId: inicio.proximoEvento.evento.id,
             }),
-          ).then((resultado) => {
-            if (resultado.ok) return resultado.valor;
-            // Sem presença confirmada, o Eventos ao vivo responde que não há ingresso.
-            if (resultado.codigo === "NAO_ENCONTRADO") return null;
-            throw new Error(resultado.mensagem);
-          });
+          );
+    // Sem presença confirmada, o Eventos ao vivo responde que não há
+    // ingresso; qualquer outra falha é a falha desta tela.
+    if (
+      leituraIngresso !== null &&
+      !leituraIngresso.ok &&
+      leituraIngresso.codigo !== "NAO_ENCONTRADO"
+    ) {
+      return { ok: false, erro: leituraIngresso.erro } as const;
+    }
+    const ingresso =
+      leituraIngresso !== null && leituraIngresso.ok
+        ? leituraIngresso.valor
+        : null;
     const pedidoContinuar = inicio.continuar;
     const continuar =
       pedidoContinuar === null
@@ -121,6 +123,8 @@ export const Route = createFileRoute("/_aluno/inicio")({
             aulaId: inicio.lembreteReflexao.aulaId,
           });
     return {
+      ok: true,
+      perfil,
       inicio,
       catalogo,
       progresso,
@@ -129,7 +133,7 @@ export const Route = createFileRoute("/_aluno/inicio")({
       perfilInicial,
       checkin,
       ingresso,
-    };
+    } as const;
   },
   head: () => ({ meta: [{ title: "Início · Trilhas" }] }),
   pendingComponent: EsqueletoInicio,
@@ -275,7 +279,18 @@ const textoAndamento = (progresso: ProgressoAula): string => {
 };
 
 function TelaInicio() {
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <InicioCarregado dados={dados} />;
+}
+
+function InicioCarregado({
+  dados,
+}: {
+  dados: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+}) {
   const {
+    perfil,
     inicio,
     catalogo,
     progresso,
@@ -284,18 +299,13 @@ function TelaInicio() {
     perfilInicial,
     checkin,
     ingresso,
-  } = Route.useLoaderData();
-  const { perfil, cliente } = Route.useRouteContext();
+  } = dados;
+  const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [erroPresenca, setErroPresenca] = useState<string | null>(null);
-  const cursos = indexarCatalogo(catalogo.jornadas);
-  const cursoDe = (cursoId: CursoId): CursoComJornada => {
-    const item = cursos.get(cursoId);
-    if (item === undefined)
-      throw new Error(`O início citou o curso ${cursoId}, fora do catálogo`);
-    return item;
-  };
+  const obrigatorios = juntarAoCatalogo(inicio.obrigatorios, catalogo.jornadas);
+  const recomendados = juntarAoCatalogo(inicio.recomendados, catalogo.jornadas);
   const primeiroNome = perfil.nome.split(" ")[0];
 
   const confirmarPresenca = async (eventoId: EventoAoVivoId) => {
@@ -480,11 +490,10 @@ function TelaInicio() {
         </div>
 
         <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-2">
-          {inicio.obrigatorios.length === 0 ? null : (
+          {obrigatorios.length === 0 ? null : (
             <Secao titulo="Obrigatórios da sua empresa">
               <ul className="flex flex-col gap-3">
-                {inicio.obrigatorios.map((obrigatorio) => {
-                  const { curso, jornada } = cursoDe(obrigatorio.cursoId);
+                {obrigatorios.map(({ item: obrigatorio, curso, jornada }) => {
                   const perto = diasAte(obrigatorio.prazo) <= 14;
                   return (
                     <li key={obrigatorio.cursoId}>
@@ -745,7 +754,7 @@ function TelaInicio() {
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-3">
           <Secao titulo="Recomendados para você">
-            {inicio.recomendados.length === 0 ? (
+            {recomendados.length === 0 ? (
               <EstadoVazio
                 titulo={
                   progresso.cursos.length > 0
@@ -767,8 +776,7 @@ function TelaInicio() {
               </EstadoVazio>
             ) : (
               <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
-                {inicio.recomendados.map((recomendado) => {
-                  const { curso, jornada } = cursoDe(recomendado.cursoId);
+                {recomendados.map(({ item: recomendado, curso, jornada }) => {
                   return (
                     <li key={recomendado.cursoId} className="flex">
                       <Card className="relative flex-1 gap-2 p-5 transition-transform duration-200 ease-mind focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-dark hover:-translate-y-0.5 md:p-5">

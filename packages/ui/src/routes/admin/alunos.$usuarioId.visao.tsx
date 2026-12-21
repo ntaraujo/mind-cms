@@ -13,13 +13,12 @@ import {
 import {
   descreverOrigemVisivel,
   usuarioIdSchema,
-  type CursoId,
   type Origem,
 } from "@mind/contrato";
 
 import { corDoPilar } from "@/componentes/pilar";
 import { Card } from "@/componentes/ui/card";
-import { indexarCatalogo, type CursoComJornada } from "@/lib/catalogo";
+import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDiaEHora, formatarPrazo } from "@/lib/formato";
 import { rotuloDaCamada } from "@/lib/painel";
 import { cn } from "@/lib/utils";
@@ -55,17 +54,6 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/visao")({
   head: () => ({ meta: [{ title: "Ver como aluno · Painel da empresa" }] }),
   component: TelaVisao,
 });
-
-const cursoDe = (
-  catalogo: ReadonlyMap<CursoId, CursoComJornada>,
-  cursoId: CursoId,
-): CursoComJornada => {
-  const item = catalogo.get(cursoId);
-  if (item === undefined) {
-    throw new Error(`O curso ${cursoId} não está no pacote da empresa`);
-  }
-  return item;
-};
 
 /**
  * A camada de origem que só o painel vê e a explicação que o aluno lê em
@@ -130,34 +118,41 @@ function Item({
 
 function TelaVisao() {
   const { aluno, inicio, ordem, catalogo, continuar } = Route.useLoaderData();
-  const porCurso = indexarCatalogo(catalogo.jornadas);
-  const aulaContinuar = (() => {
-    if (inicio.continuar === null || continuar === null) return null;
-    const { aulaId } = inicio.continuar;
-    const aula = continuar.curso.modulos
-      .flatMap((modulo) => modulo.aulas)
-      .find((item) => item.id === aulaId);
-    if (aula === undefined) {
-      throw new Error(`A aula ${aulaId} de continuar não está no curso dela`);
-    }
-    return aula;
-  })();
-  const pilarDoEvento = (() => {
-    if (inicio.proximoEvento === null) return null;
-    const { jornadaId } = inicio.proximoEvento.evento;
-    const item = catalogo.jornadas.find(
-      ({ jornada }) => jornada.id === jornadaId,
-    );
-    if (item === undefined) {
-      throw new Error(`A jornada ${jornadaId} do encontro não está no pacote`);
-    }
-    return item.jornada.pilar;
-  })();
+  // A Recomendação e o Conteúdo citam cursos, aulas e jornadas pelo id; a
+  // tela junta o que veio, sem conferir se os módulos concordam (§2.3).
+  const obrigatorios = juntarAoCatalogo(inicio.obrigatorios, catalogo.jornadas);
+  const recomendados = juntarAoCatalogo(inicio.recomendados, catalogo.jornadas);
+  const itensContinuar =
+    inicio.continuar === null || continuar === null
+      ? []
+      : juntarAoCatalogo([inicio.continuar], catalogo.jornadas).flatMap(
+          ({ item, curso, jornada }) =>
+            continuar.curso.modulos
+              .flatMap((modulo) => modulo.aulas)
+              .filter((aula) => aula.id === item.aulaId)
+              .map((aula) => ({ item, curso, jornada, aula })),
+        );
+  const itensEvento =
+    inicio.proximoEvento === null
+      ? []
+      : [inicio.proximoEvento].flatMap((proximo) =>
+          catalogo.jornadas
+            .filter(({ jornada }) => jornada.id === proximo.evento.jornadaId)
+            .map(({ jornada }) => ({ proximo, pilar: jornada.pilar })),
+        );
+  const ordemComOrigem = juntarAoCatalogo(
+    ordem.faixas
+      .flat()
+      .flatMap((cursoId) =>
+        ordem.origens.filter((origem) => origem.cursoId === cursoId),
+      ),
+    catalogo.jornadas,
+  );
   const vazio =
-    inicio.obrigatorios.length === 0 &&
-    inicio.continuar === null &&
-    inicio.proximoEvento === null &&
-    inicio.recomendados.length === 0;
+    obrigatorios.length === 0 &&
+    itensContinuar.length === 0 &&
+    itensEvento.length === 0 &&
+    recomendados.length === 0;
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
@@ -182,8 +177,7 @@ function TelaVisao() {
         </Card>
       ) : (
         <ol className="flex flex-col gap-4">
-          {inicio.obrigatorios.map((item) => {
-            const { curso, jornada } = cursoDe(porCurso, item.cursoId);
+          {obrigatorios.map(({ item, curso, jornada }) => {
             return (
               <Item
                 key={`obrigatorio-${item.cursoId}`}
@@ -197,30 +191,31 @@ function TelaVisao() {
               />
             );
           })}
-          {inicio.continuar === null || aulaContinuar === null ? null : (
+          {itensContinuar.map(({ item, curso, jornada, aula }) => (
             <Item
+              key={`continuar-${item.aulaId}`}
               Icone={PlayCircle}
               rotulo="Continuar de onde parou"
-              titulo={aulaContinuar.titulo}
-              detalhe={cursoDe(porCurso, inicio.continuar.cursoId).curso.titulo}
-              pilar={cursoDe(porCurso, inicio.continuar.cursoId).jornada.pilar}
-              itemId={`continuar:${inicio.continuar.aulaId}`}
-              origem={inicio.continuar.origem}
+              titulo={aula.titulo}
+              detalhe={curso.titulo}
+              pilar={jornada.pilar}
+              itemId={`continuar:${item.aulaId}`}
+              origem={item.origem}
             />
-          )}
-          {inicio.proximoEvento === null || pilarDoEvento === null ? null : (
+          ))}
+          {itensEvento.map(({ proximo, pilar }) => (
             <Item
+              key={`evento-${proximo.evento.id}`}
               Icone={CalendarDays}
               rotulo="Próximo encontro"
-              titulo={inicio.proximoEvento.evento.titulo}
-              detalhe={`${formatarDiaEHora(inicio.proximoEvento.evento.inicio)} · ${inicio.proximoEvento.evento.local}`}
-              pilar={pilarDoEvento}
-              itemId={`evento:${inicio.proximoEvento.evento.id}`}
-              origem={inicio.proximoEvento.origem}
+              titulo={proximo.evento.titulo}
+              detalhe={`${formatarDiaEHora(proximo.evento.inicio)} · ${proximo.evento.local}`}
+              pilar={pilar}
+              itemId={`evento:${proximo.evento.id}`}
+              origem={proximo.origem}
             />
-          )}
-          {inicio.recomendados.map((item) => {
-            const { curso, jornada } = cursoDe(porCurso, item.cursoId);
+          ))}
+          {recomendados.map(({ item, curso, jornada }) => {
             return (
               <Item
                 key={`recomendado-${item.cursoId}`}
@@ -246,13 +241,7 @@ function TelaVisao() {
           </p>
         </div>
         <ol className="divide-y divide-border">
-          {ordem.faixas.flat().map((cursoId, indice) => {
-            const { curso, jornada } = cursoDe(porCurso, cursoId);
-            const item = ordem.origens.find(
-              (origem) => origem.cursoId === cursoId,
-            );
-            if (item === undefined)
-              throw new Error(`Origem ausente para ${cursoId}`);
+          {ordemComOrigem.map(({ item, curso, jornada }, indice) => {
             return (
               <li
                 key={item.cursoId}

@@ -160,3 +160,23 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: com o #77, Conteúdo deixa de responder o encontro do curso; a UI passa a compô-lo.
 - **Prompt do orquestrador (resumo fiel)**: em branch de UI próprio, isolado do #57, compor as rotas públicas de Conteúdo e Eventos só nas telas que exibem o encontro, conforme a decisão registrada no #34; usar o contrato existente e o #77 como referência; manter o comportamento do aluno; não alterar backend, mock ou registradores.
 - **Saída**: `lib/encontros.ts` lê `eventosAoVivo.agenda` e o `detalhe` dos eventos abertos e aplica `encontrosDosCursos`; catálogo, início, jornada e curso do aluno usam esse encontro.
+
+## 2026-12-21 · Refazer a área da equipe da plataforma
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com três subagentes para Eventos, Empresas e Segurança/Qualidade.
+- **Prompt (Nathan, por voz, resumo fiel)**: a aba da plataforma "não faz nenhum sentido"; era para ter o editor Tiptap e coisas complexas e bem feitas; refazer o front da plataforma por completo.
+- **Mudança de rumo**: o front sai do Effect (AGENTS 2.1 de hoje); a área parte da main, usa o PR #57 como referência e ganha rota própria para o editor de aula; o mock ganha dados fictícios para cada tela.
+- **Saída**: PR contra a main com a área refeita, a rota de contagens de mascaramento e os prints em 1280 e 375.
+
+## 2026-12-21 · Deploy automático da main
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, por voz)**: "Configura o CI então para que tudo que cair na main seja publicado."
+- **Saída**: `.github/workflows/deploy.yml` (typecheck e `alchemy deploy` no stage do deploy manual, um por vez, segredos do GitHub), seção 8 do `docs/deploy.md` e a regra de CI do `AGENTS.md` atualizada. Migrations seguem manuais.
+
+## 2026-12-21 · Ajustes da plataforma revisando o mock
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com Nathan revisando o mock por voz.
+- **Prompt (Nathan, por voz, resumo fiel)**: o fundo do item "Documentos de apoio" no menu termina colado no texto e deveria ser maior; e, perguntado se a paginação de cursos e jornadas entrava agora, "sim, eu quero que você coloque agora".
+- **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
+- **Saída**: PR único contra a main com a lista de ajustes.

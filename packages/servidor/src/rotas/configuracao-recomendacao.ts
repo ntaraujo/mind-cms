@@ -10,7 +10,9 @@ import type { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
 export const criarFonteConfiguracaoRecomendacao = (
   rotas: ReturnType<typeof criarRotasConfiguracao>,
 ) => {
-  const cliente = createRouterClient(rotas);
+  const cliente = createRouterClient(rotas, {
+    context: { capacidadeServico: null },
+  });
   return {
     titular: () =>
       Effect.tryPromise((signal) => cliente.minhaConfiguracao({}, { signal })),

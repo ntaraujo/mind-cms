@@ -19,7 +19,7 @@ import type { mapearAcervoParaPublicacao } from "./acervo-publicacao";
 
 export const gravarAcervoDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
     for (const linha of acervo.jornadas)
@@ -38,14 +38,14 @@ export const gravarAcervoDemonstracao = (
       yield* tx.consultas.insert(versoesAula).values(linha);
     for (const linha of acervo.aulasPublicadas.filter(
       ({ aulaId }) =>
-        aulaId !== acervo.aulaPublicadaPosteriormenteId &&
-        aulaId !== acervo.aulaGravacaoPublicadaPosteriormenteId,
+        !acervo.aulasPublicadasPosteriormente.includes(aulaId) &&
+        !acervo.aulasGravacaoPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasPublicadas).values(linha);
     for (const linha of acervo.aulasTopologiaPublicada.filter(
       ({ aulaId }) =>
-        aulaId !== acervo.aulaPublicadaPosteriormenteId &&
-        aulaId !== acervo.aulaGravacaoPublicadaPosteriormenteId,
+        !acervo.aulasPublicadasPosteriormente.includes(aulaId) &&
+        !acervo.aulasGravacaoPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasTopologiaPublicada).values(linha);
     for (const linha of acervo.documentos)
@@ -58,30 +58,30 @@ export const gravarAcervoDemonstracao = (
 
 export const gravarPublicacaoGravacaoDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
-    for (const linha of acervo.aulasPublicadas.filter(
-      ({ aulaId }) => aulaId === acervo.aulaGravacaoPublicadaPosteriormenteId,
+    for (const linha of acervo.aulasPublicadas.filter(({ aulaId }) =>
+      acervo.aulasGravacaoPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasPublicadas).values(linha);
-    for (const linha of acervo.aulasTopologiaPublicada.filter(
-      ({ aulaId }) => aulaId === acervo.aulaGravacaoPublicadaPosteriormenteId,
+    for (const linha of acervo.aulasTopologiaPublicada.filter(({ aulaId }) =>
+      acervo.aulasGravacaoPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasTopologiaPublicada).values(linha);
   });
 
 export const gravarPublicacaoPosteriorDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
-    for (const linha of acervo.aulasPublicadas.filter(
-      ({ aulaId }) => aulaId === acervo.aulaPublicadaPosteriormenteId,
+    for (const linha of acervo.aulasPublicadas.filter(({ aulaId }) =>
+      acervo.aulasPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasPublicadas).values(linha);
-    for (const linha of acervo.aulasTopologiaPublicada.filter(
-      ({ aulaId }) => aulaId === acervo.aulaPublicadaPosteriormenteId,
+    for (const linha of acervo.aulasTopologiaPublicada.filter(({ aulaId }) =>
+      acervo.aulasPublicadasPosteriormente.includes(aulaId),
     ))
       yield* tx.consultas.insert(aulasTopologiaPublicada).values(linha);
   });

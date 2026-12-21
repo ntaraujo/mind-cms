@@ -12,6 +12,8 @@ import {
   type PublicacaoAtualDocumentoParaIndice,
 } from "@mind/contrato";
 
+import { Data, Effect } from "effect";
+
 import {
   carregarCatalogo,
   type ArquivosConteudo,
@@ -28,15 +30,54 @@ const tiposDocumento = new Map<string, DocumentoEditor["rascunho"]["tipo"]>([
   ["protocolo-de-crise", "protocolo_crise"],
 ]);
 
+/** Um documento de apoio da semente que não segue o formato esperado. */
+export class DocumentoSementeInvalidoMock extends Data.TaggedError(
+  "DocumentoSementeInvalidoMock",
+)<{ readonly caminho: string; readonly motivo: string }> {}
+
+/** Os documentos de apoio da semente, lidos e convertidos em texto rico. */
+const lerDocumentosSemente = (arquivos: ArquivosConteudo) =>
+  Effect.forEach(
+    [...arquivos].filter(
+      ([caminho]) =>
+        caminho.startsWith("documentos/") && caminho.endsWith(".md"),
+    ),
+    ([caminho, texto]) =>
+      Effect.gen(function* () {
+        const slug = caminho.slice("documentos/".length, -".md".length);
+        const tipo = tiposDocumento.get(slug);
+        if (tipo === undefined)
+          return yield* Effect.fail(
+            new DocumentoSementeInvalidoMock({ caminho, motivo: "sem tipo" }),
+          );
+        const partes = /^# (.+)\r?\n([\s\S]*)$/.exec(texto);
+        const titulo = partes?.[1];
+        const corpo = partes?.[2];
+        if (titulo === undefined || corpo === undefined)
+          return yield* Effect.fail(
+            new DocumentoSementeInvalidoMock({ caminho, motivo: "sem título" }),
+          );
+        const conteudo = yield* textoRicoDe(corpo.replace(/^## /gm, "### "));
+        return { slug, tipo, titulo, conteudo };
+      }),
+  );
+
 /** Uma única origem autoral por composição; o catálogo é uma projeção publicada. */
 export const criarAcervoMock = (
   arquivos: ArquivosConteudo,
   publicacoesAoVivo: Parameters<typeof carregarCatalogo>[1],
+) =>
+  Effect.gen(function* () {
+    const semente = yield* carregarCatalogo(arquivos, publicacoesAoVivo);
+    const documentosSemente = yield* lerDocumentosSemente(arquivos);
+    return montarAcervoMock(semente, documentosSemente, publicacoesAoVivo);
+  });
+
+const montarAcervoMock = (
+  semente: Effect.Success<ReturnType<typeof carregarCatalogo>>,
+  documentosSemente: Effect.Success<ReturnType<typeof lerDocumentosSemente>>,
+  publicacoesAoVivo: Parameters<typeof carregarCatalogo>[1],
 ) => {
-  const semente = carregarCatalogo(arquivos, publicacoesAoVivo);
-  const versoesAoVivo = new Map(
-    publicacoesAoVivo.map(({ aula, versaoId }) => [aula.id, versaoId]),
-  );
   const aulasIniciais: PublicacaoAtualAulaParaIndice[] = [];
   const documentosIniciais: PublicacaoAtualDocumentoParaIndice[] = [];
   const jornadas = new Map(
@@ -59,38 +100,21 @@ export const criarAcervoMock = (
       }[];
     }[]
   >();
+  // O retrato parte dos módulos do curso e, para cada um, das aulas que
+  // apontam para ele: percorre o que existe, sem procurar por id.
   const fotografarTopologia = (id: CursoEditor["id"]) => {
-    const modulosDoCurso = [...modulos.values()].filter(
-      (item) => item.cursoId === id,
-    );
-    const aulasDoModulo = new Map(
-      modulosDoCurso.map((modulo) => [modulo.id, new Array<AulaEditor>()]),
-    );
-    for (const aula of aulas.values()) {
-      const modulo = modulos.get(aula.moduloId);
-      if (modulo === undefined)
-        throw new Error(`Aula sem módulo no acervo: ${aula.id}`);
-      if (modulo.cursoId !== id) continue;
-      const grupo = aulasDoModulo.get(modulo.id);
-      if (grupo === undefined)
-        throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
-      grupo.push(aula);
-    }
     topologias.set(
       id,
-      modulosDoCurso
+      [...modulos.values()]
+        .filter((modulo) => modulo.cursoId === id)
         .sort((a, b) => a.posicao - b.posicao)
-        .map((modulo) => {
-          const grupo = aulasDoModulo.get(modulo.id);
-          if (grupo === undefined)
-            throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
-          return {
-            modulo,
-            aulas: grupo
-              .sort((a, b) => a.posicao - b.posicao)
-              .map(({ id, posicao }) => ({ id, posicao })),
-          };
-        }),
+        .map((modulo) => ({
+          modulo,
+          aulas: [...aulas.values()]
+            .filter((aula) => aula.moduloId === modulo.id)
+            .sort((a, b) => a.posicao - b.posicao)
+            .map(({ id, posicao }) => ({ id, posicao })),
+        })),
     );
   };
   const versoes = new Map<
@@ -130,60 +154,43 @@ export const criarAcervoMock = (
         titulo: modulo.titulo,
         posicao: modulo.posicao,
       });
-      for (const [indice, resumo] of modulo.aulas.entries()) {
-        const origem = semente.aulas.get(resumo.id);
-        if (origem === undefined)
-          throw new Error(`Aula do módulo sem origem no seed: ${resumo.id}`);
-        const publicada = origem.publicada;
-        const versaoPublicadaId =
+      const doModulo = aulasCurso.filter((aula) => aula.moduloId === modulo.id);
+      for (const [indice, { publicada }] of doModulo.entries()) {
+        // A aula ao vivo publica a versão que a agenda lhe deu; as demais, a
+        // versão da semente. Percorre-se a publicação que existe.
+        const versoesDaAula =
           publicada.tipo === "ao_vivo"
-            ? versoesAoVivo.get(publicada.id)
-            : versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
-        if (versaoPublicadaId === undefined)
-          throw new Error(`Aula ao vivo sem versão publicada: ${publicada.id}`);
-        aulas.set(resumo.id, {
-          id: resumo.id,
-          moduloId: modulo.id,
-          posicao: indice + 1,
-          rascunho: publicada,
-          publicada,
-          versaoPublicadaId,
-        });
-        aulasPublicadasAtuais.set(resumo.id, publicada);
-        versoesPublicadasAulas.set(resumo.id, versaoPublicadaId);
-        versoes.set(versaoPublicadaId, publicada);
-        aulasIniciais.push({
-          aula: publicada,
-          cursoId: id,
-          jornadaId: dados.jornadaId,
-          versaoId: versaoPublicadaId,
-        });
+            ? publicacoesAoVivo
+                .filter(({ aula }) => aula.id === publicada.id)
+                .map(({ versaoId }) => versaoId)
+            : [versaoConteudoIdSchema.parse(`semente-${publicada.id}`)];
+        for (const versaoPublicadaId of versoesDaAula) {
+          aulas.set(publicada.id, {
+            id: publicada.id,
+            moduloId: modulo.id,
+            posicao: indice + 1,
+            rascunho: publicada,
+            publicada,
+            versaoPublicadaId,
+          });
+          aulasPublicadasAtuais.set(publicada.id, publicada);
+          versoesPublicadasAulas.set(publicada.id, versaoPublicadaId);
+          versoes.set(versaoPublicadaId, publicada);
+          aulasIniciais.push({
+            aula: publicada,
+            cursoId: id,
+            jornadaId: dados.jornadaId,
+            versaoId: versaoPublicadaId,
+          });
+        }
       }
     }
     fotografarTopologia(id);
-    if (aulasCurso.length !== base.totalAulas) {
-      throw new Error(`Quantidade de aulas divergente no seed: ${id}`);
-    }
   }
 
-  for (const [caminho, texto] of arquivos) {
-    if (!caminho.startsWith("documentos/") || !caminho.endsWith(".md"))
-      continue;
-    const slug = caminho.slice("documentos/".length, -".md".length);
-    const tipo = tiposDocumento.get(slug);
-    if (tipo === undefined)
-      throw new Error(`Documento sem tipo no seed: ${caminho}`);
-    const partes = /^# (.+)\r?\n([\s\S]*)$/.exec(texto);
-    const titulo = partes?.[1];
-    const corpo = partes?.[2];
-    if (titulo === undefined || corpo === undefined)
-      throw new Error(`Documento sem título: ${caminho}`);
+  for (const { slug, tipo, titulo, conteudo } of documentosSemente) {
     const id = documentoApoioIdSchema.parse(slug);
-    const publicado = {
-      tipo,
-      titulo,
-      conteudo: textoRicoDe(corpo.replace(/^## /gm, "### ")),
-    };
+    const publicado = { tipo, titulo, conteudo };
     documentos.set(id, { id, rascunho: publicado, publicado });
     const versaoId = versaoConteudoIdSchema.parse(`semente-${id}`);
     versoesDocs.set(versaoId, {
@@ -215,11 +222,16 @@ export const criarAcervoMock = (
     const cursosPublicados = new Map<CursoEditor["id"], CursoCatalogo>();
     const cursosPorSlug = new Map<string, CursoCatalogo>();
     const aulasPublicadas = new Map<AulaEditor["id"], AulaCatalogo>();
-    for (const [posicao, curso] of [...cursos.values()].entries()) {
-      if (curso.publicado === null) continue;
-      if (!jornadas.has(curso.publicado.jornadaId))
-        throw new Error(`Curso publicado sem jornada: ${curso.id}`);
+    // Entra no catálogo o curso publicado junto do retrato da topologia que
+    // existe para ele; a junção percorre os retratos em vez de procurar.
+    const publicaveis = [...cursos.values()].flatMap((curso, posicao) => {
       const dados = curso.publicado;
+      if (dados === null) return [];
+      return [...topologias]
+        .filter(([cursoId]) => cursoId === curso.id)
+        .map(([, topologia]) => ({ curso, dados, posicao, topologia }));
+    });
+    for (const { curso, dados, posicao, topologia } of publicaveis) {
       const cursoOriginal = semente.cursos.get(curso.id);
       const slug = cursoOriginal === undefined ? curso.id : cursoOriginal.slug;
       const ordemNaJornada =
@@ -229,16 +241,16 @@ export const criarAcervoMock = (
       const listaAulas: AulaCatalogo[] = [];
       const listaModulos: CursoCatalogo["base"]["modulos"][number][] = [];
 
-      const topologia = topologias.get(curso.id);
-      if (topologia === undefined)
-        throw new Error(`Curso sem topologia publicada: ${curso.id}`);
       for (const { modulo, aulas: membros } of topologia) {
         const resumos: AulaCatalogo["resumo"][] = [];
-        for (const { id: membroId } of membros) {
-          const publicada = aulasPublicadasAtuais.get(membroId);
-          if (publicada === undefined)
-            throw new Error(`Membro sem identidade no acervo: ${membroId}`);
-          if (publicada === null) continue;
+        // Cada membro do retrato entra com a publicação atual que existe para
+        // ele; aula ainda não publicada fica de fora.
+        const publicadas = membros.flatMap(({ id: membroId }) =>
+          [...aulasPublicadasAtuais].flatMap(([aulaId, publicada]) =>
+            aulaId === membroId && publicada !== null ? [publicada] : [],
+          ),
+        );
+        for (const publicada of publicadas) {
           const { id, tipo, titulo, duracaoMinutos } = publicada;
           const original = semente.aulas.get(id);
           const video = publicada.blocos.find(
@@ -353,4 +365,4 @@ export const criarAcervoMock = (
   };
 };
 
-export type AcervoMock = ReturnType<typeof criarAcervoMock>;
+export type AcervoMock = ReturnType<typeof montarAcervoMock>;

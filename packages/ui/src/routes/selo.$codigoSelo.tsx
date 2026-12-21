@@ -4,6 +4,7 @@ import { ArrowRight, BadgeCheck, Check, Copy, Share2 } from "lucide-react";
 
 import type { SeloPublico } from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { PaginaAvulsa } from "@/componentes/pagina-avulsa";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
@@ -22,14 +23,15 @@ export const Route = createFileRoute("/selo/$codigoSelo")({
       cliente.progresso.selo({ codigoSelo: params.codigoSelo }),
     );
     if (!selo.ok && selo.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!selo.ok) throw new Error(selo.mensagem);
-    return selo.valor;
+    if (!selo.ok) return { ok: false, erro: selo.erro } as const;
+    return { ok: true, selo: selo.valor } as const;
   },
   head: ({ loaderData }) => {
-    if (loaderData === undefined)
+    if (loaderData === undefined || !loaderData.ok)
       return { meta: [{ title: "Selo · Trilhas" }] };
-    const titulo = `${loaderData.pessoa} · ${loaderData.titulo}`;
-    const descricao = descricaoDoSelo(loaderData);
+    const { selo } = loaderData;
+    const titulo = `${selo.pessoa} · ${selo.titulo}`;
+    const descricao = descricaoDoSelo(selo);
     return {
       meta: [
         { title: `${titulo} · Trilhas` },
@@ -38,7 +40,7 @@ export const Route = createFileRoute("/selo/$codigoSelo")({
         { property: "og:site_name", content: "Trilhas" },
         {
           property: "og:title",
-          content: `${tipoDoSelo(loaderData)}: ${titulo}`,
+          content: `${tipoDoSelo(selo)}: ${titulo}`,
         },
         { property: "og:description", content: descricao },
       ],
@@ -120,7 +122,12 @@ function Certificado({ selo }: { selo: SeloPublico }) {
 }
 
 function TelaSelo() {
-  const selo = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <SeloCarregado selo={dados.selo} />;
+}
+
+function SeloCarregado({ selo }: { selo: SeloPublico }) {
   const [copiado, setCopiado] = useState<"sim" | "falhou" | null>(null);
   const endereco = new URL(
     `/selo/${encodeURIComponent(selo.codigoSelo)}`,

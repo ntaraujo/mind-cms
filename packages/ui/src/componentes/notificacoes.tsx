@@ -6,7 +6,7 @@ import type { ClienteContrato } from "@mind/contrato";
 
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
-import { useProjecaoNotificacoes } from "@/componentes/projecao-notificacoes";
+import type { ProjecaoNotificacoes } from "@/componentes/projecao-notificacoes";
 import { Button } from "@/componentes/ui/button";
 import {
   Popover,
@@ -22,10 +22,12 @@ import { cn } from "@/lib/utils";
  */
 export function SinoNotificacoes({
   cliente,
+  projecaoNotificacoes,
   naLateral,
   modo,
 }: {
   cliente: ClienteContrato;
+  projecaoNotificacoes: ProjecaoNotificacoes;
   /** Na lateral, o sino ganha o nome "Avisos", visível com ela aberta. */
   naLateral: boolean;
   /**
@@ -38,7 +40,7 @@ export function SinoNotificacoes({
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
-  const { projecao, conexao } = useProjecaoNotificacoes();
+  const { projecao, conexao } = projecaoNotificacoes;
 
   const falha =
     projecao.falha !== null
@@ -141,7 +143,11 @@ export function SinoNotificacoes({
         )}
       </PopoverTrigger>
       <PopoverContent side="right" align="end" className="p-2">
-        <PainelAvisos cliente={cliente} aoSair={() => setAberto(false)} />
+        <PainelAvisos
+          cliente={cliente}
+          projecaoNotificacoes={projecaoNotificacoes}
+          aoSair={() => setAberto(false)}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -150,12 +156,14 @@ export function SinoNotificacoes({
 /** Os avisos mais recentes, no painel do sino. */
 function PainelAvisos({
   cliente,
+  projecaoNotificacoes,
   aoSair,
 }: {
   cliente: ClienteContrato;
+  projecaoNotificacoes: ProjecaoNotificacoes;
   aoSair: () => void;
 }) {
-  const { projecao, tentarNovamente } = useProjecaoNotificacoes();
+  const { projecao, tentarNovamente } = projecaoNotificacoes;
 
   return (
     <div className="flex flex-col gap-1">
@@ -187,7 +195,11 @@ function PainelAvisos({
         </div>
       ) : null}
       {projecao.estado === "lida" ? (
-        <ListaDoPainel cliente={cliente} aoSair={aoSair} />
+        <ListaDoPainel
+          cliente={cliente}
+          projecaoNotificacoes={projecaoNotificacoes}
+          aoSair={aoSair}
+        />
       ) : null}
     </div>
   );
@@ -195,12 +207,14 @@ function PainelAvisos({
 
 function ListaDoPainel({
   cliente,
+  projecaoNotificacoes,
   aoSair,
 }: {
   cliente: ClienteContrato;
+  projecaoNotificacoes: ProjecaoNotificacoes;
   aoSair: () => void;
 }) {
-  const avisos = useAvisos(cliente);
+  const avisos = useAvisos(cliente, projecaoNotificacoes);
   if (avisos.itens.length === 0) {
     return (
       <p className="px-2 py-3 text-sm text-muted-foreground">

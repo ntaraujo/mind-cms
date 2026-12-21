@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { Download, Eye, EyeOff, LoaderCircle, Share } from "lucide-react";
 
+import { TelaErro } from "@/componentes/estados";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
@@ -30,11 +31,17 @@ export const Route = createFileRoute("/entrar")({
     };
   },
   beforeLoad: async ({ context, search }) => {
-    if (search.redefinir) return;
+    if (search.redefinir) return { falhaSessao: null } as const;
     const resultado = await chamar(context.cliente.identidade.sessaoAtual());
     if (resultado.ok) {
       throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
     }
+    // Sem sessão, a tela de entrada aparece; qualquer outra falha é erro,
+    // mostrado no lugar dela.
+    if (resultado.codigo !== "NAO_AUTENTICADO") {
+      return { falhaSessao: resultado.erro } as const;
+    }
+    return { falhaSessao: null } as const;
   },
   head: ({ match }) => ({
     meta: [
@@ -49,6 +56,12 @@ export const Route = createFileRoute("/entrar")({
 });
 
 function TelaEntrar() {
+  const { falhaSessao } = Route.useRouteContext();
+  if (falhaSessao !== null) return <TelaErro error={falhaSessao} />;
+  return <FormularioEntrar />;
+}
+
+function FormularioEntrar() {
   const { voltarPara } = Route.useSearch();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();

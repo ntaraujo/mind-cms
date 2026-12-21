@@ -24,7 +24,10 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { SinoNotificacoes } from "@/componentes/notificacoes";
-import { ProvedorNotificacoes } from "@/componentes/projecao-notificacoes";
+import {
+  ProvedorNotificacoes,
+  useProjecao,
+} from "@/componentes/projecao-notificacoes";
 import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
@@ -80,22 +83,48 @@ const itens = [
  * chegar nela pelo teclado. Os ícones não mudam de lugar ao abrir: cada um
  * fica centrado na faixa de 88px. O layout usa as mesmas colunas.
  */
-export const colunasDaLateral = (aberta: boolean) =>
-  aberta ? "md:[--lateral:88px] xl:[--lateral:248px]" : "md:[--lateral:88px]";
+export const colunasDaLateral = (
+  aberta: boolean,
+  largura: LarguraDaLateral = "padrao",
+) =>
+  !aberta
+    ? "md:[--lateral:88px]"
+    : largura === "larga"
+      ? "md:[--lateral:88px] xl:[--lateral:280px]"
+      : "md:[--lateral:88px] xl:[--lateral:248px]";
+
+/**
+ * A lateral da plataforma tem rótulos mais longos ("Documentos de apoio",
+ * "Qualidade do tutor"): aberta, ela é mais larga, para o fundo do item ativo
+ * caber o texto inteiro com folga.
+ */
+export type LarguraDaLateral = "padrao" | "larga";
+
+const classesDaLateral: Readonly<Record<LarguraDaLateral, string>> = {
+  padrao:
+    "hover:w-[248px] has-[:focus-visible]:w-[248px] has-[[data-state=open]]:w-[248px] xl:data-[aberta=true]:w-[248px]",
+  larga:
+    "hover:w-[280px] has-[:focus-visible]:w-[280px] has-[[data-state=open]]:w-[280px] xl:data-[aberta=true]:w-[280px]",
+};
 
 export function LateralDoComputador({
   aberta,
+  largura = "padrao",
   children,
 }: {
   /** Aberta por padrão quando a tela é larga; recolhe com o Tutor ao lado. */
   aberta: boolean;
+  largura?: LarguraDaLateral;
   children: ReactNode;
 }) {
   return (
     <div className="relative hidden md:block">
       <aside
         data-aberta={aberta}
-        className="group/lateral fixed inset-y-0 left-0 z-40 flex w-[88px] flex-col gap-8 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 transition-[width,box-shadow] duration-300 ease-mind hover:w-[248px] hover:shadow-flutuante has-[:focus-visible]:w-[248px] has-[:focus-visible]:shadow-flutuante has-[[data-state=open]]:w-[248px] has-[[data-state=open]]:shadow-flutuante xl:data-[aberta=true]:w-[248px] xl:data-[aberta=true]:shadow-none!"
+        className={cn(
+          "group/lateral fixed inset-y-0 left-0 z-40 flex w-[88px] flex-col gap-8 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 transition-[width,box-shadow] duration-300 ease-mind hover:shadow-flutuante has-[:focus-visible]:shadow-flutuante has-[[data-state=open]]:shadow-flutuante xl:data-[aberta=true]:shadow-none!",
+          classesDaLateral[largura],
+        )}
       >
         {children}
       </aside>
@@ -108,7 +137,7 @@ export function Marca({
   para,
   naLateral,
 }: {
-  para: "/inicio" | "/admin";
+  para: "/inicio" | "/admin" | "/plataforma";
   /** Na lateral, o nome aparece só com ela aberta. */
   naLateral: boolean;
 }) {
@@ -256,9 +285,10 @@ export function EstruturaAluno({
   const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
+  const projecao = useProjecao(cliente);
 
   return (
-    <ProvedorNotificacoes cliente={cliente}>
+    <ProvedorNotificacoes valor={projecao}>
       <div
         className={cn(
           "min-h-dvh transition-[grid-template-columns] duration-300 ease-mind md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)_var(--tutor)]",
@@ -298,7 +328,12 @@ export function EstruturaAluno({
             </ul>
           </nav>
           <div className="mt-auto flex flex-col gap-1">
-            <SinoNotificacoes cliente={cliente} naLateral modo="painel" />
+            <SinoNotificacoes
+              cliente={cliente}
+              projecaoNotificacoes={projecao}
+              naLateral
+              modo="painel"
+            />
             <Link
               to="/privacidade"
               aria-current={ativo(["/privacidade"]) ? "page" : undefined}
@@ -332,6 +367,7 @@ export function EstruturaAluno({
             <div className="flex items-center gap-1">
               <SinoNotificacoes
                 cliente={cliente}
+                projecaoNotificacoes={projecao}
                 naLateral={false}
                 modo="link"
               />

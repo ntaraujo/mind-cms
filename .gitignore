@@ -4,3 +4,8 @@ node_modules/
 dist/
 .output/
 .tanstack/
+.tipos/
+
+# Variáveis de ambiente locais (segredos) nunca entram no repositório.
+.env
+.env.*

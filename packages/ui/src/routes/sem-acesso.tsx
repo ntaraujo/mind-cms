@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 
+import { TelaErro } from "@/componentes/estados";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 import { destinoDaConta } from "@/lib/papeis";
@@ -17,15 +18,22 @@ export const Route = createFileRoute("/sem-acesso")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar" });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
+    if (!sessao.ok) return { falhaSessao: sessao.erro } as const;
     const destino = destinoDaConta(sessao.valor.papeis);
     if (destino !== "/sem-acesso") throw redirect({ to: destino });
+    return { falhaSessao: null } as const;
   },
   head: () => ({ meta: [{ title: "Acesso · Trilhas" }] }),
   component: TelaSemAcesso,
 });
 
 function TelaSemAcesso() {
+  const { falhaSessao } = Route.useRouteContext();
+  if (falhaSessao !== null) return <TelaErro error={falhaSessao} />;
+  return <AvisoSemAcesso />;
+}
+
+function AvisoSemAcesso() {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);

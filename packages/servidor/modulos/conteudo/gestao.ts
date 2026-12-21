@@ -17,8 +17,10 @@ import {
   type DocumentoApoioId,
   type JornadaId,
   type ModuloId,
+  type PaginaCursosEntrada,
+  type PaginaJornadasEntrada,
 } from "@mind/contrato";
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Data, Effect } from "effect";
 
@@ -63,6 +65,23 @@ export const exigirLinha = <A>(
   return linha === undefined
     ? Effect.fail(new ConteudoNaoEncontrado({ entidade, id }))
     : Effect.succeed(linha);
+};
+
+/**
+ * Fecha uma página lida com um item a mais: se veio o item a mais, há
+ * próxima página, que começa depois do último item entregue.
+ */
+const paginaPorId = <I extends string, T extends { readonly id: I }>(
+  linhas: readonly T[],
+  limite: number,
+) => {
+  const itens = linhas.slice(0, limite);
+  const ultimo = itens.at(-1);
+  return {
+    itens,
+    proximoCursor:
+      linhas.length > limite && ultimo !== undefined ? { id: ultimo.id } : null,
+  };
 };
 
 const verificarOrdem = <I extends string>(
@@ -204,14 +223,19 @@ export const gestao = (
     );
 
   return {
-    listarJornadas: () =>
+    listarJornadas: ({ limite, cursor }: PaginaJornadasEntrada) =>
       db
         .select()
         .from(jornadasConteudo)
+        .where(cursor === null ? undefined : gt(jornadasConteudo.id, cursor.id))
         .orderBy(asc(jornadasConteudo.id))
+        .limit(limite + 1)
         .pipe(
           Effect.map((linhas) =>
-            linhas.map(({ id, dados }) => ({ id, ...dados })),
+            paginaPorId(
+              linhas.map(({ id, dados }) => ({ id, ...dados })),
+              limite,
+            ),
           ),
         ),
     criarJornada: (dados: DadosJornada) =>
@@ -245,7 +269,7 @@ export const gestao = (
         );
       }),
 
-    listarCursos: () =>
+    listarCursos: ({ limite, cursor, jornadaId }: PaginaCursosEntrada) =>
       db
         .select({
           id: cursosConteudo.id,
@@ -254,7 +278,28 @@ export const gestao = (
         })
         .from(cursosConteudo)
         .leftJoin(cursosPublicados, eq(cursosPublicados.id, cursosConteudo.id))
-        .orderBy(asc(cursosConteudo.id)),
+        .where(
+          and(
+            cursor === null ? undefined : gt(cursosConteudo.id, cursor.id),
+            jornadaId === null
+              ? undefined
+              : eq(cursosConteudo.jornadaId, jornadaId),
+          ),
+        )
+        .orderBy(asc(cursosConteudo.id))
+        .limit(limite + 1)
+        .pipe(
+          Effect.map((linhas) =>
+            paginaPorId(
+              linhas.map(({ id, rascunho, publicado }) => ({
+                id,
+                rascunho,
+                publicado,
+              })),
+              limite,
+            ),
+          ),
+        ),
     criarCurso: (dados: DadosCurso) =>
       Effect.gen(function* () {
         yield* verificarJornada(dados.jornadaId);

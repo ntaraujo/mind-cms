@@ -21,12 +21,12 @@ env.allowLocalModels = false;
 // isso a biblioteca busca o .mjs e o .wasm no jsDelivr em tempo de uso.
 // A variante simples (14 MB) roda o backend WebAssembly; a asyncify (26 MB)
 // só serve para WebGPU e passa do limite de 25 MiB por arquivo dos assets
-// estáticos da Cloudflare, então o .wasm nunca chegava ao aparelho.
-const onnx = env.backends.onnx;
-if (onnx.wasm === undefined) {
-  throw new Error("O runtime WebAssembly do ONNX não está disponível");
+// estáticos da Cloudflare, então o .wasm nunca chegava ao aparelho. Sem o
+// runtime, o pedido de carregar responde a falha à tela.
+const runtimeWasm = env.backends.onnx.wasm;
+if (runtimeWasm !== undefined) {
+  runtimeWasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
 }
-onnx.wasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
 
 const carregarDetector = async (
   porta: MessagePort,
@@ -77,6 +77,13 @@ addEventListener("message", (inicial: MessageEvent) => {
     switch (pedido.tipo) {
       case "carregar": {
         if (detector !== null) return;
+        if (runtimeWasm === undefined) {
+          responder(porta, {
+            tipo: "falhou",
+            motivo: "O runtime WebAssembly do ONNX não está disponível",
+          });
+          return;
+        }
         detector = carregarDetector(porta);
         detector.catch((erro: unknown) => {
           // Falha explícita: a tela mostra a causa e o aluno decide tentar de novo.

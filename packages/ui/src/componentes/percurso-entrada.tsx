@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Pilar } from "@mind/contrato";
 import { BookOpen, Check, MessageCircle, Target } from "lucide-react";
 
@@ -119,44 +119,91 @@ const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
   );
 };
 
-/** O mesmo 3D do cartão grande e dos pequenos: só a transformação muda. */
+/**
+ * O mesmo 3D do cartão grande e dos pequenos. Cada cartão tem a própria
+ * perspectiva, centrada nele, para a inclinação ir sempre para o mesmo lado.
+ */
 const inclinavel = cn(
   "transition-[transform,background-color] duration-300 ease-mind",
-  "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
+  "motion-safe:[transform:perspective(800px)_translate3d(var(--puxar-x,0px),var(--puxar-y,0px),var(--erguer,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
 );
 
-/** Até onde, em pixels, um cartão vizinho sente o mouse. */
-const ALCANCE = 160;
-/** Quanto o vizinho cede, no máximo, comparado ao cartão sob o mouse. */
-const VIZINHO = 0.5;
+/**
+ * O mouse é um ponto de pressão num tecido que passa por baixo dos cartões e
+ * puxa o tecido para ele: cada cartão escorrega na direção do mouse e o lado
+ * mais perto dele vem para a frente, mesmo com o mouse fora do cartão, e menos
+ * quanto mais longe. Entre dois cartões, as bordas dos dois se aproximam.
+ * Com o lado de perto indo para dentro da tela, a perspectiva encolhia esse
+ * lado e as bordas se afastavam do mouse, que era o contrário do pedido.
+ */
+/** Até onde, em pixels, a pressão alcança um cartão. */
+const ALCANCE = 150;
+/** Quanto vem para a frente, em pixels, o ponto do cartão mais perto do mouse. */
+const PROFUNDIDADE = 14;
+/** Parte disso que é do cartão inteiro; o resto vira inclinação. */
+const ERGUE_INTEIRO = 0.3;
+/** Quanto o cartão escorrega na direção do mouse, em pixels, com o mouse na borda. */
+const PUXAO = 5;
+/** Inclinação máxima, para os cartões baixos não virarem demais. */
+const INCLINACAO_MAXIMA = 9;
 
-const limitar = (valor: number) => Math.min(0.5, Math.max(-0.5, valor));
+const graus = (radianos: number) => (radianos * 180) / Math.PI;
 
-/** Distância do mouse até a borda do cartão; zero em cima dele. */
-const distanciaAte = (alvo: HTMLElement, px: number, py: number) => {
+const limitarGraus = (valor: number) =>
+  Math.min(INCLINACAO_MAXIMA, Math.max(-INCLINACAO_MAXIMA, valor));
+
+/** Força da pressão num cartão: 1 em cima dele, caindo suave até o alcance. */
+const forcaNaDistancia = (distancia: number) =>
+  (1 + Math.cos(Math.PI * Math.min(1, distancia / ALCANCE))) / 2;
+
+/** Puxa o cartão para o mouse, a partir do ponto dele mais perto do mouse. */
+const apertar = (alvo: HTMLElement, px: number, py: number) => {
+  // Cartão escondido (telas pequenas) não tem tamanho e não tem o que inclinar.
+  if (alvo.offsetWidth === 0 || alvo.offsetHeight === 0) return;
+  // O centro não sai do lugar com a transformação e offsetWidth/offsetHeight
+  // ignoram o 3D, então a caixa medida é a do cartão em repouso.
   const caixa = alvo.getBoundingClientRect();
-  return Math.hypot(
-    Math.max(caixa.left - px, 0, px - caixa.right),
-    Math.max(caixa.top - py, 0, py - caixa.bottom),
+  const metadeLargura = alvo.offsetWidth / 2;
+  const metadeAltura = alvo.offsetHeight / 2;
+  const centroX = caixa.left + caixa.width / 2;
+  const centroY = caixa.top + caixa.height / 2;
+  // Ponto do cartão mais perto do mouse, a partir do centro.
+  const dx = Math.min(metadeLargura, Math.max(-metadeLargura, px - centroX));
+  const dy = Math.min(metadeAltura, Math.max(-metadeAltura, py - centroY));
+  const forca = forcaNaDistancia(
+    Math.hypot(px - centroX - dx, py - centroY - dy),
   );
+  const altura = PROFUNDIDADE * forca;
+  const inclinado = altura * (1 - ERGUE_INTEIRO);
+  alvo.style.setProperty(
+    "--puxar-x",
+    `${((PUXAO * forca * dx) / metadeLargura).toFixed(2)}px`,
+  );
+  alvo.style.setProperty(
+    "--puxar-y",
+    `${((PUXAO * forca * dy) / metadeAltura).toFixed(2)}px`,
+  );
+  alvo.style.setProperty(
+    "--erguer",
+    `${(altura * ERGUE_INTEIRO).toFixed(2)}px`,
+  );
+  // Gira para que o lado mais perto do mouse venha para a frente e, com a
+  // perspectiva, se estique na direção dele.
+  alvo.style.setProperty(
+    "--girar-x",
+    `${limitarGraus(graus(Math.atan((inclinado * dy) / metadeAltura ** 2))).toFixed(2)}deg`,
+  );
+  alvo.style.setProperty(
+    "--girar-y",
+    `${limitarGraus(-graus(Math.atan((inclinado * dx) / metadeLargura ** 2))).toFixed(2)}deg`,
+  );
+  if (forca > 0) posicionarLuz(alvo, centroX + dx, centroY + dy);
 };
 
-/** Inclina o cartão na direção do mouse, com a força dada (0 a 1). */
-const inclinarPara = (
-  alvo: HTMLElement,
-  px: number,
-  py: number,
-  forca: number,
-) => {
-  const caixa = alvo.getBoundingClientRect();
-  const x = limitar((px - caixa.left) / caixa.width - 0.5);
-  const y = limitar((py - caixa.top) / caixa.height - 0.5);
-  alvo.style.setProperty("--girar-x", `${(-y * 6 * forca).toFixed(2)}deg`);
-  alvo.style.setProperty("--girar-y", `${(x * 8 * forca).toFixed(2)}deg`);
-  if (forca === 1) posicionarLuz(alvo, px, py);
-};
-
-const endireitar = (alvo: HTMLElement) => {
+const soltar = (alvo: HTMLElement) => {
+  alvo.style.setProperty("--puxar-x", "0px");
+  alvo.style.setProperty("--puxar-y", "0px");
+  alvo.style.setProperty("--erguer", "0px");
   alvo.style.setProperty("--girar-x", "0deg");
   alvo.style.setProperty("--girar-y", "0deg");
 };
@@ -166,56 +213,53 @@ export function PercursoEntrada() {
   const [fixada, setFixada] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
   const pequenos = useRef(new Map<Pilar, HTMLLIElement>());
-  const quadro = useRef<number | null>(null);
 
-  // Um só ouvinte para a área toda, aplicado uma vez por quadro de animação.
-  const aoMoverNaArea = (evento: PointerEvent<HTMLDivElement>) => {
-    if (evento.pointerType !== "mouse") return;
-    const { clientX, clientY } = evento;
-    if (quadro.current !== null) cancelAnimationFrame(quadro.current);
-    quadro.current = requestAnimationFrame(() => {
-      quadro.current = null;
-      const todos = [cartao.current, ...pequenos.current.values()].flatMap(
-        (alvo) => (alvo === null ? [] : [alvo]),
+  // O mouse é ouvido na página toda, para o aperto chegar aos cartões antes
+  // de o mouse entrar neles. Só mouse: no toque nada se inclina.
+  useEffect(() => {
+    const movimentoReduzido = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    );
+    const todos = () =>
+      [cartao.current, ...pequenos.current.values()].flatMap((alvo) =>
+        alvo === null ? [] : [alvo],
       );
-      // Só os cartões reagem: com o mouse no fundo escuro, todos voltam.
-      const emCima = todos.find(
-        (alvo) => distanciaAte(alvo, clientX, clientY) === 0,
-      );
-      for (const alvo of todos) {
-        if (emCima === undefined) {
-          endireitar(alvo);
-          continue;
-        }
-        // O cartão sob o mouse inclina inteiro; os vizinhos cedem um pouco,
-        // menos quanto mais longe, como se estivessem ligados.
-        const distancia = distanciaAte(alvo, clientX, clientY);
-        const forca =
-          alvo === emCima ? 1 : VIZINHO * Math.max(0, 1 - distancia / ALCANCE);
-        inclinarPara(alvo, clientX, clientY, forca);
-      }
-    });
-  };
-  const aoSairDaArea = () => {
-    if (quadro.current !== null) cancelAnimationFrame(quadro.current);
-    quadro.current = null;
-    const todos = [cartao.current, ...pequenos.current.values()];
-    for (const alvo of todos) {
-      if (alvo !== null) endireitar(alvo);
-    }
-  };
+    let quadro: number | null = null;
+    const cancelarQuadro = () => {
+      if (quadro !== null) cancelAnimationFrame(quadro);
+      quadro = null;
+    };
+    const aoMover = (evento: PointerEvent) => {
+      if (evento.pointerType !== "mouse" || movimentoReduzido.matches) return;
+      const { clientX, clientY } = evento;
+      cancelarQuadro();
+      // Aplicado uma vez por quadro de animação.
+      quadro = requestAnimationFrame(() => {
+        quadro = null;
+        for (const alvo of todos()) apertar(alvo, clientX, clientY);
+      });
+    };
+    const aoSair = () => {
+      cancelarQuadro();
+      for (const alvo of todos()) soltar(alvo);
+    };
+    window.addEventListener("pointermove", aoMover);
+    document.documentElement.addEventListener("mouseleave", aoSair);
+    window.addEventListener("blur", aoSair);
+    return () => {
+      cancelarQuadro();
+      window.removeEventListener("pointermove", aoMover);
+      document.documentElement.removeEventListener("mouseleave", aoSair);
+      window.removeEventListener("blur", aoSair);
+    };
+  }, []);
   const jornada = jornadas[pilar];
   const pausa = fixada ? "[animation-play-state:paused]" : "";
 
   return (
-    <div
-      className="flex w-full max-w-md flex-col gap-5 baixa:gap-4"
-      onPointerMove={aoMoverNaArea}
-      onPointerLeave={aoSairDaArea}
-    >
+    <div className="flex w-full max-w-md flex-col gap-5 baixa:gap-4">
       <figure
         aria-label="Como é uma aula: aprender, aplicar e refletir, nas três jornadas"
-        className="[perspective:900px]"
         onPointerEnter={() => setFixada(true)}
         onPointerLeave={() => setFixada(false)}
       >
@@ -251,7 +295,7 @@ export function PercursoEntrada() {
         </div>
       </figure>
 
-      <ul className="hidden flex-col gap-3 [perspective:900px] sm:flex baixa:grid baixa:grid-cols-3">
+      <ul className="hidden flex-col gap-3 sm:flex baixa:grid baixa:grid-cols-3">
         {ordem.map((chave) => {
           const item = jornadas[chave];
           const ativa = chave === pilar;

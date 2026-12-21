@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { formatarDataLonga, plural } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoCurso } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
   params: {
@@ -38,14 +39,18 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
       lerEncontrosDosCursos(cliente),
     ]);
     if (!jornada.ok && jornada.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!jornada.ok) throw new Error(jornada.mensagem);
-    return { ...jornadaComEncontros(jornada.valor, encontros), progresso };
+    if (!jornada.ok) return { ok: false, erro: jornada.erro } as const;
+    return {
+      ok: true,
+      ...jornadaComEncontros(jornada.valor, encontros),
+      progresso,
+    } as const;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
         title:
-          loaderData === undefined
+          loaderData === undefined || !loaderData.ok
             ? "Jornada · Trilhas"
             : `${loaderData.jornada.nome} · ${loaderData.jornada.tema} · Trilhas`,
       },
@@ -56,7 +61,9 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
 });
 
 function TelaJornada() {
-  const { jornada, cursos, progresso } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  const { jornada, cursos, progresso } = dados;
   const cor = corDoPilar[jornada.pilar];
   const concluidas = cursos.reduce((soma, curso) => {
     const item = avancoDoCurso(progresso, curso.id);

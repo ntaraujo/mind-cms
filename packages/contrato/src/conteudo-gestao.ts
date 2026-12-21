@@ -15,6 +15,7 @@ import {
   moduloIdSchema,
   versaoConteudoIdSchema,
 } from "./ids";
+import { paginaPorIdEntradaSchema, paginaPorIdSchema } from "./paginacao";
 import { rotaAutenticada } from "./rota";
 
 export const dadosJornadaSchema = jornadaSchema.omit({ id: true });
@@ -77,13 +78,27 @@ const documentoEditor = z.strictObject({
 });
 const semRetorno = z.void();
 
+export const paginaJornadasEntradaSchema =
+  paginaPorIdEntradaSchema(jornadaIdSchema);
+export const paginaCursosEntradaSchema = paginaPorIdEntradaSchema(
+  cursoIdSchema,
+).extend({ jornadaId: jornadaIdSchema.nullable() });
+export const paginaCursosEditorSchema = paginaPorIdSchema(
+  cursoEditor,
+  cursoIdSchema,
+);
+
 const rota = <I extends z.ZodType, O extends z.ZodType>(input: I, output: O) =>
   rotaAutenticada((base) => base.input(input).output(output));
 const listar = <O extends z.ZodType>(output: O) =>
   rotaAutenticada((base) => base.output(z.array(output).readonly()));
 
 export const conteudoGestaoContrato = {
-  listarJornadas: listar(jornadaSchema),
+  /** As jornadas pela ordem do id, uma página por vez. */
+  listarJornadas: rota(
+    paginaJornadasEntradaSchema,
+    paginaPorIdSchema(jornadaSchema, jornadaIdSchema),
+  ),
   criarJornada: rota(dadosJornadaSchema, jornadaSchema),
   editarJornada: rota(
     jornadaId.extend({ dados: dadosJornadaSchema }),
@@ -91,7 +106,11 @@ export const conteudoGestaoContrato = {
   ),
   excluirJornada: rota(jornadaId, semRetorno),
 
-  listarCursos: listar(cursoEditor),
+  /**
+   * Os cursos do editor pela ordem do id, uma página por vez; com
+   * `jornadaId`, só os cursos daquela jornada.
+   */
+  listarCursos: rota(paginaCursosEntradaSchema, paginaCursosEditorSchema),
   criarCurso: rota(dadosCursoSchema, cursoEditor),
   editarCurso: rota(cursoId.extend({ dados: dadosCursoSchema }), cursoEditor),
   publicarCurso: rota(cursoId, cursoEditor),
@@ -151,6 +170,9 @@ export type DadosAula = z.infer<typeof dadosAulaSchema>;
 export type DadosModulo = z.infer<typeof dadosModuloSchema>;
 export type DadosDocumentoApoio = z.infer<typeof dadosDocumentoApoioSchema>;
 export type CursoEditor = z.infer<typeof cursoEditor>;
+export type PaginaCursosEditor = z.infer<typeof paginaCursosEditorSchema>;
+export type PaginaJornadasEntrada = z.infer<typeof paginaJornadasEntradaSchema>;
+export type PaginaCursosEntrada = z.infer<typeof paginaCursosEntradaSchema>;
 export type ModuloEditor = z.infer<typeof moduloEditor>;
 export type AulaEditor = z.infer<typeof aulaEditor>;
 export type DocumentoEditor = z.infer<typeof documentoEditor>;

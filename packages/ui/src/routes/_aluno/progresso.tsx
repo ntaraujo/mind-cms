@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { META_SEMANAL_MAXIMA, META_SEMANAL_MINIMA } from "@mind/contrato";
-import type { MetaSemanal } from "@mind/contrato";
+import type { Certificado, Jornada, MetaSemanal } from "@mind/contrato";
 
 import { EstadoVazio } from "../../componentes/estados";
 import {
@@ -31,7 +31,7 @@ import {
   DialogTrigger,
 } from "@/componentes/ui/dialog";
 import { chamar } from "../../contrato/erros";
-import { indexarCatalogo } from "../../lib/catalogo";
+import { juntarAoCatalogo } from "../../lib/catalogo";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "../../lib/paginacao";
 import { cn } from "@/lib/utils";
 import {
@@ -306,28 +306,46 @@ function TelaProgresso() {
       cursor,
     }),
   );
-  const cursos = indexarCatalogo(catalogo.jornadas);
-  const jornadas = new Map(
-    catalogo.jornadas.map(({ jornada }) => [jornada.id, jornada]),
-  );
   const meta = progresso.metaSemanal;
   const hoje = new Date();
   const chaveHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
   // Em andamento primeiro; os concluídos continuam na lista, com a marca.
   const concluido = (curso: { aulasConcluidas: number; totalAulas: number }) =>
     curso.aulasConcluidas >= curso.totalAulas;
-  const seusCursos = [
-    ...progresso.cursos.filter((curso) => !concluido(curso)),
-    ...progresso.cursos.filter(concluido),
-  ];
-  const tituloCurso = (cursoId: string) => {
-    const item = [...cursos.values()].find(({ curso }) => curso.id === cursoId);
-    if (item === undefined)
-      throw new Error(
-        `Meu progresso citou o curso ${cursoId}, fora do catálogo`,
-      );
-    return item;
-  };
+  // O Progresso cita cursos e jornadas pelo id; a tela junta ao catálogo o
+  // que veio, sem conferir se os dois módulos concordam (§2.3).
+  const seusCursos = juntarAoCatalogo(
+    [
+      ...progresso.cursos.filter((curso) => !concluido(curso)),
+      ...progresso.cursos.filter(concluido),
+    ],
+    catalogo.jornadas,
+  );
+  const certificados = progresso.certificados.flatMap(
+    (
+      certificado,
+    ): readonly {
+      certificado: Certificado;
+      jornada: Jornada;
+      titulo: string;
+    }[] =>
+      certificado.tipo === "curso"
+        ? juntarAoCatalogo([certificado], catalogo.jornadas).map(
+            ({ curso, jornada }) => ({
+              certificado,
+              jornada,
+              titulo: curso.titulo,
+            }),
+          )
+        : catalogo.jornadas
+            .filter(({ jornada }) => jornada.id === certificado.jornadaId)
+            .map(({ jornada }) => ({
+              certificado,
+              jornada,
+              titulo: `Jornada ${jornada.nome} · ${jornada.tema}`,
+            })),
+  );
+  const reflexoesDoDiario = juntarAoCatalogo(diario.itens, catalogo.jornadas);
 
   return (
     <div className="flex flex-col gap-12 pt-4 md:pt-6">
@@ -472,8 +490,7 @@ function TelaProgresso() {
           </EstadoVazio>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {seusCursos.map((andamento) => {
-              const { curso, jornada } = tituloCurso(andamento.cursoId);
+            {seusCursos.map(({ item: andamento, curso, jornada }) => {
               const terminado = concluido(andamento);
               return (
                 <li key={andamento.cursoId}>
@@ -533,27 +550,14 @@ function TelaProgresso() {
         >
           Certificados
         </h2>
-        {progresso.certificados.length === 0 ? (
+        {certificados.length === 0 ? (
           <EstadoVazio titulo="Seu primeiro certificado está a um curso de distância">
             Cada curso concluído gera um certificado com selo digital. Concluir
             todos os cursos de uma jornada gera o certificado da jornada.
           </EstadoVazio>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {progresso.certificados.map((certificado) => {
-              const jornada =
-                certificado.tipo === "curso"
-                  ? tituloCurso(certificado.cursoId).jornada
-                  : jornadas.get(certificado.jornadaId);
-              if (jornada === undefined) {
-                throw new Error(
-                  `Certificado ${certificado.id} cita uma jornada fora do catálogo`,
-                );
-              }
-              const titulo =
-                certificado.tipo === "curso"
-                  ? tituloCurso(certificado.cursoId).curso.titulo
-                  : `Jornada ${jornada.nome} · ${jornada.tema}`;
+            {certificados.map(({ certificado, jornada, titulo }) => {
               return (
                 <Card
                   asChild
@@ -611,15 +615,14 @@ function TelaProgresso() {
             Privado. A sua empresa nunca lê o que você escreve aqui.
           </p>
         </div>
-        {diario.itens.length === 0 ? (
+        {reflexoesDoDiario.length === 0 ? (
           <EstadoVazio titulo="Seu diário ainda está em branco">
             Cada aula termina com uma pergunta para refletir. As suas respostas
             ficam guardadas aqui, só para você.
           </EstadoVazio>
         ) : (
           <ol className="flex flex-col gap-3">
-            {diario.itens.map((reflexao) => {
-              const { curso, jornada } = tituloCurso(reflexao.cursoId);
+            {reflexoesDoDiario.map(({ item: reflexao, curso, jornada }) => {
               return (
                 <Card asChild key={reflexao.id} className="gap-3 p-5 md:p-6">
                   <li>

@@ -30,7 +30,7 @@ export interface DependenciasConteudo {
   readonly lerMidia: (
     contexto: ContextoAutenticado,
     arquivoId: ArquivoMidiaId,
-  ) => Promise<string>;
+  ) => Effect.Effect<string, unknown>;
 }
 
 interface ErrosConteudo {
@@ -43,48 +43,52 @@ export const criarRotasConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   { abrirBanco, resolverPacote, lerMidia }: DependenciasConteudo,
 ) => {
-  const executar = <A, E>(
+  const executarEfeito = <A, E>(
     context: ContextoAutenticado,
     errors: ErrosConteudo,
     papel: "leitura" | "gestao",
     corpo: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
   ) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const plataforma = papel === "gestao";
-          if (
-            plataforma
-              ? !context.papeis.includes("plataforma")
-              : context.papeis.length === 0
-          ) {
-            return yield* Effect.fail(new SemPermissaoConteudo());
-          }
-          const escopo = plataforma
-            ? { jornadas: [], cursos: [] }
-            : yield* resolverPacote(context);
-          const banco = yield* abrirBanco;
-          return yield* banco.executar(context, (tx) =>
-            prepararEscopoConteudo(tx, plataforma, escopo).pipe(
-              Effect.andThen(corpo(tx)),
-            ),
-          );
-        }),
-      ).pipe(
-        Effect.catchIf(
-          (erro) => erro instanceof SemPermissaoConteudo,
-          (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
-        ),
-        Effect.catchIf(
-          (erro) => erro instanceof ConteudoNaoEncontrado,
-          (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-        ),
-        Effect.catchIf(
-          (erro) => erro instanceof OrdemConteudoInvalida,
-          (cause) => Effect.fail(errors.ENTRADA_INVALIDA({ cause })),
-        ),
+    Effect.scoped(
+      Effect.gen(function* () {
+        const plataforma = papel === "gestao";
+        if (
+          plataforma
+            ? !context.papeis.includes("plataforma")
+            : context.papeis.length === 0
+        ) {
+          return yield* Effect.fail(new SemPermissaoConteudo());
+        }
+        const escopo = plataforma
+          ? { jornadas: [], cursos: [] }
+          : yield* resolverPacote(context);
+        const banco = yield* abrirBanco;
+        return yield* banco.executar(context, (tx) =>
+          prepararEscopoConteudo(tx, plataforma, escopo).pipe(
+            Effect.andThen(corpo(tx)),
+          ),
+        );
+      }),
+    ).pipe(
+      Effect.catchIf(
+        (erro) => erro instanceof SemPermissaoConteudo,
+        (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
+      ),
+      Effect.catchIf(
+        (erro) => erro instanceof ConteudoNaoEncontrado,
+        (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+      ),
+      Effect.catchIf(
+        (erro) => erro instanceof OrdemConteudoInvalida,
+        (cause) => Effect.fail(errors.ENTRADA_INVALIDA({ cause })),
       ),
     );
+  const executar = <A, E>(
+    context: ContextoAutenticado,
+    errors: ErrosConteudo,
+    papel: "leitura" | "gestao",
+    corpo: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
+  ) => Effect.runPromise(executarEfeito(context, errors, papel, corpo));
 
   const ler = <A, E>(
     c: ContextoAutenticado,
@@ -121,17 +125,19 @@ export const criarRotasConteudo = (
       curso: autenticada(a.curso).handler(({ context, errors, input }) =>
         ler(context, errors, (op) => op.curso(input.cursoId)),
       ),
-      aula: autenticada(a.aula).handler(async ({ context, errors, input }) => {
-        const resultado = await ler(context, errors, (op) =>
-          op.aula(input.aulaId),
-        );
-        return {
-          ...resultado,
-          aula: await apresentarAula(resultado.aula, (id) =>
-            lerMidia(context, id),
+      aula: autenticada(a.aula).handler(({ context, errors, input }) =>
+        Effect.runPromise(
+          executarEfeito(context, errors, "leitura", (tx) =>
+            leitura(tx).aula(input.aulaId),
+          ).pipe(
+            Effect.flatMap((resultado) =>
+              apresentarAula(resultado.aula, (id) =>
+                lerMidia(context, id),
+              ).pipe(Effect.map((aula) => ({ ...resultado, aula }))),
+            ),
           ),
-        };
-      }),
+        ),
+      ),
       autorizarMidia: autenticada(a.autorizarMidia).handler(
         ({ context, errors, input }) =>
           ler(context, errors, (op) => op.autorizarMidia(input.arquivosIds)),
@@ -139,8 +145,8 @@ export const criarRotasConteudo = (
     },
     conteudoGestao: {
       listarJornadas: autenticada(g.listarJornadas).handler(
-        ({ context, errors }) =>
-          gerir(context, errors, (op) => op.listarJornadas()),
+        ({ context, errors, input }) =>
+          gerir(context, errors, (op) => op.listarJornadas(input)),
       ),
       criarJornada: autenticada(g.criarJornada).handler(
         ({ context, errors, input }) =>
@@ -156,8 +162,9 @@ export const criarRotasConteudo = (
         ({ context, errors, input }) =>
           gerir(context, errors, (op) => op.excluirJornada(input.jornadaId)),
       ),
-      listarCursos: autenticada(g.listarCursos).handler(({ context, errors }) =>
-        gerir(context, errors, (op) => op.listarCursos()),
+      listarCursos: autenticada(g.listarCursos).handler(
+        ({ context, errors, input }) =>
+          gerir(context, errors, (op) => op.listarCursos(input)),
       ),
       criarCurso: autenticada(g.criarCurso).handler(
         ({ context, errors, input }) =>

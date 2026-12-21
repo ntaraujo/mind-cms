@@ -60,17 +60,13 @@ export const carregarHistoriaDemonstracao = (
   ) => Effect.Effect<string, Error>,
 ) =>
   Effect.gen(function* () {
-    const historia = yield* Effect.tryPromise(() =>
-      montarHistoriaDemonstracao(referencia, meios),
-    );
+    const historia = yield* montarHistoriaDemonstracao(referencia, meios);
     const { agenda, publicacao, questionario } = historia;
-    const arquivos = yield* Effect.try(() =>
-      montarMidiasDemonstracao(
-        publicacao,
-        referencia,
-        nomesArquivos,
-        gravacaoDemonstracao,
-      ),
+    const arquivos = yield* montarMidiasDemonstracao(
+      publicacao,
+      referencia,
+      nomesArquivos,
+      gravacaoDemonstracao,
     );
     const legendas = yield* carregarMidia(arquivos);
     const plataforma = contexto.usuarioId;
@@ -114,12 +110,11 @@ export const carregarHistoriaDemonstracao = (
       const certificados =
         progresso.matricula.concluidaEm === null
           ? []
-          : yield* Effect.gen(function* () {
-              const nome = yield* lerNomeCertificado({ empresaId, usuarioId });
-              return yield* Effect.try(() =>
-                projetarCertificadosDemonstracao(historia, progresso, nome),
-              );
-            });
+          : projetarCertificadosDemonstracao(
+              historia,
+              progresso,
+              yield* lerNomeCertificado({ empresaId, usuarioId }),
+            );
       yield* banco.executar({ empresaId, usuarioId }, (tx) =>
         gravarProgressoDemonstracao(tx, progresso, certificados),
       );
