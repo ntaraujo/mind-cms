@@ -133,8 +133,8 @@ export function EsqueletoAula() {
       className="@container/aula pt-4 md:pt-6"
     >
       <span className="sr-only">Carregando</span>
-      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
-        <Cartao className="hidden h-96 w-full @2xl/aula:block" />
+      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:gap-6 @[52rem]/aula:grid-cols-[minmax(0,1fr)_15rem] @[52rem]/aula:gap-10">
+        <Cartao className="hidden h-96 w-full @2xl/aula:block @[52rem]/aula:order-last" />
         <div className="flex max-w-3xl flex-col gap-10">
           <div className="flex flex-col gap-5">
             <Barra className="h-4 w-72" />
