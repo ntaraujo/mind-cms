@@ -4,24 +4,27 @@ import type {
   LeituraMidiaAula,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 export const apresentarAula = async (
   aula: AulaPersistida,
   lerMidia: (arquivoId: ArquivoMidiaId) => Promise<string>,
 ) => {
-  const emitir = async (arquivoId: ArquivoMidiaId) => {
-    try {
-      return {
-        situacao: "disponivel",
-        url: await lerMidia(arquivoId),
-      } satisfies LeituraMidiaAula;
-    } catch (causa) {
-      return {
-        situacao: "falhou",
-        codigo: causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO",
-      } satisfies LeituraMidiaAula;
-    }
-  };
+  const emitir = (arquivoId: ArquivoMidiaId) =>
+    Effect.runPromise(
+      Effect.tryPromise({
+        try: () => lerMidia(arquivoId),
+        catch: (causa) =>
+          causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO",
+      }).pipe(
+        Effect.match({
+          onSuccess: (url) =>
+            ({ situacao: "disponivel", url }) satisfies LeituraMidiaAula,
+          onFailure: (codigo) =>
+            ({ situacao: "falhou", codigo }) satisfies LeituraMidiaAula,
+        }),
+      ),
+    );
   const blocos = await Promise.all(
     aula.blocos.map(async (bloco) => {
       switch (bloco.tipo) {

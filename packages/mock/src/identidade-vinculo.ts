@@ -8,6 +8,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { Definidores } from "./contexto";
 
@@ -51,19 +52,22 @@ export const criarRotaVinculoMock = (
       });
       if (fato === null) {
         const negacao = errors.SEM_PERMISSAO();
-        try {
-          await auditar({
-            acao: "acesso_negado",
-            recurso: "identidade.vinculoPorFato",
-          });
-        } catch (causa) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new FalhaNegacaoAuditada(
-              negacao,
-              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-            ),
-          });
-        }
+        await Effect.runPromise(
+          Effect.tryPromise({
+            try: () =>
+              auditar({
+                acao: "acesso_negado",
+                recurso: "identidade.vinculoPorFato",
+              }),
+            catch: (causa) =>
+              new ORPCError("INTERNAL_SERVER_ERROR", {
+                cause: new FalhaNegacaoAuditada(
+                  negacao,
+                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                ),
+              }),
+          }),
+        );
         throw negacao;
       }
       await auditar({
