@@ -1,5 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useRouter,
+} from "@tanstack/react-router";
 import {
   ArrowRight,
   CalendarCheck,
@@ -45,17 +50,33 @@ import {
   porcentagem,
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
+import { perfilInicialFoiPulado } from "@/lib/perfil-inicial-pulado";
 
 export const Route = createFileRoute("/_aluno/inicio")({
-  loader: async ({ context: { cliente } }) => {
-    const [inicio, catalogoSemEncontro, progresso, perfilInicial, encontros] =
-      await Promise.all([
-        cliente.recomendacao.inicio(),
-        cliente.conteudo.catalogo(),
-        cliente.progresso.meu(),
-        cliente.recomendacao.perfilInicial(),
-        lerEncontrosDosCursos(cliente),
-      ]);
+  loader: async ({ context: { cliente, sessao } }) => {
+    const [
+      inicio,
+      catalogoSemEncontro,
+      progresso,
+      perfilInicial,
+      encontros,
+      checkin,
+    ] = await Promise.all([
+      cliente.recomendacao.inicio(),
+      cliente.conteudo.catalogo(),
+      cliente.progresso.meu(),
+      cliente.recomendacao.perfilInicial(),
+      lerEncontrosDosCursos(cliente),
+      cliente.bemEstar.questionarioAtivo(),
+    ]);
+    // Com o perfil pendente, a primeira parada é ele, em tela cheia, até a
+    // pessoa responder ou pular neste navegador.
+    if (
+      perfilInicial.estado === "pendente" &&
+      !perfilInicialFoiPulado(sessao.usuarioId)
+    ) {
+      throw redirect({ to: "/perfil-inicial" });
+    }
     const catalogo = {
       jornadas: catalogoSemEncontro.jornadas.map((item) =>
         jornadaComEncontros(item, encontros),
@@ -99,6 +120,7 @@ export const Route = createFileRoute("/_aluno/inicio")({
       continuar,
       lembrete,
       perfilInicial,
+      checkin,
       ingresso,
     };
   },
@@ -252,6 +274,7 @@ function TelaInicio() {
     continuar,
     lembrete,
     perfilInicial,
+    checkin,
     ingresso,
   } = Route.useLoaderData();
   const { perfil, cliente } = Route.useRouteContext();
@@ -343,8 +366,8 @@ function TelaInicio() {
               Conte um pouco de você para a gente sugerir uma trilha
             </h2>
             <p className="leitura text-sm text-muted-foreground">
-              Opcional, 3 minutos: cargo, objetivos e o tempo que você tem por
-              semana. O check-in de bem-estar só entra se você consentir.
+              Opcional, 2 minutos: cargo, objetivos, o tempo que você tem por
+              semana e uma pergunta aberta.
             </p>
           </div>
           <Link
@@ -355,6 +378,31 @@ function TelaInicio() {
             )}
           >
             Responder o perfil
+            <ArrowRight aria-hidden />
+          </Link>
+        </Card>
+      ) : null}
+
+      {checkin.estado === "pendente" ? (
+        <Card className="animate-revelar gap-3 p-5 md:flex-row md:items-center md:justify-between md:p-5">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-black tracking-[-0.02em]">
+              Check-in de bem-estar
+            </h2>
+            <p className="leitura text-sm text-muted-foreground">
+              {checkin.momento === "final"
+                ? `Você concluiu uma trilha. ${checkin.questionario.perguntas.length} frases rápidas para comparar com o começo.`
+                : `${checkin.questionario.perguntas.length} frases rápidas, quando você quiser. Só é guardado com o seu consentimento.`}
+            </p>
+          </div>
+          <Link
+            to="/checkin"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "shrink-0",
+            )}
+          >
+            Responder
             <ArrowRight aria-hidden />
           </Link>
         </Card>
