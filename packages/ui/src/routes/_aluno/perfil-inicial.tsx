@@ -264,7 +264,7 @@ function Desafio({
         Opcional. O texto não fica guardado: ele só escolhe um tema, e nomes,
         documentos e contatos são cobertos neste aparelho antes de enviar.
       </p>
-      {vazio || estado.fase === "pronto" ? null : estado.fase === "falhou" ? (
+      {vazio || estado.fase !== "falhou" ? null : (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="font-bold">
             O filtro de dados pessoais não carregou: {estado.motivo}
@@ -279,11 +279,6 @@ function Desafio({
           </Button>
           <p>Você pode apagar o texto e seguir sem a pergunta aberta.</p>
         </div>
-      ) : (
-        <p role="status" className="inline-flex items-center gap-2 text-sm">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          Preparando o filtro de dados pessoais neste aparelho.
-        </p>
       )}
       {protegido === null ? null : (
         <div className="rounded-quadro bg-card p-4 text-sm">
@@ -299,7 +294,7 @@ function Desafio({
       <div>
         <Button
           onClick={() => void enviar()}
-          disabled={enviando || (!vazio && estado.fase !== "pronto")}
+          disabled={enviando || (!vazio && estado.fase === "falhou")}
         >
           {enviando ? (
             <LoaderCircle aria-hidden className="animate-spin" />

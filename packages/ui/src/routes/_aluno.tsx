@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { Carregando } from "../componentes/estados";
@@ -5,6 +6,7 @@ import { EstruturaAluno } from "../componentes/estrutura";
 import { ProvedorConclusaoAula } from "../componentes/conclusao-aula";
 import { chamar } from "../contrato/erros";
 import { destinoDaConta } from "../lib/papeis";
+import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 
 /** Toda tela do aluno passa por aqui: sem sessão, volta para o login. */
 export const Route = createFileRoute("/_aluno")({
@@ -32,6 +34,8 @@ export const Route = createFileRoute("/_aluno")({
 
 function LayoutAluno() {
   const { perfil, sessao, cliente } = Route.useRouteContext();
+  // O tutor e o perfil inicial precisam do filtro: prepara já, sem avisar.
+  useEffect(() => prepararFiltroEmSegundoPlano(), []);
   return (
     <EstruturaAluno sessao={perfil} papeis={sessao.papeis} cliente={cliente}>
       <ProvedorConclusaoAula>
