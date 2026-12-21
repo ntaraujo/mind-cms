@@ -182,6 +182,45 @@ export function PlayerAula({
     };
   }, [player]);
 
+  // No celular, a tela cheia gira para deitado, para o vídeo ocupar a tela
+  // toda; ao sair, a tela volta a seguir o aparelho. O navegador decide se
+  // aceita: o Chrome do Android aceita; o Safari do iPhone não tem a trava e
+  // usa o próprio player, que gira quando a pessoa deita o celular.
+  useEffect(() => {
+    if (player === null) return;
+    const toque = window.matchMedia("(pointer: coarse)");
+    const orientacao = screen.orientation;
+    if (typeof orientacao.lock !== "function") return;
+    let travada = false;
+    const aoMudarTelaCheia = () => {
+      const cheia = document.fullscreenElement;
+      if (cheia !== null && cheia.contains(player)) {
+        if (!toque.matches || player.videoWidth < player.videoHeight) return;
+        orientacao.lock("landscape").then(
+          () => {
+            // Se a pessoa saiu da tela cheia antes de a trava chegar, solta.
+            if (document.fullscreenElement === null) orientacao.unlock();
+            else travada = true;
+          },
+          (causa: unknown) => {
+            // A tela cheia continua; só não gira. A causa fica no console.
+            console.warn("O navegador não girou a tela do vídeo", causa);
+          },
+        );
+        return;
+      }
+      if (travada) {
+        orientacao.unlock();
+        travada = false;
+      }
+    };
+    document.addEventListener("fullscreenchange", aoMudarTelaCheia);
+    return () => {
+      document.removeEventListener("fullscreenchange", aoMudarTelaCheia);
+      if (travada) orientacao.unlock();
+    };
+  }, [player]);
+
   const tentarDeNovo = () => {
     if (player === null) return;
     setFalhaMidia(false);
