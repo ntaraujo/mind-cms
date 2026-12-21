@@ -19,12 +19,19 @@ export const criarLembreteTitular = (
     context: { capacidadeServico: null },
   });
 
+  /** Fronteira com os clientes oRPC (Promise): a falha sobe com a causa. */
+  const chamar = <A>(chamada: (signal: AbortSignal) => Promise<A>) =>
+    Effect.tryPromise(chamada);
+
   const ler: FontesRecomendacao["lerLembreteTitular"] = () =>
-    Effect.tryPromise(async (signal) => {
-      const [dados, catalogo] = await Promise.all([
-        progresso.paraRecomendacao(undefined, { signal }),
-        conteudo.catalogo(undefined, { signal }),
-      ]);
+    Effect.gen(function* () {
+      const [dados, catalogo] = yield* Effect.all(
+        [
+          chamar((signal) => progresso.paraRecomendacao(undefined, { signal })),
+          chamar((signal) => conteudo.catalogo(undefined, { signal })),
+        ],
+        { concurrency: 2 },
+      );
       const visiveis = new Set(
         catalogo.jornadas.flatMap(({ cursos }) => cursos.map(({ id }) => id)),
       );
@@ -41,14 +48,15 @@ export const criarLembreteTitular = (
           }
           const quando = Date.parse(aula.concluidaEm);
           return agora - quando <= JANELA_LEMBRETE_MS
-            ? [{ ...aula, quando }]
+            ? [{ aulaId: aula.aulaId, cursoId: aula.cursoId, quando }]
             : [];
         })
         .sort((a, b) => b.quando - a.quando);
-      const cursos = await Promise.all(
-        [...new Set(candidatas.map(({ cursoId }) => cursoId))].map((cursoId) =>
-          conteudo.curso({ cursoId }, { signal }),
-        ),
+      const cursos = yield* Effect.forEach(
+        [...new Set(candidatas.map(({ cursoId }) => cursoId))],
+        (cursoId) =>
+          chamar((signal) => conteudo.curso({ cursoId }, { signal })),
+        { concurrency: "unbounded" },
       );
       const aulasVisiveis = new Set(
         cursos.flatMap(({ curso }) =>
@@ -57,9 +65,8 @@ export const criarLembreteTitular = (
       );
       for (const candidata of candidatas) {
         if (!aulasVisiveis.has(candidata.aulaId)) continue;
-        const { aula } = await conteudo.aula(
-          { aulaId: candidata.aulaId },
-          { signal },
+        const { aula } = yield* chamar((signal) =>
+          conteudo.aula({ aulaId: candidata.aulaId }, { signal }),
         );
         const aplique = aula.blocos.find((bloco) => bloco.tipo === "aplique");
         if (aplique === undefined || aplique.tipo !== "aplique") continue;
@@ -68,7 +75,9 @@ export const criarLembreteTitular = (
         );
         if (paragrafo === undefined || paragrafo.tipo !== "paragrafo") continue;
         const texto = paragrafo.trechos.map((trecho) => trecho.texto).join("");
-        return {
+        const lembrete: Effect.Success<
+          ReturnType<FontesRecomendacao["lerLembreteTitular"]>
+        > = {
           aulaId: candidata.aulaId,
           cursoId: candidata.cursoId,
           acao: texto.split(/(?<=[.!?])\s/u, 1).join(""),
@@ -78,6 +87,7 @@ export const criarLembreteTitular = (
             textoVisivel: null,
           } satisfies Origem,
         };
+        return lembrete;
       }
       return null;
     });

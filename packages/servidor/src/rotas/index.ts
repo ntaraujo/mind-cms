@@ -171,13 +171,12 @@ export const criarRouter = (
       { context: { capacidadeServico: null } },
     );
     return Effect.tryPromise({
-      try: async (signal) =>
-        (await empresas.configuracao(undefined, { signal })).pacote,
+      try: (signal) => empresas.configuracao(undefined, { signal }),
       catch: (cause) =>
         cause instanceof Error
           ? cause
           : new Error("Falha na leitura do pacote de Empresas", { cause }),
-    });
+    }).pipe(Effect.map(({ pacote }) => pacote));
   };
   const auditoriaServico = criarRotaAuditoriaServico(borda.resolver, executar);
   const empresas = {
@@ -206,7 +205,7 @@ export const criarRouter = (
       chaveApi: () => Effect.succeed(null),
       servico: borda.resolver.servico,
     }).autenticada;
-  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = async (
+  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = (
     contexto,
     arquivoId,
   ) => {
@@ -218,33 +217,37 @@ export const criarRouter = (
       ),
       { context: { capacidadeServico: null } },
     );
-    return (
-      await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
-    ).urlLeitura;
+    // Fronteira com o cliente oRPC de Mídia: a falha sobe com a causa.
+    return Effect.tryPromise({
+      try: (signal) =>
+        cliente.pedirUrlLeitura(
+          { arquivoId, validadeSegundos: 7200 },
+          { signal },
+        ),
+      catch: (causa) => causa,
+    }).pipe(Effect.map(({ urlLeitura }) => urlLeitura));
   };
   const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
     contexto,
     arquivoId,
   ) =>
     Effect.tryPromise({
-      try: async () => {
-        const conteudo = createRouterClient(
+      try: (signal) =>
+        createRouterClient(
           criarRotasConteudo(definidorDaSessao(contexto), {
             abrirBanco: midia.abrirBanco,
             resolverPacote,
             lerMidia,
           }),
           { context: { capacidadeServico: null } },
-        );
-        return (
-          await conteudo.conteudo.autorizarMidia({ arquivosIds: [arquivoId] })
-        ).includes(arquivoId)
-          ? "aprovada"
-          : "negada";
-      },
+        ).conteudo.autorizarMidia({ arquivosIds: [arquivoId] }, { signal }),
       catch: (cause) =>
         new Error("Falha na autorização de Conteúdo", { cause }),
-    });
+    }).pipe(
+      Effect.map((autorizados) =>
+        autorizados.includes(arquivoId) ? "aprovada" : "negada",
+      ),
+    );
   const rotasMidia = criarRotasMidia(
     autenticada,
     { ...midia, autorizarCatalogo },
@@ -277,15 +280,14 @@ export const criarRouter = (
     clienteIdentidade.removerTitular,
     (empresaId) =>
       Effect.tryPromise({
-        try: async () =>
-          (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+        try: (signal) => clienteEmpresas.listar(undefined, { signal }),
         catch: (cause) =>
           cause instanceof Error
             ? cause
             : new Error("Falha na consulta de empresa para auditoria", {
                 cause,
               }),
-      }),
+      }).pipe(Effect.map((lista) => lista.some(({ id }) => id === empresaId))),
   );
   const clientePrivacidade = createRouterClient(privacidade, {
     context: { capacidadeServico: null },
