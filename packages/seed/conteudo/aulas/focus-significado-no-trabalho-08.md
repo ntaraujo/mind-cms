@@ -13,7 +13,7 @@ duracao_estimada: 6 min
 
 Há fases em que o trabalho que antes fazia sentido parece vazio. O entusiasmo diminui, os projetos perdem cor, e surge a pergunta incômoda: "será que estou no lugar errado?" Essa oscilação é mais comum do que a imagem de uma carreira sempre inspiradora sugere.
 
-Viktor Frankl (1959) mostra que o sentido não é um estado permanente, e sim algo que precisa ser encontrado e recriado em cada situação. Roy Baumeister (1991) acrescenta que o significado depende de uma combinação de fatores — propósito, eficácia, pertencimento e valores — e que, quando um deles falta, o todo pesa. Às vezes, o problema não é a profissão; é a sobrecarga, a falta de reconhecimento, uma relação deteriorada ou um período de exaustão.
+Viktor Frankl (1959) mostra que o sentido não é um estado permanente, e sim algo que precisa ser encontrado e recriado em cada situação. Roy Baumeister (1991) propõe quatro necessidades relacionadas ao significado — propósito, valor, eficácia e valor próprio positivo. Quando alguma delas fica comprometida, o sentido pode vacilar. Os vínculos também importam: Stillman e colegas (2009) investigaram a exclusão social e observaram uma redução na percepção de significado na vida. Às vezes, o problema não é a profissão; é a sobrecarga, a falta de reconhecimento, uma relação deteriorada ou um período de exaustão.
 
 Antes de concluir que "perdeu o sentido", vale investigar com curiosidade. O que mudou nos últimos meses? O trabalho em si, as condições, o time, o momento de vida? O que ainda dá um pouco de energia? O que ficou insuportável? A pesquisa sobre significado (Wrzesniewski et al., 1997; Amabile e Kramer, 2011) sugere olhar tanto para o conteúdo das tarefas quanto para o contexto em que são realizadas.
 
@@ -45,5 +45,6 @@ O que você está tratando como "falta de propósito" que talvez seja cansaço o
 
 - FRANKL, V. E. **Man's Search for Meaning**. Boston: Beacon Press, 1959.
 - BAUMEISTER, R. F. **Meanings of Life**. New York: Guilford Press, 1991.
+- STILLMAN, T. F. et al. Alone and Without Purpose: Life Loses Meaning Following Social Exclusion. **Journal of Experimental Social Psychology**, v. 45, n. 4, p. 686–694, 2009. https://doi.org/10.1016/j.jesp.2009.03.007.
 - WRZESNIEWSKI, A.; MCCAULEY, C.; ROZIN, P.; SCHWARTZ, B. Jobs, Careers, and Callings: People's Relations to Their Work. **Journal of Research in Personality**, v. 31, n. 1, 1997.
 - AMABILE, T. M.; KRAMER, S. J. **The Progress Principle**. Boston: Harvard Business Review Press, 2011.

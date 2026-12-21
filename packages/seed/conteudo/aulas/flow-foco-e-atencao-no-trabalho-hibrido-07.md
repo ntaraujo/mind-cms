@@ -15,7 +15,7 @@ Pausa não é recompensa pelo trabalho nem sinal de preguiça. É parte de como 
 
 Sabine Sonnentag (2001) investigou atividades de recuperação fora do trabalho e mostrou que não basta ter tempo livre: o tipo de experiência importa. Atividades de lazer, contato social e tempo dedicado a algo agradável ajudam a repor energia; tarefas domésticas ou trabalho disfarçado de pausa não têm o mesmo efeito.
 
-A teoria da restauração da atenção, proposta por Rachel Kaplan (1995), ajuda a entender por que certas pausas aliviam mais. Ambientes e atividades que não exigem esforço dirigido, que dão sensação de estar em outro lugar, que oferecem amplitude e que combinam com o que a pessoa gosta de fazer ajudam a atenção a se recuperar. Olhar para uma janela, caminhar algumas quadras, cuidar de uma planta ou ouvir música sem fazer mais nada são exemplos simples.
+A teoria da restauração da atenção, apresentada por Stephen Kaplan (1995), ajuda a entender por que certas pausas aliviam mais. Ambientes e atividades que não exigem esforço dirigido, que dão sensação de estar em outro lugar, que oferecem amplitude e que combinam com o que a pessoa gosta de fazer ajudam a atenção a se recuperar. Olhar para uma janela, caminhar algumas quadras, cuidar de uma planta ou ouvir música sem fazer mais nada são exemplos simples.
 
 Gloria Mark (2023) também observa que pausas frequentes e curtas ajudam a evitar o acúmulo de estresse e a perda de foco ao longo do dia. O formato ideal varia: algumas pessoas se recuperam caminhando; outras precisam conversar com alguém; outras precisam de silêncio.
 
