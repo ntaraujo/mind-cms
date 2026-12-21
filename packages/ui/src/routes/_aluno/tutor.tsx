@@ -1,4 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  useCanGoBack,
+  useRouter,
+} from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+
+import { buttonVariants } from "@/componentes/ui/button";
+import { cn } from "@/lib/utils";
 
 import { PainelTutor } from "@/componentes/tutor";
 import { EsqueletoTutor } from "@/componentes/esqueletos";
@@ -16,23 +25,54 @@ export const Route = createFileRoute("/_aluno/tutor")({
   component: TelaTutor,
 });
 
+/**
+ * No celular, a tela cheia não tem o topo do app: a seta volta para onde a
+ * pessoa estava ou, se ela chegou direto aqui, para o Início.
+ */
+function Voltar() {
+  const router = useRouter();
+  const podeVoltar = useCanGoBack();
+  const classe = cn(
+    buttonVariants({ variant: "ghost", size: "icon" }),
+    "-ml-2 shrink-0",
+  );
+  return podeVoltar ? (
+    <button
+      type="button"
+      onClick={() => router.history.back()}
+      aria-label="Voltar"
+      className={classe}
+    >
+      <ArrowLeft aria-hidden />
+    </button>
+  ) : (
+    <Link to="/inicio" aria-label="Voltar ao Início" className={classe}>
+      <ArrowLeft aria-hidden />
+    </Link>
+  );
+}
+
 function TelaTutor() {
   const { conversa } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  // A conversa ocupa a altura da tela e rola por dentro, como num chat.
+  // A conversa ocupa a altura da tela e rola por dentro, como num chat. No
+  // celular é tela cheia, com a caixa de texto colada no fim da tela.
   return (
-    <div className="flex h-[calc(100dvh-72px-8.5rem)] flex-col pt-2 md:h-[calc(100dvh-6rem)] md:pt-0">
+    <div className="flex h-dvh flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] md:h-[calc(100dvh-6rem)] md:p-0">
       <PainelTutor
         cliente={cliente}
         aulaId={null}
         conversaInicial={conversa}
         largura="pagina"
         cabecalho={
-          <header className="flex flex-col gap-1">
-            <h1 className="text-titulo-3 md:text-titulo-2">
+          <header className="flex items-center gap-2 md:flex-col md:items-start md:gap-1">
+            <div className="md:hidden">
+              <Voltar />
+            </div>
+            <h1 className="text-lg font-black tracking-[-0.02em] md:text-titulo-2">
               Tutor<span className="text-coral">.</span>
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="hidden text-sm text-muted-foreground md:block">
               Respostas só das aulas do seu pacote e dos documentos de apoio,
               com a fonte de cada parte. O tutor não é terapeuta.
             </p>
