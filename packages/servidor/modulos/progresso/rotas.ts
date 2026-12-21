@@ -53,23 +53,34 @@ export const criarRotasProgresso = (
     doCurso: autenticada(p.doCurso).handler(({ context, input }) =>
       executar(operacoes.doCurso(context, input.cursoId)),
     ),
-    daAula: autenticada(p.daAula).handler(({ context, input }) =>
-      executar(operacoes.daAula(context, input.aulaId)),
-    ),
+    daAula: autenticada(p.daAula).handler(({ context, input }) => {
+      if (
+        input.titular.usuarioId !== context.usuarioId ||
+        input.titular.empresaId !== context.empresaId
+      )
+        throw new ORPCError("SEM_PERMISSAO", { status: 403 });
+      return executar(operacoes.daAula(context, input.aulaId));
+    }),
     concluirAulaTexto: autenticada(p.concluirAulaTexto).handler(
       ({ context, input }) =>
         executar(operacoes.concluirAulaTexto(context, input.aulaId)),
     ),
     registrarAvancoVideo: autenticada(p.registrarAvancoVideo).handler(
-      ({ context, input }) =>
-        executar(
+      ({ context, input }) => {
+        if (
+          input.titular.usuarioId !== context.usuarioId ||
+          input.titular.empresaId !== context.empresaId
+        )
+          throw new ORPCError("SEM_PERMISSAO", { status: 403 });
+        return executar(
           operacoes.registrarAvancoVideo(
             context,
             input.aulaId,
             input.posicaoSegundos,
             input.trechos,
           ),
-        ),
+        );
+      },
     ),
     enviarReflexao: autenticada(p.enviarReflexao).handler(
       ({ context, input }) =>

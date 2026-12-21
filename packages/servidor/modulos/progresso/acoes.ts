@@ -40,7 +40,13 @@ export const criarAcoesProgresso = ({
   const registrar = (
     contexto: ContextoAutenticado,
     aulaId: AulaId,
-    acao: AcaoAulaProgresso,
+    acao:
+      | { readonly tipo: "texto" }
+      | {
+          readonly tipo: "video";
+          readonly posicaoSegundos: number;
+          readonly trechos: readonly TrechoAssistido[];
+        },
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -66,8 +72,7 @@ export const criarAcoesProgresso = ({
             contexto,
             publicado,
             aulaId,
-            acao,
-            limite,
+            { ...acao, limite } satisfies AcaoAulaProgresso,
             conclusao(contexto),
           ),
         );

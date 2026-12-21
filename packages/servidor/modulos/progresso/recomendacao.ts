@@ -21,7 +21,11 @@ export const criarLerProgressoRecomendacao =
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
             const inscricoes = yield* tx.consultas
-              .select({ cursoId: matriculas.cursoId, em: matriculas.criadaEm })
+              .select({
+                cursoId: matriculas.cursoId,
+                em: matriculas.criadaEm,
+                concluidaEm: matriculas.concluidaEm,
+              })
               .from(matriculas)
               .where(
                 and(
@@ -54,9 +58,11 @@ export const criarLerProgressoRecomendacao =
                 ),
               );
             return {
-              matriculas: inscricoes.map(({ cursoId, em }) => ({
+              matriculas: inscricoes.map(({ cursoId, em, concluidaEm }) => ({
                 cursoId,
                 matriculadoEm: em.toISOString(),
+                concluidaEm:
+                  concluidaEm === null ? null : concluidaEm.toISOString(),
               })),
               aulas: atividades.map((aula) => ({
                 ...aula,

@@ -8,6 +8,7 @@ import {
   versaoConteudoIdSchema,
   type AulaEditor,
   type AulaId,
+  type ArquivoMidiaId,
   type ContextoAutenticado,
   type EmpresaId,
   type CursoId,
@@ -65,9 +66,10 @@ const cursoNoPacote = ({ base }: CursoCatalogo, pacote: PacoteContratado) =>
 
 export const criarLeiturasMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
-  catalogo: AcervoMock["catalogo"],
+  acervo: AcervoMock,
   lerPacote: () => Promise<PacoteContratado>,
 ) => {
+  const { catalogo } = acervo;
   const cursosVisiveis = async (
     contexto: ContextoAutenticado,
     erros: ErrosMock,
@@ -107,6 +109,23 @@ export const criarLeiturasMockConteudo = (
           errors,
         ),
     ),
+    jornadaParaConclusao: autenticada(rotas.jornadaParaConclusao).handler(
+      async ({ input, context, errors }) => {
+        if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
+        const pacote = await lerPacote();
+        const cursos = acervo.cursosPublicadosDaJornada(
+          pacote,
+          input.jornadaId,
+        );
+        if (cursos.length === 0) throw errors.NAO_ENCONTRADO();
+        const jornada = exigir(acervo.jornadas.get(input.jornadaId), errors);
+        return {
+          id: jornada.id,
+          titulo: `Jornada ${jornada.nome}`,
+          cursos,
+        };
+      },
+    ),
     curso: autenticada(rotas.curso).handler(
       async ({ input, context, errors }) => {
         const visiveis = await cursosVisiveis(context, errors);
@@ -123,6 +142,35 @@ export const criarLeiturasMockConteudo = (
         return { curso: { ...base, encontro: null }, jornada };
       },
     ),
+    autorizarMidia: autenticada(rotas.autorizarMidia).handler(
+      async ({ input, context, errors }) => {
+        const cursos = await cursosVisiveis(context, errors);
+        const referencias = new Set(input.arquivosIds);
+        const autorizados = new Set<ArquivoMidiaId>();
+        for (const curso of cursos) {
+          for (const aula of curso.aulas) {
+            for (const bloco of aula.publicada.blocos) {
+              switch (bloco.tipo) {
+                case "video":
+                  if (referencias.has(bloco.arquivoId))
+                    autorizados.add(bloco.arquivoId);
+                  if (referencias.has(bloco.legendaId))
+                    autorizados.add(bloco.legendaId);
+                  break;
+                case "imagem":
+                case "material":
+                  if (referencias.has(bloco.arquivoId))
+                    autorizados.add(bloco.arquivoId);
+                  break;
+              }
+            }
+          }
+        }
+        return input.arquivosIds.filter((arquivoId) =>
+          autorizados.has(arquivoId),
+        );
+      },
+    ),
   };
 };
 
@@ -131,24 +179,46 @@ export const criarMockConteudo = (
   acervo: AcervoMock,
   lerPacote: () => Promise<PacoteContratado>,
   registrar: (empresaId: EmpresaId, em: Date, fato: ConteudoEvento) => void,
+  lerPacoteDaSessao: (
+    contexto: ContextoAutenticado,
+  ) => PacoteContratado | undefined,
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
     acervo;
+  const modulosRemovidos = new Map<ModuloId, CursoId>();
+  const aulasRemovidas = new Map<AulaId, ModuloId>();
 
   const modulosDoCurso = (id: CursoId) =>
     [...modulos.values()].filter((m) => m.cursoId === id).sort(porPosicao);
   const aulasDoModulo = (id: ModuloId) =>
     [...aulas.values()].filter((a) => a.moduloId === id).sort(porPosicao);
   const apagarAula = (id: AulaId, errors: ErrosMock) => {
+    const aula = exigir(aulas.get(id), errors);
     apagar(aulas, id, errors);
+    aulasRemovidas.set(id, aula.moduloId);
   };
   const apagarModulo = (id: ModuloId, errors: ErrosMock) => {
+    const modulo = exigir(modulos.get(id), errors);
     apagar(modulos, id, errors);
+    modulosRemovidos.set(id, modulo.cursoId);
     for (const aula of aulasDoModulo(id)) apagarAula(aula.id, errors);
   };
   const apagarCurso = (id: CursoId, errors: ErrosMock) => {
     apagar(cursos, id, errors);
     for (const modulo of modulosDoCurso(id)) apagarModulo(modulo.id, errors);
+    for (const [moduloId, cursoId] of modulosRemovidos) {
+      if (cursoId !== id) continue;
+      for (const [aulaId, aulaModuloId] of aulasRemovidas) {
+        if (aulaModuloId !== moduloId) continue;
+        acervo.aulasPublicadasAtuais.delete(aulaId);
+        acervo.versoesPublicadasAulas.delete(aulaId);
+        for (const [versaoId, versao] of versoes)
+          if (versao.id === aulaId) versoes.delete(versaoId);
+        aulasRemovidas.delete(aulaId);
+      }
+      modulosRemovidos.delete(moduloId);
+    }
+    acervo.apagarTopologia(id);
   };
 
   const g = contrato.conteudoGestao;
@@ -335,6 +405,7 @@ export const criarMockConteudo = (
             versaoPublicadaId: versaoId,
           });
           versoes.set(versaoId, atual.rascunho);
+          acervo.versoesPublicadasAulas.set(atual.id, versaoId);
           acervo.aulasPublicadasAtuais.set(atual.id, atual.rascunho);
           acervo.atualizarPublicados();
           const { cursoId } = exigir(modulos.get(atual.moduloId), errors);
@@ -391,6 +462,7 @@ export const criarMockConteudo = (
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
           documentos.set(atual.id, { ...atual, publicado: atual.rascunho });
           versoesDocs.set(versaoId, { id: atual.id, dados: atual.rascunho });
+          acervo.documentosPublicadosAtuais.set(atual.id, versaoId);
           registrar(context.empresaId, new Date(), {
             tipo: "documento_apoio.publicado",
             payload: { documentoId: atual.id, versaoId },
@@ -402,12 +474,37 @@ export const criarMockConteudo = (
         ({ context, errors, input }) => {
           plataforma(context, errors);
           apagar(documentos, input.documentoId, errors);
+          acervo.documentosPublicadosAtuais.delete(input.documentoId);
           for (const [id, doc] of versoesDocs)
             if (doc.id === input.documentoId) versoesDocs.delete(id);
         },
       ),
     },
     conteudoVersoes: {
+      fontesAutorizadas: autenticada(v.fontesAutorizadas).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          const pacote = exigir(lerPacoteDaSessao(context), errors);
+          const aulas = [...acervo.catalogo.cursos.values()]
+            .filter((curso) => cursoNoPacote(curso, pacote))
+            .flatMap(({ base }) =>
+              base.modulos.flatMap(({ aulas }) =>
+                aulas.map(({ id }) => ({
+                  aulaId: id,
+                  versaoId: exigir(
+                    acervo.versoesPublicadasAulas.get(id),
+                    errors,
+                  ),
+                  cursoId: base.id,
+                })),
+              ),
+            );
+          const documentos = [...acervo.documentosPublicadosAtuais].map(
+            ([documentoId, versaoId]) => ({ documentoId, versaoId }),
+          );
+          return { aulas, documentos };
+        },
+      ),
       aula: autenticada(v.aula).handler(async ({ context, input, errors }) => {
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
         const versao = exigir(versoes.get(input.versaoId), errors);

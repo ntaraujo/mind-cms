@@ -34,19 +34,13 @@ export const lerMinhaPrivacidade = (contexto: ContextoAutenticado) =>
           .select()
           .from(consentimentos)
           .where(eq(consentimentos.usuarioId, contexto.usuarioId))
-          .orderBy(desc(consentimentos.registradoEm), desc(consentimentos.id));
+          .orderBy(desc(consentimentos.ordem));
         const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
         for (const linha of decisoes) {
           const registradoEm = linha.registradoEm.toISOString();
-          const anterior = ultimas.get(linha.finalidade);
-          // Sem ordem persistida para o mesmo instante, revogar prevalece.
-          if (
-            anterior === undefined ||
-            (anterior.registradoEm === registradoEm &&
-              anterior.decisao === "concedido" &&
-              linha.decisao === "revogado")
-          ) {
-            ultimas.set(linha.finalidade, { ...linha, registradoEm });
+          if (!ultimas.has(linha.finalidade)) {
+            const { ordem, ...consentimento } = linha;
+            ultimas.set(linha.finalidade, { ...consentimento, registradoEm });
           }
         }
         const saida: MinhaPrivacidade = {

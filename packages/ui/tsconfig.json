@@ -8,5 +8,11 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "../seed/src/agenda.ts",
+    "../seed/src/aulas-ao-vivo.ts",
+    "../seed/src/plano-progresso.ts"
+  ]
 }

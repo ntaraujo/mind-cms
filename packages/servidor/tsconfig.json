@@ -7,8 +7,11 @@
   "include": [
     "src",
     "../../alchemy.run.ts",
+    "../../avaliacao/relatorios/ultimo.json",
     "../../worker.ts",
     "../ui/src/entrada-ssr.ts",
+    "../seed/src/empresas.ts",
+    "../seed/src/participantes.ts",
     "modulos"
   ]
 }

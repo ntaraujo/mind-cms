@@ -1,9 +1,7 @@
 import {
   checkinIdSchema,
   contrato,
-  finalidadeCheckinBemEstar,
   type CheckinRegistrado,
-  type ClienteContrato,
   type ConsentimentoId,
   type ContextoAutenticado,
   type EmpresaId,
@@ -14,6 +12,7 @@ import {
   type PerguntaBemEstarId,
   type Pilar,
   type QuestionarioBemEstar,
+  type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -24,11 +23,12 @@ import {
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
-interface CheckinMock {
+export interface CheckinMock {
   readonly empresaId: EmpresaId;
   readonly registro: CheckinRegistrado;
   readonly usuarioId: UsuarioId;
   readonly respostas: ReadonlyMap<PerguntaBemEstarId, number>;
+  readonly resultados: ResultadoPorPilarBemEstar;
 }
 
 /**
@@ -45,35 +45,54 @@ export const criarMockBemEstar = (
     readonly questionario: QuestionarioBemEstar;
     readonly saida: SaidaEventos;
     readonly lerBemEstarLigado: LerBemEstarLigado;
-    readonly privacidade: Pick<
-      ClienteContrato["privacidade"],
-      "minhaPrivacidade"
+    readonly executarCheckin: (
+      contexto: ContextoAutenticado,
+      consentimentoId: ConsentimentoId,
+      confirmar: (capacidade: object) => CheckinRegistrado,
+    ) => Promise<
+      | { readonly estado: "sem_consentimento" }
+      | { readonly estado: "confirmado"; readonly resultado: CheckinRegistrado }
     >;
+    readonly autenticarTitular: (
+      capacidade: object,
+    ) => Pick<ContextoAutenticado, "empresaId" | "usuarioId"> | null;
+    readonly consumirTitular: (capacidade: object) => boolean;
   },
 ) => {
-  const { saida, privacidade, lerBemEstarLigado, questionario } = dependencias;
-  let checkins: CheckinMock[] = [];
-  const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
-  /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
-  const habilitadosParaFinal = new Map<string, JornadaId>();
+  const {
+    saida,
+    executarCheckin,
+    autenticarTitular,
+    consumirTitular,
+    lerBemEstarLigado,
+    questionario,
+  } = dependencias;
+  const semeados = semearAgregadosBemEstarMock(new Date());
+  const celula = saida.criarCelulaBemEstar(semeados.observacoes);
+  let temas = semeados.temas;
+  const conclusoes = new Map<
+    string,
+    { jornadaId: JornadaId; ocorridoEm: string; eventoId: EventoDominioId }
+  >();
   const processados = new Set<EventoDominioId>();
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
   const checkinsDe = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
-    checkins.filter(
+    celula.valor.checkins.filter(
       (item) => item.empresaId === empresaId && item.usuarioId === usuarioId,
     );
 
-  const consumir = (evento: EventoDominio) => {
+  const consumir = (evento: EventoDominio): undefined => {
     if (processados.has(evento.id)) return;
     if (evento.tipo === "privacidade.exclusao_solicitada") {
       processados.add(evento.id);
       const { usuarioId } = evento.payload;
-      checkins = checkins.filter(
+      celula.removerTitular(evento.empresa, usuarioId);
+      temas = temas.filter(
         (item) =>
           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
       );
-      habilitadosParaFinal.delete(chave(evento.empresa, usuarioId));
+      conclusoes.delete(chave(evento.empresa, usuarioId));
       return;
     }
     if (evento.tipo !== "trilha.concluida") return;
@@ -83,29 +102,18 @@ export const criarMockBemEstar = (
       ocorridoEm,
       payload: { usuarioId, jornadaId },
     } = evento;
-    const inicial = checkinsDe(empresa, usuarioId).find(
-      (item) => item.registro.momento === "inicial",
-    );
-    if (inicial !== undefined && ocorridoEm >= inicial.registro.respondidoEm) {
-      const pessoa = chave(empresa, usuarioId);
-      if (!habilitadosParaFinal.has(pessoa)) {
-        habilitadosParaFinal.set(pessoa, jornadaId);
-      }
+    const pessoa = chave(empresa, usuarioId);
+    const anterior = conclusoes.get(pessoa);
+    if (
+      anterior === undefined ||
+      anterior.ocorridoEm < ocorridoEm ||
+      (anterior.ocorridoEm === ocorridoEm && anterior.eventoId < evento.id)
+    ) {
+      conclusoes.set(pessoa, { jornadaId, ocorridoEm, eventoId: evento.id });
     }
   };
   for (const evento of saida.eventos) consumir(evento);
   saida.ouvir(consumir);
-
-  /** Vigente quando é o registro mais novo da finalidade e foi concedido. */
-  const consentimentoVigente = async (consentimentoId: ConsentimentoId) => {
-    const { consentimentos } = await privacidade.minhaPrivacidade();
-    return consentimentos.some(
-      (item) =>
-        item.id === consentimentoId &&
-        item.finalidade === finalidadeCheckinBemEstar &&
-        item.decisao === "concedido",
-    );
-  };
 
   const momentoPendente = ({
     empresaId,
@@ -119,12 +127,37 @@ export const criarMockBemEstar = (
       return { momento: "inicial", jornadaId: null };
     }
     if (meus.some((item) => item.registro.momento === "final")) return null;
-    const jornadaId = habilitadosParaFinal.get(chave(empresaId, usuarioId));
-    return jornadaId === undefined ? null : { momento: "final", jornadaId };
+    const conclusao = conclusoes.get(chave(empresaId, usuarioId));
+    const inicial = meus.find((item) => item.registro.momento === "inicial");
+    return conclusao === undefined ||
+      inicial === undefined ||
+      conclusao.ocorridoEm < inicial.registro.respondidoEm
+      ? null
+      : { momento: "final", jornadaId: conclusao.jornadaId };
   };
 
   const rotas = contrato.bemEstar;
   return {
+    minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
+      async ({ context, errors }) => {
+        const { valor } = await lerBemEstarLigado(context);
+        if (!valor) {
+          throw errors.CONFLITO({
+            message: "O check-in de bem-estar está desligado na sua empresa",
+          });
+        }
+        const meus = checkinsDe(context.empresaId, context.usuarioId);
+        const ponto = (momento: "inicial" | "final") => {
+          const checkin = meus.find(
+            (item) => item.registro.momento === momento,
+          );
+          return checkin === undefined
+            ? null
+            : { ...checkin.registro, resultados: checkin.resultados };
+        };
+        return { inicial: ponto("inicial"), final: ponto("final") };
+      },
+    ),
     agregados: autenticada(rotas.agregados).handler(
       async ({ context, input, errors }) => {
         if (!context.papeis.includes("admin")) {
@@ -155,7 +188,7 @@ export const criarMockBemEstar = (
         return agregarBemEstarMock(
           context.empresaId,
           input,
-          observacoes,
+          celula.valor.observacoes,
           temas,
           questionario,
         );
@@ -179,89 +212,106 @@ export const criarMockBemEstar = (
             message: "O check-in de bem-estar está desligado na sua empresa",
           });
         }
-        if (!(await consentimentoVigente(input.consentimentoId))) {
+        const resultado = await executarCheckin(
+          context,
+          input.consentimentoId,
+          (capacidade) => {
+            if (input.questionarioId !== questionario.id) {
+              throw errors.CONFLITO({
+                message: "Este questionário não está ativo",
+              });
+            }
+            const pendente = momentoPendente(context);
+            if (pendente === null) {
+              throw errors.CONFLITO({
+                message: "Não há check-in para responder agora",
+              });
+            }
+            const respostas = new Map<PerguntaBemEstarId, number>();
+            const totais: Record<Pilar, { soma: number; quantidade: number }> =
+              {
+                flow: { soma: 0, quantidade: 0 },
+                focus: { soma: 0, quantidade: 0 },
+                mastery: { soma: 0, quantidade: 0 },
+              };
+            for (const resposta of input.respostas) {
+              const pergunta = questionario.perguntas.find(
+                (item) => item.id === resposta.perguntaId,
+              );
+              if (
+                pergunta === undefined ||
+                respostas.has(resposta.perguntaId) ||
+                resposta.valor < pergunta.escala.minimo ||
+                resposta.valor > pergunta.escala.maximo
+              ) {
+                throw errors.ENTRADA_INVALIDA({
+                  message: "Resposta fora do questionário ou da escala",
+                });
+              }
+              respostas.set(resposta.perguntaId, resposta.valor);
+              const pilar = totais[pergunta.pilar];
+              pilar.soma += resposta.valor;
+              pilar.quantidade += 1;
+            }
+            if (respostas.size !== questionario.perguntas.length) {
+              throw errors.ENTRADA_INVALIDA({
+                message: "Responda todas as perguntas do check-in",
+              });
+            }
+            const { empresaId, usuarioId } = context;
+            const { momento, jornadaId } = pendente;
+            const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
+              soma / quantidade;
+            const agora = new Date();
+            const registro: CheckinRegistrado = {
+              id: checkinIdSchema.parse(crypto.randomUUID()),
+              momento,
+              respondidoEm: agora.toISOString(),
+            };
+            const observacao = {
+              empresaId,
+              usuarioId,
+              jornadaId,
+              em: registro.respondidoEm,
+              resultadoPorPilar: {
+                flow: media(totais.flow),
+                focus: media(totais.focus),
+                mastery: media(totais.mastery),
+              },
+            };
+            const checkin = {
+              empresaId: context.empresaId,
+              usuarioId: context.usuarioId,
+              registro,
+              respostas,
+              resultados: {
+                flow: media(totais.flow),
+                focus: media(totais.focus),
+                mastery: media(totais.mastery),
+              },
+            };
+            const titular = autenticarTitular(capacidade);
+            if (
+              titular === null ||
+              titular.empresaId !== empresaId ||
+              titular.usuarioId !== usuarioId ||
+              !consumirTitular(capacidade)
+            )
+              throw errors.NAO_AUTENTICADO();
+            saida.registrarCheckin(celula, checkin, observacao, agora, {
+              checkinId: registro.id,
+              usuarioId: context.usuarioId,
+              questionarioId: questionario.id,
+              momento,
+            });
+            return registro;
+          },
+        );
+        if (resultado.estado === "sem_consentimento")
           throw errors.SEM_PERMISSAO({
             message: "O check-in só é guardado com o seu consentimento",
           });
-        }
-        if (input.questionarioId !== questionario.id) {
-          throw errors.CONFLITO({
-            message: "Este questionário não está ativo",
-          });
-        }
-        const pendente = momentoPendente(context);
-        if (pendente === null) {
-          throw errors.CONFLITO({
-            message: "Não há check-in para responder agora",
-          });
-        }
-        const respostas = new Map<PerguntaBemEstarId, number>();
-        const totais: Record<Pilar, { soma: number; quantidade: number }> = {
-          flow: { soma: 0, quantidade: 0 },
-          focus: { soma: 0, quantidade: 0 },
-          mastery: { soma: 0, quantidade: 0 },
-        };
-        for (const resposta of input.respostas) {
-          const pergunta = questionario.perguntas.find(
-            (item) => item.id === resposta.perguntaId,
-          );
-          if (
-            pergunta === undefined ||
-            respostas.has(resposta.perguntaId) ||
-            resposta.valor < pergunta.escala.minimo ||
-            resposta.valor > pergunta.escala.maximo
-          ) {
-            throw errors.ENTRADA_INVALIDA({
-              message: "Resposta fora do questionário ou da escala",
-            });
-          }
-          respostas.set(resposta.perguntaId, resposta.valor);
-          const pilar = totais[pergunta.pilar];
-          pilar.soma += resposta.valor;
-          pilar.quantidade += 1;
-        }
-        if (respostas.size !== questionario.perguntas.length) {
-          throw errors.ENTRADA_INVALIDA({
-            message: "Responda todas as perguntas do check-in",
-          });
-        }
-        const { empresaId, usuarioId } = context;
-        const { momento, jornadaId } = pendente;
-        const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
-          soma / quantidade;
-        const agora = new Date();
-        const registro: CheckinRegistrado = {
-          id: checkinIdSchema.parse(crypto.randomUUID()),
-          momento,
-          respondidoEm: agora.toISOString(),
-        };
-        observacoes.push({
-          empresaId,
-          usuarioId,
-          jornadaId,
-          em: registro.respondidoEm,
-          resultadoPorPilar: {
-            flow: media(totais.flow),
-            focus: media(totais.focus),
-            mastery: media(totais.mastery),
-          },
-        });
-        checkins.push({
-          empresaId: context.empresaId,
-          usuarioId: context.usuarioId,
-          registro,
-          respostas,
-        });
-        saida.registrar(context.empresaId, agora, {
-          tipo: "checkin.respondido",
-          payload: {
-            checkinId: registro.id,
-            usuarioId: context.usuarioId,
-            questionarioId: questionario.id,
-            momento,
-          },
-        });
-        return registro;
+        return resultado.resultado;
       },
     ),
   };

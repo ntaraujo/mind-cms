@@ -13,6 +13,7 @@ import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sa
 import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
 import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
+import type { NotificacoesDaEmpresa } from "./packages/servidor/modulos/notificacoes/canal-tempo-real";
 
 const origemPostgres = (url: string) => {
   const analisada = new URL(url);
@@ -100,6 +101,9 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
     MIDIA_IMAGENS: Cloudflare.Images.Images("MIDIA_IMAGENS"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
     AGENDA: Cloudflare.DurableObject<AgendaMind>("AgendaMind"),
+    NOTIFICACOES: Cloudflare.DurableObject<NotificacoesDaEmpresa>(
+      "NotificacoesDaEmpresa",
+    ),
     IA_TUTOR: Cloudflare.Workers.AI("IA_TUTOR"),
     LIMITE_TUTOR: Cloudflare.Workers.RateLimit("LIMITE_TUTOR", {
       namespaceId: 14,

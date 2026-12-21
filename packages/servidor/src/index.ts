@@ -2,6 +2,11 @@ import { Context } from "effect";
 
 import type { ContextoAutenticado, ContextoChaveApi } from "@mind/contrato";
 
+export {
+  criarComposicaoCargaMidiaLocal,
+  prepararArmazenamentoMidiaLocal,
+} from "./carga/midia-local";
+
 export class ServicoContextoAutenticado extends Context.Service<
   ServicoContextoAutenticado,
   ContextoAutenticado

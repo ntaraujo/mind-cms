@@ -32,7 +32,7 @@ import type {
 
 import type { Definidores } from "./contexto";
 import {
-  historiaEventosAoVivo,
+  type historiaEventosAoVivo,
   type EventoMock,
   type SessaoMock,
 } from "./eventos-ao-vivo-dados";
@@ -59,12 +59,6 @@ export type FatoEventosAoVivo =
     };
 
 type LerPacote = (id: EmpresaId) => Empresa["pacote"] | undefined;
-type RegistrarFato = (
-  empresaId: EmpresaId,
-  em: Date,
-  fato: FatoEventosAoVivo,
-) => void;
-
 /** Código público e descartável, só para a história fictícia do navegador. */
 const codigoDaJanela = async (sessao: SessaoMock, janela: number) => {
   const bytes = new TextEncoder().encode(
@@ -86,35 +80,29 @@ const ordenar = <T extends { inicio: string; id: string }>(a: T, b: T) =>
 export const criarMockEventosAoVivo = (
   { autenticada, comChaveApi }: Definidores,
   lerPacote: LerPacote,
-  registrarFato: RegistrarFato,
-  ouvir: SaidaEventos["ouvir"],
+  saida: SaidaEventos,
   alunoDaEmpresa: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
   empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
   verificarGravacao: ClienteContrato["midia"]["verificarGravacao"],
+  historia: ReturnType<typeof historiaEventosAoVivo>,
 ) => {
-  const inicioDemo = new Date();
-  const historia = historiaEventosAoVivo(inicioDemo);
   const { eventos, sessoes } = historia;
-  let { ingressos, presencas } = historia;
-  ouvir((evento) => {
+  let { ingressos } = historia;
+  const presencas = saida.criarCelulaPresencas(historia.presencas);
+  const registrarFato = (
+    empresaId: EmpresaId,
+    em: Date,
+    fato: FatoEventosAoVivo,
+  ) => saida.registrar(empresaId, em, fato);
+  saida.ouvir((evento) => {
     if (evento.tipo !== "privacidade.exclusao_solicitada") return;
     const { usuarioId } = evento.payload;
     ingressos = ingressos.filter(
       (item) =>
         item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
     );
-    presencas = presencas.filter(
-      (item) =>
-        item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
-    );
+    presencas.removerTitular(evento.empresa, usuarioId);
   });
-  for (const { empresaId, resumo } of eventos) {
-    registrarFato(empresaId, inicioDemo, {
-      tipo: "evento.agendado",
-      payload: resumo,
-    });
-  }
-
   const sessoesDoEvento = ({ empresaId, resumo }: EventoMock) =>
     sessoes.filter(
       (item) =>
@@ -209,7 +197,7 @@ export const criarMockEventosAoVivo = (
     agora: Date,
     duracaoSegundos: PresencaAoVivo["duracaoSegundos"],
   ): PresencaAoVivo => {
-    const atual = presencas.find(
+    const atual = presencas.valor.find(
       (item) =>
         item.empresaId === empresaId &&
         item.usuarioId === usuarioId &&
@@ -231,12 +219,13 @@ export const criarMockEventosAoVivo = (
       origem,
       duracaoSegundos,
     };
-    presencas.push({ empresaId, usuarioId, presenca });
     const { eventoId, jornadaId, cursoId, aulaId } = sessao;
-    registrarFato(empresaId, agora, {
-      tipo: "presenca.registrada",
-      payload: { eventoId, jornadaId, cursoId, aulaId, usuarioId },
-    });
+    saida.registrarPresenca(
+      presencas,
+      { empresaId, usuarioId, presenca },
+      agora,
+      { eventoId, jornadaId, cursoId, aulaId, usuarioId },
+    );
     return presenca;
   };
 

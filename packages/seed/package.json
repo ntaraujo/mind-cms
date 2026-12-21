@@ -7,6 +7,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mind/contrato": "workspace:*"
+    "@mind/contrato": "workspace:*",
+    "@mind/mock": "workspace:*",
+    "effect": "4.2.1"
   }
 }

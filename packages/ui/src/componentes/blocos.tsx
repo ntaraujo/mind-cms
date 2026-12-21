@@ -117,13 +117,24 @@ export function BlocoCitacao({ bloco }: { bloco: Bloco<"citacao"> }) {
 }
 
 export function BlocoImagem({ bloco }: { bloco: Bloco<"imagem"> }) {
+  const [falha, setFalha] = useState<string | null>(null);
+  const leitura = bloco.url;
+
   return (
     <figure className="flex flex-col gap-2">
-      <img
-        src={bloco.url}
-        alt={bloco.descricao}
-        className="w-full rounded-cartao bg-muted"
-      />
+      {leitura.situacao === "disponivel" ? (
+        <img
+          src={leitura.url}
+          onError={() => setFalha(leitura.url)}
+          alt={bloco.descricao}
+          className="w-full rounded-cartao bg-muted"
+        />
+      ) : (
+        <p role="alert">Falha ao emitir a imagem: {leitura.codigo}.</p>
+      )}
+      {leitura.situacao === "disponivel" && falha === leitura.url ? (
+        <p role="alert">Não foi possível carregar a imagem.</p>
+      ) : null}
       {bloco.legenda === null ? null : (
         <figcaption className="text-sm text-muted-foreground">
           {bloco.legenda}
@@ -134,9 +145,12 @@ export function BlocoImagem({ bloco }: { bloco: Bloco<"imagem"> }) {
 }
 
 export function BlocoMaterial({ bloco }: { bloco: Bloco<"material"> }) {
+  if (bloco.url.situacao === "falhou") {
+    return <p role="alert">Falha ao emitir o material: {bloco.url.codigo}.</p>;
+  }
   return (
     <Button variant="outline" asChild className="w-fit">
-      <a href={bloco.url} target="_blank" rel="noreferrer">
+      <a href={bloco.url.url} target="_blank" rel="noreferrer">
         <FileText aria-hidden />
         {bloco.titulo}
       </a>

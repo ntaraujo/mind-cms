@@ -1,0 +1,25 @@
+ALTER TABLE "public"."progresso_aulas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."progresso_certificados" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."progresso_matriculas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."progresso_metas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."progresso_reflexoes" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."recomendacao_perfis" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."recomendacao_regras" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."recomendacao_sinais" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."recomendacao_calculadas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."bem_estar_checkins" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."bem_estar_conclusoes" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."bem_estar_questionarios" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."bem_estar_resultados" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."bem_estar_temas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_agendas_processadas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_aparelhos" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_encontros_confirmados" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_fatos_processados" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_enviadas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."notificacao_preferencias" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."tutor_avaliacoes" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."tutor_conversas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."tutor_publicacoes" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."tutor_respostas" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "public"."tutor_trechos" FORCE ROW LEVEL SECURITY;

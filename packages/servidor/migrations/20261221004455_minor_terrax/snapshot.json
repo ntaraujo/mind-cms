@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d0b8db7c-0e49-4e80-87fe-19e1d4c6e4ed",
+  "prevIds": ["719e926e-a8a0-4e0c-a530-7fcd2d113a09"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_auditoria",
+        "servico"
+      ],
+      "writes": [
+        "s|col|public.privacidade_auditoria.servico",
+        "n|col|public.privacidade_auditoria.servico",
+        "e|col|public.privacidade_auditoria.servico"
+      ],
+      "reads": ["n|tbl|public.privacidade_auditoria", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "privacidade_auditoria",
+        "fato_id"
+      ],
+      "writes": [
+        "s|col|public.privacidade_auditoria.fato_id",
+        "n|col|public.privacidade_auditoria.fato_id",
+        "e|col|public.privacidade_auditoria.fato_id"
+      ],
+      "reads": ["n|tbl|public.privacidade_auditoria", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "servico",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "privacidade_auditoria",
+        "name": "fato_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
