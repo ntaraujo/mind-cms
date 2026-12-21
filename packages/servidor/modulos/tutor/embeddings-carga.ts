@@ -14,31 +14,40 @@ export const criarEmbeddingsCarga = (
 ) =>
   ((textos: readonly string[]) =>
     Effect.gen(function* () {
-      const resultado = yield* Effect.tryPromise({
-        try: async (signal) => {
-          const resposta = await fetch(
-            `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(conta)}/ai/run/@cf/baai/bge-m3`,
-            {
-              method: "POST",
-              redirect: "error",
-              headers: {
-                Authorization: `Bearer ${Redacted.value(token)}`,
-                "Content-Type": "application/json",
+      const resultado = yield* Effect.gen(function* () {
+        const resposta = yield* Effect.tryPromise({
+          try: (signal) =>
+            fetch(
+              `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(conta)}/ai/run/@cf/baai/bge-m3`,
+              {
+                method: "POST",
+                redirect: "error",
+                headers: {
+                  Authorization: `Bearer ${Redacted.value(token)}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  text: [...textos],
+                  truncate_inputs: false,
+                }),
+                signal,
               },
-              body: JSON.stringify({
-                text: [...textos],
-                truncate_inputs: false,
-              }),
-              signal,
-            },
-          );
-          if (!resposta.ok) {
-            throw new FalhaHttpEmbeddingsCarga({ status: resposta.status });
-          }
-          return respostaEmbeddingRestSchema.safeParse(await resposta.json());
-        },
-        catch: (causa) =>
-          new FalhaModeloTutor({ operacao: "embedding", causa }),
+            ),
+          catch: (causa) =>
+            new FalhaModeloTutor({ operacao: "embedding", causa }),
+        });
+        if (!resposta.ok) {
+          return yield* new FalhaModeloTutor({
+            operacao: "embedding",
+            causa: new FalhaHttpEmbeddingsCarga({ status: resposta.status }),
+          });
+        }
+        const corpo = yield* Effect.tryPromise({
+          try: () => resposta.json(),
+          catch: (causa) =>
+            new FalhaModeloTutor({ operacao: "embedding", causa }),
+        });
+        return respostaEmbeddingRestSchema.safeParse(corpo);
       }).pipe(
         Effect.timeoutOrElse({
           duration: "25 seconds",

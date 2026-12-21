@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { aplicarMascaramento, type CategoriaDadoPessoal } from "@mind/contrato";
+import { resultadoDe, type Resultado } from "@/lib/operacao-tela";
 
 import {
   respostaFiltroSchema,
@@ -57,26 +58,45 @@ export interface TextoProtegido {
 }
 
 /**
+ * Um trecho que o modelo achou e que não aparece no texto original. Sem
+ * saber onde ele está, não dá para tarjá-lo, então nada é enviado.
+ */
+export class TrechoNaoLocalizado extends Error {
+  constructor(readonly categoria: CategoriaDadoPessoal) {
+    super(
+      `O filtro achou um dado pessoal (${categoria}) que não conseguiu localizar no texto`,
+    );
+    this.name = "TrechoNaoLocalizado";
+  }
+}
+
+/**
  * Troca cada trecho que o modelo achou pela tarja da categoria e, depois,
  * aplica as regras fixas do contrato (CPF, CNPJ, e-mail, telefone, chaves).
+ * Um trecho que já sumiu do resultado foi tarjado por uma ocorrência
+ * anterior; um trecho que nem está no texto original falha.
  */
 export const protegerTexto = (
   texto: string,
   entidades: readonly EntidadeDetectada[],
-): TextoProtegido => {
+): Resultado<TextoProtegido> => {
   let resultado = texto;
   const categorias = new Set<CategoriaDadoPessoal>();
   for (const entidade of entidades) {
     const categoria = categoriaDoRotulo(entidade.rotulo);
     if (categoria === null) continue;
     const padrao = new RegExp(escaparRegex(entidade.trecho), "gi");
-    if (!padrao.test(resultado)) continue;
+    if (!padrao.test(texto))
+      return { ok: false, falha: new TrechoNaoLocalizado(categoria) };
     resultado = resultado.replace(padrao, tarjaDaCategoria[categoria]);
     categorias.add(categoria);
   }
   const regras = aplicarMascaramento(resultado).saida;
   for (const categoria of regras.tiposMascarados) categorias.add(categoria);
-  return { texto: regras.texto, categorias: [...categorias] };
+  return {
+    ok: true,
+    valor: { texto: regras.texto, categorias: [...categorias] },
+  };
 };
 
 /**
@@ -352,11 +372,16 @@ export const useFiltroPrivacidade = () => {
     () => (montado ? obterFiltro().estado : ESTADO_NO_SERVIDOR),
     () => ESTADO_NO_SERVIDOR,
   );
-  const proteger = useCallback(async (texto: string) => {
-    await obterFiltro().aguardarPronto();
-    const entidades = await obterFiltro().detectar(texto);
-    return protegerTexto(texto, entidades);
-  }, []);
+  const proteger = useCallback(
+    async (texto: string): Promise<Resultado<TextoProtegido>> => {
+      const deteccao = await resultadoDe(async () => {
+        await obterFiltro().aguardarPronto();
+        return obterFiltro().detectar(texto);
+      });
+      return deteccao.ok ? protegerTexto(texto, deteccao.valor) : deteccao;
+    },
+    [],
+  );
   const tentarDeNovo = useCallback(() => obterFiltro().carregar(), []);
   return { estado, proteger, tentarDeNovo };
 };

@@ -41,11 +41,6 @@ export function GraficoSerie({
       </p>
     );
   }
-  const primeiro = serie[0];
-  const ultimo = serie.at(-1);
-  if (primeiro === undefined || ultimo === undefined) {
-    throw new Error("Série do dashboard veio sem trechos");
-  }
   const dados = serie.map((ponto) => ({
     inicio: ponto.inicio,
     valor: ponto.valor / semanasDo(ponto),
@@ -94,8 +89,13 @@ export function GraficoSerie({
         aria-hidden
         className="flex justify-between text-xs text-muted-foreground"
       >
-        <span>{formatarDataCurta(primeiro.inicio)}</span>
-        <span>{formatarDataCurta(ultimo.fim)}</span>
+        {/* O começo do primeiro trecho e o fim do último, dos que vieram. */}
+        {serie.slice(0, 1).map((primeiro) => (
+          <span key="inicio">{formatarDataCurta(primeiro.inicio)}</span>
+        ))}
+        {serie.slice(-1).map((ultimo) => (
+          <span key="fim">{formatarDataCurta(ultimo.fim)}</span>
+        ))}
       </p>
     </figure>
   );

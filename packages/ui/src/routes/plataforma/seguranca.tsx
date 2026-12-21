@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from "@/componentes/ui/select";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import {
   executarComCodigos,
   type FalhaDoContrato,
@@ -486,12 +486,16 @@ function ToggleFiltros({
       size="sm"
       spacing={2}
       className="flex-wrap justify-start"
-    >
-      {filtrosAuditoria.map((item) => (
-        <ToggleGroupItem key={item.valor} value={item.valor}>
-          {item.rotulo} ({contagem(item.valor)})
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+
+      itens={filtrosAuditoria.map((item) => ({
+        valor: item.valor,
+        conteudo: (
+          <>
+            {item.rotulo} ({contagem(item.valor)})
+          </>
+        ),
+        desabilitado: false,
+      }))}
+    />
   );
 }

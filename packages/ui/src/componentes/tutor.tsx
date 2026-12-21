@@ -55,6 +55,8 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { chamar, type CodigoErroBase } from "@/contrato/erros";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
+import { comPrazo } from "@/lib/prazo";
 import { formatarHora } from "@/lib/formato";
 import { useFiltroPrivacidade, type EstadoFiltro } from "@/privacidade/filtro";
 import { cn } from "@/lib/utils";
@@ -441,17 +443,15 @@ export function PainelTutor({
     setLimiteEsgotado(false);
     setErro(null);
     setFase("protegendo");
-    let protegido: string;
-    try {
-      protegido = (await proteger(pergunta)).texto;
-    } catch (falha) {
+    const protecao = await proteger(pergunta);
+    if (!protecao.ok) {
       setFase("livre");
-      console.error("Filtro de dados pessoais na pergunta ao tutor", falha);
       setErro(
-        "Não conseguimos cobrir os dados pessoais da pergunta, então nada foi enviado. Tente de novo.",
+        `Não conseguimos cobrir os dados pessoais da pergunta, então nada foi enviado: ${motivoDe(protecao.falha)}. Tente de novo.`,
       );
       return;
     }
+    const protegido = protecao.valor.texto;
     // A conversa vive na memória da tela e vai junto com a pergunta; o
     // servidor mascara de novo antes de qualquer modelo ler.
     const historico = trocas
@@ -479,7 +479,7 @@ export function PainelTutor({
       },
     ]);
     setFase("respondendo");
-    try {
+    const resposta = await resultadoDe(async () => {
       const mensagens = await cliente.tutor.perguntar({
         texto: protegido,
         aulaId,
@@ -553,15 +553,15 @@ export function PainelTutor({
             break;
         }
       }
-    } catch (falha) {
+    });
+    if (!resposta.ok) {
       atualizar(chave, (troca) => ({
         ...troca,
         rascunho: "",
-        falha: `A pergunta não chegou ao fim: ${falha instanceof Error ? falha.message : String(falha)}`,
+        falha: `A pergunta não chegou ao fim: ${motivoDe(resposta.falha)}`,
       }));
-    } finally {
-      setFase("livre");
     }
+    setFase("livre");
   };
 
   const avaliar = async (
@@ -587,40 +587,44 @@ export function PainelTutor({
     setApagamentoEmAndamento(true);
     setErro(null);
     setFalhaApagamento(null);
-    try {
-      const resultado = await cliente.tutor.apagarConversa({ conversaId });
-      setApagando(false);
-      if (resultado.agenda === "falhou") {
+    // A exclusão tem prazo: ao vencer, a tela diz que não foi confirmada.
+    const exclusao = await resultadoDe(() =>
+      comPrazo(20_000, "Prazo da exclusão da conversa excedido", (signal) =>
+        cliente.tutor.apagarConversa({ conversaId }, { signal }),
+      ),
+    );
+    setApagando(false);
+    setApagamentoEmAndamento(false);
+    if (exclusao.ok) {
+      if (exclusao.valor.agenda === "falhou") {
         setErro(
           "A conversa foi apagada, mas o cancelamento da retenção falhou.",
         );
       }
       setConversaId(null);
       setTrocas([]);
-    } catch (causa) {
-      setApagando(false);
-      if (causa instanceof ORPCError && causa.defined) {
-        const codigo: string = causa.code;
-        switch (codigo) {
-          case "NAO_AUTENTICADO":
-          case "SEM_PERMISSAO":
-          case "NAO_ENCONTRADO":
-          case "ENTRADA_INVALIDA":
-          case "CONFLITO":
-            setFalhaApagamento(
-              new Error(mensagemErroApagamento[codigo], { cause: causa }),
-            );
-            return;
-        }
-      }
-      setFalhaApagamento(
-        new Error("Não foi possível confirmar a exclusão da conversa.", {
-          cause: causa,
-        }),
-      );
-    } finally {
-      setApagamentoEmAndamento(false);
+      return;
     }
+    const causa = exclusao.falha;
+    if (causa instanceof ORPCError && causa.defined) {
+      const codigo: string = causa.code;
+      switch (codigo) {
+        case "NAO_AUTENTICADO":
+        case "SEM_PERMISSAO":
+        case "NAO_ENCONTRADO":
+        case "ENTRADA_INVALIDA":
+        case "CONFLITO":
+          setFalhaApagamento(
+            new Error(mensagemErroApagamento[codigo], { cause: causa }),
+          );
+          return;
+      }
+    }
+    setFalhaApagamento(
+      new Error("Não foi possível confirmar a exclusão da conversa.", {
+        cause: causa,
+      }),
+    );
   };
 
   const ocupado = fase !== "livre" || apagamentoEmAndamento;

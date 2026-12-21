@@ -41,10 +41,8 @@ export const prepararAulaInicialTutor = (
         });
         continue;
       }
-      const leitura = yield* Effect.try({
-        try: () => fontesDaLegenda(aula, bloco.id, legenda),
-        catch: (causa) => new FalhaCargaTutor({ causa }),
-      }).pipe(
+      const leitura = yield* fontesDaLegenda(aula, bloco.id, legenda).pipe(
+        Effect.mapError((causa) => new FalhaCargaTutor({ causa })),
         Effect.match({
           onFailure: (falha) => ({ estado: "falha" as const, falha }),
           onSuccess: (trechos) => ({ estado: "sucesso" as const, trechos }),

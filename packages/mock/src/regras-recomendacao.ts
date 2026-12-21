@@ -6,19 +6,42 @@ import {
   type RegraRecomendacao,
   type UsuarioId,
 } from "@mind/contrato";
+import { Data, Effect } from "effect";
 
 import type { ArquivosConteudo } from "./dados/catalogo";
 
-export const carregarRegrasRecomendacao = (arquivos: ArquivosConteudo) => {
-  const arquivo = arquivos.get("demonstracao/regras-recomendacao.json");
-  if (arquivo === undefined)
-    throw new Error("Arquivo de regras de recomendação ausente");
-  return new Map(
-    regrasRecomendacaoPorEmpresaSchema
-      .parse(JSON.parse(arquivo))
-      .map(({ empresaId, regras }) => [empresaId, regras]),
-  );
-};
+const caminhoRegras = "demonstracao/regras-recomendacao.json";
+
+/** O arquivo de regras de recomendação falta ou não segue o contrato. */
+export class ArquivoRegrasRecomendacaoInvalido extends Data.TaggedError(
+  "ArquivoRegrasRecomendacaoInvalido",
+)<{
+  readonly caminho: string;
+  readonly cause: unknown;
+}> {}
+
+export const carregarRegrasRecomendacao = (arquivos: ArquivosConteudo) =>
+  Effect.gen(function* () {
+    const arquivo = arquivos.get(caminhoRegras);
+    if (arquivo === undefined)
+      return yield* Effect.fail(
+        new ArquivoRegrasRecomendacaoInvalido({
+          caminho: caminhoRegras,
+          cause: "ausente",
+        }),
+      );
+    const porEmpresa = yield* Effect.try({
+      try: () => regrasRecomendacaoPorEmpresaSchema.parse(JSON.parse(arquivo)),
+      catch: (cause) =>
+        new ArquivoRegrasRecomendacaoInvalido({
+          caminho: caminhoRegras,
+          cause,
+        }),
+    });
+    return new Map(
+      porEmpresa.map(({ empresaId, regras }) => [empresaId, regras]),
+    );
+  });
 
 export const selecionarRegrasPorIndicador = (
   regras: readonly RegraRecomendacao[],

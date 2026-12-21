@@ -32,7 +32,7 @@ import {
 } from "@/componentes/plataforma/textos-seguranca";
 import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { motivoDaFalha, type Falha, type Resultado } from "@/lib/chamada";
 import type { FalhaDoContrato } from "@/lib/falha-do-contrato";
 import {
@@ -205,14 +205,18 @@ export function FilaDePedidos({
         size="sm"
         spacing={2}
         className="flex-wrap justify-start"
-      >
-        {filtrosPedidos.map((item) => (
-          <ToggleGroupItem key={item.valor} value={item.valor}>
-            {item.rotulo}
-            {item.valor === "abertos" ? ` (${abertos.length})` : null}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+
+        itens={filtrosPedidos.map((item) => ({
+          valor: item.valor,
+          conteudo: (
+            <>
+              {item.rotulo}
+              {item.valor === "abertos" ? ` (${abertos.length})` : null}
+            </>
+          ),
+          desabilitado: false,
+        }))}
+      />
 
       {visiveis.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-quadro bg-background p-5">

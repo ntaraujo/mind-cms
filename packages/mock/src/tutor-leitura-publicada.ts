@@ -17,7 +17,11 @@ export const criarLeitorPublicacaoTutorMock = (
     entrada: Parameters<ClienteContrato["midiaTutorServico"]["lerLegenda"]>[0],
     contexto: ContextoInicialServico,
     signal: AbortSignal,
-  ) => clienteDaTentativa(contexto).lerLegenda(entrada, { signal }),
+  ) =>
+    Effect.tryPromise({
+      try: () => clienteDaTentativa(contexto).lerLegenda(entrada, { signal }),
+      catch: (causa): unknown => causa,
+    }),
   lerAulaAtual: (
     _evento: Extract<EventoIndexacaoTutorMock, { tipo: "aula.publicada" }>,
     contexto: ContextoInicialServico,

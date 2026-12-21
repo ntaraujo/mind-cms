@@ -3,8 +3,17 @@ import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 
-import type { CursoId, Jornada, Sobrescrita } from "@mind/contrato";
+import type {
+  CursoId,
+  CursoResumo,
+  EmpresaId,
+  Jornada,
+  ObjetoPrioridade,
+  Pilar,
+  Sobrescrita,
+} from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { corDoPilar } from "@/componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
@@ -30,11 +39,16 @@ import {
 } from "@/componentes/ui/select";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
-import { indexarCatalogo, type CursoComJornada } from "@/lib/catalogo";
+import {
+  indexarCatalogo,
+  juntarAoCatalogo,
+  type CursoComJornada,
+} from "@/lib/catalogo";
 import { formatarDataLonga, formatarPrazo } from "@/lib/formato";
 import {
   autoriaDoPasso,
   paraQuemVale,
+  textoOuFalha,
   fimDoDia,
   indexarMembros,
   textoOuNulo,
@@ -43,7 +57,9 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/atribuicoes")({
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // Sem acesso ao painel, o layout mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     // Configuração guarda outras chaves também; esta tela lê só as duas dela.
     const [obrigatorias, prioridades, catalogo, membros] = await Promise.all([
       cliente.configuracao.sobrescritas({
@@ -57,13 +73,21 @@ export const Route = createFileRoute("/admin/atribuicoes")({
       cliente.conteudo.catalogo(),
       cliente.identidade.membrosDaEmpresa(),
     ]);
-    return { obrigatorias, prioridades, catalogo, membros };
+    return {
+      ok: true,
+      empresaId: acesso.empresa.id,
+      obrigatorias,
+      prioridades,
+      catalogo,
+      membros,
+    } as const;
   },
   head: () => ({ meta: [{ title: "Atribuições · Painel da empresa" }] }),
   component: TelaAtribuicoes,
 });
 
 interface Contexto {
+  readonly empresaId: EmpresaId;
   readonly cursos: ReadonlyMap<CursoId, CursoComJornada>;
   readonly jornadas: readonly Jornada[];
   readonly membros: NomesDeMembros;
@@ -71,13 +95,37 @@ interface Contexto {
   readonly aoAvisar: (mensagem: string) => void;
 }
 
-const cursoDe = (contexto: Contexto, cursoId: CursoId): CursoComJornada => {
-  const item = contexto.cursos.get(cursoId);
-  if (item === undefined) {
-    throw new Error(`O curso ${cursoId} não está no pacote da empresa`);
-  }
-  return item;
-};
+/** O que uma linha da lista mostra de uma atribuição. */
+interface Linha {
+  readonly sobrescrita: Sobrescrita;
+  readonly titulo: string;
+  readonly pilar: Pilar;
+  readonly detalhe: string;
+}
+
+/**
+ * Junta o objeto de uma atribuição ao catálogo do pacote: o curso com a
+ * jornada dele, ou a jornada. A tela não confere se a Configuração citou o
+ * que o Conteúdo devolveu (§2.3); mostra o que os dois têm em comum.
+ */
+const juntarObjeto = (
+  objeto: ObjetoPrioridade,
+  jornadas: readonly {
+    readonly jornada: Jornada;
+    readonly cursos: readonly CursoResumo[];
+  }[],
+): readonly { readonly titulo: string; readonly pilar: Pilar }[] =>
+  objeto.tipo === "curso"
+    ? juntarAoCatalogo([objeto], jornadas).map(({ curso, jornada }) => ({
+        titulo: curso.titulo,
+        pilar: jornada.pilar,
+      }))
+    : jornadas
+        .filter(({ jornada }) => jornada.id === objeto.jornadaId)
+        .map(({ jornada }) => ({
+          titulo: `Jornada ${jornada.nome}`,
+          pilar: jornada.pilar,
+        }));
 
 function Remover({
   sobrescrita,
@@ -170,45 +218,12 @@ function Remover({
 }
 
 function LinhaSobrescrita({
-  sobrescrita,
+  linha: { sobrescrita, titulo, pilar, detalhe },
   contexto,
 }: {
-  sobrescrita: Sobrescrita;
+  linha: Linha;
   contexto: Contexto;
 }) {
-  const { dado } = sobrescrita;
-  const { objeto, detalhe } = (() => {
-    switch (dado.chave) {
-      case "trilhaObrigatoria":
-        return {
-          objeto: dado.valor.objeto,
-          detalhe: `Prazo ${formatarPrazo(dado.valor.prazoEm)}`,
-        };
-      case "prioridadeTrilha":
-        return {
-          objeto: dado.valor.objeto,
-          detalhe: `Peso ${dado.valor.prioridade}${sobrescrita.expiraEm === null ? ", sem validade" : `, vale até ${formatarDataLonga(sobrescrita.expiraEm)}`}`,
-        };
-      default:
-        throw new Error(
-          `A lista de atribuições trouxe a chave ${dado.chave}, que não é desta tela`,
-        );
-    }
-  })();
-  const { titulo, pilar } = (() => {
-    if (objeto.tipo === "curso") {
-      const { curso, jornada } = cursoDe(contexto, objeto.cursoId);
-      return { titulo: curso.titulo, pilar: jornada.pilar };
-    }
-    const jornada = contexto.jornadas.find(
-      (item) => item.id === objeto.jornadaId,
-    );
-    if (jornada === undefined) {
-      throw new Error(`A jornada ${objeto.jornadaId} não está no pacote`);
-    }
-    return { titulo: `Jornada ${jornada.nome}`, pilar: jornada.pilar };
-  })();
-
   return (
     <li className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between md:gap-6">
       <div className="flex min-w-0 flex-col gap-1">
@@ -223,13 +238,14 @@ function LinhaSobrescrita({
           {titulo}
         </p>
         <p className="text-sm">
-          {paraQuemVale(sobrescrita.alvo, contexto.membros)} · {detalhe}
+          {textoOuFalha(paraQuemVale(sobrescrita.alvo, contexto.membros))} ·{" "}
+          {detalhe}
         </p>
         <p className="text-sm text-muted-foreground">
           {sobrescrita.textoVisivel === null
             ? "O aluno vê o item sem o motivo."
             : `O aluno lê: “${sobrescrita.textoVisivel}”`}{" "}
-          · {autoriaDoPasso(sobrescrita, contexto.membros)}
+          · {textoOuFalha(autoriaDoPasso(sobrescrita, contexto.membros))}
         </p>
       </div>
       {sobrescrita.alvo.camada === "global" ? (
@@ -240,7 +256,9 @@ function LinhaSobrescrita({
         <Remover
           sobrescrita={sobrescrita}
           titulo={titulo}
-          paraQuem={paraQuemVale(sobrescrita.alvo, contexto.membros)}
+          paraQuem={textoOuFalha(
+            paraQuemVale(sobrescrita.alvo, contexto.membros),
+          )}
           aoAvisar={contexto.aoAvisar}
         />
       )}
@@ -283,7 +301,7 @@ function NovaObrigatoria({
   contexto: Contexto;
   aoGravar: (mensagem: string) => void;
 }) {
-  const { cliente, empresa } = Route.useRouteContext();
+  const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [cursoId, setCursoId] = useState("");
   const [prazo, setPrazo] = useState("");
@@ -304,7 +322,7 @@ function NovaObrigatoria({
     setErro(null);
     const resultado = await chamar(
       cliente.configuracao.gravarSobrescrita({
-        alvo: { camada: "empresa", empresaId: empresa.id },
+        alvo: { camada: "empresa", empresaId: contexto.empresaId },
         dado: {
           chave: "trilhaObrigatoria",
           valor: {
@@ -388,7 +406,7 @@ function NovaPrioridade({
   contexto: Contexto;
   aoGravar: (mensagem: string) => void;
 }) {
-  const { cliente, empresa } = Route.useRouteContext();
+  const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [objeto, setObjeto] = useState("");
   const [peso, setPeso] = useState("");
@@ -435,7 +453,7 @@ function NovaPrioridade({
     setErro(null);
     const resultado = await chamar(
       cliente.configuracao.gravarSobrescrita({
-        alvo: { camada: "empresa", empresaId: empresa.id },
+        alvo: { camada: "empresa", empresaId: contexto.empresaId },
         dado: {
           chave: "prioridadeTrilha",
           valor: { objeto: escolhido.objeto, prioridade },
@@ -583,16 +601,56 @@ function TopoDaSecao({ titulo, acao }: { titulo: string; acao: ReactNode }) {
 }
 
 function TelaAtribuicoes() {
-  const { obrigatorias, prioridades, catalogo, membros } =
-    Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <AtribuicoesCarregadas dados={dados} />;
+}
+
+function AtribuicoesCarregadas({
+  dados: { empresaId, obrigatorias, prioridades, catalogo, membros },
+}: {
+  dados: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+}) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [feito, setFeito] = useState<string | null>(null);
   const contexto: Contexto = {
+    empresaId,
     cursos: indexarCatalogo(catalogo.jornadas),
     jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
     membros: indexarMembros(membros),
     aoAvisar: setAviso,
   };
+  // Cada lista veio pedida pela própria chave: a linha lê o valor dela.
+  const linhasObrigatorias: readonly Linha[] = obrigatorias.flatMap(
+    (sobrescrita) => {
+      const { dado } = sobrescrita;
+      return dado.chave === "trilhaObrigatoria"
+        ? juntarObjeto(dado.valor.objeto, catalogo.jornadas).map(
+            ({ titulo, pilar }) => ({
+              sobrescrita,
+              titulo,
+              pilar,
+              detalhe: `Prazo ${formatarPrazo(dado.valor.prazoEm)}`,
+            }),
+          )
+        : [];
+    },
+  );
+  const linhasPrioridades: readonly Linha[] = prioridades.flatMap(
+    (sobrescrita) => {
+      const { dado } = sobrescrita;
+      return dado.chave === "prioridadeTrilha"
+        ? juntarObjeto(dado.valor.objeto, catalogo.jornadas).map(
+            ({ titulo, pilar }) => ({
+              sobrescrita,
+              titulo,
+              pilar,
+              detalhe: `Peso ${dado.valor.prioridade}${sobrescrita.expiraEm === null ? ", sem validade" : `, vale até ${formatarDataLonga(sobrescrita.expiraEm)}`}`,
+            }),
+          )
+        : [];
+    },
+  );
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
       <CabecalhoPainel
@@ -633,17 +691,17 @@ function TelaAtribuicoes() {
             />
           }
         />
-        {obrigatorias.length === 0 ? (
+        {linhasObrigatorias.length === 0 ? (
           <p className="text-muted-foreground">
             Nenhuma trilha obrigatória. Use “Nova obrigatória” para pedir um
             curso com prazo.
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {obrigatorias.map((item) => (
+            {linhasObrigatorias.map((linha) => (
               <LinhaSobrescrita
-                key={item.id}
-                sobrescrita={item}
+                key={linha.sobrescrita.id}
+                linha={linha}
                 contexto={contexto}
               />
             ))}
@@ -666,17 +724,17 @@ function TelaAtribuicoes() {
             />
           }
         />
-        {prioridades.length === 0 ? (
+        {linhasPrioridades.length === 0 ? (
           <p className="text-muted-foreground">
             Nenhuma prioridade. Use “Nova prioridade” para pôr um curso ou uma
             jornada no topo.
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {prioridades.map((item) => (
+            {linhasPrioridades.map((linha) => (
               <LinhaSobrescrita
-                key={item.id}
-                sobrescrita={item}
+                key={linha.sobrescrita.id}
+                linha={linha}
                 contexto={contexto}
               />
             ))}

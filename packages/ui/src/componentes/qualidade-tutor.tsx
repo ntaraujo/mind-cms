@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/componentes/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { formatarDiaEHora, plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -593,13 +593,17 @@ function Relatorio({ relatorio }: { relatorio: RelatorioAvaliacaoTutor }) {
             size="sm"
             spacing={2}
             className="flex-wrap justify-start"
-          >
-            {filtrosResultado.map((item) => (
-              <ToggleGroupItem key={item.valor} value={item.valor}>
-                {item.rotulo} ({contarNaCategoria(item.valor)})
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+
+            itens={filtrosResultado.map((item) => ({
+              valor: item.valor,
+              conteudo: (
+                <>
+                  {item.rotulo} ({contarNaCategoria(item.valor)})
+                </>
+              ),
+              desabilitado: false,
+            }))}
+          />
         </div>
         {visiveis.length === 0 ? (
           <p className="rounded-cartao bg-card p-6 text-muted-foreground">

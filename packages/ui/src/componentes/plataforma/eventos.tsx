@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/componentes/ui/select";
 import { Skeleton } from "@/componentes/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { executar, type Resultado } from "@/lib/chamada";
 import { rotuloModalidade } from "@/lib/eventos";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
@@ -131,17 +131,20 @@ export function EscolhaModalidade({
       size="sm"
       spacing={2}
       className="flex-wrap justify-start"
-    >
-      {ordemModalidades.map((modalidade) => {
+      itens={ordemModalidades.map((modalidade) => {
         const Icone = iconeModalidade[modalidade];
-        return (
-          <ToggleGroupItem key={modalidade} value={modalidade}>
-            <Icone aria-hidden />
-            {rotuloModalidade[modalidade]}
-          </ToggleGroupItem>
-        );
+        return {
+          valor: modalidade,
+          desabilitado: false,
+          conteudo: (
+            <>
+              <Icone aria-hidden />
+              {rotuloModalidade[modalidade]}
+            </>
+          ),
+        };
       })}
-    </ToggleGroup>
+    />
   );
 }
 
@@ -176,13 +179,13 @@ export function EscolhaEmpresa({
         size="sm"
         spacing={2}
         className="flex-wrap justify-start"
-      >
-        {empresas.map((empresa) => (
-          <ToggleGroupItem key={empresa.id} value={empresa.id}>
-            {empresa.nome}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+
+        itens={empresas.map((empresa) => ({
+          valor: empresa.id,
+          conteudo: <>{empresa.nome}</>,
+          desabilitado: false,
+        }))}
+      />
     );
   }
   return (

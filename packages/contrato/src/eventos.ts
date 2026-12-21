@@ -92,11 +92,6 @@ const eventoComPayload = <const Tipo extends string, Payload extends z.ZodType>(
     payload,
   });
 
-const eventoSistemaExemplo = envelopeEventoBase.extend({
-  tipo: z.literal("sistema.exemplo"),
-  payload: z.strictObject({}),
-});
-
 const eventoMidiaEnviada = envelopeEventoBase.extend({
   tipo: z.literal("midia.enviada"),
   payload: payloadMidiaEnviadaSchema,
@@ -120,7 +115,6 @@ const eventoConfiguracaoDaEmpresa = envelopeEventoBase
   .refine(({ empresa, payload }) => empresa === payload.alvo.empresaId);
 
 const eventoDaEmpresaSchema = z.discriminatedUnion("tipo", [
-  eventoSistemaExemplo,
   evento("usuario.criado").extend({
     payload: z.strictObject({ usuarioId: usuarioIdSchema }),
   }),

@@ -14,7 +14,7 @@ import {
   type PublicacaoAtualDocumentoParaIndice,
   type VersaoAulaPublicadaRef,
 } from "@mind/contrato";
-import { Data, Effect, Semaphore } from "effect";
+import { Data, Effect, Result, Semaphore } from "effect";
 
 import {
   fontesDosDocumentosTutorMock,
@@ -77,7 +77,7 @@ export interface LeitorIndexacaoTutorMock {
     entrada: Parameters<ClienteContrato["midiaTutorServico"]["lerLegenda"]>[0],
     contexto: ContextoInicialServico,
     signal: AbortSignal,
-  ) => Promise<{ webvtt: string }>;
+  ) => Effect.Effect<{ webvtt: string }, unknown>;
   readonly lerAulaAtual: (
     evento: Extract<EventoIndexacaoTutorMock, { tipo: "aula.publicada" }>,
     contexto: ContextoInicialServico,
@@ -193,35 +193,53 @@ export const criarIndiceTutorMock = (
     for (const bloco of publicacao.aula.blocos) {
       if (bloco.tipo !== "video") continue;
       temVideo = true;
-      let etapa: (typeof diagnosticosTranscricaoInicial)[number]["etapa"] =
-        "leitura_legenda";
-      try {
-        const webvtt = legendasIniciais.get(bloco.legendaId);
-        if (webvtt instanceof Error) throw webvtt;
-        if (webvtt === undefined) {
-          etapa = "legenda_ausente";
-          throw new Error(`Legenda indisponível: ${bloco.legendaId}`);
-        }
-        etapa = "decodificacao_legenda";
-        transcricoes.set(
-          bloco.id,
-          textoWebVtt(webvtt)
-            .map((trecho): FonteTutor => ({
-              tipo: "aula",
-              aulaId: publicacao.aula.id,
-              titulo: publicacao.aula.titulo,
-              href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
-              trecho,
-            }))
-            .map(mascararFonteTutorMock),
-        );
-      } catch (causa) {
-        falhas.push({ blocoId: bloco.id, causa });
+      type FalhaLegenda = {
+        readonly etapa: (typeof diagnosticosTranscricaoInicial)[number]["etapa"];
+        readonly causa: ErrorOptions["cause"];
+      };
+      const leitura = Effect.runSync(
+        Effect.result(
+          Effect.gen(function* () {
+            const webvtt = legendasIniciais.get(bloco.legendaId);
+            if (webvtt instanceof Error)
+              return yield* Effect.fail<FalhaLegenda>({
+                etapa: "leitura_legenda",
+                causa: webvtt,
+              });
+            if (webvtt === undefined)
+              return yield* Effect.fail<FalhaLegenda>({
+                etapa: "legenda_ausente",
+                causa: new Error(`Legenda indisponível: ${bloco.legendaId}`),
+              });
+            return yield* textoWebVtt(webvtt).pipe(
+              Effect.map((trechos) =>
+                trechos
+                  .map((trecho): FonteTutor => ({
+                    tipo: "aula",
+                    aulaId: publicacao.aula.id,
+                    titulo: publicacao.aula.titulo,
+                    href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
+                    trecho,
+                  }))
+                  .map(mascararFonteTutorMock),
+              ),
+              Effect.mapError((causa): FalhaLegenda => ({
+                etapa: "decodificacao_legenda",
+                causa,
+              })),
+            );
+          }),
+        ),
+      );
+      if (Result.isSuccess(leitura)) {
+        transcricoes.set(bloco.id, leitura.success);
+      } else {
+        falhas.push({ blocoId: bloco.id, causa: leitura.failure.causa });
         diagnosticosTranscricaoInicial.push({
           aulaId: publicacao.aula.id,
           versaoId: publicacao.versaoId,
           blocoId: bloco.id,
-          etapa,
+          etapa: leitura.failure.etapa,
         });
       }
     }
@@ -308,29 +326,22 @@ export const criarIndiceTutorMock = (
               if (bloco.tipo !== "video") continue;
               temVideo = true;
               if (transcricoes.has(bloco.id)) continue;
-              const leitura = yield* Effect.tryPromise({
-                try: () =>
-                  leitor.lerLegenda(
-                    { blocoId: bloco.id, versaoId: publicacao.versaoId },
-                    contexto,
-                    signal,
-                  ),
-                catch: (causa) => causa,
-              }).pipe(
-                Effect.flatMap(({ webvtt }) =>
-                  Effect.try({
-                    try: () => textoWebVtt(webvtt),
-                    catch: (causa) => causa,
+              const leitura = yield* leitor
+                .lerLegenda(
+                  { blocoId: bloco.id, versaoId: publicacao.versaoId },
+                  contexto,
+                  signal,
+                )
+                .pipe(
+                  Effect.flatMap(({ webvtt }) => textoWebVtt(webvtt)),
+                  Effect.match({
+                    onFailure: (causa) => ({ tipo: "falha" as const, causa }),
+                    onSuccess: (trechos) => ({
+                      tipo: "sucesso" as const,
+                      trechos,
+                    }),
                   }),
-                ),
-                Effect.match({
-                  onFailure: (causa) => ({ tipo: "falha" as const, causa }),
-                  onSuccess: (trechos) => ({
-                    tipo: "sucesso" as const,
-                    trechos,
-                  }),
-                }),
-              );
+                );
               if (leitura.tipo === "falha") {
                 falhas.push({ blocoId: bloco.id, causa: leitura.causa });
                 continue;
