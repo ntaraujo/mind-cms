@@ -5,6 +5,7 @@ import {
   type Certificado,
   type CursoPublicadoProgresso,
   type EmpresaId,
+  type ProgressoAula,
   type TrechoAssistido,
   type UsuarioId,
 } from "@mind/contrato";
@@ -19,11 +20,13 @@ import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 
 export type AcaoAulaProgresso =
-  | { readonly tipo: "texto" | "ao_vivo" }
+  | { readonly tipo: "ao_vivo" }
+  | { readonly tipo: "texto"; readonly limite: number }
   | {
       readonly tipo: "video";
       readonly posicaoSegundos: number;
       readonly trechos: readonly TrechoAssistido[];
+      readonly limite: number;
     };
 
 export interface DependenciasConclusaoProgresso {
@@ -41,7 +44,6 @@ export const persistirAcaoAula = (
   curso: CursoPublicadoProgresso,
   aulaId: AulaId,
   acao: AcaoAulaProgresso,
-  limite: number,
   dependencias: DependenciasConclusaoProgresso,
 ) =>
   Effect.gen(function* () {
@@ -106,12 +108,14 @@ export const persistirAcaoAula = (
             {
               situacao: situacaoAnterior,
               trechos: anterior === undefined ? [] : anterior.trechos,
+              posicaoSegundos:
+                anterior === undefined ? 0 : anterior.posicaoSegundos,
             },
             {
               trechos: acao.trechos,
               posicaoSegundos: acao.posicaoSegundos,
               duracaoSegundos: aula.duracaoSegundos,
-              limite,
+              limite: acao.limite,
             },
           )
         : {
@@ -193,7 +197,14 @@ export const persistirAcaoAula = (
             .pipe(Effect.timeout("20 seconds"))
         : [];
     return {
-      progresso: projetarAula(aula, registro, limite),
+      progresso:
+        acao.tipo === "ao_vivo"
+          ? ({
+              tipo: "ao_vivo",
+              aulaId,
+              situacao: registro.situacao,
+            } satisfies ProgressoAula)
+          : projetarAula(aula, registro, acao.limite),
       certificadosEmitidos,
     };
   });

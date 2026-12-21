@@ -14,8 +14,8 @@ bun run alchemy dev --stage dev_issue_6
 ```
 
 Entre em `/rpc/identidade/entrar` como
-`marina.duarte@lumenenergia.com.br`, `admin@lumenenergia.com.br` ou
-`plataforma@mind.example`. Preserve o cookie retornado para as rotas
+`marina.duarte@lumen.example`, `renata.azevedo@lumen.example` ou
+`laura.nascimento@mind.example`. Preserve o cookie retornado para as rotas
 autenticadas. O runtime Workerd atual limita o PBKDF2 nativo a 100.000
 iterações; por isso o hash usa esse teto da plataforma, e não as 210.000
 iterações originalmente pretendidas. Uma conferência local pelo oRPC/Bun com
@@ -67,6 +67,7 @@ Pré-requisitos: head exato com typecheck integral fechado; ambiente hospedado d
 Roteiro: (1) registrar head, stage/ambiente, plano, data e hora (America/Sao_Paulo) e a janela de métricas consultada; (2) para cada papel, entrar pela tela inicial com a conta de demonstração, confirmar a sessão atual e sair — primeira entrada após o deploy ou período ocioso como medida fria e ao menos cinco entradas seguintes como medidas quentes, sem reaproveitar a mesma sessão; (3) repetir uma ordem fora do comum: entrar de novo já autenticado, sair e entrar outra vez, e chamar a sessão atual depois de sair; (4) para cada entrada, anotar status HTTP, tempo de CPU por requisição do Worker e do Durable Object conforme as métricas da plataforma, tempo total observado e qualquer erro de limite de CPU do plano gratuito, sem payload nem credencial.
 
 Registro e critério: publicar no PR uma tabela por papel e condição (fria/quente) com número de medidas, mediana e maior tempo de CPU, status e erros, citando head e ambiente. A medição só comprova o requisito se o login hospedado dos três papéis concluir sem erro de limite de CPU no plano gratuito; se estourar o limite ou a métrica não existir, registrar a falha explicitamente com a causa e devolver a decisão ao coordenador, sem ajustar parâmetro de credencial nem criar caminho alternativo nesta frente.
+
 ## Nome para certificado por identidade de serviço
 
 `criarLeituraNomeCertificado(url)` e `operacoes.nomeParaCertificado` são a

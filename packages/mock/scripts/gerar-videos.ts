@@ -14,37 +14,77 @@ import { join } from "node:path";
 
 import type { Pilar } from "@mind/contrato";
 
-import {
-  SEGUNDOS_POR_FALA,
-  carregarCatalogo,
-  caminhoLegendas,
-  caminhoVideo,
-} from "../src/dados/catalogo";
+import { exigir, lerDocumento } from "../src/dados/markdown";
+import { roteiroDe } from "../src/dados/roteiro";
 
 const pastaConteudo = new URL("../../seed/conteudo/", import.meta.url);
-const arquivos = new Map<string, string>();
-for (const pasta of ["aulas/", "cursos/"]) {
-  for (const nome of readdirSync(new URL(pasta, pastaConteudo))) {
-    arquivos.set(
-      `${pasta}${nome}`,
-      readFileSync(new URL(`${pasta}${nome}`, pastaConteudo), "utf8"),
+const SEGUNDOS_POR_FALA = 7;
+const pilares: Readonly<Record<string, Pilar>> = {
+  Flow: "flow",
+  Focus: "focus",
+  Mastery: "mastery",
+};
+const jornadas = readFileSync(new URL("jornadas.md", pastaConteudo), "utf8")
+  .replace(/\r\n/g, "\n")
+  .split(/^## /m)
+  .slice(1)
+  .map((bloco) => {
+    const cabecalho = bloco.slice(0, bloco.indexOf("\n")).trim();
+    const [nome] = cabecalho.split(" · ");
+    return exigir(
+      "jornadas.md",
+      "jornada conhecida",
+      pilares[exigir("jornadas.md", "nome", nome)],
     );
-  }
-}
-arquivos.set(
-  "jornadas.md",
-  readFileSync(new URL("jornadas.md", pastaConteudo), "utf8"),
-);
-const catalogo = carregarCatalogo(arquivos);
-const pilarDoCurso = new Map(
-  [...catalogo.cursos.values()].map((curso) => {
-    const jornada = catalogo.jornadas.find(
-      (item) => item.id === curso.base.jornadaId,
+  });
+const arquivosAulas = readdirSync(new URL("aulas/", pastaConteudo))
+  .filter((nome) => nome.endsWith(".md"))
+  .sort();
+const cursos = readdirSync(new URL("cursos/", pastaConteudo))
+  .filter((nome) => nome.endsWith(".md"))
+  .sort()
+  .map((arquivo) => {
+    const documento = lerDocumento(
+      arquivo,
+      readFileSync(new URL(`cursos/${arquivo}`, pastaConteudo), "utf8"),
     );
-    if (jornada === undefined)
-      throw new Error(`Curso sem jornada: ${curso.slug}`);
-    return [curso.base.id, { pilar: jornada.pilar, titulo: curso.base.titulo }];
-  }),
+    const nome = exigir(arquivo, "a jornada", documento.frente.get("jornada"));
+    const pilar = exigir(arquivo, "jornada conhecida", pilares[nome]);
+    const posicao = jornadas.indexOf(pilar);
+    if (posicao < 0)
+      throw new Error(`${arquivo}: jornada ausente em jornadas.md`);
+    return {
+      prefixo: arquivo.replace(/\.md$/, ""),
+      pilar,
+      titulo: documento.titulo,
+      posicao,
+      ordem: Number(exigir(arquivo, "a ordem", documento.frente.get("ordem"))),
+    };
+  })
+  .sort((a, b) => a.posicao - b.posicao || a.ordem - b.ordem);
+const aulas = cursos.flatMap((curso) =>
+  arquivosAulas
+    .filter((nome) => new RegExp(`^${curso.prefixo}-\\d+\\.md$`).test(nome))
+    .map((arquivo) => {
+      const documento = lerDocumento(
+        arquivo,
+        readFileSync(new URL(`aulas/${arquivo}`, pastaConteudo), "utf8"),
+      );
+      const tipo = exigir(arquivo, "o tipo", documento.frente.get("tipo"));
+      if (tipo !== "vídeo" && tipo !== "texto")
+        throw new Error(`${arquivo}: tipo de aula desconhecido "${tipo}"`);
+      const aprender = exigir(
+        arquivo,
+        "a seção Aprender",
+        documento.secoes.get("Aprender"),
+      );
+      return {
+        slug: arquivo.replace(/\.md$/, "").replace(`${curso.pilar}-`, ""),
+        roteiro: tipo === "vídeo" ? roteiroDe(aprender) : [],
+        pilar: curso.pilar,
+        cursoTitulo: curso.titulo,
+      };
+    }),
 );
 
 const [fonte, saida] = Bun.argv.slice(2);
@@ -89,15 +129,9 @@ const ffmpeg = async (args: readonly string[]): Promise<void> => {
 
 await mkdir(saida, { recursive: true });
 
-for (const aula of catalogo.aulas.values()) {
+for (const aula of aulas) {
   if (aula.roteiro.length === 0) continue;
-  const curso = pilarDoCurso.get(aula.cursoId);
-  if (curso === undefined) throw new Error(`Aula sem curso: ${aula.slug}`);
-  const video = {
-    roteiro: aula.roteiro,
-    pilar: curso.pilar,
-    cursoTitulo: curso.titulo,
-  };
+  const video = aula;
   const trabalho = await mkdtemp(join(tmpdir(), `video-${aula.slug}-`));
   const partes: string[] = [];
   const legendas: string[] = ["WEBVTT", ""];
@@ -154,12 +188,9 @@ for (const aula of catalogo.aulas.values()) {
     "copy",
     "-movflags",
     "+faststart",
-    join(saida, caminhoVideo(aula.slug).replace(/^\/midia\//, "")),
+    join(saida, `${aula.slug}.mp4`),
   ]);
-  await writeFile(
-    join(saida, caminhoLegendas(aula.slug).replace(/^\/midia\//, "")),
-    legendas.join("\n"),
-  );
+  await writeFile(join(saida, `${aula.slug}.vtt`), legendas.join("\n"));
   await rm(trabalho, { recursive: true });
   console.log(`${aula.slug}: ${total} falas`);
 }

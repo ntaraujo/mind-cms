@@ -1,20 +1,19 @@
 import {
   aplicarMascaramento,
-  errosBase,
+  errosRecomendacao,
   type ObjetivoAluno,
+  type Origem,
   type PerfilAluno,
   type PerfilInicial,
-  type Pilar,
+  type RegraRecomendacao,
   type ResponderPerfilInicial,
   type ResultadoPerfilInicial,
   type TemaDesafio,
-  type TrilhaSugerida,
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 
 import type { Catalogo, CursoCatalogo } from "./dados/catalogo";
-import { regrasRecomendacao } from "./dados/contas";
 
 /**
  * A lista fechada de temas, com os radicais que encaixam a resposta aberta
@@ -55,23 +54,6 @@ const sinaisPorTema: readonly [TemaDesafio, readonly string[]][] = [
   ],
 ];
 
-/** O pilar que cada tema puxa quando os objetivos não decidem. */
-const pilarDoTema: Readonly<Record<TemaDesafio, Pilar>> = {
-  "pressao-e-decisao": "flow",
-  "foco-e-energia": "flow",
-  "conversas-e-conflito": "flow",
-  "sentido-no-trabalho": "focus",
-  "time-e-confianca": "mastery",
-};
-
-const rotuloDoTema: Readonly<Record<TemaDesafio, string>> = {
-  "pressao-e-decisao": "pressão e decisões",
-  "foco-e-energia": "foco e energia",
-  "sentido-no-trabalho": "sentido no trabalho",
-  "conversas-e-conflito": "conversas e conflitos",
-  "time-e-confianca": "confiança no time",
-};
-
 const palavras = (texto: string) =>
   texto
     .normalize("NFD")
@@ -97,70 +79,57 @@ const classificarDesafio = (texto: string): TemaDesafio | null => {
   return melhor;
 };
 
-/**
- * A trilha sugerida pelo perfil: a primeira regra cujo objetivo a pessoa
- * marcou e cujo curso está no pacote; sem regra, o tema puxa a jornada; sem
- * tema, o primeiro curso do pacote. O porquê cita as respostas.
- */
 const sugerirTrilha = (
   perfil: PerfilAluno,
   visiveis: readonly CursoCatalogo[],
   catalogo: Catalogo,
-): TrilhaSugerida => {
-  const doTema =
-    perfil.tema === null
-      ? ""
-      : ` E você contou que vive agora um desafio de ${rotuloDoTema[perfil.tema]}.`;
-  const origem = (motivo: string): TrilhaSugerida["origem"] => ({
-    camada: "aluno",
-    definidaPor: "perfil inicial",
-    textoVisivel: motivo,
-  });
-
-  for (const regra of regrasRecomendacao) {
-    if (!perfil.objetivos.includes(regra.objetivo)) continue;
-    const curso = visiveis.find((item) => item.slug === regra.cursoSlug);
+  regras: readonly RegraRecomendacao[],
+) => {
+  const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const cursosOrdenados = [...visiveis].sort(
+    (a, b) =>
+      comparar(a.base.jornadaId, b.base.jornadaId) ||
+      comparar(a.base.titulo, b.base.titulo) ||
+      comparar(a.base.id, b.base.id),
+  );
+  for (const regra of [...regras].sort(
+    (a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id),
+  )) {
+    const condicao = regra.condicao;
+    if (
+      condicao.tipo !== "objetivo" ||
+      !perfil.objetivos.includes(condicao.objetivo)
+    )
+      continue;
+    const alvo = regra.alvo;
+    const curso = cursosOrdenados.find((item) => {
+      if (alvo.tipo === "curso") return item.base.id === alvo.cursoId;
+      return catalogo.jornadas.some(
+        (jornada) =>
+          jornada.id === item.base.jornadaId && jornada.pilar === alvo.pilar,
+      );
+    });
     if (curso === undefined) continue;
-    const motivo = `${regra.motivo}${doTema}`;
+    const jornada = catalogo.jornadas.find(
+      (item) => item.id === curso.base.jornadaId,
+    );
+    if (jornada === undefined)
+      throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
     return {
-      jornadaId: curso.base.jornadaId,
       cursoId: curso.base.id,
-      motivo,
-      origem: origem(motivo),
+      jornadaId: jornada.id,
+      motivo: regra.textoVisivel,
+      origem: {
+        camada: "aluno",
+        definidaPor: `regra de recomendação: ${regra.id}`,
+        textoVisivel: regra.textoVisivel,
+      } satisfies Origem,
     };
   }
-
-  const pilar = perfil.tema === null ? null : pilarDoTema[perfil.tema];
-  const daJornada =
-    pilar === null
-      ? undefined
-      : visiveis.find((curso) =>
-          catalogo.jornadas.some(
-            (jornada) =>
-              jornada.id === curso.base.jornadaId && jornada.pilar === pilar,
-          ),
-        );
-  const [primeiro] = visiveis;
-  const curso = daJornada === undefined ? primeiro : daJornada;
-  if (curso === undefined) {
-    throw new ORPCError("CONFLITO", {
-      ...errosBase.CONFLITO,
-      message: "A empresa não tem nenhum curso no pacote",
-    });
-  }
-  const jornada = catalogo.jornadas.find(
-    (item) => item.id === curso.base.jornadaId,
-  );
-  if (jornada === undefined) {
-    throw new Error(`Curso ${curso.base.id} aponta para jornada inexistente`);
-  }
-  const motivo = `Um bom começo na jornada ${jornada.nome} · ${jornada.tema}.${doTema}`;
-  return {
-    jornadaId: curso.base.jornadaId,
-    cursoId: curso.base.id,
-    motivo,
-    origem: origem(motivo),
-  };
+  throw new ORPCError("REGRA_RECOMENDACAO_INDISPONIVEL", {
+    ...errosRecomendacao.REGRA_RECOMENDACAO_INDISPONIVEL,
+    defined: true,
+  });
 };
 
 /** O perfil pertence ao aluno; a instância do mock delimita seu estado. */
@@ -186,6 +155,7 @@ export const criarMockPerfilInicial = (
     usuarioId: UsuarioId,
     input: ResponderPerfilInicial,
     cursosVisiveis: readonly CursoCatalogo[],
+    regras: readonly RegraRecomendacao[],
   ): ResultadoPerfilInicial => {
     const perfil: PerfilAluno = {
       cargo: input.cargo,
@@ -198,7 +168,7 @@ export const criarMockPerfilInicial = (
           ? null
           : classificarDesafio(aplicarMascaramento(input.desafio).saida.texto),
     };
-    const sugestao = sugerirTrilha(perfil, cursosVisiveis, catalogo);
+    const sugestao = sugerirTrilha(perfil, cursosVisiveis, catalogo, regras);
     perfis.set(usuarioId, perfil);
     return { perfil, sugestao };
   };

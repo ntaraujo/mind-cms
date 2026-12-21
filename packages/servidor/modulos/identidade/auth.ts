@@ -10,7 +10,7 @@ import {
   adminAc as papelEmpresa,
   memberAc,
 } from "better-auth/plugins/organization/access";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
   contextoServicoCertificadoSchema,
@@ -22,6 +22,7 @@ import {
   usuarioIdSchema,
   type CadastroAluno,
   type EventoDominio,
+  type EventoDominioId,
   contextoChaveApiSchema,
   chaveApiCriadaSchema,
   chaveApiIdSchema,
@@ -45,7 +46,12 @@ import { Data, Effect } from "effect";
 import { Pool } from "pg";
 
 import { eventosSaida } from "../../src/banco/schema";
-import type { WorkerEnv } from "../../../../alchemy.run";
+import {
+  FalhaPreparacaoPublicacao,
+  FalhaRegistroDesfecho,
+  FatoParaPublicacao,
+} from "../../src/eventos/publicador";
+import type { HashSenha } from "../../src/hash-senha";
 import {
   chaveIdentidade,
   escopoCadastro,
@@ -60,14 +66,33 @@ export class ErroIdentidade extends Data.TaggedError("ErroIdentidade")<{
   readonly causa: unknown;
 }> {}
 
+export class EntregaRedefinicaoIndisponivel extends Data.TaggedError(
+  "EntregaRedefinicaoIndisponivel",
+) {}
+
+export interface EntregaRedefinicaoSenha {
+  enviar(entrada: {
+    readonly email: string;
+    readonly link: string;
+  }): Promise<void>;
+}
+
+export interface RegistroPedidoRedefinicaoSenha {
+  registrar(email: string): Promise<void>;
+}
+
+export type ConfiguracaoEntregaRedefinicao =
+  | { readonly situacao: "indisponivel" }
+  | {
+      readonly situacao: "disponivel";
+      readonly registro: RegistroPedidoRedefinicaoSenha;
+    };
+
 type TransacaoIdentidade = Parameters<
   Parameters<ReturnType<typeof drizzle>["transaction"]>[0]
 >[0];
 
-export type HashSenhaRemoto = Pick<
-  ReturnType<WorkerEnv["HASH_SENHA"]["getByName"]>,
-  "gerarHash" | "verificarHash"
->;
+export type OperacoesHashSenha = Pick<HashSenha, "gerarHash" | "verificarHash">;
 
 export type ContextoTransacaoIdentidade =
   | { readonly tipo: "credenciais" }
@@ -92,8 +117,17 @@ const criarBetterAuth = (
   tx: TransacaoIdentidade,
   origem: string,
   segredo: string,
-  hashSenha: HashSenhaRemoto,
+  hashSenha: OperacoesHashSenha,
   contexto: ContextoTransacaoIdentidade,
+  redefinicao:
+    | { readonly tipo: "nao_solicitada" }
+    | {
+        readonly tipo: "solicitada";
+        readonly receber: (entrada: {
+          readonly email: string;
+          readonly token: string;
+        }) => void;
+      },
 ) =>
   betterAuth({
     baseURL: origem,
@@ -126,6 +160,11 @@ const criarBetterAuth = (
       autoSignIn: false,
       minPasswordLength: senhaMinima,
       maxPasswordLength: senhaMaxima,
+      ...(redefinicao.tipo === "solicitada" && {
+        sendResetPassword: async ({ user, token }) => {
+          redefinicao.receber({ email: user.email, token });
+        },
+      }),
       password: {
         hash: async (senha) => {
           const { sal, hash } = await hashSenha.gerarHash(senha);
@@ -235,9 +274,8 @@ const aplicarContextoIdentidade = async (
   }
 };
 
-export const transacaoIdentidade = <A>(
+const transacaoIdentidadeSemContexto = <A>(
   url: string,
-  contexto: ContextoTransacaoIdentidade,
   corpo: (tx: TransacaoIdentidade) => Promise<A>,
 ) =>
   Effect.acquireUseRelease(
@@ -252,15 +290,118 @@ export const transacaoIdentidade = <A>(
     ),
     (client) =>
       Effect.tryPromise({
-        try: () =>
-          drizzle({ client }).transaction(async (tx) => {
-            await aplicarContextoIdentidade(tx, contexto);
-            return corpo(tx);
-          }),
+        try: () => drizzle({ client }).transaction(corpo),
         catch: (causa) => new ErroIdentidade({ causa }),
       }),
     (client) => Effect.promise(() => client.end()),
   );
+
+export const transacaoIdentidade = <A>(
+  url: string,
+  contexto: ContextoTransacaoIdentidade,
+  corpo: (tx: TransacaoIdentidade) => Promise<A>,
+) =>
+  transacaoIdentidadeSemContexto(url, async (tx) => {
+    await aplicarContextoIdentidade(tx, contexto);
+    return corpo(tx);
+  });
+
+const aplicarEmpresaEvento = (tx: TransacaoIdentidade, empresa: string) =>
+  tx.execute(sql`select set_config('app.empresa_id', ${empresa}, true)`);
+
+class EventoIdentidadeNaoAtualizado extends Data.TaggedError(
+  "EventoIdentidadeNaoAtualizado",
+)<{}> {}
+
+class DisputaPreparacaoIdentidade extends Data.TaggedError(
+  "DisputaPreparacaoIdentidade",
+)<{ readonly eventoId: EventoDominioId }> {}
+
+const inserirFatoIdentidade = async (
+  tx: TransacaoIdentidade,
+  url: string,
+  evento: Extract<
+    EventoDominio,
+    {
+      tipo:
+        "usuario.criado" | "usuario.removido" | "auditoria.registro_solicitado";
+    }
+  >,
+) => {
+  const empresa = evento.empresa;
+  const tentativaPublicacaoId = crypto.randomUUID();
+  const tentativaPublicacaoCriadaEm = new Date().toISOString();
+  const fato = new FatoParaPublicacao(evento, (eventoId) => ({
+    tentativaPublicacaoId,
+    preparar: (expiraEm) =>
+      transacaoIdentidadeSemContexto(url, async (preparacaoTx) => {
+        await aplicarEmpresaEvento(preparacaoTx, empresa);
+        const atualizados = await preparacaoTx
+          .update(eventosSaida)
+          .set({ tentativaPublicacaoExpiraEm: expiraEm })
+          .where(
+            and(
+              eq(eventosSaida.id, eventoId),
+              eq(eventosSaida.empresaId, empresa),
+              eq(eventosSaida.tentativaPublicacaoId, tentativaPublicacaoId),
+              isNull(eventosSaida.desfechoPublicacao),
+              isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+            ),
+          )
+          .returning({ id: eventosSaida.id });
+        if (atualizados.length !== 1) {
+          const [atual] = await preparacaoTx
+            .select({ desfecho: eventosSaida.desfechoPublicacao })
+            .from(eventosSaida)
+            .where(
+              and(
+                eq(eventosSaida.id, eventoId),
+                eq(eventosSaida.empresaId, empresa),
+              ),
+            );
+          if (atual !== undefined && atual.desfecho === "aceita") {
+            return "aceita" as const;
+          }
+          throw new DisputaPreparacaoIdentidade({ eventoId });
+        }
+        return "preparada" as const;
+      }).pipe(
+        Effect.mapError((causa) => new FalhaPreparacaoPublicacao({ causa })),
+      ),
+    registrarDesfecho: (desfecho) =>
+      transacaoIdentidadeSemContexto(url, async (registroTx) => {
+        await aplicarEmpresaEvento(registroTx, empresa);
+        const atualizados = await registroTx
+          .update(eventosSaida)
+          .set({ desfechoPublicacao: desfecho })
+          .where(
+            and(
+              eq(eventosSaida.id, eventoId),
+              eq(eventosSaida.empresaId, empresa),
+              eq(eventosSaida.tentativaPublicacaoId, tentativaPublicacaoId),
+              isNull(eventosSaida.desfechoPublicacao),
+              isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
+            ),
+          )
+          .returning({ id: eventosSaida.id });
+        if (atualizados.length !== 1) {
+          throw new EventoIdentidadeNaoAtualizado();
+        }
+      }).pipe(Effect.mapError((causa) => new FalhaRegistroDesfecho({ causa }))),
+  }));
+  const persistido = fato.evento;
+  await tx.insert(eventosSaida).values({
+    id: persistido.id,
+    tipo: persistido.tipo,
+    versao: persistido.versao,
+    empresaId: persistido.empresa,
+    ocorridoEm: persistido.ocorridoEm,
+    payload: persistido.payload,
+    tentativaPublicacaoId,
+    tentativaPublicacaoCriadaEm,
+  });
+  return fato;
+};
 
 /**
  * Porta interna de nome para certificado: só a composição do Worker chama,
@@ -394,11 +535,93 @@ const projetarChave = (chave: ChavePersistida): ChaveApi => {
   });
 };
 
+export const criarRedefinicaoSenha = (
+  url: string,
+  origem: string,
+  segredo: string,
+  hashSenha: OperacoesHashSenha,
+  headers: Headers,
+  configuracao: ConfiguracaoEntregaRedefinicao,
+) => ({
+  pedirRedefinicaoSenha: (email: string) =>
+    Effect.gen(function* () {
+      if (configuracao.situacao === "indisponivel") {
+        return yield* Effect.fail(new EntregaRedefinicaoIndisponivel());
+      }
+      return yield* Effect.tryPromise({
+        try: () => configuracao.registro.registrar(email),
+        catch: (causa) => new ErroIdentidade({ causa }),
+      });
+    }),
+  processarPedidoRedefinicaoSenha: (
+    email: string,
+    entrega: EntregaRedefinicaoSenha,
+  ) =>
+    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
+      const entregas: { email: string; token: string }[] = [];
+      const auth = criarBetterAuth(
+        tx,
+        origem,
+        segredo,
+        hashSenha,
+        { tipo: "credenciais" },
+        {
+          tipo: "solicitada",
+          receber: (entrada) => {
+            entregas.push(entrada);
+          },
+        },
+      );
+      await auth.api.requestPasswordReset({ headers, body: { email } });
+      return entregas;
+    }).pipe(
+      Effect.flatMap((entregas) =>
+        Effect.tryPromise({
+          try: async () => {
+            for (const pendente of entregas) {
+              const link = new URL("/entrar", origem);
+              link.searchParams.set("redefinir", "sim");
+              link.hash = new URLSearchParams({
+                token: pendente.token,
+              }).toString();
+              await entrega.enviar({
+                email: pendente.email,
+                link: link.toString(),
+              });
+            }
+          },
+          catch: (causa) => new ErroIdentidade({ causa }),
+        }),
+      ),
+    ),
+  redefinirSenha: (entrada: {
+    readonly token: string;
+    readonly novaSenha: string;
+  }) =>
+    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
+      const auth = criarBetterAuth(
+        tx,
+        origem,
+        segredo,
+        hashSenha,
+        {
+          tipo: "credenciais",
+        },
+        { tipo: "nao_solicitada" },
+      );
+      await auth.api.resetPassword({
+        headers,
+        body: { token: entrada.token, newPassword: entrada.novaSenha },
+      });
+      return null;
+    }),
+});
+
 export const criarOperacoesIdentidade = (
   url: string,
   origem: string,
   segredo: string,
-  hashSenha: HashSenhaRemoto,
+  hashSenha: OperacoesHashSenha,
   headers: Headers,
 ) => {
   const executar = <A>(
@@ -409,7 +632,12 @@ export const criarOperacoesIdentidade = (
     ) => Promise<A>,
   ) =>
     transacaoIdentidade(url, contexto, (tx) =>
-      operacao(tx, criarBetterAuth(tx, origem, segredo, hashSenha, contexto)),
+      operacao(
+        tx,
+        criarBetterAuth(tx, origem, segredo, hashSenha, contexto, {
+          tipo: "nao_solicitada",
+        }),
+      ),
     );
   const sessaoAtual = () =>
     executar({ tipo: "credenciais" }, async (tx, auth) => {
@@ -474,15 +702,8 @@ export const criarOperacoesIdentidade = (
             ocorridoEm: agora.toISOString(),
             payload: { usuarioId },
           } satisfies EventoDominio;
-          await tx.insert(eventosSaida).values({
-            id: evento.id,
-            tipo: evento.tipo,
-            versao: evento.versao,
-            empresaId: evento.empresa,
-            ocorridoEm: evento.ocorridoEm,
-            payload: evento.payload,
-          });
-          return { usuarioId, evento };
+          const fato = await inserirFatoIdentidade(tx, url, evento);
+          return { usuarioId, fato };
         },
       );
     },
@@ -503,7 +724,7 @@ export const criarOperacoesIdentidade = (
           if (removido === undefined) return [];
           await tx.execute(sql`select set_config('app.escopo', '', true)`);
           const ocorridoEm = new Date().toISOString();
-          const eventos: EventoDominio[] = [];
+          const eventos: FatoParaPublicacao[] = [];
           for (const vinculo of vinculos) {
             const evento = {
               id: eventoDominioIdSchema.parse(crypto.randomUUID()),
@@ -513,18 +734,8 @@ export const criarOperacoesIdentidade = (
               ocorridoEm,
               payload: { usuarioId },
             } satisfies EventoDominio;
-            await tx.execute(
-              sql`select set_config('app.empresa_id', ${evento.empresa}, true)`,
-            );
-            await tx.insert(eventosSaida).values({
-              id: evento.id,
-              tipo: evento.tipo,
-              versao: evento.versao,
-              empresaId: evento.empresa,
-              ocorridoEm,
-              payload: evento.payload,
-            });
-            eventos.push(evento);
+            await aplicarEmpresaEvento(tx, evento.empresa);
+            eventos.push(await inserirFatoIdentidade(tx, url, evento));
           }
           return eventos;
         },
@@ -640,15 +851,8 @@ export const criarOperacoesIdentidade = (
             recurso: "identidade.membrosDaEmpresa",
           },
         } satisfies EventoDominio;
-        await tx.insert(eventosSaida).values({
-          id: evento.id,
-          tipo: evento.tipo,
-          versao: evento.versao,
-          empresaId: evento.empresa,
-          ocorridoEm: evento.ocorridoEm,
-          payload: evento.payload,
-        });
-        return { membros, evento };
+        const fato = await inserirFatoIdentidade(tx, url, evento);
+        return { membros, fato };
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
       executar({ tipo: "credenciais" }, async (tx, auth) => {

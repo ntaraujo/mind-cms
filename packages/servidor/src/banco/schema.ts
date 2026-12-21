@@ -2,10 +2,12 @@ import type { EmpresaId, EventoDominio, EventoDominioId } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   integer,
   jsonb,
   pgPolicy,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -39,8 +41,34 @@ export const eventosSaida = pgTable.withRLS(
       mode: "string",
     }).notNull(),
     payload: jsonb("payload").$type<EventoDominio["payload"]>().notNull(),
+    recebimentoOrigemId: text("recebimento_origem_id").$type<EventoDominioId>(),
+    recebimentoOrigemConsumidor: text(
+      "recebimento_origem_consumidor",
+    ).$type<ConsumidorRecebimento>(),
+    tentativaPublicacaoId: text("tentativa_publicacao_id").notNull(),
+    tentativaPublicacaoCriadaEm: timestamp("tentativa_publicacao_criada_em", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    tentativaPublicacaoExpiraEm: timestamp("tentativa_publicacao_expira_em", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    desfechoPublicacao: text("desfecho_publicacao", {
+      enum: ["aceita", "falhou", "prazo"],
+    }),
+    registradoEm: timestamp("registrado_em", {
+      withTimezone: true,
+      mode: "string",
+    })
+      .notNull()
+      .defaultNow(),
   },
   (tabela) => [
+    foreignKey({
+      columns: [tabela.recebimentoOrigemId, tabela.recebimentoOrigemConsumidor],
+      foreignColumns: [eventosRecebidos.id, eventosRecebidos.consumidor],
+    }),
     check(
       "eventos_saida_global_so_configuracao",
       sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,
@@ -60,10 +88,20 @@ export const eventosSaida = pgTable.withRLS(
   ],
 );
 
+export type ConsumidorRecebimento =
+  | "privacidade"
+  | "metricas"
+  | "integracoes"
+  | "tutor"
+  | "progresso"
+  | "recomendacao"
+  | "notificacoes";
+
 export const eventosRecebidos = pgTable.withRLS(
   "eventos_recebidos",
   {
-    id: text("id").primaryKey().$type<EventoDominioId>(),
+    id: text("id").notNull().$type<EventoDominioId>(),
+    consumidor: text("consumidor").notNull().$type<ConsumidorRecebimento>(),
     tipo: text("tipo").notNull(),
     empresaId: text("empresa_id").$type<EmpresaId>(),
     recebidoEm: timestamp("recebido_em", {
@@ -74,6 +112,7 @@ export const eventosRecebidos = pgTable.withRLS(
       .defaultNow(),
   },
   (tabela) => [
+    primaryKey({ columns: [tabela.id, tabela.consumidor] }),
     check(
       "eventos_recebidos_global_so_configuracao",
       sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,

@@ -1,0 +1,1 @@
+CREATE POLICY "progresso_matriculas_recomendacao" ON "progresso_matriculas" AS PERMISSIVE FOR SELECT TO "mind_app" USING ("progresso_matriculas"."empresa_id" = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-recomendacao:', "progresso_matriculas"."usuario_id"));

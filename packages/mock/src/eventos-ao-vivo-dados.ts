@@ -7,7 +7,7 @@ import {
   eventoAoVivoIdSchema,
   jornadaIdSchema,
   sessaoIdSchema,
-  usuarioIdSchema,
+  type AgendaDemonstracao,
   type EmpresaId,
   type EventoAoVivoResumo,
   type IngressoAoVivo,
@@ -44,9 +44,7 @@ export interface PresencaMock {
   presenca: PresencaAoVivo;
 }
 
-const lumen = empresaIdSchema.parse("empresa-lumen");
 const ponte = empresaIdSchema.parse("empresa-ponte");
-const marina = usuarioIdSchema.parse("usuario-marina");
 
 const proximaOcorrencia = (agora: Date, diaDaSemana: number, hora: number) => {
   const data = new Date(agora);
@@ -64,13 +62,10 @@ const somar = (data: Date, ms: number) => new Date(data.getTime() + ms);
 const meiaHoraAntes = (data: Date) =>
   new Date(Math.floor(data.getTime() / (30 * MINUTO_MS)) * 30 * MINUTO_MS);
 
-/**
- * A agenda com que o mock sobe, nos ids do catálogo e de Empresas: um
- * encontro online e uma oficina presencial acontecendo agora na Lumen, uma
- * live passada com presença; na Ponte, uma sessão presencial e um encontro
- * híbrido. As datas são relativas a quando o mock sobe.
- */
-export const historiaEventosAoVivo = (agora: Date) => {
+export const historiaEventosAoVivo = (
+  agora: Date,
+  agenda: AgendaDemonstracao,
+) => {
   type Dados = {
     empresaId: EmpresaId;
     id: string;
@@ -91,9 +86,6 @@ export const historiaEventosAoVivo = (agora: Date) => {
       link: string | null;
     }[];
   };
-  const quinta = proximaOcorrencia(agora, 4, 22);
-  // Em andamento: começou entre 20 e 49 minutos atrás, em horário redondo.
-  const oficina = meiaHoraAntes(somar(agora, -20 * MINUTO_MS));
   const passada = new Date(agora.getTime() - 9 * DIA_MS);
   passada.setUTCHours(21, 30, 0, 0);
   const terca = proximaOcorrencia(agora, 2, 9);
@@ -101,83 +93,6 @@ export const historiaEventosAoVivo = (agora: Date) => {
   const hibrido = meiaHoraAntes(somar(agora, -10 * MINUTO_MS));
 
   const dados: Dados[] = [
-    {
-      empresaId: lumen,
-      id: eventosDemonstracao.lumen.online.id,
-      titulo: "Encontro ao vivo: conversas difíceis na prática",
-      jornada: eventosDemonstracao.lumen.online.jornada,
-      inicio: quinta,
-      duracaoMinutos: 60,
-      local: "Sala online da plataforma",
-      sessoes: [
-        {
-          id: "sessao-conversas-ao-vivo",
-          titulo: "Roteiro para a conversa que você está adiando",
-          curso: "conversas-dificeis",
-          aula: "conversas-dificeis-01",
-          inicio: quinta,
-          minutos: 60,
-          modalidade: "online",
-          sala: null,
-          link: "https://example.com/#sala-demo-conversas",
-        },
-      ],
-    },
-    {
-      empresaId: lumen,
-      id: eventosDemonstracao.lumen.presencial.id,
-      titulo: "Oficina presencial: foco no trabalho híbrido",
-      jornada: eventosDemonstracao.lumen.presencial.jornada,
-      inicio: oficina,
-      duracaoMinutos: 130,
-      local: "Sede da Lumen Energia, 4º andar",
-      sessoes: [
-        {
-          id: "sessao-oficina-foco-abertura",
-          titulo: "Abertura: o custo das interrupções",
-          curso: "foco-e-atencao-no-trabalho-hibrido",
-          aula: "foco-e-atencao-no-trabalho-hibrido-01",
-          inicio: oficina,
-          minutos: 60,
-          modalidade: "presencial",
-          sala: "Sala Ipê",
-          link: null,
-        },
-        {
-          id: "sessao-oficina-foco-pratica",
-          titulo: "Prática: montar blocos de foco na agenda",
-          curso: "foco-e-atencao-no-trabalho-hibrido",
-          aula: "foco-e-atencao-no-trabalho-hibrido-02",
-          inicio: somar(oficina, 70 * MINUTO_MS),
-          minutos: 60,
-          modalidade: "presencial",
-          sala: "Sala Jatobá",
-          link: null,
-        },
-      ],
-    },
-    {
-      empresaId: lumen,
-      id: eventosDemonstracao.lumen.passada.id,
-      titulo: "Live: decidir com informação incompleta",
-      jornada: eventosDemonstracao.lumen.passada.jornada,
-      inicio: passada,
-      duracaoMinutos: 45,
-      local: "Sala online da plataforma",
-      sessoes: [
-        {
-          id: "sessao-decidir-incompleto",
-          titulo: "Perguntas e respostas com a turma",
-          curso: "decisao-sob-pressao",
-          aula: "decisao-sob-pressao-02",
-          inicio: passada,
-          minutos: 45,
-          modalidade: "online",
-          sala: null,
-          link: "https://example.com/#sala-demo-decidir",
-        },
-      ],
-    },
     {
       empresaId: ponte,
       ...eventosDemonstracao.ponte.passada,
@@ -245,75 +160,100 @@ export const historiaEventosAoVivo = (agora: Date) => {
     },
   ];
 
-  const eventos: EventoMock[] = dados.map((item) => {
-    const [primeira] = item.sessoes;
-    if (primeira === undefined) {
-      throw new Error(`Evento ${item.id} sem sessão na história do mock`);
-    }
-    return {
-      empresaId: item.empresaId,
-      resumo: {
-        id: eventoAoVivoIdSchema.parse(item.id),
-        jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
-        titulo: item.titulo,
-        inicio: item.inicio.toISOString(),
-        duracaoMinutos: item.duracaoMinutos,
-        modalidade: primeira.modalidade,
-        local: item.local,
-      },
-    };
-  });
-  const sessoes: SessaoMock[] = dados.flatMap((item) =>
-    item.sessoes.map((sessao) => ({
-      empresaId: item.empresaId,
-      link: sessao.link,
+  const eventos: EventoMock[] = [
+    ...agenda.eventos.map((resumo) => ({
+      empresaId: agenda.empresaId,
+      resumo,
+    })),
+    ...dados.map((item) => {
+      const [primeira] = item.sessoes;
+      if (primeira === undefined) {
+        throw new Error(`Evento ${item.id} sem sessão na história do mock`);
+      }
+      return {
+        empresaId: item.empresaId,
+        resumo: {
+          id: eventoAoVivoIdSchema.parse(item.id),
+          jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
+          titulo: item.titulo,
+          inicio: item.inicio.toISOString(),
+          duracaoMinutos: item.duracaoMinutos,
+          modalidade: primeira.modalidade,
+          local: item.local,
+        },
+      };
+    }),
+  ];
+  const sessoes: SessaoMock[] = [
+    ...agenda.sessoes.map((sessao) => ({
+      empresaId: agenda.empresaId,
+      link:
+        sessao.id === "sessao-decidir-incompleto"
+          ? "https://example.com/#sala-demo-decidir"
+          : sessao.id === "sessao-conversas-ao-vivo"
+            ? "https://example.com/#sala-demo-conversas"
+            : null,
       sessao: {
-        id: sessaoIdSchema.parse(sessao.id),
-        eventoId: eventoAoVivoIdSchema.parse(item.id),
-        titulo: sessao.titulo,
-        inicio: sessao.inicio.toISOString(),
-        fim: somar(sessao.inicio, sessao.minutos * MINUTO_MS).toISOString(),
-        jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
-        cursoId: cursoIdSchema.parse(`curso-${sessao.curso}`),
-        aulaId: aulaIdSchema.parse(`aula-${sessao.aula}`),
-        modalidade: sessao.modalidade,
-        sala: sessao.sala,
+        ...sessao,
         gravacaoId:
-          item.id === eventosDemonstracao.lumen.passada.id
+          sessao.id === "sessao-decidir-incompleto"
             ? arquivoMidiaIdSchema.parse("video-decisao-sob-pressao")
             : null,
       },
     })),
-  );
-  const confirmadoEm = somar(agora, -12 * DIA_MS).toISOString();
-  const ingressos: IngressoMock[] = [
-    eventosDemonstracao.lumen.presencial.id,
-    eventosDemonstracao.lumen.passada.id,
-    eventosDemonstracao.lumen.online.id,
-  ].map((id) => ({
-    empresaId: lumen,
-    usuarioId: marina,
+    ...dados.flatMap((item) =>
+      item.sessoes.map((sessao) => ({
+        empresaId: item.empresaId,
+        link: sessao.link,
+        sessao: {
+          id: sessaoIdSchema.parse(sessao.id),
+          eventoId: eventoAoVivoIdSchema.parse(item.id),
+          titulo: sessao.titulo,
+          inicio: sessao.inicio.toISOString(),
+          fim: somar(sessao.inicio, sessao.minutos * MINUTO_MS).toISOString(),
+          jornadaId: jornadaIdSchema.parse(`jornada-${item.jornada}`),
+          cursoId: cursoIdSchema.parse(`curso-${sessao.curso}`),
+          aulaId: aulaIdSchema.parse(`aula-${sessao.aula}`),
+          modalidade: sessao.modalidade,
+          sala: sessao.sala,
+          gravacaoId: null,
+        },
+      })),
+    ),
+  ];
+  const ingressos: IngressoMock[] = agenda.inscricoes.map((inscricao) => ({
+    empresaId: inscricao.empresaId,
+    usuarioId: inscricao.usuarioId,
     ingresso: {
-      eventoId: eventoAoVivoIdSchema.parse(id),
+      eventoId: inscricao.eventoId,
       codigoQr: codigoQrSchema.parse(crypto.randomUUID()),
-      confirmadoEm,
-      credenciadoEm:
-        id === eventosDemonstracao.lumen.presencial.id
-          ? oficina.toISOString()
-          : null,
+      confirmadoEm: inscricao.confirmadoEm,
+      credenciadoEm: agenda.presencas.reduce<string | null>(
+        (primeiro, item) => {
+          const sessao = agenda.sessoes.find(
+            (sessao) => sessao.id === item.presenca.sessaoId,
+          );
+          if (
+            item.empresaId !== inscricao.empresaId ||
+            item.usuarioId !== inscricao.usuarioId ||
+            item.presenca.origem !== "qr_sala" ||
+            sessao?.eventoId !== inscricao.eventoId ||
+            sessao.modalidade === "online"
+          )
+            return primeiro;
+          const instante = item.presenca.registradaEm;
+          return primeiro === null ||
+            Date.parse(instante) < Date.parse(primeiro)
+            ? instante
+            : primeiro;
+        },
+        null,
+      ),
     },
   }));
-  const presencas: PresencaMock[] = [
-    {
-      empresaId: lumen,
-      usuarioId: marina,
-      presenca: {
-        sessaoId: sessaoIdSchema.parse("sessao-decidir-incompleto"),
-        registradaEm: somar(passada, 2 * MINUTO_MS).toISOString(),
-        origem: "link",
-        duracaoSegundos: 41 * 60,
-      },
-    },
-  ];
+  const presencas: PresencaMock[] = agenda.presencas.map((item) => ({
+    ...item,
+    presenca: { ...item.presenca },
+  }));
   return { eventos, sessoes, ingressos, presencas };
 };

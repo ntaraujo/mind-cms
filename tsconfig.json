@@ -6,6 +6,7 @@
     { "path": "packages/mock" },
     { "path": "packages/servidor" },
     { "path": "packages/ui" },
-    { "path": "packages/seed" }
+    { "path": "packages/seed" },
+    { "path": "avaliacao" }
   ]
 }

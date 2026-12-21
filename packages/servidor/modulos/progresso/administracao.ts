@@ -69,6 +69,7 @@ export const criarLerProgressoAdmin =
               .select({
                 cursoId: matriculas.cursoId,
                 criadaEm: matriculas.criadaEm,
+                concluidaEm: matriculas.concluidaEm,
               })
               .from(matriculas)
               .where(
@@ -111,6 +112,10 @@ export const criarLerProgressoAdmin =
                 return {
                   cursoId: matricula.cursoId,
                   matriculadoEm: matricula.criadaEm.toISOString(),
+                  concluidaEm:
+                    matricula.concluidaEm === null
+                      ? null
+                      : matricula.concluidaEm.toISOString(),
                   aulasConcluidas: atividades.filter(
                     (item) => item.situacao === "concluida",
                   ).length,
