@@ -176,14 +176,30 @@ function TelaAula() {
 
   const concluirTexto = async () => {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
-    const resultado = await chamar(
-      cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
-    );
+    let resultado;
+    try {
+      resultado = await chamar(
+        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
+      );
+    } catch (causa) {
+      atualizar(aula.id, (atual) => ({
+        ...atual,
+        concluindo: false,
+        erro: {
+          mensagem: `Não conseguimos concluir a aula: ${causa instanceof Error ? causa.message : String(causa)}`,
+          causa,
+        },
+      }));
+      return;
+    }
     if (!resultado.ok) {
       atualizar(aula.id, (atual) => ({
         ...atual,
         concluindo: false,
-        erro: `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+        erro: {
+          mensagem: `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+          causa: resultado,
+        },
       }));
       return;
     }
@@ -432,7 +448,7 @@ function ConteudoAula({
             </p>
             {erro === null ? null : (
               <p role="alert" className="text-sm font-bold text-destructive">
-                {erro}
+                {erro.mensagem}
               </p>
             )}
           </div>

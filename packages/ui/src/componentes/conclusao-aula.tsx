@@ -3,7 +3,7 @@ import type { AulaId, Certificado } from "@mind/contrato";
 
 export type EstadoConclusao = {
   concluindo: boolean;
-  erro: string | null;
+  erro: { mensagem: string; causa: unknown } | null;
   certificados: readonly Certificado[];
 };
 
