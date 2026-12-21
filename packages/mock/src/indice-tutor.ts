@@ -14,7 +14,7 @@ import {
   type PublicacaoAtualDocumentoParaIndice,
   type VersaoAulaPublicadaRef,
 } from "@mind/contrato";
-import { Data, Effect, Semaphore } from "effect";
+import { Data, Effect, Result, Semaphore } from "effect";
 
 import {
   fontesDosDocumentosTutorMock,
@@ -193,35 +193,52 @@ export const criarIndiceTutorMock = (
     for (const bloco of publicacao.aula.blocos) {
       if (bloco.tipo !== "video") continue;
       temVideo = true;
-      let etapa: (typeof diagnosticosTranscricaoInicial)[number]["etapa"] =
-        "leitura_legenda";
-      try {
-        const webvtt = legendasIniciais.get(bloco.legendaId);
-        if (webvtt instanceof Error) throw webvtt;
-        if (webvtt === undefined) {
-          etapa = "legenda_ausente";
-          throw new Error(`Legenda indisponível: ${bloco.legendaId}`);
-        }
-        etapa = "decodificacao_legenda";
-        transcricoes.set(
-          bloco.id,
-          textoWebVtt(webvtt)
-            .map((trecho): FonteTutor => ({
-              tipo: "aula",
-              aulaId: publicacao.aula.id,
-              titulo: publicacao.aula.titulo,
-              href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
-              trecho,
-            }))
-            .map(mascararFonteTutorMock),
-        );
-      } catch (causa) {
-        falhas.push({ blocoId: bloco.id, causa });
+      type FalhaLegenda = {
+        readonly etapa: (typeof diagnosticosTranscricaoInicial)[number]["etapa"];
+        readonly causa: ErrorOptions["cause"];
+      };
+      const leitura = Effect.runSync(
+        Effect.result(
+          Effect.gen(function* () {
+            const webvtt = legendasIniciais.get(bloco.legendaId);
+            if (webvtt instanceof Error)
+              return yield* Effect.fail<FalhaLegenda>({
+                etapa: "leitura_legenda",
+                causa: webvtt,
+              });
+            if (webvtt === undefined)
+              return yield* Effect.fail<FalhaLegenda>({
+                etapa: "legenda_ausente",
+                causa: new Error(`Legenda indisponível: ${bloco.legendaId}`),
+              });
+            return yield* Effect.try({
+              try: () =>
+                textoWebVtt(webvtt)
+                  .map((trecho): FonteTutor => ({
+                    tipo: "aula",
+                    aulaId: publicacao.aula.id,
+                    titulo: publicacao.aula.titulo,
+                    href: `/aulas/${encodeURIComponent(publicacao.aula.id)}#${encodeURIComponent(bloco.id)}`,
+                    trecho,
+                  }))
+                  .map(mascararFonteTutorMock),
+              catch: (causa): FalhaLegenda => ({
+                etapa: "decodificacao_legenda",
+                causa,
+              }),
+            });
+          }),
+        ),
+      );
+      if (Result.isSuccess(leitura)) {
+        transcricoes.set(bloco.id, leitura.success);
+      } else {
+        falhas.push({ blocoId: bloco.id, causa: leitura.failure.causa });
         diagnosticosTranscricaoInicial.push({
           aulaId: publicacao.aula.id,
           versaoId: publicacao.versaoId,
           blocoId: bloco.id,
-          etapa,
+          etapa: leitura.failure.etapa,
         });
       }
     }
