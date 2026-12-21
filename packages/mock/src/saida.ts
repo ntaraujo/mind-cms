@@ -4,7 +4,9 @@ import {
   type EventoConfiguracaoGlobal,
   type EventoDaEmpresa,
   type EventoDominio,
+  type FalhaConsumoEventoMock,
 } from "@mind/contrato";
+import { Effect, Exit, type Cause } from "effect";
 
 /** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
 export type ConteudoEvento = EventoDaEmpresa extends infer E
@@ -17,7 +19,7 @@ type Ouvinte = (evento: EventoDominio) => undefined;
 type OuvinteAssincrono = (
   evento: EventoDominio,
   signal: AbortSignal,
-) => Promise<void>;
+) => Effect.Effect<void, FalhaConsumoEventoMock>;
 
 const prazoEntregaMs = 8_000;
 
@@ -25,7 +27,8 @@ export interface FalhaEntregaMock {
   readonly eventoId: EventoDominio["id"];
   readonly tipo: EventoDominio["tipo"];
   readonly etapa: "consumo" | "registro_da_falha";
-  readonly causa: Error;
+  readonly causa:
+    Error | Cause.Cause<FalhaConsumoEventoMock | Cause.TimeoutError>;
 }
 
 export type ResultadoSaidaMock =
@@ -156,32 +159,23 @@ export class SaidaEventos {
 
   async #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
     const controlador = new AbortController();
-    let temporizador: ReturnType<typeof setTimeout> | undefined;
-    const prazo = new Promise<never>((_, rejeitar) => {
-      temporizador = setTimeout(() => {
-        const causa = new Error("Prazo da entrega do evento esgotado");
-        rejeitar(causa);
-        controlador.abort(causa);
-      }, prazoEntregaMs);
-    });
-    try {
-      await Promise.race([ouvinte(evento, controlador.signal), prazo]);
-      return [];
-    } catch (falha) {
+    const resultado = await Effect.runPromiseExit(
+      Effect.suspend(() => ouvinte(evento, controlador.signal)).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => controlador.abort())),
+        Effect.timeout(prazoEntregaMs),
+      ),
+    );
+    if (Exit.isFailure(resultado)) {
       return this.#registrarFalhas([
         {
           eventoId: evento.id,
           tipo: evento.tipo,
           etapa: "consumo",
-          causa:
-            falha instanceof Error
-              ? falha
-              : new Error("Valor lançado não é Error", { cause: falha }),
+          causa: resultado.cause,
         },
       ]);
-    } finally {
-      clearTimeout(temporizador);
     }
+    return [];
   }
 
   #registrarFalhas(falhas: readonly FalhaEntregaMock[]) {
