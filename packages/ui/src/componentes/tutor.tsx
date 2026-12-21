@@ -82,8 +82,6 @@ const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
   NAO_ENCONTRADO: "Esta conversa não foi encontrada.",
   ENTRADA_INVALIDA: "O pedido de exclusão é inválido.",
   CONFLITO: "Ocorreu um conflito ao apagar a conversa.",
-  ENTREGA_INDISPONIVEL:
-    "Não conseguimos confirmar a exclusão. Confira a conversa antes de tentar novamente.",
 };
 
 interface Troca {
