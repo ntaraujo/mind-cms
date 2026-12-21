@@ -29,12 +29,16 @@ import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
 import { criarRotasPrivacidade } from "../../modulos/privacidade/rotas";
 import { criarRotaDashboard } from "../../modulos/metricas/rota";
 import type { BancoComContexto } from "../banco/servico";
-import type { PublicadorEventos } from "../eventos/publicador";
+import type {
+  PublicadorEventos,
+  ReceptorDesfecho,
+} from "../eventos/publicador";
 import { criarDefinidores } from "./contexto";
 
 export const criarRouter = (
   borda: ReturnType<typeof criarBordaIdentidade>,
   publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
@@ -51,6 +55,7 @@ export const criarRouter = (
   const identidade = rotasIdentidade(
     borda,
     publicador,
+    receber,
     (contexto, pedidoId) =>
       executar(verificarPedidoExclusao(contexto, pedidoId)),
     autorizar,

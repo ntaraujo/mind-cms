@@ -39,6 +39,27 @@ export const eventosSaida = pgTable.withRLS(
       mode: "string",
     }).notNull(),
     payload: jsonb("payload").$type<EventoDominio["payload"]>().notNull(),
+    recebimentoOrigemId: text("recebimento_origem_id")
+      .$type<EventoDominioId>()
+      .references(() => eventosRecebidos.id),
+    tentativaPublicacaoId: text("tentativa_publicacao_id").notNull(),
+    tentativaPublicacaoCriadaEm: timestamp("tentativa_publicacao_criada_em", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    tentativaPublicacaoExpiraEm: timestamp("tentativa_publicacao_expira_em", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    desfechoPublicacao: text("desfecho_publicacao", {
+      enum: ["aceita", "falhou", "prazo"],
+    }),
+    registradoEm: timestamp("registrado_em", {
+      withTimezone: true,
+      mode: "string",
+    })
+      .notNull()
+      .defaultNow(),
   },
   (tabela) => [
     check(

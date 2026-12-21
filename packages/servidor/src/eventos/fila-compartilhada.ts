@@ -17,7 +17,11 @@ import {
   type BancoComContexto,
   type TransacaoComContexto,
 } from "../banco/servico";
-import { registrarRecebimentos, type ExecutarComoServico } from "./consumidor";
+import {
+  FalhaLoteRecebimentos,
+  registrarRecebimentos,
+  type ExecutarComoServico,
+} from "./consumidor";
 
 export type CorpoFilaCompartilhada = EventoDominio | TarefaWebhook;
 export type MensagemFilaCompartilhada = Pick<
@@ -35,6 +39,7 @@ export interface DependenciasFilaCompartilhada {
   ) => Effect.Effect<void, Error>;
   readonly aposCommit: (evento: EventoDominio) => Effect.Effect<void, Error>;
   readonly enviarWebhook: EnviarWebhook;
+  readonly houveFalhaPublicacao: () => boolean;
 }
 
 type ResultadoMensagem =
@@ -56,6 +61,7 @@ export const criarConsumidorFilaCompartilhada = ({
   processarEvento,
   aposCommit,
   enviarWebhook,
+  houveFalhaPublicacao,
 }: DependenciasFilaCompartilhada) => {
   const webhook = (mensagem: MensagemFilaCompartilhada) =>
     Effect.gen(function* () {
@@ -97,6 +103,7 @@ export const criarConsumidorFilaCompartilhada = ({
             return yield* Effect.fail(agregado);
           }
         }),
+      mensagem.attempts > 1,
     ).pipe(Effect.provideService(ServicoBanco, banco));
 
   return (
@@ -108,8 +115,28 @@ export const criarConsumidorFilaCompartilhada = ({
         : dominio(mensagem);
       const resultado = yield* operacao.pipe(Effect.result);
       if (Result.isFailure(resultado)) {
-        mensagem.retry();
+        const falha = resultado.failure;
+        const agora = Date.now();
+        if (
+          falha instanceof FalhaLoteRecebimentos &&
+          falha.adiarAte !== null &&
+          new Date(falha.adiarAte).getTime() > agora
+        ) {
+          const delaySeconds = Math.ceil(
+            (new Date(falha.adiarAte).getTime() - agora) / 1000,
+          );
+          mensagem.retry({ delaySeconds });
+        } else {
+          mensagem.retry();
+        }
         return { estado: "nova_tentativa", causa: resultado.failure };
+      }
+      if (houveFalhaPublicacao()) {
+        mensagem.retry();
+        return {
+          estado: "nova_tentativa",
+          causa: new Error("Falha de notificação após confirmação"),
+        };
       }
       mensagem.ack();
       return { estado: "confirmada" };
