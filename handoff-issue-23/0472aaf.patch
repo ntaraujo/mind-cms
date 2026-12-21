@@ -1,0 +1,129 @@
+diff --git a/packages/servidor/modulos/bem-estar/rotas.ts b/packages/servidor/modulos/bem-estar/rotas.ts
+index f113043..913a443 100644
+--- a/packages/servidor/modulos/bem-estar/rotas.ts
++++ b/packages/servidor/modulos/bem-estar/rotas.ts
+@@ -1,9 +1,4 @@
+-import {
+-  contrato,
+-  finalidadeCheckinBemEstar,
+-  type ClienteContrato,
+-  type LerBemEstarLigado,
+-} from "@mind/contrato";
++import { contrato, type LerBemEstarLigado } from "@mind/contrato";
+ import { implement } from "@orpc/server";
+ import { Effect } from "effect";
+ 
+@@ -15,13 +10,14 @@ import {
+   lerMinhaEvolucao,
+   lerQuestionarioAtivo,
+   responderCheckin,
++  type VerificarConsentimentoCheckin,
+ } from "./servico";
+ 
+ export const criarRotasBemEstar = (
+   resolver: ResolvedorContextos,
+   abrirBanco: ReturnType<typeof criarServicoBanco>,
+   lerBemEstarLigado: LerBemEstarLigado,
+-  minhaPrivacidade: ClienteContrato["privacidade"]["minhaPrivacidade"],
++  verificarConsentimento: VerificarConsentimentoCheckin,
+ ) => {
+   const rotas = implement(contrato.bemEstar).use(async ({ errors, next }) => {
+     const contexto = await resolver.autenticado();
+@@ -61,25 +57,23 @@ export const criarRotasBemEstar = (
+           throw errors.CONFLITO({
+             message: "O check-in está desligado na sua empresa",
+           });
+-        const { consentimentos } = await minhaPrivacidade();
+-        if (
+-          !consentimentos.some(
+-            (item) =>
+-              item.id === input.consentimentoId &&
+-              item.finalidade === finalidadeCheckinBemEstar &&
+-              item.decisao === "concedido",
+-          )
+-        ) {
+-          await rodar(
+-            auditarNegacaoBemEstar(context, "bemEstar.responderCheckin"),
+-          );
+-          throw errors.SEM_PERMISSAO({
+-            message: "O check-in exige consentimento",
+-          });
+-        }
+         return rodar(
+-          responderCheckin(context, input).pipe(
++          responderCheckin(context, input, verificarConsentimento).pipe(
+             Effect.catchTags({
++              ConsentimentoNaoConcedido: (cause) =>
++                auditarNegacaoBemEstar(
++                  context,
++                  "bemEstar.responderCheckin",
++                ).pipe(
++                  Effect.andThen(
++                    Effect.fail(
++                      errors.SEM_PERMISSAO({
++                        message: "O check-in exige consentimento",
++                        cause,
++                      }),
++                    ),
++                  ),
++                ),
+               QuestionarioNaoConfigurado: (cause) =>
+                 Effect.fail(
+                   errors.CONFLITO({
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index 2239521..c0728b4 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -1,6 +1,7 @@
+ import {
+   checkinIdSchema,
+   eventoDominioIdSchema,
++  type ConsentimentoId,
+   type ContextoAutenticado,
+   type JornadaId,
+   type PerguntaBemEstarId,
+@@ -14,6 +15,7 @@ import { Clock, Data, Effect } from "effect";
+ 
+ import {
+   ServicoBanco,
++  type ErroBanco,
+   type TransacaoComContexto,
+ } from "../../src/banco/servico";
+ import {
+@@ -29,6 +31,15 @@ export class CheckinConflito extends Data.TaggedError("CheckinConflito")<{}> {}
+ export class RespostasInvalidas extends Data.TaggedError(
+   "RespostasInvalidas",
+ )<{}> {}
++export class ConsentimentoNaoConcedido extends Data.TaggedError(
++  "ConsentimentoNaoConcedido",
++)<{}> {}
++
++export type VerificarConsentimentoCheckin = (
++  tx: TransacaoComContexto,
++  contexto: ContextoAutenticado,
++  consentimentoId: ConsentimentoId,
++) => Effect.Effect<boolean, ErroBanco>;
+ 
+ const questionarioDaEmpresa = (
+   tx: TransacaoComContexto,
+@@ -173,11 +184,20 @@ export const auditarNegacaoBemEstar = (
+ export const responderCheckin = (
+   contexto: ContextoAutenticado,
+   entrada: ResponderCheckin,
++  verificarConsentimento: VerificarConsentimentoCheckin,
+ ) =>
+   Effect.gen(function* () {
+     const banco = yield* ServicoBanco;
+     return yield* banco.executar(contexto, (tx) =>
+       Effect.gen(function* () {
++        if (
++          !(yield* verificarConsentimento(
++            tx,
++            contexto,
++            entrada.consentimentoId,
++          ))
++        )
++          return yield* new ConsentimentoNaoConcedido();
+         const questionario = yield* questionarioDaEmpresa(tx, contexto);
+         if (entrada.questionarioId !== questionario.id)
+           return yield* new CheckinConflito();

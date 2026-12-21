@@ -1,0 +1,24 @@
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index f65c4e8..0daafb4 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -2,6 +2,7 @@ import {
+   checkinIdSchema,
+   eventoDominioIdSchema,
+   type ConsentimentoId,
++  type ContextoTitularNecessario,
+   type CheckinRegistrado,
+   type ContextoAutenticado,
+   type JornadaId,
+@@ -43,7 +44,10 @@ export class TitularBemEstarNecessario extends Data.TaggedError(
+ export type VerificarConsentimentoCheckin = (
+   tx: TransacaoComContexto,
+   consentimentoId: ConsentimentoId,
+-) => Effect.Effect<boolean, ErroBanco | InstanceType<typeof ORPCError>>;
++) => Effect.Effect<
++  boolean,
++  ErroBanco | ContextoTitularNecessario | InstanceType<typeof ORPCError>
++>;
+ 
+ const questionarioDaEmpresa = (
+   tx: TransacaoComContexto,

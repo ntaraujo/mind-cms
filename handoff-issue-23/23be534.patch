@@ -1,0 +1,30 @@
+diff --git a/packages/mock/src/bem-estar.ts b/packages/mock/src/bem-estar.ts
+index 2d07884..3382800 100644
+--- a/packages/mock/src/bem-estar.ts
++++ b/packages/mock/src/bem-estar.ts
+@@ -94,7 +94,9 @@ export const criarMockBemEstar = (
+ ) => {
+   const { saida, privacidade, lerBemEstarLigado } = dependencias;
+   let checkins: CheckinMock[] = [];
+-  const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
++  const semeados = semearAgregadosBemEstarMock(new Date());
++  let observacoes = semeados.observacoes;
++  let temas = semeados.temas;
+   const conclusoes = new Map<
+     string,
+     { jornadaId: JornadaId; ocorridoEm: string }
+@@ -116,6 +118,14 @@ export const criarMockBemEstar = (
+         (item) =>
+           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+       );
++      observacoes = observacoes.filter(
++        (item) =>
++          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
++      );
++      temas = temas.filter(
++        (item) =>
++          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
++      );
+       conclusoes.delete(chave(evento.empresa, usuarioId));
+       return;
+     }

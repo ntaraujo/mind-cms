@@ -1,0 +1,87 @@
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index c0728b4..1274d8b 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -2,6 +2,7 @@ import {
+   checkinIdSchema,
+   eventoDominioIdSchema,
+   type ConsentimentoId,
++  type CheckinRegistrado,
+   type ContextoAutenticado,
+   type JornadaId,
+   type PerguntaBemEstarId,
+@@ -34,16 +35,18 @@ export class RespostasInvalidas extends Data.TaggedError(
+ export class ConsentimentoNaoConcedido extends Data.TaggedError(
+   "ConsentimentoNaoConcedido",
+ )<{}> {}
++export class TitularBemEstarNecessario extends Data.TaggedError(
++  "TitularBemEstarNecessario",
++)<{}> {}
+ 
+ export type VerificarConsentimentoCheckin = (
+   tx: TransacaoComContexto,
+-  contexto: ContextoAutenticado,
+   consentimentoId: ConsentimentoId,
+ ) => Effect.Effect<boolean, ErroBanco>;
+ 
+ const questionarioDaEmpresa = (
+   tx: TransacaoComContexto,
+-  contexto: ContextoAutenticado,
++  contexto: Pick<ContextoAutenticado, "empresaId">,
+ ) =>
+   Effect.gen(function* () {
+     const [linha] = yield* tx.consultas
+@@ -134,6 +137,38 @@ const calcularResultados = (
+   };
+ };
+ 
++export const gravarCheckinDaCarga = (
++  tx: TransacaoComContexto,
++  registro: CheckinRegistrado,
++  jornadaId: JornadaId | null,
++  resposta: ResponderCheckin,
++  verificarConsentimento: VerificarConsentimentoCheckin,
++) =>
++  Effect.gen(function* () {
++    const contexto = tx.contexto;
++    if ("escopo" in contexto || contexto.usuarioId === null)
++      return yield* new TitularBemEstarNecessario();
++    if (!(yield* verificarConsentimento(tx, resposta.consentimentoId)))
++      return yield* new ConsentimentoNaoConcedido();
++    const questionario = yield* questionarioDaEmpresa(tx, contexto);
++    if (questionario.id !== resposta.questionarioId)
++      return yield* new CheckinConflito();
++    const resultados = calcularResultados(questionario, resposta.respostas);
++    if (resultados === null) return yield* new RespostasInvalidas();
++    yield* tx.consultas.insert(bemEstarCheckins).values({
++      id: registro.id,
++      empresaId: contexto.empresaId,
++      usuarioId: contexto.usuarioId,
++      momento: registro.momento,
++      jornadaId,
++      questionarioId: resposta.questionarioId,
++      consentimentoId: resposta.consentimentoId,
++      respondidoEm: new Date(registro.respondidoEm),
++      respostas: resposta.respostas,
++      resultados,
++    });
++  });
++
+ export const lerQuestionarioAtivo = (contexto: ContextoAutenticado) =>
+   Effect.gen(function* () {
+     const banco = yield* ServicoBanco;
+@@ -190,13 +225,7 @@ export const responderCheckin = (
+     const banco = yield* ServicoBanco;
+     return yield* banco.executar(contexto, (tx) =>
+       Effect.gen(function* () {
+-        if (
+-          !(yield* verificarConsentimento(
+-            tx,
+-            contexto,
+-            entrada.consentimentoId,
+-          ))
+-        )
++        if (!(yield* verificarConsentimento(tx, entrada.consentimentoId)))
+           return yield* new ConsentimentoNaoConcedido();
+         const questionario = yield* questionarioDaEmpresa(tx, contexto);
+         if (entrada.questionarioId !== questionario.id)

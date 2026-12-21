@@ -1,0 +1,52 @@
+diff --git a/packages/servidor/modulos/bem-estar/rotas.ts b/packages/servidor/modulos/bem-estar/rotas.ts
+index 8ae30db..7edb268 100644
+--- a/packages/servidor/modulos/bem-estar/rotas.ts
++++ b/packages/servidor/modulos/bem-estar/rotas.ts
+@@ -6,6 +6,7 @@ import type { criarServicoBanco } from "../../src/banco/servico";
+ import { ServicoBanco } from "../../src/banco/servico";
+ import type { ResolvedorContextos } from "../../src/rotas/contexto";
+ import {
++  auditarLeituraBemEstar,
+   auditarNegacaoBemEstar,
+   lerAgregadosBemEstar,
+   lerMinhaEvolucao,
+@@ -43,8 +44,16 @@ export const criarRotasBemEstar = (
+         throw errors.ENTRADA_INVALIDA({
+           message: "O início do período não pode ser depois do fim",
+         });
+-      if (!(await lerBemEstarLigado(context)).valor)
++      if (!(await lerBemEstarLigado(context)).valor) {
++        await rodar(
++          auditarLeituraBemEstar(context, "bemEstar.agregados").pipe(
++            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
++              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
++            ),
++          ),
++        );
+         return { pulso: [], temas: [] };
++      }
+       return rodar(
+         lerAgregadosBemEstar(context, input).pipe(
+           Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index 582ed36..1ba7428 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -243,6 +243,17 @@ export const auditarNegacaoBemEstar = (
+     );
+   });
+ 
++export const auditarLeituraBemEstar = (
++  contexto: ContextoAutenticado,
++  recurso: string,
++) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    yield* banco.executar(contexto, (tx) =>
++      registrarAuditoriaBemEstar(tx, contexto, "leitura_sensivel", recurso),
++    );
++  });
++
+ export const lerAgregadosBemEstar = (
+   contexto: ContextoAutenticado,
+   filtro: FiltroAgregadosBemEstar,

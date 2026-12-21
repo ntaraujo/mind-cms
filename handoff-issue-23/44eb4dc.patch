@@ -1,0 +1,583 @@
+diff --git a/packages/servidor/modulos/bem-estar/consumidor.ts b/packages/servidor/modulos/bem-estar/consumidor.ts
+new file mode 100644
+index 0000000..791660f
+--- /dev/null
++++ b/packages/servidor/modulos/bem-estar/consumidor.ts
+@@ -0,0 +1,52 @@
++import type { EventoDominio } from "@mind/contrato";
++import { and, eq, lt } from "drizzle-orm";
++import { Effect } from "effect";
++
++import type { TransacaoComContexto } from "../../src/banco/servico";
++import { bemEstarCheckins, bemEstarConclusoes } from "./schema";
++
++export const consumirEventoBemEstar = (
++  tx: TransacaoComContexto,
++  evento: EventoDominio,
++) =>
++  Effect.gen(function* () {
++    if (evento.tipo === "trilha.concluida") {
++      const {
++        empresa: empresaId,
++        payload: { usuarioId, jornadaId },
++      } = evento;
++      const concluidaEm = new Date(evento.ocorridoEm);
++      yield* tx.consultas
++        .insert(bemEstarConclusoes)
++        .values({ empresaId, usuarioId, jornadaId, concluidaEm })
++        .onConflictDoUpdate({
++          target: [bemEstarConclusoes.empresaId, bemEstarConclusoes.usuarioId],
++          set: { jornadaId, concluidaEm },
++          setWhere: lt(bemEstarConclusoes.concluidaEm, concluidaEm),
++        });
++    } else if (
++      evento.tipo === "usuario.removido" ||
++      evento.tipo === "privacidade.exclusao_solicitada"
++    ) {
++      const {
++        empresa,
++        payload: { usuarioId },
++      } = evento;
++      yield* tx.consultas
++        .delete(bemEstarConclusoes)
++        .where(
++          and(
++            eq(bemEstarConclusoes.empresaId, empresa),
++            eq(bemEstarConclusoes.usuarioId, usuarioId),
++          ),
++        );
++      yield* tx.consultas
++        .delete(bemEstarCheckins)
++        .where(
++          and(
++            eq(bemEstarCheckins.empresaId, empresa),
++            eq(bemEstarCheckins.usuarioId, usuarioId),
++          ),
++        );
++    }
++  });
+diff --git a/packages/servidor/modulos/bem-estar/rotas.ts b/packages/servidor/modulos/bem-estar/rotas.ts
+new file mode 100644
+index 0000000..f113043
+--- /dev/null
++++ b/packages/servidor/modulos/bem-estar/rotas.ts
+@@ -0,0 +1,117 @@
++import {
++  contrato,
++  finalidadeCheckinBemEstar,
++  type ClienteContrato,
++  type LerBemEstarLigado,
++} from "@mind/contrato";
++import { implement } from "@orpc/server";
++import { Effect } from "effect";
++
++import type { criarServicoBanco } from "../../src/banco/servico";
++import { ServicoBanco } from "../../src/banco/servico";
++import type { ResolvedorContextos } from "../../src/rotas/contexto";
++import {
++  auditarNegacaoBemEstar,
++  lerMinhaEvolucao,
++  lerQuestionarioAtivo,
++  responderCheckin,
++} from "./servico";
++
++export const criarRotasBemEstar = (
++  resolver: ResolvedorContextos,
++  abrirBanco: ReturnType<typeof criarServicoBanco>,
++  lerBemEstarLigado: LerBemEstarLigado,
++  minhaPrivacidade: ClienteContrato["privacidade"]["minhaPrivacidade"],
++) => {
++  const rotas = implement(contrato.bemEstar).use(async ({ errors, next }) => {
++    const contexto = await resolver.autenticado();
++    if (contexto === null) throw errors.NAO_AUTENTICADO();
++    return next({ context: contexto });
++  });
++  const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
++    Effect.runPromise(
++      Effect.scoped(
++        Effect.flatMap(abrirBanco, (banco) =>
++          Effect.provideService(operacao, ServicoBanco, banco),
++        ),
++      ),
++    );
++  return {
++    questionarioAtivo: rotas.questionarioAtivo.handler(
++      async ({ context, errors }) => {
++        if (!(await lerBemEstarLigado(context)).valor)
++          return { estado: "desligado" };
++        return rodar(
++          lerQuestionarioAtivo(context).pipe(
++            Effect.catchTag("QuestionarioNaoConfigurado", (cause) =>
++              Effect.fail(
++                errors.CONFLITO({
++                  message: "Questionário não configurado",
++                  cause,
++                }),
++              ),
++            ),
++          ),
++        );
++      },
++    ),
++    responderCheckin: rotas.responderCheckin.handler(
++      async ({ context, input, errors }) => {
++        if (!(await lerBemEstarLigado(context)).valor)
++          throw errors.CONFLITO({
++            message: "O check-in está desligado na sua empresa",
++          });
++        const { consentimentos } = await minhaPrivacidade();
++        if (
++          !consentimentos.some(
++            (item) =>
++              item.id === input.consentimentoId &&
++              item.finalidade === finalidadeCheckinBemEstar &&
++              item.decisao === "concedido",
++          )
++        ) {
++          await rodar(
++            auditarNegacaoBemEstar(context, "bemEstar.responderCheckin"),
++          );
++          throw errors.SEM_PERMISSAO({
++            message: "O check-in exige consentimento",
++          });
++        }
++        return rodar(
++          responderCheckin(context, input).pipe(
++            Effect.catchTags({
++              QuestionarioNaoConfigurado: (cause) =>
++                Effect.fail(
++                  errors.CONFLITO({
++                    message: "Questionário não configurado",
++                    cause,
++                  }),
++                ),
++              CheckinConflito: (cause) =>
++                Effect.fail(
++                  errors.CONFLITO({
++                    message: "Não há check-in pendente para esse questionário",
++                    cause,
++                  }),
++                ),
++              RespostasInvalidas: (cause) =>
++                Effect.fail(
++                  errors.ENTRADA_INVALIDA({
++                    message: "Responda todas as perguntas dentro da escala",
++                    cause,
++                  }),
++                ),
++            }),
++          ),
++        );
++      },
++    ),
++    minhaEvolucao: rotas.minhaEvolucao.handler(async ({ context, errors }) => {
++      if (!(await lerBemEstarLigado(context)).valor)
++        throw errors.CONFLITO({
++          message: "O check-in está desligado na sua empresa",
++        });
++      return rodar(lerMinhaEvolucao(context));
++    }),
++  };
++};
+diff --git a/packages/servidor/modulos/bem-estar/schema.ts b/packages/servidor/modulos/bem-estar/schema.ts
+new file mode 100644
+index 0000000..49dd064
+--- /dev/null
++++ b/packages/servidor/modulos/bem-estar/schema.ts
+@@ -0,0 +1,123 @@
++import type {
++  CheckinId,
++  ConsentimentoId,
++  EmpresaId,
++  JornadaId,
++  MomentoCheckin,
++  QuestionarioBemEstar,
++  QuestionarioBemEstarId,
++  ResponderCheckin,
++  ResultadoPorPilarBemEstar,
++  UsuarioId,
++} from "@mind/contrato";
++import { sql } from "drizzle-orm";
++import {
++  foreignKey,
++  index,
++  jsonb,
++  pgPolicy,
++  pgTable,
++  primaryKey,
++  text,
++  timestamp,
++  unique,
++} from "drizzle-orm/pg-core";
++
++import { papelAplicacao } from "../../src/banco/papel";
++
++export const bemEstarQuestionarios = pgTable.withRLS(
++  "bem_estar_questionarios",
++  {
++    empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
++    id: text("id").$type<QuestionarioBemEstarId>().notNull(),
++    questionario: jsonb("questionario").$type<QuestionarioBemEstar>().notNull(),
++  },
++  (t) => {
++    const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true)`;
++    return [
++      primaryKey({ columns: [t.empresaId, t.id] }),
++      unique("bem_estar_questionario_ativo_empresa").on(t.empresaId),
++      pgPolicy("bem_estar_questionario_empresa", {
++        for: "select",
++        to: papelAplicacao,
++        using: escopo,
++      }),
++    ];
++  },
++);
++
++export const bemEstarCheckins = pgTable.withRLS(
++  "bem_estar_checkins",
++  {
++    id: text("id").$type<CheckinId>().primaryKey(),
++    empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
++    usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
++    momento: text("momento").$type<MomentoCheckin>().notNull(),
++    jornadaId: text("jornada_id").$type<JornadaId>(),
++    questionarioId: text("questionario_id")
++      .$type<QuestionarioBemEstarId>()
++      .notNull(),
++    consentimentoId: text("consentimento_id")
++      .$type<ConsentimentoId>()
++      .notNull(),
++    respondidoEm: timestamp("respondido_em", {
++      withTimezone: true,
++      mode: "date",
++    }).notNull(),
++    respostas: jsonb("respostas")
++      .$type<ResponderCheckin["respostas"]>()
++      .notNull(),
++    resultados: jsonb("resultados")
++      .$type<ResultadoPorPilarBemEstar>()
++      .notNull(),
++  },
++  (t) => {
++    const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
++    return [
++      foreignKey({
++        columns: [t.empresaId, t.questionarioId],
++        foreignColumns: [
++          bemEstarQuestionarios.empresaId,
++          bemEstarQuestionarios.id,
++        ],
++      }),
++      unique("bem_estar_checkin_unico_momento").on(
++        t.empresaId,
++        t.usuarioId,
++        t.momento,
++      ),
++      index("bem_estar_checkin_titular").on(t.empresaId, t.usuarioId),
++      pgPolicy("bem_estar_checkin_titular", {
++        for: "all",
++        to: papelAplicacao,
++        using: escopo,
++        withCheck: escopo,
++      }),
++    ];
++  },
++);
++
++export const bemEstarConclusoes = pgTable.withRLS(
++  "bem_estar_conclusoes",
++  {
++    empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
++    usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
++    jornadaId: text("jornada_id").$type<JornadaId>().notNull(),
++    concluidaEm: timestamp("concluida_em", {
++      withTimezone: true,
++      mode: "date",
++    }).notNull(),
++  },
++  (t) => {
++    const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
++    return [
++      primaryKey({ columns: [t.empresaId, t.usuarioId] }),
++      pgPolicy("bem_estar_conclusao_titular", {
++        for: "all",
++        to: papelAplicacao,
++        using: escopo,
++        withCheck: escopo,
++      }),
++    ];
++  },
++);
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+new file mode 100644
+index 0000000..2239521
+--- /dev/null
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -0,0 +1,267 @@
++import {
++  checkinIdSchema,
++  eventoDominioIdSchema,
++  type ContextoAutenticado,
++  type JornadaId,
++  type PerguntaBemEstarId,
++  type Pilar,
++  type QuestionarioAtivo,
++  type QuestionarioBemEstar,
++  type ResponderCheckin,
++} from "@mind/contrato";
++import { and, eq, gte } from "drizzle-orm";
++import { Clock, Data, Effect } from "effect";
++
++import {
++  ServicoBanco,
++  type TransacaoComContexto,
++} from "../../src/banco/servico";
++import {
++  bemEstarCheckins,
++  bemEstarConclusoes,
++  bemEstarQuestionarios,
++} from "./schema";
++
++export class QuestionarioNaoConfigurado extends Data.TaggedError(
++  "QuestionarioNaoConfigurado",
++)<{}> {}
++export class CheckinConflito extends Data.TaggedError("CheckinConflito")<{}> {}
++export class RespostasInvalidas extends Data.TaggedError(
++  "RespostasInvalidas",
++)<{}> {}
++
++const questionarioDaEmpresa = (
++  tx: TransacaoComContexto,
++  contexto: ContextoAutenticado,
++) =>
++  Effect.gen(function* () {
++    const [linha] = yield* tx.consultas
++      .select({ questionario: bemEstarQuestionarios.questionario })
++      .from(bemEstarQuestionarios)
++      .where(eq(bemEstarQuestionarios.empresaId, contexto.empresaId));
++    if (linha === undefined) return yield* new QuestionarioNaoConfigurado();
++    return linha.questionario;
++  });
++
++const momentoPendente = (
++  tx: TransacaoComContexto,
++  contexto: ContextoAutenticado,
++) =>
++  Effect.gen(function* () {
++    const meus = yield* tx.consultas
++      .select({
++        momento: bemEstarCheckins.momento,
++        respondidoEm: bemEstarCheckins.respondidoEm,
++      })
++      .from(bemEstarCheckins)
++      .where(
++        and(
++          eq(bemEstarCheckins.empresaId, contexto.empresaId),
++          eq(bemEstarCheckins.usuarioId, contexto.usuarioId),
++        ),
++      );
++    const inicial = meus.find((item) => item.momento === "inicial");
++    if (inicial === undefined)
++      return { momento: "inicial", jornadaId: null } satisfies {
++        momento: "inicial";
++        jornadaId: null;
++      };
++    if (meus.some((item) => item.momento === "final")) return null;
++    const [conclusao] = yield* tx.consultas
++      .select({ jornadaId: bemEstarConclusoes.jornadaId })
++      .from(bemEstarConclusoes)
++      .where(
++        and(
++          eq(bemEstarConclusoes.empresaId, contexto.empresaId),
++          eq(bemEstarConclusoes.usuarioId, contexto.usuarioId),
++          gte(bemEstarConclusoes.concluidaEm, inicial.respondidoEm),
++        ),
++      );
++    if (conclusao === undefined) return null;
++    return { momento: "final", jornadaId: conclusao.jornadaId } satisfies {
++      momento: "final";
++      jornadaId: JornadaId;
++    };
++  });
++
++const calcularResultados = (
++  questionario: QuestionarioBemEstar,
++  respostas: ResponderCheckin["respostas"],
++) => {
++  const usadas = new Set<PerguntaBemEstarId>();
++  const totais: Record<Pilar, { soma: number; quantidade: number }> = {
++    flow: { soma: 0, quantidade: 0 },
++    focus: { soma: 0, quantidade: 0 },
++    mastery: { soma: 0, quantidade: 0 },
++  };
++  for (const resposta of respostas) {
++    const pergunta = questionario.perguntas.find(
++      (item) => item.id === resposta.perguntaId,
++    );
++    if (
++      pergunta === undefined ||
++      usadas.has(resposta.perguntaId) ||
++      resposta.valor < pergunta.escala.minimo ||
++      resposta.valor > pergunta.escala.maximo
++    )
++      return null;
++    usadas.add(resposta.perguntaId);
++    totais[pergunta.pilar].soma += resposta.valor;
++    totais[pergunta.pilar].quantidade += 1;
++  }
++  if (
++    usadas.size !== questionario.perguntas.length ||
++    Object.values(totais).some((total) => total.quantidade === 0)
++  )
++    return null;
++  const media = (total: { soma: number; quantidade: number }) =>
++    total.soma / total.quantidade;
++  return {
++    flow: media(totais.flow),
++    focus: media(totais.focus),
++    mastery: media(totais.mastery),
++  };
++};
++
++export const lerQuestionarioAtivo = (contexto: ContextoAutenticado) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    return yield* banco.executar(contexto, (tx) =>
++      Effect.gen(function* () {
++        const momento = yield* momentoPendente(tx, contexto);
++        if (momento === null)
++          return { estado: "em_dia" } satisfies QuestionarioAtivo;
++        const questionario = yield* questionarioDaEmpresa(tx, contexto);
++        return {
++          estado: "pendente",
++          questionario,
++          momento: momento.momento,
++        } satisfies QuestionarioAtivo;
++      }),
++    );
++  });
++
++export const registrarAuditoriaBemEstar = (
++  tx: TransacaoComContexto,
++  contexto: ContextoAutenticado,
++  acao: "leitura_sensivel" | "acesso_negado",
++  recurso: string,
++) =>
++  Effect.gen(function* () {
++    const agora = yield* Clock.currentTimeMillis;
++    yield* tx.registrarEvento({
++      tipo: "auditoria.registro_solicitado",
++      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
++      versao: 1,
++      empresa: contexto.empresaId,
++      ocorridoEm: new Date(agora).toISOString(),
++      payload: { usuarioId: contexto.usuarioId, acao, recurso },
++    });
++  });
++
++export const auditarNegacaoBemEstar = (
++  contexto: ContextoAutenticado,
++  recurso: string,
++) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    yield* banco.executar(contexto, (tx) =>
++      registrarAuditoriaBemEstar(tx, contexto, "acesso_negado", recurso),
++    );
++  });
++
++export const responderCheckin = (
++  contexto: ContextoAutenticado,
++  entrada: ResponderCheckin,
++) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    return yield* banco.executar(contexto, (tx) =>
++      Effect.gen(function* () {
++        const questionario = yield* questionarioDaEmpresa(tx, contexto);
++        if (entrada.questionarioId !== questionario.id)
++          return yield* new CheckinConflito();
++        const momento = yield* momentoPendente(tx, contexto);
++        if (momento === null) return yield* new CheckinConflito();
++        const resultados = calcularResultados(questionario, entrada.respostas);
++        if (resultados === null) return yield* new RespostasInvalidas();
++        const agora = yield* Clock.currentTimeMillis;
++        const respondidoEm = new Date(agora);
++        const id = checkinIdSchema.parse(crypto.randomUUID());
++        const [inserido] = yield* tx.consultas
++          .insert(bemEstarCheckins)
++          .values({
++            id,
++            empresaId: contexto.empresaId,
++            usuarioId: contexto.usuarioId,
++            ...momento,
++            ...entrada,
++            respondidoEm,
++            resultados,
++          })
++          .onConflictDoNothing({
++            target: [
++              bemEstarCheckins.empresaId,
++              bemEstarCheckins.usuarioId,
++              bemEstarCheckins.momento,
++            ],
++          })
++          .returning({ id: bemEstarCheckins.id });
++        if (inserido === undefined) return yield* new CheckinConflito();
++        yield* tx.registrarEvento({
++          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
++          tipo: "checkin.respondido",
++          versao: 1,
++          empresa: contexto.empresaId,
++          ocorridoEm: respondidoEm.toISOString(),
++          payload: {
++            checkinId: id,
++            usuarioId: contexto.usuarioId,
++            questionarioId: questionario.id,
++            momento: momento.momento,
++          },
++        });
++        return {
++          id,
++          momento: momento.momento,
++          respondidoEm: respondidoEm.toISOString(),
++        };
++      }),
++    );
++  });
++
++export const lerMinhaEvolucao = (contexto: ContextoAutenticado) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    return yield* banco.executar(contexto, (tx) =>
++      Effect.gen(function* () {
++        yield* registrarAuditoriaBemEstar(
++          tx,
++          contexto,
++          "leitura_sensivel",
++          "bemEstar.minhaEvolucao",
++        );
++        const linhas = yield* tx.consultas
++          .select({
++            id: bemEstarCheckins.id,
++            momento: bemEstarCheckins.momento,
++            respondidoEm: bemEstarCheckins.respondidoEm,
++            resultados: bemEstarCheckins.resultados,
++          })
++          .from(bemEstarCheckins)
++          .where(
++            and(
++              eq(bemEstarCheckins.empresaId, contexto.empresaId),
++              eq(bemEstarCheckins.usuarioId, contexto.usuarioId),
++            ),
++          );
++        const ponto = (momento: "inicial" | "final") => {
++          const linha = linhas.find((item) => item.momento === momento);
++          return linha === undefined
++            ? null
++            : { ...linha, respondidoEm: linha.respondidoEm.toISOString() };
++        };
++        return { inicial: ponto("inicial"), final: ponto("final") };
++      }),
++    );
++  });

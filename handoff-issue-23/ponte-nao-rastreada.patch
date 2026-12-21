@@ -1,0 +1,19 @@
+diff --git a/packages/servidor/src/rotas/consentimento-bem-estar.ts b/packages/servidor/src/rotas/consentimento-bem-estar.ts
+new file mode 100644
+index 0000000..6dcd621
+--- /dev/null
++++ b/packages/servidor/src/rotas/consentimento-bem-estar.ts
+@@ -0,0 +1,13 @@
++import type { ConsentimentoId } from "@mind/contrato";
++
++import type { VerificarConsentimentoCheckin } from "../../modulos/bem-estar/servico";
++import { criarClienteConsentimentoCheckin } from "../../modulos/privacidade/rotas-transacionais";
++import type { TransacaoComContexto } from "../banco/servico";
++
++export const verificarConsentimentoBemEstar = ((
++  tx: TransacaoComContexto,
++  consentimentoId: ConsentimentoId,
++) =>
++  criarClienteConsentimentoCheckin(tx)(
++    consentimentoId,
++  )) satisfies VerificarConsentimentoCheckin;

@@ -1,0 +1,78 @@
+diff --git a/packages/contrato/src/bem-estar.ts b/packages/contrato/src/bem-estar.ts
+index ab2f495..fd23dd4 100644
+--- a/packages/contrato/src/bem-estar.ts
++++ b/packages/contrato/src/bem-estar.ts
+@@ -158,15 +158,30 @@ export const evolucaoBemEstarSchema = z.strictObject({
+   final: pontoEvolucaoBemEstarSchema.nullable(),
+ });
+ 
++const erroBloqueioBemEstar = {
++  BLOQUEIO_BEM_ESTAR_INDISPONIVEL: {
++    status: 503,
++    message: "Bloqueio de dados de bem-estar indisponível",
++  },
++} as const;
++
+ export const bemEstarContrato = {
+   agregados: rotaAutenticada((base) =>
+-    base.input(filtroAgregadosBemEstarSchema).output(agregadosBemEstarSchema),
++    base
++      .input(filtroAgregadosBemEstarSchema)
++      .output(agregadosBemEstarSchema)
++      .errors(erroBloqueioBemEstar),
++  ),
++  minhaEvolucao: rotaAutenticada((base) =>
++    base.output(evolucaoBemEstarSchema).errors(erroBloqueioBemEstar),
+   ),
+-  minhaEvolucao: rotaAutenticada((base) => base.output(evolucaoBemEstarSchema)),
+   questionarioAtivo: rotaAutenticada((base) =>
+-    base.output(questionarioAtivoSchema),
++    base.output(questionarioAtivoSchema).errors(erroBloqueioBemEstar),
+   ),
+   responderCheckin: rotaAutenticada((base) =>
+-    base.input(responderCheckinSchema).output(checkinRegistradoSchema),
++    base
++      .input(responderCheckinSchema)
++      .output(checkinRegistradoSchema)
++      .errors(erroBloqueioBemEstar),
+   ),
+ };
+diff --git a/packages/servidor/modulos/bem-estar/rotas.ts b/packages/servidor/modulos/bem-estar/rotas.ts
+index 913a443..c335546 100644
+--- a/packages/servidor/modulos/bem-estar/rotas.ts
++++ b/packages/servidor/modulos/bem-estar/rotas.ts
+@@ -47,6 +47,9 @@ export const criarRotasBemEstar = (
+                 }),
+               ),
+             ),
++            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
++              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
++            ),
+           ),
+         );
+       },
+@@ -96,6 +99,9 @@ export const criarRotasBemEstar = (
+                   }),
+                 ),
+             }),
++            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
++              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
++            ),
+           ),
+         );
+       },
+@@ -105,7 +111,13 @@ export const criarRotasBemEstar = (
+         throw errors.CONFLITO({
+           message: "O check-in está desligado na sua empresa",
+         });
+-      return rodar(lerMinhaEvolucao(context));
++      return rodar(
++        lerMinhaEvolucao(context).pipe(
++          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
++            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
++          ),
++        ),
++      );
+     }),
+   };
+ };

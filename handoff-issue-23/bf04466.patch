@@ -1,0 +1,148 @@
+diff --git a/packages/mock/src/bem-estar.ts b/packages/mock/src/bem-estar.ts
+index 3382800..70ced20 100644
+--- a/packages/mock/src/bem-estar.ts
++++ b/packages/mock/src/bem-estar.ts
+@@ -99,7 +99,7 @@ export const criarMockBemEstar = (
+   let temas = semeados.temas;
+   const conclusoes = new Map<
+     string,
+-    { jornadaId: JornadaId; ocorridoEm: string }
++    { jornadaId: JornadaId; ocorridoEm: string; eventoId: EventoDominioId }
+   >();
+   const processados = new Set<EventoDominioId>();
+   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
+@@ -138,8 +138,12 @@ export const criarMockBemEstar = (
+     } = evento;
+     const pessoa = chave(empresa, usuarioId);
+     const anterior = conclusoes.get(pessoa);
+-    if (anterior === undefined || anterior.ocorridoEm < ocorridoEm) {
+-      conclusoes.set(pessoa, { jornadaId, ocorridoEm });
++    if (
++      anterior === undefined ||
++      anterior.ocorridoEm < ocorridoEm ||
++      (anterior.ocorridoEm === ocorridoEm && anterior.eventoId < evento.id)
++    ) {
++      conclusoes.set(pessoa, { jornadaId, ocorridoEm, eventoId: evento.id });
+     }
+   };
+   for (const evento of saida.eventos) consumir(evento);
+diff --git a/packages/servidor/modulos/bem-estar/consumidor.ts b/packages/servidor/modulos/bem-estar/consumidor.ts
+index 791660f..b553936 100644
+--- a/packages/servidor/modulos/bem-estar/consumidor.ts
++++ b/packages/servidor/modulos/bem-estar/consumidor.ts
+@@ -1,15 +1,32 @@
+ import type { EventoDominio } from "@mind/contrato";
+-import { and, eq, lt } from "drizzle-orm";
+-import { Effect } from "effect";
++import { and, eq } from "drizzle-orm";
++import { Data, Effect } from "effect";
+ 
+ import type { TransacaoComContexto } from "../../src/banco/servico";
+ import { bemEstarCheckins, bemEstarConclusoes } from "./schema";
+ 
++export class ContextoFatoBemEstarInvalido extends Data.TaggedError(
++  "ContextoFatoBemEstarInvalido",
++)<{}> {}
++
+ export const consumirEventoBemEstar = (
+   tx: TransacaoComContexto,
+   evento: EventoDominio,
+ ) =>
+   Effect.gen(function* () {
++    if (
++      evento.tipo !== "trilha.concluida" &&
++      evento.tipo !== "usuario.removido" &&
++      evento.tipo !== "privacidade.exclusao_solicitada"
++    )
++      return;
++    const contexto = tx.contexto;
++    if (
++      "escopo" in contexto ||
++      contexto.empresaId !== evento.empresa ||
++      contexto.usuarioId !== evento.payload.usuarioId
++    )
++      return yield* new ContextoFatoBemEstarInvalido();
+     if (evento.tipo === "trilha.concluida") {
+       const {
+         empresa: empresaId,
+@@ -18,11 +35,19 @@ export const consumirEventoBemEstar = (
+       const concluidaEm = new Date(evento.ocorridoEm);
+       yield* tx.consultas
+         .insert(bemEstarConclusoes)
+-        .values({ empresaId, usuarioId, jornadaId, concluidaEm })
+-        .onConflictDoUpdate({
+-          target: [bemEstarConclusoes.empresaId, bemEstarConclusoes.usuarioId],
+-          set: { jornadaId, concluidaEm },
+-          setWhere: lt(bemEstarConclusoes.concluidaEm, concluidaEm),
++        .values({
++          empresaId,
++          usuarioId,
++          jornadaId,
++          concluidaEm,
++          eventoId: evento.id,
++        })
++        .onConflictDoNothing({
++          target: [
++            bemEstarConclusoes.empresaId,
++            bemEstarConclusoes.usuarioId,
++            bemEstarConclusoes.eventoId,
++          ],
+         });
+     } else if (
+       evento.tipo === "usuario.removido" ||
+diff --git a/packages/servidor/modulos/bem-estar/schema.ts b/packages/servidor/modulos/bem-estar/schema.ts
+index 49dd064..24524d7 100644
+--- a/packages/servidor/modulos/bem-estar/schema.ts
++++ b/packages/servidor/modulos/bem-estar/schema.ts
+@@ -2,6 +2,7 @@ import type {
+   CheckinId,
+   ConsentimentoId,
+   EmpresaId,
++  EventoDominioId,
+   JornadaId,
+   MomentoCheckin,
+   QuestionarioBemEstar,
+@@ -103,6 +104,7 @@ export const bemEstarConclusoes = pgTable.withRLS(
+     empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
+     usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
+     jornadaId: text("jornada_id").$type<JornadaId>().notNull(),
++    eventoId: text("evento_id").$type<EventoDominioId>().notNull(),
+     concluidaEm: timestamp("concluida_em", {
+       withTimezone: true,
+       mode: "date",
+@@ -111,7 +113,7 @@ export const bemEstarConclusoes = pgTable.withRLS(
+   (t) => {
+     const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
+     return [
+-      primaryKey({ columns: [t.empresaId, t.usuarioId] }),
++      primaryKey({ columns: [t.empresaId, t.usuarioId, t.eventoId] }),
+       pgPolicy("bem_estar_conclusao_titular", {
+         for: "all",
+         to: papelAplicacao,
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index 1274d8b..4e98793 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -11,7 +11,7 @@ import {
+   type QuestionarioBemEstar,
+   type ResponderCheckin,
+ } from "@mind/contrato";
+-import { and, eq, gte } from "drizzle-orm";
++import { and, desc, eq, gte } from "drizzle-orm";
+ import { Clock, Data, Effect } from "effect";
+ 
+ import {
+@@ -90,7 +90,12 @@ const momentoPendente = (
+           eq(bemEstarConclusoes.usuarioId, contexto.usuarioId),
+           gte(bemEstarConclusoes.concluidaEm, inicial.respondidoEm),
+         ),
+-      );
++      )
++      .orderBy(
++        desc(bemEstarConclusoes.concluidaEm),
++        desc(bemEstarConclusoes.eventoId),
++      )
++      .limit(1);
+     if (conclusao === undefined) return null;
+     return { momento: "final", jornadaId: conclusao.jornadaId } satisfies {
+       momento: "final";

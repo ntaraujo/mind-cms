@@ -1,0 +1,347 @@
+diff --git a/packages/servidor/modulos/bem-estar/consumidor.ts b/packages/servidor/modulos/bem-estar/consumidor.ts
+index b553936..37a75bc 100644
+--- a/packages/servidor/modulos/bem-estar/consumidor.ts
++++ b/packages/servidor/modulos/bem-estar/consumidor.ts
+@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
+ import { Data, Effect } from "effect";
+ 
+ import type { TransacaoComContexto } from "../../src/banco/servico";
+-import { bemEstarCheckins, bemEstarConclusoes } from "./schema";
++import { bemEstarCheckins, bemEstarConclusoes, bemEstarTemas } from "./schema";
+ 
+ export class ContextoFatoBemEstarInvalido extends Data.TaggedError(
+   "ContextoFatoBemEstarInvalido",
+@@ -57,6 +57,14 @@ export const consumirEventoBemEstar = (
+         empresa,
+         payload: { usuarioId },
+       } = evento;
++      yield* tx.consultas
++        .delete(bemEstarTemas)
++        .where(
++          and(
++            eq(bemEstarTemas.empresaId, empresa),
++            eq(bemEstarTemas.usuarioId, usuarioId),
++          ),
++        );
+       yield* tx.consultas
+         .delete(bemEstarConclusoes)
+         .where(
+diff --git a/packages/servidor/modulos/bem-estar/rotas.ts b/packages/servidor/modulos/bem-estar/rotas.ts
+index c335546..8ae30db 100644
+--- a/packages/servidor/modulos/bem-estar/rotas.ts
++++ b/packages/servidor/modulos/bem-estar/rotas.ts
+@@ -7,6 +7,7 @@ import { ServicoBanco } from "../../src/banco/servico";
+ import type { ResolvedorContextos } from "../../src/rotas/contexto";
+ import {
+   auditarNegacaoBemEstar,
++  lerAgregadosBemEstar,
+   lerMinhaEvolucao,
+   lerQuestionarioAtivo,
+   responderCheckin,
+@@ -33,6 +34,25 @@ export const criarRotasBemEstar = (
+       ),
+     );
+   return {
++    agregados: rotas.agregados.handler(async ({ context, input, errors }) => {
++      if (!context.papeis.includes("admin")) {
++        await rodar(auditarNegacaoBemEstar(context, "bemEstar.agregados"));
++        throw errors.SEM_PERMISSAO();
++      }
++      if (Date.parse(input.inicio) > Date.parse(input.fim))
++        throw errors.ENTRADA_INVALIDA({
++          message: "O início do período não pode ser depois do fim",
++        });
++      if (!(await lerBemEstarLigado(context)).valor)
++        return { pulso: [], temas: [] };
++      return rodar(
++        lerAgregadosBemEstar(context, input).pipe(
++          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
++            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
++          ),
++        ),
++      );
++    }),
+     questionarioAtivo: rotas.questionarioAtivo.handler(
+       async ({ context, errors }) => {
+         if (!(await lerBemEstarLigado(context)).valor)
+diff --git a/packages/servidor/modulos/bem-estar/schema.ts b/packages/servidor/modulos/bem-estar/schema.ts
+index 24524d7..522f2fd 100644
+--- a/packages/servidor/modulos/bem-estar/schema.ts
++++ b/packages/servidor/modulos/bem-estar/schema.ts
+@@ -7,16 +7,19 @@ import type {
+   MomentoCheckin,
+   QuestionarioBemEstar,
+   QuestionarioBemEstarId,
++  ReflexaoId,
+   ResponderCheckin,
+-  ResultadoPorPilarBemEstar,
++  TemaDesafio,
+   UsuarioId,
+ } from "@mind/contrato";
+ import { sql } from "drizzle-orm";
+ import {
+   foreignKey,
++  doublePrecision,
+   index,
+   jsonb,
+   pgPolicy,
++  pgRole,
+   pgTable,
+   primaryKey,
+   text,
+@@ -26,6 +29,8 @@ import {
+ 
+ import { papelAplicacao } from "../../src/banco/papel";
+ 
++export const papelAgregadorBemEstar = pgRole("bem_estar_agregador");
++
+ export const bemEstarQuestionarios = pgTable.withRLS(
+   "bem_estar_questionarios",
+   {
+@@ -68,9 +73,6 @@ export const bemEstarCheckins = pgTable.withRLS(
+     respostas: jsonb("respostas")
+       .$type<ResponderCheckin["respostas"]>()
+       .notNull(),
+-    resultados: jsonb("resultados")
+-      .$type<ResultadoPorPilarBemEstar>()
+-      .notNull(),
+   },
+   (t) => {
+     const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
+@@ -87,6 +89,7 @@ export const bemEstarCheckins = pgTable.withRLS(
+         t.usuarioId,
+         t.momento,
+       ),
++      unique("bem_estar_checkin_titular_id").on(t.empresaId, t.usuarioId, t.id),
+       index("bem_estar_checkin_titular").on(t.empresaId, t.usuarioId),
+       pgPolicy("bem_estar_checkin_titular", {
+         for: "all",
+@@ -94,6 +97,85 @@ export const bemEstarCheckins = pgTable.withRLS(
+         using: escopo,
+         withCheck: escopo,
+       }),
++      pgPolicy("bem_estar_checkin_agregador", {
++        for: "select",
++        to: papelAgregadorBemEstar,
++        using: sql`${t.empresaId} = current_setting('app.empresa_id', true)`,
++      }),
++    ];
++  },
++);
++
++export const bemEstarResultados = pgTable.withRLS(
++  "bem_estar_resultados",
++  {
++    checkinId: text("checkin_id").$type<CheckinId>().notNull(),
++    empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
++    usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
++    flow: doublePrecision("flow").notNull(),
++    focus: doublePrecision("focus").notNull(),
++    mastery: doublePrecision("mastery").notNull(),
++  },
++  (t) => {
++    const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
++    return [
++      primaryKey({ columns: [t.empresaId, t.usuarioId, t.checkinId] }),
++      foreignKey({
++        columns: [t.empresaId, t.usuarioId, t.checkinId],
++        foreignColumns: [
++          bemEstarCheckins.empresaId,
++          bemEstarCheckins.usuarioId,
++          bemEstarCheckins.id,
++        ],
++      }).onDelete("cascade"),
++      pgPolicy("bem_estar_resultados_titular", {
++        for: "all",
++        to: papelAplicacao,
++        using: escopo,
++        withCheck: escopo,
++      }),
++      pgPolicy("bem_estar_resultados_agregador", {
++        for: "select",
++        to: papelAgregadorBemEstar,
++        using: sql`${t.empresaId} = current_setting('app.empresa_id', true)`,
++      }),
++    ];
++  },
++);
++
++export const bemEstarTemas = pgTable.withRLS(
++  "bem_estar_temas",
++  {
++    reflexaoId: text("reflexao_id").$type<ReflexaoId>().notNull(),
++    empresaId: text("empresa_id").$type<EmpresaId>().notNull(),
++    usuarioId: text("usuario_id").$type<UsuarioId>().notNull(),
++    jornadaId: text("jornada_id").$type<JornadaId>().notNull(),
++    tema: text("tema").$type<TemaDesafio>().notNull(),
++    ocorridoEm: timestamp("ocorrido_em", {
++      withTimezone: true,
++      mode: "date",
++    }).notNull(),
++  },
++  (t) => {
++    const escopo = sql`${t.empresaId} = current_setting('app.empresa_id', true) and ${t.usuarioId} = current_setting('app.usuario_id', true)`;
++    return [
++      primaryKey({ columns: [t.empresaId, t.usuarioId, t.reflexaoId] }),
++      index("bem_estar_temas_periodo").on(
++        t.empresaId,
++        t.ocorridoEm,
++        t.jornadaId,
++      ),
++      pgPolicy("bem_estar_temas_titular", {
++        for: "all",
++        to: papelAplicacao,
++        using: escopo,
++        withCheck: escopo,
++      }),
++      pgPolicy("bem_estar_temas_agregador", {
++        for: "select",
++        to: papelAgregadorBemEstar,
++        using: sql`${t.empresaId} = current_setting('app.empresa_id', true)`,
++      }),
+     ];
+   },
+ );
+diff --git a/packages/servidor/modulos/bem-estar/servico.ts b/packages/servidor/modulos/bem-estar/servico.ts
+index 0daafb4..582ed36 100644
+--- a/packages/servidor/modulos/bem-estar/servico.ts
++++ b/packages/servidor/modulos/bem-estar/servico.ts
+@@ -1,4 +1,5 @@
+ import {
++  agregadosBemEstarSchema,
+   checkinIdSchema,
+   eventoDominioIdSchema,
+   type ConsentimentoId,
+@@ -6,14 +7,15 @@ import {
+   type CheckinRegistrado,
+   type ContextoAutenticado,
+   type JornadaId,
++  type FiltroAgregadosBemEstar,
+   type PerguntaBemEstarId,
+   type Pilar,
+   type QuestionarioAtivo,
+   type QuestionarioBemEstar,
+   type ResponderCheckin,
+ } from "@mind/contrato";
+-import { and, desc, eq, gte } from "drizzle-orm";
+ import type { ORPCError } from "@orpc/server";
++import { and, desc, eq, gte, sql } from "drizzle-orm";
+ import { Clock, Data, Effect } from "effect";
+ 
+ import {
+@@ -25,6 +27,7 @@ import {
+   bemEstarCheckins,
+   bemEstarConclusoes,
+   bemEstarQuestionarios,
++  bemEstarResultados,
+ } from "./schema";
+ 
+ export class QuestionarioNaoConfigurado extends Data.TaggedError(
+@@ -40,6 +43,15 @@ export class ConsentimentoNaoConcedido extends Data.TaggedError(
+ export class TitularBemEstarNecessario extends Data.TaggedError(
+   "TitularBemEstarNecessario",
+ )<{}> {}
++export class AgregadosInvalidos extends Data.TaggedError("AgregadosInvalidos")<{
++  readonly causa: Extract<
++    ReturnType<typeof agregadosBemEstarSchema.safeParse>,
++    { success: false }
++  >["error"];
++}> {}
++export class AgregadosNaoRetornados extends Data.TaggedError(
++  "AgregadosNaoRetornados",
++)<{}> {}
+ 
+ export type VerificarConsentimentoCheckin = (
+   tx: TransacaoComContexto,
+@@ -175,7 +187,12 @@ export const gravarCheckinDaCarga = (
+       consentimentoId: resposta.consentimentoId,
+       respondidoEm: new Date(registro.respondidoEm),
+       respostas: resposta.respostas,
+-      resultados,
++    });
++    yield* tx.consultas.insert(bemEstarResultados).values({
++      checkinId: registro.id,
++      empresaId: contexto.empresaId,
++      usuarioId: contexto.usuarioId,
++      ...resultados,
+     });
+   });
+ 
+@@ -226,6 +243,33 @@ export const auditarNegacaoBemEstar = (
+     );
+   });
+ 
++export const lerAgregadosBemEstar = (
++  contexto: ContextoAutenticado,
++  filtro: FiltroAgregadosBemEstar,
++) =>
++  Effect.gen(function* () {
++    const banco = yield* ServicoBanco;
++    return yield* banco.executar(contexto, (tx) =>
++      Effect.gen(function* () {
++        yield* registrarAuditoriaBemEstar(
++          tx,
++          contexto,
++          "leitura_sensivel",
++          "bemEstar.agregados",
++        );
++        const resultadoBanco = yield* tx.consultas.execute(
++          sql`select public.bem_estar_ler_agregados(${filtro.inicio}::timestamptz, ${filtro.fim}::timestamptz, ${filtro.jornadaId}::text) as dados`,
++        );
++        const [linha] = resultadoBanco.rows;
++        if (linha === undefined) return yield* new AgregadosNaoRetornados();
++        const resultado = agregadosBemEstarSchema.safeParse(linha["dados"]);
++        if (!resultado.success)
++          return yield* new AgregadosInvalidos({ causa: resultado.error });
++        return resultado.data;
++      }),
++    );
++  });
++
+ export const responderCheckin = (
+   contexto: ContextoAutenticado,
+   entrada: ResponderCheckin,
+@@ -256,7 +300,6 @@ export const responderCheckin = (
+             ...momento,
+             ...entrada,
+             respondidoEm,
+-            resultados,
+           })
+           .onConflictDoNothing({
+             target: [
+@@ -267,6 +310,12 @@ export const responderCheckin = (
+           })
+           .returning({ id: bemEstarCheckins.id });
+         if (inserido === undefined) return yield* new CheckinConflito();
++        yield* tx.consultas.insert(bemEstarResultados).values({
++          checkinId: id,
++          empresaId: contexto.empresaId,
++          usuarioId: contexto.usuarioId,
++          ...resultados,
++        });
+         yield* tx.registrarEvento({
+           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+           tipo: "checkin.respondido",
+@@ -305,9 +354,21 @@ export const lerMinhaEvolucao = (contexto: ContextoAutenticado) =>
+             id: bemEstarCheckins.id,
+             momento: bemEstarCheckins.momento,
+             respondidoEm: bemEstarCheckins.respondidoEm,
+-            resultados: bemEstarCheckins.resultados,
++            resultados: {
++              flow: bemEstarResultados.flow,
++              focus: bemEstarResultados.focus,
++              mastery: bemEstarResultados.mastery,
++            },
+           })
+           .from(bemEstarCheckins)
++          .innerJoin(
++            bemEstarResultados,
++            and(
++              eq(bemEstarResultados.empresaId, bemEstarCheckins.empresaId),
++              eq(bemEstarResultados.usuarioId, bemEstarCheckins.usuarioId),
++              eq(bemEstarResultados.checkinId, bemEstarCheckins.id),
++            ),
++          )
+           .where(
+             and(
+               eq(bemEstarCheckins.empresaId, contexto.empresaId),

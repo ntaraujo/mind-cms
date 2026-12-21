@@ -1,0 +1,71 @@
+diff --git a/packages/mock/src/bem-estar.ts b/packages/mock/src/bem-estar.ts
+index 969979d..de78c08 100644
+--- a/packages/mock/src/bem-estar.ts
++++ b/packages/mock/src/bem-estar.ts
+@@ -305,38 +305,40 @@ export const criarMockBemEstar = (
+           momento,
+           respondidoEm: agora.toISOString(),
+         };
+-        observacoes.push({
++        const resultados = {
++          flow: media(totais.flow),
++          focus: media(totais.focus),
++          mastery: media(totais.mastery),
++        };
++        const observacao = {
+           empresaId,
+           usuarioId,
+           jornadaId,
+           em: registro.respondidoEm,
+-          resultadoPorPilar: {
+-            flow: media(totais.flow),
+-            focus: media(totais.focus),
+-            mastery: media(totais.mastery),
+-          },
+-        });
+-        checkins.push({
+-          empresaId: context.empresaId,
+-          usuarioId: context.usuarioId,
++          resultadoPorPilar: resultados,
++        };
++        const checkin = {
++          empresaId,
++          usuarioId,
+           registro,
+           respostas,
+-          resultados: {
+-            flow: media(totais.flow),
+-            focus: media(totais.focus),
+-            mastery: media(totais.mastery),
+-          },
+-        });
+-        saida.registrar(context.empresaId, agora, {
+-          tipo: "checkin.respondido",
+-          payload: {
+-            checkinId: registro.id,
+-            usuarioId: context.usuarioId,
+-            questionarioId: questionario.id,
+-            momento,
+-          },
+-        });
+-        return registro;
++          resultados,
++        };
++        const confirmar = () => {
++          observacoes.push(observacao);
++          checkins.push(checkin);
++          saida.registrar(empresaId, agora, {
++            tipo: "checkin.respondido",
++            payload: {
++              checkinId: registro.id,
++              usuarioId,
++              questionarioId: questionario.id,
++              momento,
++            },
++          });
++          return registro;
++        };
++        return confirmar();
+       },
+     ),
+   };

@@ -1,0 +1,284 @@
+diff --git a/packages/mock/src/bem-estar.ts b/packages/mock/src/bem-estar.ts
+index aaa989c..eb62e33 100644
+--- a/packages/mock/src/bem-estar.ts
++++ b/packages/mock/src/bem-estar.ts
+@@ -96,8 +96,10 @@ export const criarMockBemEstar = (
+   const { saida, privacidade, lerBemEstarLigado } = dependencias;
+   const checkins: CheckinMock[] = [];
+   const { observacoes, temas } = semearAgregadosBemEstarMock(new Date());
+-  /** Pessoas que já concluíram uma trilha após registrar o check-in inicial. */
+-  const habilitadosParaFinal = new Map<string, JornadaId>();
++  const conclusoes = new Map<
++    string,
++    { jornadaId: JornadaId; concluidaEm: string }
++  >();
+   const processados = new Set<EventoDominioId>();
+   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
+     JSON.stringify([empresaId, usuarioId]);
+@@ -107,6 +109,26 @@ export const criarMockBemEstar = (
+     );
+ 
+   const consumir = (evento: EventoDominio) => {
++    if (evento.tipo === "usuario.removido" && !processados.has(evento.id)) {
++      processados.add(evento.id);
++      const {
++        empresa,
++        payload: { usuarioId },
++      } = evento;
++      for (const registros of [checkins, observacoes, temas]) {
++        for (let indice = registros.length - 1; indice >= 0; indice -= 1) {
++          const registro = registros[indice];
++          if (
++            registro !== undefined &&
++            registro.empresaId === empresa &&
++            registro.usuarioId === usuarioId
++          )
++            registros.splice(indice, 1);
++        }
++      }
++      conclusoes.delete(chave(empresa, usuarioId));
++      return;
++    }
+     if (evento.tipo !== "trilha.concluida" || processados.has(evento.id)) {
+       return;
+     }
+@@ -116,14 +138,10 @@ export const criarMockBemEstar = (
+       ocorridoEm,
+       payload: { usuarioId, jornadaId },
+     } = evento;
+-    const inicial = checkinsDe(empresa, usuarioId).find(
+-      (item) => item.registro.momento === "inicial",
+-    );
+-    if (inicial !== undefined && ocorridoEm >= inicial.registro.respondidoEm) {
+-      const pessoa = chave(empresa, usuarioId);
+-      if (!habilitadosParaFinal.has(pessoa)) {
+-        habilitadosParaFinal.set(pessoa, jornadaId);
+-      }
++    const pessoa = chave(empresa, usuarioId);
++    const anterior = conclusoes.get(pessoa);
++    if (anterior === undefined || ocorridoEm > anterior.concluidaEm) {
++      conclusoes.set(pessoa, { jornadaId, concluidaEm: ocorridoEm });
+     }
+   };
+   for (const evento of saida.eventos) consumir(evento);
+@@ -148,12 +166,16 @@ export const criarMockBemEstar = (
+     | { momento: "final"; jornadaId: JornadaId }
+     | null => {
+     const meus = checkinsDe(empresaId, usuarioId);
+-    if (!meus.some((item) => item.registro.momento === "inicial")) {
++    const inicial = meus.find((item) => item.registro.momento === "inicial");
++    if (inicial === undefined) {
+       return { momento: "inicial", jornadaId: null };
+     }
+     if (meus.some((item) => item.registro.momento === "final")) return null;
+-    const jornadaId = habilitadosParaFinal.get(chave(empresaId, usuarioId));
+-    return jornadaId === undefined ? null : { momento: "final", jornadaId };
++    const conclusao = conclusoes.get(chave(empresaId, usuarioId));
++    return conclusao === undefined ||
++      conclusao.concluidaEm < inicial.registro.respondidoEm
++      ? null
++      : { momento: "final", jornadaId: conclusao.jornadaId };
+   };
+ 
+   const rotas = contrato.bemEstar;
+diff --git a/packages/servidor/modulos/bem-estar/consumidor.ts b/packages/servidor/modulos/bem-estar/consumidor.ts
+new file mode 100644
+index 0000000..084b249
+--- /dev/null
++++ b/packages/servidor/modulos/bem-estar/consumidor.ts
+@@ -0,0 +1,57 @@
++import type { EventoDominio } from "@mind/contrato";
++import { and, eq, lt } from "drizzle-orm";
++import { Effect } from "effect";
++
++import type { TransacaoComContexto } from "../../src/banco/servico";
++import { bemEstarCheckins, bemEstarConclusoes, bemEstarTemas } from "./schema";
++
++export const consumirEventoBemEstar = (
++  transacao: TransacaoComContexto,
++  evento: EventoDominio,
++) =>
++  Effect.gen(function* () {
++    if (evento.tipo === "trilha.concluida") {
++      const {
++        empresa: empresaId,
++        payload: { usuarioId, jornadaId },
++      } = evento;
++      const concluidaEm = new Date(evento.ocorridoEm);
++      yield* transacao.consultas
++        .insert(bemEstarConclusoes)
++        .values({ empresaId, usuarioId, jornadaId, concluidaEm })
++        .onConflictDoUpdate({
++          target: [bemEstarConclusoes.empresaId, bemEstarConclusoes.usuarioId],
++          set: { jornadaId, concluidaEm },
++          setWhere: lt(bemEstarConclusoes.concluidaEm, concluidaEm),
++        });
++    } else if (evento.tipo === "usuario.removido") {
++      const {
++        empresa,
++        payload: { usuarioId },
++      } = evento;
++      yield* transacao.consultas
++        .delete(bemEstarTemas)
++        .where(
++          and(
++            eq(bemEstarTemas.empresaId, empresa),
++            eq(bemEstarTemas.usuarioId, usuarioId),
++          ),
++        );
++      yield* transacao.consultas
++        .delete(bemEstarConclusoes)
++        .where(
++          and(
++            eq(bemEstarConclusoes.empresaId, empresa),
++            eq(bemEstarConclusoes.usuarioId, usuarioId),
++          ),
++        );
++      yield* transacao.consultas
++        .delete(bemEstarCheckins)
++        .where(
++          and(
++            eq(bemEstarCheckins.empresaId, empresa),
++            eq(bemEstarCheckins.usuarioId, usuarioId),
++          ),
++        );
++    }
++  });
+diff --git a/packages/servidor/modulos/configuracao/leitura-bem-estar.ts b/packages/servidor/modulos/configuracao/leitura-bem-estar.ts
+new file mode 100644
+index 0000000..4e29368
+--- /dev/null
++++ b/packages/servidor/modulos/configuracao/leitura-bem-estar.ts
+@@ -0,0 +1,37 @@
++﻿import type { LerBemEstarLigado } from "@mind/contrato";
++import { Effect } from "effect";
++
++import { ServicoBanco, type criarServicoBanco } from "../../src/banco/servico";
++import { lerConfiguracao } from "./servico";
++
++/** A mesma capacidade de leitura do mock: aplica as camadas sem elevar o papel do aluno. */
++export const criarLeituraBemEstarLigado =
++  (abrirBanco: ReturnType<typeof criarServicoBanco>): LerBemEstarLigado =>
++  async ({ empresaId }) => {
++    const [resolucao] = await Effect.runPromise(
++      Effect.scoped(
++        Effect.flatMap(abrirBanco, (banco) =>
++          Effect.provideService(
++            lerConfiguracao(
++              { empresaId, usuarioId: null },
++              {
++                chave: "bemEstarLigado",
++                contexto: { empresaId, recorte: null, alunoId: null },
++              },
++            ),
++            ServicoBanco,
++            banco,
++          ),
++        ),
++      ),
++    );
++    if (resolucao === undefined)
++      throw new Error(
++        "Configura├º├úo de bem-estar n├úo devolveu a cadeia escalar",
++      );
++    const { vencedora } = resolucao;
++    if (vencedora.dado.chave !== "bemEstarLigado") {
++      throw new Error("Resolu├º├úo de bem-estar retornou outra chave");
++    }
++    return vencedora.dado;
++  };
+diff --git a/packages/servidor/src/banco/schema.ts b/packages/servidor/src/banco/schema.ts
+index 89ef828..4830b5e 100644
+--- a/packages/servidor/src/banco/schema.ts
++++ b/packages/servidor/src/banco/schema.ts
+@@ -16,6 +16,7 @@ export { papelAplicacao };
+ export { sobrescritasConfiguracao } from "../../modulos/configuracao/banco";
+ export * from "../../modulos/privacidade/schema";
+ export * from "../../modulos/metricas/schema";
++export * from "../../modulos/bem-estar/schema";
+ 
+ export const eventosSaida = pgTable.withRLS(
+   "eventos_saida",
+diff --git a/packages/servidor/src/rotas/index.ts b/packages/servidor/src/rotas/index.ts
+index 4dea785..dea754f 100644
+--- a/packages/servidor/src/rotas/index.ts
++++ b/packages/servidor/src/rotas/index.ts
+@@ -1,4 +1,6 @@
+ import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
++import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
++import { criarLeituraBemEstarLigado } from "../../modulos/configuracao/leitura-bem-estar";
+ import { contrato, type ClienteContrato, type EmpresaId } from "@mind/contrato";
+ import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+ import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
+@@ -85,6 +87,24 @@ export const criarRouter = (
+             : new Error("Falha ao confirmar gravação em Mídia", { cause }),
+       }),
+   });
++  const privacidade = criarRotasPrivacidade(
++    resolver,
++    executar,
++    prazos,
++    removerTitular,
++    (empresaId) =>
++      Effect.tryPromise({
++        try: async () =>
++          (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
++        catch: (cause) =>
++          cause instanceof Error
++            ? cause
++            : new Error("Falha na consulta de empresa para auditoria", {
++                cause,
++              }),
++      }),
++  );
++  const clientePrivacidade = createRouterClient(privacidade);
+   return {
+     ...criarRotasConteudo(autenticada, {
+       abrirBanco: midia.abrirBanco,
+@@ -97,22 +117,12 @@ export const criarRouter = (
+     ),
+     configuracao: criarRotasConfiguracao(definidores, midia.abrirBanco),
+     eventosAoVivo,
+-    privacidade: criarRotasPrivacidade(
+-      resolver,
+-      executar,
+-      prazos,
+-      removerTitular,
+-      (empresaId) =>
+-        Effect.tryPromise({
+-          try: async () =>
+-            (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+-          catch: (cause) =>
+-            cause instanceof Error
+-              ? cause
+-              : new Error("Falha na consulta de empresa para auditoria", {
+-                  cause,
+-                }),
+-        }),
++    privacidade,
++    bemEstar: criarRotasBemEstar(
++      definidores,
++      midia.abrirBanco,
++      criarLeituraBemEstarLigado(midia.abrirBanco),
++      clientePrivacidade.minhaPrivacidade,
+     ),
+     metricas: { dashboard: criarRotaDashboard(autenticada, executarDashboard) },
+     identidade: {
+diff --git a/packages/servidor/src/worker.ts b/packages/servidor/src/worker.ts
+index a9ddc43..550727c 100644
+--- a/packages/servidor/src/worker.ts
++++ b/packages/servidor/src/worker.ts
+@@ -1,4 +1,5 @@
+ import type { EventoDominio } from "@mind/contrato";
++import { consumirEventoBemEstar } from "../modulos/bem-estar/consumidor";
+ import { Effect, Redacted } from "effect";
+ import { RPCHandler } from "@orpc/server/fetch";
+ 
+@@ -73,6 +74,7 @@ const consumirMensagem = (
+         Effect.gen(function* () {
+           yield* consumirEventoPrivacidade(transacao, evento);
+           yield* projetarEvento(transacao.consultas, evento);
++          yield* consumirEventoBemEstar(transacao, evento);
+         }),
+       aposCommit: (evento) =>
+         evento.tipo === "privacidade.marcador_expurgo_agendado"
