@@ -544,32 +544,49 @@ export class EstadoProgresso {
     const curso = this.#catalogo.cursos.get(cursoId);
     if (curso === undefined || !concluido(curso)) return [];
 
-    const emitidos: Certificado[] = [
-      {
+    const emitidos: Certificado[] = [];
+    if (
+      !aluno.certificados.some(
+        (certificado) =>
+          certificado.tipo === "curso" && certificado.cursoId === cursoId,
+      )
+    ) {
+      const certificado: Certificado = {
         tipo: "curso",
         id: this.#novoCertificadoId(),
         cursoId,
         emitidoEm: agora.toISOString(),
         codigoSelo: this.#novoSelo(agora),
-      },
-    ];
-    this.#emitir(aluno, agora, {
-      tipo: "curso.concluido",
-      payload: this.#vinculo(aluno, cursoId),
-    });
+      };
+      aluno.certificados.push(certificado);
+      emitidos.push(certificado);
+      this.#emitir(aluno, agora, {
+        tipo: "curso.concluido",
+        payload: this.#vinculo(aluno, cursoId),
+      });
+    }
     // O certificado da jornada considera os cursos dela que estão no pacote
     // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
     const daJornada = this.cursosDaEmpresa(aluno.usuario.empresaId).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
-    if (daJornada.every(concluido)) {
-      emitidos.push({
+    if (
+      !aluno.certificados.some(
+        (certificado) =>
+          certificado.tipo === "jornada" &&
+          certificado.jornadaId === curso.base.jornadaId,
+      ) &&
+      daJornada.every(concluido)
+    ) {
+      const certificado: Certificado = {
         tipo: "jornada",
         id: this.#novoCertificadoId(),
         jornadaId: curso.base.jornadaId,
         emitidoEm: agora.toISOString(),
         codigoSelo: this.#novoSelo(agora),
-      });
+      };
+      aluno.certificados.push(certificado);
+      emitidos.push(certificado);
       this.#emitir(aluno, agora, {
         tipo: "trilha.concluida",
         payload: {
@@ -587,7 +604,6 @@ export class EstadoProgresso {
         },
       });
     }
-    aluno.certificados.push(...emitidos);
     return emitidos;
   }
 
