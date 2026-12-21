@@ -51,6 +51,16 @@ const senha = (nome: string) => {
   return valor;
 };
 
+/** Variável de ambiente presente, mas ilegível; a causa segue protegida. */
+class ConfiguracaoCargaInvalida extends Error {
+  constructor(
+    mensagem: "MIND_APP_ORIGEM inválida" | "MIND_DEMO_MIDIAS inválido",
+    causa: unknown,
+  ) {
+    super(mensagem, { cause: Redacted.make(causa) });
+  }
+}
+
 /** Lê e confere no ambiente tudo o que a carga usa, antes de tocar no banco. */
 export const lerConfiguracaoCarga = () => {
   const referenciaInformada = obrigatoria("MIND_DEMO_REFERENCIA");
@@ -72,15 +82,13 @@ export const lerConfiguracaoCarga = () => {
   )
     throw new Error("MIND_DEMO_REFERENCIA contém data inválida");
 
-  const origem = (() => {
-    try {
-      return new URL(obrigatoria("MIND_APP_ORIGEM")).origin;
-    } catch (causa) {
-      throw new Error("MIND_APP_ORIGEM inválida", {
-        cause: Redacted.make(causa),
-      });
-    }
-  })();
+  const origem = Effect.runSync(
+    Effect.try({
+      try: () => new URL(obrigatoria("MIND_APP_ORIGEM")).origin,
+      catch: (causa) =>
+        new ConfiguracaoCargaInvalida("MIND_APP_ORIGEM inválida", causa),
+    }),
+  );
   const segredo = obrigatoria("BETTER_AUTH_SECRET");
   if (segredo.length < 32)
     throw new Error("BETTER_AUTH_SECRET exige 32 caracteres ou mais");
@@ -89,17 +97,16 @@ export const lerConfiguracaoCarga = () => {
     admin: senha("MIND_DEMO_SENHA_ADMIN"),
     plataforma: senha("MIND_DEMO_SENHA_PLATAFORMA"),
   };
-  const midias = (() => {
-    try {
-      return midiasDemonstracaoSchema.parse(
-        JSON.parse(obrigatoria("MIND_DEMO_MIDIAS")),
-      );
-    } catch (causa) {
-      throw new Error("MIND_DEMO_MIDIAS inválido", {
-        cause: Redacted.make(causa),
-      });
-    }
-  })();
+  const midias = Effect.runSync(
+    Effect.try({
+      try: () =>
+        midiasDemonstracaoSchema.parse(
+          JSON.parse(obrigatoria("MIND_DEMO_MIDIAS")),
+        ),
+      catch: (causa) =>
+        new ConfiguracaoCargaInvalida("MIND_DEMO_MIDIAS inválido", causa),
+    }),
+  );
   const credenciais = obrigatoria("MIDIA_UPLOAD");
   const armazenamento = prepararArmazenamentoMidiaLocal(credenciais);
   const embeddings = criarEmbeddingsCarga(
