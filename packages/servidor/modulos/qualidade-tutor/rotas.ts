@@ -1,5 +1,6 @@
+import { Effect } from "effect";
 import { contrato, type LeituraRelatorioTutor } from "@mind/contrato";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import { exigir, type criarDefinidores } from "../../src/rotas/contexto";
 
 export const criarRotasQualidadeTutor = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
@@ -7,8 +8,11 @@ export const criarRotasQualidadeTutor = (
 ) => ({
   ultimoRelatorio: autenticada(contrato.qualidadeTutor.ultimoRelatorio).handler(
     ({ context, errors }) => {
-      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
-      return lerRelatorio();
+      return Effect.runPromise(
+        exigir(context.papeis.includes("plataforma"), () =>
+          errors.SEM_PERMISSAO(),
+        ).pipe(Effect.map(lerRelatorio)),
+      );
     },
   ),
 });
