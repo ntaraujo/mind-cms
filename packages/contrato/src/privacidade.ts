@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { paginaEntradaSchema, paginaSchema } from "./paginacao";
 import { origemSchema } from "./configuracao";
 
 import {
@@ -235,11 +236,10 @@ export type ExplicarItemSaida = z.infer<typeof explicarItemSaidaSchema>;
 
 /**
  * O que a tela de privacidade mostra ao próprio titular: a decisão mais
- * recente de cada finalidade e os pedidos que ele abriu.
+ * recente de cada finalidade. Os pedidos dele vêm paginados, em `meusPedidos`.
  */
 export const minhaPrivacidadeSchema = z.strictObject({
   consentimentos: z.array(consentimentoSchema).readonly(),
-  pedidos: z.array(pedidoTitularSchema).readonly(),
 });
 export type MinhaPrivacidade = z.infer<typeof minhaPrivacidadeSchema>;
 
@@ -289,5 +289,9 @@ export const privacidadeContrato = {
   ),
   minhaPrivacidade: rotaAutenticada((base) =>
     base.output(minhaPrivacidadeSchema),
+  ),
+  /** Os pedidos que o próprio titular abriu, do mais novo para o mais antigo. */
+  meusPedidos: rotaAutenticada((base) =>
+    base.input(paginaEntradaSchema).output(paginaSchema(pedidoTitularSchema)),
   ),
 };

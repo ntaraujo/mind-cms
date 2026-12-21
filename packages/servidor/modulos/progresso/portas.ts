@@ -2,8 +2,10 @@ import type {
   AulaId,
   ContextoAutenticado,
   CursoId,
+  CursorPagina,
   MetaSemanal,
   MeuProgresso,
+  PaginaEntrada,
   ProgressoAula,
   ProgressoCurso,
   ProgressoDoAluno,
@@ -29,6 +31,17 @@ export interface OperacoesProgresso {
   readonly meu: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<MeuProgresso, FalhaProgresso>;
+  readonly minhasReflexoes: (
+    contexto: ContextoAutenticado,
+    aulaId: AulaId | null,
+    pagina: PaginaEntrada,
+  ) => Effect.Effect<
+    {
+      readonly itens: readonly Reflexao[];
+      readonly proximoCursor: CursorPagina | null;
+    },
+    FalhaProgresso
+  >;
   readonly paraRecomendacao: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<ProgressoRecomendacao, FalhaProgresso>;

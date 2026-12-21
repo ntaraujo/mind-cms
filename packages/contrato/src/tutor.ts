@@ -1,6 +1,7 @@
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
+import { paginaEntradaSchema, paginaSchema } from "./paginacao";
 import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
 import { rotaAutenticada } from "./rota";
 
@@ -158,7 +159,8 @@ export const tutorContrato = {
       .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
       .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
   ),
+  /** Conversas da mais recente para a mais antiga, pela última resposta. */
   historico: rotaAutenticada((rota) =>
-    rota.input(z.undefined()).output(z.array(conversaTutorSchema).readonly()),
+    rota.input(paginaEntradaSchema).output(paginaSchema(conversaTutorSchema)),
   ),
 };

@@ -24,6 +24,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { paginar } from "./paginacao";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import {
   criarIdentidadeNavegador,
@@ -741,11 +742,20 @@ export const criarMockComUpload = (
           metaSemanal: estado.metaSemanal(usuario.id, agora),
           cursos,
           certificados: [...aluno.certificados].reverse(),
-          reflexoes: [...aluno.reflexoes].sort((a, b) =>
-            b.enviadaEm.localeCompare(a.enviadaEm),
-          ),
         };
       }),
+      minhasReflexoes: autenticada(contrato.progresso.minhasReflexoes).handler(
+        ({ input: { aulaId, ...pagina }, context }) =>
+          paginar(
+            estado
+              .aluno(usuarioDe(context.usuarioId).id)
+              .reflexoes.filter(
+                (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
+              ),
+            (reflexao) => ({ instante: reflexao.enviadaEm, id: reflexao.id }),
+            pagina,
+          ),
+      ),
       doCurso: autenticada(contrato.progresso.doCurso).handler(
         ({ input, context, errors }) => {
           const usuario = usuarioDe(context.usuarioId);

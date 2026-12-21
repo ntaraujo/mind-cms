@@ -2,6 +2,7 @@ import type { AulaId, EmpresaId, UsuarioId } from "./ids";
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
+import { paginaEntradaSchema, paginaSchema } from "./paginacao";
 import {
   aulaIdSchema,
   cursoIdSchema,
@@ -50,9 +51,12 @@ export const notificacaoSchema = z.strictObject({
 });
 export type Notificacao = z.infer<typeof notificacaoSchema>;
 
-export const caixaNotificacoesSchema = z.strictObject({
+/**
+ * Uma página da caixa, da notificação mais nova para a mais antiga, com a
+ * contagem de não lidas da caixa inteira.
+ */
+export const caixaNotificacoesSchema = paginaSchema(notificacaoSchema).extend({
   naoLidas: z.int().nonnegative(),
-  itens: z.array(notificacaoSchema).readonly(),
 });
 export type CaixaNotificacoes = z.infer<typeof caixaNotificacoesSchema>;
 
@@ -77,12 +81,15 @@ export type NotificacaoEnviadaPayload = z.infer<
 const porNotificacao = z.strictObject({ notificacaoId: notificacaoIdSchema });
 
 export const notificacoesContrato = {
-  caixa: rotaAutenticada((base) => base.output(caixaNotificacoesSchema)),
+  caixa: rotaAutenticada((base) =>
+    base.input(paginaEntradaSchema).output(caixaNotificacoesSchema),
+  ),
   marcarLida: rotaAutenticada((base) =>
     base.input(porNotificacao).output(notificacaoSchema),
   ),
+  /** Devolve quantas continuam não lidas: zero, salvo as que chegaram no meio. */
   marcarTodasLidas: rotaAutenticada((base) =>
-    base.output(caixaNotificacoesSchema),
+    base.output(z.strictObject({ naoLidas: z.int().nonnegative() })),
   ),
   /** Executa a ação rápida da notificação e devolve a notificação já lida. */
   acaoRapida: rotaAutenticada((base) =>
