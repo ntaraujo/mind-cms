@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { ORPCError } from "@orpc/client";
 import {
   BookOpen,
   FileText,
@@ -38,7 +39,7 @@ import {
   DialogTitle,
 } from "@/componentes/ui/dialog";
 import { Textarea } from "@/componentes/ui/textarea";
-import { chamar } from "@/contrato/erros";
+import { chamar, type CodigoErroBase } from "@/contrato/erros";
 import { useFiltroPrivacidade, type EstadoFiltro } from "@/privacidade/filtro";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,15 @@ const mensagemDaFalha: Readonly<Record<FalhaTutor, string>> = {
     "Esta conversa não existe mais: ela foi apagada ou passou do prazo de guarda. Comece uma conversa nova.",
   prazo: "O tutor demorou demais para responder e a pergunta foi encerrada.",
   servico_indisponivel: "O tutor está fora do ar agora.",
+};
+
+const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
+  NAO_AUTENTICADO:
+    "Sua sessão expirou. Entre novamente para apagar a conversa.",
+  SEM_PERMISSAO: "Você está sem permissão para apagar esta conversa.",
+  NAO_ENCONTRADO: "Esta conversa não foi encontrada.",
+  ENTRADA_INVALIDA: "O pedido de exclusão é inválido.",
+  CONFLITO: "Ocorreu um conflito ao apagar a conversa.",
 };
 
 interface Troca {
@@ -428,30 +438,36 @@ export function PainelTutor({
     setErro(null);
     setFalhaApagamento(null);
     try {
-      const resultado = await chamar(
-        cliente.tutor.apagarConversa({ conversaId }),
-      );
+      const resultado = await cliente.tutor.apagarConversa({ conversaId });
       setApagando(false);
-      if (!resultado.ok) {
-        setFalhaApagamento(
-          new Error("Não conseguimos apagar a conversa.", { cause: resultado }),
-        );
-        return;
-      }
-      // A conversa só sai da tela quando o apagamento ficou agendado.
-      if (resultado.valor.agenda === "falhou") {
+      if (resultado.agenda === "falhou") {
         setErro(
-          "Não conseguimos agendar o apagamento da conversa. Ela continua guardada; tente apagar de novo.",
+          "A conversa foi apagada, mas o cancelamento da retenção falhou.",
         );
-        return;
       }
       setConversaId(null);
       setTrocas([]);
       setUso(null);
     } catch (causa) {
       setApagando(false);
+      if (causa instanceof ORPCError && causa.defined) {
+        const codigo: string = causa.code;
+        switch (codigo) {
+          case "NAO_AUTENTICADO":
+          case "SEM_PERMISSAO":
+          case "NAO_ENCONTRADO":
+          case "ENTRADA_INVALIDA":
+          case "CONFLITO":
+            setFalhaApagamento(
+              new Error(mensagemErroApagamento[codigo], { cause: causa }),
+            );
+            return;
+        }
+      }
       setFalhaApagamento(
-        new Error("Não conseguimos apagar a conversa.", { cause: causa }),
+        new Error("Não foi possível confirmar a exclusão da conversa.", {
+          cause: causa,
+        }),
       );
     } finally {
       setApagamentoEmAndamento(false);
