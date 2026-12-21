@@ -48,7 +48,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/componentes/ui/table";
-import { chamar } from "@/contrato/erros";
+import { chamar, type ResultadoChamada } from "@/contrato/erros";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
 import { resultadoDe } from "@/lib/operacao-tela";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
@@ -75,30 +75,30 @@ export const Route = createFileRoute("/admin/integracoes")({
 
 /**
  * O cadastro e a troca de segredo podem falhar porque a proteção dos segredos
- * está fora do ar. Esse erro é só destas duas ações e não passa por `chamar`.
+ * está fora do ar. Esse erro é só destas duas ações: `chamar` o devolve como
+ * `OUTRA_FALHA`, e aqui ele ganha o código próprio.
  */
 async function chamarComSegredo<T>(
   promessa: Promise<T>,
 ): Promise<
-  | Awaited<ReturnType<typeof chamar<T>>>
+  | ResultadoChamada<T>
   | { ok: false; codigo: "PROTECAO_WEBHOOK_INDISPONIVEL"; mensagem: string }
 > {
-  const resultado = await resultadoDe(() => chamar(promessa));
-  if (resultado.ok) return resultado.valor;
-  const erro = resultado.falha;
+  const resultado = await chamar(promessa);
   if (
-    erro instanceof ORPCError &&
-    erro.defined &&
-    erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
+    !resultado.ok &&
+    resultado.codigo === "OUTRA_FALHA" &&
+    resultado.erro instanceof ORPCError &&
+    resultado.erro.defined &&
+    resultado.erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
   ) {
     return {
       ok: false,
       codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
-      mensagem: erro.message,
+      mensagem: resultado.mensagem,
     } as const;
   }
-  // Como em `chamar`: o erro que a tela não trata sobe sem alteração.
-  return Promise.reject(erro);
+  return resultado;
 }
 
 const avisoProtecaoIndisponivel =
