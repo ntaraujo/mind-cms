@@ -252,6 +252,9 @@ export function EstruturaAluno({
   });
   const [erro, setErro] = useState<string | null>(null);
   const [tutorAberto, setTutorAberto] = useState(false);
+  // No celular o Tutor é tela cheia: sem o topo nem a barra de baixo, para
+  // a conversa ter a altura toda. A própria tela traz o jeito de voltar.
+  const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
 
@@ -319,7 +322,12 @@ export function EstruturaAluno({
       </LateralDoComputador>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden">
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden",
+            telaCheiaNoCelular && "hidden",
+          )}
+        >
           <Marca para="/inicio" naLateral={false} />
           <div className="flex items-center gap-1">
             <SinoNotificacoes cliente={cliente} naLateral={false} modo="link" />
@@ -343,7 +351,8 @@ export function EstruturaAluno({
         <main
           id="conteudo"
           className={cn(
-            "mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-40 md:pt-8 md:pb-16 md:pl-10",
+            "mx-auto w-full max-w-[1120px] flex-1 md:pt-8 md:pb-16 md:pl-10",
+            telaCheiaNoCelular ? "max-md:p-0" : "px-5 pt-2 pb-40",
             // O botão do Tutor fica na faixa da direita: o conteúdo não passa
             // por baixo dele. Com o Tutor aberto ao lado, o botão some.
             tutorAberto ? "md:pr-10" : "md:pr-24",
@@ -361,7 +370,10 @@ export function EstruturaAluno({
 
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden",
+          telaCheiaNoCelular && "hidden",
+        )}
       >
         <ul className="grid grid-cols-5">
           {itens.map(({ para, rotulo, Icone, prefixos }) => (
