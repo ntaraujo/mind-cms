@@ -13,6 +13,7 @@ import { DatabaseError } from "pg";
 import {
   publicarEventosPosCommit,
   type PublicadorEventos,
+  type ReceptorDesfecho,
 } from "../../src/eventos/publicador";
 
 import {
@@ -121,6 +122,7 @@ export const criarBordaIdentidade = (
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
   publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
   resolverExclusao: ResolverExclusaoTitular,
   autorizar: (
     contexto: ContextoAutenticado,
@@ -165,9 +167,10 @@ export const rotasIdentidade = (
         const listagem = await executarIdentidade(
           operacoes.listarMembros(context),
         );
-        await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [listagem.evento]),
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [listagem.fato]),
         );
+        for (const publicacao of publicacoes) receber(publicacao);
         return listagem.membros;
       },
     ),
@@ -198,9 +201,10 @@ export const rotasIdentidade = (
         const cadastro = await executarIdentidade(
           operacoes.cadastrarAluno(context, input),
         );
-        await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [cadastro.evento]),
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [cadastro.fato]),
         );
+        for (const publicacao of publicacoes) receber(publicacao);
         return { usuarioId: cadastro.usuarioId };
       },
     ),
@@ -224,7 +228,10 @@ export const rotasIdentidade = (
         const eventos = await executarIdentidade(
           operacoes.removerTitular(context, decisao.usuarioId),
         );
-        await Effect.runPromise(publicarEventosPosCommit(publicador, eventos));
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, eventos),
+        );
+        for (const publicacao of publicacoes) receber(publicacao);
         return null;
       },
     ),

@@ -35,6 +35,7 @@ export interface DependenciasFilaCompartilhada {
   ) => Effect.Effect<void, Error>;
   readonly aposCommit: (evento: EventoDominio) => Effect.Effect<void, Error>;
   readonly enviarWebhook: EnviarWebhook;
+  readonly houveFalhaPublicacao: () => boolean;
 }
 
 type ResultadoMensagem =
@@ -56,6 +57,7 @@ export const criarConsumidorFilaCompartilhada = ({
   processarEvento,
   aposCommit,
   enviarWebhook,
+  houveFalhaPublicacao,
 }: DependenciasFilaCompartilhada) => {
   const webhook = (mensagem: MensagemFilaCompartilhada) =>
     Effect.gen(function* () {
@@ -110,6 +112,13 @@ export const criarConsumidorFilaCompartilhada = ({
       if (Result.isFailure(resultado)) {
         mensagem.retry();
         return { estado: "nova_tentativa", causa: resultado.failure };
+      }
+      if (houveFalhaPublicacao()) {
+        mensagem.retry();
+        return {
+          estado: "nova_tentativa",
+          causa: new Error("Falha de notificação após confirmação"),
+        };
       }
       mensagem.ack();
       return { estado: "confirmada" };

@@ -3,7 +3,7 @@ import type {
   AgendamentoDuravel,
   EventoDominio,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Cause, Effect, Result } from "effect";
 
 import { expurgarMarcador } from "../../modulos/privacidade/exclusao";
 import { criarServicoBanco } from "../banco/servico";
@@ -32,6 +32,26 @@ export class AgendaMind extends AgendaDuravel<
           const banco = yield* criarServicoBanco(
             CONEXAO_BANCO.connectionString,
             criarPublicadorFila(FILA_EVENTOS),
+            (desfecho) => {
+              if (Result.isFailure(desfecho.publicacao)) {
+                const categoria = Cause.isTimeoutError(
+                  desfecho.publicacao.failure.causa.causa,
+                )
+                  ? "PrazoPublicacao"
+                  : "FalhaPublicacao";
+                console.error(categoria, { eventoId: desfecho.eventoId });
+              }
+              if (Result.isFailure(desfecho.registro)) {
+                const categoria = Cause.isTimeoutError(
+                  desfecho.registro.failure.causa,
+                )
+                  ? "PrazoRegistroDesfecho"
+                  : "FalhaRegistroDesfecho";
+                console.error(categoria, {
+                  eventoId: desfecho.eventoId,
+                });
+              }
+            },
           );
           switch (acao.tipo) {
             case "privacidade.expurgar_marcador":

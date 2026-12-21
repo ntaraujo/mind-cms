@@ -10,7 +10,7 @@ import {
   adminAc as papelEmpresa,
   memberAc,
 } from "better-auth/plugins/organization/access";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import {
   contextoAutenticadoSchema,
   contextoServicoCertificadoSchema,
@@ -45,6 +45,10 @@ import { Data, Effect } from "effect";
 import { Pool } from "pg";
 
 import { eventosSaida } from "../../src/banco/schema";
+import {
+  FalhaRegistroDesfecho,
+  FatoParaPublicacao,
+} from "../../src/eventos/publicador";
 import type { WorkerEnv } from "../../../../alchemy.run";
 import {
   chaveIdentidade,
@@ -235,9 +239,8 @@ const aplicarContextoIdentidade = async (
   }
 };
 
-export const transacaoIdentidade = <A>(
+const transacaoIdentidadeSemContexto = <A>(
   url: string,
-  contexto: ContextoTransacaoIdentidade,
   corpo: (tx: TransacaoIdentidade) => Promise<A>,
 ) =>
   Effect.acquireUseRelease(
@@ -252,15 +255,72 @@ export const transacaoIdentidade = <A>(
     ),
     (client) =>
       Effect.tryPromise({
-        try: () =>
-          drizzle({ client }).transaction(async (tx) => {
-            await aplicarContextoIdentidade(tx, contexto);
-            return corpo(tx);
-          }),
+        try: () => drizzle({ client }).transaction(corpo),
         catch: (causa) => new ErroIdentidade({ causa }),
       }),
     (client) => Effect.promise(() => client.end()),
   );
+
+export const transacaoIdentidade = <A>(
+  url: string,
+  contexto: ContextoTransacaoIdentidade,
+  corpo: (tx: TransacaoIdentidade) => Promise<A>,
+) =>
+  transacaoIdentidadeSemContexto(url, async (tx) => {
+    await aplicarContextoIdentidade(tx, contexto);
+    return corpo(tx);
+  });
+
+const aplicarEmpresaEvento = (tx: TransacaoIdentidade, empresa: string) =>
+  tx.execute(sql`select set_config('app.empresa_id', ${empresa}, true)`);
+
+class EventoIdentidadeNaoAtualizado extends Data.TaggedError(
+  "EventoIdentidadeNaoAtualizado",
+)<{}> {}
+
+const inserirFatoIdentidade = async (
+  tx: TransacaoIdentidade,
+  url: string,
+  evento: Extract<
+    EventoDominio,
+    {
+      tipo:
+        "usuario.criado" | "usuario.removido" | "auditoria.registro_solicitado";
+    }
+  >,
+) => {
+  const empresa = evento.empresa;
+  const fato = new FatoParaPublicacao(evento, (eventoId) => ({
+    registrarDesfecho: (desfecho) =>
+      transacaoIdentidadeSemContexto(url, async (registroTx) => {
+        await aplicarEmpresaEvento(registroTx, empresa);
+        const atualizados = await registroTx
+          .update(eventosSaida)
+          .set({ desfechoPublicacao: desfecho })
+          .where(
+            and(
+              eq(eventosSaida.id, eventoId),
+              eq(eventosSaida.empresaId, empresa),
+              isNull(eventosSaida.desfechoPublicacao),
+            ),
+          )
+          .returning({ id: eventosSaida.id });
+        if (atualizados.length !== 1) {
+          throw new EventoIdentidadeNaoAtualizado();
+        }
+      }).pipe(Effect.mapError((causa) => new FalhaRegistroDesfecho({ causa }))),
+  }));
+  const persistido = fato.evento;
+  await tx.insert(eventosSaida).values({
+    id: persistido.id,
+    tipo: persistido.tipo,
+    versao: persistido.versao,
+    empresaId: persistido.empresa,
+    ocorridoEm: persistido.ocorridoEm,
+    payload: persistido.payload,
+  });
+  return fato;
+};
 
 /**
  * Porta interna de nome para certificado: só a composição do Worker chama,
@@ -474,15 +534,8 @@ export const criarOperacoesIdentidade = (
             ocorridoEm: agora.toISOString(),
             payload: { usuarioId },
           } satisfies EventoDominio;
-          await tx.insert(eventosSaida).values({
-            id: evento.id,
-            tipo: evento.tipo,
-            versao: evento.versao,
-            empresaId: evento.empresa,
-            ocorridoEm: evento.ocorridoEm,
-            payload: evento.payload,
-          });
-          return { usuarioId, evento };
+          const fato = await inserirFatoIdentidade(tx, url, evento);
+          return { usuarioId, fato };
         },
       );
     },
@@ -503,7 +556,7 @@ export const criarOperacoesIdentidade = (
           if (removido === undefined) return [];
           await tx.execute(sql`select set_config('app.escopo', '', true)`);
           const ocorridoEm = new Date().toISOString();
-          const eventos: EventoDominio[] = [];
+          const eventos: FatoParaPublicacao[] = [];
           for (const vinculo of vinculos) {
             const evento = {
               id: eventoDominioIdSchema.parse(crypto.randomUUID()),
@@ -513,18 +566,8 @@ export const criarOperacoesIdentidade = (
               ocorridoEm,
               payload: { usuarioId },
             } satisfies EventoDominio;
-            await tx.execute(
-              sql`select set_config('app.empresa_id', ${evento.empresa}, true)`,
-            );
-            await tx.insert(eventosSaida).values({
-              id: evento.id,
-              tipo: evento.tipo,
-              versao: evento.versao,
-              empresaId: evento.empresa,
-              ocorridoEm,
-              payload: evento.payload,
-            });
-            eventos.push(evento);
+            await aplicarEmpresaEvento(tx, evento.empresa);
+            eventos.push(await inserirFatoIdentidade(tx, url, evento));
           }
           return eventos;
         },
@@ -640,15 +683,8 @@ export const criarOperacoesIdentidade = (
             recurso: "identidade.membrosDaEmpresa",
           },
         } satisfies EventoDominio;
-        await tx.insert(eventosSaida).values({
-          id: evento.id,
-          tipo: evento.tipo,
-          versao: evento.versao,
-          empresaId: evento.empresa,
-          ocorridoEm: evento.ocorridoEm,
-          payload: evento.payload,
-        });
-        return { membros, evento };
+        const fato = await inserirFatoIdentidade(tx, url, evento);
+        return { membros, fato };
       }),
     entrar: (body: { readonly email: string; readonly password: string }) =>
       executar({ tipo: "credenciais" }, async (tx, auth) => {

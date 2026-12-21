@@ -7,13 +7,15 @@ import {
   type SqlError,
 } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import {
   publicarEventosPosCommit,
-  type FalhaPublicacaoEventos,
+  FalhaRegistroDesfecho,
+  FatoParaPublicacao,
   type PublicadorEventos,
+  type ReceptorDesfecho,
 } from "../eventos/publicador";
 import { eventosRecebidos, eventosSaida } from "./schema";
 
@@ -25,6 +27,10 @@ export class FalhaBloqueioBanco extends Data.TaggedError("FalhaBloqueioBanco")<{
 }> {}
 
 export type ErroBanco = ErroBancoOriginal | FalhaBloqueioBanco;
+
+export class EventoSaidaNaoAtualizado extends Data.TaggedError(
+  "EventoSaidaNaoAtualizado",
+)<{}> {}
 
 export class FalhaTransacaoAmbiente extends Data.TaggedError(
   "FalhaTransacaoAmbiente",
@@ -129,11 +135,7 @@ export interface BancoComContexto {
   readonly executar: <A, E, R>(
     contexto: ContextoExecucaoBanco,
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
-  ) => Effect.Effect<
-    A,
-    E | ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente,
-    R
-  >;
+  ) => Effect.Effect<A, E | ErroBanco | FalhaTransacaoAmbiente, R>;
   readonly serializable: BancoSerializable;
 }
 
@@ -142,7 +144,11 @@ export class ServicoBanco extends Context.Service<
   BancoComContexto
 >()("@mind/servidor/banco") {}
 
-export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
+export const criarServicoBanco = (
+  url: string,
+  publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
+) =>
   Effect.gen(function* () {
     const db = yield* Drizzle.Postgres(Effect.succeed(Redacted.make(url)), {
       client: { prepare: false },
@@ -150,8 +156,21 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
 
     type ResultadoNivel<A> = {
       readonly valor: A;
-      readonly eventos: ReadonlyArray<EventoDominio>;
+      readonly eventos: ReadonlyArray<FatoParaPublicacao>;
     };
+
+    const aplicarContexto = (
+      tx: TransacaoPg,
+      escopo: string,
+      empresa: string,
+      usuarioId: UsuarioId | null,
+    ) =>
+      tx.execute(
+        sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
+      );
+
+    const limitarBloqueio = (tx: TransacaoPg) =>
+      tx.execute(sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`);
 
     const executarNivel = <A, E, R>(
       tx: TransacaoPg,
@@ -162,25 +181,61 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         const global = "escopo" in contexto;
         const empresa = global ? "" : contexto.empresaId;
         const escopo = global ? contexto.escopo : "empresa";
-        yield* tx.execute(
-          sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${contexto.usuarioId}::text, ''), true)`,
-        );
+        yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId);
 
-        const eventos = yield* Ref.make<ReadonlyArray<EventoDominio>>([]);
+        const eventos = yield* Ref.make<ReadonlyArray<FatoParaPublicacao>>([]);
 
         const transacao = new TransacaoContextualizada(contexto, {
           consultas: tx,
           registrarEvento: (evento) =>
             Effect.gen(function* () {
+              const empresaOrigem = global ? null : contexto.empresaId;
+              const fato = new FatoParaPublicacao(evento, (eventoId) => ({
+                registrarDesfecho: (desfecho) =>
+                  db
+                    .transaction((registroTx) =>
+                      Effect.gen(function* () {
+                        yield* limitarBloqueio(registroTx);
+                        yield* aplicarContexto(
+                          registroTx,
+                          escopo,
+                          empresa,
+                          null,
+                        );
+                        const atualizados = yield* registroTx
+                          .update(eventosSaida)
+                          .set({ desfechoPublicacao: desfecho })
+                          .where(
+                            and(
+                              eq(eventosSaida.id, eventoId),
+                              empresaOrigem === null
+                                ? isNull(eventosSaida.empresaId)
+                                : eq(eventosSaida.empresaId, empresaOrigem),
+                              isNull(eventosSaida.desfechoPublicacao),
+                            ),
+                          )
+                          .returning({ id: eventosSaida.id });
+                        if (atualizados.length !== 1) {
+                          return yield* new EventoSaidaNaoAtualizado();
+                        }
+                      }),
+                    )
+                    .pipe(
+                      Effect.mapError(
+                        (causa) => new FalhaRegistroDesfecho({ causa }),
+                      ),
+                    ),
+              }));
+              const persistido = fato.evento;
               yield* tx.insert(eventosSaida).values({
-                id: evento.id,
-                tipo: evento.tipo,
-                versao: evento.versao,
-                empresaId: evento.empresa,
-                ocorridoEm: evento.ocorridoEm,
-                payload: evento.payload,
+                id: persistido.id,
+                tipo: persistido.tipo,
+                versao: persistido.versao,
+                empresaId: persistido.empresa,
+                ocorridoEm: persistido.ocorridoEm,
+                payload: persistido.payload,
               });
-              yield* Ref.update(eventos, (atuais) => [...atuais, evento]);
+              yield* Ref.update(eventos, (atuais) => [...atuais, fato]);
             }),
           registrarRecebimento: (evento) =>
             Effect.gen(function* () {
@@ -233,9 +288,7 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
             .transaction(
               (tx) =>
                 Effect.gen(function* () {
-                  yield* tx.execute(
-                    sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`,
-                  );
+                  yield* limitarBloqueio(tx);
                   return yield* executarNivel(tx, contextoTransacao, corpo);
                 }),
               isolamento === "serializable"
@@ -243,7 +296,11 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
                 : undefined,
             )
             .pipe(Effect.mapError(classificarErroBanco));
-          yield* publicarEventosPosCommit(publicador, resultado.eventos);
+          const publicacoes = yield* publicarEventosPosCommit(
+            publicador,
+            resultado.eventos,
+          );
+          for (const publicacao of publicacoes) receber(publicacao);
           return resultado.valor;
         });
 

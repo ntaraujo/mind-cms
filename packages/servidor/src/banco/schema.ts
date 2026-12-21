@@ -39,6 +39,15 @@ export const eventosSaida = pgTable.withRLS(
       mode: "string",
     }).notNull(),
     payload: jsonb("payload").$type<EventoDominio["payload"]>().notNull(),
+    desfechoPublicacao: text("desfecho_publicacao", {
+      enum: ["aceita", "falhou", "prazo"],
+    }),
+    registradoEm: timestamp("registrado_em", {
+      withTimezone: true,
+      mode: "string",
+    })
+      .notNull()
+      .defaultNow(),
   },
   (tabela) => [
     check(
