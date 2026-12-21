@@ -63,7 +63,7 @@ import type {
   PublicadorEventos,
   ReceptorDesfecho,
 } from "../eventos/publicador";
-import { criarDefinidores } from "./contexto";
+import { criarDefinidores, type AutorizarAcesso } from "./contexto";
 import { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
 import { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
 import { criarLembreteTitular } from "./lembrete-recomendacao";
@@ -82,11 +82,7 @@ export const criarRouter = (
   redefinicaoSenha: ReturnType<typeof criarRedefinicaoSenha>,
   publicador: PublicadorEventos,
   receber: ReceptorDesfecho,
-  autorizar: (
-    contexto: ContextoAutenticado,
-    recurso: string,
-    permitido: boolean,
-  ) => Promise<void>,
+  autorizar: AutorizarAcesso,
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   midia: Omit<DependenciasMidia, "autorizarCatalogo"> & {
@@ -166,8 +162,8 @@ export const criarRouter = (
   >[1]["resolverPacote"] = (contexto) => {
     // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
     const { autenticada } = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: () => null,
     });
     const empresas = createRouterClient(
@@ -206,8 +202,8 @@ export const criarRouter = (
     });
   const definidorDaSessao = (contexto: ContextoAutenticado) =>
     criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: borda.resolver.servico,
     }).autenticada;
   const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = async (
@@ -443,8 +439,8 @@ export const criarRouter = (
           Effect.tryPromise({
             try: (signal) => {
               const { autenticada } = criarDefinidores({
-                autenticado: () => contexto,
-                chaveApi: () => null,
+                autenticado: () => Effect.succeed(contexto),
+                chaveApi: () => Effect.succeed(null),
                 servico: () => null,
               });
               const cliente = createRouterClient(

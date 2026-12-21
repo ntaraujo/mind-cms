@@ -12,6 +12,7 @@ import type { ServicoBanco } from "../../src/banco/servico";
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import {
   criarDefinidores,
+  exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
 import { registrarAuditoriaServico } from "./auditoria-servico";
@@ -75,13 +76,7 @@ export const criarRotasPrivacidade = (
   removerTitular: RemoverTitularCliente,
   empresaExiste: ConsultarEmpresaParaAuditoria,
 ) => {
-  const rotas = implement(contrato.privacidade).use(
-    async ({ errors, next }) => {
-      const contexto = await resolver.autenticado();
-      if (contexto === null) throw errors.NAO_AUTENTICADO();
-      return next({ context: contexto });
-    },
-  );
+  const rotas = implement(contrato.privacidade).use(exigirSessao(resolver));
   return {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver, executar),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>

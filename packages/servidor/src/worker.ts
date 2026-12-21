@@ -112,8 +112,8 @@ const consumirMensagem = (
         { nome: "privacidade", consumir: consumirEventoPrivacidade },
         criarConsumidorProgresso(
           {
-            autenticado: () => null,
-            chaveApi: () => null,
+            autenticado: () => Effect.succeed(null),
+            chaveApi: () => Effect.succeed(null),
             servico: () => null,
           },
           (operacao) =>
@@ -137,8 +137,8 @@ const consumirMensagem = (
                   modelos,
                   (tentativa) => {
                     const { comServico } = criarDefinidores({
-                      autenticado: () => null,
-                      chaveApi: () => null,
+                      autenticado: () => Effect.succeed(null),
+                      chaveApi: () => Effect.succeed(null),
                       servico: tentativa.autenticar,
                     });
                     const publicacao = createRouterClient(
@@ -293,31 +293,38 @@ export const atenderWorker = async (
       redefinicaoSenha,
       publicador,
       receptor.receber,
-      async (contexto, recurso, permitido) => {
-        if (permitido) return;
-        await Effect.runPromise(
-          Effect.scoped(
-            Effect.gen(function* () {
-              const banco = yield* abrirBanco;
-              yield* banco.executar(contexto, (tx) =>
-                tx.registrarEvento({
-                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                  tipo: "auditoria.registro_solicitado",
-                  versao: 1,
-                  empresa: contexto.empresaId,
-                  ocorridoEm: new Date().toISOString(),
-                  payload: {
-                    usuarioId: contexto.usuarioId,
-                    acao: "acesso_negado",
-                    recurso,
-                  },
-                }),
-              );
-            }),
-          ),
-        );
-        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-      },
+      (contexto, recurso, permitido) =>
+        permitido
+          ? Effect.void
+          : Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* abrirBanco;
+                yield* banco.executar(contexto, (tx) =>
+                  tx.registrarEvento({
+                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                    tipo: "auditoria.registro_solicitado",
+                    versao: 1,
+                    empresa: contexto.empresaId,
+                    ocorridoEm: new Date().toISOString(),
+                    payload: {
+                      usuarioId: contexto.usuarioId,
+                      acao: "acesso_negado",
+                      recurso,
+                    },
+                  }),
+                );
+              }),
+            ).pipe(
+              // A falha do registro sobe com a causa original.
+              Effect.mapError(
+                (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+              ),
+              Effect.andThen(
+                Effect.fail(
+                  new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO),
+                ),
+              ),
+            ),
       (operacao) =>
         Effect.runPromise(
           Effect.scoped(

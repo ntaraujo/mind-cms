@@ -10,7 +10,7 @@ import {
   type TemaDesafio,
   type UsuarioId,
 } from "@mind/contrato";
-import { implement } from "@orpc/server";
+import { implement, type ORPCErrorConstructorMap } from "@orpc/server";
 import { Cause, Effect } from "effect";
 
 import {
@@ -18,7 +18,10 @@ import {
   type BancoComContexto,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
-import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import {
+  exigirSessao,
+  type ResolvedorContextos,
+} from "../../src/rotas/contexto";
 import {
   decidirRecomendacao,
   selecionarTrilhaParaPerfil,
@@ -70,17 +73,16 @@ export interface DependenciasRecomendacao {
   ) => Effect.Effect<ResultadoPerfilInicial, Error>;
 }
 
+/** Os erros que o contrato de Recomendação declara. */
+type ErrosRecomendacao = ORPCErrorConstructorMap<
+  (typeof contrato.recomendacao.inicioDoAluno)["~orpc"]["errorMap"]
+>;
+
 export const criarRotasRecomendacao = (
   resolver: ResolvedorContextos,
   { abrirBanco, fontes, modelo, executarPerfil }: DependenciasRecomendacao,
 ) => {
-  const rotas = implement(contrato.recomendacao).use(
-    async ({ errors, next }) => {
-      const contexto = await resolver.autenticado();
-      if (contexto === null) throw errors.NAO_AUTENTICADO();
-      return next({ context: contexto });
-    },
-  );
+  const rotas = implement(contrato.recomendacao).use(exigirSessao(resolver));
   const projetar = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -120,435 +122,271 @@ export const criarRotasRecomendacao = (
         Effect.fail(new PrazoRecomendacao({ etapa: "vinculo", causa })),
       ),
     );
-  return {
-    inicio: rotas.inicio.handler(async ({ context, errors }) => {
-      if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-      return await Effect.runPromise(
-        projetar(context, context.usuarioId).pipe(
-          Effect.flatMap((projecao) =>
-            lerLembreteTitular(fontes, context).pipe(
-              Effect.map((lembreteReflexao) => ({
-                ...projecao.inicio,
-                lembreteReflexao,
-              })),
-            ),
-          ),
-          Effect.catchIf(
-            (cause) => cause instanceof FalhaBloqueioBanco,
-            (cause) =>
-              Effect.fail(errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause })),
-          ),
-          Effect.catchIf(
-            (cause) => cause instanceof PrazoRecomendacao,
-            (cause) =>
-              Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-          ),
-          Effect.catchIf(
-            (cause) => cause instanceof FalhaDependenciaRecomendacao,
-            (cause) => Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-          ),
-        ),
-      );
-    }),
-    ordemCatalogo: rotas.ordemCatalogo.handler(async ({ context, errors }) => {
-      if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-      return (
-        await Effect.runPromise(
-          projetar(context, context.usuarioId).pipe(
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaBloqueioBanco,
-              (cause) =>
-                Effect.fail(
-                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                ),
-            ),
-            Effect.catchIf(
-              (cause) => cause instanceof PrazoRecomendacao,
-              (cause) =>
-                Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-            ),
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaDependenciaRecomendacao,
-              (cause) =>
-                Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-            ),
-          ),
-        )
-      ).ordem;
-    }),
-    inicioDoAluno: rotas.inicioDoAluno.handler(
-      async ({ context, input, errors }) => {
+  /** Leva as falhas de Recomendação aos erros do contrato, com a causa. */
+  const noContrato = <A, E, R>(
+    efeito: Effect.Effect<A, E, R>,
+    errors: ErrosRecomendacao,
+  ) =>
+    efeito.pipe(
+      Effect.catchIf(
+        (cause) => cause instanceof FalhaBloqueioBanco,
+        (cause) =>
+          Effect.fail(errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause })),
+      ),
+      Effect.catchIf(
+        (cause) => cause instanceof PrazoRecomendacao,
+        (cause) => Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
+      ),
+      Effect.catchIf(
+        (cause) => cause instanceof FalhaDependenciaRecomendacao,
+        (cause) => Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
+      ),
+    );
+  /**
+   * A leitura de outro aluno: só admin ou plataforma, só aluno ativo da
+   * empresa; a negação e a leitura ficam auditadas.
+   */
+  const projetarOutroAluno = (
+    context: ContextoAutenticado,
+    aluno: UsuarioId,
+    recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
+    errors: ErrosRecomendacao,
+  ) =>
+    noContrato(
+      Effect.gen(function* () {
         if (
           !context.papeis.includes("admin") &&
           !context.papeis.includes("plataforma")
         ) {
-          await Effect.runPromise(
-            auditar(
-              context,
-              "acesso_negado",
-              "recomendacao.inicioDoAluno",
-            ).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-            ),
-          );
-          throw errors.SEM_PERMISSAO();
+          yield* auditar(context, "acesso_negado", recurso);
+          return yield* Effect.fail(errors.SEM_PERMISSAO());
         }
-        if (
-          !(await Effect.runPromise(
-            alunoAtivo(context, input.usuarioId).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof PrazoRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaDependenciaRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-              ),
-            ),
-          ))
-        ) {
-          await Effect.runPromise(
-            auditar(
-              context,
-              "acesso_negado",
-              "recomendacao.inicioDoAluno",
-            ).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-            ),
-          );
-          throw errors.NAO_ENCONTRADO();
+        if (!(yield* alunoAtivo(context, aluno))) {
+          yield* auditar(context, "acesso_negado", recurso);
+          return yield* Effect.fail(errors.NAO_ENCONTRADO());
         }
-        await Effect.runPromise(
-          auditar(
-            context,
-            "leitura_sensivel",
-            "recomendacao.inicioDoAluno",
-          ).pipe(
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaBloqueioBanco,
-              (cause) =>
-                Effect.fail(
-                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                ),
+        yield* auditar(context, "leitura_sensivel", recurso);
+        return yield* projetar(context, aluno);
+      }),
+      errors,
+    );
+  const exigirAluno = (
+    context: ContextoAutenticado,
+    errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
+  ) =>
+    context.papeis.includes("aluno")
+      ? Effect.void
+      : Effect.fail(errors.SEM_PERMISSAO());
+  return {
+    inicio: rotas.inicio.handler(({ context, errors }) =>
+      Effect.runPromise(
+        exigirAluno(context, errors).pipe(
+          Effect.andThen(
+            noContrato(
+              Effect.gen(function* () {
+                const projecao = yield* projetar(context, context.usuarioId);
+                const lembreteReflexao = yield* lerLembreteTitular(
+                  fontes,
+                  context,
+                );
+                return { ...projecao.inicio, lembreteReflexao };
+              }),
+              errors,
             ),
           ),
-        );
-        return (
-          await Effect.runPromise(
-            projetar(context, input.usuarioId).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof PrazoRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaDependenciaRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-              ),
-            ),
-          )
-        ).inicio;
-      },
+        ),
+      ),
+    ),
+    ordemCatalogo: rotas.ordemCatalogo.handler(({ context, errors }) =>
+      Effect.runPromise(
+        exigirAluno(context, errors).pipe(
+          Effect.andThen(
+            noContrato(projetar(context, context.usuarioId), errors),
+          ),
+          Effect.map((projecao) => projecao.ordem),
+        ),
+      ),
+    ),
+    inicioDoAluno: rotas.inicioDoAluno.handler(({ context, input, errors }) =>
+      Effect.runPromise(
+        projetarOutroAluno(
+          context,
+          input.usuarioId,
+          "recomendacao.inicioDoAluno",
+          errors,
+        ).pipe(Effect.map((projecao) => projecao.inicio)),
+      ),
     ),
     ordemCatalogoDoAluno: rotas.ordemCatalogoDoAluno.handler(
-      async ({ context, input, errors }) => {
-        if (
-          !context.papeis.includes("admin") &&
-          !context.papeis.includes("plataforma")
-        ) {
-          await Effect.runPromise(
-            auditar(
-              context,
-              "acesso_negado",
-              "recomendacao.ordemCatalogoDoAluno",
-            ).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-            ),
-          );
-          throw errors.SEM_PERMISSAO();
-        }
-        if (
-          !(await Effect.runPromise(
-            alunoAtivo(context, input.usuarioId).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof PrazoRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaDependenciaRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-              ),
-            ),
-          ))
-        ) {
-          await Effect.runPromise(
-            auditar(
-              context,
-              "acesso_negado",
-              "recomendacao.ordemCatalogoDoAluno",
-            ).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-            ),
-          );
-          throw errors.NAO_ENCONTRADO();
-        }
-        await Effect.runPromise(
-          auditar(
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          projetarOutroAluno(
             context,
-            "leitura_sensivel",
+            input.usuarioId,
             "recomendacao.ordemCatalogoDoAluno",
-          ).pipe(
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaBloqueioBanco,
-              (cause) =>
-                Effect.fail(
-                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                ),
+            errors,
+          ).pipe(Effect.map((projecao) => projecao.ordem)),
+        ),
+    ),
+    perfilInicial: rotas.perfilInicial.handler(({ context, errors }) =>
+      Effect.runPromise(
+        exigirAluno(context, errors).pipe(
+          Effect.andThen(
+            Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* abrirBanco;
+                return yield* banco.executar(context, (tx) =>
+                  lerPerfil(tx, context),
+                );
+              }),
+            ).pipe(
+              Effect.catchIf(
+                (cause) => cause instanceof FalhaBloqueioBanco,
+                (cause) =>
+                  Effect.fail(
+                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
+                  ),
+              ),
             ),
           ),
-        );
-        return (
-          await Effect.runPromise(
-            projetar(context, input.usuarioId).pipe(
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaBloqueioBanco,
-                (cause) =>
-                  Effect.fail(
-                    errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                  ),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof PrazoRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-              ),
-              Effect.catchIf(
-                (cause) => cause instanceof FalhaDependenciaRecomendacao,
-                (cause) =>
-                  Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-              ),
-            ),
-          )
-        ).ordem;
-      },
-    ),
-    perfilInicial: rotas.perfilInicial.handler(async ({ context, errors }) => {
-      if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-      const perfil = await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const banco = yield* abrirBanco;
-            return yield* banco.executar(context, (tx) =>
-              lerPerfil(tx, context),
-            );
-          }),
-        ).pipe(
-          Effect.catchIf(
-            (cause) => cause instanceof FalhaBloqueioBanco,
-            (cause) =>
-              Effect.fail(errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause })),
+          Effect.map((perfil) =>
+            perfil === null
+              ? { estado: "pendente" as const }
+              : { estado: "respondido" as const, perfil },
           ),
         ),
-      );
-      return perfil === null
-        ? { estado: "pendente" }
-        : { estado: "respondido", perfil };
-    }),
+      ),
+    ),
     responderPerfilInicial: rotas.responderPerfilInicial.handler(
-      async ({ context, input, errors }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return Effect.runPromise(
-          Effect.scoped(
-            Effect.gen(function* () {
-              const classificacao =
-                input.desafio === null
-                  ? null
-                  : yield* modelo
-                      .classificar(
-                        aplicarMascaramento(input.desafio).saida.texto,
-                      )
-                      .pipe(
-                        Effect.mapError(
-                          (causa) =>
-                            new FalhaDependenciaRecomendacao({
-                              etapa: "classificacao",
-                              causa,
-                            }),
-                        ),
-                        Effect.timeout("10 seconds"),
-                        Effect.catchIf(Cause.isTimeoutError, (causa) =>
-                          Effect.fail(
-                            new PrazoRecomendacao({
-                              etapa: "classificacao",
-                              causa,
-                            }),
-                          ),
-                        ),
-                      );
-              const perfil: PerfilAluno = {
-                cargo: input.cargo,
-                lidera: input.lidera,
-                objetivos: input.objetivos,
-                tema: classificacao,
-              };
-              return yield* executarPerfil(context, (tx) =>
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          exigirAluno(context, errors).pipe(
+            Effect.andThen(
+              Effect.scoped(
                 Effect.gen(function* () {
-                  yield* bloquearPrioridade(
-                    tx,
-                    context,
-                    new Date().toISOString(),
-                  );
-                  const fonte = yield* fontes
-                    .ler(context, context.usuarioId)
-                    .pipe(
-                      Effect.mapError((causa) =>
-                        causa instanceof FalhaBloqueioBanco
-                          ? causa
-                          : new FalhaDependenciaRecomendacao({
-                              etapa: "fontes",
-                              causa,
-                            }),
-                      ),
-                      Effect.timeout("10 seconds"),
-                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
-                        Effect.fail(
-                          new PrazoRecomendacao({ etapa: "fontes", causa }),
-                        ),
-                      ),
-                    );
-                  const regras = yield* lerRegras(tx, context.empresaId);
-                  const selecao = selecionarTrilhaParaPerfil(
-                    perfil,
-                    regras,
-                    fonte.cursos,
-                  );
-                  if (selecao === null)
-                    return yield* Effect.fail(
-                      errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
-                    );
-                  const texto = yield* modelo
-                    .justificar({
-                      lidera: perfil.lidera,
-                      objetivos: perfil.objetivos,
-                      tema: perfil.tema,
-                      objetivoAplicado: selecao.objetivoAplicado,
-                      pilar: selecao.pilar,
-                    })
-                    .pipe(
-                      Effect.mapError(
-                        (causa) =>
-                          new FalhaDependenciaRecomendacao({
-                            etapa: "justificativa",
-                            causa,
-                          }),
-                      ),
-                      Effect.timeout("10 seconds"),
-                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
-                        Effect.fail(
-                          new PrazoRecomendacao({
-                            etapa: "justificativa",
-                            causa,
-                          }),
-                        ),
-                      ),
-                    );
-                  const agora = new Date().toISOString();
-                  yield* gravarPerfil(tx, context, perfil, agora);
-                  const sinais = yield* lerSinais(tx, context);
-                  const decisao = decidirRecomendacao({
-                    ...fonte,
-                    perfil,
-                    regras,
-                    sinais,
-                    agora,
-                  });
-                  const saida = yield* registrarPrioridade(
-                    tx,
-                    context,
-                    decisao.prioridade,
-                    agora,
-                  );
-                  return {
-                    resultado: {
-                      perfil,
-                      sugestao: { ...selecao.sugestao, motivo: texto },
-                    },
-                    saida: saida === null ? null : saida.id,
+                  const classificacao =
+                    input.desafio === null
+                      ? null
+                      : yield* modelo
+                          .classificar(
+                            aplicarMascaramento(input.desafio).saida.texto,
+                          )
+                          .pipe(
+                            Effect.mapError(
+                              (causa) =>
+                                new FalhaDependenciaRecomendacao({
+                                  etapa: "classificacao",
+                                  causa,
+                                }),
+                            ),
+                            Effect.timeout("10 seconds"),
+                            Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                              Effect.fail(
+                                new PrazoRecomendacao({
+                                  etapa: "classificacao",
+                                  causa,
+                                }),
+                              ),
+                            ),
+                          );
+                  const perfil: PerfilAluno = {
+                    cargo: input.cargo,
+                    lidera: input.lidera,
+                    objetivos: input.objetivos,
+                    tema: classificacao,
                   };
+                  return yield* executarPerfil(context, (tx) =>
+                    Effect.gen(function* () {
+                      yield* bloquearPrioridade(
+                        tx,
+                        context,
+                        new Date().toISOString(),
+                      );
+                      const fonte = yield* fontes
+                        .ler(context, context.usuarioId)
+                        .pipe(
+                          Effect.mapError((causa) =>
+                            causa instanceof FalhaBloqueioBanco
+                              ? causa
+                              : new FalhaDependenciaRecomendacao({
+                                  etapa: "fontes",
+                                  causa,
+                                }),
+                          ),
+                          Effect.timeout("10 seconds"),
+                          Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                            Effect.fail(
+                              new PrazoRecomendacao({ etapa: "fontes", causa }),
+                            ),
+                          ),
+                        );
+                      const regras = yield* lerRegras(tx, context.empresaId);
+                      const selecao = selecionarTrilhaParaPerfil(
+                        perfil,
+                        regras,
+                        fonte.cursos,
+                      );
+                      if (selecao === null)
+                        return yield* Effect.fail(
+                          errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
+                        );
+                      const texto = yield* modelo
+                        .justificar({
+                          lidera: perfil.lidera,
+                          objetivos: perfil.objetivos,
+                          tema: perfil.tema,
+                          objetivoAplicado: selecao.objetivoAplicado,
+                          pilar: selecao.pilar,
+                        })
+                        .pipe(
+                          Effect.mapError(
+                            (causa) =>
+                              new FalhaDependenciaRecomendacao({
+                                etapa: "justificativa",
+                                causa,
+                              }),
+                          ),
+                          Effect.timeout("10 seconds"),
+                          Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                            Effect.fail(
+                              new PrazoRecomendacao({
+                                etapa: "justificativa",
+                                causa,
+                              }),
+                            ),
+                          ),
+                        );
+                      const agora = new Date().toISOString();
+                      yield* gravarPerfil(tx, context, perfil, agora);
+                      const sinais = yield* lerSinais(tx, context);
+                      const decisao = decidirRecomendacao({
+                        ...fonte,
+                        perfil,
+                        regras,
+                        sinais,
+                        agora,
+                      });
+                      const saida = yield* registrarPrioridade(
+                        tx,
+                        context,
+                        decisao.prioridade,
+                        agora,
+                      );
+                      return {
+                        resultado: {
+                          perfil,
+                          sugestao: { ...selecao.sugestao, motivo: texto },
+                        },
+                        saida: saida === null ? null : saida.id,
+                      };
+                    }),
+                  );
                 }),
-              );
-            }),
-          ).pipe(
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaBloqueioBanco,
-              (cause) =>
-                Effect.fail(
-                  errors.RECOMENDACAO_BLOQUEIO_INDISPONIVEL({ cause }),
-                ),
+              ),
             ),
-            Effect.catchIf(
-              (cause) => cause instanceof PrazoRecomendacao,
-              (cause) =>
-                Effect.fail(errors.RECOMENDACAO_PRAZO_EXCEDIDO({ cause })),
-            ),
-            Effect.catchIf(
-              (cause) => cause instanceof FalhaDependenciaRecomendacao,
-              (cause) =>
-                Effect.fail(errors.RECOMENDACAO_INDISPONIVEL({ cause })),
-            ),
+            (efeito) => noContrato(efeito, errors),
           ),
-        );
-      },
+        ),
     ),
   };
 };
