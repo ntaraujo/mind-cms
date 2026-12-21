@@ -355,6 +355,7 @@ function Resultado({ resultado }: { resultado: ResultadoPerfilInicial }) {
             Ir para o início
           </Link>
           <PorQueEstouVendo
+            forma="botao"
             cliente={cliente}
             itemId={`sugestao:${curso.id}`}
             origem={resultado.sugestao.origem}
