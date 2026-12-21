@@ -38,7 +38,9 @@ export const Route = createFileRoute("/_aluno/privacidade")({
       ]);
     return { dados, perfilInicial, preferencias, inicio, catalogo };
   },
-  head: () => ({ meta: [{ title: "Perfil e privacidade · Trilhas" }] }),
+  head: () => ({
+    meta: [{ title: "Configurações e privacidade · Trilhas" }],
+  }),
   component: TelaPrivacidade,
 });
 
@@ -81,7 +83,7 @@ function Secao({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id={id} className="text-titulo-3">
+        <h2 id={id} className="text-lg font-black tracking-[-0.02em]">
           {titulo}
         </h2>
         <p className="leitura text-sm text-muted-foreground">{descricao}</p>
@@ -255,12 +257,12 @@ function TelaPrivacidade() {
   return (
     <div className="flex max-w-3xl flex-col gap-10 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
-        <p className="rotulo">Sua conta</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Perfil e privacidade</h1>
+        <h1 className="text-titulo-2 md:text-titulo-1">
+          Configurações e privacidade<span className="text-coral">.</span>
+        </h1>
         <p className="leitura text-muted-foreground">
-          O que guardamos sobre você, o que você autorizou e os pedidos que a
-          LGPD garante. A sua empresa nunca lê suas reflexões, conversas com o
-          tutor ou respostas de check-in.
+          A sua empresa nunca lê suas reflexões, conversas com o tutor ou
+          respostas do check-in.
         </p>
       </header>
 
@@ -282,8 +284,8 @@ function TelaPrivacidade() {
 
       <Secao
         id="dados"
-        titulo="Seus dados"
-        descricao="Para corrigir algo que você não consegue mudar aqui, abra um pedido de correção."
+        titulo="Seu perfil"
+        descricao="Nome e e-mail vêm do cadastro da sua empresa. Se algo estiver errado, peça a correção em Seus direitos."
       >
         <Card asChild className="gap-0 divide-y divide-border py-2">
           <dl>
@@ -322,35 +324,9 @@ function TelaPrivacidade() {
       </Secao>
 
       <Secao
-        id="consentimentos"
-        titulo="Consentimentos"
-        descricao="Você pode revogar a qualquer momento. A revogação vale para o que vier depois."
-      >
-        <Card className="gap-0 py-2">
-          {dados.consentimentos.length === 0 ? (
-            <p className="py-3">
-              Você ainda não deu nenhum consentimento. O check-in de bem-estar
-              só é guardado se você concordar, no perfil inicial.
-            </p>
-          ) : (
-            dados.consentimentos.map((consentimento) => (
-              <LinhaInterruptor
-                key={consentimento.finalidade}
-                titulo={nomeDaFinalidade(consentimento.finalidade)}
-                detalhe={`${consentimento.decisao === "concedido" ? "Concedido" : "Revogado"} em ${formatarDataLonga(consentimento.registradoEm)}`}
-                marcado={consentimento.decisao === "concedido"}
-                ocupado={ocupado !== null}
-                aoMudar={(valor) => mudarConsentimento(consentimento, valor)}
-              />
-            ))
-          )}
-        </Card>
-      </Secao>
-
-      <Secao
         id="avisos"
-        titulo="Preferências de aviso"
-        descricao="Nada é enviado de um tipo desligado. Nunca mandamos aviso de sequência perdida."
+        titulo="Avisos"
+        descricao="O que podemos te avisar. Desligado, nada daquele tipo chega."
       >
         <Card className="gap-0 divide-y divide-border py-2">
           {(
@@ -372,39 +348,69 @@ function TelaPrivacidade() {
       </Secao>
 
       <Secao
+        id="consentimentos"
+        titulo="O que você autorizou"
+        descricao="Dados sensíveis só são guardados com a sua autorização. Desligar para de guardar as respostas novas."
+      >
+        <Card className="gap-0 py-2">
+          {dados.consentimentos.length === 0 ? (
+            <p className="py-3">
+              Nada autorizado por enquanto. O check-in de bem-estar pede a sua
+              autorização quando você responde.
+            </p>
+          ) : (
+            dados.consentimentos.map((consentimento) => (
+              <LinhaInterruptor
+                key={consentimento.finalidade}
+                titulo={nomeDaFinalidade(consentimento.finalidade)}
+                detalhe={`${consentimento.decisao === "concedido" ? "Concedido" : "Revogado"} em ${formatarDataLonga(consentimento.registradoEm)}`}
+                marcado={consentimento.decisao === "concedido"}
+                ocupado={ocupado !== null}
+                aoMudar={(valor) => mudarConsentimento(consentimento, valor)}
+              />
+            ))
+          )}
+        </Card>
+      </Secao>
+
+      <Secao
         id="por-que"
-        titulo="Por que estou vendo isso?"
-        descricao="Cada item do seu início tem uma origem registrada. Aqui você vê de onde veio cada um."
+        titulo="Por que isso está no seu Início"
+        descricao="Cada item do Início tem um motivo: a sua empresa pediu, o seu perfil sugeriu ou você já tinha começado. Abra um item para ver qual."
       >
         {itensExplicaveis.length === 0 ? (
-          <p>Não há itens no seu início agora.</p>
+          <p className="text-muted-foreground">
+            Não há itens no seu Início agora.
+          </p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {itensExplicaveis.map((item) => (
-              <li
-                key={item.chave}
-                className="flex flex-col gap-1 rounded-quadro bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <span className="font-bold">{item.titulo}</span>
-                <PorQueEstouVendo
-                  forma="botao"
-                  cliente={cliente}
-                  itemId={item.chave}
-                  origem={item.origem}
-                  titulo="Por que estou vendo isso?"
-                  item={item.titulo}
-                  motivo={null}
-                />
-              </li>
-            ))}
-          </ul>
+          <Card asChild className="gap-0 divide-y divide-border py-2">
+            <ul>
+              {itensExplicaveis.map((item) => (
+                <li
+                  key={item.chave}
+                  className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span className="font-bold">{item.titulo}</span>
+                  <PorQueEstouVendo
+                    forma="botao"
+                    cliente={cliente}
+                    itemId={item.chave}
+                    origem={item.origem}
+                    titulo="Por que estou vendo isso?"
+                    item={item.titulo}
+                    motivo={null}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Card>
         )}
       </Secao>
 
       <Secao
         id="direitos"
         titulo="Seus direitos"
-        descricao="Cada pedido tem prazo de resposta. A equipe da plataforma atende e você acompanha aqui."
+        descricao="Pela LGPD, você pode pedir uma cópia, uma correção, uma explicação ou a exclusão dos seus dados. Cada pedido tem prazo, e você acompanha aqui."
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button
@@ -443,30 +449,35 @@ function TelaPrivacidade() {
             Pedir exclusão dos dados
           </Button>
         </div>
-        <h3 className="pt-2 text-lg font-black">Seus pedidos</h3>
-        {dados.pedidos.length === 0 ? (
-          <p className="text-muted-foreground">Você não abriu nenhum pedido.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {dados.pedidos.map((pedido) => (
-              <li
-                key={pedido.id}
-                className="flex flex-col gap-1 rounded-quadro bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <span className="flex flex-col">
-                  <span className="font-bold">{rotuloPedido[pedido.tipo]}</span>
-                  <span className="text-sm text-muted-foreground first-letter:uppercase">
-                    Aberto {formatarDiaEHora(pedido.criadoEm)}
-                  </span>
-                </span>
-                <span className="text-sm font-bold">
-                  {pedido.estado === "atendido" && pedido.atendidoEm !== null
-                    ? `Atendido em ${formatarDataLonga(pedido.atendidoEm)}`
-                    : `Em aberto · prazo até ${formatarDataLonga(pedido.prazoEm)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
+        {dados.pedidos.length === 0 ? null : (
+          <>
+            <h3 className="pt-2 font-black">Seus pedidos</h3>
+            <Card asChild className="gap-0 divide-y divide-border py-2">
+              <ul>
+                {dados.pedidos.map((pedido) => (
+                  <li
+                    key={pedido.id}
+                    className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <span className="flex flex-col">
+                      <span className="font-bold">
+                        {rotuloPedido[pedido.tipo]}
+                      </span>
+                      <span className="text-sm text-muted-foreground first-letter:uppercase">
+                        Aberto {formatarDiaEHora(pedido.criadoEm)}
+                      </span>
+                    </span>
+                    <span className="text-sm font-bold">
+                      {pedido.estado === "atendido" &&
+                      pedido.atendidoEm !== null
+                        ? `Atendido em ${formatarDataLonga(pedido.atendidoEm)}`
+                        : `Em aberto · prazo até ${formatarDataLonga(pedido.prazoEm)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </>
         )}
       </Secao>
 

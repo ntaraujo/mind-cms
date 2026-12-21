@@ -7,6 +7,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AlunoRouteImport } from "./routes/_aluno";
+import { Route as FocoRouteImport } from "./routes/_foco";
 import { Route as AdminRouteImport } from "./routes/admin";
 import { Route as EntrarRouteImport } from "./routes/entrar";
 import { Route as EsqueciASenhaRouteImport } from "./routes/esqueci-a-senha";
@@ -15,10 +16,11 @@ import { Route as SemAcessoRouteImport } from "./routes/sem-acesso";
 import { Route as AlunoCatalogoRouteImport } from "./routes/_aluno/catalogo";
 import { Route as AlunoInicioRouteImport } from "./routes/_aluno/inicio";
 import { Route as AlunoNotificacoesRouteImport } from "./routes/_aluno/notificacoes";
-import { Route as AlunoPerfilInicialRouteImport } from "./routes/_aluno/perfil-inicial";
 import { Route as AlunoPrivacidadeRouteImport } from "./routes/_aluno/privacidade";
 import { Route as AlunoProgressoRouteImport } from "./routes/_aluno/progresso";
 import { Route as AlunoTutorRouteImport } from "./routes/_aluno/tutor";
+import { Route as FocoCheckinRouteImport } from "./routes/_foco/checkin";
+import { Route as FocoPerfilInicialRouteImport } from "./routes/_foco/perfil-inicial";
 import { Route as AdminIndexRouteImport } from "./routes/admin/index";
 import { Route as AdminAtribuicoesRouteImport } from "./routes/admin/atribuicoes";
 import { Route as AdminBemEstarRouteImport } from "./routes/admin/bem-estar";
@@ -42,6 +44,10 @@ const IndexRoute = IndexRouteImport.update({
 } as any);
 const AlunoRoute = AlunoRouteImport.update({
   id: "/_aluno",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const FocoRoute = FocoRouteImport.update({
+  id: "/_foco",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdminRoute = AdminRouteImport.update({
@@ -84,11 +90,6 @@ const AlunoNotificacoesRoute = AlunoNotificacoesRouteImport.update({
   path: "/notificacoes",
   getParentRoute: () => AlunoRoute,
 } as any);
-const AlunoPerfilInicialRoute = AlunoPerfilInicialRouteImport.update({
-  id: "/perfil-inicial",
-  path: "/perfil-inicial",
-  getParentRoute: () => AlunoRoute,
-} as any);
 const AlunoPrivacidadeRoute = AlunoPrivacidadeRouteImport.update({
   id: "/privacidade",
   path: "/privacidade",
@@ -103,6 +104,16 @@ const AlunoTutorRoute = AlunoTutorRouteImport.update({
   id: "/tutor",
   path: "/tutor",
   getParentRoute: () => AlunoRoute,
+} as any);
+const FocoCheckinRoute = FocoCheckinRouteImport.update({
+  id: "/checkin",
+  path: "/checkin",
+  getParentRoute: () => FocoRoute,
+} as any);
+const FocoPerfilInicialRoute = FocoPerfilInicialRouteImport.update({
+  id: "/perfil-inicial",
+  path: "/perfil-inicial",
+  getParentRoute: () => FocoRoute,
 } as any);
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: "/",
@@ -194,10 +205,11 @@ export interface FileRoutesByFullPath {
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/notificacoes": typeof AlunoNotificacoesRoute;
-  "/perfil-inicial": typeof AlunoPerfilInicialRoute;
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/checkin": typeof FocoCheckinRoute;
+  "/perfil-inicial": typeof FocoPerfilInicialRoute;
   "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
@@ -223,10 +235,11 @@ export interface FileRoutesByTo {
   "/catalogo": typeof AlunoCatalogoRoute;
   "/inicio": typeof AlunoInicioRoute;
   "/notificacoes": typeof AlunoNotificacoesRoute;
-  "/perfil-inicial": typeof AlunoPerfilInicialRoute;
   "/privacidade": typeof AlunoPrivacidadeRoute;
   "/progresso": typeof AlunoProgressoRoute;
   "/tutor": typeof AlunoTutorRoute;
+  "/checkin": typeof FocoCheckinRoute;
+  "/perfil-inicial": typeof FocoPerfilInicialRoute;
   "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
@@ -247,6 +260,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/_aluno": typeof AlunoRouteWithChildren;
+  "/_foco": typeof FocoRouteWithChildren;
   "/admin": typeof AdminRouteWithChildren;
   "/entrar": typeof EntrarRoute;
   "/esqueci-a-senha": typeof EsqueciASenhaRoute;
@@ -255,10 +269,11 @@ export interface FileRoutesById {
   "/_aluno/catalogo": typeof AlunoCatalogoRoute;
   "/_aluno/inicio": typeof AlunoInicioRoute;
   "/_aluno/notificacoes": typeof AlunoNotificacoesRoute;
-  "/_aluno/perfil-inicial": typeof AlunoPerfilInicialRoute;
   "/_aluno/privacidade": typeof AlunoPrivacidadeRoute;
   "/_aluno/progresso": typeof AlunoProgressoRoute;
   "/_aluno/tutor": typeof AlunoTutorRoute;
+  "/_foco/checkin": typeof FocoCheckinRoute;
+  "/_foco/perfil-inicial": typeof FocoPerfilInicialRoute;
   "/admin/atribuicoes": typeof AdminAtribuicoesRoute;
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
@@ -287,10 +302,11 @@ export interface FileRouteTypes {
     | "/catalogo"
     | "/inicio"
     | "/notificacoes"
-    | "/perfil-inicial"
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/checkin"
+    | "/perfil-inicial"
     | "/admin/atribuicoes"
     | "/admin/bem-estar"
     | "/admin/dashboard"
@@ -316,10 +332,11 @@ export interface FileRouteTypes {
     | "/catalogo"
     | "/inicio"
     | "/notificacoes"
-    | "/perfil-inicial"
     | "/privacidade"
     | "/progresso"
     | "/tutor"
+    | "/checkin"
+    | "/perfil-inicial"
     | "/admin/atribuicoes"
     | "/admin/bem-estar"
     | "/admin/dashboard"
@@ -339,6 +356,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/_aluno"
+    | "/_foco"
     | "/admin"
     | "/entrar"
     | "/esqueci-a-senha"
@@ -347,10 +365,11 @@ export interface FileRouteTypes {
     | "/_aluno/catalogo"
     | "/_aluno/inicio"
     | "/_aluno/notificacoes"
-    | "/_aluno/perfil-inicial"
     | "/_aluno/privacidade"
     | "/_aluno/progresso"
     | "/_aluno/tutor"
+    | "/_foco/checkin"
+    | "/_foco/perfil-inicial"
     | "/admin/atribuicoes"
     | "/admin/bem-estar"
     | "/admin/dashboard"
@@ -371,6 +390,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AlunoRoute: typeof AlunoRouteWithChildren;
+  FocoRoute: typeof FocoRouteWithChildren;
   AdminRoute: typeof AdminRouteWithChildren;
   EntrarRoute: typeof EntrarRoute;
   EsqueciASenhaRoute: typeof EsqueciASenhaRoute;
@@ -393,6 +413,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof AlunoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/_foco": {
+      id: "/_foco";
+      path: "";
+      fullPath: "/";
+      preLoaderRoute: typeof FocoRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admin": {
@@ -451,13 +478,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AlunoNotificacoesRouteImport;
       parentRoute: typeof AlunoRoute;
     };
-    "/_aluno/perfil-inicial": {
-      id: "/_aluno/perfil-inicial";
-      path: "/perfil-inicial";
-      fullPath: "/perfil-inicial";
-      preLoaderRoute: typeof AlunoPerfilInicialRouteImport;
-      parentRoute: typeof AlunoRoute;
-    };
     "/_aluno/privacidade": {
       id: "/_aluno/privacidade";
       path: "/privacidade";
@@ -478,6 +498,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/tutor";
       preLoaderRoute: typeof AlunoTutorRouteImport;
       parentRoute: typeof AlunoRoute;
+    };
+    "/_foco/checkin": {
+      id: "/_foco/checkin";
+      path: "/checkin";
+      fullPath: "/checkin";
+      preLoaderRoute: typeof FocoCheckinRouteImport;
+      parentRoute: typeof FocoRoute;
+    };
+    "/_foco/perfil-inicial": {
+      id: "/_foco/perfil-inicial";
+      path: "/perfil-inicial";
+      fullPath: "/perfil-inicial";
+      preLoaderRoute: typeof FocoPerfilInicialRouteImport;
+      parentRoute: typeof FocoRoute;
     };
     "/admin/": {
       id: "/admin/";
@@ -591,7 +625,6 @@ interface AlunoRouteChildren {
   AlunoCatalogoRoute: typeof AlunoCatalogoRoute;
   AlunoInicioRoute: typeof AlunoInicioRoute;
   AlunoNotificacoesRoute: typeof AlunoNotificacoesRoute;
-  AlunoPerfilInicialRoute: typeof AlunoPerfilInicialRoute;
   AlunoPrivacidadeRoute: typeof AlunoPrivacidadeRoute;
   AlunoProgressoRoute: typeof AlunoProgressoRoute;
   AlunoTutorRoute: typeof AlunoTutorRoute;
@@ -607,7 +640,6 @@ const AlunoRouteChildren: AlunoRouteChildren = {
   AlunoCatalogoRoute: AlunoCatalogoRoute,
   AlunoInicioRoute: AlunoInicioRoute,
   AlunoNotificacoesRoute: AlunoNotificacoesRoute,
-  AlunoPerfilInicialRoute: AlunoPerfilInicialRoute,
   AlunoPrivacidadeRoute: AlunoPrivacidadeRoute,
   AlunoProgressoRoute: AlunoProgressoRoute,
   AlunoTutorRoute: AlunoTutorRoute,
@@ -620,6 +652,18 @@ const AlunoRouteChildren: AlunoRouteChildren = {
 };
 
 const AlunoRouteWithChildren = AlunoRoute._addFileChildren(AlunoRouteChildren);
+
+interface FocoRouteChildren {
+  FocoCheckinRoute: typeof FocoCheckinRoute;
+  FocoPerfilInicialRoute: typeof FocoPerfilInicialRoute;
+}
+
+const FocoRouteChildren: FocoRouteChildren = {
+  FocoCheckinRoute: FocoCheckinRoute,
+  FocoPerfilInicialRoute: FocoPerfilInicialRoute,
+};
+
+const FocoRouteWithChildren = FocoRoute._addFileChildren(FocoRouteChildren);
 
 interface AdminRouteChildren {
   AdminAtribuicoesRoute: typeof AdminAtribuicoesRoute;
@@ -648,6 +692,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren);
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunoRoute: AlunoRouteWithChildren,
+  FocoRoute: FocoRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciASenhaRoute: EsqueciASenhaRoute,
