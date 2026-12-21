@@ -152,16 +152,22 @@ export function TutorFlutuante({
   if (naPaginaDoTutor) return null;
   const aulaId = aulaAberta === undefined ? null : aulaAberta.params.aulaId;
 
-  const botao = aberto ? null : (
-    <Button
-      onClick={() => aoMudar(true)}
-      aria-expanded={false}
-      className="fixed right-4 bottom-20 z-40 h-14 px-5 shadow-flutuante md:right-8 md:bottom-8"
-    >
-      <MessageCircleQuestion aria-hidden className="size-5" />
-      Tutor
-    </Button>
-  );
+  // Botão redondo e pequeno, na faixa da direita que a página deixa livre
+  // no computador. No celular a barra de baixo já tem o Tutor; o botão
+  // aparece só na aula, onde ela entra como contexto da pergunta.
+  const botao =
+    aberto || (!noComputador && aulaId === null) ? null : (
+      <Button
+        size="icon"
+        onClick={() => aoMudar(true)}
+        aria-expanded={false}
+        aria-label="Abrir o Tutor"
+        title="Tutor"
+        className="fixed right-4 bottom-20 z-40 size-12 rounded-redondo shadow-flutuante md:right-5 md:bottom-6 md:size-14"
+      >
+        <MessageCircleQuestion aria-hidden className="size-6" />
+      </Button>
+    );
 
   if (!noComputador) {
     return (
