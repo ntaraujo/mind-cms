@@ -1,14 +1,16 @@
-import type {
-  CodigoQr,
-  EventoAoVivoId,
-  SessaoId,
-  UsuarioId,
-  EventoAoVivoResumo,
-  IngressoAoVivo,
-  PresencaAoVivo,
-  SessaoAoVivo,
+import {
+  eventoAoVivoIdSchema,
+  type CursorPagina,
+  type CodigoQr,
+  type EventoAoVivoId,
+  type SessaoId,
+  type UsuarioId,
+  type EventoAoVivoResumo,
+  type IngressoAoVivo,
+  type PresencaAoVivo,
+  type SessaoAoVivo,
 } from "@mind/contrato";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type {
@@ -156,6 +158,57 @@ export const repositorioAoVivo = (
         .from(eventosAoVivo)
         .where(eq(eventosAoVivo.empresaId, empresaId))
         .orderBy(asc(eventosAoVivo.inicio), asc(eventosAoVivo.id)),
+    /** Os que ainda não terminaram em `agora`, do mais próximo ao mais distante. */
+    naoEncerrados: (agora: Date) =>
+      q
+        .select()
+        .from(eventosAoVivo)
+        .where(
+          and(
+            eq(eventosAoVivo.empresaId, empresaId),
+            sql`${eventosAoVivo.inicio} + ${eventosAoVivo.duracaoMinutos} * interval '1 minute' > ${agora.toISOString()}::timestamptz`,
+          ),
+        )
+        .orderBy(asc(eventosAoVivo.inicio), asc(eventosAoVivo.id)),
+    /**
+     * Os que já terminaram em `agora`, do mais recente ao mais antigo, depois
+     * do cursor; `quantos` linhas no máximo.
+     */
+    encerrados: (agora: Date, cursor: CursorPagina | null, quantos: number) =>
+      q
+        .select()
+        .from(eventosAoVivo)
+        .where(
+          and(
+            eq(eventosAoVivo.empresaId, empresaId),
+            sql`${eventosAoVivo.inicio} + ${eventosAoVivo.duracaoMinutos} * interval '1 minute' <= ${agora.toISOString()}::timestamptz`,
+            cursor === null
+              ? undefined
+              : or(
+                  lt(eventosAoVivo.inicio, new Date(cursor.instante)),
+                  and(
+                    eq(eventosAoVivo.inicio, new Date(cursor.instante)),
+                    lt(eventosAoVivo.id, eventoAoVivoIdSchema.parse(cursor.id)),
+                  ),
+                ),
+          ),
+        )
+        .orderBy(desc(eventosAoVivo.inicio), desc(eventosAoVivo.id))
+        .limit(quantos),
+    referenciasDe: (eventos: readonly EventoAoVivoId[]) =>
+      q
+        .select({
+          eventoId: sessoesAoVivo.eventoId,
+          cursoId: sessoesAoVivo.cursoId,
+          jornadaId: sessoesAoVivo.jornadaId,
+        })
+        .from(sessoesAoVivo)
+        .where(
+          and(
+            eq(sessoesAoVivo.empresaId, empresaId),
+            inArray(sessoesAoVivo.eventoId, [...eventos]),
+          ),
+        ),
     referenciasSessoes: () =>
       q
         .select({

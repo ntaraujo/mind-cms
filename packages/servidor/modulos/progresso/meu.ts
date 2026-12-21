@@ -1,4 +1,9 @@
-import type { Certificado, ContextoAutenticado } from "@mind/contrato";
+import type {
+  AulaId,
+  Certificado,
+  ContextoAutenticado,
+  PaginaEntrada,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import { projetarSemana, segundosAssistidos } from "./dominio";
@@ -37,7 +42,6 @@ export const criarLerMeuProgresso =
             const aulas = yield* repo.listarAulas();
             const metas = yield* repo.lerMeta();
             const registrosCertificados = yield* repo.listarCertificados();
-            const registrosReflexoes = yield* repo.listarReflexoes();
             const publicados = yield* Effect.forEach(matriculas, (matricula) =>
               curso(contexto, matricula.cursoId).pipe(
                 Effect.timeout("5 seconds"),
@@ -133,17 +137,57 @@ export const criarLerMeuProgresso =
               ),
               cursos,
               certificados,
-              reflexoes: registrosReflexoes.map((item) => ({
-                id: item.id,
-                aulaId: item.aulaId,
-                cursoId: item.cursoId,
-                pergunta: item.pergunta,
-                texto: item.texto,
-                enviadaEm: item.enviadaEm.toISOString(),
-              })),
             };
           }),
         );
+      }).pipe(
+        Effect.mapError((causa) =>
+          causa instanceof FalhaProgresso
+            ? causa
+            : new FalhaProgresso({ tipo: "interno", causa }),
+        ),
+      ),
+    );
+
+/** O diário do próprio aluno, em páginas; com `aulaId`, só o daquela aula. */
+export const criarLerMinhasReflexoes =
+  ({ abrirBanco }: Pick<DependenciasLeituraProgresso, "abrirBanco">) =>
+  (
+    contexto: ContextoAutenticado,
+    aulaId: AulaId | null,
+    pagina: PaginaEntrada,
+  ) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        if (!contexto.papeis.includes("aluno")) {
+          return yield* new FalhaProgresso({
+            tipo: "sem_permissao",
+            causa: new Error("A leitura pertence ao aluno"),
+          });
+        }
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
+        const linhas = yield* banco.executar(contexto, (tx) =>
+          criarRepositorioProgresso(tx, contexto).paginarReflexoes(
+            aulaId,
+            pagina,
+          ),
+        );
+        const itens = linhas.slice(0, pagina.limite);
+        const ultima = itens.at(-1);
+        return {
+          itens: itens.map((item) => ({
+            id: item.id,
+            aulaId: item.aulaId,
+            cursoId: item.cursoId,
+            pergunta: item.pergunta,
+            texto: item.texto,
+            enviadaEm: item.enviadaEm.toISOString(),
+          })),
+          proximoCursor:
+            linhas.length > pagina.limite && ultima !== undefined
+              ? { instante: ultima.enviadaEm.toISOString(), id: ultima.id }
+              : null,
+        };
       }).pipe(
         Effect.mapError((causa) =>
           causa instanceof FalhaProgresso

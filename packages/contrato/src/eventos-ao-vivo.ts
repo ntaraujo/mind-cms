@@ -1,5 +1,7 @@
 import { arquivoMidiaIdSchema } from "./midia";
 import { z } from "zod";
+
+import { paginaEntradaSchema, paginaSchema } from "./paginacao";
 import type { PacoteContratado } from "./empresas";
 
 import {
@@ -235,11 +237,19 @@ export const errosCoordenacaoQr = {
 } as const;
 
 export const eventosAoVivoContrato = {
+  /** Os encontros que ainda não terminaram, do mais próximo ao mais distante. */
   agenda: rotaAutenticada((r) =>
     r
       .route({ method: "GET", path: "/eventos" })
       .input(agendaAoVivoEntrada)
       .output(z.array(eventoAoVivoResumoSchema)),
+  ),
+  /** Os encontros que já terminaram, do mais recente para o mais antigo. */
+  encerrados: rotaAutenticada((r) =>
+    r
+      .route({ method: "GET", path: "/eventos/encerrados" })
+      .input(paginaEntradaSchema)
+      .output(paginaSchema(eventoAoVivoResumoSchema)),
   ),
   daEmpresa: rotaAutenticada((r) =>
     r
