@@ -14,7 +14,6 @@ import {
   type AulaId,
   type ClienteContrato,
   type CursoId,
-  type EventoAoVivoResumo,
   type EmpresaId,
   type InicioAluno,
   type Jornada,
@@ -278,11 +277,6 @@ export const criarMockComUpload = (
     );
   };
 
-  const semSessoes = ({
-    sessoes: _sessoes,
-    ...resumo
-  }: AgendaFutura[number]): EventoAoVivoResumo => resumo;
-
   const usuarioDe = (usuarioId: UsuarioId): PessoaMock =>
     estado.aluno(usuarioId).usuario;
 
@@ -423,7 +417,7 @@ export const criarMockComUpload = (
   const inicio = (
     usuario: PessoaMock,
     agora: Date,
-    agenda: AgendaFutura,
+    proximoEvento: InicioAluno["proximoEvento"],
     atribuicoes: readonly Sobrescrita[],
   ): InicioAluno => {
     const visiveis = cursosVisiveis(usuario);
@@ -493,9 +487,6 @@ export const criarMockComUpload = (
       })
       .sort((a, b) => b.quando - a.quando)[0];
 
-    const [proximo] = agenda;
-    const encontro = proximo === undefined ? undefined : semSessoes(proximo);
-
     return {
       obrigatorios,
       continuar:
@@ -506,17 +497,7 @@ export const criarMockComUpload = (
               cursoId: continuarAula.cursoId,
               origem: ORIGEM_PROGRESSO,
             },
-      proximoEvento:
-        encontro === undefined
-          ? null
-          : {
-              evento: encontro,
-              origem: {
-                camada: "empresa",
-                definidaPor: estado.nomeDaEmpresa(usuario.empresaId),
-                textoVisivel: null,
-              },
-            },
+      proximoEvento,
       lembreteReflexao:
         lembrete === undefined
           ? null
@@ -535,17 +516,13 @@ export const criarMockComUpload = (
   };
 
   /** Obrigatórios, prioridades, recomendados e por fim a ordem da jornada. */
-  const ordemCatalogo = (
-    usuario: PessoaMock,
-    agora: Date,
-    agenda: AgendaFutura,
-  ) => {
+  const ordemCatalogo = (usuario: PessoaMock, agora: Date) => {
     const atribuicoes = mockConfiguracao.efetivas(
       usuario.empresaId,
       usuario.id,
       agora,
     );
-    const dados = inicio(usuario, agora, agenda, atribuicoes);
+    const dados = inicio(usuario, agora, null, atribuicoes);
     const vistos = new Set<CursoId>();
     const ordem: { cursoId: CursoId; origem: Origem }[] = [];
     const incluir = (cursoId: CursoId, origem: Origem) => {
@@ -570,20 +547,44 @@ export const criarMockComUpload = (
     return { cursos: ordem };
   };
 
-  // A visão própria e a administrativa usam a mesma projeção do aluno.
-  const projetarInicio = async (usuario: PessoaMock, agora: Date) =>
-    inicio(
+  const projetarInicioTitular = async (
+    contexto: ContextoAutenticado,
+    usuario: PessoaMock,
+    agora: Date,
+  ) => {
+    const agenda = await agendaFuturaDoAluno(contexto.empresaId, agora);
+    const [proximo] = [...agenda].sort(
+      (a, b) =>
+        Date.parse(a.inicio) - Date.parse(b.inicio) || a.id.localeCompare(b.id),
+    );
+    const proximoEvento: InicioAluno["proximoEvento"] =
+      proximo === undefined
+        ? null
+        : {
+            evento: {
+              id: proximo.id,
+              jornadaId: proximo.jornadaId,
+              titulo: proximo.titulo,
+              inicio: proximo.inicio,
+              duracaoMinutos: proximo.duracaoMinutos,
+              modalidade: proximo.modalidade,
+              local: proximo.local,
+            },
+            origem: {
+              camada: "padrao",
+              definidaPor: "primeiro evento elegível da agenda",
+              textoVisivel: null,
+            },
+          };
+    return inicio(
       usuario,
       agora,
-      await agendaFuturaDoAluno(usuario.empresaId, agora),
+      proximoEvento,
       mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
     );
+  };
   const projetarOrdem = async (usuario: PessoaMock, agora: Date) =>
-    ordemCatalogo(
-      usuario,
-      agora,
-      await agendaFuturaDoAluno(usuario.empresaId, agora),
-    );
+    ordemCatalogo(usuario, agora);
 
   const roteador = {
     identidade: {
@@ -852,12 +853,23 @@ export const criarMockComUpload = (
     recomendacao: {
       ...criarRotasVisaoAluno(autenticada, {
         usuarios: () => usuariosMock,
-        inicio: projetarInicio,
+        inicio: async () => {
+          throw new Error(
+            "Agenda administrativa do aluno ainda não autorizada",
+          );
+        },
         ordemCatalogo: projetarOrdem,
         saida,
       }),
-      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
-        projetarInicio(usuarioDe(context.usuarioId), new Date()),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return projetarInicioTitular(
+            context,
+            usuarioDe(context.usuarioId),
+            new Date(),
+          );
+        },
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
         ({ context }) =>

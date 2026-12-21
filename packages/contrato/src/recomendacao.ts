@@ -51,6 +51,10 @@ export const inicioAlunoSchema = z.strictObject({
 });
 export type InicioAluno = z.infer<typeof inicioAlunoSchema>;
 
+export type LerProximoEventoTitular = (
+  signal: AbortSignal,
+) => Promise<InicioAluno["proximoEvento"]>;
+
 /** A ordem em que o catálogo aparece para o aluno, da maior prioridade. */
 export const ordemCatalogoSchema = z.strictObject({
   cursos: z
