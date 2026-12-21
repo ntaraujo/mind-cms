@@ -45,9 +45,15 @@ function SheetContent({
   className,
   children,
   side,
+  fecharNoCanto = true,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side: "top" | "right" | "bottom" | "left";
+  /**
+   * O X no canto. Desligue quando o conteúdo põe o próprio botão de fechar
+   * na linha do seu cabeçalho, para os dois não ficarem desalinhados.
+   */
+  fecharNoCanto?: boolean;
 }) {
   return (
     <SheetPortal>
@@ -69,10 +75,12 @@ function SheetContent({
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className="absolute top-3 right-3 grid size-11 place-items-center rounded-redondo transition-colors hover:bg-muted disabled:pointer-events-none">
-          <XIcon className="size-5" />
-          <span className="sr-only">Fechar</span>
-        </SheetPrimitive.Close>
+        {fecharNoCanto ? (
+          <SheetPrimitive.Close className="absolute top-3 right-3 grid size-11 place-items-center rounded-redondo transition-colors hover:bg-muted disabled:pointer-events-none">
+            <XIcon className="size-5" />
+            <span className="sr-only">Fechar</span>
+          </SheetPrimitive.Close>
+        ) : null}
       </SheetPrimitive.Content>
     </SheetPortal>
   );

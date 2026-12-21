@@ -8,6 +8,7 @@ import { PainelTutor } from "@/componentes/tutor";
 import { Button } from "@/componentes/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -177,7 +178,11 @@ export function TutorFlutuante({
       <>
         {botao}
         <Sheet open={aberto} onOpenChange={aoMudar}>
-          <SheetContent side="right" className="w-full gap-0 p-5 sm:max-w-md">
+          <SheetContent
+            side="right"
+            fecharNoCanto={false}
+            className="w-full gap-0 p-5 sm:max-w-md"
+          >
             <ConversaDoPainel
               cliente={cliente}
               aulaId={aulaId}
@@ -189,8 +194,20 @@ export function TutorFlutuante({
                   </SheetDescription>
                 </div>
               }
-              // O X do painel fica no canto; o menu da conversa abre ao lado dele.
-              acoes={<span aria-hidden className="w-11" />}
+              // O X fica na linha do cabeçalho, ao lado do menu da conversa,
+              // com o mesmo tamanho e a mesma altura.
+              acoes={
+                <SheetClose asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Fechar o Tutor"
+                    title="Fechar"
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </SheetClose>
+              }
             />
           </SheetContent>
         </Sheet>
