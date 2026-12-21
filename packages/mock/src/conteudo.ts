@@ -268,7 +268,15 @@ export const criarMockConteudo = (
           Effect.runPromise(
             Effect.gen(function* () {
               yield* plataforma(context, errors);
-              return [...jornadas.values()];
+              return [...jornadas.values()].map(
+                ({ id, pilar, nome, tema, descricao }) => ({
+                  id,
+                  pilar,
+                  nome,
+                  tema,
+                  descricao,
+                }),
+              );
             }),
           ),
       ),
@@ -318,7 +326,11 @@ export const criarMockConteudo = (
         Effect.runPromise(
           Effect.gen(function* () {
             yield* plataforma(context, errors);
-            return [...cursos.values()];
+            return [...cursos.values()].map(({ id, rascunho, publicado }) => ({
+              id,
+              rascunho,
+              publicado,
+            }));
           }),
         ),
       ),
