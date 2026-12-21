@@ -1,0 +1,171 @@
+diff --git a/packages/ui/src/componentes/avisos.tsx b/packages/ui/src/componentes/avisos.tsx
+index c85fc19..036321a 100644
+--- a/packages/ui/src/componentes/avisos.tsx
++++ b/packages/ui/src/componentes/avisos.tsx
+@@ -46,11 +46,10 @@ const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
+ 
+ /** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
+ export const useAvisos = (cliente: ClienteContrato) => {
+-  const { projecao, receber, receberCaixa, setFalhaMarcacao } =
++  const { projecao, receber, receberCaixa, registrarFalhaAcao } =
+     useProjecaoNotificacoes();
+   const itens = projecao.itens;
+   const [ocupado, setOcupado] = useState<string | null>(null);
+-  const [erro, setErro] = useState<string | null>(null);
+ 
+   const marcarLida = async (notificacao: Notificacao) => {
+     if (notificacao.lidaEm !== null) return;
+@@ -58,7 +57,7 @@ export const useAvisos = (cliente: ClienteContrato) => {
+       cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
+     );
+     if (!resultado.ok) {
+-      setFalhaMarcacao(
++      registrarFalhaAcao(
+         `Não conseguimos marcar como lido: ${resultado.mensagem}`,
+       );
+       return;
+@@ -68,13 +67,14 @@ export const useAvisos = (cliente: ClienteContrato) => {
+ 
+   const acaoRapida = async (notificacao: Notificacao) => {
+     setOcupado(notificacao.id);
+-    setErro(null);
+     const resultado = await chamar(
+       cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
+     );
+     setOcupado(null);
+     if (!resultado.ok) {
+-      setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
++      registrarFalhaAcao(
++        `Não conseguimos confirmar a presença: ${resultado.mensagem}`,
++      );
+       return;
+     }
+     receber(resultado.valor);
+@@ -82,11 +82,12 @@ export const useAvisos = (cliente: ClienteContrato) => {
+ 
+   const marcarTodas = async () => {
+     setOcupado("todas");
+-    setErro(null);
+     const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
+     setOcupado(null);
+     if (!resultado.ok) {
+-      setErro(`Não conseguimos marcar como lidos: ${resultado.mensagem}`);
++      registrarFalhaAcao(
++        `Não conseguimos marcar como lidos: ${resultado.mensagem}`,
++      );
+       return;
+     }
+     receberCaixa(resultado.valor);
+@@ -95,7 +96,6 @@ export const useAvisos = (cliente: ClienteContrato) => {
+   return {
+     itens,
+     ocupado,
+-    erro,
+     marcarLida,
+     acaoRapida,
+     marcarTodas,
+diff --git a/packages/ui/src/componentes/notificacoes.tsx b/packages/ui/src/componentes/notificacoes.tsx
+index 52813bf..bbc42b8 100644
+--- a/packages/ui/src/componentes/notificacoes.tsx
++++ b/packages/ui/src/componentes/notificacoes.tsx
+@@ -198,11 +198,6 @@ function ListaDoPainel({
+   }
+   return (
+     <>
+-      {avisos.erro === null ? null : (
+-        <p role="alert" className="px-2 text-sm font-bold">
+-          {avisos.erro}
+-        </p>
+-      )}
+       <ul className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
+         {avisos.itens.slice(0, 6).map((notificacao) => (
+           <li key={notificacao.id}>
+diff --git a/packages/ui/src/componentes/projecao-notificacoes.tsx b/packages/ui/src/componentes/projecao-notificacoes.tsx
+index 5288083..b96990e 100644
+--- a/packages/ui/src/componentes/projecao-notificacoes.tsx
++++ b/packages/ui/src/componentes/projecao-notificacoes.tsx
+@@ -60,7 +60,10 @@ function usarProjecao(cliente: ClienteContrato) {
+   const [tentativa, setTentativa] = useState(0);
+   const [tentativaConexao, setTentativaConexao] = useState(0);
+   const [falhaConexao, setFalhaConexao] = useState<string | null>(null);
+-  const [falhaMarcacao, setFalhaMarcacao] = useState<string | null>(null);
++  const [falhasAcoes, setFalhasAcoes] = useState<
++    readonly { id: number; mensagem: string }[]
++  >([]);
++  const proximaFalha = useRef(0);
+   const cursorAtual = useRef<NotificacaoId | null | undefined>(undefined);
+ 
+   const receber = useCallback((notificacao: Notificacao) => {
+@@ -143,14 +146,22 @@ function usarProjecao(cliente: ClienteContrato) {
+       ? { estado: "ligada" }
+       : { estado: "caiu", motivo: falhaConexao, religar };
+ 
++  const registrarFalhaAcao = (mensagem: string) => {
++    const id = proximaFalha.current++;
++    setFalhasAcoes((atuais) => [...atuais, { id, mensagem }]);
++  };
++  const dispensarFalhaAcao = (id: number) =>
++    setFalhasAcoes((atuais) => atuais.filter((falha) => falha.id !== id));
++
+   return {
+     projecao,
+     conexao,
+     receber,
+     receberCaixa,
+     tentarNovamente,
+-    falhaMarcacao,
+-    setFalhaMarcacao,
++    falhasAcoes,
++    registrarFalhaAcao,
++    dispensarFalhaAcao,
+   };
+ }
+ 
+@@ -168,18 +179,22 @@ export function ProvedorNotificacoes({
+   const valor = usarProjecao(cliente);
+   return (
+     <ContextoNotificacoes value={valor}>
+-      {valor.falhaMarcacao === null ? null : (
+-        <div role="alert" className="flex items-center gap-3 bg-amarelo p-4">
+-          <p>{valor.falhaMarcacao}</p>
++      {valor.falhasAcoes.map((falha) => (
++        <div
++          key={falha.id}
++          role="alert"
++          className="flex items-center gap-3 bg-amarelo p-4"
++        >
++          <p>{falha.mensagem}</p>
+           <Button
+             variant="outline"
+             size="sm"
+-            onClick={() => valor.setFalhaMarcacao(null)}
++            onClick={() => valor.dispensarFalhaAcao(falha.id)}
+           >
+             Dispensar
+           </Button>
+         </div>
+-      )}
++      ))}
+       {children}
+     </ContextoNotificacoes>
+   );
+diff --git a/packages/ui/src/routes/_aluno/notificacoes.tsx b/packages/ui/src/routes/_aluno/notificacoes.tsx
+index 233a7e8..c1e9970 100644
+--- a/packages/ui/src/routes/_aluno/notificacoes.tsx
++++ b/packages/ui/src/routes/_aluno/notificacoes.tsx
+@@ -78,15 +78,6 @@ function TelaNotificacoes() {
+         </div>
+       )}
+ 
+-      {avisos.erro === null ? null : (
+-        <p
+-          role="alert"
+-          className="rounded-quadro bg-amarelo px-4 py-3 font-bold"
+-        >
+-          {avisos.erro}
+-        </p>
+-      )}
+-
+       {avisos.itens.length === 0 ? (
+         <>
+           <EstadoVazio titulo="Nenhum aviso por enquanto">

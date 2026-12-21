@@ -1,0 +1,491 @@
+diff --git a/packages/ui/src/componentes/estrutura.tsx b/packages/ui/src/componentes/estrutura.tsx
+index 946180b..f302f98 100644
+--- a/packages/ui/src/componentes/estrutura.tsx
++++ b/packages/ui/src/componentes/estrutura.tsx
+@@ -23,7 +23,10 @@ import {
+   DropdownMenuLabel,
+   DropdownMenuTrigger,
+ } from "@/componentes/ui/dropdown-menu";
+-import { SinoNotificacoes } from "@/componentes/notificacoes";
++import {
++  ProvedorNotificacoes,
++  SinoNotificacoes,
++} from "@/componentes/notificacoes";
+ import { chamar } from "@/contrato/erros";
+ import { cn } from "@/lib/utils";
+ 
+@@ -180,99 +183,101 @@ export function EstruturaAluno({
+     prefixos.some((prefixo) => caminho.startsWith(prefixo));
+ 
+   return (
+-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+-      <a
+-        href="#conteudo"
+-        className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+-      >
+-        Pular para o conteúdo
+-      </a>
++    <ProvedorNotificacoes cliente={cliente}>
++      <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
++        <a
++          href="#conteudo"
++          className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
++        >
++          Pular para o conteúdo
++        </a>
++
++        <aside className="sticky top-0 hidden h-dvh flex-col gap-8 px-5 py-4 md:flex">
++          <div className="flex h-[72px] items-center">
++            <Marca para="/inicio" />
++          </div>
++          <nav aria-label="Principal">
++            <ul className="flex flex-col gap-1">
++              {itens.map(({ para, rotulo, Icone, prefixos }) => (
++                <li key={para}>
++                  <Link
++                    to={para}
++                    aria-current={ativo(prefixos) ? "page" : undefined}
++                    className={cn(
++                      "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
++                      ativo(prefixos) && "bg-card text-foreground",
++                    )}
++                  >
++                    <Icone aria-hidden className="size-5" />
++                    {rotulo}
++                  </Link>
++                </li>
++              ))}
++            </ul>
++          </nav>
++        </aside>
+ 
+-      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 px-5 py-4 md:flex">
+-        <div className="flex h-[72px] items-center">
+-          <Marca para="/inicio" />
++        <div className="flex min-w-0 flex-col">
++          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:justify-end md:px-10">
++            <div className="md:hidden">
++              <Marca para="/inicio" />
++            </div>
++            <div className="flex items-center gap-1">
++              <SinoNotificacoes />
++              <MenuDaConta
++                sessao={sessao}
++                cliente={cliente}
++                atalhos={atalhos}
++                aoFalhar={setErro}
++              />
++            </div>
++          </header>
++          {erro === null ? null : (
++            <p
++              role="alert"
++              className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
++            >
++              {erro}
++            </p>
++          )}
++          <main
++            id="conteudo"
++            className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pb-16"
++          >
++            {children}
++          </main>
+         </div>
+-        <nav aria-label="Principal">
+-          <ul className="flex flex-col gap-1">
++
++        <nav
++          aria-label="Principal"
++          className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
++        >
++          <ul className="grid grid-cols-5">
+             {itens.map(({ para, rotulo, Icone, prefixos }) => (
+               <li key={para}>
+                 <Link
+                   to={para}
+                   aria-current={ativo(prefixos) ? "page" : undefined}
+                   className={cn(
+-                    "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+-                    ativo(prefixos) && "bg-card text-foreground",
++                    "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-muted-foreground",
++                    ativo(prefixos) && "text-foreground",
+                   )}
+                 >
+-                  <Icone aria-hidden className="size-5" />
++                  <span
++                    className={cn(
++                      "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
++                      ativo(prefixos) && "bg-coral-16",
++                    )}
++                  >
++                    <Icone aria-hidden className="size-5" />
++                  </span>
+                   {rotulo}
+                 </Link>
+               </li>
+             ))}
+           </ul>
+         </nav>
+-      </aside>
+-
+-      <div className="flex min-w-0 flex-col">
+-        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:justify-end md:px-10">
+-          <div className="md:hidden">
+-            <Marca para="/inicio" />
+-          </div>
+-          <div className="flex items-center gap-1">
+-            <SinoNotificacoes cliente={cliente} />
+-            <MenuDaConta
+-              sessao={sessao}
+-              cliente={cliente}
+-              atalhos={atalhos}
+-              aoFalhar={setErro}
+-            />
+-          </div>
+-        </header>
+-        {erro === null ? null : (
+-          <p
+-            role="alert"
+-            className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
+-          >
+-            {erro}
+-          </p>
+-        )}
+-        <main
+-          id="conteudo"
+-          className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pb-16"
+-        >
+-          {children}
+-        </main>
+       </div>
+-
+-      <nav
+-        aria-label="Principal"
+-        className="fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden"
+-      >
+-        <ul className="grid grid-cols-5">
+-          {itens.map(({ para, rotulo, Icone, prefixos }) => (
+-            <li key={para}>
+-              <Link
+-                to={para}
+-                aria-current={ativo(prefixos) ? "page" : undefined}
+-                className={cn(
+-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-muted-foreground",
+-                  ativo(prefixos) && "text-foreground",
+-                )}
+-              >
+-                <span
+-                  className={cn(
+-                    "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
+-                    ativo(prefixos) && "bg-coral-16",
+-                  )}
+-                >
+-                  <Icone aria-hidden className="size-5" />
+-                </span>
+-                {rotulo}
+-              </Link>
+-            </li>
+-          ))}
+-        </ul>
+-      </nav>
+-    </div>
++    </ProvedorNotificacoes>
+   );
+ }
+diff --git a/packages/ui/src/componentes/notificacoes.tsx b/packages/ui/src/componentes/notificacoes.tsx
+index 8c2b0ff..0b56111 100644
+--- a/packages/ui/src/componentes/notificacoes.tsx
++++ b/packages/ui/src/componentes/notificacoes.tsx
+@@ -1,9 +1,18 @@
+-import { useCallback, useEffect, useRef, useState } from "react";
++import {
++  createContext,
++  useCallback,
++  useContext,
++  useEffect,
++  useRef,
++  useState,
++  type ReactNode,
++} from "react";
+ import { Link, useRouterState } from "@tanstack/react-router";
+ import { Bell } from "lucide-react";
+ 
+ import type {
+   ClienteContrato,
++  CaixaNotificacoes,
+   Notificacao,
+   NotificacaoId,
+ } from "@mind/contrato";
+@@ -81,81 +90,73 @@ export const useNotificacoesNovas = (
+     : { estado: "caiu", motivo: queda, religar };
+ };
+ 
+-type Contagem =
+-  | { readonly estado: "lendo" }
+-  | {
+-      readonly estado: "lida";
+-      readonly naoLidas: number;
+-      readonly cursor: NotificacaoId | null;
+-    }
+-  | { readonly estado: "falhou"; readonly motivo: string };
++const conciliar = (
++  atuais: readonly Notificacao[],
++  recebidas: readonly Notificacao[],
++) => {
++  const itens = new Map(atuais.map((item) => [item.id, item]));
++  for (const recebida of recebidas) {
++    const atual = itens.get(recebida.id);
++    itens.set(
++      recebida.id,
++      atual === undefined
++        ? recebida
++        : {
++            ...recebida,
++            lidaEm: atual.lidaEm === null ? recebida.lidaEm : atual.lidaEm,
++            acaoRapida: atual.acaoRapida === null ? null : recebida.acaoRapida,
++          },
++    );
++  }
++  return [...itens.values()].sort((a, b) =>
++    b.criadaEm.localeCompare(a.criadaEm),
++  );
++};
+ 
+-/**
+- * O sino com o número de avisos não lidos, que sobe quando chega um novo.
+- * Se a contagem ou a escuta falhar, o sino mostra o alerta e leva para a
+- * tela de avisos, que traz a causa e o botão de tentar de novo.
+- */
+-export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
+-  const [contagem, setContagem] = useState<Contagem>({ estado: "lendo" });
+-  const duranteLeitura = useRef<Notificacao[] | null>(null);
+-  const contabilizadas = useRef(new Set<NotificacaoId>());
++function usarProjecaoNotificacoes(cliente: ClienteContrato) {
++  const [projecao, setProjecao] = useState<{
++    itens: readonly Notificacao[];
++    cursor: NotificacaoId | null | undefined;
++    falha: string | null;
++  }>({ itens: [], cursor: undefined, falha: null });
+   const caminho = useRouterState({
+     select: (estado) => estado.location.pathname,
+   });
+ 
+-  // Relê a contagem a cada troca de tela: marcar como lido acontece em outra.
++  const receber = useCallback((notificacao: Notificacao) => {
++    setProjecao((atual) => ({
++      ...atual,
++      itens: conciliar(atual.itens, [notificacao]),
++    }));
++  }, []);
++
++  const receberCaixa = useCallback((caixa: CaixaNotificacoes) => {
++    setProjecao((atual) => ({
++      itens: conciliar(atual.itens, caixa.itens),
++      cursor: atual.cursor === undefined ? caixa.cursor : atual.cursor,
++      falha: null,
++    }));
++  }, []);
++
+   useEffect(() => {
+     let ativo = true;
+-    const recebidas: Notificacao[] = [];
+-    duranteLeitura.current = recebidas;
+     cliente.notificacoes.caixa().then(
+       (caixa) => {
+-        if (!ativo) return;
+-        const ids = new Set(caixa.itens.map((item) => item.id));
+-        let novas = 0;
+-        for (const item of recebidas) {
+-          if (!ids.has(item.id)) {
+-            ids.add(item.id);
+-            if (item.lidaEm === null) novas += 1;
+-          }
+-        }
+-        contabilizadas.current = ids;
+-        duranteLeitura.current = null;
+-        setContagem({
+-          estado: "lida",
+-          naoLidas: caixa.naoLidas + novas,
+-          cursor: caixa.cursor,
+-        });
++        if (ativo) receberCaixa(caixa);
+       },
+       (erro: unknown) => {
+         if (ativo) {
+-          duranteLeitura.current = null;
+-          setContagem({ estado: "falhou", motivo: motivoDe(erro) });
++          setProjecao((atual) => ({ ...atual, falha: motivoDe(erro) }));
+         }
+       },
+     );
+     return () => {
+       ativo = false;
+     };
+-  }, [cliente, caminho]);
+-
+-  const conexao = useNotificacoesNovas(
+-    cliente,
+-    contagem.estado === "lida" ? contagem.cursor : undefined,
+-    (notificacao) => {
+-      if (duranteLeitura.current !== null)
+-        duranteLeitura.current.push(notificacao);
+-      if (contabilizadas.current.has(notificacao.id)) return;
+-      contabilizadas.current.add(notificacao.id);
+-      setContagem((atual) =>
+-        atual.estado === "lida" && notificacao.lidaEm === null
+-          ? { ...atual, naoLidas: atual.naoLidas + 1 }
+-          : atual,
+-      );
+-    },
+-  );
++  }, [cliente, caminho, receberCaixa]);
++
++  const conexao = useNotificacoesNovas(cliente, projecao.cursor, receber);
+ 
+-  // Trocar de tela é o pedido de religar: a tela de avisos mostra a causa.
+   const religar = conexao.estado === "caiu" ? conexao.religar : null;
+   const ultimoCaminho = useRef(caminho);
+   useEffect(() => {
+@@ -164,13 +165,39 @@ export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
+     if (religar !== null) religar();
+   }, [caminho, religar]);
+ 
++  return { projecao, conexao, receber, receberCaixa };
++}
++
++const ContextoNotificacoes = createContext<ReturnType<
++  typeof usarProjecaoNotificacoes
++> | null>(null);
++
++export function ProvedorNotificacoes({
++  cliente,
++  children,
++}: {
++  cliente: ClienteContrato;
++  children: ReactNode;
++}) {
++  const valor = usarProjecaoNotificacoes(cliente);
++  return <ContextoNotificacoes value={valor}>{children}</ContextoNotificacoes>;
++}
++
++export function useProjecaoNotificacoes() {
++  const contexto = useContext(ContextoNotificacoes);
++  if (contexto === null) throw new Error("Provedor de notificações ausente");
++  return contexto;
++}
++
++export function SinoNotificacoes() {
++  const { projecao, conexao } = useProjecaoNotificacoes();
+   const falha =
+-    contagem.estado === "falhou"
+-      ? contagem.motivo
++    projecao.falha !== null
++      ? projecao.falha
+       : conexao.estado === "caiu"
+         ? conexao.motivo
+         : null;
+-  const naoLidas = contagem.estado === "lida" ? contagem.naoLidas : 0;
++  const naoLidas = projecao.itens.filter((item) => item.lidaEm === null).length;
+ 
+   const rotulo =
+     falha !== null
+diff --git a/packages/ui/src/routes/_aluno/notificacoes.tsx b/packages/ui/src/routes/_aluno/notificacoes.tsx
+index 650ad89..3ce84de 100644
+--- a/packages/ui/src/routes/_aluno/notificacoes.tsx
++++ b/packages/ui/src/routes/_aluno/notificacoes.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from "react";
++import { useEffect, useState } from "react";
+ import { Link, createFileRoute } from "@tanstack/react-router";
+ import {
+   BellOff,
+@@ -13,7 +13,7 @@ import {
+ import type { Notificacao } from "@mind/contrato";
+ 
+ import { EstadoVazio } from "@/componentes/estados";
+-import { useNotificacoesNovas } from "@/componentes/notificacoes";
++import { useProjecaoNotificacoes } from "@/componentes/notificacoes";
+ import { Button, buttonVariants } from "@/componentes/ui/button";
+ import { Card } from "@/componentes/ui/card";
+ import { chamar } from "@/contrato/erros";
+@@ -76,15 +76,15 @@ function Destino({
+ function TelaNotificacoes() {
+   const caixa = Route.useLoaderData();
+   const { cliente } = Route.useRouteContext();
+-  const [itens, setItens] = useState<readonly Notificacao[]>(caixa.itens);
++  const { projecao, conexao, receber, receberCaixa } =
++    useProjecaoNotificacoes();
++  const itens = projecao.itens;
+   const [ocupado, setOcupado] = useState<string | null>(null);
+   const [erro, setErro] = useState<string | null>(null);
+ 
+-  const conexao = useNotificacoesNovas(cliente, caixa.cursor, (nova) =>
+-    setItens((atuais) =>
+-      atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais],
+-    ),
+-  );
++  useEffect(() => {
++    receberCaixa(caixa);
++  }, [caixa, receberCaixa]);
+ 
+   const marcarLida = async (notificacao: Notificacao) => {
+     if (notificacao.lidaEm !== null) return;
+@@ -95,13 +95,7 @@ function TelaNotificacoes() {
+       setErro(`Não conseguimos marcar como lida: ${resultado.mensagem}`);
+       return;
+     }
+-    setItens((atuais) =>
+-      atuais.map((item) =>
+-        item.id === resultado.valor.id
+-          ? { ...item, lidaEm: resultado.valor.lidaEm }
+-          : item,
+-      ),
+-    );
++    receber(resultado.valor);
+   };
+ 
+   const acaoRapida = async (notificacao: Notificacao) => {
+@@ -115,18 +109,7 @@ function TelaNotificacoes() {
+       setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
+       return;
+     }
+-    setItens((atuais) =>
+-      atuais.map((item) =>
+-        item.id === resultado.valor.id
+-          ? {
+-              ...item,
+-              lidaEm:
+-                item.lidaEm === null ? resultado.valor.lidaEm : item.lidaEm,
+-              acaoRapida: resultado.valor.acaoRapida,
+-            }
+-          : item,
+-      ),
+-    );
++    receber(resultado.valor);
+   };
+ 
+   const marcarTodas = async () => {
+@@ -137,21 +120,7 @@ function TelaNotificacoes() {
+       setErro(`Não conseguimos marcar como lidas: ${resultado.mensagem}`);
+       return;
+     }
+-    setItens((atuais) => {
+-      const ids = new Set(resultado.valor.itens.map((item) => item.id));
+-      return [
+-        ...atuais.filter((item) => !ids.has(item.id)),
+-        ...resultado.valor.itens.map((atualizada) => {
+-          const item = atuais.find((atual) => atual.id === atualizada.id);
+-          return item === undefined
+-            ? atualizada
+-            : {
+-                ...item,
+-                lidaEm: item.lidaEm === null ? atualizada.lidaEm : item.lidaEm,
+-              };
+-        }),
+-      ];
+-    });
++    receberCaixa(resultado.valor);
+   };
+ 
+   const naoLidas = itens.filter((item) => item.lidaEm === null).length;

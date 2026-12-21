@@ -1,0 +1,197 @@
+diff --git a/packages/ui/src/componentes/notificacoes.tsx b/packages/ui/src/componentes/notificacoes.tsx
+index 0b56111..ac1b235 100644
+--- a/packages/ui/src/componentes/notificacoes.tsx
++++ b/packages/ui/src/componentes/notificacoes.tsx
+@@ -7,7 +7,7 @@ import {
+   useState,
+   type ReactNode,
+ } from "react";
+-import { Link, useRouterState } from "@tanstack/react-router";
++import { Link } from "@tanstack/react-router";
+ import { Bell } from "lucide-react";
+ 
+ import type {
+@@ -17,6 +17,8 @@ import type {
+   NotificacaoId,
+ } from "@mind/contrato";
+ 
++import { Button } from "@/componentes/ui/button";
++
+ const motivoDe = (erro: unknown) =>
+   erro instanceof Error ? erro.message : String(erro);
+ 
+@@ -117,11 +119,11 @@ function usarProjecaoNotificacoes(cliente: ClienteContrato) {
+   const [projecao, setProjecao] = useState<{
+     itens: readonly Notificacao[];
+     cursor: NotificacaoId | null | undefined;
++    estado: "lendo" | "lida" | "falhou";
+     falha: string | null;
+-  }>({ itens: [], cursor: undefined, falha: null });
+-  const caminho = useRouterState({
+-    select: (estado) => estado.location.pathname,
+-  });
++  }>({ itens: [], cursor: undefined, estado: "lendo", falha: null });
++  const [tentativa, setTentativa] = useState(0);
++  const [falhaMarcacao, setFalhaMarcacao] = useState<string | null>(null);
+ 
+   const receber = useCallback((notificacao: Notificacao) => {
+     setProjecao((atual) => ({
+@@ -134,6 +136,7 @@ function usarProjecaoNotificacoes(cliente: ClienteContrato) {
+     setProjecao((atual) => ({
+       itens: conciliar(atual.itens, caixa.itens),
+       cursor: atual.cursor === undefined ? caixa.cursor : atual.cursor,
++      estado: "lida",
+       falha: null,
+     }));
+   }, []);
+@@ -146,26 +149,35 @@ function usarProjecaoNotificacoes(cliente: ClienteContrato) {
+       },
+       (erro: unknown) => {
+         if (ativo) {
+-          setProjecao((atual) => ({ ...atual, falha: motivoDe(erro) }));
++          setProjecao((atual) => ({
++            ...atual,
++            estado: "falhou",
++            falha: motivoDe(erro),
++          }));
+         }
+       },
+     );
+     return () => {
+       ativo = false;
+     };
+-  }, [cliente, caminho, receberCaixa]);
++  }, [cliente, tentativa, receberCaixa]);
+ 
+   const conexao = useNotificacoesNovas(cliente, projecao.cursor, receber);
+ 
+-  const religar = conexao.estado === "caiu" ? conexao.religar : null;
+-  const ultimoCaminho = useRef(caminho);
+-  useEffect(() => {
+-    if (ultimoCaminho.current === caminho) return;
+-    ultimoCaminho.current = caminho;
+-    if (religar !== null) religar();
+-  }, [caminho, religar]);
++  const tentarNovamente = () => {
++    setProjecao((atual) => ({ ...atual, estado: "lendo", falha: null }));
++    setTentativa((atual) => atual + 1);
++  };
+ 
+-  return { projecao, conexao, receber, receberCaixa };
++  return {
++    projecao,
++    conexao,
++    receber,
++    receberCaixa,
++    tentarNovamente,
++    falhaMarcacao,
++    setFalhaMarcacao,
++  };
+ }
+ 
+ const ContextoNotificacoes = createContext<ReturnType<
+@@ -180,7 +192,23 @@ export function ProvedorNotificacoes({
+   children: ReactNode;
+ }) {
+   const valor = usarProjecaoNotificacoes(cliente);
+-  return <ContextoNotificacoes value={valor}>{children}</ContextoNotificacoes>;
++  return (
++    <ContextoNotificacoes value={valor}>
++      {valor.falhaMarcacao === null ? null : (
++        <div role="alert" className="flex items-center gap-3 bg-amarelo p-4">
++          <p>{valor.falhaMarcacao}</p>
++          <Button
++            variant="outline"
++            size="sm"
++            onClick={() => valor.setFalhaMarcacao(null)}
++          >
++            Dispensar
++          </Button>
++        </div>
++      )}
++      {children}
++    </ContextoNotificacoes>
++  );
+ }
+ 
+ export function useProjecaoNotificacoes() {
+diff --git a/packages/ui/src/routes/_aluno/notificacoes.tsx b/packages/ui/src/routes/_aluno/notificacoes.tsx
+index 3ce84de..54617f2 100644
+--- a/packages/ui/src/routes/_aluno/notificacoes.tsx
++++ b/packages/ui/src/routes/_aluno/notificacoes.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from "react";
++import { useState } from "react";
+ import { Link, createFileRoute } from "@tanstack/react-router";
+ import {
+   BellOff,
+@@ -12,7 +12,7 @@ import {
+ 
+ import type { Notificacao } from "@mind/contrato";
+ 
+-import { EstadoVazio } from "@/componentes/estados";
++import { Carregando, EstadoVazio } from "@/componentes/estados";
+ import { useProjecaoNotificacoes } from "@/componentes/notificacoes";
+ import { Button, buttonVariants } from "@/componentes/ui/button";
+ import { Card } from "@/componentes/ui/card";
+@@ -21,7 +21,6 @@ import { formatarDiaEHora } from "@/lib/formato";
+ import { cn } from "@/lib/utils";
+ 
+ export const Route = createFileRoute("/_aluno/notificacoes")({
+-  loader: ({ context: { cliente } }) => cliente.notificacoes.caixa(),
+   head: () => ({ meta: [{ title: "Avisos · Trilhas" }] }),
+   component: TelaNotificacoes,
+ });
+@@ -74,25 +73,28 @@ function Destino({
+ }
+ 
+ function TelaNotificacoes() {
+-  const caixa = Route.useLoaderData();
+   const { cliente } = Route.useRouteContext();
+-  const { projecao, conexao, receber, receberCaixa } =
+-    useProjecaoNotificacoes();
++  const {
++    projecao,
++    conexao,
++    receber,
++    receberCaixa,
++    tentarNovamente,
++    setFalhaMarcacao,
++  } = useProjecaoNotificacoes();
+   const itens = projecao.itens;
+   const [ocupado, setOcupado] = useState<string | null>(null);
+   const [erro, setErro] = useState<string | null>(null);
+ 
+-  useEffect(() => {
+-    receberCaixa(caixa);
+-  }, [caixa, receberCaixa]);
+-
+   const marcarLida = async (notificacao: Notificacao) => {
+     if (notificacao.lidaEm !== null) return;
+     const resultado = await chamar(
+       cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
+     );
+     if (!resultado.ok) {
+-      setErro(`Não conseguimos marcar como lida: ${resultado.mensagem}`);
++      setFalhaMarcacao(
++        `Não conseguimos marcar como lida: ${resultado.mensagem}`,
++      );
+       return;
+     }
+     receber(resultado.valor);
+@@ -125,6 +127,15 @@ function TelaNotificacoes() {
+ 
+   const naoLidas = itens.filter((item) => item.lidaEm === null).length;
+ 
++  if (projecao.estado === "lendo") return <Carregando />;
++  if (projecao.estado === "falhou")
++    return (
++      <div role="alert" className="flex flex-col items-start gap-3 pt-4">
++        <p>Não conseguimos carregar os avisos: {projecao.falha}</p>
++        <Button onClick={tentarNovamente}>Tentar de novo</Button>
++      </div>
++    );
++
+   return (
+     <div className="flex max-w-3xl flex-col gap-8 pt-4 md:pt-6">
+       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
