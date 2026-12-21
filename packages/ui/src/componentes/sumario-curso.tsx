@@ -31,7 +31,7 @@ export function SumarioCurso({
             <p className="px-2 text-sm font-bold text-muted-foreground">
               {modulo.posicao}. {modulo.titulo}
             </p>
-            <ol className="flex flex-col">
+            <ol className="flex flex-col gap-1">
               {modulo.aulas.map((aula) => {
                 const atual = aula.id === aulaAtual;
                 const feita = concluidas.has(aula.id);
@@ -42,8 +42,8 @@ export function SumarioCurso({
                       params={{ aulaId: aula.id }}
                       aria-current={atual ? "page" : undefined}
                       className={cn(
-                        "flex min-h-11 items-start gap-2 rounded-quadro px-2 py-2 text-sm transition-colors hover:bg-muted",
-                        atual && "bg-muted font-bold",
+                        "flex min-h-11 items-start gap-2 rounded-quadro px-2 py-2 text-sm transition-colors",
+                        atual ? "bg-muted font-bold" : "hover:bg-muted/50",
                       )}
                     >
                       <span
@@ -51,14 +51,17 @@ export function SumarioCurso({
                         className={cn(
                           "mt-0.5 grid size-4 shrink-0 place-items-center rounded-redondo",
                           feita
-                            ? "bg-check"
+                            ? "bg-dark"
                             : atual
-                              ? "border-2 border-dark"
+                              ? "border-2 border-coral"
                               : "border-2 border-cinza-100",
                         )}
                       >
                         {feita ? (
-                          <Check className="size-3 text-dark" strokeWidth={3} />
+                          <Check
+                            className="size-3 text-light"
+                            strokeWidth={3}
+                          />
                         ) : null}
                       </span>
                       <span className="min-w-0 flex-1">{aula.titulo}</span>
@@ -111,7 +114,7 @@ export function FaixaSumario({
                 aula.id === aulaAtual
                   ? "w-6 bg-coral"
                   : concluidas.has(aula.id)
-                    ? "w-4 bg-check"
+                    ? "w-4 bg-dark"
                     : "w-4 bg-cinza-100",
               )}
             />
