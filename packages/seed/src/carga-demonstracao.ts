@@ -65,6 +65,7 @@ export class ConfiguracaoCargaInvalida extends Data.TaggedError(
   readonly mensagem:
     | "MIND_APP_ORIGEM inválida"
     | "MIND_DEMO_MIDIAS inválido"
+    | "MIDIA_UPLOAD inválido"
     | "DATABASE_URL_APP inválida";
   readonly causa: Redacted.Redacted<unknown>;
 }> {
@@ -92,6 +93,19 @@ const senha = (nome: string) =>
         : Effect.succeed(valor),
     ),
   );
+
+export const lerMidiasDemonstracao = () =>
+  Effect.gen(function* () {
+    const midiasInformadas = yield* obrigatoria("MIND_DEMO_MIDIAS");
+    return yield* Effect.try({
+      try: () => midiasDemonstracaoSchema.parse(JSON.parse(midiasInformadas)),
+      catch: (causa) =>
+        new ConfiguracaoCargaInvalida({
+          mensagem: "MIND_DEMO_MIDIAS inválido",
+          causa: Redacted.make(causa),
+        }),
+    });
+  });
 
 /** Lê e confere no ambiente tudo o que a carga usa, antes de tocar no banco. */
 export const lerConfiguracaoCarga = () =>
@@ -147,15 +161,7 @@ export const lerConfiguracaoCarga = () =>
       admin: yield* senha("MIND_DEMO_SENHA_ADMIN"),
       plataforma: yield* senha("MIND_DEMO_SENHA_PLATAFORMA"),
     };
-    const midiasInformadas = yield* obrigatoria("MIND_DEMO_MIDIAS");
-    const midias = yield* Effect.try({
-      try: () => midiasDemonstracaoSchema.parse(JSON.parse(midiasInformadas)),
-      catch: (causa) =>
-        new ConfiguracaoCargaInvalida({
-          mensagem: "MIND_DEMO_MIDIAS inválido",
-          causa: Redacted.make(causa),
-        }),
-    });
+    const midias = yield* lerMidiasDemonstracao();
     const credenciais = yield* obrigatoria("MIDIA_UPLOAD");
     const armazenamento = yield* prepararArmazenamentoMidiaLocal(credenciais);
     const embeddings = criarEmbeddingsCarga(
