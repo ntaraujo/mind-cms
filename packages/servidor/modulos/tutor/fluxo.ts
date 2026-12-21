@@ -1,6 +1,7 @@
 import type {
   ContextoAutenticado,
   DesfechoTutor,
+  EventoDominioId,
   FonteTutor,
   MensagemTutor,
   PerguntarTutor,
@@ -86,9 +87,9 @@ export interface Fronteiras {
     causa: Cause.Cause<ErroPerguntaTutor>,
   ) => Effect.Effect<void>;
   readonly relatarFalhaAgendamento: (
-    registro: AgendamentoRetencaoTutor,
+    eventoId: EventoDominioId,
     causa: FalhaFronteiraTutor,
-  ) => Effect.Effect<void>;
+  ) => void;
 }
 
 export class FronteirasTutor extends Context.Service<
@@ -481,6 +482,7 @@ export const perguntarTutor = (
                 tipo: "nova" as const,
                 retencaoMs: yield* fronteiras.retencaoMs(contexto),
                 agendar: fronteiras.agendarRetencao,
+                relatarFalha: fronteiras.relatarFalhaAgendamento,
               }
             : { tipo: "existente" as const, conversaId: entrada.conversaId };
         const gravada = yield* armazenamento.gravarResposta(
@@ -492,12 +494,6 @@ export const perguntarTutor = (
           },
           retencao,
         );
-        if (gravada.agenda.situacao === "falhou") {
-          yield* fronteiras.relatarFalhaAgendamento(
-            gravada.agenda.registro,
-            gravada.agenda.causa,
-          );
-        }
         yield* publicar({
           tipo: "concluida",
           conversaId: gravada.conversaId,

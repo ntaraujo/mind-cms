@@ -15,7 +15,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Data, Effect, Redacted } from "effect";
+import { Cause, Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -278,11 +278,12 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
           fronteira: falha.fronteira,
         }),
       ),
-    relatarFalhaAgendamento: (_registro, falha) =>
-      Effect.sync(() =>
-        console.error("Falha no agendamento da retenção do Tutor", {
-          fronteira: falha.fronteira,
-        }),
+    relatarFalhaAgendamento: (eventoId, falha) =>
+      console.error(
+        Cause.isTimeoutError(falha.causa)
+          ? "PrazoAgendamentoRetencaoTutor"
+          : "FalhaAgendamentoRetencaoTutor",
+        { eventoId },
       ),
     agendarRetencao: agendaTutor.agendarAposConfirmacao,
     cancelarRetencao: agendaTutor.cancelarRetencao,
