@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute, notFound, useBlocker } from "@tanstack/react-router";
 
 import {
   blocoIdSchema,
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/plataforma/cursos/$cursoId")({
       ),
     ]);
     const curso = cursos.find((item) => item.id === cursoId);
-    if (curso === undefined) throw new Error("Curso não encontrado");
+    if (curso === undefined) throw notFound();
     const aulas = await Promise.all(
       modulos.map(async (modulo) => ({
         moduloId: modulo.id,
