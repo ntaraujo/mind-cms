@@ -185,6 +185,7 @@ export const atenderWorker = async (
   );
   const { matched, response } = await rpcHandler.handle(request, {
     prefix: "/rpc",
+    context: { capacidadeServico: null },
   });
   if (matched) {
     const headers = new Headers(response.headers);
