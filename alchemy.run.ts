@@ -2,6 +2,7 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 import {
@@ -60,15 +61,13 @@ export const Midia = Cloudflare.R2.Bucket("Midia", {
   }),
 });
 
+// Sem domínio próprio: o app fica no endereço grátis do workers.dev,
+// https://mind-cms.<subdomínio-da-conta>.workers.dev. O nome fixo deixa esse
+// endereço previsível, e é ele que vai em MIND_APP_ORIGEM (CORS do R2).
 export const Worker = Cloudflare.Website.Vite("Servidor", {
+  name: "mind-cms",
   rootDir: "./packages/ui",
   main: "../../worker.ts",
-  domain: Effect.gen(function* () {
-    if (yield* Alchemy.ALCHEMY_DEV) {
-      return undefined;
-    }
-    return yield* Config.String("MIDIA_DOMINIO");
-  }),
   compatibility: {
     flags: ["nodejs_compat"],
     date: "2026-11-24",
@@ -118,7 +117,13 @@ export default Alchemy.Stack(
   "mind-cms",
   {
     providers: Cloudflare.providers(),
-    state: Alchemy.localState(),
+    // O estado do deploy fica na própria conta Cloudflare (Worker do Alchemy),
+    // para qualquer máquina implantar a mesma pilha; no modo local, em disco.
+    state: Layer.unwrap(
+      Effect.map(Effect.orDie(Alchemy.ALCHEMY_DEV), (dev) =>
+        dev ? Alchemy.localState() : Cloudflare.state(),
+      ),
+    ),
   },
   Effect.gen(function* () {
     const fila = yield* FilaEventos;

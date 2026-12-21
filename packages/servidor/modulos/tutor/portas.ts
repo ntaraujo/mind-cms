@@ -80,6 +80,18 @@ export interface ArmazenamentoTutorPorta {
     },
     FalhaArmazenamentoTutor
   >;
+  readonly listarTrechos: (
+    contexto: ContextoAutenticado,
+    autorizacao: AutorizacaoIndiceTutor,
+    aulaAberta: AulaId | null,
+    limite: number,
+  ) => Effect.Effect<
+    {
+      readonly fontes: readonly FonteTutor[];
+      readonly aulaAberta: string | null;
+    },
+    FalhaArmazenamentoTutor
+  >;
   readonly gravarResposta: (
     contexto: ContextoAutenticado,
     resposta: {
