@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Effect } from "effect";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -24,7 +23,7 @@ import {
 } from "@/componentes/projecao-notificacoes";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
-import { daPromessa } from "@/lib/operacao-tela";
+import { executarNaTela, motivoDe } from "@/lib/operacao-tela";
 
 const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 
@@ -70,8 +69,8 @@ export const useAvisos = (cliente: ClienteContrato) => {
       id: notificacao.id,
     } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    await Effect.runPromise(
-      daPromessa(async () => {
+    await executarNaTela(
+      async () => {
         const resultado = await chamar(
           cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
         );
@@ -82,13 +81,12 @@ export const useAvisos = (cliente: ClienteContrato) => {
           return;
         }
         receber(resultado.valor);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            finalizarOperacao(operacao);
-          }),
+      },
+      (falha) =>
+        registrarFalhaAcao(
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
         ),
-      ),
+      () => finalizarOperacao(operacao),
     );
   };
 
@@ -98,8 +96,8 @@ export const useAvisos = (cliente: ClienteContrato) => {
       id: notificacao.id,
     } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    await Effect.runPromise(
-      daPromessa(async () => {
+    await executarNaTela(
+      async () => {
         const resultado = await chamar(
           cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
         );
@@ -110,21 +108,20 @@ export const useAvisos = (cliente: ClienteContrato) => {
           return;
         }
         receber(resultado.valor);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            finalizarOperacao(operacao);
-          }),
+      },
+      (falha) =>
+        registrarFalhaAcao(
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
         ),
-      ),
+      () => finalizarOperacao(operacao),
     );
   };
 
   const marcarTodas = async () => {
     const operacao = { tipo: "marcarTodas" } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    await Effect.runPromise(
-      daPromessa(async () => {
+    await executarNaTela(
+      async () => {
         const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
         if (!resultado.ok) {
           registrarFalhaAcao(
@@ -142,13 +139,12 @@ export const useAvisos = (cliente: ClienteContrato) => {
           return;
         }
         receberCaixa(caixa.valor);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            finalizarOperacao(operacao);
-          }),
+      },
+      (falha) =>
+        registrarFalhaAcao(
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
         ),
-      ),
+      () => finalizarOperacao(operacao),
     );
   };
 

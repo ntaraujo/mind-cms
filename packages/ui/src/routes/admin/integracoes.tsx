@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { ORPCError } from "@orpc/client";
-import { Effect } from "effect";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   Copy,
@@ -51,7 +50,7 @@ import {
 } from "@/componentes/ui/table";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
-import { daPromessa } from "@/lib/operacao-tela";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
 import { cn } from "@/lib/utils";
 
@@ -78,27 +77,28 @@ export const Route = createFileRoute("/admin/integracoes")({
  * O cadastro e a troca de segredo podem falhar porque a proteção dos segredos
  * está fora do ar. Esse erro é só destas duas ações e não passa por `chamar`.
  */
-function chamarComSegredo<T>(
+async function chamarComSegredo<T>(
   promessa: Promise<T>,
 ): Promise<
   | Awaited<ReturnType<typeof chamar<T>>>
   | { ok: false; codigo: "PROTECAO_WEBHOOK_INDISPONIVEL"; mensagem: string }
 > {
-  return Effect.runPromise(
-    daPromessa(() => chamar(promessa)).pipe(
-      Effect.catch((erro) =>
-        erro instanceof ORPCError &&
-        erro.defined &&
-        erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
-          ? Effect.succeed({
-              ok: false,
-              codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
-              mensagem: erro.message,
-            } as const)
-          : Effect.fail(erro),
-      ),
-    ),
-  );
+  const resultado = await resultadoDe(() => chamar(promessa));
+  if (resultado.ok) return resultado.valor;
+  const erro = resultado.falha;
+  if (
+    erro instanceof ORPCError &&
+    erro.defined &&
+    erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
+  ) {
+    return {
+      ok: false,
+      codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
+      mensagem: erro.message,
+    } as const;
+  }
+  // Como em `chamar`: o erro que a tela não trata sobe sem alteração.
+  return Promise.reject(erro);
 }
 
 const avisoProtecaoIndisponivel =
@@ -184,14 +184,13 @@ function CampoSegredo({
             variant="outline"
             disabled={valor === ""}
             onClick={() =>
-              void Effect.runPromise(
-                daPromessa(() => navigator.clipboard.writeText(valor)).pipe(
-                  Effect.match({
-                    onFailure: (falha) =>
-                      setCopia({ estado: "falhou", motivo: falha.message }),
-                    onSuccess: () => setCopia({ estado: "copiado" }),
-                  }),
-                ),
+              void resultadoDe(() => navigator.clipboard.writeText(valor)).then(
+                (resultado) =>
+                  setCopia(
+                    resultado.ok
+                      ? { estado: "copiado" }
+                      : { estado: "falhou", motivo: resultado.falha.message },
+                  ),
               )
             }
           >

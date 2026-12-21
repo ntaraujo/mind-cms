@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, LoaderCircle, Sparkles, X } from "lucide-react";
-import { Data, Effect } from "effect";
 
 import {
   objetivoAlunoSchema,
@@ -17,6 +16,7 @@ import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { Checkbox } from "@/componentes/ui/checkbox";
 import { Input } from "@/componentes/ui/input";
+import { motivoDe } from "@/lib/operacao-tela";
 import { Label } from "@/componentes/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { Textarea } from "@/componentes/ui/textarea";
@@ -99,10 +99,6 @@ function Moldura({
 
 /** A resposta aberta é coberta no aparelho antes de sair dele. */
 /** O filtro de privacidade não cobriu o texto; a causa é a original. */
-class DadosPessoaisNaoCobertos extends Data.TaggedError(
-  "DadosPessoaisNaoCobertos",
-)<{ readonly cause: unknown }> {}
-
 function Desafio({
   texto,
   setTexto,
@@ -126,28 +122,15 @@ function Desafio({
       return;
     }
     setErro(null);
-    await Effect.runPromise(
-      Effect.tryPromise({
-        try: async () => {
-          const resultado = await proteger(texto.trim());
-          setProtegido(resultado.texto);
-          aoEnviar(resultado.texto);
-        },
-        catch: (causa) => new DadosPessoaisNaoCobertos({ cause: causa }),
-      }).pipe(
-        Effect.catch((falha) =>
-          Effect.sync(() => {
-            console.error(
-              "Filtro de dados pessoais no perfil inicial",
-              falha.cause,
-            );
-            setErro(
-              "Não conseguimos cobrir os dados pessoais do texto, então nada foi enviado. Tente de novo.",
-            );
-          }),
-        ),
-      ),
-    );
+    const resultado = await proteger(texto.trim());
+    if (!resultado.ok) {
+      setErro(
+        `Não conseguimos cobrir os dados pessoais do texto, então nada foi enviado: ${motivoDe(resultado.falha)}. Tente de novo.`,
+      );
+      return;
+    }
+    setProtegido(resultado.valor.texto);
+    aoEnviar(resultado.valor.texto);
   };
 
   return (

@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import jsQR from "jsqr";
-import { Effect } from "effect";
 
 import {
   codigoQrSchema,
+  type CodigoQr,
   type Empresa,
   type EventoAoVivoResumo,
   type IngressoAoVivo,
@@ -15,7 +15,7 @@ import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { formatarDiaEHora } from "@/lib/formato";
 import { comPrazo } from "@/lib/prazo";
-import { daPromessa, doCalculo, executarNaTela } from "@/lib/operacao-tela";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/credenciamento")({
   loader: ({ context: { cliente } }) =>
@@ -32,34 +32,41 @@ type Resultado = {
   { ingresso: IngressoAoVivo; erro: null } | { ingresso: null; erro: Error }
 );
 
-/** A foto aberta é fechada no fim, tenha a leitura achado o QR ou falhado. */
-const lerFoto = (arquivo: File) =>
-  Effect.runPromise(
-    Effect.acquireUseRelease(
-      daPromessa(() => createImageBitmap(arquivo)),
-      (bitmap) =>
-        doCalculo(() => {
-          const escala = Math.min(
-            1,
-            1200 / Math.max(bitmap.width, bitmap.height),
-          );
-          const tela = new OffscreenCanvas(
-            Math.round(bitmap.width * escala),
-            Math.round(bitmap.height * escala),
-          );
-          const contexto = tela.getContext("2d");
-          if (contexto === null)
-            throw new Error("O aparelho não conseguiu ler a foto");
-          contexto.drawImage(bitmap, 0, 0, tela.width, tela.height);
-          const pixels = contexto.getImageData(0, 0, tela.width, tela.height);
-          const qr = jsQR(pixels.data, tela.width, tela.height);
-          if (qr === null)
-            throw new Error("QR de ingresso não encontrado na foto");
-          return codigoQrSchema.parse(qr.data);
-        }),
-      (bitmap) => Effect.sync(() => bitmap.close()),
-    ),
+/** O código do QR lido na foto, ou o motivo de não ter sido lido. */
+type LeituraFoto =
+  | { readonly ok: true; readonly codigoQr: CodigoQr }
+  | { readonly ok: false; readonly falha: Error };
+
+/** A foto aberta é fechada no fim, tenha a leitura achado o QR ou não. */
+const lerFoto = async (arquivo: File): Promise<LeituraFoto> => {
+  const bitmap = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+  const tela = new OffscreenCanvas(
+    Math.round(bitmap.width * escala),
+    Math.round(bitmap.height * escala),
   );
+  const contexto = tela.getContext("2d");
+  if (contexto === null) {
+    bitmap.close();
+    return {
+      ok: false,
+      falha: new Error("O aparelho não conseguiu ler a foto"),
+    };
+  }
+  contexto.drawImage(bitmap, 0, 0, tela.width, tela.height);
+  bitmap.close();
+  const pixels = contexto.getImageData(0, 0, tela.width, tela.height);
+  const qr = jsQR(pixels.data, tela.width, tela.height);
+  const codigo = codigoQrSchema.safeParse(qr === null ? null : qr.data);
+  return codigo.success
+    ? { ok: true, codigoQr: codigo.data }
+    : {
+        ok: false,
+        falha: new Error("QR de ingresso não encontrado na foto", {
+          cause: codigo.error,
+        }),
+      };
+};
 
 function Credenciamento() {
   const empresas = Route.useLoaderData();
@@ -114,13 +121,28 @@ function Credenciamento() {
     if (emOperacao.current) return;
     emOperacao.current = true;
     setOcupado(true);
+    const registrarFalha = (falha: Error) =>
+      setResultados((atuais) => [
+        {
+          empresa: alvoEmpresa.nome,
+          evento: alvoEvento.titulo,
+          ingresso: null,
+          erro: falha,
+        },
+        ...atuais,
+      ]);
     await executarNaTela(
       async () => {
-        const codigoQr = await comPrazo(
+        const foto = await comPrazo(
           30_000,
           "Prazo de leitura da foto excedido",
           () => lerFoto(arquivo),
         );
+        if (!foto.ok) {
+          registrarFalha(foto.falha);
+          return;
+        }
+        const { codigoQr } = foto;
         const ingresso = await comPrazo(
           120_000,
           "O navegador não recebeu resposta do credenciamento no prazo; o resultado remoto permanece desconhecido.",
@@ -140,17 +162,7 @@ function Credenciamento() {
           ...atuais,
         ]);
       },
-      (falha) => {
-        setResultados((atuais) => [
-          {
-            empresa: alvoEmpresa.nome,
-            evento: alvoEvento.titulo,
-            ingresso: null,
-            erro: falha,
-          },
-          ...atuais,
-        ]);
-      },
+      registrarFalha,
       () => {
         emOperacao.current = false;
         setOcupado(false);
