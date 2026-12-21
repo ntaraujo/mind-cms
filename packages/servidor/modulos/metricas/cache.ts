@@ -29,6 +29,8 @@ export const apagarDashboard = (tx: TransacaoMetricas, empresaId: EmpresaId) =>
     .delete(metricasDashboardCache)
     .where(eq(metricasDashboardCache.empresaId, empresaId));
 
+const VERSAO_DO_DASHBOARD = 2;
+
 export const lerDashboard = (
   tx: TransacaoMetricas,
   empresaId: EmpresaId,
@@ -37,7 +39,10 @@ export const lerDashboard = (
 ) =>
   Effect.gen(function* () {
     yield* serializarDashboard(tx, empresaId);
+    // A versão muda quando o formato do dashboard muda, para o cache antigo
+    // não voltar sem os campos novos.
     const chave = JSON.stringify([
+      VERSAO_DO_DASHBOARD,
       filtro.inicio,
       filtro.fim,
       filtro.jornadaId,
