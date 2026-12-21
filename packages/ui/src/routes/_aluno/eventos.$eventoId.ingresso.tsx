@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowLeft, Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
 import jsQR from "jsqr";
+import { Data, Effect } from "effect";
 
 import {
   codigoQrSchema,
@@ -16,6 +17,7 @@ import { chamar } from "@/contrato/erros";
 import { buttonVariants } from "@/componentes/ui/button";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
+import { daPromessa } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
 import { EsqueletoIngresso } from "@/componentes/esqueletos";
 
@@ -68,6 +70,11 @@ const lerQrDaFoto = async (arquivo: File): Promise<string | null> => {
   return achado === null ? null : achado.data;
 };
 
+/** A foto escolhida não abriu; a causa é a que o aparelho deu. */
+class FotoNaoAberta extends Data.TaggedError("FotoNaoAberta")<{
+  readonly cause: unknown;
+}> {}
+
 /** O leitor de QR da sala: a foto vira presença na sessão presencial. */
 function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
   const { cliente } = Route.useRouteContext();
@@ -79,35 +86,44 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
     evento.target.value = "";
     if (arquivo === undefined) return;
     setLeitura({ fase: "lendo" });
-    let texto: string | null;
-    try {
-      texto = await lerQrDaFoto(arquivo);
-    } catch (erro) {
-      setLeitura({
-        fase: "falhou",
-        motivo: `Não conseguimos abrir a foto: ${erro instanceof Error ? erro.message : String(erro)}`,
-      });
-      return;
-    }
-    const codigo = codigoQrSchema.safeParse(texto);
-    if (texto === null || !codigo.success) {
-      setLeitura({
-        fase: "falhou",
-        motivo:
-          "Não achamos o QR da sala na foto. Enquadre só o QR, com boa luz.",
-      });
-      return;
-    }
-    const resultado = await chamar(
-      cliente.eventosAoVivo.registrarPresencaQr({
-        sessaoId: sessao.id,
-        codigoQr: codigo.data,
-      }),
-    );
-    setLeitura(
-      resultado.ok
-        ? { fase: "registrada", presenca: resultado.valor }
-        : { fase: "falhou", motivo: resultado.mensagem },
+    await Effect.runPromise(
+      Effect.tryPromise({
+        try: () => lerQrDaFoto(arquivo),
+        catch: (causa) => new FotoNaoAberta({ cause: causa }),
+      }).pipe(
+        Effect.matchEffect({
+          onFailure: (falha) =>
+            Effect.sync(() => {
+              setLeitura({
+                fase: "falhou",
+                motivo: `Não conseguimos abrir a foto: ${falha.cause instanceof Error ? falha.cause.message : String(falha.cause)}`,
+              });
+            }),
+          onSuccess: (texto) =>
+            daPromessa(async () => {
+              const codigo = codigoQrSchema.safeParse(texto);
+              if (texto === null || !codigo.success) {
+                setLeitura({
+                  fase: "falhou",
+                  motivo:
+                    "Não achamos o QR da sala na foto. Enquadre só o QR, com boa luz.",
+                });
+                return;
+              }
+              const resultado = await chamar(
+                cliente.eventosAoVivo.registrarPresencaQr({
+                  sessaoId: sessao.id,
+                  codigoQr: codigo.data,
+                }),
+              );
+              setLeitura(
+                resultado.ok
+                  ? { fase: "registrada", presenca: resultado.valor }
+                  : { fase: "falhou", motivo: resultado.mensagem },
+              );
+            }),
+        }),
+      ),
     );
   };
 
