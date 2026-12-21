@@ -38,22 +38,23 @@ export const criarEnvioWebhook =
       );
       const material = Redacted.value(segredo);
       const chave = yield* Effect.tryPromise({
-        try: async () => {
-          try {
-            return await crypto.subtle.importKey(
-              "raw",
-              material,
-              { name: "HMAC", hash: "SHA-256" },
-              false,
-              ["sign"],
-            );
-          } finally {
-            material.fill(0);
-          }
-        },
+        try: () =>
+          crypto.subtle.importKey(
+            "raw",
+            material,
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign"],
+          ),
         catch: (causa) =>
           new FalhaAssinaturaWebhook("importar_chave", { cause: causa }),
-      });
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            material.fill(0);
+          }),
+        ),
+      );
       const bytes = new TextEncoder().encode(corpo);
       const mac = yield* Effect.tryPromise({
         try: () => crypto.subtle.sign("HMAC", chave, bytes),
