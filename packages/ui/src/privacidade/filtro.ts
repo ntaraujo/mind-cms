@@ -145,8 +145,12 @@ export class FiltroNoAparelho {
     this.#prazoCarregamento = null;
   }
 
-  /** Encerra o worker, falha o que estava esperando e mostra a causa. */
+  /**
+   * Encerra o worker e falha o que estava esperando. A causa técnica vai para
+   * o console e fica no estado; a tela mostra ao aluno uma frase simples.
+   */
   #derrubar(motivo: string) {
+    console.error(`Filtro de dados pessoais: ${motivo}`);
     this.#desarmarPrazoCarregamento();
     const conexao = this.#conexao;
     this.#conexao = null;
