@@ -252,6 +252,31 @@ export class FiltroNoAparelho {
     conexao.porta.postMessage({ tipo: "carregar" } satisfies PedidoFiltro);
   }
 
+  /**
+   * Espera o filtro ficar pronto, começando o carregamento se ninguém
+   * começou. Uma falha anterior não é refeita aqui: ela volta como erro, e
+   * só o aluno, pelo botão de tentar de novo, pede outra tentativa.
+   */
+  aguardarPronto(): Promise<void> {
+    if (this.#estado.fase === "pronto") return Promise.resolve();
+    if (this.#estado.fase === "falhou") {
+      return Promise.reject(new Error(this.#estado.motivo));
+    }
+    this.carregar();
+    return new Promise((resolver, rejeitar) => {
+      const parar = this.ouvir(() => {
+        const estado = this.#estado;
+        if (estado.fase === "pronto") {
+          parar();
+          resolver();
+        } else if (estado.fase === "falhou") {
+          parar();
+          rejeitar(new Error(estado.motivo));
+        }
+      });
+    });
+  }
+
   detectar(texto: string): Promise<readonly EntidadeDetectada[]> {
     const conexao = this.#conexao;
     if (conexao === null || this.#estado.fase !== "pronto") {
@@ -285,8 +310,32 @@ const obterFiltro = () => {
 const ESTADO_NO_SERVIDOR: EstadoFiltro = { fase: "parado" };
 
 /**
- * O filtro de dados pessoais do aparelho. A tela só envia texto depois que
- * ele está pronto; se falhar, a falha aparece com a causa.
+ * Começa a preparar o filtro em segundo plano, quando o navegador estiver
+ * ocioso, para ele já estar pronto quando o aluno abrir o tutor. Fica atrás
+ * do carregamento da página: quem chama é a área do aluno, depois de montar.
+ */
+export const prepararFiltroEmSegundoPlano = (): (() => void) => {
+  // Reflect.has não estreita o tipo: o DOM declara a função como sempre presente.
+  if (Reflect.has(window, "requestIdleCallback")) {
+    const pedido = window.requestIdleCallback(() => obterFiltro().carregar(), {
+      timeout: 10_000,
+    });
+    return () => window.cancelIdleCallback(pedido);
+  }
+  // Safari não tem requestIdleCallback: espera a página terminar de carregar.
+  const comecar = () => obterFiltro().carregar();
+  if (document.readyState === "complete") {
+    const pedido = setTimeout(comecar, 0);
+    return () => clearTimeout(pedido);
+  }
+  window.addEventListener("load", comecar, { once: true });
+  return () => window.removeEventListener("load", comecar);
+};
+
+/**
+ * O filtro de dados pessoais do aparelho. Proteger espera o filtro ficar
+ * pronto antes de detectar: nenhum texto sai sem passar por ele. Se falhar,
+ * a falha aparece com a causa e nada é enviado.
  */
 export const useFiltroPrivacidade = () => {
   const [montado, setMontado] = useState(false);
@@ -300,6 +349,7 @@ export const useFiltroPrivacidade = () => {
     () => ESTADO_NO_SERVIDOR,
   );
   const proteger = useCallback(async (texto: string) => {
+    await obterFiltro().aguardarPronto();
     const entidades = await obterFiltro().detectar(texto);
     return protegerTexto(texto, entidades);
   }, []);
