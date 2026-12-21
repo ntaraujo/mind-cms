@@ -37,7 +37,8 @@ Nenhuma delas tem exceção. Quebrar qualquer uma é reprovação automática na
 
 - O typecheck integral de **todo** o repositório passa. Execute-o no escopo inteiro de cada pacote afetado e informe o comando, o escopo e o resultado.
 - Proibido, sem exceção: `any`, `as` para calar o compilador, `!` não nulo, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, regra de lint ou de compilador desligada, qualquer outro jeito de afrouxar a checagem de tipos, campo opcional criado por conveniência, tipo alargado para o erro sumir, valor padrão que esconde falta de dado (*fallback*).
-- **Todo código é Effect.** Proibidos `throw`, `try/catch` (qualquer um, não só o que engole erro), `async`/`await`, `Promise` e `.then`. A única exceção é a fronteira mínima com uma biblioteca que só fala Promise, e ali ela é convertida na hora com `Effect.tryPromise` (ou `Effect.promise`, quando não pode falhar).
+- **Servidor, mock, seed e contrato são Effect.** Neles são proibidos `throw`, `try/catch` (qualquer um, não só o que engole erro), `async`/`await`, `Promise` e `.then`. A única exceção é a fronteira mínima com uma biblioteca que só fala Promise, e ali ela é convertida na hora com `Effect.tryPromise` (ou `Effect.promise`, quando não pode falhar).
+- **O front (`packages/ui`) não usa Effect.** Fica só na tipagem ponta a ponta do TanStack Start e do cliente RPC, com os erros tratados como valores tipados que o contrato já define. Também ali são proibidos `throw`, `try/catch`, `any` e qualquer afrouxamento da checagem.
 - Toda resposta de rota ou handler, no mock e no servidor, é montada campo a campo a partir do tipo do contrato. Nunca repasse um objeto maior (contexto, linha de banco, estado interno) esperando que a validação da saída corte o que sobra.
 - Erros são tipados (Effect) e preservam a causa original até quem precisa decidir. Não troque um erro por outro genérico.
 - Não existe "modelo paralelo": uma forma de dado tem uma definição só, no contrato, e todo o resto deriva dela por inferência.
@@ -186,7 +187,7 @@ Cada item abaixo já aconteceu, repetidas vezes, em projetos com esta forma de t
 - **Regra de produto inventada.** Restringir por subtipo, por histórico ou por rótulo sem requisito aprovado.
 - **Ajustar o esperado para a validação passar**, em vez de remover a validação errada.
 - **Tipo afrouxado para passar.** `as`, `any`, `!`, opcional novo.
-- **Código fora do Effect.** `throw`, `try/catch`, `async`/`await` ou `.then` soltos; resposta de rota que repassa o contexto ou outro objeto maior que o contrato.
+- **Código fora do Effect.** No servidor, mock, seed ou contrato: `throw`, `try/catch`, `async`/`await` ou `.then` soltos; resposta de rota que repassa o contexto ou outro objeto maior que o contrato. No front: `throw` ou `try/catch` em vez do erro tipado do contrato, ou Effect usado na UI.
 - **Atalho entre módulos** ou utilitário compartilhado que acopla dois módulos.
 - **Etapa esperando a própria consequência.** A etapa A aguarda uma saída de B, que só existe depois de A.
 - **Efeito secundário bloqueando o principal.** A falha da miniatura impedindo a aula.
