@@ -391,7 +391,9 @@ function TelaPrivacidade() {
                   cliente={cliente}
                   itemId={item.chave}
                   origem={item.origem}
-                  assunto={item.titulo}
+                  titulo="Por que estou vendo isso?"
+                  item={item.titulo}
+                  motivo={null}
                 />
               </li>
             ))}
