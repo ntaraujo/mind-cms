@@ -9,7 +9,6 @@ import {
   type EventoAoVivoId,
   type EventoAoVivoResumo,
   type EventoDaEmpresa,
-  type EventoDominio,
   type EventoDominioId,
   type LeiturasNotificacoes,
   type Notificacao,
@@ -143,7 +142,7 @@ export const criarMockNotificacoes = (
     });
   };
 
-  const consumir = (evento: EventoDominio) => {
+  const consumir: Parameters<SaidaEventos["ouvir"]>[0] = (evento) => {
     // Idempotente pelo id: o mesmo evento entregue de novo não faz nada.
     if (
       (evento.tipo !== "evento.agendado" &&

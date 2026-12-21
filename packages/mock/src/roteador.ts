@@ -55,7 +55,7 @@ import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
 import { criarMockNotificacoes } from "./notificacoes";
 import { criarMockPrivacidade } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
-import { SaidaEventos } from "./saida";
+import { criarProjecaoSaidaMock, SaidaEventos } from "./saida";
 import { criarRotasTutorMock } from "./tutor";
 import { criarRotasVisaoAluno } from "./visao-aluno";
 import {
@@ -119,9 +119,16 @@ export const criarMockComUpload = (
   );
   const lerPacoteDaEmpresa = (empresaId: EmpresaId) =>
     empresas.get(empresaId)?.pacote;
-  const saida = new SaidaEventos(({ eventoId, tipo }) => {
-    console.error("Falha de entrega na saída do mock", { eventoId, tipo });
-  });
+  let snapshot = { saida: criarProjecaoSaidaMock() };
+  const saida = new SaidaEventos(
+    ({ eventoId, tipo }) => {
+      console.error("Falha de entrega na saída do mock", { eventoId, tipo });
+    },
+    () => snapshot.saida,
+    (projecao) => {
+      snapshot = { ...snapshot, saida: projecao };
+    },
+  );
   const partida = new Date();
   const chavesApi = criarChavesApiMock(saida);
   const resolverChaveApi: ResolvedorContextos["chaveApi"] = () => {

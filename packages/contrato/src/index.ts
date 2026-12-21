@@ -30,6 +30,8 @@ export * from "./contexto";
 export * from "./empresas";
 export * from "./erros";
 export * from "./eventos";
+export * from "./falhas-consumo-eventos-mock";
+export * from "./falhas-indexacao-tutor-mock";
 export * from "./eventos-ao-vivo";
 export * from "./explicacao-privacidade";
 export * from "./ids";
