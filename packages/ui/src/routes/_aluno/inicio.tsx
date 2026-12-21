@@ -453,7 +453,7 @@ function TelaInicio() {
                       fracao={continuar.progressoAula.fracaoAssistida}
                       pilar={continuar.aula.curso.jornada.pilar}
                       rotulo="Quanto do vídeo você já assistiu"
-                      className="flex-1 bg-cinza-300 outline-cinza-200 *:data-[slot=progress-indicator]:border-cinza-300 *:data-[slot=progress-indicator]:bg-light"
+                      className="flex-1 bg-cinza-300 *:data-[slot=progress-indicator]:bg-light"
                     />
                   ) : null}
                   <Link
