@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  BookOpen,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -39,6 +40,7 @@ export const quandoChegou = (iso: string): string => {
 const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
   evento: "Encontro",
   lembrete_reflexao: "Reflexão",
+  prioridade: "Prioridade",
 };
 
 /** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
@@ -50,11 +52,6 @@ export const useAvisos = (
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const atualizarItem = (atualizada: Notificacao) =>
-    setItens((atuais) =>
-      atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
-    );
-
   const marcarLida = async (notificacao: Notificacao) => {
     if (notificacao.lidaEm !== null) return;
     const resultado = await chamar(
@@ -64,7 +61,13 @@ export const useAvisos = (
       setErro(`Não conseguimos marcar como lido: ${resultado.mensagem}`);
       return;
     }
-    atualizarItem(resultado.valor);
+    setItens((atuais) =>
+      atuais.map((item) =>
+        item.id === resultado.valor.id
+          ? { ...item, lidaEm: resultado.valor.lidaEm }
+          : item,
+      ),
+    );
   };
 
   const acaoRapida = async (notificacao: Notificacao) => {
@@ -78,7 +81,18 @@ export const useAvisos = (
       setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
       return;
     }
-    atualizarItem(resultado.valor);
+    setItens((atuais) =>
+      atuais.map((item) =>
+        item.id === resultado.valor.id
+          ? {
+              ...item,
+              lidaEm:
+                item.lidaEm === null ? resultado.valor.lidaEm : item.lidaEm,
+              acaoRapida: resultado.valor.acaoRapida,
+            }
+          : item,
+      ),
+    );
   };
 
   const marcarTodas = async () => {
@@ -90,17 +104,27 @@ export const useAvisos = (
       setErro(`Não conseguimos marcar como lidos: ${resultado.mensagem}`);
       return;
     }
-    const lidas = new Map(resultado.valor.itens.map((item) => [item.id, item]));
-    setItens((atuais) =>
-      atuais.map((item) => {
-        const lida = lidas.get(item.id);
-        return lida === undefined ? item : lida;
-      }),
-    );
+    setItens((atuais) => {
+      const ids = new Set(resultado.valor.itens.map((item) => item.id));
+      return [
+        ...atuais.filter((item) => !ids.has(item.id)),
+        ...resultado.valor.itens.map((atualizada) => {
+          const item = atuais.find((atual) => atual.id === atualizada.id);
+          return item === undefined
+            ? atualizada
+            : {
+                ...item,
+                lidaEm: item.lidaEm === null ? atualizada.lidaEm : item.lidaEm,
+              };
+        }),
+      ];
+    });
   };
 
   const receber = (nova: Notificacao) =>
-    setItens((atuais) => [nova, ...atuais]);
+    setItens((atuais) =>
+      atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais],
+    );
 
   return {
     itens,
@@ -182,7 +206,12 @@ export function ItemAviso({
   aoAcaoRapida: () => void;
 }) {
   const nova = notificacao.lidaEm === null;
-  const Icone = notificacao.tipo === "evento" ? CalendarDays : NotebookPen;
+  const Icone =
+    notificacao.tipo === "evento"
+      ? CalendarDays
+      : notificacao.tipo === "prioridade"
+        ? BookOpen
+        : NotebookPen;
   return (
     <div className="relative flex gap-3 rounded-quadro p-3 transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-dark hover:bg-cinza-50">
       <span

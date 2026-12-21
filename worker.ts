@@ -6,6 +6,7 @@ import interfaceSSR from "./packages/ui/src/entrada-ssr";
 export {
   AgendaMind,
   HashSenha,
+  NotificacoesDaEmpresa,
   QrSessao,
 } from "./packages/servidor/src/worker";
 

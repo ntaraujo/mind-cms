@@ -4,6 +4,7 @@ import {
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   jornadaIdSchema,
   reflexaoIdSchema,
   usuarioIdSchema,
@@ -32,7 +33,7 @@ export const aulaPublicadaProgressoSchema = z.discriminatedUnion("tipo", [
     id: aulaIdSchema,
     tipo: z.literal("video"),
     duracaoMinutos: z.number().nonnegative(),
-    duracaoSegundos: z.number().positive(),
+    duracaoSegundos: z.number().positive().nullable(),
   }),
 ]);
 export type AulaPublicadaProgresso = z.infer<
@@ -152,8 +153,12 @@ export const atividadeAulaProgressoSchema = z.strictObject({
   concluidaEm: z.iso.datetime().nullable(),
 });
 
+export const matriculaRecomendacaoSchema = matriculaSchema.extend({
+  concluidaEm: z.iso.datetime().nullable(),
+});
+
 export const progressoRecomendacaoSchema = z.strictObject({
-  matriculas: z.array(matriculaSchema).readonly(),
+  matriculas: z.array(matriculaRecomendacaoSchema).readonly(),
   aulas: z.array(atividadeAulaProgressoSchema).readonly(),
   aulasComReflexao: z.array(aulaIdSchema).readonly(),
 });
@@ -164,7 +169,7 @@ export const progressoDoAlunoSchema = z.strictObject({
   aulas: z.array(atividadeAulaProgressoSchema).readonly(),
   cursos: z
     .array(
-      matriculaSchema.extend(
+      matriculaRecomendacaoSchema.extend(
         progressoCursoSchema.pick({
           aulasConcluidas: true,
           totalAulas: true,
@@ -248,6 +253,11 @@ export const trechoAssistidoSchema = z
 export type TrechoAssistido = z.infer<typeof trechoAssistidoSchema>;
 
 const entradaAula = z.strictObject({ aulaId: aulaIdSchema });
+const titularEsperado = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  empresaId: empresaIdSchema,
+});
+export type TitularProgresso = z.infer<typeof titularEsperado>;
 
 export const progressoContrato = {
   matricular: rotaAutenticada((base) =>
@@ -270,7 +280,9 @@ export const progressoContrato = {
       .output(progressoCursoSchema),
   ),
   daAula: rotaAutenticada((base) =>
-    base.input(entradaAula).output(progressoAulaSchema),
+    base
+      .input(entradaAula.extend({ titular: titularEsperado }))
+      .output(progressoAulaSchema),
   ),
   concluirAulaTexto: rotaAutenticada((base) =>
     base.input(entradaAula).output(resultadoAcaoProgressoSchema),
@@ -280,6 +292,7 @@ export const progressoContrato = {
       .input(
         z.strictObject({
           aulaId: aulaIdSchema,
+          titular: titularEsperado,
           posicaoSegundos: z.number().nonnegative(),
           trechos: z.array(trechoAssistidoSchema).readonly(),
         }),

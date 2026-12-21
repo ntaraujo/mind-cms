@@ -1,4 +1,23 @@
-import type { ArquivosConteudo } from "@mind/mock";
+import type { ArquivosConteudo, DemonstracaoMock } from "@mind/mock";
+import {
+  montarAgendaMetricas,
+  selecionarTurmaDemonstracao,
+} from "../../../seed/src/agenda";
+import { montarAulasAoVivo } from "../../../seed/src/aulas-ao-vivo";
+import {
+  montarMarcosPublicacaoDemonstracao,
+  projetarFatosProgressoDemonstracao,
+  projetarFatosProgressoIndividual,
+} from "../../../seed/src/plano-progresso";
+
+export const demonstracao = {
+  montarAgendaMetricas,
+  selecionarTurmaDemonstracao,
+  montarAulasAoVivo,
+  montarMarcosPublicacaoDemonstracao,
+  projetarFatosProgressoDemonstracao,
+  projetarFatosProgressoIndividual,
+} satisfies DemonstracaoMock;
 
 /**
  * Os arquivos do conteúdo da #5 que o mock no navegador lê. Este módulo só
@@ -10,6 +29,9 @@ const brutos = import.meta.glob<string>(
     "../../../seed/conteudo/cursos/*.md",
     "../../../seed/conteudo/jornadas.md",
     "../../../seed/conteudo/bem-estar/questionario.json",
+    "../../../seed/conteudo/demonstracao/regras-recomendacao.json",
+    "../../../seed/conteudo/demonstracao/participantes.json",
+    "../../../seed/conteudo/demonstracao/historico-individual.json",
     "../../../seed/conteudo/documentos/*.md",
   ],
   { query: "?raw", import: "default", eager: true },

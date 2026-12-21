@@ -17,7 +17,7 @@ function TelaNotificacoes() {
   const caixa = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const avisos = useAvisos(cliente, caixa.itens);
-  const conexao = useNotificacoesNovas(cliente, avisos.receber);
+  const conexao = useNotificacoesNovas(cliente, caixa.cursor, avisos.receber);
   const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
 
   return (

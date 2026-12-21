@@ -8,7 +8,7 @@ import {
   usuarioIdSchema,
 } from "./ids";
 import { aulasPorSemanaSchema } from "./progresso";
-import { rotaAutenticada, rotaSessaoOuChaveApi } from "./rota";
+import { rotaAutenticada, rotaServico, rotaSessaoOuChaveApi } from "./rota";
 
 const identificadorConfiguravel = z.string().min(1);
 
@@ -213,6 +213,46 @@ const minhaConfiguracaoSchema = z.strictObject({
     .readonly(),
 });
 export type MinhaConfiguracao = z.infer<typeof minhaConfiguracaoSchema>;
+
+const origemAtribuicaoSchema = z.strictObject({
+  camada: z.union([
+    alvoGlobalConfiguracaoSchema.shape.camada,
+    ...alvoDaEmpresaConfiguracaoSchema.options.map((alvo) => alvo.shape.camada),
+  ]),
+  tipo: z.union(
+    origemSobrescritaSchema.options.map((origem) => origem.shape.tipo),
+  ),
+});
+
+export const atribuicoesRecomendacaoSchema = z.strictObject({
+  obrigatorios: z
+    .array(
+      valorObrigatoriaSchema.shape.valor.extend({
+        origem: origemAtribuicaoSchema,
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+  prioridades: z
+    .array(
+      valorPrioridadeSchema.shape.valor.extend({
+        origem: origemAtribuicaoSchema,
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+});
+export type AtribuicoesRecomendacao = z.infer<
+  typeof atribuicoesRecomendacaoSchema
+>;
+export const configuracaoServicoContrato = {
+  atribuicoesRecomendacao: rotaServico((base) =>
+    base.output(atribuicoesRecomendacaoSchema),
+  ),
+};
+export type LerAtribuicoesRecomendacao = (
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) => Promise<AtribuicoesRecomendacao>;
 
 export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
   "metaSemanalPadrao",
@@ -422,6 +462,60 @@ export const resolverMinhaConfiguracao = (
         dado.chave === "prioridadeTrilha"
           ? [{ ...dado.valor, textoVisivel }]
           : [],
+    ),
+  };
+};
+
+export const resolverAtribuicoesRecomendacao = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): AtribuicoesRecomendacao => {
+  const vencedoras = (chave: "trilhaObrigatoria" | "prioridadeTrilha") =>
+    resolverCadeiasConfiguracao(
+      chave,
+      registros.filter((registro) => registro.dado.chave === chave),
+      agora,
+    ).map(({ vencedora }) => vencedora);
+  return projetarAtribuicoesRecomendacao(
+    vencedoras("trilhaObrigatoria"),
+    vencedoras("prioridadeTrilha"),
+  );
+};
+
+export const projetarAtribuicoesRecomendacao = (
+  obrigatorios: readonly PassoConfiguracao[],
+  prioridades: readonly PassoConfiguracao[],
+): AtribuicoesRecomendacao => {
+  return {
+    obrigatorios: obrigatorios.flatMap((vencedora) =>
+      vencedora.dado.chave === "trilhaObrigatoria" &&
+      vencedora.alvo.camada !== "padrao"
+        ? [
+            {
+              ...vencedora.dado.valor,
+              origem: {
+                camada: vencedora.alvo.camada,
+                tipo: vencedora.origem.tipo,
+              },
+              textoVisivel: vencedora.textoVisivel,
+            },
+          ]
+        : [],
+    ),
+    prioridades: prioridades.flatMap((vencedora) =>
+      vencedora.dado.chave === "prioridadeTrilha" &&
+      vencedora.alvo.camada !== "padrao"
+        ? [
+            {
+              ...vencedora.dado.valor,
+              origem: {
+                camada: vencedora.alvo.camada,
+                tipo: vencedora.origem.tipo,
+              },
+              textoVisivel: vencedora.textoVisivel,
+            },
+          ]
+        : [],
     ),
   };
 };

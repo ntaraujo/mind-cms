@@ -1,6 +1,10 @@
-import { ORPCError, createRouterClient } from "@orpc/server";
+import { ORPCError, createRouterClient, implement } from "@orpc/server";
+import { Effect } from "effect";
 import { criarAcervoMock } from "./conteudo-dados";
 import { criarLeiturasMockConteudo, criarMockConteudo } from "./conteudo";
+import { criarRotasPublicacaoServicoMock } from "./conteudo-publicacao-servico";
+import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
+import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
   aplicarMascaramento,
@@ -8,61 +12,86 @@ import {
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
+  historicoIndividualDemonstracaoSchema,
   questionarioBemEstarSchema,
+  projetarFontesRecomendacao,
+  decidirRecomendacao,
+  resolverAtribuicoesRecomendacao,
   sessaoNoPacote,
   type ContextoAutenticado,
+  type ContextoInicialServico,
+  type FalhaConsumoEventoMock,
   type AulaId,
+  type ArquivoMidiaId,
   type ClienteContrato,
   type CursoId,
   type EventoAoVivoResumo,
   type EmpresaId,
-  type InicioAluno,
+  type InicioAdministrativo,
   type Jornada,
   type Origem,
   type PerfilAluno,
-  type Sobrescrita,
   type UsuarioId,
+  type AgendaDemonstracao,
+  type ParticipantesDemonstracao,
 } from "@mind/contrato";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import {
   criarIdentidadeNavegador,
+  criarProjecaoIdentidadeMock,
   pessoaMock,
   type CookieSessao,
   type PessoaMock,
 } from "./identidade-navegador";
 import {
   acaoDoAplique,
+  caminhoLegendas,
+  carregarLegendasIniciais,
+  caminhoVideo,
   type ArquivosConteudo,
   type AulaCatalogo,
   type CursoCatalogo,
 } from "./dados/catalogo";
-import {
-  regrasRecomendacao,
-  usuariosMock,
-  type UsuarioMock,
-} from "./dados/contas";
+import { criarUsuariosMock, type UsuarioMock } from "./dados/contas";
+import { criarGruposMembrosDashboard } from "./dados/membros-dashboard";
+import { carregarParticipantesDemonstracaoMock } from "./dados/participantes-demonstracao";
+import { montarPerfisIniciaisDemonstracao } from "./dados/perfis-iniciais-demonstracao";
 import { criarMockEmpresas, empresasIniciais } from "./empresas";
+import { criarMockPacoteVigentePorFato } from "./empresas-servico";
 import { EstadoProgresso } from "./estado";
 import { criarChavesApiMock } from "./identidade-chaves";
 import { criarMockIntegracoes } from "./integracoes";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
+import { criarRotaVinculoMock } from "./identidade-vinculo";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
-import { calcularDashboardMock } from "./metricas";
+import { calcularDashboardMock, criarDadosMetricasMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
 import { criarMockConfiguracao } from "./configuracao";
 import { criarMockBemEstar } from "./bem-estar";
 import { criarMockEventosAoVivo } from "./eventos-ao-vivo";
+import { historiaEventosAoVivo } from "./eventos-ao-vivo-dados";
 import { criarMockNotificacoes } from "./notificacoes";
-import { criarMockPrivacidade } from "./privacidade";
+import {
+  criarMockPrivacidade,
+  criarProjecaoPedidosPrivacidadeMock,
+} from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
-import { SaidaEventos } from "./saida";
+import { carregarRegrasRecomendacao } from "./regras-recomendacao";
+import { criarCoordenacaoTitularMock, SaidaEventos } from "./saida";
 import { criarRotasTutorMock } from "./tutor";
+import { criarMockQualidadeTutor } from "./qualidade-tutor";
+import { criarRotasConteudoPorFatoMock } from "./conteudo-fato-servico";
+import { criarRotasProgressoPorFatoMock } from "./progresso-servico";
+import { criarRotasConfiguracaoPorFatoMock } from "./configuracao-servico";
+import { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
+import { criarClientePublicacaoTutorMock } from "./tutor-cliente-publicacao";
+import { criarComposicaoIndiceTutorMock } from "./tutor-indice-composicao";
 import { criarRotasVisaoAluno } from "./visao-aluno";
 import {
-  fontesDasAulasTutorMock,
-  fontesDosDocumentosTutorMock,
-} from "./tutor-fontes";
+  consumirFatoColetivoRecomendacaoMock,
+  criarConsumoRecomendacaoMock,
+} from "./recomendacao-consumo";
 
 /** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
 const empresaDoDashboard = (
@@ -96,23 +125,72 @@ const ORIGEM_PROGRESSO: Origem = {
   definidaPor: "progresso do aluno",
   textoVisivel: null,
 };
-const origemRegra = (regra: string, textoVisivel: string): Origem => ({
-  camada: "global",
-  definidaPor: `regra de recomendação: ${regra}`,
-  textoVisivel,
-});
-
 /**
  * O mock do contrato inteiro, em memória. Recebe os arquivos do conteúdo da
  * #5 e o cookie de sessão de quem o hospeda.
  */
-export const criarMockComUpload = (
+export interface DemonstracaoMock {
+  selecionarTurmaDemonstracao: (
+    participantes: ParticipantesDemonstracao,
+  ) => ParticipantesDemonstracao;
+  montarAgendaMetricas: (
+    referencia: Date,
+    turma: ParticipantesDemonstracao,
+  ) => AgendaDemonstracao;
+  montarAulasAoVivo: (
+    agenda: AgendaDemonstracao,
+  ) => Parameters<typeof criarAcervoMock>[1];
+  montarMarcosPublicacaoDemonstracao: (
+    referencia: Date,
+    agenda: AgendaDemonstracao,
+  ) => Parameters<typeof criarDadosMetricasMock>[7];
+  projetarFatosProgressoDemonstracao: Parameters<
+    typeof criarDadosMetricasMock
+  >[5];
+  projetarFatosProgressoIndividual: (
+    referencia: Date,
+    historico: ConstructorParameters<typeof EstadoProgresso>[6],
+    cursos: readonly {
+      cursoId: CursoCatalogo["base"]["id"];
+      jornadaId: CursoCatalogo["base"]["jornadaId"];
+      aulas: readonly {
+        aulaId: AulaCatalogo["publicada"]["id"];
+        tipo: AulaCatalogo["publicada"]["tipo"];
+      }[];
+    }[],
+    marcos: Parameters<typeof criarDadosMetricasMock>[7],
+  ) => Parameters<typeof criarDadosMetricasMock>[6];
+}
+
+export const criarMockComUpload = async (
   arquivos: ArquivosConteudo,
+  demonstracao: DemonstracaoMock,
   cookie: CookieSessao,
   resolverChaveApiDoHospedeiro: ResolvedorContextos["chaveApi"],
   lerCredencialChaveApi: () => string | null,
-  contasIniciais: readonly UsuarioMock[] = usuariosMock,
+  origem: string,
+  transporte: "navegador" | "http",
+  lerAcervo: Parameters<typeof carregarLegendasIniciais>[0],
+  ...contas: [] | [readonly UsuarioMock[]]
 ) => {
+  const participantes = carregarParticipantesDemonstracaoMock(arquivos);
+  const grupos = criarGruposMembrosDashboard(participantes);
+  const partida = new Date();
+  const turma = demonstracao.selecionarTurmaDemonstracao(participantes);
+  const agendaMetricas = demonstracao.montarAgendaMetricas(partida, turma);
+  const marcosPublicacao = demonstracao.montarMarcosPublicacaoDemonstracao(
+    partida,
+    agendaMetricas,
+  );
+  const contasIniciais =
+    contas.length === 0 ? criarUsuariosMock(grupos) : contas[0];
+  const regrasPorEmpresa = carregarRegrasRecomendacao(arquivos);
+  const regrasDaEmpresa = (empresaId: EmpresaId) => {
+    const regras = regrasPorEmpresa.get(empresaId);
+    if (regras === undefined)
+      throw new Error("Regras de recomendação da empresa ausentes");
+    return regras;
+  };
   const caminhoQuestionario = "bem-estar/questionario.json";
   const questionarioBruto = arquivos.get(caminhoQuestionario);
   if (questionarioBruto === undefined) {
@@ -123,8 +201,39 @@ export const criarMockComUpload = (
   const questionario = questionarioBemEstarSchema.parse(
     JSON.parse(questionarioBruto),
   );
-  const acervo = criarAcervoMock(arquivos);
+  const acervo = criarAcervoMock(
+    arquivos,
+    demonstracao.montarAulasAoVivo(agendaMetricas),
+  );
   const { catalogo } = acervo;
+  const historicoBruto = arquivos.get("demonstracao/historico-individual.json");
+  if (historicoBruto === undefined)
+    throw new Error("Histórico individual de demonstração ausente");
+  const historicoIndividual = historicoIndividualDemonstracaoSchema.parse(
+    JSON.parse(historicoBruto),
+  );
+  const dadosMetricas = criarDadosMetricasMock(
+    grupos,
+    catalogo,
+    partida,
+    turma,
+    agendaMetricas,
+    demonstracao.projetarFatosProgressoDemonstracao,
+    demonstracao.projetarFatosProgressoIndividual(
+      partida,
+      historicoIndividual,
+      [...catalogo.cursos.values()].map((curso) => ({
+        cursoId: curso.base.id,
+        jornadaId: curso.base.jornadaId,
+        aulas: curso.aulas.map((aula) => ({
+          aulaId: aula.publicada.id,
+          tipo: aula.publicada.tipo,
+        })),
+      })),
+      marcosPublicacao,
+    ),
+    marcosPublicacao,
+  );
   const empresas = new Map(
     empresasIniciais.map((empresa) => [empresa.id, empresa]),
   );
@@ -133,7 +242,23 @@ export const criarMockComUpload = (
   const saida = new SaidaEventos(({ eventoId, tipo }) => {
     console.error("Falha de entrega na saída do mock", { eventoId, tipo });
   });
-  const partida = new Date();
+  const { gate, iniciarTitular, autenticarTitular, consumirTitular } =
+    criarCoordenacaoTitularMock();
+  const celulaExclusao = saida.criarCelulaExclusao(
+    gate,
+    criarProjecaoIdentidadeMock(contasIniciais),
+    criarProjecaoPedidosPrivacidadeMock(),
+  );
+  const reportarExclusao = (registro: {
+    etapa: "cookie" | "despacho" | "privacidade";
+    desfecho: "falhou";
+  }) => {
+    console.error("Falha secundária de exclusão", {
+      etapa: registro.etapa,
+      desfecho: registro.desfecho,
+    });
+    return undefined;
+  };
   const chavesApi = criarChavesApiMock(saida);
   const resolverChaveApi: ResolvedorContextos["chaveApi"] = () => {
     const credencial = lerCredencialChaveApi();
@@ -142,36 +267,36 @@ export const criarMockComUpload = (
       : chavesApi.resolverChaveApi(credencial);
   };
   const mockIdentidade = criarIdentidadeNavegador(
-    contasIniciais,
+    celulaExclusao,
     cookie,
     resolverChaveApi,
     saida,
+    iniciarTitular,
+    reportarExclusao,
   );
   const estado = new EstadoProgresso(
     catalogo,
     empresas,
     contasIniciais.map(pessoaMock),
     saida,
+    acervo.cursosPublicadosDaJornada,
+    dadosMetricas,
+    historicoIndividual,
+    partida,
   );
-  const origemConfigurada = (reg: Sobrescrita): Origem => ({
-    camada: reg.alvo.camada,
-    definidaPor:
-      reg.origem.tipo === "usuario"
-        ? estado.aluno(reg.origem.usuarioId).usuario.nome
-        : reg.origem.tipo === "chaveApi"
-          ? "Integração da empresa"
-          : reg.alvo.camada === "global"
-            ? "Configuração da plataforma"
-            : estado.nomeDaEmpresa(reg.alvo.empresaId),
-    textoVisivel: reg.textoVisivel,
-  });
-  const perfis = criarMockPerfilInicial(
-    catalogo,
+  const perfisIniciais = new Map(
     contasIniciais.map((usuario): [UsuarioId, PerfilAluno | null] => [
       usuario.id,
       usuario.perfil,
     ]),
   );
+  if (contas.length === 0) {
+    for (const { usuarioId, perfil } of montarPerfisIniciaisDemonstracao(
+      participantes,
+    ))
+      perfisIniciais.set(usuarioId, perfil);
+  }
+  const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
   saida.ouvir((evento) => {
     if (evento.tipo === "usuario.criado") {
       const pessoa = mockIdentidade.pessoa(evento.payload.usuarioId);
@@ -181,7 +306,7 @@ export const criarMockComUpload = (
       estado.adicionarUsuario(pessoa);
     }
     if (evento.tipo === "privacidade.exclusao_solicitada") {
-      estado.excluirUsuario(evento.empresa, evento.payload.usuarioId);
+      estado.excluirUsuario(evento.payload.usuarioId);
       perfis.excluir(evento.payload.usuarioId);
     }
   });
@@ -189,8 +314,7 @@ export const criarMockComUpload = (
   const definidores = criarDefinidores(resolver);
   const { publica, autenticada } = definidores;
   const mockEmpresas = criarMockEmpresas(autenticada, empresas);
-  const clienteEmpresas: ClienteContrato["empresas"] =
-    createRouterClient(mockEmpresas);
+  const clienteEmpresas = createRouterClient(mockEmpresas);
   const lerPacoteConteudo = async () =>
     (await clienteEmpresas.configuracao()).pacote;
   const mockConteudo = criarMockConteudo(
@@ -198,38 +322,395 @@ export const criarMockComUpload = (
     acervo,
     lerPacoteConteudo,
     (empresa, em, fato) => saida.registrar(empresa, em, fato),
+    (contexto) => lerPacoteDaEmpresa(contexto.empresaId),
   );
+  const prepararContextoTutor = (contexto: ContextoAutenticado) => {
+    const tokenDaRequisicao = cookie.ler();
+    const sessaoAtual = () => {
+      const atual = resolver.autenticado();
+      if (
+        atual === null ||
+        cookie.ler() !== tokenDaRequisicao ||
+        atual.usuarioId !== contexto.usuarioId ||
+        atual.empresaId !== contexto.empresaId ||
+        !atual.papeis.includes("aluno")
+      ) {
+        return null;
+      }
+      return atual;
+    };
+    const verificarSessao = () => {
+      if (sessaoAtual() === null) throw new ORPCError("UNAUTHORIZED");
+    };
+    const definidoresDaSessao = criarDefinidores({
+      ...resolver,
+      autenticado: sessaoAtual,
+    });
+    const clienteEmpresasDaSessao = createRouterClient(
+      criarMockEmpresas(definidoresDaSessao.autenticada, empresas),
+    );
+    const buscar = criarBuscaIndexadaTutorMock(indiceTutor, () => {
+      const { conteudoVersoes } = criarMockConteudo(
+        definidoresDaSessao.autenticada,
+        acervo,
+        async () => (await clienteEmpresasDaSessao.configuracao()).pacote,
+        (empresa, em, fato) => saida.registrar(empresa, em, fato),
+        (sessao) => lerPacoteDaEmpresa(sessao.empresaId),
+      );
+      return createRouterClient(conteudoVersoes);
+    });
+    return {
+      verificarSessao,
+      buscar: async (signal: AbortSignal) => {
+        const fontes = await buscar(contexto, signal, "todas");
+        verificarSessao();
+        return fontes;
+      },
+      buscarAulas: async (signal: AbortSignal) => {
+        const fontes = await buscar(contexto, signal, "aulas");
+        verificarSessao();
+        return fontes;
+      },
+      retencaoMs: async (signal: AbortSignal) => {
+        const { retencao } = await clienteEmpresasDaSessao.configuracao(
+          undefined,
+          { signal },
+        );
+        signal.throwIfAborted();
+        verificarSessao();
+        return retencao.conversasTutorDias * DIA_MS;
+      },
+    };
+  };
   const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
+  const clienteConfiguracao = createRouterClient(mockConfiguracao.router);
+  const limiteVideoDaSessao = async () =>
+    (await clienteConfiguracao.minhaConfiguracao({})).limiteConclusaoVideo;
   const privacidade = criarMockPrivacidade(
     resolver,
     (entrada): Promise<null> =>
-      createRouterClient(identidade).removerTitular(entrada),
+      createRouterClient(identidade, {
+        context: { capacidadeServico: null },
+      }).removerTitular(entrada),
     saida,
     async (empresaId) =>
       (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+    (contexto, registrar) =>
+      Effect.runPromise(
+        Effect.scoped(
+          iniciarTitular(contexto.usuarioId, contexto.empresaId).pipe(
+            Effect.map(registrar),
+          ),
+        ),
+      ),
+    autenticarTitular,
+    consumirTitular,
+    celulaExclusao,
+    reportarExclusao,
   );
-  const identidade = mockIdentidade.criarRotas(privacidade.resolverExclusao);
+  const consentimentoCheckin =
+    privacidade.criarRotaConsentimentoCheckin(autenticarTitular);
+  const identidade = mockIdentidade.criarRotas(
+    privacidade.resolverExclusao,
+    (contexto) =>
+      privacidade.criarClienteAuditoriaServico(resolver.servico, contexto),
+    privacidade.autorizarConfirmacaoExclusao,
+    privacidade.prepararConfirmacaoExclusao,
+  );
+  const recomendacaoMock = criarConsumoRecomendacaoMock(
+    saida,
+    async (evento, signal, confirmar) => {
+      signal.throwIfAborted();
+      const capacidadeServico = {};
+      let ativa = true;
+      const revogar = () => {
+        ativa = false;
+      };
+      signal.addEventListener("abort", revogar, { once: true });
+      const autenticar: ResolvedorContextos["servico"] = (capacidade) =>
+        ativa && capacidade === capacidadeServico
+          ? { servico: "recomendacao", fato: evento }
+          : null;
+      const contexto = { capacidadeServico };
+      const definidoresTentativa = criarDefinidores({
+        ...resolver,
+        servico: autenticar,
+      });
+      const criarAuditoria = (contextoServico: ContextoInicialServico) =>
+        privacidade.criarClienteAuditoriaServico(autenticar, contextoServico);
+      const vinculo = criarRotaVinculoMock(
+        definidoresTentativa,
+        (empresaId, usuarioId) =>
+          mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
+        criarAuditoria,
+      );
+      const criarVinculo = (contextoServico: ContextoInicialServico) =>
+        createRouterClient(vinculo, { context: contextoServico });
+      const pacote = criarMockPacoteVigentePorFato(
+        definidoresTentativa.comServico,
+        empresas,
+        criarVinculo,
+        criarAuditoria,
+      );
+      const conteudo = createRouterClient(
+        criarRotasConteudoPorFatoMock(
+          definidoresTentativa,
+          acervo,
+          (context) => createRouterClient(pacote, { context }),
+          autenticar,
+        ),
+        { context: contexto },
+      );
+      const configuracao = createRouterClient(
+        criarRotasConfiguracaoPorFatoMock(
+          definidoresTentativa.comServico,
+          mockConfiguracao,
+          autenticar,
+          criarVinculo,
+          criarAuditoria,
+        ),
+        { context: contexto },
+      );
+      const progresso = createRouterClient(
+        criarRotasProgressoPorFatoMock(
+          definidoresTentativa.comServico,
+          estado,
+          autenticar,
+          criarVinculo,
+        ),
+        { context: contexto },
+      );
+      try {
+        const lerMarcador = createRouterClient(
+          privacidade.criarRotaMarcadorRecomendacao(autenticar),
+          { context: contexto },
+        );
+        const marcador = await lerMarcador(undefined, { signal });
+        if (marcador.situacao === "marcado") return;
+        const catalogo = await conteudo.catalogo(undefined, { signal });
+        const atribuicoes = await configuracao.atribuicoesRecomendacao(
+          undefined,
+          {
+            signal,
+          },
+        );
+        const matriculas = await progresso.matriculasRecomendacao(undefined, {
+          signal,
+        });
+        signal.throwIfAborted();
+        const atual = autenticar(capacidadeServico);
+        if (
+          atual === null ||
+          atual.servico !== "recomendacao" ||
+          atual.fato !== evento
+        )
+          throw new Error("Capacidade de recomendação revogada");
+        confirmar(
+          projetarFontesRecomendacao(
+            catalogo.jornadas,
+            atribuicoes,
+            matriculas,
+          ),
+        );
+      } finally {
+        signal.removeEventListener("abort", revogar);
+        revogar();
+      }
+    },
+    (usuarioId) => {
+      const perfil = perfis.ler(usuarioId);
+      return perfil.estado === "respondido" ? perfil.perfil : null;
+    },
+    regrasDaEmpresa,
+  );
+  saida.ouvirAssincrono((evento, signal) => {
+    switch (evento.tipo) {
+      case "matricula.criada":
+      case "aula.concluida":
+      case "curso.concluido":
+      case "trilha.concluida":
+      case "sinal.recebido":
+        return recomendacaoMock.consumir(evento, signal);
+      case "evento.agendado":
+      case "configuracao.alterada":
+        return consumirFatoColetivoRecomendacaoMock(evento);
+      default:
+        return Effect.void;
+    }
+  });
+  saida.ouvirAssincrono((evento, signal) => {
+    if (evento.tipo !== "presenca.registrada") return Effect.void;
+    return Effect.tryPromise({
+      try: async () => {
+        signal.throwIfAborted();
+        const capacidadeServico = {};
+        let ativa = true;
+        const revogar = () => {
+          ativa = false;
+        };
+        signal.addEventListener("abort", revogar, { once: true });
+        const autenticar: ResolvedorContextos["servico"] = (capacidade) =>
+          ativa && capacidade === capacidadeServico
+            ? { servico: "progresso", fato: evento }
+            : null;
+        const contexto = { capacidadeServico };
+        const definidoresTentativa = criarDefinidores({
+          ...resolver,
+          servico: autenticar,
+        });
+        const criarAuditoria = (contextoServico: ContextoInicialServico) =>
+          privacidade.criarClienteAuditoriaServico(autenticar, contextoServico);
+        const vinculo = criarRotaVinculoMock(
+          definidoresTentativa,
+          (empresaId, usuarioId) =>
+            mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
+          criarAuditoria,
+        );
+        const criarVinculo = (contextoServico: ContextoInicialServico) =>
+          createRouterClient(vinculo, { context: contextoServico });
+        const pacote = criarMockPacoteVigentePorFato(
+          definidoresTentativa.comServico,
+          empresas,
+          criarVinculo,
+          criarAuditoria,
+        );
+        const conteudo = createRouterClient(
+          criarRotasConteudoPorFatoMock(
+            definidoresTentativa,
+            acervo,
+            (contextoServico) =>
+              createRouterClient(pacote, { context: contextoServico }),
+            autenticar,
+          ),
+          { context: contexto },
+        );
+        try {
+          const publicacao = await conteudo.presenca(undefined, { signal });
+          const aula = publicacao.curso.aulas.find(
+            (item) => item.id === evento.payload.aulaId,
+          );
+          if (aula === undefined)
+            throw new Error("Aula da presença fora do curso publicado");
+          signal.throwIfAborted();
+          estado.aplicarPresenca(evento);
+        } finally {
+          signal.removeEventListener("abort", revogar);
+          revogar();
+        }
+      },
+      catch: (causa): FalhaConsumoEventoMock => ({
+        _tag: "FalhaPresencaProgressoMock",
+        causa,
+      }),
+    });
+  });
   const mockPrivacidade = privacidade.router;
   const empresaExiste = (empresaId: EmpresaId) =>
     clienteEmpresas.existe({ empresaId });
+  const arquivosAcervo = new Map<
+    ArquivoMidiaId,
+    { tipo: "video" | "transcricao"; caminho: string }
+  >();
+  for (const aula of catalogo.aulas.values()) {
+    for (const bloco of aula.publicada.blocos) {
+      if (bloco.tipo !== "video") continue;
+      arquivosAcervo.set(bloco.arquivoId, {
+        tipo: "video",
+        caminho: caminhoVideo(aula.slug),
+      });
+      arquivosAcervo.set(bloco.legendaId, {
+        tipo: "transcricao",
+        caminho: caminhoLegendas(aula.slug),
+      });
+    }
+  }
+  const conteudoDaSessao = (contexto: ContextoAutenticado) => {
+    const { autenticada: autenticadaDaSessao } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+      servico: resolver.servico,
+    });
+    const empresasDaSessao = createRouterClient(
+      criarMockEmpresas(autenticadaDaSessao, empresas),
+    );
+    return createRouterClient(
+      criarLeiturasMockConteudo(
+        autenticadaDaSessao,
+        acervo,
+        async () => (await empresasDaSessao.configuracao()).pacote,
+      ),
+    );
+  };
+  const cargaLegendas = await carregarLegendasIniciais(lerAcervo, catalogo);
   const midia = criarMidiaMock(
     definidores,
-    () => "indisponivel",
+    async (contexto, arquivoId) =>
+      (
+        await conteudoDaSessao(contexto).autorizarMidia({
+          arquivosIds: [arquivoId],
+        })
+      ).includes(arquivoId)
+        ? "aprovada"
+        : "negada",
     resolver.autenticado,
     cookie.ler,
     saida,
     empresaExiste,
+    arquivosAcervo,
+    cargaLegendas.referencias,
+    origem,
+    transporte,
+    lerAcervo,
   );
+  const indiceTutor = criarComposicaoIndiceTutorMock(
+    saida,
+    acervo.publicacoesIniciais,
+    cargaLegendas.legendas,
+    (contexto, autenticar) =>
+      criarClientePublicacaoTutorMock(
+        acervo,
+        resolver,
+        autenticar,
+        contexto,
+        midia.lerArquivoTutor,
+      ),
+  );
+  for (const falha of indiceTutor.diagnosticosTranscricaoInicial) {
+    console.error("Falha de transcrição inicial do Tutor mock", falha);
+  }
   const clienteMidia = createRouterClient(midia.rotas);
+  const lerMidia = async (
+    contexto: ContextoAutenticado,
+    arquivoId: ArquivoMidiaId,
+  ) => {
+    const { autenticada: autenticadaDaSessao } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+      servico: resolver.servico,
+    });
+    const cliente = createRouterClient(
+      midia.criarRotas(autenticadaDaSessao, async (ator, id) =>
+        (
+          await conteudoDaSessao(ator).autorizarMidia({ arquivosIds: [id] })
+        ).includes(id)
+          ? "aprovada"
+          : "negada",
+      ),
+    );
+    return (
+      await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
+    ).urlLeitura;
+  };
+  const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
   const mockEventosAoVivo = criarMockEventosAoVivo(
     definidores,
     lerPacoteDaEmpresa,
-    (empresa, quando, evento) => saida.registrar(empresa, quando, evento),
-    (consumir) => saida.ouvir(consumir),
+    saida,
     (empresaId, usuarioId) =>
       mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
     empresaExiste,
     clienteMidia.verificarGravacao,
+    historiaEventos,
   );
   const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
     createRouterClient(mockEventosAoVivo);
@@ -283,8 +764,8 @@ export const criarMockComUpload = (
     ...resumo
   }: AgendaFutura[number]): EventoAoVivoResumo => resumo;
 
-  const usuarioDe = (usuarioId: UsuarioId): PessoaMock =>
-    estado.aluno(usuarioId).usuario;
+  const usuarioDe = (empresaId: EmpresaId, usuarioId: UsuarioId): PessoaMock =>
+    estado.aluno(empresaId, usuarioId).usuario;
 
   const jornadaDe = (curso: CursoCatalogo): Jornada => {
     const jornada = catalogo.jornadas.find(
@@ -314,152 +795,72 @@ export const criarMockComUpload = (
     return cursoVisivel(usuario, aula.cursoId) === undefined ? undefined : aula;
   };
 
-  const concluido = (usuario: PessoaMock, curso: CursoCatalogo) => {
-    const progresso = estado.progressoCurso(usuario.id, curso);
-    return progresso.aulasConcluidas === progresso.totalAulas;
-  };
-
-  const priorizados = (
-    candidatos: readonly CursoCatalogo[],
-    atribuicoes: readonly Sobrescrita[],
-  ) => {
-    const lista: { cursoId: CursoId; motivo: string | null; origem: Origem }[] =
-      [];
-    const prioridades = atribuicoes
-      .flatMap((reg) =>
-        reg.dado.chave === "prioridadeTrilha"
-          ? [
-              {
-                reg,
-                objeto: reg.dado.valor.objeto,
-                prioridade: reg.dado.valor.prioridade,
-              },
-            ]
-          : [],
-      )
-      .sort((a, b) => b.prioridade - a.prioridade);
-    for (const { reg, objeto } of prioridades) {
-      for (const curso of candidatos) {
-        const corresponde =
-          objeto.tipo === "curso"
-            ? objeto.cursoId === curso.base.id
-            : objeto.jornadaId === curso.base.jornadaId;
-        if (
-          !corresponde ||
-          lista.some((item) => item.cursoId === curso.base.id)
-        )
-          continue;
-        lista.push({
-          cursoId: curso.base.id,
-          motivo: reg.textoVisivel,
-          origem: origemConfigurada(reg),
-        });
-      }
-    }
-    return lista;
-  };
-
-  const recomendados = (
-    usuario: PessoaMock,
-    excluir: ReadonlySet<CursoId>,
-    atribuicoes: readonly Sobrescrita[],
-  ) => {
-    const registros = estado.registros(usuario.id);
-    const naoIniciado = (curso: CursoCatalogo) =>
-      curso.aulas.every((aula) => !registros.has(aula.resumo.id));
-    const candidatos = cursosVisiveis(usuario).filter(
-      (curso) => naoIniciado(curso) && !excluir.has(curso.base.id),
-    );
-    const prioridades = priorizados(candidatos, atribuicoes);
-    const cursosPriorizados = new Set(
-      prioridades.map(({ cursoId }) => cursoId),
-    );
-    const lista: InicioAluno["recomendados"][number][] = prioridades.flatMap(
-      ({ cursoId, motivo, origem }) =>
-        motivo === null ? [] : [{ cursoId, motivo, origem }],
-    );
-    const objetivos = perfis.objetivos(usuario.id);
-    for (const regra of regrasRecomendacao) {
-      if (!objetivos.includes(regra.objetivo)) continue;
-      const curso = candidatos.find((item) => item.slug === regra.cursoSlug);
-      if (
-        curso === undefined ||
-        cursosPriorizados.has(curso.base.id) ||
-        lista.some((item) => item.cursoId === curso.base.id)
-      ) {
-        continue;
-      }
-      lista.push({
-        cursoId: curso.base.id,
-        motivo: regra.motivo,
-        origem: origemRegra(`objetivo ${regra.objetivo}`, regra.motivo),
-      });
-    }
-    for (const jornada of catalogo.jornadas) {
-      const curso = candidatos.find(
-        (item) => item.base.jornadaId === jornada.id,
-      );
-      if (
-        curso === undefined ||
-        cursosPriorizados.has(curso.base.id) ||
-        lista.some((item) => item.cursoId === curso.base.id)
-      ) {
-        continue;
-      }
-      const motivo = `Um bom começo para a jornada ${jornada.nome} · ${jornada.tema}.`;
-      lista.push({
-        cursoId: curso.base.id,
-        motivo,
-        origem: {
-          camada: "padrao",
-          definidaPor: "primeiro curso de jornada não começada",
-          textoVisivel: motivo,
-        },
-      });
-    }
-    return lista;
-  };
-
-  const inicio = (
-    usuario: PessoaMock,
-    agora: Date,
-    agenda: AgendaFutura,
-    atribuicoes: readonly Sobrescrita[],
-  ): InicioAluno => {
+  const decisaoAtual = (usuario: PessoaMock, agora: Date) => {
     const visiveis = cursosVisiveis(usuario);
-    const registros = estado.registros(usuario.id);
-
-    const obrigatorios = atribuicoes.flatMap(
-      (reg): InicioAluno["obrigatorios"][number][] => {
-        if (reg.dado.chave !== "trilhaObrigatoria") return [];
-        const { objeto, prazoEm } = reg.dado.valor;
-        const curso = visiveis.find((item) => item.base.id === objeto.cursoId);
-        if (curso === undefined || concluido(usuario, curso)) return [];
-        return [
-          {
-            cursoId: objeto.cursoId,
-            prazo: prazoEm,
-            origem: origemConfigurada(reg),
-          },
-        ];
-      },
+    const jornadas = catalogo.jornadas.flatMap((jornada) => {
+      const cursos = visiveis
+        .filter(({ base }) => base.jornadaId === jornada.id)
+        .map(({ base }) => {
+          const { descricao, objetivos, modulos, ...resumo } = base;
+          return { ...resumo, encontro: null };
+        });
+      return cursos.length === 0 ? [] : [{ jornada, cursos }];
+    });
+    const atribuicoes = resolverAtribuicoesRecomendacao(
+      mockConfiguracao.candidatos({
+        empresaId: usuario.empresaId,
+        alunoId: usuario.id,
+        recorte: null,
+      }),
+      agora.getTime(),
     );
+    const fontes = projetarFontesRecomendacao(
+      jornadas,
+      atribuicoes,
+      estado.paraRecomendacao(usuario.empresaId, usuario.id).matriculas,
+    );
+    const perfil = perfis.ler(usuario.id);
+    return decidirRecomendacao({
+      ...fontes,
+      perfil: perfil.estado === "respondido" ? perfil.perfil : null,
+      regras: regrasDaEmpresa(usuario.empresaId),
+      sinais: recomendacaoMock.sinais(usuario.empresaId, usuario.id),
+      agora: agora.toISOString(),
+    });
+  };
+  const inicio = (usuario: PessoaMock, agenda: AgendaFutura, agora: Date) => {
+    const visiveis = cursosVisiveis(usuario);
+    const registros = estado.registros(usuario.empresaId, usuario.id);
+    const decisao = decisaoAtual(usuario, agora);
 
-    const aulasVisiveis = visiveis.flatMap((curso) => curso.aulas);
-    const emAndamento = aulasVisiveis
-      .flatMap((aula) => {
-        const registro = registros.get(aula.resumo.id);
-        return registro !== undefined && registro.situacao === "em_andamento"
-          ? [{ aula, quando: registro.atualizadaEm.getTime() }]
-          : [];
-      })
-      .sort((a, b) => b.quando - a.quando);
-    const proximaDoCursoRecente = visiveis
+    const matriculas = estado.aluno(usuario.empresaId, usuario.id).matriculas;
+    const cursosParaContinuar = visiveis.filter((curso) => {
+      const matricula = matriculas.get(curso.base.id);
+      return matricula === undefined || matricula.concluidaEm === null;
+    });
+    const [continuarCandidato] = cursosParaContinuar
       .flatMap((curso) => {
-        const progresso = estado.progressoCurso(usuario.id, curso);
-        const proxima = curso.aulas.find(
-          (aula) => registros.get(aula.resumo.id)?.situacao !== "concluida",
+        const progresso = estado.resumoCurso(
+          usuario.empresaId,
+          usuario.id,
+          curso,
         );
+        const [parcial] = curso.aulas
+          .flatMap((aula) => {
+            const registro = registros.get(aula.resumo.id);
+            return registro !== undefined &&
+              registro.situacao === "em_andamento"
+              ? [{ aula, quando: registro.atualizadaEm.getTime() }]
+              : [];
+          })
+          .sort((a, b) => b.quando - a.quando);
+        const proxima =
+          parcial === undefined
+            ? curso.aulas.find(
+                (aula) =>
+                  registros.get(aula.resumo.id)?.situacao !== "concluida",
+              )
+            : parcial.aula;
         return progresso.ultimaAtividadeEm === null || proxima === undefined
           ? []
           : [
@@ -470,34 +871,14 @@ export const criarMockComUpload = (
             ];
       })
       .sort((a, b) => b.quando - a.quando);
-    const [continuarCandidato] = [...emAndamento, ...proximaDoCursoRecente];
     const continuarAula =
       continuarCandidato === undefined ? undefined : continuarCandidato.aula;
-
-    const reflexoes = estado.aluno(usuario.id).reflexoes;
-    const lembrete = aulasVisiveis
-      .flatMap((aula) => {
-        const registro = registros.get(aula.resumo.id);
-        const acao = acaoDoAplique(aula);
-        if (
-          registro === undefined ||
-          registro.concluidaEm === null ||
-          acao === null ||
-          reflexoes.some((reflexao) => reflexao.aulaId === aula.resumo.id) ||
-          agora.getTime() - registro.concluidaEm.getTime() >
-            JANELA_LEMBRETE_DIAS * DIA_MS
-        ) {
-          return [];
-        }
-        return [{ aula, acao, quando: registro.concluidaEm.getTime() }];
-      })
-      .sort((a, b) => b.quando - a.quando)[0];
 
     const [proximo] = agenda;
     const encontro = proximo === undefined ? undefined : semSessoes(proximo);
 
     return {
-      obrigatorios,
+      obrigatorios: decisao.obrigatorios,
       continuar:
         continuarAula === undefined
           ? null
@@ -517,6 +898,45 @@ export const criarMockComUpload = (
                 textoVisivel: null,
               },
             },
+      recomendados: decisao.recomendados.slice(0, MAXIMO_RECOMENDADOS),
+    } satisfies InicioAdministrativo;
+  };
+
+  const ordemCatalogo = (usuario: PessoaMock, agora: Date) =>
+    decisaoAtual(usuario, agora).catalogo;
+
+  const projetarInicioAdministrativo = async (
+    usuario: PessoaMock,
+    agora: Date,
+  ) =>
+    inicio(usuario, await agendaFuturaDoAluno(usuario.empresaId, agora), agora);
+  const projetarInicio = async (usuario: PessoaMock, agora: Date) => {
+    const base = await projetarInicioAdministrativo(usuario, agora);
+    const progresso = estado.paraRecomendacao(usuario.empresaId, usuario.id);
+    const registros = new Map(
+      progresso.aulas.map((aula) => [aula.aulaId, aula]),
+    );
+    const reflexoes = new Set(progresso.aulasComReflexao);
+    const lembrete = cursosVisiveis(usuario)
+      .flatMap((curso) => curso.aulas)
+      .flatMap((aula) => {
+        const registro = registros.get(aula.resumo.id);
+        const acao = acaoDoAplique(aula);
+        if (
+          registro === undefined ||
+          registro.concluidaEm === null ||
+          acao === null ||
+          reflexoes.has(aula.resumo.id) ||
+          agora.getTime() - Date.parse(registro.concluidaEm) >
+            JANELA_LEMBRETE_DIAS * DIA_MS
+        ) {
+          return [];
+        }
+        return [{ aula, acao, quando: Date.parse(registro.concluidaEm) }];
+      })
+      .sort((a, b) => b.quando - a.quando)[0];
+    return {
+      ...base,
       lembreteReflexao:
         lembrete === undefined
           ? null
@@ -526,65 +946,23 @@ export const criarMockComUpload = (
               acao: lembrete.acao,
               origem: ORIGEM_PROGRESSO,
             },
-      recomendados: recomendados(
-        usuario,
-        new Set(obrigatorios.map((item) => item.cursoId)),
-        atribuicoes,
-      ).slice(0, MAXIMO_RECOMENDADOS),
     };
   };
-
-  /** Obrigatórios, prioridades, recomendados e por fim a ordem da jornada. */
-  const ordemCatalogo = (
-    usuario: PessoaMock,
-    agora: Date,
-    agenda: AgendaFutura,
-  ) => {
-    const atribuicoes = mockConfiguracao.efetivas(
-      usuario.empresaId,
-      usuario.id,
-      agora,
-    );
-    const dados = inicio(usuario, agora, agenda, atribuicoes);
-    const vistos = new Set<CursoId>();
-    const ordem: { cursoId: CursoId; origem: Origem }[] = [];
-    const incluir = (cursoId: CursoId, origem: Origem) => {
-      if (vistos.has(cursoId)) return;
-      vistos.add(cursoId);
-      ordem.push({ cursoId, origem });
-    };
-    for (const item of dados.obrigatorios) incluir(item.cursoId, item.origem);
-    for (const item of priorizados(cursosVisiveis(usuario), atribuicoes)) {
-      incluir(item.cursoId, item.origem);
-    }
-    for (const item of recomendados(usuario, vistos, [])) {
-      incluir(item.cursoId, item.origem);
-    }
-    for (const curso of cursosVisiveis(usuario)) {
-      incluir(curso.base.id, {
-        camada: "padrao",
-        definidaPor: "ordem sugerida da jornada",
-        textoVisivel: null,
-      });
-    }
-    return { cursos: ordem };
-  };
-
-  // A visão própria e a administrativa usam a mesma projeção do aluno.
-  const projetarInicio = async (usuario: PessoaMock, agora: Date) =>
-    inicio(
-      usuario,
-      agora,
-      await agendaFuturaDoAluno(usuario.empresaId, agora),
-      mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
-    );
   const projetarOrdem = async (usuario: PessoaMock, agora: Date) =>
-    ordemCatalogo(
-      usuario,
-      agora,
-      await agendaFuturaDoAluno(usuario.empresaId, agora),
-    );
+    ordemCatalogo(usuario, agora);
 
+  const pacoteVigentePorFato = criarMockPacoteVigentePorFato(
+    definidores.comServico,
+    empresas,
+    (contexto) =>
+      createRouterClient(identidade.vinculoPorFato, { context: contexto }),
+    (contexto) =>
+      privacidade.criarClienteAuditoriaServico(resolver.servico, contexto),
+  );
+  const conteudoPublicacaoServico = criarRotasPublicacaoServicoMock(
+    definidores,
+    acervo,
+  );
   const roteador = {
     identidade: {
       ...identidade,
@@ -593,15 +971,57 @@ export const criarMockComUpload = (
         autenticada,
         mockIdentidade.pessoas,
         saida,
+        perfis.ler,
       ),
     },
-    empresas: mockEmpresas,
+    empresas: {
+      ...mockEmpresas,
+      pacoteVigentePorFato,
+    },
     configuracao: mockConfiguracao.router,
+    progressoServico: criarRotasProgressoPorFatoMock(
+      definidores.comServico,
+      estado,
+      resolver.servico,
+      (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+    ),
+    configuracaoServico: criarRotasConfiguracaoPorFatoMock(
+      definidores.comServico,
+      mockConfiguracao,
+      resolver.servico,
+      (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+      (context) =>
+        privacidade.criarClienteAuditoriaServico(resolver.servico, context),
+    ),
     privacidade: mockPrivacidade,
+    privacidadeServico: {
+      marcadorRecomendacao: privacidade.criarRotaMarcadorRecomendacao(
+        resolver.servico,
+      ),
+    },
     eventosAoVivo: mockEventosAoVivo,
     ...mockConteudo,
+    conteudoFatoServico: criarRotasConteudoPorFatoMock(
+      definidores,
+      acervo,
+      (context) => createRouterClient(pacoteVigentePorFato, { context }),
+      resolver.servico,
+    ),
+    conteudoPublicacaoServico,
+    midiaTutorServico: criarRotasMidiaTutorServicoMock(
+      definidores,
+      (context, signal) =>
+        createRouterClient(conteudoPublicacaoServico.aulaAtual, { context })(
+          undefined,
+          signal === undefined ? {} : { signal },
+        ),
+      midia.lerArquivoTutor,
+    ),
+    qualidadeTutor: criarMockQualidadeTutor(definidores),
     tutor: criarRotasTutorMock(definidores, {
+      historico: saida.criarHistoricoTutor(),
       ouvir: (consumir) => saida.ouvir(consumir),
+      situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
       mascarar: async (_contexto, texto) => {
         const { saida: mascara } = aplicarMascaramento(texto);
         return {
@@ -609,46 +1029,62 @@ export const criarMockComUpload = (
           houveMascara: mascara.tiposMascarados.length > 0,
         };
       },
-      fontesDisponiveis: async (contexto) => [
-        ...fontesDasAulasTutorMock(
-          estado
-            .cursosDaEmpresa(contexto.empresaId)
-            .flatMap((curso) => curso.aulas),
-        ),
-        ...fontesDosDocumentosTutorMock(acervo.documentosPublicados()),
-      ],
-      retencaoMs: async () => {
-        const { retencao } =
-          await createRouterClient(mockEmpresas).configuracao();
-        return retencao.conversasTutorDias * DIA_MS;
-      },
-      publicar: (empresa, ocorridoEm, payload) =>
-        saida.registrar(empresa, ocorridoEm, {
-          tipo: "tutor.respondido",
+      prepararContexto: prepararContextoTutor,
+      publicar: (empresa, ocorridoEm, payload, celula, historico) =>
+        saida.registrarRespostaTutor(
+          empresa,
+          ocorridoEm,
           payload,
-        }),
+          celula,
+          historico,
+        ),
     }),
     integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
       questionario,
       lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
-      privacidade: createRouterClient(mockPrivacidade),
+      autenticarTitular,
+      consumirTitular,
+      executarCheckin: (contexto, consentimentoId, confirmar) =>
+        Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const capacidade = yield* iniciarTitular(
+                contexto.usuarioId,
+                contexto.empresaId,
+              );
+              const verificar = createRouterClient(consentimentoCheckin, {
+                context: { capacidadeTransacao: capacidade },
+              });
+              const autorizado = yield* Effect.tryPromise((signal) =>
+                verificar({ consentimentoId }, { signal }),
+              ).pipe(Effect.timeout("5 seconds"));
+              if (!autorizado) return { estado: "sem_consentimento" } as const;
+              return {
+                estado: "confirmado",
+                resultado: confirmar(capacidade),
+              } as const;
+            }),
+          ),
+        ),
     }),
-    notificacoes: criarMockNotificacoes(definidores, {
-      saida,
-      alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
-      lembreteDaAula: (aulaId) => {
-        const aula = catalogo.aulas.get(aulaId);
-        if (aula === undefined)
-          throw new Error(`Aula concluída fora do catálogo: ${aulaId}`);
-        const acao = acaoDoAplique(aula);
-        return acao === null ? null : { titulo: aula.resumo.titulo, acao };
+    notificacoes: criarMockNotificacoes(
+      definidores,
+      {
+        saida,
+        alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
+        lembreteDaAula: (aulaId) => {
+          const aula = catalogo.aulas.get(aulaId);
+          if (aula === undefined)
+            throw new Error(`Aula concluída fora do catálogo: ${aulaId}`);
+          const acao = acaoDoAplique(aula);
+          return acao === null ? null : { titulo: aula.resumo.titulo, acao };
+        },
+        eventosAoVivo: clienteEventosAoVivo,
       },
-      eventosAoVivo: clienteEventosAoVivo,
-    }),
-    // O Conteúdo deste mock ainda não registra arquivos de mídia por id, então
-    // nenhum pedido de leitura do catálogo pode ser autorizado aqui.
+      historiaEventos,
+    ),
     midia: midia.rotas,
     metricas: {
       dashboard: autenticada(contrato.metricas.dashboard).handler(
@@ -661,15 +1097,16 @@ export const criarMockComUpload = (
             empresaId,
             input,
             context.papeis.includes("plataforma"),
+            dadosMetricas,
           );
         },
       ),
     },
     conteudo: {
-      ...criarLeiturasMockConteudo(autenticada, catalogo, lerPacoteConteudo),
+      ...criarLeiturasMockConteudo(autenticada, acervo, lerPacoteConteudo),
       aula: autenticada(contrato.conteudo.aula).handler(
-        ({ input, context, errors }) => {
-          const usuario = usuarioDe(context.usuarioId);
+        async ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.empresaId, context.usuarioId);
           const aula = aulaVisivel(usuario, input.aulaId);
           if (aula === undefined) throw errors.NAO_ENCONTRADO();
           const curso = cursoVisivel(usuario, aula.cursoId);
@@ -677,7 +1114,9 @@ export const criarMockComUpload = (
           const anterior = curso.aulas[aula.posicaoNoCurso - 1];
           const proxima = curso.aulas[aula.posicaoNoCurso + 1];
           return {
-            aula: aula.publicada,
+            aula: await apresentarAula(aula.publicada, (id) =>
+              lerMidia(context, id),
+            ),
             curso: {
               id: curso.base.id,
               titulo: curso.base.titulo,
@@ -700,24 +1139,38 @@ export const criarMockComUpload = (
         contrato.progresso.paraRecomendacao,
       ).handler(({ context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return estado.paraRecomendacao(context.usuarioId);
+        return estado.paraRecomendacao(context.empresaId, context.usuarioId);
       }),
       matricular: autenticada(contrato.progresso.matricular).handler(
-        ({ input, context, errors }) => {
-          const usuario = usuarioDe(context.usuarioId);
+        async ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.empresaId, context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
           if (curso === undefined) throw errors.NAO_ENCONTRADO();
-          estado.matricular(usuario.id, curso, new Date());
-          return estado.progressoCurso(usuario.id, curso);
+          const limiteVideo = await limiteVideoDaSessao();
+          estado.matricular(context.empresaId, usuario.id, curso, new Date());
+          return estado.progressoCurso(
+            context.empresaId,
+            usuario.id,
+            curso,
+            limiteVideo,
+          );
         },
       ),
-      meu: autenticada(contrato.progresso.meu).handler(({ context }) => {
-        const usuario = usuarioDe(context.usuarioId);
+      meu: autenticada(contrato.progresso.meu).handler(async ({ context }) => {
+        const usuario = usuarioDe(context.empresaId, context.usuarioId);
         const agora = new Date();
+        const limiteVideo = await limiteVideoDaSessao();
         const cursos = cursosVisiveis(usuario)
-          .map((curso) => estado.progressoCurso(usuario.id, curso))
+          .map((curso) =>
+            estado.progressoCurso(
+              context.empresaId,
+              usuario.id,
+              curso,
+              limiteVideo,
+            ),
+          )
           .filter((progresso) => progresso.matricula !== null);
-        const registros = estado.registros(usuario.id);
+        const registros = estado.registros(context.empresaId, usuario.id);
         const minutosEstudados = [...registros.entries()].reduce(
           (total, [aulaId, registro]) => {
             const aula = catalogo.aulas.get(aulaId);
@@ -727,18 +1180,19 @@ export const criarMockComUpload = (
           },
           0,
         );
-        const aluno = estado.aluno(usuario.id);
+        const aluno = estado.aluno(context.empresaId, usuario.id);
         return {
           totais: {
             aulasConcluidas: [...registros.values()].filter(
               (registro) => registro.situacao === "concluida",
             ).length,
-            cursosConcluidos: cursos.filter(
-              (progresso) => progresso.aulasConcluidas === progresso.totalAulas,
-            ).length,
+            cursosConcluidos: cursos.filter((progresso) => {
+              const matricula = aluno.matriculas.get(progresso.cursoId);
+              return matricula !== undefined && matricula.concluidaEm !== null;
+            }).length,
             minutosEstudados,
           },
-          metaSemanal: estado.metaSemanal(usuario.id, agora),
+          metaSemanal: estado.metaSemanal(context.empresaId, usuario.id, agora),
           cursos,
           certificados: [...aluno.certificados].reverse(),
           reflexoes: [...aluno.reflexoes].sort((a, b) =>
@@ -747,24 +1201,55 @@ export const criarMockComUpload = (
         };
       }),
       doCurso: autenticada(contrato.progresso.doCurso).handler(
-        ({ input, context, errors }) => {
-          const usuario = usuarioDe(context.usuarioId);
+        async ({ input, context, errors }) => {
+          const usuario = usuarioDe(context.empresaId, context.usuarioId);
           const curso = cursoVisivel(usuario, input.cursoId);
           if (curso === undefined) throw errors.NAO_ENCONTRADO();
-          return estado.progressoCurso(usuario.id, curso);
+          const limiteVideo = await limiteVideoDaSessao();
+          return estado.progressoCurso(
+            context.empresaId,
+            usuario.id,
+            curso,
+            limiteVideo,
+          );
         },
       ),
       daAula: autenticada(contrato.progresso.daAula).handler(
-        ({ input, context, errors }) => {
-          const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+        async ({ input, context, errors }) => {
+          if (
+            input.titular.usuarioId !== context.usuarioId ||
+            input.titular.empresaId !== context.empresaId
+          )
+            throw errors.SEM_PERMISSAO();
+          const aula = aulaVisivel(
+            usuarioDe(context.empresaId, context.usuarioId),
+            input.aulaId,
+          );
           if (aula === undefined) throw errors.NAO_ENCONTRADO();
-          return estado.progressoAula(context.usuarioId, aula);
+          if (aula.publicada.tipo !== "video") {
+            return estado.progressoAulaSemVideo(
+              context.empresaId,
+              context.usuarioId,
+              aula.resumo.id,
+              aula.publicada.tipo,
+            );
+          }
+          const limiteVideo = await limiteVideoDaSessao();
+          return estado.progressoAula(
+            context.empresaId,
+            context.usuarioId,
+            aula,
+            limiteVideo,
+          );
         },
       ),
       concluirAulaTexto: autenticada(
         contrato.progresso.concluirAulaTexto,
       ).handler(({ input, context, errors }) => {
-        const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+        const aula = aulaVisivel(
+          usuarioDe(context.empresaId, context.usuarioId),
+          input.aulaId,
+        );
         if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "texto") {
           throw errors.CONFLITO({
@@ -772,42 +1257,68 @@ export const criarMockComUpload = (
           });
         }
         const certificadosEmitidos = estado.concluirTexto(
+          context.empresaId,
           context.usuarioId,
           aula,
           new Date(),
         );
         return {
-          progresso: estado.progressoAula(context.usuarioId, aula),
+          progresso: estado.progressoAulaSemVideo(
+            context.empresaId,
+            context.usuarioId,
+            aula.resumo.id,
+            "texto",
+          ),
           certificadosEmitidos,
         };
       }),
       registrarAvancoVideo: autenticada(
         contrato.progresso.registrarAvancoVideo,
-      ).handler(({ input, context, errors }) => {
-        const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+      ).handler(async ({ input, context, errors }) => {
+        if (
+          input.titular.usuarioId !== context.usuarioId ||
+          input.titular.empresaId !== context.empresaId
+        )
+          throw errors.SEM_PERMISSAO();
+        const aula = aulaVisivel(
+          usuarioDe(context.empresaId, context.usuarioId),
+          input.aulaId,
+        );
         if (aula === undefined) throw errors.NAO_ENCONTRADO();
         if (aula.publicada.tipo !== "video") {
           throw errors.CONFLITO({
             message: "Só aulas de vídeo têm avanço de reprodução",
           });
         }
+        const limiteVideo = await limiteVideoDaSessao();
         const certificadosEmitidos = estado.registrarVideo(
+          context.empresaId,
           context.usuarioId,
           aula,
           input.posicaoSegundos,
           input.trechos,
           new Date(),
+          limiteVideo,
         );
         return {
-          progresso: estado.progressoAula(context.usuarioId, aula),
+          progresso: estado.progressoAula(
+            context.empresaId,
+            context.usuarioId,
+            aula,
+            limiteVideo,
+          ),
           certificadosEmitidos,
         };
       }),
       enviarReflexao: autenticada(contrato.progresso.enviarReflexao).handler(
         ({ input, context, errors }) => {
-          const aula = aulaVisivel(usuarioDe(context.usuarioId), input.aulaId);
+          const aula = aulaVisivel(
+            usuarioDe(context.empresaId, context.usuarioId),
+            input.aulaId,
+          );
           if (aula === undefined) throw errors.NAO_ENCONTRADO();
           return estado.enviarReflexao(
+            context.empresaId,
             context.usuarioId,
             aula,
             input.texto,
@@ -818,50 +1329,45 @@ export const criarMockComUpload = (
       definirMetaSemanal: autenticada(
         contrato.progresso.definirMetaSemanal,
       ).handler(({ input, context }) => {
-        estado.definirMeta(context.usuarioId, input.aulasPorSemana);
-        return estado.metaSemanal(context.usuarioId, new Date());
+        estado.definirMeta(
+          context.empresaId,
+          context.usuarioId,
+          input.aulasPorSemana,
+        );
+        return estado.metaSemanal(
+          context.empresaId,
+          context.usuarioId,
+          new Date(),
+        );
       }),
       selo: publica(contrato.progresso.selo).handler(({ input, errors }) => {
-        for (const aluno of estado.alunos()) {
-          const certificado = aluno.certificados.find(
-            (item) => item.codigoSelo === input.codigoSelo,
-          );
-          if (certificado === undefined) continue;
-          const titulo =
-            certificado.tipo === "curso"
-              ? catalogo.cursos.get(certificado.cursoId)?.base.titulo
-              : catalogo.jornadas.find(
-                  (jornada) => jornada.id === certificado.jornadaId,
-                )?.nome;
-          if (titulo === undefined) {
-            throw new Error(
-              `Certificado ${certificado.id} cita conteúdo fora do catálogo`,
-            );
-          }
-          return {
-            codigoSelo: certificado.codigoSelo,
-            tipo: certificado.tipo,
-            titulo: certificado.tipo === "curso" ? titulo : `Jornada ${titulo}`,
-            pessoa: aluno.usuario.nome,
-            emitidoEm: certificado.emitidoEm,
-          };
-        }
-        throw errors.NAO_ENCONTRADO();
+        const selo = estado.selo(input.codigoSelo);
+        if (selo === undefined) throw errors.NAO_ENCONTRADO();
+        return selo;
       }),
     },
     recomendacao: {
       ...criarRotasVisaoAluno(autenticada, {
-        usuarios: () => usuariosMock,
-        inicio: projetarInicio,
+        usuarios: () => contasIniciais,
+        inicio: projetarInicioAdministrativo,
         ordemCatalogo: projetarOrdem,
         saida,
       }),
-      inicio: autenticada(contrato.recomendacao.inicio).handler(({ context }) =>
-        projetarInicio(usuarioDe(context.usuarioId), new Date()),
+      inicio: autenticada(contrato.recomendacao.inicio).handler(
+        ({ context, errors }) => {
+          if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+          return projetarInicio(
+            usuarioDe(context.empresaId, context.usuarioId),
+            new Date(),
+          );
+        },
       ),
       ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
         ({ context }) =>
-          projetarOrdem(usuarioDe(context.usuarioId), new Date()),
+          projetarOrdem(
+            usuarioDe(context.empresaId, context.usuarioId),
+            new Date(),
+          ),
       ),
       perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
         ({ context }) => perfis.ler(context.usuarioId),
@@ -869,15 +1375,149 @@ export const criarMockComUpload = (
       responderPerfilInicial: autenticada(
         contrato.recomendacao.responderPerfilInicial,
       ).handler(({ context, input }) => {
-        const usuario = usuarioDe(context.usuarioId);
-        return perfis.responder(usuario.id, input, cursosVisiveis(usuario));
+        const usuario = usuarioDe(context.empresaId, context.usuarioId);
+        return perfis.responder(
+          usuario.id,
+          input,
+          cursosVisiveis(usuario),
+          regrasDaEmpresa(usuario.empresaId),
+        );
       }),
     },
   };
-  return { roteador, receberUpload: midia.receberUpload };
+  return {
+    roteador: implement(contrato)
+      .$context<ContextoInicialServico>()
+      .router(roteador),
+    receberUpload: midia.receberUpload,
+    receberLeitura: midia.receberLeitura,
+    diagnosticosTranscricaoInicial: indiceTutor.diagnosticosTranscricaoInicial,
+    criarRotaVinculoServico: (autenticar: ResolvedorContextos["servico"]) =>
+      mockIdentidade.criarRotaVinculoServico(autenticar, (contexto) =>
+        privacidade.criarClienteAuditoriaServico(autenticar, contexto),
+      ),
+    criarClienteAuditoriaServico: privacidade.criarClienteAuditoriaServico,
+  };
 };
 
-export const criarMock = (...args: Parameters<typeof criarMockComUpload>) =>
-  criarMockComUpload(...args).roteador;
+export const criarMockHttp = async (
+  arquivos: ArquivosConteudo,
+  demonstracao: DemonstracaoMock,
+  origem: string,
+  lerAcervo: Parameters<typeof carregarLegendasIniciais>[0],
+  ...contas: [] | [readonly UsuarioMock[]]
+) => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  const requisicoes = new AsyncLocalStorage<{
+    token: string | null;
+    chave: string | null;
+    cookie: string | null;
+  }>();
+  const atual = () => {
+    const contexto = requisicoes.getStore();
+    if (contexto === undefined)
+      throw new Error("Requisição do mock HTTP ausente");
+    return contexto;
+  };
+  const origemPublica = new URL(origem);
+  const nome = "mind_mock_sessao";
+  const atributos = `Path=/; HttpOnly; SameSite=Strict${origemPublica.protocol === "https:" ? "; Secure" : ""}`;
+  const instancia = await criarMockComUpload(
+    arquivos,
+    demonstracao,
+    {
+      ler: () => atual().token,
+      gravar: (token) => {
+        const contexto = atual();
+        contexto.token = token;
+        contexto.cookie =
+          token === null
+            ? `${nome}=; Max-Age=0; ${atributos}`
+            : `${nome}=${encodeURIComponent(token)}; ${atributos}`;
+      },
+    },
+    () => null,
+    () => atual().chave,
+    origem,
+    "http",
+    lerAcervo,
+    ...contas,
+  );
+  const { RPCHandler } = await import("@orpc/server/fetch");
+  const rpc = new RPCHandler(instancia.roteador);
+  const executar = async (pedido: Request, url: URL) => {
+    if (url.pathname.startsWith("/midia/mock/upload/"))
+      return instancia.receberUpload(pedido);
+    const resultado = await rpc.handle(pedido, {
+      prefix: "/rpc",
+      context: { capacidadeServico: null },
+    });
+    if (!resultado.matched) return new Response(null, { status: 404 });
+    const headers = new Headers(resultado.response.headers);
+    headers.set("cache-control", "no-store");
+    const cookie = atual().cookie;
+    if (cookie !== null) headers.append("set-cookie", cookie);
+    return new Response(resultado.response.body, {
+      status: resultado.response.status,
+      headers,
+    });
+  };
+  const atender = async (pedido: Request) => {
+    const url = new URL(pedido.url);
+    if (url.origin !== origemPublica.origin)
+      return new Response(null, { status: 404 });
+    if (url.pathname === "/midia/mock") return instancia.receberLeitura(pedido);
+    const campo = pedido.headers
+      .get("cookie")
+      ?.split(";")
+      .map((item) => item.trim())
+      .find((item) => item.startsWith(`${nome}=`));
+    let token: string | null = null;
+    if (campo !== undefined) {
+      try {
+        token = decodeURIComponent(campo.slice(nome.length + 1));
+      } catch (causa) {
+        if (causa instanceof URIError)
+          return new Response(null, { status: 400 });
+        throw causa;
+      }
+    }
+    return requisicoes.run(
+      { token, chave: pedido.headers.get("x-api-key"), cookie: null },
+      () => executar(pedido, url),
+    );
+  };
+  return {
+    fetch: atender,
+    diagnosticosTranscricaoInicial: instancia.diagnosticosTranscricaoInicial,
+  };
+};
 
-export type RoteadorMock = ReturnType<typeof criarMock>;
+export const criarMock = async (
+  ...[
+    arquivos,
+    demonstracao,
+    cookie,
+    resolver,
+    lerCredencial,
+    origem,
+    transporte,
+    lerAcervo,
+    ...contas
+  ]: Parameters<typeof criarMockComUpload>
+) =>
+  (
+    await criarMockComUpload(
+      arquivos,
+      demonstracao,
+      cookie,
+      resolver,
+      lerCredencial,
+      origem,
+      transporte,
+      lerAcervo,
+      ...contas,
+    )
+  ).roteador;
+
+export type RoteadorMock = Awaited<ReturnType<typeof criarMock>>;

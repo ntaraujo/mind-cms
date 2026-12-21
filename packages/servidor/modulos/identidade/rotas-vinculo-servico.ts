@@ -1,0 +1,96 @@
+import {
+  vinculoPorFatoContrato,
+  FalhaNegacaoAuditada,
+  type ClienteContrato,
+  type ContextoInicialServico,
+  type EmpresaId,
+  type UsuarioId,
+} from "@mind/contrato";
+import { ORPCError } from "@orpc/server";
+import type { Effect } from "effect";
+
+import type { TransacaoComContexto } from "../../src/banco/servico";
+import type { criarDefinidores } from "../../src/rotas/contexto";
+import type { ErroIdentidade } from "./auth";
+import { alvoVinculoPorFato } from "./autorizacao-vinculo";
+import { criarLeituraVinculoAtivo } from "./leitura-vinculo-servico";
+import { executarIdentidade } from "./rotas";
+
+export const criarRotaVinculoPorFato = (
+  definidores: ReturnType<typeof criarDefinidores>,
+  lerVinculoAtivo: (
+    capacidade: object,
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+  ) => Effect.Effect<boolean, ErroIdentidade>,
+  criarClienteAuditoria: (
+    contexto: ContextoInicialServico,
+  ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+) =>
+  definidores
+    .comServico(vinculoPorFatoContrato)
+    .handler(async ({ context, errors }) => {
+      const alvo = alvoVinculoPorFato(context);
+      const auditar = criarClienteAuditoria({
+        capacidadeServico: context.capacidadeServico,
+      });
+      if (alvo.situacao === "nao_autorizado") {
+        const negacao = errors.SEM_PERMISSAO();
+        try {
+          await auditar({
+            acao: "acesso_negado",
+            recurso: "identidade.vinculoPorFato",
+          });
+        } catch (causa) {
+          throw new ORPCError("INTERNAL_SERVER_ERROR", {
+            cause: new FalhaNegacaoAuditada(
+              negacao,
+              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+            ),
+          });
+        }
+        throw negacao;
+      }
+      await auditar({
+        acao: "leitura_sensivel",
+        recurso: "identidade.vinculoPorFato",
+      });
+      if (context.capacidadeServico === null) throw errors.SEM_PERMISSAO();
+      const ativo = await executarIdentidade(
+        lerVinculoAtivo(
+          context.capacidadeServico,
+          alvo.empresaId,
+          alvo.usuarioId,
+        ),
+      );
+      return ativo
+        ? {
+            situacao: "ativo",
+            empresaId: alvo.empresaId,
+            usuarioId: alvo.usuarioId,
+          }
+        : { situacao: "ausente" };
+    });
+
+export const criarRotaVinculoReal = (
+  definidores: ReturnType<typeof criarDefinidores>,
+  transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
+  criarClienteAuditoria: Parameters<typeof criarRotaVinculoPorFato>[2],
+) =>
+  criarRotaVinculoPorFato(
+    definidores,
+    (capacidade, empresaId, usuarioId) => {
+      const transacao = transacaoDaCapacidade(capacidade);
+      if (
+        transacao === null ||
+        !("empresaId" in transacao.contexto) ||
+        transacao.contexto.empresaId !== empresaId ||
+        transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) !==
+          transacao
+      ) {
+        throw new ORPCError("FORBIDDEN");
+      }
+      return criarLeituraVinculoAtivo(transacao)(empresaId, usuarioId);
+    },
+    criarClienteAuditoria,
+  );

@@ -1,0 +1,33 @@
+import type { ContextoInicialServico } from "@mind/contrato";
+import { createRouterClient } from "@orpc/server";
+
+import { criarRotasPublicacaoServicoMock } from "./conteudo-publicacao-servico";
+import type { AcervoMock } from "./conteudo-dados";
+import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
+
+export const criarClientePublicacaoTutorMock = (
+  acervo: AcervoMock,
+  resolver: ResolvedorContextos,
+  autenticar: ResolvedorContextos["servico"],
+  contexto: ContextoInicialServico,
+  lerArquivoTutor: Parameters<typeof criarRotasMidiaTutorServicoMock>[2],
+) => {
+  const definidores = criarDefinidores({ ...resolver, servico: autenticar });
+  const publicacao = criarRotasPublicacaoServicoMock(definidores, acervo);
+  const cliente = createRouterClient(publicacao, { context: contexto });
+  const midia = criarRotasMidiaTutorServicoMock(
+    definidores,
+    (context, signal) =>
+      createRouterClient(publicacao, { context }).aulaAtual(
+        undefined,
+        signal === undefined ? {} : { signal },
+      ),
+    lerArquivoTutor,
+  );
+  return {
+    aulaAtual: cliente.aulaAtual,
+    documentoAtual: cliente.documentoAtual,
+    lerLegenda: createRouterClient(midia, { context: contexto }).lerLegenda,
+  };
+};

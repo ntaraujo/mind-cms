@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { cursoIdSchema, empresaIdSchema, jornadaIdSchema } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rotaAutenticada, rotaServico } from "./rota";
 
 /** Uma concessão cobre um curso específico ou todos os cursos da jornada. */
 export const pacoteContratadoSchema = z.strictObject({
@@ -42,6 +42,9 @@ const alterarRetencaoSchema = z.strictObject({
 });
 
 export const empresasContrato = {
+  pacoteVigentePorFato: rotaServico((base) =>
+    base.input(z.undefined()).output(pacoteContratadoSchema),
+  ),
   existe: rotaAutenticada((base) =>
     base
       .input(z.strictObject({ empresaId: empresaIdSchema }))

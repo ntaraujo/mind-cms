@@ -5,6 +5,7 @@ export type CodigoErroBase =
   | "SEM_PERMISSAO"
   | "NAO_ENCONTRADO"
   | "ENTRADA_INVALIDA"
+  | "ENTREGA_INDISPONIVEL"
   | "CONFLITO";
 
 /**
@@ -26,6 +27,7 @@ export const chamar = async <T>(
       codigo === "SEM_PERMISSAO" ||
       codigo === "NAO_ENCONTRADO" ||
       codigo === "ENTRADA_INVALIDA" ||
+      codigo === "ENTREGA_INDISPONIVEL" ||
       codigo === "CONFLITO"
     ) {
       return { ok: false, codigo, mensagem: erro.message };

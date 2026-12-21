@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, LoaderCircle } from "lucide-react";
 
-import type { ClienteContrato, Notificacao } from "@mind/contrato";
+import type {
+  ClienteContrato,
+  Notificacao,
+  NotificacaoId,
+} from "@mind/contrato";
 
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
@@ -33,10 +37,16 @@ export type ConexaoAvisos =
  */
 export const useNotificacoesNovas = (
   cliente: ClienteContrato,
+  cursorInicial: NotificacaoId | null | undefined,
   aoChegar: (notificacao: Notificacao) => void,
 ): ConexaoAvisos => {
   const aoChegarAtual = useRef(aoChegar);
   aoChegarAtual.current = aoChegar;
+  const cursorAtual = useRef<NotificacaoId | null | undefined>(undefined);
+  if (cursorInicial === undefined) cursorAtual.current = undefined;
+  else if (cursorAtual.current === undefined)
+    cursorAtual.current = cursorInicial;
+  const pronta = cursorInicial !== undefined;
   const [tentativa, setTentativa] = useState(0);
   const [queda, setQueda] = useState<string | null>(null);
 
@@ -46,12 +56,21 @@ export const useNotificacoesNovas = (
   }, []);
 
   useEffect(() => {
+    if (!pronta) return;
     const controle = new AbortController();
     const escutar = async () => {
-      const fluxo = await cliente.notificacoes.acompanhar(undefined, {
-        signal: controle.signal,
-      });
-      for await (const notificacao of fluxo) aoChegarAtual.current(notificacao);
+      const cursor = cursorAtual.current;
+      if (cursor === undefined) return;
+      const fluxo = await cliente.notificacoes.acompanhar(
+        { cursor },
+        {
+          signal: controle.signal,
+        },
+      );
+      for await (const notificacao of fluxo) {
+        aoChegarAtual.current(notificacao);
+        cursorAtual.current = notificacao.id;
+      }
     };
     escutar().then(
       () => {
@@ -64,7 +83,7 @@ export const useNotificacoesNovas = (
       },
     );
     return () => controle.abort();
-  }, [cliente, tentativa]);
+  }, [cliente, tentativa, pronta]);
 
   return queda === null
     ? { estado: "ligada" }
@@ -73,7 +92,11 @@ export const useNotificacoesNovas = (
 
 type Contagem =
   | { readonly estado: "lendo" }
-  | { readonly estado: "lida"; readonly naoLidas: number }
+  | {
+      readonly estado: "lida";
+      readonly naoLidas: number;
+      readonly cursor: NotificacaoId | null;
+    }
   | { readonly estado: "falhou"; readonly motivo: string };
 
 /**
@@ -97,6 +120,8 @@ export function SinoNotificacoes({
 }) {
   const [contagem, setContagem] = useState<Contagem>({ estado: "lendo" });
   const [aberto, setAberto] = useState(false);
+  const duranteLeitura = useRef<Notificacao[] | null>(null);
+  const contabilizadas = useRef(new Set<NotificacaoId>());
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
@@ -104,12 +129,32 @@ export function SinoNotificacoes({
   // Relê a contagem a cada troca de tela: marcar como lido acontece em outra.
   useEffect(() => {
     let ativo = true;
+    const recebidas: Notificacao[] = [];
+    duranteLeitura.current = recebidas;
     cliente.notificacoes.caixa().then(
       (caixa) => {
-        if (ativo) setContagem({ estado: "lida", naoLidas: caixa.naoLidas });
+        if (!ativo) return;
+        const ids = new Set(caixa.itens.map((item) => item.id));
+        let novas = 0;
+        for (const item of recebidas) {
+          if (!ids.has(item.id)) {
+            ids.add(item.id);
+            if (item.lidaEm === null) novas += 1;
+          }
+        }
+        contabilizadas.current = ids;
+        duranteLeitura.current = null;
+        setContagem({
+          estado: "lida",
+          naoLidas: caixa.naoLidas + novas,
+          cursor: caixa.cursor,
+        });
       },
       (erro: unknown) => {
-        if (ativo) setContagem({ estado: "falhou", motivo: motivoDe(erro) });
+        if (ativo) {
+          duranteLeitura.current = null;
+          setContagem({ estado: "falhou", motivo: motivoDe(erro) });
+        }
       },
     );
     return () => {
@@ -118,12 +163,20 @@ export function SinoNotificacoes({
     // Fechar o painel também relê: lá dentro a pessoa pode ter lido avisos.
   }, [cliente, caminho, aberto]);
 
-  const conexao = useNotificacoesNovas(cliente, () =>
-    setContagem((atual) =>
-      atual.estado === "lida"
-        ? { estado: "lida", naoLidas: atual.naoLidas + 1 }
-        : atual,
-    ),
+  const conexao = useNotificacoesNovas(
+    cliente,
+    contagem.estado === "lida" ? contagem.cursor : undefined,
+    (notificacao) => {
+      if (duranteLeitura.current !== null)
+        duranteLeitura.current.push(notificacao);
+      if (contabilizadas.current.has(notificacao.id)) return;
+      contabilizadas.current.add(notificacao.id);
+      setContagem((atual) =>
+        atual.estado === "lida" && notificacao.lidaEm === null
+          ? { ...atual, naoLidas: atual.naoLidas + 1 }
+          : atual,
+      );
+    },
   );
 
   // Trocar de tela é o pedido de religar: a tela de avisos mostra a causa.

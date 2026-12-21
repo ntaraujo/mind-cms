@@ -33,8 +33,13 @@ export const contextoChaveApiSchema = z.strictObject({
 });
 export type ContextoChaveApi = z.infer<typeof contextoChaveApiSchema>;
 
-export type AtorServico =
-  "progresso" | "recomendacao" | "notificacoes" | "tutor";
+export const atorServicoSchema = z.enum([
+  "progresso",
+  "recomendacao",
+  "notificacoes",
+  "tutor",
+]);
+export type AtorServico = z.infer<typeof atorServicoSchema>;
 
 export interface ContextoServico {
   readonly servico: AtorServico;
@@ -43,4 +48,8 @@ export interface ContextoServico {
 
 export interface ContextoInicialServico {
   readonly capacidadeServico: object | null;
+}
+
+export interface ContextoInicialTransacaoTitular {
+  readonly capacidadeTransacao: object | null;
 }

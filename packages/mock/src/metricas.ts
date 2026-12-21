@@ -5,97 +5,111 @@ import {
   minimoPessoasNoDashboardDaEmpresa,
   type Dashboard,
   type FiltroDashboard,
+  type AgendaDemonstracao,
+  type ParticipantesDemonstracao,
+  type FatosProgressoDemonstracao,
+  type AulaPersistida,
+  type CursoId,
+  type UsuarioId,
+  type EmpresaId,
 } from "@mind/contrato";
 
-import { eventosDemonstracao } from "./dados/eventos-demonstracao";
+import type { Catalogo } from "./dados/catalogo";
 import {
-  cursosDashboardMock,
-  dataDashboard,
-  gruposMembrosDashboard,
+  criarDadosCursos,
+  type criarGruposMembrosDashboard,
 } from "./dados/membros-dashboard";
 
-interface InscricaoMock {
-  readonly empresaId: string;
-  readonly eventoId: string;
-  readonly jornadaId: string;
-  readonly alunoId: string;
-  readonly data: string;
-}
-
-interface PresencaMock {
-  readonly empresaId: string;
-  readonly eventoId: string;
-  readonly jornadaId: string;
-  readonly alunoId: string;
-  readonly data: string;
-}
-
-const criarDados = () => {
-  const inscricoes: Array<InscricaoMock> = [];
-  const presencas: Array<PresencaMock> = [];
-
-  for (const empresa of gruposMembrosDashboard) {
-    for (const { id: alunoId, indice: aluno } of empresa.membros) {
-      const agenda =
-        empresa.id === "empresa-lumen"
-          ? eventosDemonstracao.lumen
-          : eventosDemonstracao.ponte;
-      const dadosEvento = (evento: (typeof agenda)[keyof typeof agenda]) => ({
-        eventoId: evento.id,
-        jornadaId: `jornada-${evento.jornada}`,
-      });
-
-      if (aluno < Math.min(12, empresa.alunos)) {
-        inscricoes.push({
-          empresaId: empresa.id,
-          ...dadosEvento(agenda.passada),
-          alunoId,
-          data: dataDashboard(42 + (aluno % 3), 9),
-        });
-        if (aluno < (empresa.deslocamento === 0 ? 9 : 5)) {
-          presencas.push({
-            empresaId: empresa.id,
-            ...dadosEvento(agenda.passada),
-            alunoId,
-            data: dataDashboard(49, 14 + (aluno % 2)),
-          });
-        }
-      }
-      if (aluno >= 4 && aluno < Math.min(15, empresa.alunos)) {
-        inscricoes.push({
-          empresaId: empresa.id,
-          ...dadosEvento(agenda.online),
-          alunoId,
-          data: dataDashboard(62 + (aluno % 4), 11),
-        });
-      }
-      if (aluno >= 2 && aluno < Math.min(16, empresa.alunos)) {
-        inscricoes.push({
-          empresaId: empresa.id,
-          ...dadosEvento(agenda.presencial),
-          alunoId,
-          data: dataDashboard(55 + (aluno % 3), 15),
-        });
-        if (aluno >= 2 && aluno < Math.min(11, empresa.alunos)) {
-          presencas.push({
-            empresaId: empresa.id,
-            ...dadosEvento(agenda.presencial),
-            alunoId,
-            data: dataDashboard(67, 13 + (aluno % 3)),
-          });
-        }
-      }
-    }
-  }
-
+export const criarDadosMetricasMock = (
+  gruposMembrosDashboard: ReturnType<typeof criarGruposMembrosDashboard>,
+  catalogo: Catalogo,
+  referencia: Date,
+  turma: ParticipantesDemonstracao,
+  agenda: AgendaDemonstracao,
+  projetar: (
+    grupos: typeof gruposMembrosDashboard,
+    aulas: readonly {
+      cursoId: CursoId;
+      aulaId: AulaPersistida["id"];
+      tipo: AulaPersistida["tipo"];
+    }[],
+    referencia: Date,
+    turma: ParticipantesDemonstracao,
+    presencas: readonly {
+      empresaId: EmpresaId;
+      usuarioId: UsuarioId;
+      aulaId: AulaPersistida["id"];
+      registradaEm: string;
+    }[],
+    marcos: {
+      aulaId: AulaPersistida["id"];
+      publicadaEm: string;
+    }[],
+  ) => FatosProgressoDemonstracao,
+  progressoIndividual: FatosProgressoDemonstracao,
+  marcos: Parameters<typeof projetar>[5],
+) => {
+  const aulas = [...catalogo.cursos.values()].flatMap((curso) =>
+    curso.aulas.map(({ cursoId, publicada }) => ({
+      cursoId,
+      aulaId: publicada.id,
+      tipo: publicada.tipo,
+    })),
+  );
+  const inscricoes = agenda.inscricoes.map(
+    ({ empresaId, eventoId, usuarioId, confirmadoEm }) => {
+      const evento = agenda.eventos.find((item) => item.id === eventoId);
+      if (evento === undefined) throw new Error(`Evento ausente: ${eventoId}`);
+      return {
+        empresaId,
+        eventoId,
+        jornadaId: evento.jornadaId,
+        alunoId: usuarioId,
+        data: confirmadoEm,
+      };
+    },
+  );
+  const presencas = agenda.presencas.map(
+    ({ empresaId, usuarioId, presenca }) => {
+      const sessao = agenda.sessoes.find(
+        (item) => item.id === presenca.sessaoId,
+      );
+      if (sessao === undefined)
+        throw new Error(`Sessão ausente: ${presenca.sessaoId}`);
+      return {
+        empresaId,
+        usuarioId,
+        aulaId: sessao.aulaId,
+        registradaEm: presenca.registradaEm,
+        eventoId: sessao.eventoId,
+        jornadaId: sessao.jornadaId,
+      };
+    },
+  );
   return {
-    ...cursosDashboardMock,
+    ...criarDadosCursos([
+      ...projetar(
+        gruposMembrosDashboard,
+        aulas,
+        referencia,
+        turma,
+        presencas,
+        marcos,
+      ),
+      ...progressoIndividual,
+    ]),
     inscricoes,
-    presencas,
+    presencas: presencas.map(
+      ({ empresaId, usuarioId, registradaEm, eventoId, jornadaId }) => ({
+        empresaId,
+        eventoId,
+        jornadaId,
+        alunoId: usuarioId,
+        data: registradaEm,
+      }),
+    ),
   };
 };
-
-const dadosMock = criarDados();
 
 const noFiltro = (
   registro: {
@@ -115,6 +129,7 @@ export const calcularDashboardMock = (
   empresaId: string,
   filtro: FiltroDashboard,
   plataforma: boolean,
+  dadosMock: ReturnType<typeof criarDadosMetricasMock>,
 ): Dashboard => {
   const podeExibir = (tamanho: number) =>
     plataforma || tamanho >= minimoPessoasNoDashboardDaEmpresa;

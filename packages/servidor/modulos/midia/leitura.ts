@@ -149,7 +149,11 @@ const buscarObjeto = (
         onlyIf: { etagMatches: arquivo.etag },
         ...(range === null ? {} : { range: new Headers({ range }) }),
       }),
-    catch: (causa) => new FalhaR2({ causa }),
+    catch: (causa) =>
+      new FalhaR2({
+        operacao: "entregar",
+        detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
+      }),
   }).pipe(Effect.timeout("10 seconds"));
 
 const servirArquivo = (
@@ -199,7 +203,13 @@ const servirArquivo = (
           intervalo.length !== comprimento
         ) {
           return yield* new FalhaR2({
-            causa: new Error("R2 não retornou a faixa solicitada"),
+            operacao: "entregar",
+            detalhe: {
+              origem: "resposta",
+              causa: Redacted.make(
+                new Error("R2 não retornou a faixa solicitada"),
+              ),
+            },
           });
         }
         headers.set(

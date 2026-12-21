@@ -1,0 +1,65 @@
+import {
+  midiaTutorServicoContrato,
+  type PublicacaoAtualAulaParaIndice,
+} from "@mind/contrato";
+import { and, eq } from "drizzle-orm";
+import { Effect } from "effect";
+
+import type { TransacaoComContexto } from "../../src/banco/servico";
+import type { criarDefinidores } from "../../src/rotas/contexto";
+import { arquivosMidia } from "./schema";
+import { lerLegendaR2, MidiaNaoEncontrada } from "./servico";
+
+export const criarRotasMidiaTutorServico = (
+  comServico: ReturnType<typeof criarDefinidores>["comServico"],
+  transacao: TransacaoComContexto | null,
+  lerPublicacaoAtual: (
+    signal: AbortSignal | undefined,
+  ) => Promise<PublicacaoAtualAulaParaIndice>,
+  bucket: R2Bucket,
+) => ({
+  lerLegenda: comServico(midiaTutorServicoContrato.lerLegenda).handler(
+    async ({ context, input, errors, signal }) => {
+      if (
+        transacao === null ||
+        context.servico !== "tutor" ||
+        context.fato.tipo !== "aula.publicada"
+      )
+        throw errors.SEM_PERMISSAO();
+      const { aula, versaoId } = await lerPublicacaoAtual(signal);
+      if (versaoId !== input.versaoId) throw errors.CONFLITO();
+      const bloco = aula.blocos.find((item) => item.id === input.blocoId);
+      if (bloco === undefined || bloco.tipo !== "video")
+        throw errors.NAO_ENCONTRADO();
+      return Effect.runPromise(
+        Effect.gen(function* () {
+          const [arquivo] = yield* transacao.consultas
+            .select({
+              chaveR2: arquivosMidia.chaveR2,
+              etag: arquivosMidia.etag,
+              tipo: arquivosMidia.tipo,
+            })
+            .from(arquivosMidia)
+            .where(
+              and(
+                eq(arquivosMidia.id, bloco.legendaId),
+                eq(arquivosMidia.escopo, "catalogo"),
+              ),
+            );
+          if (arquivo === undefined || arquivo.tipo !== "transcricao")
+            return yield* new MidiaNaoEncontrada();
+          const webvtt = yield* lerLegendaR2(bucket, arquivo);
+          return { webvtt };
+        }).pipe(
+          Effect.catchTag("LegendaAlterada", (cause) =>
+            Effect.fail(errors.CONFLITO({ cause })),
+          ),
+          Effect.catchTag("MidiaNaoEncontrada", (cause) =>
+            Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+          ),
+        ),
+        { signal },
+      );
+    },
+  ),
+});

@@ -130,6 +130,8 @@ export const lerAuditoria = (
             acao: registrosAuditoria.acao,
             recurso: registrosAuditoria.recurso,
             origem: registrosAuditoria.origem,
+            servico: registrosAuditoria.servico,
+            fatoId: registrosAuditoria.fatoId,
             ocorridoEm: registrosAuditoria.ocorridoEm,
           })
           .from(registrosAuditoria)

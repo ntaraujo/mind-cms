@@ -101,7 +101,13 @@ export const Route = createFileRoute("/_aluno/inicio")({
         ? null
         : await Promise.all([
             cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
-            cliente.progresso.daAula({ aulaId: pedidoContinuar.aulaId }),
+            cliente.progresso.daAula({
+              aulaId: pedidoContinuar.aulaId,
+              titular: {
+                usuarioId: sessao.usuarioId,
+                empresaId: sessao.empresaId,
+              },
+            }),
           ]).then(([aula, progressoAula]) => ({
             aula,
             progressoAula,

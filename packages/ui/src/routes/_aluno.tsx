@@ -24,7 +24,12 @@ function LayoutAluno() {
   // O tutor precisa do filtro: prepara já, sem avisar.
   useEffect(() => prepararFiltroEmSegundoPlano(), []);
   return (
-    <EstruturaAluno sessao={perfil} papeis={sessao.papeis} cliente={cliente}>
+    <EstruturaAluno
+      key={JSON.stringify([sessao.empresaId, sessao.usuarioId])}
+      sessao={perfil}
+      papeis={sessao.papeis}
+      cliente={cliente}
+    >
       <ProvedorConclusaoAula>
         <Outlet />
       </ProvedorConclusaoAula>

@@ -17,10 +17,15 @@ import {
   type VerificarGravacao,
 } from "@mind/contrato";
 import { and, eq, or, sql } from "drizzle-orm";
-import { Data, Effect } from "effect";
+import type { presign } from "@distilled.cloud/aws4signer";
+import { Cause, Data, Effect, Redacted } from "effect";
 
-import type { BancoComContexto } from "../../src/banco/servico";
+import type {
+  BancoComContexto,
+  TransacaoComContexto,
+} from "../../src/banco/servico";
 import { arquivosMidia } from "./schema";
+import type { decodificarCredenciaisR2 } from "./r2";
 
 export class MidiaNaoEncontrada extends Data.TaggedError(
   "MidiaNaoEncontrada",
@@ -30,11 +35,72 @@ export class MetadadosMidiaInvalidos extends Data.TaggedError(
   "MetadadosMidiaInvalidos",
 ) {}
 export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
-  readonly causa: unknown;
+  readonly operacao: "inspecionar" | "lerLegenda" | "entregar";
+  readonly detalhe:
+    | {
+        readonly origem: "armazenamento" | "corpo";
+        readonly causa: Redacted.Redacted<unknown>;
+      }
+    | {
+        readonly origem: "prazo";
+        readonly causa: Redacted.Redacted<Cause.TimeoutError>;
+      }
+    | {
+        readonly origem: "resposta" | "metadados";
+        readonly causa: Redacted.Redacted<Error>;
+      }
+    | {
+        readonly origem: "configuracao";
+        readonly causa: Redacted.Redacted<
+          Effect.Error<ReturnType<typeof decodificarCredenciaisR2>>
+        >;
+      }
+    | {
+        readonly origem: "assinatura";
+        readonly causa: Redacted.Redacted<
+          Effect.Error<ReturnType<typeof presign>>
+        >;
+      };
 }> {}
 export class FalhaLinkMidia extends Data.TaggedError("FalhaLinkMidia")<{
   readonly causa: unknown;
 }> {}
+
+export class LegendaInvalida extends Data.TaggedError("LegendaInvalida") {}
+export class LegendaAlterada extends Data.TaggedError("LegendaAlterada") {}
+
+export const lerLegendaR2 = (
+  bucket: Pick<R2Bucket, "get">,
+  arquivo: Pick<MidiaLeitura, "chaveR2" | "etag">,
+) =>
+  Effect.gen(function* () {
+    const objeto = yield* Effect.tryPromise({
+      try: () =>
+        bucket.get(arquivo.chaveR2, {
+          onlyIf: { etagMatches: arquivo.etag },
+        }),
+      catch: (causa) =>
+        new FalhaR2({
+          operacao: "lerLegenda",
+          detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
+        }),
+    });
+    if (objeto === null) return yield* new MidiaNaoEncontrada();
+    if (!("body" in objeto)) return yield* new LegendaAlterada();
+    if (
+      objeto.httpMetadata?.contentType?.split(";")[0]?.trim().toLowerCase() !==
+      "text/vtt"
+    )
+      return yield* new LegendaInvalida();
+    return yield* Effect.tryPromise({
+      try: () => objeto.text(),
+      catch: (causa) =>
+        new FalhaR2({
+          operacao: "lerLegenda",
+          detalhe: { origem: "corpo", causa: Redacted.make(causa) },
+        }),
+    });
+  }).pipe(Effect.timeout("10 seconds"));
 
 export interface MidiaLeitura {
   readonly chaveR2: string;
@@ -44,6 +110,9 @@ export interface MidiaLeitura {
 }
 
 export interface ArmazenamentoMidia {
+  readonly lerLegenda: (
+    arquivo: Parameters<typeof lerLegendaR2>[1],
+  ) => ReturnType<typeof lerLegendaR2>;
   readonly inspecionar: (chaveR2: string) => Effect.Effect<
     {
       readonly tamanho: number;
@@ -66,7 +135,7 @@ export interface ArmazenamentoMidia {
   ) => Effect.Effect<PedirUrlLeituraSaida, FalhaLinkMidia>;
 }
 
-const chaveDoArquivo = (
+export const chaveDoArquivo = (
   empresa: EmpresaId | null,
   id: ArquivoMidiaId,
   nome: string,
@@ -74,6 +143,14 @@ const chaveDoArquivo = (
   `midia/${empresa === null ? "catalogo" : `e-${encodeURIComponent(empresa)}`}/a-${encodeURIComponent(id)}/n-${encodeURIComponent(nome)}`;
 
 const validadeUploadSegundos = 900;
+
+export const prepararEscopoCatalogoMidia = (
+  transacao: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+) =>
+  transacao.consultas.execute(
+    sql`select set_config('app.midia_plataforma', ${contexto.papeis.includes("plataforma") ? "sim" : "nao"}, true)`,
+  );
 
 export const pedirUpload = (
   armazenamento: ArmazenamentoMidia,
@@ -138,9 +215,7 @@ export const confirmarEnvio = (
     return yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
         if (registro.escopo === "catalogo") {
-          yield* tx.consultas.execute(
-            sql`select set_config('app.midia_plataforma', ${contexto.papeis.includes("plataforma") ? "sim" : "nao"}, true)`,
-          );
+          yield* prepararEscopoCatalogoMidia(tx, contexto);
         }
         const [inserido] = yield* tx.consultas
           .insert(arquivosMidia)

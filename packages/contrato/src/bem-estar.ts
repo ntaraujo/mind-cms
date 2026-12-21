@@ -126,7 +126,7 @@ export const agregadosBemEstarSchema = z.strictObject({
       z.strictObject({
         pilar: pilarSchema,
         media: z.number().nullable(),
-        respondentes: z.int().nonnegative(),
+        respondentes: z.int().min(minimoRespondentesBemEstar),
       }),
     )
     .readonly(),
@@ -141,14 +141,47 @@ export const agregadosBemEstarSchema = z.strictObject({
 });
 export type AgregadosBemEstar = z.infer<typeof agregadosBemEstarSchema>;
 
+export const resultadoPorPilarBemEstarSchema = z.strictObject({
+  flow: z.number(),
+  focus: z.number(),
+  mastery: z.number(),
+});
+export type ResultadoPorPilarBemEstar = z.infer<
+  typeof resultadoPorPilarBemEstarSchema
+>;
+
+const pontoEvolucaoBemEstarSchema = checkinRegistradoSchema.extend({
+  resultados: resultadoPorPilarBemEstarSchema,
+});
+export const evolucaoBemEstarSchema = z.strictObject({
+  inicial: pontoEvolucaoBemEstarSchema.nullable(),
+  final: pontoEvolucaoBemEstarSchema.nullable(),
+});
+
+const erroBloqueioBemEstar = {
+  BLOQUEIO_BEM_ESTAR_INDISPONIVEL: {
+    status: 503,
+    message: "Bloqueio de dados de bem-estar indisponível",
+  },
+} as const;
+
 export const bemEstarContrato = {
   agregados: rotaAutenticada((base) =>
-    base.input(filtroAgregadosBemEstarSchema).output(agregadosBemEstarSchema),
+    base
+      .input(filtroAgregadosBemEstarSchema)
+      .output(agregadosBemEstarSchema)
+      .errors(erroBloqueioBemEstar),
+  ),
+  minhaEvolucao: rotaAutenticada((base) =>
+    base.output(evolucaoBemEstarSchema).errors(erroBloqueioBemEstar),
   ),
   questionarioAtivo: rotaAutenticada((base) =>
-    base.output(questionarioAtivoSchema),
+    base.output(questionarioAtivoSchema).errors(erroBloqueioBemEstar),
   ),
   responderCheckin: rotaAutenticada((base) =>
-    base.input(responderCheckinSchema).output(checkinRegistradoSchema),
+    base
+      .input(responderCheckinSchema)
+      .output(checkinRegistradoSchema)
+      .errors(erroBloqueioBemEstar),
   ),
 };
