@@ -9,7 +9,7 @@ import {
   type SinalRecomendacao,
   type UsuarioId,
 } from "@mind/contrato";
-import { Data, Effect } from "effect";
+import { Data, Effect, Semaphore } from "effect";
 
 import type { SaidaEventos } from "./saida";
 
@@ -46,18 +46,45 @@ export const consumirFatoColetivoRecomendacaoMock = (fato: FatoColetivo) =>
     }),
   } satisfies FalhaConsumoEventoMock);
 
+/** O titular foi removido enquanto a recomendação dele era calculada. */
+export class TitularRemovidoDuranteRecomendacaoMock extends Data.TaggedError(
+  "TitularRemovidoDuranteRecomendacaoMock",
+)<{
+  readonly eventoId: FatoIndividual["id"];
+}> {}
+
+/** A tentativa de consumo foi abortada (prazo da entrega vencido). */
+export class TentativaRecomendacaoAbortadaMock extends Data.TaggedError(
+  "TentativaRecomendacaoAbortadaMock",
+)<{
+  readonly eventoId: FatoIndividual["id"];
+  readonly cause: unknown;
+}> {}
+
 export const criarConsumoRecomendacaoMock = (
   saida: SaidaEventos,
   lerFontes: (
     fato: FatoIndividual,
     signal: AbortSignal,
-    confirmar: (fontes: ReturnType<typeof projetarFontesRecomendacao>) => void,
-  ) => Promise<void>,
+    confirmar: (
+      fontes: ReturnType<typeof projetarFontesRecomendacao>,
+    ) => Effect.Effect<void, FalhaConsumoEventoMock>,
+  ) => Effect.Effect<void, FalhaConsumoEventoMock>,
   lerPerfil: (usuarioId: UsuarioId) => PerfilAluno | null,
-  lerRegras: (empresaId: EmpresaId) => readonly RegraRecomendacao[],
+  lerRegras: (
+    empresaId: EmpresaId,
+  ) => Effect.Effect<readonly RegraRecomendacao[], FalhaConsumoEventoMock>,
 ) => {
   const celula = saida.criarCelulaRecomendacao();
-  const filas = new Map<string, Promise<void>>();
+  // Uma fila por titular: os fatos de um mesmo titular são consumidos em ordem.
+  const filas = new Map<string, Semaphore.Semaphore>();
+  const filaDe = (chave: string) => {
+    const existente = filas.get(chave);
+    if (existente !== undefined) return existente;
+    const fila = Semaphore.makeUnsafe(1);
+    filas.set(chave, fila);
+    return fila;
+  };
   const geracoes = new Map<string, object>();
   const historico = new Map<string, SinalRecomendacao[]>();
   for (const evento of saida.eventos) {
@@ -92,44 +119,43 @@ export const criarConsumoRecomendacaoMock = (
     causa,
   });
 
+  const abortada = (fato: FatoIndividual, signal: AbortSignal) =>
+    signal.aborted
+      ? Effect.fail(
+          falhaConsumo(
+            new TentativaRecomendacaoAbortadaMock({
+              eventoId: fato.id,
+              cause: signal.reason,
+            }),
+          ),
+        )
+      : Effect.void;
+
   const consumir = (fato: FatoIndividual, signal: AbortSignal) =>
-    Effect.try({
-      try: () => {
-        const chave = JSON.stringify([fato.empresa, fato.payload.usuarioId]);
-        const existente = geracoes.get(chave);
-        const geracao = existente === undefined ? {} : existente;
-        if (existente === undefined) geracoes.set(chave, geracao);
-        const anterior = filas.get(chave);
-        const turno = Promise.withResolvers<void>();
-        filas.set(chave, turno.promise);
-        let liberado = false;
-        const liberar = () => {
-          if (liberado) return;
-          liberado = true;
-          const concluir = () => {
-            turno.resolve();
-            if (filas.get(chave) === turno.promise) filas.delete(chave);
-          };
-          if (anterior === undefined) concluir();
-          else void anterior.then(concluir);
-        };
-        signal.addEventListener("abort", liberar, { once: true });
-        return { chave, geracao, anterior, liberar };
-      },
-      catch: falhaConsumo,
-    }).pipe(
-      Effect.flatMap(({ chave, geracao, anterior, liberar }) =>
-        Effect.tryPromise({
-          try: async () => {
-            signal.throwIfAborted();
-            if (anterior !== undefined) await anterior;
-            signal.throwIfAborted();
-            const registro = celula.ler(fato.empresa, fato.payload.usuarioId);
-            if (registro?.recebidos.has(fato.id)) return;
-            await lerFontes(fato, signal, (fontes) => {
-              signal.throwIfAborted();
+    Effect.gen(function* () {
+      const chave = JSON.stringify([fato.empresa, fato.payload.usuarioId]);
+      const existente = geracoes.get(chave);
+      const geracao = existente === undefined ? {} : existente;
+      if (existente === undefined) geracoes.set(chave, geracao);
+      yield* abortada(fato, signal);
+      // A vez na fila só chega depois do fato anterior do mesmo titular; a
+      // interrupção da tentativa (prazo da entrega) devolve a vez.
+      yield* filaDe(chave).withPermits(1)(
+        Effect.gen(function* () {
+          yield* abortada(fato, signal);
+          const registro = celula.ler(fato.empresa, fato.payload.usuarioId);
+          if (registro?.recebidos.has(fato.id)) return;
+          yield* lerFontes(fato, signal, (fontes) =>
+            Effect.gen(function* () {
+              yield* abortada(fato, signal);
               if (geracoes.get(chave) !== geracao)
-                throw new Error("Titular removido durante recomendação");
+                return yield* Effect.fail(
+                  falhaConsumo(
+                    new TitularRemovidoDuranteRecomendacaoMock({
+                      eventoId: fato.id,
+                    }),
+                  ),
+                );
               const anteriores = sinais(fato.empresa, fato.payload.usuarioId);
               const novosSinais =
                 fato.tipo === "sinal.recebido"
@@ -145,7 +171,7 @@ export const criarConsumoRecomendacaoMock = (
               const decisao = decidirRecomendacao({
                 ...fontes,
                 perfil: lerPerfil(fato.payload.usuarioId),
-                regras: lerRegras(fato.empresa),
+                regras: yield* lerRegras(fato.empresa),
                 sinais: novosSinais,
                 agora: new Date().toISOString(),
               });
@@ -153,25 +179,23 @@ export const criarConsumoRecomendacaoMock = (
                 registro === undefined ? [] : registro.recebidos,
               );
               recebidos.add(fato.id);
-              saida.confirmarRecomendacao(
-                celula,
-                fato,
-                { decisao: decisao.prioridade, sinais: novosSinais, recebidos },
-                signal,
-              );
-            });
-          },
-          catch: falhaConsumo,
-        }).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              signal.removeEventListener("abort", liberar);
-              liberar();
+              yield* saida
+                .confirmarRecomendacao(
+                  celula,
+                  fato,
+                  {
+                    decisao: decisao.prioridade,
+                    sinais: novosSinais,
+                    recebidos,
+                  },
+                  signal,
+                )
+                .pipe(Effect.mapError(falhaConsumo));
             }),
-          ),
-        ),
-      ),
-    );
+          );
+        }),
+      );
+    });
 
   saida.ouvir((evento) => {
     if (

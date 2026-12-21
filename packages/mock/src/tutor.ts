@@ -499,12 +499,7 @@ export const criarRotasTutorMock = (
     )
       agendarExpiracao(chave, conversa.id, conversa.expiraEm);
     const entrega = await Effect.runPromise(
-      Effect.result(
-        Effect.tryPromise({
-          try: () => publicacao.conclusao,
-          catch: (causa): unknown => causa,
-        }),
-      ),
+      Effect.result(publicacao.conclusao),
     );
     if (
       Result.isFailure(entrega) ||

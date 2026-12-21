@@ -46,11 +46,8 @@ const demonstracao = {
 };
 const origem = "http://127.0.0.1:8788";
 const raizMidia = new URL("../../ui/public/midia/", import.meta.url);
-const mock = await criarMockHttp(
-  arquivos,
-  demonstracao,
-  origem,
-  (caminho, signal) =>
+const mock = await Effect.runPromise(
+  criarMockHttp(arquivos, demonstracao, origem, (caminho, signal) =>
     Effect.runPromise(
       Effect.gen(function* () {
         const nome = /^\/midia\/([a-z0-9-]+\.(?:vtt|mp4))$/.exec(caminho)?.[1];
@@ -77,6 +74,7 @@ const mock = await criarMockHttp(
         ),
       ),
     ),
+  ),
 );
 
 Bun.serve({
