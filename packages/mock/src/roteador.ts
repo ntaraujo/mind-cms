@@ -12,6 +12,7 @@ import {
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
+  FalhaEmissaoMidia,
   historicoIndividualDemonstracaoSchema,
   questionarioBemEstarSchema,
   projetarFontesRecomendacao,
@@ -811,7 +812,10 @@ export const criarMockComUpload = (
       );
       return chamar(() =>
         cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 }),
-      ).pipe(Effect.map(({ urlLeitura }) => urlLeitura));
+      ).pipe(
+        Effect.mapError((causa) => new FalhaEmissaoMidia({ arquivoId, causa })),
+        Effect.map(({ urlLeitura }) => urlLeitura),
+      );
     };
     const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
     const mockEventosAoVivo = criarMockEventosAoVivo(
