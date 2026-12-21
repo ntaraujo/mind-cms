@@ -333,17 +333,22 @@ function TelaProgresso() {
     <div className="flex flex-col gap-12 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-titulo-2 md:text-titulo-1">
-          Seu ritmo, sem placar<span className="text-coral">.</span>
+          Seu ritmo, no seu tempo<span className="text-coral">.</span>
         </h1>
         <p className="leitura text-corpo text-muted-foreground">
           O que você já fez, a meta que escolheu e o que escreveu pelo caminho.
         </p>
       </header>
 
-      <Card asChild className="gap-4 p-5 md:p-6">
+      {/* No computador fica tudo numa linha: o texto, os dias e o ajuste,
+          sem um vão entre os dias e o botão. */}
+      <Card
+        asChild
+        className="gap-4 p-5 md:grid md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center md:gap-8 md:p-6"
+      >
         <section aria-labelledby="titulo-meta">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between md:contents">
+            <div className="flex flex-col gap-1 md:order-1">
               <h2
                 id="titulo-meta"
                 className="text-lg font-black tracking-[-0.02em]"
@@ -359,10 +364,12 @@ function TelaProgresso() {
                     : "A semana recomeça na segunda. Faltar um dia não zera nada."}
               </p>
             </div>
-            <AjustarMeta meta={meta} />
+            <div className="md:order-3">
+              <AjustarMeta meta={meta} />
+            </div>
           </div>
           <ol
-            className="flex max-w-md justify-between gap-1"
+            className="flex max-w-md justify-between gap-1 md:order-2 md:max-w-none md:gap-3"
             aria-label="Aulas concluídas por dia"
           >
             {meta.semana.dias.map((dia, indice) => (
