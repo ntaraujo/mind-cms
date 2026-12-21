@@ -2,6 +2,7 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { Carregando } from "../componentes/estados";
 import { EstruturaAluno } from "../componentes/estrutura";
+import { ProvedorConclusaoAula } from "../componentes/conclusao-aula";
 import { chamar } from "../contrato/erros";
 import { destinoDaConta } from "../lib/papeis";
 
@@ -33,7 +34,9 @@ function LayoutAluno() {
   const { perfil, sessao, cliente } = Route.useRouteContext();
   return (
     <EstruturaAluno sessao={perfil} papeis={sessao.papeis} cliente={cliente}>
-      <Outlet />
+      <ProvedorConclusaoAula>
+        <Outlet />
+      </ProvedorConclusaoAula>
     </EstruturaAluno>
   );
 }
