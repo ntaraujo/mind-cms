@@ -45,6 +45,7 @@ import {
 } from "@/lib/formato";
 import {
   autoriaDoPasso,
+  textoOuFalha,
   indexarMembros,
   rotuloDaCamada,
   textoOuNulo,
@@ -178,7 +179,7 @@ function CadeiaEfetiva({
                       )}
                     >
                       {rotuloDaCamada[passo.alvo.camada]} ·{" "}
-                      {autoriaDoPasso(passo, membros)}
+                      {textoOuFalha(autoriaDoPasso(passo, membros))}
                       {vale ? " · vale esta" : null}
                     </li>
                   );
