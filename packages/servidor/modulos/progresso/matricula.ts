@@ -35,7 +35,7 @@ export const criarMatricular =
           Effect.timeout("5 seconds"),
         );
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
-        return yield* banco.executarSerializable(contexto, (transacao) =>
+        return yield* banco.serializable.executar(contexto, (transacao) =>
           Effect.gen(function* () {
             const repo = criarRepositorioProgresso(transacao, contexto);
             const matriculas = yield* repo.listarMatriculas();
