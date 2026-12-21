@@ -1,3 +1,5 @@
+import type { SearchSchemaInput } from "@tanstack/react-router";
+
 import { jornadaIdSchema, type JornadaId } from "@mind/contrato";
 
 /** Os recortes de tempo que o painel oferece, contados a partir de agora. */
@@ -26,19 +28,39 @@ export interface RecortePainel {
 const ehPeriodo = (valor: unknown): valor is PeriodoPainel =>
   periodosDoPainel.some((periodo) => periodo === valor);
 
-/** Lê o recorte do endereço. Um valor que não existe é erro, não um padrão. */
-export const lerRecorte = (search: Record<string, unknown>): RecortePainel => {
-  const periodo = search["periodo"];
+/**
+ * O recorte lido do endereço, ou por que ele não vale. Um valor que não
+ * existe é falha, mostrada na tela, não um padrão.
+ */
+export type LeituraRecorte =
+  | ({ readonly valido: true } & RecortePainel)
+  | { readonly valido: false; readonly motivo: string };
+
+/**
+ * Lê o recorte do endereço. Quem navega passa um `RecortePainel`; o endereço
+ * pode ter sido digitado, então cada valor é lido aqui, na borda, como
+ * desconhecido.
+ */
+export const lerRecorte = (
+  search: RecortePainel & SearchSchemaInput,
+): LeituraRecorte => {
+  const periodo: unknown = search.periodo;
   if (!ehPeriodo(periodo)) {
-    throw new Error(
-      `Período do painel desconhecido: ${JSON.stringify(periodo)}`,
-    );
+    return {
+      valido: false,
+      motivo: `Período do painel desconhecido: ${JSON.stringify(periodo)}`,
+    };
   }
-  const jornada = search["jornada"];
-  return {
-    periodo,
-    jornada: jornada === "todas" ? "todas" : jornadaIdSchema.parse(jornada),
-  };
+  const jornada: unknown = search.jornada;
+  if (jornada === "todas") return { valido: true, periodo, jornada };
+  const jornadaId = jornadaIdSchema.safeParse(jornada);
+  if (!jornadaId.success) {
+    return {
+      valido: false,
+      motivo: `Jornada do painel inválida: ${JSON.stringify(jornada)}`,
+    };
+  }
+  return { valido: true, periodo, jornada: jornadaId.data };
 };
 
 export const intervaloDoPeriodo = (
