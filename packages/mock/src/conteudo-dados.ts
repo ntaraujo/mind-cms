@@ -193,11 +193,16 @@ export const criarAcervoMock = (
     const cursosPublicados = new Map<CursoEditor["id"], CursoCatalogo>();
     const cursosPorSlug = new Map<string, CursoCatalogo>();
     const aulasPublicadas = new Map<AulaEditor["id"], AulaCatalogo>();
-    for (const [posicao, curso] of [...cursos.values()].entries()) {
-      if (curso.publicado === null) continue;
-      if (!jornadas.has(curso.publicado.jornadaId))
-        throw new Error(`Curso publicado sem jornada: ${curso.id}`);
+    // Entra no catálogo o curso publicado junto do retrato da topologia que
+    // existe para ele; a junção percorre os retratos em vez de procurar.
+    const publicaveis = [...cursos.values()].flatMap((curso, posicao) => {
       const dados = curso.publicado;
+      if (dados === null) return [];
+      return [...topologias]
+        .filter(([cursoId]) => cursoId === curso.id)
+        .map(([, topologia]) => ({ curso, dados, posicao, topologia }));
+    });
+    for (const { curso, dados, posicao, topologia } of publicaveis) {
       const cursoOriginal = semente.cursos.get(curso.id);
       const slug = cursoOriginal === undefined ? curso.id : cursoOriginal.slug;
       const ordemNaJornada =
@@ -207,16 +212,16 @@ export const criarAcervoMock = (
       const listaAulas: AulaCatalogo[] = [];
       const listaModulos: CursoCatalogo["base"]["modulos"][number][] = [];
 
-      const topologia = topologias.get(curso.id);
-      if (topologia === undefined)
-        throw new Error(`Curso sem topologia publicada: ${curso.id}`);
       for (const { modulo, aulas: membros } of topologia) {
         const resumos: AulaCatalogo["resumo"][] = [];
-        for (const { id: membroId } of membros) {
-          const publicada = aulasPublicadasAtuais.get(membroId);
-          if (publicada === undefined)
-            throw new Error(`Membro sem identidade no acervo: ${membroId}`);
-          if (publicada === null) continue;
+        // Cada membro do retrato entra com a publicação atual que existe para
+        // ele; aula ainda não publicada fica de fora.
+        const publicadas = membros.flatMap(({ id: membroId }) =>
+          [...aulasPublicadasAtuais].flatMap(([aulaId, publicada]) =>
+            aulaId === membroId && publicada !== null ? [publicada] : [],
+          ),
+        );
+        for (const publicada of publicadas) {
           const { id, tipo, titulo, duracaoMinutos } = publicada;
           const original = semente.aulas.get(id);
           const video = publicada.blocos.find(
