@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Data, Effect } from "effect";
 
 /**
  * O pedido de instalação que o Chrome e o Edge mandam quando o app pode ser
@@ -66,21 +67,41 @@ export type FormaInstalacao =
  * Abre o pedido do navegador. Se ele falhar, o pedido não serve mais (o
  * navegador só deixa usar uma vez) e a falha aparece com a causa.
  */
+class PedidoInstalacaoFalhou extends Data.TaggedError(
+  "PedidoInstalacaoFalhou",
+)<{ readonly cause: unknown }> {}
+
 const instalar = async () => {
   if (pedido === null) return;
   const atual = pedido;
-  try {
-    await atual.prompt();
-    const escolha = await atual.userChoice;
-    if (escolha.outcome === "accepted") {
-      pedido = null;
-      instalado = true;
-    }
-  } catch (erro) {
-    pedido = null;
-    falhaPedido = erro instanceof Error ? erro.message : String(erro);
-  }
-  avisar();
+  await Effect.runPromise(
+    Effect.tryPromise({
+      try: async () => {
+        await atual.prompt();
+        return atual.userChoice;
+      },
+      catch: (causa) => new PedidoInstalacaoFalhou({ cause: causa }),
+    }).pipe(
+      Effect.matchEffect({
+        onSuccess: (escolha) =>
+          Effect.sync(() => {
+            if (escolha.outcome === "accepted") {
+              pedido = null;
+              instalado = true;
+            }
+          }),
+        onFailure: (falha) =>
+          Effect.sync(() => {
+            pedido = null;
+            falhaPedido =
+              falha.cause instanceof Error
+                ? falha.cause.message
+                : String(falha.cause);
+          }),
+      }),
+      Effect.andThen(Effect.sync(avisar)),
+    ),
+  );
 };
 
 const lerForma = (): FormaInstalacao => {
