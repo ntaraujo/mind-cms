@@ -451,11 +451,18 @@ export class SaidaEventos {
     const { promise, resolve } = Promise.withResolvers<ResultadoEntregaMock>();
     entrega.pendente = true;
     this.#resultados.set(eventoId, promise);
-    try {
-      resolve(this.#entregar(entrega, sincronas, assincronas));
-    } catch (causa) {
-      resolve(this.#falhaDespacho(entrega.evento, causa));
-    }
+    Effect.runSync(
+      Effect.try({
+        try: () => resolve(this.#entregar(entrega, sincronas, assincronas)),
+        catch: (causa): unknown => causa,
+      }).pipe(
+        Effect.catch((causa) =>
+          Effect.sync(() =>
+            resolve(this.#falhaDespacho(entrega.evento, causa)),
+          ),
+        ),
+      ),
+    );
     return promise;
   }
 
@@ -529,20 +536,27 @@ export class SaidaEventos {
     CelulaExclusaoMock.confirmar(celula, this, capacidade, anterior, valor);
     this.#projecao = projecao;
     this.#resultados = resultadosPorId;
-    try {
-      this.#despachar();
-      return {
-        remocoes: resultadosRemocoes,
-        atendimento: resultadoAtendimento,
-        despacho: { estado: "iniciado" },
-      } as const;
-    } catch (causa) {
-      return {
-        remocoes: resultadosRemocoes,
-        atendimento: resultadoAtendimento,
-        despacho: { estado: "falhou", causa },
-      } as const;
-    }
+    return Effect.runSync(
+      Effect.try({
+        try: () => this.#despachar(),
+        catch: (causa): unknown => causa,
+      }).pipe(
+        Effect.match({
+          onSuccess: () =>
+            ({
+              remocoes: resultadosRemocoes,
+              atendimento: resultadoAtendimento,
+              despacho: { estado: "iniciado" },
+            }) as const,
+          onFailure: (causa) =>
+            ({
+              remocoes: resultadosRemocoes,
+              atendimento: resultadoAtendimento,
+              despacho: { estado: "falhou", causa },
+            }) as const,
+        }),
+      ),
+    );
   }
 
   registrarCheckin(
@@ -818,26 +832,41 @@ export class SaidaEventos {
   #despachar() {
     if (this.#despachando) return;
     this.#despachando = true;
-    try {
-      while (this.#projecao.pendentes.length > 0) {
-        const atual = this.#projecao;
-        this.#projecao = criarProjecao(
-          atual.sequencia,
-          atual.eventos,
-          [],
-          atual.historicoTutor,
-        );
-        for (const pendente of atual.pendentes) {
-          try {
-            pendente.resolver(this.#publicar(pendente.evento));
-          } catch (causa) {
-            pendente.resolver(this.#falhaDespacho(pendente.evento, causa));
+    const saida = this;
+    // Cada pendente é entregue à parte: a falha de um não impede os outros.
+    Effect.runSync(
+      Effect.gen(function* () {
+        while (saida.#projecao.pendentes.length > 0) {
+          const atual = saida.#projecao;
+          saida.#projecao = criarProjecao(
+            atual.sequencia,
+            atual.eventos,
+            [],
+            atual.historicoTutor,
+          );
+          for (const pendente of atual.pendentes) {
+            yield* Effect.try({
+              try: () => pendente.resolver(saida.#publicar(pendente.evento)),
+              catch: (causa): unknown => causa,
+            }).pipe(
+              Effect.catch((causa) =>
+                Effect.sync(() =>
+                  pendente.resolver(
+                    saida.#falhaDespacho(pendente.evento, causa),
+                  ),
+                ),
+              ),
+            );
           }
         }
-      }
-    } finally {
-      this.#despachando = false;
-    }
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            saida.#despachando = false;
+          }),
+        ),
+      ),
+    );
   }
 
   #falhaDespacho(evento: EventoDominio, causa: unknown): ResultadoEntregaMock {
@@ -896,24 +925,38 @@ export class SaidaEventos {
   ) {
     const { evento } = entrega;
     const falhas: FalhaEntregaMock[] = [];
-    for (const ouvinte of sincronas) {
-      entrega.sincronas.set(ouvinte, "pendente");
-      try {
-        ouvinte(structuredClone(evento));
-        entrega.sincronas.set(ouvinte, "entregue");
-      } catch (falha) {
-        entrega.sincronas.set(ouvinte, "falhou");
-        falhas.push({
-          eventoId: evento.id,
-          tipo: evento.tipo,
-          etapa: "consumo",
-          causa:
-            falha instanceof Error
-              ? falha
-              : new Error("Valor lançado não é Error", { cause: falha }),
-        });
-      }
-    }
+    // Cada ouvinte recebe à parte: a falha de um não impede os outros.
+    Effect.runSync(
+      Effect.forEach(
+        sincronas,
+        (ouvinte) => {
+          entrega.sincronas.set(ouvinte, "pendente");
+          return Effect.try({
+            try: () => {
+              ouvinte(structuredClone(evento));
+              entrega.sincronas.set(ouvinte, "entregue");
+            },
+            catch: (falha) =>
+              falha instanceof Error
+                ? falha
+                : new Error("Valor lançado não é Error", { cause: falha }),
+          }).pipe(
+            Effect.catch((causa) =>
+              Effect.sync(() => {
+                entrega.sincronas.set(ouvinte, "falhou");
+                falhas.push({
+                  eventoId: evento.id,
+                  tipo: evento.tipo,
+                  etapa: "consumo",
+                  causa,
+                });
+              }),
+            ),
+          );
+        },
+        { discard: true },
+      ),
+    );
     const recebidas = this.#registrarFalhas(falhas);
     const entregas = assincronas.map((ouvinte) => {
       entrega.assincronas.set(ouvinte, "pendente");
@@ -984,20 +1027,31 @@ export class SaidaEventos {
 
   #registrarFalhas(falhas: readonly FalhaEntregaMock[]) {
     const falhasDeRegistro: FalhaEntregaMock[] = [];
-    for (const falha of falhas) {
-      try {
-        this.#reportar(falha);
-      } catch (causa) {
-        falhasDeRegistro.push({
-          ...falha,
-          etapa: "registro_da_falha",
-          causa:
-            causa instanceof Error
-              ? causa
-              : new Error("Valor lançado não é Error", { cause: causa }),
-        });
-      }
-    }
+    // Cada falha é relatada à parte: a falha de um relato não impede os outros.
+    Effect.runSync(
+      Effect.forEach(
+        falhas,
+        (falha) =>
+          Effect.try({
+            try: () => this.#reportar(falha),
+            catch: (causa) =>
+              causa instanceof Error
+                ? causa
+                : new Error("Valor lançado não é Error", { cause: causa }),
+          }).pipe(
+            Effect.catch((causa) =>
+              Effect.sync(() => {
+                falhasDeRegistro.push({
+                  ...falha,
+                  etapa: "registro_da_falha",
+                  causa,
+                });
+              }),
+            ),
+          ),
+        { discard: true },
+      ),
+    );
     const recebidas = [...falhas, ...falhasDeRegistro];
     this.#falhas.push(...recebidas);
     return recebidas;
