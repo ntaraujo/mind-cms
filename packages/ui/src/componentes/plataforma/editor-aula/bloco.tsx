@@ -26,7 +26,7 @@ type De<T extends BlocoEmEdicao["tipo"]> = Extract<BlocoEmEdicao, { tipo: T }>;
 
 /** Campo de texto sem caixa, que cresce com o conteúdo, como numa página. */
 const textoLivre =
-  "w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-cinza-200 focus-visible:outline-none";
+  "w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-none";
 
 export interface PropsBloco<T extends BlocoEmEdicao["tipo"]> {
   readonly bloco: De<T>;
