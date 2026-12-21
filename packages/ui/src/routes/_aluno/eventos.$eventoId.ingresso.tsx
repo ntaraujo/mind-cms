@@ -19,6 +19,7 @@ import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
 import { EsqueletoIngresso } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   params: {
@@ -33,14 +34,17 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw detalhe.erro;
+    if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
+    // Sem presença confirmada, o Eventos ao vivo responde que não há
+    // ingresso; qualquer outra falha é a falha desta tela.
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
-      throw ingresso.erro;
+      return { ok: false, erro: ingresso.erro } as const;
     }
     return {
+      ok: true,
       evento: detalhe.valor,
       ingresso: ingresso.ok ? ingresso.valor : null,
-    };
+    } as const;
   },
   head: () => ({ meta: [{ title: "Ingresso · Trilhas" }] }),
   pendingComponent: EsqueletoIngresso,
@@ -178,7 +182,9 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
 }
 
 function TelaIngresso() {
-  const { evento, ingresso } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  const { evento, ingresso } = dados;
   const agora = new Date();
   const salasAgora = evento.sessoes.filter(
     (sessao) => sessao.sala !== null && sessaoAcontecendo(sessao, agora),
