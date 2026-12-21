@@ -108,7 +108,7 @@ export function Marca({
   para,
   naLateral,
 }: {
-  para: "/inicio" | "/admin";
+  para: "/inicio" | "/admin" | "/plataforma";
   /** Na lateral, o nome aparece só com ela aberta. */
   naLateral: boolean;
 }) {
