@@ -118,7 +118,7 @@ export const criarRouter = (
       "confirmarPresenca"
     >;
     readonly tutor: Omit<
-      Parameters<typeof criarRotasTutor>[1],
+      Parameters<typeof criarRotasTutor>[2],
       "privacidade" | "retencaoMs" | "fontesAutorizadas"
     >;
   },
@@ -175,7 +175,7 @@ export const criarRouter = (
       servico: () => null,
     });
     const empresas = createRouterClient(
-      criarRotasEmpresas(autenticada, midia.abrirBanco),
+      criarRotasEmpresas(autenticada, midia.abrirBanco, autorizar),
       { context: { capacidadeServico: null } },
     );
     return Effect.tryPromise({
@@ -188,7 +188,7 @@ export const criarRouter = (
   };
   const auditoriaServico = criarRotaAuditoriaServico(borda.resolver, executar);
   const empresas = {
-    ...criarRotasEmpresas(autenticada, midia.abrirBanco),
+    ...criarRotasEmpresas(autenticada, midia.abrirBanco, autorizar),
     pacoteVigentePorFato: criarRotaPacoteVigentePorFato(
       definidores.comServico,
       () => null,
@@ -449,7 +449,7 @@ export const criarRouter = (
         definidores,
         lerRelatorioPublicado,
       ),
-      tutor: criarRotasTutor(definidores, {
+      tutor: criarRotasTutor(definidores, autorizar, {
         ...familias.tutor,
         fontesAutorizadas: (contexto) =>
           Effect.tryPromise({

@@ -3,7 +3,6 @@ import {
   empresaIdSchema,
   type ContextoAutenticado,
   type EmpresaId,
-  type Papel,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -11,7 +10,10 @@ import type {
   BancoComContexto,
   TransacaoComContexto,
 } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import type {
+  AutorizarAcesso,
+  criarDefinidores,
+} from "../../src/rotas/contexto";
 import {
   alterarPacote,
   alterarRetencao,
@@ -28,22 +30,13 @@ interface ErrosEmpresas {
   readonly NAO_ENCONTRADO: (opcoes: {
     readonly cause: EmpresaNaoEncontrada;
   }) => Error;
-  readonly SEM_PERMISSAO: () => Error;
 }
 
 export const criarRotasEmpresas = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   abrirBanco: Effect.Effect<BancoComContexto>,
+  autorizar: AutorizarAcesso,
 ) => {
-  const verificar = (
-    contexto: ContextoAutenticado,
-    papel: Papel,
-    erros: ErrosEmpresas,
-  ) =>
-    contexto.papeis.includes(papel)
-      ? Effect.void
-      : Effect.fail(erros.SEM_PERMISSAO());
-
   const executar = <A, E>(
     contexto: ContextoAutenticado,
     empresaId: EmpresaId,
@@ -75,7 +68,11 @@ export const criarRotasEmpresas = (
   return {
     existe: autenticada(rotas.existe).handler(({ context, input, errors }) =>
       Effect.runPromise(
-        verificar(context, "plataforma", errors).pipe(
+        autorizar(
+          context,
+          "empresas.existe",
+          context.papeis.includes("plataforma"),
+        ).pipe(
           Effect.andThen(
             executar(context, input.empresaId, false, errors, (tx) =>
               existeEmpresa(tx, input.empresaId),
@@ -86,7 +83,11 @@ export const criarRotasEmpresas = (
     ),
     listar: autenticada(rotas.listar).handler(({ context, errors }) =>
       Effect.runPromise(
-        verificar(context, "plataforma", errors).pipe(
+        autorizar(
+          context,
+          "empresas.listar",
+          context.papeis.includes("plataforma"),
+        ).pipe(
           Effect.andThen(
             executar(context, context.empresaId, true, errors, listarEmpresas),
           ),
@@ -101,7 +102,11 @@ export const criarRotasEmpresas = (
         retencao: input.retencao,
       };
       return Effect.runPromise(
-        verificar(context, "plataforma", errors).pipe(
+        autorizar(
+          context,
+          "empresas.criar",
+          context.papeis.includes("plataforma"),
+        ).pipe(
           Effect.andThen(
             executar(context, empresa.id, true, errors, (tx) =>
               criarEmpresa(tx, empresa),
@@ -113,7 +118,11 @@ export const criarRotasEmpresas = (
     alterarPacote: autenticada(rotas.alterarPacote).handler(
       ({ context, errors, input }) =>
         Effect.runPromise(
-          verificar(context, "plataforma", errors).pipe(
+          autorizar(
+            context,
+            "empresas.alterarPacote",
+            context.papeis.includes("plataforma"),
+          ).pipe(
             Effect.andThen(
               executar(context, input.empresaId, true, errors, (tx) =>
                 alterarPacote(tx, input.empresaId, input.pacote),
@@ -125,7 +134,11 @@ export const criarRotasEmpresas = (
     alterarRetencao: autenticada(rotas.alterarRetencao).handler(
       ({ context, errors, input }) =>
         Effect.runPromise(
-          verificar(context, "plataforma", errors).pipe(
+          autorizar(
+            context,
+            "empresas.alterarRetencao",
+            context.papeis.includes("plataforma"),
+          ).pipe(
             Effect.andThen(
               executar(context, input.empresaId, true, errors, (tx) =>
                 alterarRetencao(tx, input.empresaId, input.retencao),
@@ -137,9 +150,11 @@ export const criarRotasEmpresas = (
     configuracao: autenticada(rotas.configuracao).handler(
       ({ context, errors, signal }) =>
         Effect.runPromise(
-          (context.papeis.includes("admin") || context.papeis.includes("aluno")
-            ? Effect.void
-            : Effect.fail(errors.SEM_PERMISSAO())
+          autorizar(
+            context,
+            "empresas.configuracao",
+            context.papeis.includes("admin") ||
+              context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
               executar(
@@ -156,7 +171,11 @@ export const criarRotasEmpresas = (
     ),
     propria: autenticada(rotas.propria).handler(({ context, errors }) =>
       Effect.runPromise(
-        verificar(context, "admin", errors).pipe(
+        autorizar(
+          context,
+          "empresas.propria",
+          context.papeis.includes("admin"),
+        ).pipe(
           Effect.andThen(
             executar(
               context,

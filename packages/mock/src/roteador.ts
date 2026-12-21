@@ -403,7 +403,7 @@ export const criarMockComUpload = (
     const resolver = mockIdentidade.resolver;
     const definidores = criarDefinidores(resolver);
     const { publica, autenticada } = definidores;
-    const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+    const mockEmpresas = criarMockEmpresas(autenticada, empresas, saida);
     const clienteEmpresas = createRouterClient(mockEmpresas, {
       context: { capacidadeServico: null },
     });
@@ -446,7 +446,7 @@ export const criarMockComUpload = (
         autenticado: sessaoAtual,
       });
       const clienteEmpresasDaSessao = createRouterClient(
-        criarMockEmpresas(definidoresDaSessao.autenticada, empresas),
+        criarMockEmpresas(definidoresDaSessao.autenticada, empresas, saida),
         { context: { capacidadeServico: null } },
       );
       const buscar = criarBuscaIndexadaTutorMock(indiceTutor, () => {
@@ -735,7 +735,7 @@ export const criarMockComUpload = (
         servico: resolver.servico,
       });
       const empresasDaSessao = createRouterClient(
-        criarMockEmpresas(autenticadaDaSessao, empresas),
+        criarMockEmpresas(autenticadaDaSessao, empresas, saida),
         { context: { capacidadeServico: null } },
       );
       return createRouterClient(
@@ -1161,7 +1161,7 @@ export const criarMockComUpload = (
         midia.lerArquivoTutor,
       ),
       qualidadeTutor: criarMockQualidadeTutor(definidores),
-      tutor: criarRotasTutorMock(definidores, {
+      tutor: criarRotasTutorMock(definidores, saida, {
         historico: saida.criarHistoricoTutor(),
         ouvir: (consumir) => saida.ouvir(consumir),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
