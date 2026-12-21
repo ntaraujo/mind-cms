@@ -14,9 +14,10 @@ import { EsqueletoTutor } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/tutor")({
   loader: async ({ context: { cliente } }) => {
-    const conversas = await cliente.tutor.historico(undefined);
     // A conversa mais recente continua; as outras seguem até o prazo de guarda.
-    const [ultima] = conversas;
+    const {
+      itens: [ultima],
+    } = await cliente.tutor.historico({ limite: 1, cursor: null });
     return { conversa: ultima === undefined ? null : ultima };
   },
   head: () => ({ meta: [{ title: "Tutor · Trilhas" }] }),

@@ -7,10 +7,12 @@ import { useNotificacoesNovas } from "@/componentes/notificacoes";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoAvisos } from "@/componentes/esqueletos";
+import { CarregarMais, TAMANHO_PAGINA } from "@/lib/paginacao";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/notificacoes")({
-  loader: ({ context: { cliente } }) => cliente.notificacoes.caixa(),
+  loader: ({ context: { cliente } }) =>
+    cliente.notificacoes.caixa({ limite: TAMANHO_PAGINA, cursor: null }),
   head: () => ({ meta: [{ title: "Avisos · Trilhas" }] }),
   pendingComponent: EsqueletoAvisos,
   component: TelaNotificacoes,
@@ -19,9 +21,9 @@ export const Route = createFileRoute("/_aluno/notificacoes")({
 function TelaNotificacoes() {
   const caixa = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const avisos = useAvisos(cliente, caixa.itens);
+  const avisos = useAvisos(cliente, caixa);
   const conexao = useNotificacoesNovas(cliente, avisos.receber);
-  const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
+  const { naoLidas } = avisos;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6 pt-4 md:pt-6">
@@ -124,6 +126,7 @@ function TelaNotificacoes() {
           </ul>
         </Card>
       )}
+      <CarregarMais {...avisos.paginas} />
     </div>
   );
 }

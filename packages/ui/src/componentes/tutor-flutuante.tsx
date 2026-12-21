@@ -39,19 +39,22 @@ function ConversaDoPainel({
 
   useEffect(() => {
     let ativo = true;
-    void chamar(cliente.tutor.historico(undefined)).then((resultado) => {
-      if (!ativo) return;
-      if (!resultado.ok) {
-        console.error(`Histórico do tutor: ${resultado.mensagem}`);
-        setHistorico({ fase: "falhou", motivo: resultado.mensagem });
-        return;
-      }
-      const [ultima] = resultado.valor;
-      setHistorico({
-        fase: "pronto",
-        conversa: ultima === undefined ? null : ultima,
-      });
-    });
+    // Só a conversa mais recente: é a que continua no painel.
+    void chamar(cliente.tutor.historico({ limite: 1, cursor: null })).then(
+      (resultado) => {
+        if (!ativo) return;
+        if (!resultado.ok) {
+          console.error(`Histórico do tutor: ${resultado.mensagem}`);
+          setHistorico({ fase: "falhou", motivo: resultado.mensagem });
+          return;
+        }
+        const [ultima] = resultado.valor.itens;
+        setHistorico({
+          fase: "pronto",
+          conversa: ultima === undefined ? null : ultima,
+        });
+      },
+    );
     return () => {
       ativo = false;
     };

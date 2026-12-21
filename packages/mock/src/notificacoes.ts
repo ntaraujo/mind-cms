@@ -17,6 +17,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { paginar } from "./paginacao";
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
@@ -247,15 +248,10 @@ export const criarMockNotificacoes = (
   for (const evento of saida.eventos) consumir(evento);
   saida.ouvir(consumir);
 
-  const caixaVisivel = (contexto: ContextoAutenticado) => {
-    const itens = [
-      ...caixaDe(contexto.empresaId, contexto.usuarioId).itens,
-    ].sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
-    return {
-      naoLidas: itens.filter((item) => item.lidaEm === null).length,
-      itens,
-    };
-  };
+  const naoLidas = (contexto: ContextoAutenticado) =>
+    caixaDe(contexto.empresaId, contexto.usuarioId).itens.filter(
+      (item) => item.lidaEm === null,
+    ).length;
 
   const marcar = (contexto: ContextoAutenticado, notificacao: Notificacao) => {
     const caixa = caixaDe(contexto.empresaId, contexto.usuarioId);
@@ -270,9 +266,14 @@ export const criarMockNotificacoes = (
 
   const rotas = contrato.notificacoes;
   return {
-    caixa: autenticada(rotas.caixa).handler(({ context }) =>
-      caixaVisivel(context),
-    ),
+    caixa: autenticada(rotas.caixa).handler(({ context, input }) => ({
+      naoLidas: naoLidas(context),
+      ...paginar(
+        caixaDe(context.empresaId, context.usuarioId).itens,
+        (item) => ({ instante: item.criadaEm, id: item.id }),
+        input,
+      ),
+    })),
     marcarLida: autenticada(rotas.marcarLida).handler(
       ({ context, input, errors }) => {
         const notificacao = caixaDe(
@@ -290,7 +291,7 @@ export const criarMockNotificacoes = (
         ]) {
           marcar(context, item);
         }
-        return caixaVisivel(context);
+        return { naoLidas: naoLidas(context) };
       },
     ),
     acaoRapida: autenticada(rotas.acaoRapida).handler(

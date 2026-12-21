@@ -36,6 +36,7 @@ export * from "./ids";
 export * from "./identidade";
 export * from "./integracoes";
 export * from "./mascaramento-privacidade";
+export * from "./paginacao";
 export * from "./metricas";
 export * from "./midia";
 export * from "./prazos-privacidade";

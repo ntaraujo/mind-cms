@@ -130,6 +130,10 @@ export const criarRotasAoVivo = (
         s.agenda(context, "empresaId" in input ? input.empresaId : null),
       ),
     ),
+    encerrados: autenticada(a.encerrados).handler(
+      ({ context, errors, input }) =>
+        executar(errors, (s) => s.encerrados(context, input)),
+    ),
     daEmpresa: autenticada(a.daEmpresa).handler(({ context, errors }) =>
       executar(errors, (s) => s.daEmpresa(context)),
     ),
