@@ -9,7 +9,7 @@ import {
   type SinalRecomendacao,
   type UsuarioId,
 } from "@mind/contrato";
-import { Cause, Effect, Exit, Semaphore } from "effect";
+import { Cause, Data, Deferred, Effect, Exit, Semaphore } from "effect";
 
 import type { ProjecaoProgressoMock } from "./estado";
 import type { CheckinMock } from "./bem-estar";
@@ -18,6 +18,34 @@ import type { PresencaMock } from "./eventos-ao-vivo-dados";
 import type { HistoricoTutorMock } from "./tutor";
 import type { ProjecaoIdentidadeMock } from "./identidade-navegador";
 import type { ProjecaoPedidosPrivacidadeMock } from "./privacidade";
+
+/** A exclusão partiu de uma projeção que outra operação já trocou. */
+export class ProjecaoExclusaoObsoletaMock extends Data.TaggedError(
+  "ProjecaoExclusaoObsoletaMock",
+)<{}> {}
+
+/** A capacidade do titular expirou, foi encerrada ou já foi consumida. */
+export class CapacidadeTitularInvalidaMock extends Data.TaggedError(
+  "CapacidadeTitularInvalidaMock",
+)<{
+  readonly usuarioId: UsuarioId;
+}> {}
+
+/** A tentativa de recomendação foi abortada ou não é a vigente para o fato. */
+export class TentativaRecomendacaoRecusadaMock extends Data.TaggedError(
+  "TentativaRecomendacaoRecusadaMock",
+)<{
+  readonly eventoId: EventoDominio["id"];
+  readonly motivo: "abortada" | "nao_autorizada";
+  readonly cause: unknown;
+}> {}
+
+/** Nenhuma entrega foi registrada para o evento pedido. */
+export class EventoSemEntregaMock extends Data.TaggedError(
+  "EventoSemEntregaMock",
+)<{
+  readonly eventoId: EventoDominio["id"];
+}> {}
 
 class CapacidadeTitularMock {
   readonly #instancia: object;
@@ -123,7 +151,13 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
     : never
   : never;
 
-type Ouvinte = (evento: EventoDominio) => undefined;
+/**
+ * Consumidor síncrono: entrega durante o despacho. Quem pode falhar devolve
+ * o efeito da entrega, com o erro tipado; quem não pode não devolve nada.
+ */
+type Ouvinte = (
+  evento: EventoDominio,
+) => Effect.Effect<void, Error> | undefined;
 type OuvinteAssincrono = (
   evento: EventoDominio,
   signal: AbortSignal,
@@ -165,15 +199,19 @@ type ResultadoEntregaMock =
 
 export type ResultadoSaidaMock = {
   readonly evento: EventoDominio;
-  readonly conclusao: Promise<ResultadoEntregaMock>;
+  /** Termina quando todos os consumidores receberam (ou falharam). */
+  readonly conclusao: Effect.Effect<ResultadoEntregaMock>;
 };
 
 const prepararPendente = (evento: EventoDominio) => {
-  const { promise, resolve } = Promise.withResolvers<ResultadoEntregaMock>();
+  const entrega = Deferred.makeUnsafe<ResultadoEntregaMock>();
   return {
     evento,
-    resolver: resolve,
-    resultado: { evento: structuredClone(evento), conclusao: promise },
+    entrega,
+    resultado: {
+      evento: structuredClone(evento),
+      conclusao: Deferred.await(entrega),
+    },
   };
 };
 
@@ -182,15 +220,12 @@ const criarProjecao = (
   eventos: readonly EventoDominio[],
   pendentes: readonly {
     readonly evento: EventoDominio;
-    readonly resolver: (
-      resultado: ResultadoEntregaMock | PromiseLike<ResultadoEntregaMock>,
-    ) => void;
+    readonly entrega: Deferred.Deferred<ResultadoEntregaMock>;
   }[],
   historicoTutor: HistoricoTutorMock,
 ) => ({ sequencia, eventos, pendentes, historicoTutor });
 
 class CelulaExclusaoMock {
-  readonly #saida: SaidaEventos;
   readonly #gate: GateTitularMock;
   #valor: {
     readonly identidade: ProjecaoIdentidadeMock;
@@ -198,12 +233,10 @@ class CelulaExclusaoMock {
   };
 
   constructor(
-    saida: SaidaEventos,
     gate: GateTitularMock,
     identidade: ProjecaoIdentidadeMock,
     privacidade: ProjecaoPedidosPrivacidadeMock,
   ) {
-    this.#saida = saida;
     this.#gate = gate;
     this.#valor = { identidade, privacidade };
   }
@@ -214,31 +247,31 @@ class CelulaExclusaoMock {
 
   static confirmar(
     celula: CelulaExclusaoMock,
-    saida: SaidaEventos,
-    capacidade: object,
+    capacidade: CapacidadeTitularMock,
     anterior: CelulaExclusaoMock["valor"],
     valor: CelulaExclusaoMock["valor"],
-  ) {
-    if (celula.#saida !== saida) throw new Error("Célula de outra saída");
-    if (celula.#valor !== anterior) throw new Error("Projeção obsoleta");
+  ): Effect.Effect<
+    void,
+    ProjecaoExclusaoObsoletaMock | CapacidadeTitularInvalidaMock
+  > {
+    if (celula.#valor !== anterior)
+      return Effect.fail(new ProjecaoExclusaoObsoletaMock());
     if (!GateTitularMock.consumir(celula.#gate, capacidade))
-      throw new Error("Capacidade de titular inválida");
+      return Effect.fail(
+        new CapacidadeTitularInvalidaMock({ usuarioId: capacidade.usuarioId }),
+      );
     celula.#valor = valor;
+    return Effect.void;
   }
 }
 
 class CelulaBemEstarMock {
-  readonly #saida: SaidaEventos;
   #valor: {
     readonly checkins: readonly CheckinMock[];
     readonly observacoes: readonly ObservacaoBemEstarMock[];
   };
 
-  constructor(
-    saida: SaidaEventos,
-    observacoes: readonly ObservacaoBemEstarMock[],
-  ) {
-    this.#saida = saida;
+  constructor(observacoes: readonly ObservacaoBemEstarMock[]) {
     this.#valor = { checkins: [], observacoes };
   }
 
@@ -259,10 +292,8 @@ class CelulaBemEstarMock {
 
   static confirmar(
     celula: CelulaBemEstarMock,
-    saida: SaidaEventos,
     valor: CelulaBemEstarMock["valor"],
   ) {
-    if (celula.#saida !== saida) throw new Error("Célula de outra saída");
     celula.#valor = valor;
   }
 }
@@ -297,22 +328,14 @@ class CelulaHistoricoTutorMock {
   get valor() {
     return this.#saida.historicoTutor();
   }
-
-  static pertence(celula: CelulaHistoricoTutorMock, saida: SaidaEventos) {
-    return celula.#saida === saida;
-  }
 }
 
-const pertenceASaida = CelulaHistoricoTutorMock.pertence;
-
 class CelulaPresencasMock {
-  readonly #saida: SaidaEventos;
   #presencas: readonly (PresencaMock & {
     readonly fatoId: EventoDominio["id"] | null;
   })[];
 
-  constructor(saida: SaidaEventos, presencas: readonly PresencaMock[]) {
-    this.#saida = saida;
+  constructor(presencas: readonly PresencaMock[]) {
     this.#presencas = presencas.map((presenca) => ({
       ...presenca,
       fatoId: null,
@@ -329,10 +352,6 @@ class CelulaPresencasMock {
     );
   }
 
-  static pertence(celula: CelulaPresencasMock, saida: SaidaEventos) {
-    return celula.#saida === saida;
-  }
-
   static trocar(
     celula: CelulaPresencasMock,
     presencas: CelulaPresencasMock["valor"],
@@ -341,7 +360,6 @@ class CelulaPresencasMock {
   }
 }
 
-const pertencePresencasASaida = CelulaPresencasMock.pertence;
 const trocarPresencas = CelulaPresencasMock.trocar;
 
 type FatoRecomendacaoMock = Extract<
@@ -363,12 +381,7 @@ type RegistroRecomendacaoMock = {
 };
 
 class CelulaRecomendacaoMock {
-  readonly #saida: SaidaEventos;
   #titulares = new Map<string, RegistroRecomendacaoMock>();
-
-  constructor(saida: SaidaEventos) {
-    this.#saida = saida;
-  }
 
   ler(empresaId: EmpresaId, usuarioId: UsuarioId) {
     return this.#titulares.get(JSON.stringify([empresaId, usuarioId]));
@@ -380,11 +393,9 @@ class CelulaRecomendacaoMock {
 
   static confirmar(
     celula: CelulaRecomendacaoMock,
-    saida: SaidaEventos,
     fato: FatoRecomendacaoMock,
     registro: RegistroRecomendacaoMock,
   ) {
-    if (celula.#saida !== saida) throw new Error("Célula de outra saída");
     celula.#titulares.set(
       JSON.stringify([fato.empresa, fato.payload.usuarioId]),
       registro,
@@ -405,7 +416,7 @@ export class SaidaEventos {
   readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
   readonly #tentativas = new WeakMap<EventoDominio, AbortSignal>();
   readonly #entregas = new Map<EventoDominio["id"], EntregaEvento>();
-  #resultados = new Map<EventoDominio["id"], Promise<ResultadoEntregaMock>>();
+  #resultados = new Map<EventoDominio["id"], ResultadoSaidaMock["conclusao"]>();
   #notificacoes = new Map<
     Extract<
       EventoDaEmpresa,
@@ -432,8 +443,9 @@ export class SaidaEventos {
 
   conclusao(eventoId: EventoDominio["id"]) {
     const resultado = this.#resultados.get(eventoId);
-    if (resultado === undefined) throw new Error("Evento sem entrega");
-    return resultado;
+    return resultado === undefined
+      ? Effect.fail(new EventoSemEntregaMock({ eventoId }))
+      : resultado;
   }
 
   criarHistoricoTutor() {
@@ -441,15 +453,15 @@ export class SaidaEventos {
   }
 
   criarCelulaPresencas(presencas: readonly PresencaMock[]) {
-    return new CelulaPresencasMock(this, presencas);
+    return new CelulaPresencasMock(presencas);
   }
 
   criarCelulaRecomendacao() {
-    return new CelulaRecomendacaoMock(this);
+    return new CelulaRecomendacaoMock();
   }
 
   criarCelulaBemEstar(observacoes: readonly ObservacaoBemEstarMock[]) {
-    return new CelulaBemEstarMock(this, observacoes);
+    return new CelulaBemEstarMock(observacoes);
   }
 
   criarCelulaExclusao(
@@ -457,7 +469,7 @@ export class SaidaEventos {
     identidade: ProjecaoIdentidadeMock,
     privacidade: ProjecaoPedidosPrivacidadeMock,
   ) {
-    return new CelulaExclusaoMock(this, gate, identidade, privacidade);
+    return new CelulaExclusaoMock(gate, identidade, privacidade);
   }
 
   confirmarExclusao(
@@ -475,39 +487,39 @@ export class SaidaEventos {
       >;
     },
   ) {
-    const remocoes = empresas.map(({ empresa, agora }, indice) =>
-      prepararPendente(
-        structuredClone({
-          ...this.#envelopar(this.#projecao.sequencia + indice + 1, agora),
-          empresa,
-          tipo: "usuario.removido",
-          payload: { usuarioId: capacidade.usuarioId },
-        } satisfies EventoDominio),
-      ),
-    );
-    const pedidoAtendido = prepararPendente(
-      structuredClone({
-        ...this.#envelopar(
-          this.#projecao.sequencia + remocoes.length + 1,
-          atendimento.agora,
+    return Effect.gen({ self: this }, function* () {
+      const remocoes = empresas.map(({ empresa, agora }, indice) =>
+        prepararPendente(
+          structuredClone({
+            ...this.#envelopar(this.#projecao.sequencia + indice + 1, agora),
+            empresa,
+            tipo: "usuario.removido",
+            payload: { usuarioId: capacidade.usuarioId },
+          } satisfies EventoDominio),
         ),
-        empresa: atendimento.empresa,
-        ...atendimento.conteudo,
-      } satisfies EventoDominio),
-    );
-    const pendentes = [...remocoes, pedidoAtendido];
-    const projecao = this.#preparar(pendentes);
-    const resultadosRemocoes = remocoes.map(({ resultado }) => resultado);
-    const resultadoAtendimento = pedidoAtendido.resultado;
-    const resultadosPorId = new Map(this.#resultados);
-    for (const pendente of pendentes) {
-      resultadosPorId.set(pendente.evento.id, pendente.resultado.conclusao);
-    }
-    CelulaExclusaoMock.confirmar(celula, this, capacidade, anterior, valor);
-    this.#projecao = projecao;
-    this.#resultados = resultadosPorId;
-    return Effect.runSync(
-      Effect.try({
+      );
+      const pedidoAtendido = prepararPendente(
+        structuredClone({
+          ...this.#envelopar(
+            this.#projecao.sequencia + remocoes.length + 1,
+            atendimento.agora,
+          ),
+          empresa: atendimento.empresa,
+          ...atendimento.conteudo,
+        } satisfies EventoDominio),
+      );
+      const pendentes = [...remocoes, pedidoAtendido];
+      const projecao = this.#preparar(pendentes);
+      const resultadosRemocoes = remocoes.map(({ resultado }) => resultado);
+      const resultadoAtendimento = pedidoAtendido.resultado;
+      const resultadosPorId = new Map(this.#resultados);
+      for (const pendente of pendentes) {
+        resultadosPorId.set(pendente.evento.id, pendente.resultado.conclusao);
+      }
+      yield* CelulaExclusaoMock.confirmar(celula, capacidade, anterior, valor);
+      this.#projecao = projecao;
+      this.#resultados = resultadosPorId;
+      return yield* Effect.try({
         try: () => this.#despachar(),
         catch: (causa): unknown => causa,
       }).pipe(
@@ -525,8 +537,8 @@ export class SaidaEventos {
               despacho: { estado: "falhou", causa },
             }) as const,
         }),
-      ),
-    );
+      );
+    });
   }
 
   registrarCheckin(
@@ -552,7 +564,7 @@ export class SaidaEventos {
       checkins: [...anterior.checkins, checkin],
       observacoes: [...anterior.observacoes, observacao],
     };
-    CelulaBemEstarMock.confirmar(celula, this, valor);
+    CelulaBemEstarMock.confirmar(celula, valor);
     this.#projecao = projecao;
     this.#resultados.set(evento.id, pendente.resultado.conclusao);
     this.#despachar();
@@ -564,56 +576,64 @@ export class SaidaEventos {
     fato: FatoRecomendacaoMock,
     registro: RegistroRecomendacaoMock,
     signal: AbortSignal,
-  ) {
-    signal.throwIfAborted();
-    if (this.#tentativas.get(fato) !== signal)
-      throw new Error("Tentativa de recomendação não autorizada");
-    const confirmado = this.#projecao.eventos.find(
-      (evento) => evento.id === fato.id,
-    );
-    if (
-      confirmado === undefined ||
-      confirmado.tipo !== fato.tipo ||
-      confirmado.empresa !== fato.empresa ||
-      !("usuarioId" in confirmado.payload) ||
-      confirmado.payload.usuarioId !== fato.payload.usuarioId
-    )
-      throw new Error("Fato de recomendação não confirmado");
-    const anterior = celula.ler(fato.empresa, fato.payload.usuarioId);
-    if (anterior?.recebidos.has(fato.id)) return;
-    const decisao = registro.decisao;
-    const anteriorDecisao = anterior?.decisao;
-    const alterada =
-      decisao !== null &&
-      (anteriorDecisao === undefined ||
-        anteriorDecisao === null ||
-        anteriorDecisao.cursoId !== decisao.cursoId ||
-        anteriorDecisao.jornadaId !== decisao.jornadaId ||
-        anteriorDecisao.origem.textoVisivel !== decisao.origem.textoVisivel);
-    const pendente = alterada
-      ? prepararPendente(
-          structuredClone({
-            ...this.#envelopar(this.#projecao.sequencia + 1, new Date()),
-            empresa: fato.empresa,
-            tipo: "prioridade.definida",
-            payload: {
-              usuarioId: fato.payload.usuarioId,
-              cursoId: decisao.cursoId,
-              jornadaId: decisao.jornadaId,
-              textoVisivel: decisao.origem.textoVisivel,
-            },
-          } satisfies EventoDominio),
-        )
-      : null;
-    const projecao =
-      pendente === null ? this.#projecao : this.#preparar([pendente]);
-    signal.throwIfAborted();
-    CelulaRecomendacaoMock.confirmar(celula, this, fato, registro);
-    this.#projecao = projecao;
-    if (pendente !== null) {
-      this.#resultados.set(pendente.evento.id, pendente.resultado.conclusao);
-      this.#despachar();
-    }
+  ): Effect.Effect<void, TentativaRecomendacaoRecusadaMock> {
+    return Effect.suspend(() => {
+      const abortada = () =>
+        Effect.fail(
+          new TentativaRecomendacaoRecusadaMock({
+            eventoId: fato.id,
+            motivo: "abortada",
+            cause: signal.reason,
+          }),
+        );
+      if (signal.aborted) return abortada();
+      // Só o fato entregue por esta saída, na tentativa vigente, tem a
+      // capacidade registrada: um fato registrado e confirmado.
+      if (this.#tentativas.get(fato) !== signal)
+        return Effect.fail(
+          new TentativaRecomendacaoRecusadaMock({
+            eventoId: fato.id,
+            motivo: "nao_autorizada",
+            cause: null,
+          }),
+        );
+      const anterior = celula.ler(fato.empresa, fato.payload.usuarioId);
+      if (anterior?.recebidos.has(fato.id)) return Effect.void;
+      const decisao = registro.decisao;
+      const anteriorDecisao = anterior?.decisao;
+      const alterada =
+        decisao !== null &&
+        (anteriorDecisao === undefined ||
+          anteriorDecisao === null ||
+          anteriorDecisao.cursoId !== decisao.cursoId ||
+          anteriorDecisao.jornadaId !== decisao.jornadaId ||
+          anteriorDecisao.origem.textoVisivel !== decisao.origem.textoVisivel);
+      const pendente = alterada
+        ? prepararPendente(
+            structuredClone({
+              ...this.#envelopar(this.#projecao.sequencia + 1, new Date()),
+              empresa: fato.empresa,
+              tipo: "prioridade.definida",
+              payload: {
+                usuarioId: fato.payload.usuarioId,
+                cursoId: decisao.cursoId,
+                jornadaId: decisao.jornadaId,
+                textoVisivel: decisao.origem.textoVisivel,
+              },
+            } satisfies EventoDominio),
+          )
+        : null;
+      const projecao =
+        pendente === null ? this.#projecao : this.#preparar([pendente]);
+      if (signal.aborted) return abortada();
+      CelulaRecomendacaoMock.confirmar(celula, fato, registro);
+      this.#projecao = projecao;
+      if (pendente !== null) {
+        this.#resultados.set(pendente.evento.id, pendente.resultado.conclusao);
+        this.#despachar();
+      }
+      return Effect.void;
+    });
   }
 
   registrarPresenca(
@@ -625,8 +645,6 @@ export class SaidaEventos {
       { tipo: "presenca.registrada" }
     >["payload"],
   ): ResultadoSaidaMock {
-    if (!pertencePresencasASaida(celula, this))
-      throw new Error("Célula de outra saída");
     const evento = structuredClone({
       ...this.#envelopar(this.#projecao.sequencia + 1, agora),
       empresa: presenca.empresaId,
@@ -651,10 +669,9 @@ export class SaidaEventos {
     empresa: EmpresaId,
     agora: Date,
     payload: Extract<EventoDominio, { tipo: "tutor.respondido" }>["payload"],
-    celula: CelulaHistoricoTutorMock,
+    _celula: CelulaHistoricoTutorMock,
     historico: HistoricoTutorMock,
   ): ResultadoSaidaMock {
-    if (!pertenceASaida(celula, this)) throw new Error("Célula de outra saída");
     const evento = structuredClone({
       ...this.#envelopar(this.#projecao.sequencia + 1, agora),
       empresa,
@@ -698,7 +715,7 @@ export class SaidaEventos {
     if (anterior !== undefined)
       return {
         evento: structuredClone(anterior.evento),
-        conclusao: this.conclusao(anterior.evento.id),
+        conclusao: anterior.conclusao,
       };
     const evento = structuredClone({
       ...this.#envelopar(this.#projecao.sequencia + 1, agora),
@@ -815,17 +832,21 @@ export class SaidaEventos {
             atual.historicoTutor,
           );
           for (const pendente of atual.pendentes) {
+            // A entrega síncrona acontece agora; a assíncrona segue à parte e
+            // conclui a entrega do evento quando todos os consumidores terminam.
             yield* Effect.try({
-              try: () => pendente.resolver(saida.#publicar(pendente.evento)),
+              try: () => saida.#publicar(pendente.evento),
               catch: (causa): unknown => causa,
             }).pipe(
-              Effect.catch((causa) =>
-                Effect.sync(() =>
-                  pendente.resolver(
+              Effect.matchEffect({
+                onSuccess: (restante) =>
+                  Effect.forkDetach(Deferred.into(restante, pendente.entrega)),
+                onFailure: (causa) =>
+                  Deferred.succeed(
+                    pendente.entrega,
                     saida.#falhaDespacho(pendente.evento, causa),
                   ),
-                ),
-              ),
+              }),
             );
           }
         }
@@ -902,15 +923,20 @@ export class SaidaEventos {
         (ouvinte) => {
           entrega.sincronas.set(ouvinte, "pendente");
           return Effect.try({
-            try: () => {
-              ouvinte(structuredClone(evento));
-              entrega.sincronas.set(ouvinte, "entregue");
-            },
+            try: () => ouvinte(structuredClone(evento)),
             catch: (falha) =>
               falha instanceof Error
                 ? falha
                 : new Error("Valor lançado não é Error", { cause: falha }),
           }).pipe(
+            Effect.flatMap((consumo) =>
+              consumo === undefined ? Effect.void : consumo,
+            ),
+            Effect.tap(() =>
+              Effect.sync(() => {
+                entrega.sincronas.set(ouvinte, "entregue");
+              }),
+            ),
             Effect.catch((causa) =>
               Effect.sync(() => {
                 entrega.sincronas.set(ouvinte, "falhou");
@@ -928,76 +954,86 @@ export class SaidaEventos {
       ),
     );
     const recebidas = this.#registrarFalhas(falhas);
-    const entregas = assincronas.map((ouvinte) => {
-      entrega.assincronas.set(ouvinte, "pendente");
-      return this.#entregarAssincrono(ouvinte, evento).then((falhasEntrega) => {
-        entrega.assincronas.set(
-          ouvinte,
-          falhasEntrega.some((falha) => falha.etapa === "consumo")
-            ? "falhou"
-            : "entregue",
-        );
-        return falhasEntrega;
-      });
-    });
-    return Promise.all(entregas).then((assincronas): ResultadoEntregaMock => {
-      entrega.pendente = false;
-      const todas = [...recebidas, ...assincronas.flat()];
-      if (todas.length === 0)
-        return { estado: "entregue", evento: structuredClone(evento) };
-      return {
-        estado: "falha_de_consumidor",
-        evento: structuredClone(evento),
-        falhas: todas,
-      };
-    });
+    // Cada consumidor assíncrono recebe à parte, ao mesmo tempo que os outros.
+    return Effect.forEach(
+      assincronas,
+      (ouvinte) =>
+        this.#entregarAssincrono(ouvinte, evento).pipe(
+          Effect.tap((falhasEntrega) =>
+            Effect.sync(() => {
+              entrega.assincronas.set(
+                ouvinte,
+                falhasEntrega.some((falha) => falha.etapa === "consumo")
+                  ? "falhou"
+                  : "entregue",
+              );
+            }),
+          ),
+        ),
+      { concurrency: "unbounded" },
+    ).pipe(
+      Effect.map((resultados): ResultadoEntregaMock => {
+        entrega.pendente = false;
+        const todas = [...recebidas, ...resultados.flat()];
+        if (todas.length === 0)
+          return { estado: "entregue", evento: structuredClone(evento) };
+        return {
+          estado: "falha_de_consumidor",
+          evento: structuredClone(evento),
+          falhas: todas,
+        };
+      }),
+    );
   }
 
-  async #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
-    const controlador = new AbortController();
-    const fato = this.#capturar(evento);
-    this.#tentativas.set(fato, controlador.signal);
-    const prazo = Promise.withResolvers<"expirou">();
-    const temporizador = setTimeout(() => {
-      prazo.resolve("expirou");
-      controlador.abort();
-    }, prazoEntregaMs);
-    const execucao = Effect.runPromiseExit(
-      Effect.suspend(() => ouvinte(fato, controlador.signal)),
-      { signal: controlador.signal },
-    );
-    // Nenhuma das duas rejeita: a execução devolve o Exit e o prazo só resolve.
-    const resultado = await Effect.runPromise(
-      Effect.promise(() => Promise.race([execucao, prazo.promise])).pipe(
+  #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
+    return Effect.gen({ self: this }, function* () {
+      const controlador = new AbortController();
+      const fato = this.#capturar(evento);
+      this.#tentativas.set(fato, controlador.signal);
+      // O prazo vence a entrega: aborta a tentativa e interrompe o consumidor.
+      const resultado = yield* Effect.exit(
+        Effect.suspend(() => ouvinte(fato, controlador.signal)),
+      ).pipe(
+        Effect.raceFirst(
+          Effect.sleep(prazoEntregaMs).pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                controlador.abort();
+                return "expirou" as const;
+              }),
+            ),
+          ),
+        ),
         Effect.ensuring(
           Effect.sync(() => {
-            clearTimeout(temporizador);
             this.#tentativas.delete(fato);
           }),
         ),
-      ),
-    );
-    if (resultado === "expirou") {
-      return this.#registrarFalhas([
-        {
-          eventoId: evento.id,
-          tipo: evento.tipo,
-          etapa: "consumo",
-          causa: Cause.fail(new Cause.TimeoutError()),
-        },
-      ]);
-    }
-    if (Exit.isFailure(resultado)) {
-      return this.#registrarFalhas([
-        {
-          eventoId: evento.id,
-          tipo: evento.tipo,
-          etapa: "consumo",
-          causa: resultado.cause,
-        },
-      ]);
-    }
-    return [];
+      );
+      if (resultado === "expirou") {
+        return this.#registrarFalhas([
+          {
+            eventoId: evento.id,
+            tipo: evento.tipo,
+            etapa: "consumo",
+            causa: Cause.fail(new Cause.TimeoutError()),
+          },
+        ]);
+      }
+      if (Exit.isFailure(resultado)) {
+        return this.#registrarFalhas([
+          {
+            eventoId: evento.id,
+            tipo: evento.tipo,
+            etapa: "consumo",
+            causa: resultado.cause,
+          },
+        ]);
+      }
+      const nenhuma: readonly FalhaEntregaMock[] = [];
+      return nenhuma;
+    });
   }
 
   #registrarFalhas(falhas: readonly FalhaEntregaMock[]) {

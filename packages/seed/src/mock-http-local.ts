@@ -94,10 +94,16 @@ const servir = Effect.gen(function* () {
     });
     arquivos.set(relativo, texto);
   }
-  const mock = yield* Effect.tryPromise({
-    try: () => criarMockHttp(arquivos, demonstracao, origem, lerAcervo),
-    catch: (causa) => new FalhaInicioMockHttp({ etapa: "montagem", causa }),
-  });
+  const mock = yield* criarMockHttp(
+    arquivos,
+    demonstracao,
+    origem,
+    lerAcervo,
+  ).pipe(
+    Effect.mapError(
+      (causa) => new FalhaInicioMockHttp({ etapa: "montagem", causa }),
+    ),
+  );
   yield* Effect.try({
     try: () =>
       Bun.serve({

@@ -10,6 +10,7 @@ import {
 } from "@mind/contrato";
 
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { Definidores, ResolvedorContextos } from "./contexto";
 import type { SaidaEventos } from "./saida";
@@ -455,10 +456,8 @@ export const criarMidiaMock = (
         if ("caminho" in registro || "conteudo" in registro) {
           let conteudo: Blob;
           if ("caminho" in registro) {
-            const resposta = await lerAcervoComPrazo(
-              lerAcervo,
-              registro.caminho,
-              undefined,
+            const resposta = await Effect.runPromise(
+              lerAcervoComPrazo(lerAcervo, registro.caminho, undefined),
             );
             if (resposta.conteudo === null)
               throw new Error(
@@ -517,10 +516,8 @@ export const criarMidiaMock = (
     if (referencia === undefined)
       throw new Error("Referência inicial da legenda ausente");
     if (referencia instanceof Error) throw referencia;
-    const resposta = await lerAcervoComPrazo(
-      lerAcervo,
-      arquivo.caminho,
-      signal,
+    const resposta = await Effect.runPromise(
+      lerAcervoComPrazo(lerAcervo, arquivo.caminho, signal),
     );
     if (resposta.status === 404) return null;
     if (resposta.conteudo === null)

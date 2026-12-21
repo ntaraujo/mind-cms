@@ -108,10 +108,11 @@ const listarConteudo = (pasta: string) =>
   });
 
 const lerDocumentoConteudo = (arquivo: string, texto: string) =>
-  Effect.try({
-    try: () => lerDocumento(arquivo, texto),
-    catch: (causa) => new DocumentoConteudoInvalido({ arquivo, cause: causa }),
-  });
+  lerDocumento(arquivo, texto).pipe(
+    Effect.mapError(
+      (causa) => new DocumentoConteudoInvalido({ arquivo, cause: causa }),
+    ),
+  );
 
 const pilares: Readonly<Record<string, Pilar>> = {
   Flow: "flow",
