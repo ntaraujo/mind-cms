@@ -187,9 +187,13 @@ export function TutorFlutuante({
               cliente={cliente}
               aulaId={aulaId}
               cabecalho={
-                <div className="flex flex-col gap-1">
-                  <SheetTitle>Tutor</SheetTitle>
-                  <SheetDescription className="text-xs">
+                // O mesmo topo enxuto da página do Tutor: só o nome. A
+                // explicação fica para o leitor de tela.
+                <div className="flex min-h-11 items-center">
+                  <SheetTitle className="text-lg font-black tracking-[-0.02em]">
+                    Tutor<span className="text-coral">.</span>
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
                     {descricao(aulaId)}
                   </SheetDescription>
                 </div>
