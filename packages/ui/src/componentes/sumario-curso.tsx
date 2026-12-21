@@ -104,7 +104,7 @@ export function FaixaSumario({
   return (
     <div
       aria-hidden
-      className="flex w-11 cursor-default flex-col gap-3.5 py-3 pl-2 @5xl/aula:hidden"
+      className="flex w-11 cursor-default flex-col gap-3.5 py-3 pl-2 @[52rem]/aula:hidden"
     >
       {curso.modulos.map((modulo) => {
         const doModulo = modulo.aulas.some((aula) => aula.id === aulaAtual);
