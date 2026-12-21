@@ -43,12 +43,25 @@ import {
 import { Card } from "@/componentes/ui/card";
 import { perfilInicialFoiPulado } from "@/lib/perfil-inicial-pulado";
 import { EsqueletoInicio } from "@/componentes/esqueletos";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/_aluno/inicio")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const { sessao, perfil } = acesso;
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.recomendacao.inicio(),
+        cliente.conteudo.catalogo(),
+        cliente.progresso.meu(),
+        cliente.recomendacao.perfilInicial(),
+        lerEncontrosDosCursos(cliente),
+        cliente.bemEstar.questionarioAtivo(),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const [
       inicio,
       catalogoSemEncontro,
@@ -56,14 +69,7 @@ export const Route = createFileRoute("/_aluno/inicio")({
       perfilInicial,
       encontros,
       checkin,
-    ] = await Promise.all([
-      cliente.recomendacao.inicio(),
-      cliente.conteudo.catalogo(),
-      cliente.progresso.meu(),
-      cliente.recomendacao.perfilInicial(),
-      lerEncontrosDosCursos(cliente),
-      cliente.bemEstar.questionarioAtivo(),
-    ]);
+    ] = leitura.valor;
     // Com o perfil pendente, a primeira parada é ele, em tela cheia, até a
     // pessoa responder ou pular neste navegador.
     if (
@@ -99,29 +105,33 @@ export const Route = createFileRoute("/_aluno/inicio")({
         ? leituraIngresso.valor
         : null;
     const pedidoContinuar = inicio.continuar;
-    const continuar =
-      pedidoContinuar === null
-        ? null
-        : await Promise.all([
-            cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
-            cliente.progresso.daAula({
-              aulaId: pedidoContinuar.aulaId,
-              titular: {
-                usuarioId: sessao.usuarioId,
-                empresaId: sessao.empresaId,
-              },
-            }),
-          ]).then(([aula, progressoAula]) => ({
-            aula,
-            progressoAula,
-            origem: pedidoContinuar.origem,
-          }));
-    const lembrete =
-      inicio.lembreteReflexao === null
-        ? null
-        : await cliente.conteudo.aula({
-            aulaId: inicio.lembreteReflexao.aulaId,
-          });
+    const pedidoLembrete = inicio.lembreteReflexao;
+    const complementos = await resultadoDe(() =>
+      Promise.all([
+        pedidoContinuar === null
+          ? null
+          : Promise.all([
+              cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
+              cliente.progresso.daAula({
+                aulaId: pedidoContinuar.aulaId,
+                titular: {
+                  usuarioId: sessao.usuarioId,
+                  empresaId: sessao.empresaId,
+                },
+              }),
+            ]).then(([aula, progressoAula]) => ({
+              aula,
+              progressoAula,
+              origem: pedidoContinuar.origem,
+            })),
+        pedidoLembrete === null
+          ? null
+          : cliente.conteudo.aula({ aulaId: pedidoLembrete.aulaId }),
+      ]),
+    );
+    if (!complementos.ok)
+      return { ok: false, erro: complementos.falha } as const;
+    const [continuar, lembrete] = complementos.valor;
     return {
       ok: true,
       perfil,
