@@ -35,7 +35,7 @@ export class AulaReflexaoAusente extends Data.TaggedError(
   "AulaReflexaoAusente",
 )<{ readonly cursoSlug: string; readonly aula: number }> {}
 
-type Publicacao = ReturnType<typeof mapearAcervoParaPublicacao>;
+type Publicacao = Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>;
 
 /** Aulas publicadas do curso, na ordem da topologia, com a versão publicada. */
 const aulasPublicadasDoCurso = (publicacao: Publicacao, cursoId: CursoId) =>

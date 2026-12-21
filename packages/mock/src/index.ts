@@ -15,7 +15,12 @@ export {
   type RoteadorMock,
 } from "./roteador";
 export { criarMockConteudo } from "./conteudo";
-export { criarAcervoMock, type AcervoMock } from "./conteudo-dados";
+export {
+  criarAcervoMock,
+  DocumentoSementeInvalidoMock,
+  type AcervoMock,
+} from "./conteudo-dados";
+export { MarkdownInvalidoMock } from "./dados/markdown";
 export { lerAcervoInicial } from "./acervo-inicial";
 export { carregarParticipantesDemonstracaoMock } from "./dados/participantes-demonstracao";
 export {

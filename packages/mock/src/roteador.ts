@@ -294,7 +294,7 @@ export const criarMockComUpload = (
       "bem-estar/questionario.json",
       (valor) => questionarioBemEstarSchema.parse(valor),
     );
-    const acervo = criarAcervoMock(
+    const acervo = yield* criarAcervoMock(
       arquivos,
       demonstracao.montarAulasAoVivo(agendaMetricas),
     );
@@ -1295,13 +1295,10 @@ export const criarMockComUpload = (
                 const { aula, curso } = visivel;
                 const anterior = curso.aulas[aula.posicaoNoCurso - 1];
                 const proxima = curso.aulas[aula.posicaoNoCurso + 1];
-                const apresentada = yield* Effect.tryPromise({
-                  try: () =>
-                    apresentarAula(aula.publicada, (id) =>
-                      Effect.runPromise(lerMidia(context, id)),
-                    ),
-                  catch: (causa) => causa,
-                });
+                const apresentada = yield* apresentarAula(
+                  aula.publicada,
+                  (id) => lerMidia(context, id),
+                );
                 return {
                   aula: apresentada,
                   curso: {

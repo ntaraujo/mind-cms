@@ -19,7 +19,7 @@ import type { mapearAcervoParaPublicacao } from "./acervo-publicacao";
 
 export const gravarAcervoDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
     for (const linha of acervo.jornadas)
@@ -58,7 +58,7 @@ export const gravarAcervoDemonstracao = (
 
 export const gravarPublicacaoGravacaoDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
     for (const linha of acervo.aulasPublicadas.filter(({ aulaId }) =>
@@ -73,7 +73,7 @@ export const gravarPublicacaoGravacaoDemonstracao = (
 
 export const gravarPublicacaoPosteriorDemonstracao = (
   tx: TransacaoComContexto,
-  acervo: ReturnType<typeof mapearAcervoParaPublicacao>,
+  acervo: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
 ) =>
   Effect.gen(function* () {
     for (const linha of acervo.aulasPublicadas.filter(({ aulaId }) =>

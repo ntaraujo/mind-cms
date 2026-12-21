@@ -181,127 +181,149 @@ export const criarMockConfiguracao = (
   const router = {
     minhaConfiguracao: autenticada(
       configuracaoContrato.minhaConfiguracao,
-    ).handler(({ context, errors }) => {
-      if (!context.papeis.includes("aluno")) {
-        registrarNegacao(
-          { tipo: "sessao", contexto: context },
-          "minhaConfiguracao",
-        );
-        throw errors.SEM_PERMISSAO();
-      }
-      return resolverMinhaConfiguracao(
-        candidatos(contextoMinhaConfiguracao(context)),
-        Date.now(),
-      );
-    }),
+    ).handler(({ context, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          if (!context.papeis.includes("aluno")) {
+            registrarNegacao(
+              { tipo: "sessao", contexto: context },
+              "minhaConfiguracao",
+            );
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          return resolverMinhaConfiguracao(
+            candidatos(contextoMinhaConfiguracao(context)),
+            Date.now(),
+          );
+        }),
+      ),
+    ),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
-      ({ context: { credencial }, input, errors }) => {
-        const leitura =
-          "contexto" in input
-            ? input
-            : {
-                chave: input.chave,
-                contexto: {
-                  empresaId: credencial.contexto.empresaId,
-                  recorte: null,
-                  alunoId: input.usuarioId,
-                },
-              };
-        if (autorizar(credencial, "ler", leitura.contexto.empresaId) === null) {
-          registrarNegacao(credencial, "cadeia");
-          throw errors.SEM_PERMISSAO();
-        }
-        return resolver(leitura, Date.now());
-      },
+      ({ context: { credencial }, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const leitura =
+              "contexto" in input
+                ? input
+                : {
+                    chave: input.chave,
+                    contexto: {
+                      empresaId: credencial.contexto.empresaId,
+                      recorte: null,
+                      alunoId: input.usuarioId,
+                    },
+                  };
+            if (
+              autorizar(credencial, "ler", leitura.contexto.empresaId) === null
+            ) {
+              registrarNegacao(credencial, "cadeia");
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            return resolver(leitura, Date.now());
+          }),
+        ),
     ),
     sobrescritas: comSessaoOuChaveApi(
       configuracaoContrato.sobrescritas,
-    ).handler(({ context: { credencial }, input, errors }) => {
-      const alvo = input.alvo;
-      const empresaId =
-        alvo === null
-          ? credencial.contexto.empresaId
-          : alvo.camada === "global"
-            ? null
-            : alvo.empresaId;
-      if (autorizar(credencial, "ler", empresaId) === null) {
-        registrarNegacao(credencial, "sobrescritas");
-        throw errors.SEM_PERMISSAO();
-      }
-      return [...registros.values()].filter(
-        (r) =>
-          (input.chave === null || r.dado.chave === input.chave) &&
-          (alvo === null
-            ? r.alvo.camada !== "global" && r.alvo.empresaId === empresaId
-            : chaveDoAlvoConfiguracao(r.alvo) ===
-              chaveDoAlvoConfiguracao(alvo)),
-      );
-    }),
+    ).handler(({ context: { credencial }, input, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const alvo = input.alvo;
+          const empresaId =
+            alvo === null
+              ? credencial.contexto.empresaId
+              : alvo.camada === "global"
+                ? null
+                : alvo.empresaId;
+          if (autorizar(credencial, "ler", empresaId) === null) {
+            registrarNegacao(credencial, "sobrescritas");
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          return [...registros.values()].filter(
+            (r) =>
+              (input.chave === null || r.dado.chave === input.chave) &&
+              (alvo === null
+                ? r.alvo.camada !== "global" && r.alvo.empresaId === empresaId
+                : chaveDoAlvoConfiguracao(r.alvo) ===
+                  chaveDoAlvoConfiguracao(alvo)),
+          );
+        }),
+      ),
+    ),
     gravarSobrescrita: comSessaoOuChaveApi(
       configuracaoContrato.gravarSobrescrita,
-    ).handler(({ context: { credencial }, input, errors }) => {
-      const { alvo } = input;
-      const origem = autorizar(
-        credencial,
-        "alterar",
-        alvo.camada === "global" ? null : alvo.empresaId,
-      );
-      if (origem === null) {
-        registrarNegacao(credencial, "gravarSobrescrita");
-        throw errors.SEM_PERMISSAO();
-      }
-      const chave = indexar(input);
-      const anteriorId = porIdentidade.get(chave);
-      const anterior =
-        anteriorId === undefined ? undefined : registros.get(anteriorId);
-      if (
-        anterior !== undefined &&
-        JSON.stringify(anterior.dado) === JSON.stringify(input.dado) &&
-        anterior.expiraEm === input.expiraEm &&
-        anterior.textoVisivel === input.textoVisivel &&
-        JSON.stringify(anterior.origem) === JSON.stringify(origem)
-      )
-        return anterior;
-      const registro: Sobrescrita = {
-        ...input,
-        id:
-          anterior === undefined
-            ? sobrescritaIdSchema.parse(crypto.randomUUID())
-            : anterior.id,
-        origem,
-      };
-      registros.set(registro.id, registro);
-      porIdentidade.set(chave, registro.id);
-      registrarAlteracao(registro, "gravada");
-      return registro;
-    }),
+    ).handler(({ context: { credencial }, input, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const { alvo } = input;
+          const origem = autorizar(
+            credencial,
+            "alterar",
+            alvo.camada === "global" ? null : alvo.empresaId,
+          );
+          if (origem === null) {
+            registrarNegacao(credencial, "gravarSobrescrita");
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          const chave = indexar(input);
+          const anteriorId = porIdentidade.get(chave);
+          const anterior =
+            anteriorId === undefined ? undefined : registros.get(anteriorId);
+          if (
+            anterior !== undefined &&
+            JSON.stringify(anterior.dado) === JSON.stringify(input.dado) &&
+            anterior.expiraEm === input.expiraEm &&
+            anterior.textoVisivel === input.textoVisivel &&
+            JSON.stringify(anterior.origem) === JSON.stringify(origem)
+          )
+            return anterior;
+          const registro: Sobrescrita = {
+            ...input,
+            id:
+              anterior === undefined
+                ? sobrescritaIdSchema.parse(crypto.randomUUID())
+                : anterior.id,
+            origem,
+          };
+          registros.set(registro.id, registro);
+          porIdentidade.set(chave, registro.id);
+          registrarAlteracao(registro, "gravada");
+          return registro;
+        }),
+      ),
+    ),
     removerSobrescrita: comSessaoOuChaveApi(
       configuracaoContrato.removerSobrescrita,
-    ).handler(({ context: { credencial }, input, errors }) => {
-      const alvo = "alvo" in input ? input.alvo : null;
-      const empresaId =
-        alvo === null
-          ? credencial.contexto.empresaId
-          : alvo.camada === "global"
-            ? null
-            : alvo.empresaId;
-      if (autorizar(credencial, "alterar", empresaId) === null) {
-        registrarNegacao(credencial, "removerSobrescrita");
-        throw errors.SEM_PERMISSAO();
-      }
-      const reg = registros.get(input.id);
-      if (
-        reg === undefined ||
-        (alvo === null
-          ? reg.alvo.camada === "global" || reg.alvo.empresaId !== empresaId
-          : chaveDoAlvoConfiguracao(reg.alvo) !== chaveDoAlvoConfiguracao(alvo))
-      )
-        return { removida: false };
-      registros.delete(input.id);
-      porIdentidade.delete(indexar(reg));
-      registrarAlteracao(reg, "removida");
-      return { removida: true };
-    }),
+    ).handler(({ context: { credencial }, input, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const alvo = "alvo" in input ? input.alvo : null;
+          const empresaId =
+            alvo === null
+              ? credencial.contexto.empresaId
+              : alvo.camada === "global"
+                ? null
+                : alvo.empresaId;
+          if (autorizar(credencial, "alterar", empresaId) === null) {
+            registrarNegacao(credencial, "removerSobrescrita");
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          const reg = registros.get(input.id);
+          if (
+            reg === undefined ||
+            (alvo === null
+              ? reg.alvo.camada === "global" || reg.alvo.empresaId !== empresaId
+              : chaveDoAlvoConfiguracao(reg.alvo) !==
+                chaveDoAlvoConfiguracao(alvo))
+          )
+            return { removida: false };
+          registros.delete(input.id);
+          porIdentidade.delete(indexar(reg));
+          registrarAlteracao(reg, "removida");
+          return { removida: true };
+        }),
+      ),
+    ),
   };
   return { router, lerBemEstarLigado, efetivas, candidatos };
 };

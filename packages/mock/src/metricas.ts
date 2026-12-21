@@ -57,35 +57,32 @@ export const criarDadosMetricasMock = (
       tipo: publicada.tipo,
     })),
   );
-  const inscricoes = agenda.inscricoes.map(
-    ({ empresaId, eventoId, usuarioId, confirmadoEm }) => {
-      const evento = agenda.eventos.find((item) => item.id === eventoId);
-      if (evento === undefined) throw new Error(`Evento ausente: ${eventoId}`);
-      return {
-        empresaId,
-        eventoId,
-        jornadaId: evento.jornadaId,
-        alunoId: usuarioId,
-        data: confirmadoEm,
-      };
-    },
+  // Cada inscrição e cada presença se junta ao evento e à sessão da agenda
+  // que ela cita; percorre-se o que existe em vez de procurar e lançar.
+  const inscricoes = agenda.inscricoes.flatMap(
+    ({ empresaId, eventoId, usuarioId, confirmadoEm }) =>
+      agenda.eventos
+        .filter((evento) => evento.id === eventoId)
+        .map((evento) => ({
+          empresaId,
+          eventoId,
+          jornadaId: evento.jornadaId,
+          alunoId: usuarioId,
+          data: confirmadoEm,
+        })),
   );
-  const presencas = agenda.presencas.map(
-    ({ empresaId, usuarioId, presenca }) => {
-      const sessao = agenda.sessoes.find(
-        (item) => item.id === presenca.sessaoId,
-      );
-      if (sessao === undefined)
-        throw new Error(`Sessão ausente: ${presenca.sessaoId}`);
-      return {
-        empresaId,
-        usuarioId,
-        aulaId: sessao.aulaId,
-        registradaEm: presenca.registradaEm,
-        eventoId: sessao.eventoId,
-        jornadaId: sessao.jornadaId,
-      };
-    },
+  const presencas = agenda.presencas.flatMap(
+    ({ empresaId, usuarioId, presenca }) =>
+      agenda.sessoes
+        .filter((sessao) => sessao.id === presenca.sessaoId)
+        .map((sessao) => ({
+          empresaId,
+          usuarioId,
+          aulaId: sessao.aulaId,
+          registradaEm: presenca.registradaEm,
+          eventoId: sessao.eventoId,
+          jornadaId: sessao.jornadaId,
+        })),
   );
   return {
     ...criarDadosCursos([
@@ -178,9 +175,11 @@ export const calcularDashboardMock = (
     (registro) => registro.empresaId === empresaId,
   );
 
+  // Por aula, cada aluno que a iniciou no período, com a ordem do primeiro
+  // início dele nessa aula.
   const iniciaramPorAula = new Map<
     string,
-    { cursoId: string; aulaId: string; alunos: Set<string> }
+    { cursoId: string; aulaId: string; alunos: Map<string, number> }
   >();
   for (const inicio of iniciosDoPeriodo) {
     const chave = `${inicio.cursoId}|${inicio.aulaId}`;
@@ -189,10 +188,10 @@ export const calcularDashboardMock = (
       iniciaramPorAula.set(chave, {
         cursoId: inicio.cursoId,
         aulaId: inicio.aulaId,
-        alunos: new Set([inicio.alunoId]),
+        alunos: new Map([[inicio.alunoId, inicio.ordemAula]]),
       });
-    } else {
-      atual.alunos.add(inicio.alunoId);
+    } else if (!atual.alunos.has(inicio.alunoId)) {
+      atual.alunos.set(inicio.alunoId, inicio.ordemAula);
     }
   }
 
@@ -202,12 +201,23 @@ export const calcularDashboardMock = (
         `${conclusao.alunoId}|${conclusao.cursoId}|${conclusao.aulaId}`,
     ),
   );
-  const ordemMaximaPorAlunoCurso = new Map<string, number>();
+  // Um início foi seguido de outro posterior no mesmo curso quando a ordem
+  // dele fica abaixo da maior ordem que o aluno iniciou nesse curso.
+  const ordensPorAlunoCurso = new Map<string, number[]>();
   for (const inicio of iniciosDaEmpresa) {
     const chave = `${inicio.alunoId}|${inicio.cursoId}`;
-    const atual = ordemMaximaPorAlunoCurso.get(chave);
-    if (atual === undefined || inicio.ordemAula > atual) {
-      ordemMaximaPorAlunoCurso.set(chave, inicio.ordemAula);
+    const ordens = ordensPorAlunoCurso.get(chave);
+    if (ordens === undefined) {
+      ordensPorAlunoCurso.set(chave, [inicio.ordemAula]);
+    } else {
+      ordens.push(inicio.ordemAula);
+    }
+  }
+  const seguidosDePosterior = new Set<string>();
+  for (const [chave, ordens] of ordensPorAlunoCurso) {
+    const maxima = Math.max(...ordens);
+    for (const ordem of ordens) {
+      if (ordem < maxima) seguidosDePosterior.add(`${chave}|${ordem}`);
     }
   }
 
@@ -215,26 +225,13 @@ export const calcularDashboardMock = (
     .filter((grupo) => podeExibir(grupo.alunos.size))
     .map((grupo) => {
       let abandonaram = 0;
-      for (const alunoId of grupo.alunos) {
-        const inicio = iniciosDoPeriodo.find(
-          (registro) =>
-            registro.alunoId === alunoId &&
-            registro.cursoId === grupo.cursoId &&
-            registro.aulaId === grupo.aulaId,
-        );
-        if (inicio === undefined) {
-          throw new Error("Início fictício não encontrado");
-        }
+      for (const [alunoId, ordemAula] of grupo.alunos) {
         const concluiu = chavesConcluidas.has(
           `${alunoId}|${grupo.cursoId}|${grupo.aulaId}`,
         );
-        const ordemMaxima = ordemMaximaPorAlunoCurso.get(
-          `${alunoId}|${grupo.cursoId}`,
+        const iniciouPosterior = seguidosDePosterior.has(
+          `${alunoId}|${grupo.cursoId}|${ordemAula}`,
         );
-        if (ordemMaxima === undefined) {
-          throw new Error("Ordem fictícia não encontrada");
-        }
-        const iniciouPosterior = ordemMaxima > inicio.ordemAula;
         if (!concluiu && !iniciouPosterior) {
           abandonaram += 1;
         }
