@@ -7,7 +7,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
-import type { Effect } from "effect";
+import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import type { criarDefinidores } from "../../src/rotas/contexto";
@@ -36,20 +36,22 @@ export const criarRotaVinculoPorFato = (
       });
       if (alvo.situacao === "nao_autorizado") {
         const negacao = errors.SEM_PERMISSAO();
-        try {
-          await auditar({
-            acao: "acesso_negado",
-            recurso: "identidade.vinculoPorFato",
-          });
-        } catch (causa) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new FalhaNegacaoAuditada(
-              negacao,
-              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-            ),
-          });
-        }
-        throw negacao;
+        return Effect.runPromise(
+          Effect.tryPromise({
+            try: () =>
+              auditar({
+                acao: "acesso_negado",
+                recurso: "identidade.vinculoPorFato",
+              }),
+            catch: (causa) =>
+              new ORPCError("INTERNAL_SERVER_ERROR", {
+                cause: new FalhaNegacaoAuditada(
+                  negacao,
+                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                ),
+              }),
+          }).pipe(Effect.andThen(Effect.fail(negacao))),
+        );
       }
       await auditar({
         acao: "leitura_sensivel",
