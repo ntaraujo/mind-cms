@@ -149,7 +149,7 @@ export function PorQueEstouVendo({
               to="/privacidade"
               className="font-bold text-foreground underline underline-offset-4"
             >
-              Perfil e privacidade
+              Configurações e privacidade
             </Link>
             .
           </p>
