@@ -24,8 +24,9 @@ candidata cuja autorização ainda precisa de comprovação.
 
 Com Bun, as dependências do workspace e `ffmpeg` disponível no PATH, prepare:
 
-- Um roteiro JSON externo com as 18 aulas do catálogo e seus 95 slides previstos
-  para esta produção. Cada entrada contém `slug` e `slides`; cada slide tem
+- O roteiro `packages/seed/conteudo/demonstracao/roteiros-aulas.json`, com as
+  18 aulas do catálogo e seus 95 slides previstos para esta produção. Cada
+  entrada contém `slug` e `slides`; cada slide tem
   `indice` inteiro sequencial começando em 1, `titulo`, `visual` e `narracao`
   preenchidos. O gerador valida os 18 slugs e os slides, mas não exige o total
   de 95. O campo `visual` é validado; a composição atual usa o título no slide.
@@ -60,7 +61,7 @@ caminhos autorizados e pelo prazo inteiro do lote em milissegundos, de 1 a
 2.147.483.647:
 
 ```powershell
-bun packages/mock/scripts/gerar-videos.ts "<fonte.ttf>" "<pasta-wav>" "<roteiro.json>" "<pasta-saida-nova>" <prazo-lote-ms>
+bun packages/mock/scripts/gerar-videos.ts "<fonte.ttf>" "<pasta-wav>" "packages/seed/conteudo/demonstracao/roteiros-aulas.json" "<pasta-saida-nova>" <prazo-lote-ms>
 ```
 
 O processo prepara os pares `<slug>.mp4` e `<slug>.vtt` numa pasta de lote;
@@ -88,12 +89,14 @@ uso da fonte tipográfica, das vozes e dos demais recursos exigem autorização 
 licenças verificadas conforme a [#154](https://github.com/ntaraujo/mind-cms/issues/154).
 Para uma execução autorizada, forneça:
 
-- O manifesto das 43 falas e o Markdown aprovado correspondente. O comando
-  compara o SHA-256 do Markdown com o manifesto e confere as falas e orientações
-  pelas linhas de origem.
-- O plano JSON externo `plano-gravacao-live-154.json`, com as oito orientações,
-  as dez cenas de pausa e o destaque das perguntas 38 e 39. O caminho do plano
-  é informado pelo operador.
+- O manifesto `packages/seed/conteudo/demonstracao/gravacao-decisao-falas.json`
+  e o Markdown `packages/seed/conteudo/demonstracao/gravacao-decisao.md`.
+  O campo `fonte` do manifesto é relativo ao diretório do manifesto; o comando
+  recebe ambos os caminhos explicitamente, compara o SHA-256 do Markdown e
+  confere as falas e orientações pelas linhas de origem.
+- O plano `packages/seed/conteudo/demonstracao/plano-gravacao-decisao.json`,
+  com as oito orientações, as dez cenas de pausa e o destaque das perguntas
+  38 e 39.
 - A pasta externa dos WAVs `0001.wav` a `0043.wav` e `pausa-01.wav` a
   `pausa-10.wav`: PCM linear de 16 bits, mono, 24.000 Hz. As pausas avançam
   a cronologia sem criar cue de legenda. Suas durações previstas são metas
@@ -106,7 +109,7 @@ Para uma execução autorizada, forneça:
 Na raiz do repositório, com Bun e `ffmpeg` disponíveis, a interface é:
 
 ```powershell
-bun packages/mock/scripts/gerar-gravacao.ts "<falas.json>" "<texto-aprovado.md>" "<plano-gravacao-live-154.json>" "<pasta-wav>" "<fonte.ttf>" "<nome.mp4>" "<nome.vtt>" "<pasta-saida-nova>" <prazo-ms>
+bun packages/mock/scripts/gerar-gravacao.ts "packages/seed/conteudo/demonstracao/gravacao-decisao-falas.json" "packages/seed/conteudo/demonstracao/gravacao-decisao.md" "packages/seed/conteudo/demonstracao/plano-gravacao-decisao.json" "<pasta-wav>" "<fonte.ttf>" "<nome.mp4>" "<nome.vtt>" "<pasta-saida-nova>" <prazo-ms>
 ```
 
 O prazo é inteiro em milissegundos, de 1 a 2.147.483.647. O FFmpeg recebe
