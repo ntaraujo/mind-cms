@@ -38,6 +38,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/")({
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: async ({ context: { cliente } }) => {
     const jornadas = await lerTodasAsJornadas(cliente);
     if (!jornadas.ok) return jornadas;
@@ -123,6 +125,10 @@ function Cursos({
     paginas.find((pagina) => pagina.jornadaId === jornadaId);
   const haMais = paginas.some((pagina) => pagina.proximoCursor !== null);
   const mais = haMais ? "+" : "";
+  // Com páginas por carregar, um número acima de zero é só o mínimo; zero
+  // fica sem "+", porque "0+" não diz nada.
+  const aoMenos = (numero: number) =>
+    `${numero}${haMais && numero > 0 ? "+" : ""}`;
 
   async function carregarMais(jornadaId: JornadaId) {
     const pagina = paginaDe(jornadaId);
@@ -211,11 +217,11 @@ function Cursos({
           rotulo={cursosIniciais.length === 1 && !haMais ? "curso" : "cursos"}
         />
         <Numero
-          valor={`${contagem("publicado")}${mais}`}
+          valor={aoMenos(contagem("publicado"))}
           rotulo="publicados sem pendência"
         />
         <Numero
-          valor={`${contagem("alterado") + contagem("rascunho")}${mais}`}
+          valor={aoMenos(contagem("alterado") + contagem("rascunho"))}
           rotulo="com algo para publicar"
           destaque={contagem("alterado") + contagem("rascunho") > 0}
         />
@@ -358,9 +364,11 @@ function Cursos({
         </EstadoVazio>
       ) : (
         jornadasNaTela.map((jornada) => {
-          const cursos = visiveis.filter(
-            (curso) => curso.rascunho.jornadaId === jornada.id,
-          );
+          const cursos = visiveis
+            .filter((curso) => curso.rascunho.jornadaId === jornada.id)
+            .toSorted((a, b) =>
+              a.rascunho.titulo.localeCompare(b.rascunho.titulo, "pt-BR"),
+            );
           if (filtrando && cursos.length === 0) return null;
           return (
             <section
@@ -428,12 +436,18 @@ function Cursos({
         })
       )}
 
-      <NovoCurso
-        aberto={criando}
-        aoFechar={() => setCriando(false)}
-        jornadas={ordenadas}
-        jornadaInicial={jornadaFiltro === "todas" ? null : jornadaFiltro}
-      />
+      {criando ? (
+        <NovoCurso
+          aberto
+          aoFechar={() => setCriando(false)}
+          jornadas={ordenadas}
+          jornadaInicial={
+            jornadaFiltro === "todas"
+              ? (ordenadas[0]?.id ?? null)
+              : jornadaFiltro
+          }
+        />
+      ) : null}
       {editandoJornada === null ? null : (
         <EditarJornada
           jornada={editandoJornada}

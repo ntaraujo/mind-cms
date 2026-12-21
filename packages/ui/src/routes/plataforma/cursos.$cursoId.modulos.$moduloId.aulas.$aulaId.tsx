@@ -150,6 +150,8 @@ const lerAula = async (
 export const Route = createFileRoute(
   "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId",
 )({
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: async ({ context: { cliente }, params }) => {
     const cursoId = cursoIdSchema.safeParse(params.cursoId);
     const moduloId = moduloIdSchema.safeParse(params.moduloId);
