@@ -33,6 +33,7 @@ import {
 } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { EsqueletoEvento } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
   params: {
@@ -73,6 +74,7 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
       },
     ],
   }),
+  pendingComponent: EsqueletoEvento,
   component: TelaEvento,
 });
 

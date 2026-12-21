@@ -9,6 +9,7 @@ import { Badge } from "@/componentes/ui/badge";
 import { Card } from "@/componentes/ui/card";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
+import { EsqueletoEventos } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_aluno/eventos/")({
     };
   },
   head: () => ({ meta: [{ title: "Encontros · Trilhas" }] }),
+  pendingComponent: EsqueletoEventos,
   component: TelaAgenda,
 });
 
