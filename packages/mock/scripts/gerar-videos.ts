@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import type { Pilar } from "@mind/contrato";
 
@@ -71,10 +71,12 @@ const jornadas = readFileSync(new URL("jornadas.md", pastaConteudo), "utf8")
   .map((bloco) => {
     const cabecalho = bloco.slice(0, bloco.indexOf("\n")).trim();
     const [nome] = cabecalho.split(" · ");
-    return exigir(
-      "jornadas.md",
-      "jornada conhecida",
-      pilares[exigir("jornadas.md", "nome", nome)],
+    return Effect.runSync(
+      exigir(
+        "jornadas.md",
+        "jornada conhecida",
+        pilares[Effect.runSync(exigir("jornadas.md", "nome", nome))],
+      ),
     );
   });
 const arquivosAulas = readdirSync(new URL("aulas/", pastaConteudo))
@@ -84,12 +86,18 @@ const cursos = readdirSync(new URL("cursos/", pastaConteudo))
   .filter((nome) => nome.endsWith(".md"))
   .sort()
   .map((arquivo) => {
-    const documento = lerDocumento(
-      arquivo,
-      readFileSync(new URL(`cursos/${arquivo}`, pastaConteudo), "utf8"),
+    const documento = Effect.runSync(
+      lerDocumento(
+        arquivo,
+        readFileSync(new URL(`cursos/${arquivo}`, pastaConteudo), "utf8"),
+      ),
     );
-    const nome = exigir(arquivo, "a jornada", documento.frente.get("jornada"));
-    const pilar = exigir(arquivo, "jornada conhecida", pilares[nome]);
+    const nome = Effect.runSync(
+      exigir(arquivo, "a jornada", documento.frente.get("jornada")),
+    );
+    const pilar = Effect.runSync(
+      exigir(arquivo, "jornada conhecida", pilares[nome]),
+    );
     const posicao = jornadas.indexOf(pilar);
     if (posicao < 0)
       throw new Error(`${arquivo}: jornada ausente em jornadas.md`);
@@ -98,7 +106,11 @@ const cursos = readdirSync(new URL("cursos/", pastaConteudo))
       pilar,
       titulo: documento.titulo,
       posicao,
-      ordem: Number(exigir(arquivo, "a ordem", documento.frente.get("ordem"))),
+      ordem: Number(
+        Effect.runSync(
+          exigir(arquivo, "a ordem", documento.frente.get("ordem")),
+        ),
+      ),
     };
   })
   .sort((a, b) => a.posicao - b.posicao || a.ordem - b.ordem);
@@ -106,11 +118,15 @@ const aulas = cursos.flatMap((curso) =>
   arquivosAulas
     .filter((nome) => new RegExp(`^${curso.prefixo}-\\d+\\.md$`).test(nome))
     .map((arquivo) => {
-      const documento = lerDocumento(
-        arquivo,
-        readFileSync(new URL(`aulas/${arquivo}`, pastaConteudo), "utf8"),
+      const documento = Effect.runSync(
+        lerDocumento(
+          arquivo,
+          readFileSync(new URL(`aulas/${arquivo}`, pastaConteudo), "utf8"),
+        ),
       );
-      const tipo = exigir(arquivo, "o tipo", documento.frente.get("tipo"));
+      const tipo = Effect.runSync(
+        exigir(arquivo, "o tipo", documento.frente.get("tipo")),
+      );
       if (tipo !== "vídeo" && tipo !== "texto")
         throw new Error(`${arquivo}: tipo de aula desconhecido "${tipo}"`);
       return {

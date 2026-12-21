@@ -22,6 +22,8 @@ import { Data, Effect } from "effect";
 import {
   exigir,
   lerDocumento,
+  MarkdownInvalidoMock,
+  type DocumentoMarkdown,
   textoRicoDe,
   textoSimplesDe,
   trechosDe,
@@ -79,7 +81,7 @@ const PILARES: Readonly<Record<string, Pilar>> = {
   Mastery: "mastery",
 };
 
-const pilarDe = (origem: string, nome: string): Pilar =>
+const pilarDe = (origem: string, nome: string) =>
   exigir(origem, `uma jornada conhecida (veio "${nome}")`, PILARES[nome]);
 
 const lerTexto = (arquivos: ArquivosConteudo, caminho: string) =>
@@ -101,13 +103,10 @@ const listarAulasDoCurso = (
   );
 };
 
-const pilarDoCurso = (
-  arquivo: string,
-  documento: ReturnType<typeof lerDocumento>,
-) =>
-  pilarDe(
-    arquivo,
+const pilarDoCurso = (arquivo: string, documento: DocumentoMarkdown) =>
+  Effect.flatMap(
     exigir(arquivo, "a jornada", documento.frente.get("jornada")),
+    (nome) => pilarDe(arquivo, nome),
   );
 
 const identificarAula = (arquivo: string, pilar: Pilar, tipoBruto: string) => {
@@ -115,8 +114,15 @@ const identificarAula = (arquivo: string, pilar: Pilar, tipoBruto: string) => {
   const tipo =
     tipoBruto === "vídeo" ? "video" : tipoBruto === "texto" ? "texto" : null;
   if (tipo === null)
-    throw new Error(`${arquivo}: tipo de aula desconhecido "${tipoBruto}"`);
-  return { slug, tipo } satisfies { slug: string; tipo: AulaResumo["tipo"] };
+    return Effect.fail(
+      new MarkdownInvalidoMock({
+        motivo: `${arquivo}: tipo de aula desconhecido "${tipoBruto}"`,
+      }),
+    );
+  return Effect.succeed({ slug, tipo } satisfies {
+    slug: string;
+    tipo: AulaResumo["tipo"];
+  });
 };
 
 const referenciasVideo = (slug: string) => ({
@@ -124,62 +130,95 @@ const referenciasVideo = (slug: string) => ({
   legendaId: arquivoMidiaIdSchema.parse(`midia-legenda-${slug}`),
 });
 
+/** Os documentos de um arquivo do acervo, já com o frontmatter lido. */
+const lerArquivoDocumento = (
+  arquivos: ArquivosConteudo,
+  pasta: "cursos" | "aulas",
+  arquivo: string,
+) =>
+  Effect.flatMap(lerTexto(arquivos, `${pasta}/${arquivo}`), (texto) =>
+    lerDocumento(arquivo, texto),
+  );
+
 export const listarVideosDoAcervo = (arquivos: ArquivosConteudo) =>
-  listar(arquivos, "cursos/").flatMap((arquivoCurso) => {
-    const curso = lerDocumento(
-      arquivoCurso,
-      lerTexto(arquivos, `cursos/${arquivoCurso}`),
+  Effect.map(
+    Effect.forEach(listar(arquivos, "cursos/"), (arquivoCurso) =>
+      Effect.gen(function* () {
+        const curso = yield* lerArquivoDocumento(
+          arquivos,
+          "cursos",
+          arquivoCurso,
+        );
+        const pilar = yield* pilarDoCurso(arquivoCurso, curso);
+        return yield* Effect.forEach(
+          listarAulasDoCurso(arquivos, arquivoCurso),
+          (arquivo) =>
+            Effect.gen(function* () {
+              const aula = yield* lerArquivoDocumento(
+                arquivos,
+                "aulas",
+                arquivo,
+              );
+              const { slug, tipo } = yield* identificarAula(
+                arquivo,
+                pilar,
+                yield* exigir(arquivo, "o tipo", aula.frente.get("tipo")),
+              );
+              return tipo === "video" ? [referenciasVideo(slug)] : [];
+            }),
+        );
+      }),
+    ),
+    (porCurso) => porCurso.flat(2),
+  );
+
+const lerJornadas = (arquivos: ArquivosConteudo) =>
+  Effect.gen(function* () {
+    const texto = (yield* lerTexto(arquivos, "jornadas.md")).replace(
+      /\r\n/g,
+      "\n",
     );
-    const pilar = pilarDoCurso(arquivoCurso, curso);
-    return listarAulasDoCurso(arquivos, arquivoCurso).flatMap((arquivo) => {
-      const aula = lerDocumento(
-        arquivo,
-        lerTexto(arquivos, `aulas/${arquivo}`),
-      );
-      const { slug, tipo } = identificarAula(
-        arquivo,
-        pilar,
-        exigir(arquivo, "o tipo", aula.frente.get("tipo")),
-      );
-      return tipo === "video" ? [referenciasVideo(slug)] : [];
-    });
+    const jornadas: readonly Jornada[] = yield* Effect.forEach(
+      texto.split(/^## /m).slice(1),
+      (bloco) =>
+        Effect.gen(function* () {
+          const quebra = bloco.indexOf("\n");
+          const cabecalho = bloco.slice(0, quebra).trim();
+          const [nomeLido, temaLido] = cabecalho.split(" · ");
+          const origem = `jornadas.md (${cabecalho})`;
+          const nome = yield* exigir(origem, "o nome", nomeLido);
+          const pilar = yield* pilarDe(origem, nome);
+          return {
+            id: jornadaIdSchema.parse(`jornada-${pilar}`),
+            pilar,
+            nome,
+            tema: yield* exigir(origem, "o tema", temaLido),
+            descricao: bloco.slice(quebra + 1).trim(),
+          };
+        }),
+    );
+    return jornadas;
   });
 
-const lerJornadas = (arquivos: ArquivosConteudo): readonly Jornada[] => {
-  const texto = lerTexto(arquivos, "jornadas.md").replace(/\r\n/g, "\n");
-  return texto
-    .split(/^## /m)
-    .slice(1)
-    .map((bloco) => {
-      const quebra = bloco.indexOf("\n");
-      const cabecalho = bloco.slice(0, quebra).trim();
-      const [nome, tema] = cabecalho.split(" · ");
-      const origem = `jornadas.md (${cabecalho})`;
-      const pilar = pilarDe(origem, exigir(origem, "o nome", nome));
-      return {
-        id: jornadaIdSchema.parse(`jornada-${pilar}`),
-        pilar,
-        nome: exigir(origem, "o nome", nome),
-        tema: exigir(origem, "o tema", tema),
-        descricao: bloco.slice(quebra + 1).trim(),
-      };
-    });
-};
+const itensDeLista = (origem: string, texto: string) =>
+  Effect.forEach(
+    texto
+      .split("\n")
+      .map((linha) => /^(?:-|\d+\.)\s+(.+)$/.exec(linha.trim())?.[1])
+      .filter((item): item is string => item !== undefined),
+    (item) =>
+      item.trim() === ""
+        ? Effect.fail(
+            new MarkdownInvalidoMock({ motivo: `${origem}: item vazio` }),
+          )
+        : Effect.succeed(item.trim()),
+  );
 
-const itensDeLista = (origem: string, texto: string): string[] =>
-  texto
-    .split("\n")
-    .map((linha) => /^(?:-|\d+\.)\s+(.+)$/.exec(linha.trim())?.[1])
-    .filter((item): item is string => item !== undefined)
-    .map((item) => {
-      if (item.trim() === "") throw new Error(`${origem}: item vazio`);
-      return item.trim();
-    });
-
-const minutosDe = (origem: string, valor: string): number => {
-  const minutos = /^(\d+)\s*min/.exec(valor)?.[1];
-  return Number(exigir(origem, "a duração em minutos", minutos));
-};
+const minutosDe = (origem: string, valor: string) =>
+  Effect.map(
+    exigir(origem, "a duração em minutos", /^(\d+)\s*min/.exec(valor)?.[1]),
+    Number,
+  );
 
 export const caminhoVideo = (aulaSlug: string) => `/midia/${aulaSlug}.mp4`;
 export const caminhoLegendas = (aulaSlug: string) => `/midia/${aulaSlug}.vtt`;
@@ -338,261 +377,311 @@ const montarCurso = (
   jornadas: readonly Jornada[],
   arquivoCurso: string,
   arquivosAula: readonly string[],
-): CursoCatalogo => {
-  const documento = lerDocumento(
-    arquivoCurso,
-    lerTexto(arquivos, `cursos/${arquivoCurso}`),
-  );
-  const pilar = pilarDoCurso(arquivoCurso, documento);
-  const jornada = exigir(
-    arquivoCurso,
-    "a jornada no jornadas.md",
-    jornadas.find((item) => item.pilar === pilar),
-  );
-  const slug = arquivoCurso.replace(/\.md$/, "").replace(`${pilar}-`, "");
-  const cursoId = cursoIdSchema.parse(`curso-${slug}`);
-  const titulosModulos = itensDeLista(
-    arquivoCurso,
-    exigir(arquivoCurso, "a seção Módulos", documento.secoes.get("Módulos")),
-  );
-
-  const aulas: AulaCatalogo[] = arquivosAula.map((arquivo, posicaoNoCurso) => {
-    const doc = lerDocumento(arquivo, lerTexto(arquivos, `aulas/${arquivo}`));
-    const { slug: aulaSlug, tipo } = identificarAula(
-      arquivo,
-      pilar,
-      exigir(arquivo, "o tipo", doc.frente.get("tipo")),
-    );
-    const aulaId = aulaIdSchema.parse(`aula-${aulaSlug}`);
-    const moduloPosicao = Number(
-      exigir(arquivo, "o módulo", doc.frente.get("modulo")),
-    );
-    const moduloTitulo = exigir(
-      arquivo,
-      `o título do módulo ${moduloPosicao}`,
-      titulosModulos[moduloPosicao - 1],
-    );
-    const aprender = exigir(
-      arquivo,
-      "a seção Aprender",
-      doc.secoes.get("Aprender"),
-    );
-    const aplique = exigir(
-      arquivo,
-      "a seção Aplique isso",
-      doc.secoes.get("Aplique isso"),
-    );
-    const reflita = exigir(
-      arquivo,
-      "a seção Reflita",
-      doc.secoes.get("Reflita"),
-    );
-    const fontes = exigir(arquivo, "a seção Fontes", doc.secoes.get("Fontes"));
-    const roteiro = tipo === "video" ? roteiroDe(aprender) : [];
-
-    const bloco = (n: number) => blocoIdSchema.parse(`${aulaId}-bloco-${n}`);
-    const blocos: BlocoAulaPersistido[] = [];
-    if (tipo === "video") {
-      blocos.push({
-        id: bloco(blocos.length + 1),
-        tipo: "video",
-        ...referenciasVideo(aulaSlug),
-        duracaoSegundos: roteiro.length * SEGUNDOS_POR_FALA,
-      });
-    }
-    blocos.push({
-      id: bloco(blocos.length + 1),
-      tipo: "texto",
-      conteudo: textoRicoDe(aprender),
-    });
-    blocos.push({
-      id: bloco(blocos.length + 1),
-      tipo: "aplique",
-      conteudo: textoRicoDe(aplique),
-    });
-    blocos.push({
-      id: bloco(blocos.length + 1),
-      tipo: "reflita",
-      pergunta: textoSimplesDe(reflita).replace(/\s+/g, " ").trim(),
-    });
-    blocos.push({
-      id: bloco(blocos.length + 1),
-      tipo: "texto",
-      conteudo: [
-        { tipo: "titulo", nivel: 3, trechos: trechosDe("Fontes") },
-        ...textoRicoDe(fontes),
-      ],
-    });
-
-    const duracaoMinutos = minutosDe(
-      arquivo,
-      exigir(arquivo, "a duração", doc.frente.get("duracao_estimada")),
-    );
-    const base = { id: aulaId, titulo: doc.titulo, duracaoMinutos, blocos };
-    return {
-      slug: aulaSlug,
-      publicada:
-        tipo === "video"
-          ? { ...base, tipo: "video" }
-          : { ...base, tipo: "texto" },
-      resumo: { id: aulaId, titulo: doc.titulo, tipo, duracaoMinutos },
-      cursoId,
-      cursoSlug: slug,
-      moduloId: moduloIdSchema.parse(`modulo-${slug}-${moduloPosicao}`),
-      moduloTitulo,
-      moduloPosicao,
-      posicaoNoCurso,
-      roteiro,
-    };
-  });
-
-  const modulos = titulosModulos.map((titulo, indice) => {
-    const daqui = aulas.filter((aula) => aula.moduloPosicao === indice + 1);
-    const [primeira, ...resto] = daqui.map((aula) => aula.resumo);
-    return {
-      id: moduloIdSchema.parse(`modulo-${slug}-${indice + 1}`),
-      posicao: indice + 1,
-      titulo,
-      aulas: [
-        exigir(arquivoCurso, `aulas no módulo ${indice + 1}`, primeira),
-        ...resto,
-      ],
-    };
-  });
-  const [primeiroModulo, ...outrosModulos] = modulos;
-  const objetivos = itensDeLista(
-    arquivoCurso,
-    exigir(
+): Effect.Effect<CursoCatalogo, MarkdownInvalidoMock> =>
+  Effect.gen(function* () {
+    const documento = yield* lerArquivoDocumento(
+      arquivos,
+      "cursos",
       arquivoCurso,
-      "a seção Objetivos",
-      documento.secoes.get("Objetivos"),
-    ),
-  );
-  const [primeiroObjetivo, ...outrosObjetivos] = objetivos;
-  const tipos = [...new Set(aulas.map((aula) => aula.resumo.tipo))];
-  const [primeiroTipo, ...outrosTipos] = tipos;
-
-  return {
-    slug,
-    ordemNaJornada: Number(
-      exigir(arquivoCurso, "a ordem", documento.frente.get("ordem")),
-    ),
-    aulas,
-    base: {
-      id: cursoId,
-      jornadaId: jornada.id,
-      titulo: documento.titulo,
-      subtitulo: documento.abertura,
-      descricao: exigir(
-        arquivoCurso,
-        "a seção Descrição",
-        documento.secoes.get("Descrição"),
-      ),
-      objetivos: [
-        exigir(arquivoCurso, "objetivos", primeiroObjetivo),
-        ...outrosObjetivos,
-      ],
-      modulos: [
-        exigir(arquivoCurso, "módulos", primeiroModulo),
-        ...outrosModulos,
-      ],
-      duracaoMinutos: aulas.reduce(
-        (total, aula) => total + aula.resumo.duracaoMinutos,
-        0,
-      ),
-      totalAulas: aulas.length,
-      tipos: [exigir(arquivoCurso, "aulas", primeiroTipo), ...outrosTipos],
-    },
-  };
-};
-
-export const carregarCatalogo = (
-  arquivos: ArquivosConteudo,
-  publicacoesAoVivo: readonly PublicacaoAtualAulaParaIndice[],
-): Catalogo => {
-  const jornadas = lerJornadas(arquivos);
-  const posicaoDaJornada = (curso: CursoCatalogo) =>
-    jornadas.findIndex((jornada) => jornada.id === curso.base.jornadaId);
-  const cursos = listar(arquivos, "cursos/")
-    .map((arquivo) => {
-      const desteCurso = listarAulasDoCurso(arquivos, arquivo);
-      return montarCurso(arquivos, jornadas, arquivo, desteCurso);
-    })
-    .sort(
-      (a, b) =>
-        posicaoDaJornada(a) - posicaoDaJornada(b) ||
-        a.ordemNaJornada - b.ordemNaJornada,
     );
-  const cursosComAulasAoVivo = cursos.map((curso) => {
-    const novas = publicacoesAoVivo.flatMap((publicacao) => {
-      if (publicacao.cursoId !== curso.base.id) return [];
-      const modulo = exigir(
-        curso.slug,
-        "o último módulo",
-        [...curso.base.modulos].sort((a, b) => b.posicao - a.posicao)[0],
-      );
-      const { aula } = publicacao;
-      const { id, titulo, tipo, duracaoMinutos } = aula;
-      return [
-        {
-          slug: id,
-          publicada: aula,
-          resumo: { id, titulo, tipo, duracaoMinutos },
-          cursoId: curso.base.id,
-          cursoSlug: curso.slug,
-          moduloId: modulo.id,
-          moduloTitulo: modulo.titulo,
-          moduloPosicao: modulo.posicao,
-          posicaoNoCurso: curso.aulas.length,
-          roteiro: [],
-        } satisfies AulaCatalogo,
-      ];
-    });
-    const aulas = [...curso.aulas, ...novas].map((aula, posicaoNoCurso) => ({
-      ...aula,
-      posicaoNoCurso,
-    }));
+    const pilar = yield* pilarDoCurso(arquivoCurso, documento);
+    const jornada = yield* exigir(
+      arquivoCurso,
+      "a jornada no jornadas.md",
+      jornadas.find((item) => item.pilar === pilar),
+    );
+    const slug = arquivoCurso.replace(/\.md$/, "").replace(`${pilar}-`, "");
+    const cursoId = cursoIdSchema.parse(`curso-${slug}`);
+    const titulosModulos = yield* itensDeLista(
+      arquivoCurso,
+      yield* exigir(
+        arquivoCurso,
+        "a seção Módulos",
+        documento.secoes.get("Módulos"),
+      ),
+    );
+
+    const aulas: AulaCatalogo[] = yield* Effect.forEach(
+      arquivosAula,
+      (arquivo, posicaoNoCurso) =>
+        Effect.gen(function* () {
+          const doc = yield* lerArquivoDocumento(arquivos, "aulas", arquivo);
+          const { slug: aulaSlug, tipo } = yield* identificarAula(
+            arquivo,
+            pilar,
+            yield* exigir(arquivo, "o tipo", doc.frente.get("tipo")),
+          );
+          const aulaId = aulaIdSchema.parse(`aula-${aulaSlug}`);
+          const moduloPosicao = Number(
+            yield* exigir(arquivo, "o módulo", doc.frente.get("modulo")),
+          );
+          const moduloTitulo = yield* exigir(
+            arquivo,
+            `o título do módulo ${moduloPosicao}`,
+            titulosModulos[moduloPosicao - 1],
+          );
+          const aprender = yield* exigir(
+            arquivo,
+            "a seção Aprender",
+            doc.secoes.get("Aprender"),
+          );
+          const aplique = yield* exigir(
+            arquivo,
+            "a seção Aplique isso",
+            doc.secoes.get("Aplique isso"),
+          );
+          const reflita = yield* exigir(
+            arquivo,
+            "a seção Reflita",
+            doc.secoes.get("Reflita"),
+          );
+          const fontes = yield* exigir(
+            arquivo,
+            "a seção Fontes",
+            doc.secoes.get("Fontes"),
+          );
+          const roteiro = tipo === "video" ? roteiroDe(aprender) : [];
+
+          const bloco = (n: number) =>
+            blocoIdSchema.parse(`${aulaId}-bloco-${n}`);
+          const blocos: BlocoAulaPersistido[] = [];
+          if (tipo === "video") {
+            blocos.push({
+              id: bloco(blocos.length + 1),
+              tipo: "video",
+              ...referenciasVideo(aulaSlug),
+              duracaoSegundos: roteiro.length * SEGUNDOS_POR_FALA,
+            });
+          }
+          blocos.push({
+            id: bloco(blocos.length + 1),
+            tipo: "texto",
+            conteudo: yield* textoRicoDe(aprender),
+          });
+          blocos.push({
+            id: bloco(blocos.length + 1),
+            tipo: "aplique",
+            conteudo: yield* textoRicoDe(aplique),
+          });
+          blocos.push({
+            id: bloco(blocos.length + 1),
+            tipo: "reflita",
+            pergunta: textoSimplesDe(reflita).replace(/\s+/g, " ").trim(),
+          });
+          blocos.push({
+            id: bloco(blocos.length + 1),
+            tipo: "texto",
+            conteudo: [
+              { tipo: "titulo", nivel: 3, trechos: yield* trechosDe("Fontes") },
+              ...(yield* textoRicoDe(fontes)),
+            ],
+          });
+
+          const duracaoMinutos = yield* minutosDe(
+            arquivo,
+            yield* exigir(
+              arquivo,
+              "a duração",
+              doc.frente.get("duracao_estimada"),
+            ),
+          );
+          const base = {
+            id: aulaId,
+            titulo: doc.titulo,
+            duracaoMinutos,
+            blocos,
+          };
+          const aulaCatalogo: AulaCatalogo = {
+            slug: aulaSlug,
+            publicada:
+              tipo === "video"
+                ? { ...base, tipo: "video" }
+                : { ...base, tipo: "texto" },
+            resumo: { id: aulaId, titulo: doc.titulo, tipo, duracaoMinutos },
+            cursoId,
+            cursoSlug: slug,
+            moduloId: moduloIdSchema.parse(`modulo-${slug}-${moduloPosicao}`),
+            moduloTitulo,
+            moduloPosicao,
+            posicaoNoCurso,
+            roteiro,
+          };
+          return aulaCatalogo;
+        }),
+    );
+
+    const modulos = yield* Effect.forEach(titulosModulos, (titulo, indice) =>
+      Effect.gen(function* () {
+        const daqui = aulas.filter((aula) => aula.moduloPosicao === indice + 1);
+        const [primeira, ...resto] = daqui.map((aula) => aula.resumo);
+        return {
+          id: moduloIdSchema.parse(`modulo-${slug}-${indice + 1}`),
+          posicao: indice + 1,
+          titulo,
+          aulas: [
+            yield* exigir(
+              arquivoCurso,
+              `aulas no módulo ${indice + 1}`,
+              primeira,
+            ),
+            ...resto,
+          ] as const,
+        };
+      }),
+    );
+    const [primeiroModulo, ...outrosModulos] = modulos;
+    const objetivos = yield* itensDeLista(
+      arquivoCurso,
+      yield* exigir(
+        arquivoCurso,
+        "a seção Objetivos",
+        documento.secoes.get("Objetivos"),
+      ),
+    );
+    const [primeiroObjetivo, ...outrosObjetivos] = objetivos;
+    const tipos = [...new Set(aulas.map((aula) => aula.resumo.tipo))];
+    const [primeiroTipo, ...outrosTipos] = tipos;
+
     return {
-      ...curso,
+      slug,
+      ordemNaJornada: Number(
+        yield* exigir(arquivoCurso, "a ordem", documento.frente.get("ordem")),
+      ),
       aulas,
       base: {
-        ...curso.base,
-        modulos: curso.base.modulos.map((modulo) => ({
-          ...modulo,
-          aulas: [
-            ...modulo.aulas,
-            ...novas
-              .filter((aula) => aula.moduloId === modulo.id)
-              .map((aula) => aula.resumo),
-          ],
-        })),
-        totalAulas: aulas.length,
+        id: cursoId,
+        jornadaId: jornada.id,
+        titulo: documento.titulo,
+        subtitulo: documento.abertura,
+        descricao: yield* exigir(
+          arquivoCurso,
+          "a seção Descrição",
+          documento.secoes.get("Descrição"),
+        ),
+        objetivos: [
+          yield* exigir(arquivoCurso, "objetivos", primeiroObjetivo),
+          ...outrosObjetivos,
+        ],
+        modulos: [
+          yield* exigir(arquivoCurso, "módulos", primeiroModulo),
+          ...outrosModulos,
+        ],
         duracaoMinutos: aulas.reduce(
           (total, aula) => total + aula.resumo.duracaoMinutos,
           0,
         ),
-        tipos: [...new Set(aulas.map((aula) => aula.resumo.tipo))],
+        totalAulas: aulas.length,
+        tipos: [
+          yield* exigir(arquivoCurso, "aulas", primeiroTipo),
+          ...outrosTipos,
+        ],
       },
     };
   });
-  return {
-    jornadas,
-    cursos: new Map(
-      cursosComAulasAoVivo.map((curso) => [curso.base.id, curso]),
-    ),
-    cursosPorSlug: new Map(
-      cursosComAulasAoVivo.map((curso) => [curso.slug, curso]),
-    ),
-    aulas: new Map(
-      cursosComAulasAoVivo.flatMap((curso) =>
-        curso.aulas.map((aula): [AulaId, AulaCatalogo] => [
-          aula.resumo.id,
-          aula,
-        ]),
+
+export const carregarCatalogo = (
+  arquivos: ArquivosConteudo,
+  publicacoesAoVivo: readonly PublicacaoAtualAulaParaIndice[],
+) =>
+  Effect.gen(function* () {
+    const jornadas = yield* lerJornadas(arquivos);
+    const posicaoDaJornada = (curso: CursoCatalogo) =>
+      jornadas.findIndex((jornada) => jornada.id === curso.base.jornadaId);
+    const montados = yield* Effect.forEach(
+      listar(arquivos, "cursos/"),
+      (arquivo) =>
+        montarCurso(
+          arquivos,
+          jornadas,
+          arquivo,
+          listarAulasDoCurso(arquivos, arquivo),
+        ),
+    );
+    const cursos = montados.sort(
+      (a, b) =>
+        posicaoDaJornada(a) - posicaoDaJornada(b) ||
+        a.ordemNaJornada - b.ordemNaJornada,
+    );
+    const cursosComAulasAoVivo = yield* Effect.forEach(cursos, (curso) =>
+      Effect.gen(function* () {
+        const novas = yield* Effect.forEach(
+          publicacoesAoVivo.filter(
+            (publicacao) => publicacao.cursoId === curso.base.id,
+          ),
+          (publicacao) =>
+            Effect.gen(function* () {
+              const modulo = yield* exigir(
+                curso.slug,
+                "o último módulo",
+                [...curso.base.modulos].sort(
+                  (a, b) => b.posicao - a.posicao,
+                )[0],
+              );
+              const { aula } = publicacao;
+              const { id, titulo, tipo, duracaoMinutos } = aula;
+              return {
+                slug: id,
+                publicada: aula,
+                resumo: { id, titulo, tipo, duracaoMinutos },
+                cursoId: curso.base.id,
+                cursoSlug: curso.slug,
+                moduloId: modulo.id,
+                moduloTitulo: modulo.titulo,
+                moduloPosicao: modulo.posicao,
+                posicaoNoCurso: curso.aulas.length,
+                roteiro: [],
+              } satisfies AulaCatalogo;
+            }),
+        );
+        const aulas = [...curso.aulas, ...novas].map(
+          (aula, posicaoNoCurso) => ({
+            ...aula,
+            posicaoNoCurso,
+          }),
+        );
+        return {
+          ...curso,
+          aulas,
+          base: {
+            ...curso.base,
+            modulos: curso.base.modulos.map((modulo) => ({
+              ...modulo,
+              aulas: [
+                ...modulo.aulas,
+                ...novas
+                  .filter((aula) => aula.moduloId === modulo.id)
+                  .map((aula) => aula.resumo),
+              ],
+            })),
+            totalAulas: aulas.length,
+            duracaoMinutos: aulas.reduce(
+              (total, aula) => total + aula.resumo.duracaoMinutos,
+              0,
+            ),
+            tipos: [...new Set(aulas.map((aula) => aula.resumo.tipo))],
+          },
+        };
+      }),
+    );
+    const catalogo: Catalogo = {
+      jornadas,
+      cursos: new Map(
+        cursosComAulasAoVivo.map((curso) => [curso.base.id, curso]),
       ),
-    ),
-  };
-};
+      cursosPorSlug: new Map(
+        cursosComAulasAoVivo.map((curso) => [curso.slug, curso]),
+      ),
+      aulas: new Map(
+        cursosComAulasAoVivo.flatMap((curso) =>
+          curso.aulas.map((aula): [AulaId, AulaCatalogo] => [
+            aula.resumo.id,
+            aula,
+          ]),
+        ),
+      ),
+    };
+    return catalogo;
+  });
 
 /** A primeira frase do "aplique isso", sem marcas, para o lembrete. */
 export const acaoDoAplique = (aula: AulaCatalogo): string | null => {
