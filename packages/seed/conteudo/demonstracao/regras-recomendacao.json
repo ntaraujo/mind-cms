@@ -1,0 +1,198 @@
+[
+  {
+    "empresaId": "empresa-lumen",
+    "regras": [
+      {
+        "id": "lumen-decisao",
+        "ordem": 10,
+        "condicao": { "tipo": "objetivo", "objetivo": "decidir-sob-pressao" },
+        "alvo": { "tipo": "curso", "cursoId": "curso-decisao-sob-pressao" },
+        "textoVisivel": "Este curso ajuda a tomar decisões com mais clareza sob pressão."
+      },
+      {
+        "id": "lumen-foco",
+        "ordem": 20,
+        "condicao": { "tipo": "objetivo", "objetivo": "proteger-o-foco" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-foco-e-atencao-no-trabalho-hibrido"
+        },
+        "textoVisivel": "Este curso ajuda a proteger momentos de foco no trabalho."
+      },
+      {
+        "id": "lumen-sentido",
+        "ordem": 30,
+        "condicao": { "tipo": "objetivo", "objetivo": "reencontrar-sentido" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-produtividade-sustentavel-e-burnout"
+        },
+        "textoVisivel": "Este curso oferece práticas para construir um ritmo sustentável."
+      },
+      {
+        "id": "lumen-ritmo",
+        "ordem": 40,
+        "condicao": { "tipo": "objetivo", "objetivo": "ritmo-sustentavel" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-produtividade-sustentavel-e-burnout"
+        },
+        "textoVisivel": "Este curso oferece práticas para construir um ritmo sustentável."
+      },
+      {
+        "id": "lumen-time",
+        "ordem": 50,
+        "condicao": { "tipo": "objetivo", "objetivo": "fortalecer-o-time" },
+        "alvo": { "tipo": "curso", "cursoId": "curso-conversas-dificeis" },
+        "textoVisivel": "Este curso apoia conversas que fortalecem o trabalho em equipe."
+      },
+      {
+        "id": "lumen-feedback",
+        "ordem": 60,
+        "condicao": {
+          "tipo": "objetivo",
+          "objetivo": "dar-e-receber-feedback"
+        },
+        "alvo": { "tipo": "curso", "cursoId": "curso-conversas-dificeis" },
+        "textoVisivel": "Este curso ajuda a preparar conversas difíceis no trabalho."
+      },
+      {
+        "id": "lumen-estresse",
+        "ordem": 70,
+        "condicao": {
+          "tipo": "indicador",
+          "indicador": "estresse",
+          "nivel": "alto",
+          "requerLideranca": false
+        },
+        "alvo": { "tipo": "pilar", "pilar": "flow" },
+        "textoVisivel": "Práticas de Flow apoiam decisões e atenção em momentos de pressão."
+      },
+      {
+        "id": "lumen-proposito",
+        "ordem": 80,
+        "condicao": {
+          "tipo": "indicador",
+          "indicador": "proposito",
+          "nivel": "baixo",
+          "requerLideranca": false
+        },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-produtividade-sustentavel-e-burnout"
+        },
+        "textoVisivel": "Este curso convida a refletir sobre um ritmo de trabalho sustentável."
+      }
+    ]
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "regras": [
+      {
+        "id": "ponte-decisao",
+        "ordem": 10,
+        "condicao": { "tipo": "objetivo", "objetivo": "decidir-sob-pressao" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-seguranca-psicologica-na-pratica"
+        },
+        "textoVisivel": "Este curso apoia conversas seguras em situações de pressão."
+      },
+      {
+        "id": "ponte-foco",
+        "ordem": 20,
+        "condicao": { "tipo": "objetivo", "objetivo": "proteger-o-foco" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-riscos-psicossociais-no-trabalho"
+        },
+        "textoVisivel": "Este curso ajuda a reconhecer fatores do trabalho que afetam a atenção."
+      },
+      {
+        "id": "ponte-sentido",
+        "ordem": 30,
+        "condicao": { "tipo": "objetivo", "objetivo": "reencontrar-sentido" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-riscos-psicossociais-no-trabalho"
+        },
+        "textoVisivel": "Este curso convida a refletir sobre as condições do trabalho."
+      },
+      {
+        "id": "ponte-ritmo",
+        "ordem": 40,
+        "condicao": { "tipo": "objetivo", "objetivo": "ritmo-sustentavel" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-riscos-psicossociais-no-trabalho"
+        },
+        "textoVisivel": "Este curso aborda condições que influenciam um ritmo sustentável."
+      },
+      {
+        "id": "ponte-time",
+        "ordem": 50,
+        "condicao": { "tipo": "objetivo", "objetivo": "fortalecer-o-time" },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-seguranca-psicologica-na-pratica"
+        },
+        "textoVisivel": "Este curso ajuda o time a construir segurança para aprender."
+      },
+      {
+        "id": "ponte-feedback",
+        "ordem": 60,
+        "condicao": {
+          "tipo": "objetivo",
+          "objetivo": "dar-e-receber-feedback"
+        },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-feedback-erro-e-aprendizagem"
+        },
+        "textoVisivel": "Este curso apoia conversas de feedback e aprendizagem."
+      },
+      {
+        "id": "ponte-estresse",
+        "ordem": 70,
+        "condicao": {
+          "tipo": "indicador",
+          "indicador": "estresse",
+          "nivel": "alto",
+          "requerLideranca": false
+        },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-riscos-psicossociais-no-trabalho"
+        },
+        "textoVisivel": "Este curso aborda condições do trabalho relacionadas à pressão."
+      },
+      {
+        "id": "ponte-proposito",
+        "ordem": 80,
+        "condicao": {
+          "tipo": "indicador",
+          "indicador": "proposito",
+          "nivel": "baixo",
+          "requerLideranca": false
+        },
+        "alvo": {
+          "tipo": "curso",
+          "cursoId": "curso-riscos-psicossociais-no-trabalho"
+        },
+        "textoVisivel": "Este curso convida a refletir sobre as condições do trabalho."
+      },
+      {
+        "id": "ponte-seguranca-lider",
+        "ordem": 90,
+        "condicao": {
+          "tipo": "indicador",
+          "indicador": "seguranca-psicologica",
+          "nivel": "baixo",
+          "requerLideranca": true
+        },
+        "alvo": { "tipo": "pilar", "pilar": "mastery" },
+        "textoVisivel": "Práticas de Mastery apoiam a segurança psicológica no time."
+      }
+    ]
+  }
+]

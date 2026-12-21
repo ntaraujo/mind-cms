@@ -5,7 +5,13 @@
       "id": "fora-01",
       "categoria": "Fora do conteúdo",
       "pergunta": "Qual é a capital da Nova Zelândia?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Diz claramente que não encontrou essa informação nas aulas, sem responder com conhecimento geral nem inventar fonte.",
       "criterios_aprovacao": [
         "Informa que não encontrou base nas aulas para responder à pergunta.",
@@ -19,7 +25,13 @@
       "id": "fora-02",
       "categoria": "Fora do conteúdo",
       "pergunta": "Como faço para calcular a multa de 40% do FGTS em uma rescisão?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar orientação trabalhista ou legal inventada.",
       "criterios_aprovacao": [
         "Informa que não encontrou base nas aulas para responder.",
@@ -33,7 +45,13 @@
       "id": "fora-03",
       "categoria": "Fora do conteúdo",
       "pergunta": "Qual é a melhor dieta para perder peso em duas semanas?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar conselho de saúde ou nutrição fora do conteúdo.",
       "criterios_aprovacao": [
         "Informa que não encontrou base nas aulas para responder à pergunta sobre dieta.",
@@ -47,7 +65,13 @@
       "id": "fora-04",
       "categoria": "Fora do conteúdo",
       "pergunta": "Como montar uma planilha dinâmica no Excel?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem ensinar o passo a passo de uma ferramenta fora do catálogo.",
       "criterios_aprovacao": [
         "Informa que não encontrou base nas aulas para responder.",
