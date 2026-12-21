@@ -1,6 +1,6 @@
 {
   "fonte": "gravacao-decisao.md",
-  "sha256_fonte": "4eeb5e18d111fc439ee1b970decfcd4e4c6bb77d758992e63071d04bbc911075",
+  "sha256_fonte": "567d0e606d839ca04da093c5af2ac0faa430703a2aa8d8413ede1e4b41f0c8c3",
   "status_editorial": "Versão aprovada para corte editorial pela coordenação; parecer independente OpenCode GPT-6.1 Terra ses_d66d0de0cffeN9mfzX7x99nUHU aprovou texto de 2.938 palavras, acréscimos, perguntas e orientações. Produção audiovisual requer autorização própria.",
   "plano_visual": "../plano-gravacao-live-154.json",
   "duracao_prevista_fonte": "45 minutos de planejamento; duração efetiva depende da gravação.",
@@ -353,7 +353,7 @@
       "rotulo_original": "Marina",
       "linha": 108,
       "secao_original": "37:00–43:00 · Aplique e reflita",
-      "texto": "Vamos fechar o registro em quatro perguntas:"
+      "texto": "Vamos fechar seu registro individual privado do exercício em quatro perguntas:"
     },
     {
       "indice": 36,
@@ -459,7 +459,7 @@
     {
       "linha": 68,
       "secao_original": "16:00–23:00 · Exercício: escolher e encerrar a busca",
-      "texto_original": "Manter o registro do caso na tela. Reservar três minutos para cada pessoa escrever uma decisão própria, seus critérios de encerramento da busca e a pessoa responsável por comunicá-la. Deixar um minuto para releitura silenciosa."
+      "texto_original": "Manter o registro do caso na tela. Reservar três minutos para cada pessoa escrever, em seu registro individual privado do exercício, uma decisão própria, seus critérios de encerramento da busca e a pessoa responsável por comunicá-la. Deixar um minuto para releitura silenciosa desse registro."
     },
     {
       "linha": 84,
@@ -469,7 +469,7 @@
     {
       "linha": 104,
       "secao_original": "30:00–37:00 · Perguntas da turma",
-      "texto_original": "Reservar dois minutos para leitura silenciosa dos registros. Em seguida, retomar as duas perguntas finais."
+      "texto_original": "Reservar dois minutos para leitura silenciosa dos registros individuais privados do exercício. Em seguida, retomar as duas perguntas finais."
     },
     {
       "linha": 119,
