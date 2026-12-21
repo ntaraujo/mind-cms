@@ -98,6 +98,17 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
     fase: faseTutorSchema,
     mensagem: z.string().min(1),
   }),
+  /**
+   * O rascunho do parágrafo em andamento, token a token: troca o texto a
+   * partir da posição `desde` por `texto`. Quase sempre acrescenta no fim;
+   * volta atrás quando a máscara cobre um dado que acabou de se completar.
+   * O `trecho` seguinte fecha o parágrafo e substitui o rascunho.
+   */
+  z.strictObject({
+    tipo: z.literal("fragmento"),
+    desde: z.int().min(0),
+    texto: z.string(),
+  }),
   z.strictObject({
     tipo: z.literal("trecho"),
     trecho: trechoRespostaTutorSchema,
@@ -134,10 +145,25 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
 ]);
 export type MensagemTutor = z.infer<typeof mensagemTutorSchema>;
 
+/** Quantas trocas anteriores da conversa vão junto com a pergunta. */
+export const turnosHistoricoTutor = 6;
+
+/**
+ * Uma troca anterior da conversa, guardada só na memória da tela e enviada
+ * com a próxima pergunta. Vem do aparelho: o servidor mascara de novo.
+ */
+export const turnoTutorSchema = z.strictObject({
+  pergunta: z.string().trim().min(1).max(4_000),
+  resposta: z.string().trim().min(1).max(8_000),
+});
+export type TurnoTutor = z.infer<typeof turnoTutorSchema>;
+
 export const perguntarTutorSchema = z.strictObject({
   texto: z.string().trim().min(1).max(4_000),
   aulaId: aulaIdSchema.nullable(),
   conversaId: conversaTutorIdSchema.nullable(),
+  /** Da troca mais antiga para a mais recente. */
+  historico: z.array(turnoTutorSchema).max(turnosHistoricoTutor).readonly(),
 });
 export type PerguntarTutor = z.infer<typeof perguntarTutorSchema>;
 

@@ -59,8 +59,9 @@ export type HistoricoTutorMock = Map<
   Map<ConversaTutorId, ConversaEmMemoria>
 >;
 
-const limitePorHora = 20;
-const janelaMs = 60 * 60 * 1_000;
+// Igual ao servidor: o rate limit nativo do Worker libera 10 por minuto.
+const limitePorMinuto = 10;
+const janelaMs = 60 * 1_000;
 const maximoTemporizadorMs = 2_147_483_647;
 
 class PrazoMockTutor extends Error {}
@@ -320,13 +321,13 @@ export const criarRotasTutorMock = (
             : registradas.filter((quando) => agora - quando < janelaMs);
         const renovaEm = (contadas: readonly number[]) =>
           new Date(Math.min(...contadas) + janelaMs).toISOString();
-        if (naJanela.length >= limitePorHora) {
+        if (naJanela.length >= limitePorMinuto) {
           yield {
             tipo: "uso",
             medicao: {
               situacao: "disponivel",
               usadas: naJanela.length,
-              limite: limitePorHora,
+              limite: limitePorMinuto,
               renovaEm: renovaEm(naJanela),
             },
           };
@@ -339,14 +340,14 @@ export const criarRotasTutorMock = (
         yield {
           tipo: "etapa",
           fase,
-          mensagem: `Pergunta ${contadas.length} de ${limitePorHora} na última hora.`,
+          mensagem: `Pergunta ${contadas.length} de ${limitePorMinuto} no último minuto.`,
         };
         yield {
           tipo: "uso",
           medicao: {
             situacao: "disponivel",
             usadas: contadas.length,
-            limite: limitePorHora,
+            limite: limitePorMinuto,
             renovaEm: renovaEm(contadas),
           },
         };
@@ -402,6 +403,15 @@ export const criarRotasTutorMock = (
           fase,
           mensagem: "Separei o trecho da fonte selecionada.",
         };
+      }
+      if (fonte !== undefined) {
+        // Como no servidor, o texto chega token a token antes do parágrafo.
+        let rascunho = "";
+        for (const palavra of fonte.trecho.split(/(?<=\s)/)) {
+          sessao.verificarSessao();
+          yield { tipo: "fragmento", desde: rascunho.length, texto: palavra };
+          rascunho += palavra;
+        }
       }
       const trecho: TrechoRespostaTutor =
         fonte === undefined
