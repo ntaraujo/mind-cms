@@ -81,9 +81,11 @@ export function SumarioCurso({
 }
 
 /**
- * O sumário recolhido: uma barrinha por aula, agrupadas por módulo, com a
- * aula aberta em destaque e as concluídas marcadas. É só o desenho; os nomes
- * e os links ficam no sumário que abre por cima dela.
+ * O sumário recolhido, como os índices em barrinhas: cada módulo é uma barra
+ * mais longa, e as aulas dele vêm logo abaixo, mais curtas e recuadas. A aula
+ * aberta fica em coral e mais longa; as concluídas, escuras; as que faltam,
+ * claras. É só o desenho; os nomes e os links ficam no sumário que abre por
+ * cima dela.
  */
 export function FaixaSumario({
   curso,
@@ -102,25 +104,39 @@ export function FaixaSumario({
   return (
     <div
       aria-hidden
-      className="flex w-11 flex-col items-center gap-3 rounded-cartao bg-card py-4 @5xl/aula:hidden"
+      className="flex w-11 cursor-default flex-col gap-3.5 py-3 pl-2 @5xl/aula:hidden"
     >
-      {curso.modulos.map((modulo) => (
-        <div key={modulo.id} className="flex flex-col items-center gap-1.5">
-          {modulo.aulas.map((aula) => (
+      {curso.modulos.map((modulo) => {
+        const doModulo = modulo.aulas.some((aula) => aula.id === aulaAtual);
+        const todas = modulo.aulas.every((aula) => concluidas.has(aula.id));
+        return (
+          <div key={modulo.id} className="flex flex-col gap-1.5">
             <span
-              key={aula.id}
               className={cn(
-                "h-1.5 rounded-pilula",
-                aula.id === aulaAtual
-                  ? "w-6 bg-coral"
-                  : concluidas.has(aula.id)
-                    ? "w-4 bg-dark"
-                    : "w-4 bg-cinza-100",
+                "h-[3px] w-7 rounded-pilula",
+                doModulo
+                  ? "bg-foreground"
+                  : todas
+                    ? "bg-cinza-300"
+                    : "bg-cinza-300/40",
               )}
             />
-          ))}
-        </div>
-      ))}
+            {modulo.aulas.map((aula) => (
+              <span
+                key={aula.id}
+                className={cn(
+                  "ml-2 h-0.5 rounded-pilula",
+                  aula.id === aulaAtual
+                    ? "w-5 bg-coral"
+                    : concluidas.has(aula.id)
+                      ? "w-3.5 bg-cinza-300"
+                      : "w-3.5 bg-cinza-300/25",
+                )}
+              />
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
