@@ -182,7 +182,7 @@ export const criarMockNotificacoes = (
             usuarioId,
             {
               tipo: "evento",
-              titulo: `Novo encontro: ${resumo.titulo}`,
+              titulo: resumo.titulo,
               texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
               destino: { tipo: "evento", eventoId: resumo.id },
               acaoRapida: inscrito
