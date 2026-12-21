@@ -242,8 +242,9 @@ function Desafio({
       setProtegido(resultado.texto);
       aoEnviar(resultado.texto);
     } catch (falha) {
+      console.error("Filtro de dados pessoais no perfil inicial", falha);
       setErro(
-        `O filtro de dados pessoais falhou e nada foi enviado: ${falha instanceof Error ? falha.message : String(falha)}`,
+        "Não conseguimos cobrir os dados pessoais do texto, então nada foi enviado. Tente de novo.",
       );
     }
   };
@@ -267,7 +268,7 @@ function Desafio({
       {vazio || estado.fase !== "falhou" ? null : (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="font-bold">
-            O filtro de dados pessoais não carregou: {estado.motivo}
+            Não conseguimos preparar o filtro de privacidade. Tente de novo.
           </p>
           <Button
             variant="outline"
@@ -275,7 +276,7 @@ function Desafio({
             className="w-fit"
             onClick={tentarDeNovo}
           >
-            Tentar carregar de novo
+            Tentar de novo
           </Button>
           <p>Você pode apagar o texto e seguir sem a pergunta aberta.</p>
         </div>
