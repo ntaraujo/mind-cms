@@ -24,7 +24,9 @@ export const criarTransporteMockNoNavegador = (arquivos: ArquivosConteudo) => {
     () => null,
     () => null,
   );
-  const cliente: ClienteContrato = createRouterClient(roteador);
+  const cliente: ClienteContrato = createRouterClient(roteador, {
+    context: { capacidadeServico: null },
+  });
   const enviarUpload = (
     { urlUpload, cabecalhosUpload }: PedirUrlUploadSaida,
     arquivo: Blob,

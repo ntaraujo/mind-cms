@@ -13,19 +13,21 @@ import {
   limiteRemocaoTitularMs,
   type Consentimento,
   type ContextoAutenticado,
+  type ContextoInicialServico,
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
   type FinalidadeConsentimento,
   type PedidoTitular,
   type RegistroAuditoria,
+  type RegistroAuditoriaPlataforma,
   type ResumoPedidoTitular,
   type RemoverTitularCliente,
   type ResolverExclusaoTitular,
 } from "@mind/contrato";
 
-import { implement } from "@orpc/server";
-import type { ResolvedorContextos } from "./contexto";
+import { createRouterClient, implement } from "@orpc/server";
+import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import type { SaidaEventos } from "./saida";
 import {
   auditoriaDemoSeguranca,
@@ -90,7 +92,11 @@ export const criarMockPrivacidade = (
     }
   >();
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
-  const auditoria = [auditoriaDemo, ...auditoriaDemoSeguranca];
+  const auditoria: (RegistroAuditoria &
+    Pick<RegistroAuditoriaPlataforma, "servico" | "fatoId">)[] = [
+    auditoriaDemo,
+    ...auditoriaDemoSeguranca,
+  ].map((registro) => ({ ...registro, servico: null, fatoId: null }));
 
   const removidos = new Map<
     ContextoAutenticado["empresaId"],
@@ -117,6 +123,8 @@ export const criarMockPrivacidade = (
       acao: evento.payload.acao,
       recurso: evento.payload.recurso,
       origem: usuarioEvento === null ? "evento_chave_api" : "evento_dominio",
+      servico: null,
+      fatoId: null,
       ocorridoEm: evento.ocorridoEm,
     });
   };
@@ -135,6 +143,8 @@ export const criarMockPrivacidade = (
       acao,
       recurso,
       origem: "rota_privacidade",
+      servico: null,
+      fatoId: null,
       ocorridoEm: new Date().toISOString(),
     });
   };
@@ -212,7 +222,26 @@ export const criarMockPrivacidade = (
     });
   });
 
+  const criarRotaAuditoriaServico = (servico: ResolvedorContextos["servico"]) =>
+    criarDefinidores({ ...resolver, servico })
+      .comServico(contrato.privacidade.registrarAuditoriaServico)
+      .handler(({ context, input, errors }) => {
+        const empresaId = context.fato.empresa;
+        if (empresaId === null) throw errors.AUDITORIA_SERVICO_SEM_EMPRESA();
+        auditoria.push({
+          id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
+          empresaId,
+          usuarioId: null,
+          acao: input.acao,
+          recurso: input.recurso,
+          origem: "servico",
+          servico: context.servico,
+          fatoId: context.fato.id,
+          ocorridoEm: new Date().toISOString(),
+        });
+      });
   const router = {
+    registrarAuditoriaServico: criarRotaAuditoriaServico(resolver.servico),
     mascararTexto: rotas.mascararTexto.handler(
       ({ input }) => aplicarMascaramento(input.texto).saida,
     ),
@@ -405,14 +434,27 @@ export const criarMockPrivacidade = (
                 b.ocorridoEm.localeCompare(a.ocorridoEm) ||
                 b.id.localeCompare(a.id),
             )
-            .map(({ id, empresaId, acao, recurso, origem, ocorridoEm }) => ({
-              id,
-              empresaId,
-              acao,
-              recurso,
-              origem,
-              ocorridoEm,
-            })),
+            .map(
+              ({
+                id,
+                empresaId,
+                acao,
+                recurso,
+                origem,
+                servico,
+                fatoId,
+                ocorridoEm,
+              }) => ({
+                id,
+                empresaId,
+                acao,
+                recurso,
+                origem,
+                servico,
+                fatoId,
+                ocorridoEm,
+              }),
+            ),
         };
       },
     ),
@@ -446,5 +488,17 @@ export const criarMockPrivacidade = (
       };
     }),
   };
-  return { router, resolverExclusao };
+  const criarClienteAuditoriaServico = (
+    servico: ResolvedorContextos["servico"],
+    contexto: ContextoInicialServico,
+  ) =>
+    createRouterClient(criarRotaAuditoriaServico(servico), {
+      context: contexto,
+    });
+  return {
+    router,
+    resolverExclusao,
+    criarRotaAuditoriaServico,
+    criarClienteAuditoriaServico,
+  };
 };

@@ -621,7 +621,9 @@ export const criarMockComUpload = (
     bemEstar: criarMockBemEstar(definidores, {
       lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
-      privacidade: createRouterClient(mockPrivacidade),
+      privacidade: createRouterClient(mockPrivacidade, {
+        context: { capacidadeServico: null },
+      }),
     }),
     notificacoes: criarMockNotificacoes(definidores, {
       saida,

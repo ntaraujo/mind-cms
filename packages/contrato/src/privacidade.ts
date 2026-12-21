@@ -1,15 +1,17 @@
 import { z } from "zod";
 
 import { origemSchema } from "./configuracao";
+import { atorServicoSchema } from "./contexto";
 
 import {
   consentimentoIdSchema,
   empresaIdSchema,
+  eventoDominioIdSchema,
   pedidoTitularIdSchema,
   registroAuditoriaIdSchema,
   usuarioIdSchema,
 } from "./ids";
-import { rotaAutenticada } from "./rota";
+import { rotaAutenticada, rotaServico } from "./rota";
 
 // Capacidade autenticada de composição: não montada no roteador HTTP.
 export {
@@ -156,6 +158,33 @@ export const entradaAuditoriaSchema = z.strictObject({
 });
 export type EntradaAuditoria = z.infer<typeof entradaAuditoriaSchema>;
 
+export const entradaAuditoriaServicoSchema = z.strictObject({
+  acao: acaoAuditoriaSchema,
+  recurso: z.enum([
+    "identidade.vinculoPorFato",
+    "empresas.pacoteVigentePorFato",
+  ]),
+});
+export type EntradaAuditoriaServico = z.infer<
+  typeof entradaAuditoriaServicoSchema
+>;
+
+export const registrarAuditoriaServicoContrato = rotaServico((base) =>
+  base
+    .input(entradaAuditoriaServicoSchema)
+    .output(z.void())
+    .errors({
+      AUDITORIA_SERVICO_INDISPONIVEL: {
+        status: 503,
+        message: "Auditoria de serviço indisponível",
+      },
+      AUDITORIA_SERVICO_SEM_EMPRESA: {
+        status: 403,
+        message: "Auditoria de serviço sem escopo de empresa",
+      },
+    }),
+);
+
 // Uma chave de API não representa um titular e não fornece identificador de usuário.
 export const registroAuditoriaSolicitadoPayloadSchema = z.union([
   entradaAuditoriaSchema.extend({ usuarioId: usuarioIdSchema }),
@@ -174,6 +203,7 @@ export const origemAuditoriaSchema = z.enum([
   "composicao_privacidade",
   "evento_dominio",
   "evento_chave_api",
+  "servico",
 ]);
 export type OrigemAuditoria = z.infer<typeof origemAuditoriaSchema>;
 
@@ -211,9 +241,12 @@ export const escopoAuditoriaSchema = z.strictObject({
   empresaId: empresaIdSchema,
 });
 export type EscopoAuditoria = z.infer<typeof escopoAuditoriaSchema>;
-export const registroAuditoriaPlataformaSchema = registroAuditoriaSchema.omit({
-  usuarioId: true,
-});
+export const registroAuditoriaPlataformaSchema = registroAuditoriaSchema
+  .omit({ usuarioId: true })
+  .extend({
+    servico: atorServicoSchema.nullable(),
+    fatoId: eventoDominioIdSchema.nullable(),
+  });
 export type RegistroAuditoriaPlataforma = z.infer<
   typeof registroAuditoriaPlataformaSchema
 >;
@@ -244,6 +277,7 @@ export const minhaPrivacidadeSchema = z.strictObject({
 export type MinhaPrivacidade = z.infer<typeof minhaPrivacidadeSchema>;
 
 export const privacidadeContrato = {
+  registrarAuditoriaServico: registrarAuditoriaServicoContrato,
   mascararTexto: rotaAutenticada((base) =>
     base.input(mascararTextoEntradaSchema).output(mascararTextoSaidaSchema),
   ),
