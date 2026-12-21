@@ -66,7 +66,11 @@ import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
-    parse: (params) => ({ aulaId: aulaIdSchema.parse(params.aulaId) }),
+    parse: (params) => {
+      const aulaId = aulaIdSchema.safeParse(params.aulaId);
+      if (!aulaId.success) throw notFound();
+      return { aulaId: aulaId.data };
+    },
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
   loader: async ({

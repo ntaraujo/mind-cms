@@ -29,7 +29,11 @@ import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
   params: {
-    parse: (params) => ({ jornadaId: jornadaIdSchema.parse(params.jornadaId) }),
+    parse: (params) => {
+      const jornadaId = jornadaIdSchema.safeParse(params.jornadaId);
+      if (!jornadaId.success) throw notFound();
+      return { jornadaId: jornadaId.data };
+    },
     stringify: (params) => ({ jornadaId: params.jornadaId }),
   },
   loader: async ({ context: { cliente }, params }) => {

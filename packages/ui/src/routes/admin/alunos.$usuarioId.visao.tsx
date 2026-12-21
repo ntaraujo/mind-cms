@@ -30,7 +30,11 @@ import { cn } from "@/lib/utils";
  */
 export const Route = createFileRoute("/admin/alunos/$usuarioId/visao")({
   params: {
-    parse: ({ usuarioId }) => ({ usuarioId: usuarioIdSchema.parse(usuarioId) }),
+    parse: (params) => {
+      const usuarioId = usuarioIdSchema.safeParse(params.usuarioId);
+      if (!usuarioId.success) throw notFound();
+      return { usuarioId: usuarioId.data };
+    },
     stringify: ({ usuarioId }) => ({ usuarioId }),
   },
   loader: async ({ context: { cliente }, params: { usuarioId } }) => {
