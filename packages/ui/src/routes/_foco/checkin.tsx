@@ -37,11 +37,9 @@ function PerguntaEscala({
 }: {
   pergunta: PerguntaBemEstar;
   valor: number | undefined;
-  /** `porToque` diz se a escolha veio de um toque ou clique, não do teclado. */
-  aoMudar: (valor: number, porToque: boolean) => void;
+  aoMudar: (valor: number) => void;
 }) {
   const id = useId();
-  const porToque = useRef(false);
   const pontos = Array.from(
     { length: pergunta.escala.maximo - pergunta.escala.minimo + 1 },
     (_, indice) => pergunta.escala.minimo + indice,
@@ -50,13 +48,7 @@ function PerguntaEscala({
     <div className="flex flex-col gap-3">
       <RadioGroup
         value={valor === undefined ? "" : String(valor)}
-        onPointerDown={() => {
-          porToque.current = true;
-        }}
-        onKeyDown={() => {
-          porToque.current = false;
-        }}
-        onValueChange={(novo) => aoMudar(Number(novo), porToque.current)}
+        onValueChange={(novo) => aoMudar(Number(novo))}
         className="grid grid-cols-5 gap-2"
         aria-label={pergunta.texto}
       >
@@ -153,9 +145,6 @@ function TelaCheckin() {
   );
 }
 
-/** Tempo para a pessoa ver a resposta marcada antes de a pergunta trocar. */
-const PAUSA_AVANCO_MS = 250;
-
 function Formulario({
   questionario,
   aoConcluir,
@@ -174,21 +163,14 @@ function Formulario({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const tituloPergunta = useRef<HTMLHeadingElement>(null);
-  const avanco = useRef<number | null>(null);
   const { perguntas } = questionario.questionario;
 
-  const cancelarAvanco = () => {
-    if (avanco.current !== null) window.clearTimeout(avanco.current);
-    avanco.current = null;
-  };
-  useEffect(() => cancelarAvanco, []);
   // A cada pergunta nova, o foco vai para ela, para teclado e leitor de tela.
   useEffect(() => {
     if (passo !== null) tituloPergunta.current?.focus();
   }, [passo]);
 
   const irPara = (novo: number | null) => {
-    cancelarAvanco();
     setErro(null);
     setPasso(novo);
   };
@@ -285,19 +267,11 @@ function Formulario({
   const ultima = passo === perguntas.length - 1;
   const respondida = respostas.has(pergunta.id);
 
-  const responder = (valor: number, porToque: boolean) => {
+  // Escolher só marca a resposta; quem avança é o botão Avançar.
+  const responder = (valor: number) => {
     const novas = new Map(respostas);
     novas.set(pergunta.id, valor);
     setRespostas(novas);
-    // Avança sozinho só no toque ou clique: no teclado, as setas mudam a
-    // resposta e a pessoa avança quando quiser.
-    if (porToque && !ultima) {
-      cancelarAvanco();
-      avanco.current = window.setTimeout(
-        () => irPara(passo + 1),
-        PAUSA_AVANCO_MS,
-      );
-    }
   };
 
   return (
@@ -338,7 +312,8 @@ function Formulario({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      {/* No celular, os dois botões dividem a largura; no computador, cada um num lado. */}
+      <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-between">
         <Button
           variant="outline"
           onClick={() => irPara(passo === 0 ? null : passo - 1)}
