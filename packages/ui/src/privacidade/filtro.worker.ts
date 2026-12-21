@@ -1,6 +1,6 @@
 import { env, pipeline } from "@huggingface/transformers";
-import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
-import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
+import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 import {
   MODELO_FILTRO,
@@ -19,6 +19,9 @@ env.allowLocalModels = false;
 
 // O runtime do ONNX sai do próprio app, não de uma CDN de terceiros: sem
 // isso a biblioteca busca o .mjs e o .wasm no jsDelivr em tempo de uso.
+// A variante simples (14 MB) roda o backend WebAssembly; a asyncify (26 MB)
+// só serve para WebGPU e passa do limite de 25 MiB por arquivo dos assets
+// estáticos da Cloudflare, então o .wasm nunca chegava ao aparelho.
 const onnx = env.backends.onnx;
 if (onnx.wasm === undefined) {
   throw new Error("O runtime WebAssembly do ONNX não está disponível");
