@@ -51,6 +51,7 @@ export const criarRotasEmpresas = (
     plataforma: boolean,
     erros: ErrosEmpresas,
     operacao: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
+    signal?: AbortSignal,
   ) =>
     Effect.runPromise(
       Effect.scoped(
@@ -74,6 +75,7 @@ export const criarRotasEmpresas = (
           (cause) => Effect.fail(erros.NAO_ENCONTRADO({ cause })),
         ),
       ),
+      { signal },
     );
 
   const rotas = contrato.empresas;
@@ -115,7 +117,7 @@ export const criarRotasEmpresas = (
       },
     ),
     configuracao: autenticada(rotas.configuracao).handler(
-      ({ context, errors }) => {
+      ({ context, errors, signal }) => {
         if (
           !context.papeis.includes("admin") &&
           !context.papeis.includes("aluno")
@@ -128,6 +130,7 @@ export const criarRotasEmpresas = (
           false,
           errors,
           obterConfiguracaoEmpresa,
+          signal,
         );
       },
     ),
