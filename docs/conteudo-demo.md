@@ -3,7 +3,7 @@
 Passo da ordem de deploy (`docs/deploy.md`) que fica **depois do deploy** e **antes da
 carga da demonstração** (`bun run db:remoto:carregar-demonstracao`). Ele põe no R2 os
 vídeos e as legendas que a carga confere, e explica o que a carga grava e indexa.
-Escrito em 21/12/2026 sobre a `main` em `93836df`.
+Escrito em 21/12/2026. Na ordem de `docs/deploy.md`, é o item 4 do passo 6.
 
 **Regras fixas:** segredos só em variáveis de ambiente, nunca em arquivo versionado,
 log ou mensagem. Não rode nada contra o Neon além do que está aqui e em

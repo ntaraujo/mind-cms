@@ -52,8 +52,8 @@ openssl rand -base64 48
 | `DATABASE_URL` | URL do Neon com o **dono** do banco. Usada pelas migrations e pela carga |
 | `MIND_DEMO_SENHA_ALUNO`, `MIND_DEMO_SENHA_ADMIN`, `MIND_DEMO_SENHA_PLATAFORMA` | Senhas das contas de demonstração (aluna, admin da empresa e Laura Nascimento, da equipe da plataforma) |
 | `MIND_DEMO_REFERENCIA` | Só no passo 6. Data e hora ISO com fuso do dia da demonstração (ex.: `2026-12-22T09:00:00-03:00`) |
-| `MIND_DEMO_MIDIAS` | Só no passo 6. Manifesto JSON das mídias no R2 (formato no README, "Recriação local da demonstração") |
-| `MIDIA_UPLOAD` | Só no passo 6. JSON de acesso ao R2 (`endpoint`, `bucketName`, `region` = `auto`, `accessKeyId`, `secretAccessKey`) |
+| `MIND_DEMO_MIDIAS` | Só no passo 6. Manifesto JSON das mídias no R2: o conteúdo de `packages/seed/midias-demonstracao.json` |
+| `MIDIA_UPLOAD` | Só no passo 6. JSON de acesso de escrita ao bucket R2 do deploy (`endpoint`, `bucketName`, `region` = `auto`, `accessKeyId`, `secretAccessKey`); como obter em `docs/conteudo-demo.md` |
 | `MIND_CARGA_IA_CONTA`, `MIND_CARGA_IA_CHAVE` | Só no passo 6: account ID e token com permissão de Workers AI, para os embeddings do Tutor |
 
 ## 3. Banco no Neon
@@ -99,21 +99,35 @@ Cria a aluna, a admin da empresa e a Laura Nascimento (equipe da plataforma), co
 senhas das variáveis. Com isso já dá para entrar; o catálogo fica vazio até o passo 6.
 Não insira dados à mão e não use dados pessoais reais.
 
-## 6. Conteúdo e história de demonstração (depois)
+## 6. Conteúdo e história de demonstração
 
-_Mídias e manifesto em preparação em `docs/conteudo-demo.md`._ Quando estiverem prontos
-(vídeos e legendas no bucket R2 `Midia`, manifesto em `MIND_DEMO_MIDIAS`):
+A carga completa cria as contas outra vez, então precisa de um banco **novo**, sem as
+contas do passo 5. As mídias e o manifesto estão descritos em `docs/conteudo-demo.md`.
+Na ordem:
 
-1. Recrie o banco no Neon (um banco ou branch novo), aplique as migrations do passo 3
-   e dê a senha ao `mind_app` de novo. A carga completa cria as contas outra vez e
-   falharia num banco que já tem as contas do passo 5.
-2. Rode, uma vez:
+1. **Banco novo.** Crie um projeto novo no Neon (painel, ou `neonctl projects create`
+   com `NEON_API_KEY`). Um branch do banco atual não serve: ele copia as contas e os
+   papéis, e a migration que cria `bem_estar_agregador` falha num branch onde o papel
+   já existe. Ponha a URL do dono em `DATABASE_URL`.
+2. **Migrations** do passo 3: `bunx drizzle-kit migrate --config=drizzle.config.ts`.
+3. **Senha do `mind_app`** no banco novo, como no passo 3, e a URL nova em
+   `DATABASE_URL_APP`.
+4. **Mídias no R2** (`docs/conteudo-demo.md`, seções 2 e 3), com `MIDIA_UPLOAD` e
+   `MIND_DEMO_MIDIAS` lido de `packages/seed/midias-demonstracao.json`:
+   ```sh
+   bun run midia:remoto:enviar-demonstracao
+   ```
+5. **Carga**, uma vez, com `MIND_DEMO_REFERENCIA`, `MIND_APP_ORIGEM`,
+   `BETTER_AUTH_SECRET`, `MIND_DEMO_SENHA_*` e `MIND_CARGA_IA_*` também definidas:
    ```sh
    bun run db:remoto:carregar-demonstracao
    ```
-   Cria contas, empresas, catálogo, agenda e progresso, e indexa as aulas do Tutor.
-   Não apaga nada: se falhar no meio, recrie o banco e repita.
-3. Se o `DATABASE_URL_APP` mudou, atualize a variável e rode o `deploy` de novo.
+   Cria contas, empresas, catálogo, agenda e progresso, confere as mídias no R2 e
+   indexa as aulas do Tutor (embeddings pagos por uso, centavos). Não apaga nada: se
+   falhar no meio, recrie o banco e repita.
+6. **Trocar o banco do Worker:** atualize `DATABASE_URL_APP` no `.env` e no segredo do
+   GitHub, e publique de novo (`bun run alchemy deploy --stage "$ALCHEMY_STAGE"` ou
+   **Actions › Deploy › Run workflow**).
 
 **Chave do Workers AI:** o Worker publicado usa o Workers AI pelo binding, sem chave.
 Só a carga do passo 6 chama a API REST da Cloudflare: `MIND_CARGA_IA_CONTA` é o
