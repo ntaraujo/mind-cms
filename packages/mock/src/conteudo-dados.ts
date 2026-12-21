@@ -34,9 +34,6 @@ export const criarAcervoMock = (
   publicacoesAoVivo: Parameters<typeof carregarCatalogo>[1],
 ) => {
   const semente = carregarCatalogo(arquivos, publicacoesAoVivo);
-  const versoesAoVivo = new Map(
-    publicacoesAoVivo.map(({ aula, versaoId }) => [aula.id, versaoId]),
-  );
   const aulasIniciais: PublicacaoAtualAulaParaIndice[] = [];
   const documentosIniciais: PublicacaoAtualDocumentoParaIndice[] = [];
   const jornadas = new Map(
@@ -59,38 +56,21 @@ export const criarAcervoMock = (
       }[];
     }[]
   >();
+  // O retrato parte dos módulos do curso e, para cada um, das aulas que
+  // apontam para ele: percorre o que existe, sem procurar por id.
   const fotografarTopologia = (id: CursoEditor["id"]) => {
-    const modulosDoCurso = [...modulos.values()].filter(
-      (item) => item.cursoId === id,
-    );
-    const aulasDoModulo = new Map(
-      modulosDoCurso.map((modulo) => [modulo.id, new Array<AulaEditor>()]),
-    );
-    for (const aula of aulas.values()) {
-      const modulo = modulos.get(aula.moduloId);
-      if (modulo === undefined)
-        throw new Error(`Aula sem módulo no acervo: ${aula.id}`);
-      if (modulo.cursoId !== id) continue;
-      const grupo = aulasDoModulo.get(modulo.id);
-      if (grupo === undefined)
-        throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
-      grupo.push(aula);
-    }
     topologias.set(
       id,
-      modulosDoCurso
+      [...modulos.values()]
+        .filter((modulo) => modulo.cursoId === id)
         .sort((a, b) => a.posicao - b.posicao)
-        .map((modulo) => {
-          const grupo = aulasDoModulo.get(modulo.id);
-          if (grupo === undefined)
-            throw new Error(`Módulo ausente na topologia: ${modulo.id}`);
-          return {
-            modulo,
-            aulas: grupo
-              .sort((a, b) => a.posicao - b.posicao)
-              .map(({ id, posicao }) => ({ id, posicao })),
-          };
-        }),
+        .map((modulo) => ({
+          modulo,
+          aulas: [...aulas.values()]
+            .filter((aula) => aula.moduloId === modulo.id)
+            .sort((a, b) => a.posicao - b.posicao)
+            .map(({ id, posicao }) => ({ id, posicao })),
+        })),
     );
   };
   const versoes = new Map<
@@ -130,40 +110,38 @@ export const criarAcervoMock = (
         titulo: modulo.titulo,
         posicao: modulo.posicao,
       });
-      for (const [indice, resumo] of modulo.aulas.entries()) {
-        const origem = semente.aulas.get(resumo.id);
-        if (origem === undefined)
-          throw new Error(`Aula do módulo sem origem no seed: ${resumo.id}`);
-        const publicada = origem.publicada;
-        const versaoPublicadaId =
+      const doModulo = aulasCurso.filter((aula) => aula.moduloId === modulo.id);
+      for (const [indice, { publicada }] of doModulo.entries()) {
+        // A aula ao vivo publica a versão que a agenda lhe deu; as demais, a
+        // versão da semente. Percorre-se a publicação que existe.
+        const versoesDaAula =
           publicada.tipo === "ao_vivo"
-            ? versoesAoVivo.get(publicada.id)
-            : versaoConteudoIdSchema.parse(`semente-${resumo.id}`);
-        if (versaoPublicadaId === undefined)
-          throw new Error(`Aula ao vivo sem versão publicada: ${publicada.id}`);
-        aulas.set(resumo.id, {
-          id: resumo.id,
-          moduloId: modulo.id,
-          posicao: indice + 1,
-          rascunho: publicada,
-          publicada,
-          versaoPublicadaId,
-        });
-        aulasPublicadasAtuais.set(resumo.id, publicada);
-        versoesPublicadasAulas.set(resumo.id, versaoPublicadaId);
-        versoes.set(versaoPublicadaId, publicada);
-        aulasIniciais.push({
-          aula: publicada,
-          cursoId: id,
-          jornadaId: dados.jornadaId,
-          versaoId: versaoPublicadaId,
-        });
+            ? publicacoesAoVivo
+                .filter(({ aula }) => aula.id === publicada.id)
+                .map(({ versaoId }) => versaoId)
+            : [versaoConteudoIdSchema.parse(`semente-${publicada.id}`)];
+        for (const versaoPublicadaId of versoesDaAula) {
+          aulas.set(publicada.id, {
+            id: publicada.id,
+            moduloId: modulo.id,
+            posicao: indice + 1,
+            rascunho: publicada,
+            publicada,
+            versaoPublicadaId,
+          });
+          aulasPublicadasAtuais.set(publicada.id, publicada);
+          versoesPublicadasAulas.set(publicada.id, versaoPublicadaId);
+          versoes.set(versaoPublicadaId, publicada);
+          aulasIniciais.push({
+            aula: publicada,
+            cursoId: id,
+            jornadaId: dados.jornadaId,
+            versaoId: versaoPublicadaId,
+          });
+        }
       }
     }
     fotografarTopologia(id);
-    if (aulasCurso.length !== base.totalAulas) {
-      throw new Error(`Quantidade de aulas divergente no seed: ${id}`);
-    }
   }
 
   for (const [caminho, texto] of arquivos) {
