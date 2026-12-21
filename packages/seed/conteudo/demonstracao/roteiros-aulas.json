@@ -508,7 +508,7 @@
       {
         "indice": 4,
         "titulo": "Confiança na medição",
-        "visual": "Respostas anônimas → conversa coletiva → uma ação.",
+        "visual": "Respostas sem nomes; detalhes podem identificar pessoas → conversa coletiva com informações seguras → uma ação.",
         "narracao": "Cuide da confidencialidade e explique como os resultados serão apresentados. Em equipes pequenas, respostas e comentários podem revelar quem participou, mesmo sem nomes. Apresente apenas informações que preservem a identidade: evite recortes pequenos e comentários identificáveis; se houver risco de identificação, deixe esses dados fora da apresentação. Discuta o retrato seguro com o time, escolha uma ação e compare os resultados em uma medição futura. Imagine um grupo pequeno em que uma resposta escrita descreve uma situação facilmente reconhecível. A pessoa responsável pode reunir informações que preservem a identidade e perguntar ao grupo como receber dúvidas. Em equipes pequenas, retirar nomes não garante anonimato: detalhes e combinações de respostas ainda podem permitir a identificação. Se houver esse risco, mantenha os dados fora da apresentação."
       },
       {
@@ -654,7 +654,7 @@
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
-        "visual": "Reconhecimento público · mensagem privada · progresso de aprendizagem.",
+        "visual": "Reconhecimento em público ou em particular, conforme a preferência da pessoa · mensagem privada · progresso de aprendizagem.",
         "narracao": "Nesta semana, reconheça três pessoas de maneiras diferentes. Reconheça um comportamento que ajudou o time, em público se a pessoa preferir ou em particular; envie uma mensagem privada sobre uma contribuição pouco visível e destaque o progresso de alguém que está aprendendo, respeitando sua preferência de exposição. Registre o que você disse e observe como esses comportamentos aparecem depois. Para refletir: quem trabalha bem e recebe pouco crédito? Que tipo de reconhecimento você valoriza e como pode oferecê-lo a mais pessoas?"
       }
     ]
