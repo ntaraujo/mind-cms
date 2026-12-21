@@ -1,0 +1,27 @@
+diff --git a/packages/mock/src/perfil-inicial.ts b/packages/mock/src/perfil-inicial.ts
+index 90aaf29..9633db8 100644
+--- a/packages/mock/src/perfil-inicial.ts
++++ b/packages/mock/src/perfil-inicial.ts
+@@ -85,6 +85,13 @@ const sugerirTrilha = (
+   catalogo: Catalogo,
+   regras: readonly RegraRecomendacao[],
+ ) => {
++  const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
++  const cursosOrdenados = [...visiveis].sort(
++    (a, b) =>
++      comparar(a.base.jornadaId, b.base.jornadaId) ||
++      comparar(a.base.titulo, b.base.titulo) ||
++      comparar(a.base.id, b.base.id),
++  );
+   for (const regra of [...regras].sort(
+     (a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id),
+   )) {
+@@ -95,7 +102,7 @@ const sugerirTrilha = (
+     )
+       continue;
+     const alvo = regra.alvo;
+-    const curso = visiveis.find((item) => {
++    const curso = cursosOrdenados.find((item) => {
+       if (alvo.tipo === "curso") return item.base.id === alvo.cursoId;
+       return catalogo.jornadas.some(
+         (jornada) =>
