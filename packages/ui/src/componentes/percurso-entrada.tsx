@@ -124,7 +124,6 @@ export function PercursoEntrada() {
   const [fixada, setFixada] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
   const jornada = jornadas[pilar];
-  const cor = corDoPilar[jornada.pilar];
   const pausa = fixada ? "[animation-play-state:paused]" : "";
 
   const inclinar = (evento: PointerEvent<HTMLDivElement>) => {
@@ -171,81 +170,25 @@ export function PercursoEntrada() {
           )}
         >
           <span className={cn(luz, fixada && "opacity-100")} />
-          <div key={pilar} className="relative flex flex-col gap-4 baixa:gap-3">
-            <div className="flex items-center justify-between gap-3 animate-revelar">
-              <span
-                className={cn(
-                  "rounded-pilula px-3 py-1 text-xs font-bold",
-                  cor.preenchimento,
-                  cor.textoSobrePreenchimento,
-                )}
-              >
-                {jornada.nome} · {jornada.tema}
-              </span>
-              <span className="text-xs text-cinza-100">Aula de hoje</span>
-            </div>
-            <div className="flex flex-col gap-1 animate-revelar">
-              <span className="truncate text-xs text-cinza-100">
-                {jornada.curso}
-              </span>
-              <span className="truncate text-lg font-black tracking-[-0.025em]">
-                {jornada.aula}
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-pilula bg-dark">
-              <div
-                className={cn(
-                  "h-full origin-left rounded-pilula animate-percurso-barra motion-reduce:animate-none",
-                  cor.preenchimento,
-                  pausa,
-                )}
-                onAnimationEnd={(evento) => {
-                  if (evento.target === evento.currentTarget) {
-                    setPilar((atual) => seguinte[atual]);
-                  }
-                }}
+          {/* As três aulas ficam na mesma célula: a mais alta segura a altura,
+              então trocar de jornada não mexe em nada em volta. */}
+          <div className="relative grid *:[grid-area:1/1]">
+            {ordem.map((chave) => (
+              <AulaDaVitrine
+                key={chave}
+                jornada={jornadas[chave]}
+                animar={false}
+                pausa=""
+                aoTerminar={() => undefined}
               />
-            </div>
-            <ol className="flex flex-col gap-2">
-              {etapas.map(({ etapa, nome, Icone, atraso, marca }) => (
-                <li
-                  key={nome}
-                  className={cn(
-                    "flex items-center gap-3 rounded-quadro bg-dark/60 p-3 animate-percurso-etapa motion-reduce:animate-none baixa:py-2",
-                    atraso,
-                    pausa,
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-redondo",
-                      cor.tom16,
-                    )}
-                  >
-                    <Icone className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold tracking-[0.04em] uppercase text-cinza-100">
-                      {nome}
-                    </span>
-                    <span className="block truncate text-sm">
-                      {jornada.etapas[etapa]}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "grid size-6 shrink-0 place-items-center rounded-redondo animate-percurso-marca motion-reduce:animate-none",
-                      cor.preenchimento,
-                      cor.textoSobrePreenchimento,
-                      marca,
-                      pausa,
-                    )}
-                  >
-                    <Check className="size-3.5" strokeWidth={3} />
-                  </span>
-                </li>
-              ))}
-            </ol>
+            ))}
+            <AulaDaVitrine
+              key={pilar}
+              jornada={jornada}
+              animar
+              pausa={pausa}
+              aoTerminar={() => setPilar((atual) => seguinte[atual])}
+            />
           </div>
         </div>
       </figure>
@@ -280,15 +223,12 @@ export function PercursoEntrada() {
                 aria-hidden
                 className={cn(luz, "group-hover:opacity-100")}
               />
-              {/* Tamanho fixo: só a escala muda, então nada em volta se mexe. */}
+              {/* Tamanhos fixos: o hover só acende a cor, nada cresce nem anda. */}
               <span
                 aria-hidden
                 className={cn(
-                  "relative h-12 w-2 shrink-0 origin-center rounded-pilula transition-transform duration-300 ease-mind",
-                  "baixa:h-1.5 baixa:w-12 baixa:origin-left",
-                  ativa
-                    ? "scale-100"
-                    : "scale-y-[0.8] group-hover:scale-y-100 baixa:scale-x-[0.66] baixa:scale-y-100 baixa:group-hover:scale-x-100",
+                  "relative h-12 w-2 shrink-0 rounded-pilula transition-opacity duration-300 ease-mind baixa:h-1.5 baixa:w-12",
+                  ativa ? "opacity-100" : "opacity-50 group-hover:opacity-100",
                   corDoPilar[item.pilar].preenchimento,
                 )}
               />
@@ -304,28 +244,15 @@ export function PercursoEntrada() {
                 aria-hidden
                 className="relative flex h-7 items-end gap-1 baixa:hidden"
               >
-                {[0, 1, 2].map((passo) => (
+                {(["h-3", "h-5", "h-7"] as const).map((altura) => (
                   <span
-                    key={passo}
+                    key={altura}
                     className={cn(
-                      "h-full w-1.5 origin-bottom rounded-pilula transition-[transform,opacity] duration-300 ease-mind",
-                      passo === 1 && "delay-75",
-                      passo === 2 && "delay-150",
+                      "w-1.5 rounded-pilula transition-opacity duration-300 ease-mind",
+                      altura,
                       ativa
                         ? "opacity-100"
                         : "opacity-40 group-hover:opacity-100",
-                      passo === 0 &&
-                        (ativa
-                          ? "scale-y-[0.43]"
-                          : "scale-y-[0.29] group-hover:scale-y-[0.43]"),
-                      passo === 1 &&
-                        (ativa
-                          ? "scale-y-[0.71]"
-                          : "scale-y-[0.43] group-hover:scale-y-[0.71]"),
-                      passo === 2 &&
-                        (ativa
-                          ? "scale-y-100"
-                          : "scale-y-[0.57] group-hover:scale-y-100"),
                       corDoPilar[item.pilar].preenchimento,
                     )}
                   />
@@ -335,6 +262,108 @@ export function PercursoEntrada() {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Uma aula da vitrine. Sem animar, serve só para reservar a altura. */
+function AulaDaVitrine({
+  jornada,
+  animar,
+  pausa,
+  aoTerminar,
+}: {
+  jornada: JornadaVitrine;
+  animar: boolean;
+  pausa: string;
+  aoTerminar: () => void;
+}) {
+  const cor = corDoPilar[jornada.pilar];
+  return (
+    <div
+      aria-hidden={animar ? undefined : true}
+      className={cn("flex flex-col gap-4 baixa:gap-3", !animar && "invisible")}
+    >
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3",
+          animar && "animate-revelar",
+        )}
+      >
+        <span
+          className={cn(
+            "rounded-pilula px-3 py-1 text-xs font-bold",
+            cor.preenchimento,
+            cor.textoSobrePreenchimento,
+          )}
+        >
+          {jornada.nome} · {jornada.tema}
+        </span>
+        <span className="text-xs text-cinza-100">Aula de hoje</span>
+      </div>
+      <div className={cn("flex flex-col gap-1", animar && "animate-revelar")}>
+        <span className="truncate text-xs text-cinza-100">{jornada.curso}</span>
+        <span className="truncate text-lg font-black tracking-[-0.025em]">
+          {jornada.aula}
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-pilula bg-dark">
+        <div
+          className={cn(
+            "h-full origin-left rounded-pilula",
+            animar && "animate-percurso-barra motion-reduce:animate-none",
+            cor.preenchimento,
+            pausa,
+          )}
+          onAnimationEnd={(evento) => {
+            if (evento.target === evento.currentTarget) {
+              aoTerminar();
+            }
+          }}
+        />
+      </div>
+      <ol className="flex flex-col gap-2">
+        {etapas.map(({ etapa, nome, Icone, atraso, marca }) => (
+          <li
+            key={nome}
+            className={cn(
+              "flex items-center gap-3 rounded-quadro bg-dark/60 p-3 baixa:py-2",
+              animar && "animate-percurso-etapa motion-reduce:animate-none",
+              atraso,
+              pausa,
+            )}
+          >
+            <span
+              className={cn(
+                "grid size-8 shrink-0 place-items-center rounded-redondo",
+                cor.tom16,
+              )}
+            >
+              <Icone className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-bold tracking-[0.04em] uppercase text-cinza-100">
+                {nome}
+              </span>
+              <span className="block truncate text-sm">
+                {jornada.etapas[etapa]}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-redondo",
+                animar && "animate-percurso-marca motion-reduce:animate-none",
+                cor.preenchimento,
+                cor.textoSobrePreenchimento,
+                marca,
+                pausa,
+              )}
+            >
+              <Check className="size-3.5" strokeWidth={3} />
+            </span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

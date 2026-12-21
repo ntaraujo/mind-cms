@@ -84,7 +84,7 @@ function TelaEntrar() {
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <section className="superficie-escura flex flex-col gap-10 bg-dark px-6 py-10 text-light max-lg:order-last md:px-12 lg:min-h-dvh lg:py-12 baixa:gap-6 baixa:py-8">
+      <section className="superficie-escura hidden flex-col gap-10 bg-dark px-12 py-12 text-light lg:flex lg:min-h-dvh baixa:gap-6 baixa:py-8">
         <div className="flex flex-1 items-center justify-center">
           <PercursoEntrada />
         </div>
@@ -93,7 +93,7 @@ function TelaEntrar() {
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-10 max-lg:min-h-dvh md:px-12 baixa:py-8">
+      <section className="flex items-start justify-center px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-12 md:px-12 md:pt-16 lg:items-center lg:py-10 baixa:py-8">
         <div className="flex w-full max-w-md flex-col gap-8 baixa:gap-6">
           <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
             <span
