@@ -24,35 +24,50 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { SinoNotificacoes } from "@/componentes/notificacoes";
+import { TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { cn } from "@/lib/utils";
 
-/** Cada destino fica ativo também nas telas que nascem dele. */
+/**
+ * Cada destino fica ativo também nas telas que nascem dele. O tutor sai da
+ * lateral do computador, onde ele abre em painel pelo botão flutuante, e fica
+ * na barra do celular.
+ */
 const itens = [
-  { para: "/inicio", rotulo: "Início", Icone: House, prefixos: ["/inicio"] },
+  {
+    para: "/inicio",
+    rotulo: "Início",
+    Icone: House,
+    prefixos: ["/inicio"],
+    noComputador: true,
+  },
   {
     para: "/catalogo",
     rotulo: "Catálogo",
     Icone: LibraryBig,
     prefixos: ["/catalogo", "/jornadas", "/cursos", "/aulas"],
+    noComputador: true,
   },
   {
     para: "/tutor",
     rotulo: "Tutor",
     Icone: MessageCircleQuestion,
     prefixos: ["/tutor"],
+    noComputador: false,
   },
   {
     para: "/eventos",
     rotulo: "Encontros",
     Icone: CalendarDays,
     prefixos: ["/eventos"],
+    noComputador: true,
   },
   {
     para: "/progresso",
     rotulo: "Progresso",
     Icone: ChartNoAxesColumn,
     prefixos: ["/progresso"],
+    noComputador: true,
   },
 ] as const;
 
@@ -194,21 +209,23 @@ export function EstruturaAluno({
         </div>
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
-            {itens.map(({ para, rotulo, Icone, prefixos }) => (
-              <li key={para}>
-                <Link
-                  to={para}
-                  aria-current={ativo(prefixos) ? "page" : undefined}
-                  className={cn(
-                    "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                    ativo(prefixos) && "bg-card text-foreground",
-                  )}
-                >
-                  <Icone aria-hidden className="size-5" />
-                  {rotulo}
-                </Link>
-              </li>
-            ))}
+            {itens
+              .filter(({ noComputador }) => noComputador)
+              .map(({ para, rotulo, Icone, prefixos }) => (
+                <li key={para}>
+                  <Link
+                    to={para}
+                    aria-current={ativo(prefixos) ? "page" : undefined}
+                    className={cn(
+                      "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      ativo(prefixos) && "bg-card text-foreground",
+                    )}
+                  >
+                    <Icone aria-hidden className="size-5" />
+                    {rotulo}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </nav>
       </aside>
@@ -243,6 +260,8 @@ export function EstruturaAluno({
           {children}
         </main>
       </div>
+
+      <TutorFlutuante cliente={cliente} />
 
       <nav
         aria-label="Principal"
