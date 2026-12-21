@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { Effect } from "effect";
 import {
   Link,
   createFileRoute,
@@ -350,55 +351,54 @@ function TelaAula() {
 
   const concluirTexto = async () => {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
-    let resultado;
-    try {
-      resultado = await chamar(
-        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
-      );
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
-          { cause: causa },
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const resultado = yield* Effect.tryPromise({
+          try: () =>
+            chamar(cliente.progresso.concluirAulaTexto({ aulaId: aula.id })),
+          catch: (causa) =>
+            new Error(
+              "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+              { cause: causa },
+            ),
+        });
+        if (!resultado.ok) {
+          return yield* Effect.fail(
+            new Error(
+              `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+              {
+                cause: resultado,
+              },
+            ),
+          );
+        }
+        atualizar(aula.id, (atual) => ({
+          ...atual,
+          confirmada: true,
+        }));
+        aoEmitir(resultado.valor.certificadosEmitidos);
+        yield* Effect.tryPromise({
+          try: () => router.invalidate(),
+          catch: (causa) =>
+            new Error(
+              "A aula foi concluída, mas não conseguimos atualizar os dados.",
+              { cause: causa },
+            ),
+        });
+        atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+        if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
+      }).pipe(
+        Effect.catch((erro) =>
+          Effect.sync(() => {
+            atualizar(aula.id, (atual) => ({
+              ...atual,
+              concluindo: false,
+              erro,
+            }));
+          }),
         ),
-      }));
-      return;
-    }
-    if (!resultado.ok) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          `Não conseguimos concluir a aula: ${resultado.mensagem}`,
-          {
-            cause: resultado,
-          },
-        ),
-      }));
-      return;
-    }
-    atualizar(aula.id, (atual) => ({
-      ...atual,
-      confirmada: true,
-    }));
-    aoEmitir(resultado.valor.certificadosEmitidos);
-    try {
-      await router.invalidate();
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          "A aula foi concluída, mas não conseguimos atualizar os dados.",
-          { cause: causa },
-        ),
-      }));
-      return;
-    }
-    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
-    if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
+      ),
+    );
   };
 
   return (
