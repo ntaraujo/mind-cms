@@ -764,7 +764,7 @@ export function PainelTutor({
             className="flex flex-wrap items-center justify-between gap-2 rounded-quadro bg-amarelo px-4 py-3 text-sm"
           >
             <p className="font-bold">
-              Não conseguimos preparar o filtro de privacidade.
+              Não conseguimos preparar o filtro de privacidade: {estado.motivo}
             </p>
             <Button variant="outline" size="sm" onClick={tentarDeNovo}>
               Tentar de novo

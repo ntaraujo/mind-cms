@@ -166,8 +166,8 @@ export class FiltroNoAparelho {
   }
 
   /**
-   * Encerra o worker e falha o que estava esperando. A causa técnica vai para
-   * o console e fica no estado; a tela mostra ao aluno uma frase simples.
+   * Encerra o worker e falha o que estava esperando. A causa vai para o
+   * console e fica no estado, que a tela mostra ao aluno.
    */
   #derrubar(motivo: string) {
     console.error(`Filtro de dados pessoais: ${motivo}`);

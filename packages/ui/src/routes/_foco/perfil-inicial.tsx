@@ -166,7 +166,7 @@ function Desafio({
       {vazio || estado.fase !== "falhou" ? null : (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="font-bold">
-            Não conseguimos preparar o filtro de privacidade. Tente de novo.
+            Não conseguimos preparar o filtro de privacidade: {estado.motivo}
           </p>
           <Button
             variant="outline"
