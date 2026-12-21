@@ -330,7 +330,7 @@ function TelaPrivacidade() {
           {dados.consentimentos.length === 0 ? (
             <p className="py-3">
               Você ainda não deu nenhum consentimento. O check-in de bem-estar
-              só é guardado se você concordar, no perfil inicial.
+              só é guardado se você concordar, no próprio check-in.
             </p>
           ) : (
             dados.consentimentos.map((consentimento) => (
