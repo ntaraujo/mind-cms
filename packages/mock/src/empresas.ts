@@ -174,7 +174,12 @@ export const criarMockEmpresas = (
           const empresa = empresas.get(context.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
-          return empresa;
+          return {
+            id: empresa.id,
+            nome: empresa.nome,
+            pacote: empresa.pacote,
+            retencao: empresa.retencao,
+          };
         }),
       ),
     ),
