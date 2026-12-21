@@ -4,8 +4,8 @@
  *
  *   bun packages/mock/scripts/gerar-videos.ts <fonte.ttf> <pasta de saída>
  *
- * Nem a fonte nem os vídeos ficam no repositório: a licença da Satoshi não
- * permite redistribuir o arquivo, e os vídeos se refazem com este comando.
+ * Os vídeos versionados em packages/ui/public/midia foram gerados com a
+ * DejaVu Sans Bold, de licença livre. A fonte não fica no repositório.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
