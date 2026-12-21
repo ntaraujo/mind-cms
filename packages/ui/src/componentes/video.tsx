@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { I18nProvider } from "@videojs/react/i18n";
 import { NeutralVideoSkin, Video, VideoPlayer } from "@videojs/react/video";
 import "@videojs/react/video/neutral-skin.css";
+import { RotateCcw } from "lucide-react";
 
 import type {
   AulaId,
@@ -13,6 +14,7 @@ import type {
   TrechoAssistido,
 } from "@mind/contrato";
 
+import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 import { porcentagem } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -61,6 +63,8 @@ export function PlayerAula({
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
   const [atual, setAtual] = useState(progresso);
   const [erro, setErro] = useState<string | null>(null);
+  // A falha ao carregar o vídeo é da mídia, não do avanço: tem aviso próprio.
+  const [falhaMidia, setFalhaMidia] = useState(false);
   const aoRegistrarRef = useRef(aoRegistrar);
   aoRegistrarRef.current = aoRegistrar;
 
@@ -162,6 +166,28 @@ export function PlayerAula({
     };
   }, [player, cliente, aulaId]);
 
+  useEffect(() => {
+    if (player === null) return;
+    const aoFalhar = () => {
+      // A causa técnica fica no console; a pessoa vê a mensagem em português.
+      console.error("Falha ao carregar o vídeo da aula", player.error);
+      setFalhaMidia(true);
+    };
+    const aoCarregar = () => setFalhaMidia(false);
+    player.addEventListener("error", aoFalhar);
+    player.addEventListener("loadeddata", aoCarregar);
+    return () => {
+      player.removeEventListener("error", aoFalhar);
+      player.removeEventListener("loadeddata", aoCarregar);
+    };
+  }, [player]);
+
+  const tentarDeNovo = () => {
+    if (player === null) return;
+    setFalhaMidia(false);
+    player.load();
+  };
+
   const retomar = () => {
     if (player === null || atual.situacao === "concluida") return;
     if (
@@ -175,33 +201,47 @@ export function PlayerAula({
   const meta = Math.round(atual.fracaoParaConcluir * 100);
   return (
     <figure className="flex flex-col gap-2">
-      <I18nProvider locale="pt-BR">
-        <VideoPlayer>
-          <NeutralVideoSkin
-            className={cn(
-              "aspect-video w-full [--media-border-radius:var(--radius-cartao)] [--media-focus-ring-color:var(--color-dark)] [--media-font-family:var(--font-sans)]",
-              temaDoPlayer[pilar],
-            )}
-          >
-            <Video
-              ref={setPlayer}
-              preload="metadata"
-              playsInline
-              onLoadedMetadata={retomar}
-              aria-label={`Vídeo da aula: ${titulo}`}
-              src={video.url}
-              fallback={null}
+      <div className="relative">
+        <I18nProvider locale="pt-BR">
+          <VideoPlayer>
+            <NeutralVideoSkin
+              className={cn(
+                "aspect-video w-full [--media-border-radius:var(--radius-cartao)] [--media-focus-ring-color:var(--color-dark)] [--media-font-family:var(--font-sans)]",
+                temaDoPlayer[pilar],
+              )}
             >
-              <track
-                kind="captions"
-                srcLang="pt-BR"
-                label="Português"
-                src={video.legendasUrl}
-              />
-            </Video>
-          </NeutralVideoSkin>
-        </VideoPlayer>
-      </I18nProvider>
+              <Video
+                ref={setPlayer}
+                preload="metadata"
+                playsInline
+                onLoadedMetadata={retomar}
+                aria-label={`Vídeo da aula: ${titulo}`}
+                src={video.url}
+                fallback={null}
+              >
+                <track
+                  kind="captions"
+                  srcLang="pt-BR"
+                  label="Português"
+                  src={video.legendasUrl}
+                />
+              </Video>
+            </NeutralVideoSkin>
+          </VideoPlayer>
+        </I18nProvider>
+        {falhaMidia ? (
+          <div
+            role="alert"
+            className="superficie-escura absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 rounded-cartao bg-dark p-6 text-center text-light"
+          >
+            <p className="font-bold">Não foi possível carregar o vídeo.</p>
+            <Button variant="secondary" size="sm" onClick={tentarDeNovo}>
+              <RotateCcw aria-hidden />
+              Tentar de novo
+            </Button>
+          </div>
+        ) : null}
+      </div>
       <figcaption className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">
           {atual.situacao === "concluida"
