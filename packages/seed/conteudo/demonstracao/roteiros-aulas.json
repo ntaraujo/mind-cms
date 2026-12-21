@@ -18,7 +18,7 @@
         "indice": 3,
         "titulo": "Experiência e padrões",
         "visual": "Profissional reconhece uma situação e confere uma alternativa.",
-        "narracao": "Gary Klein estudou como profissionais experientes reconhecem padrões e avaliam rapidamente a viabilidade de uma opção. Pense em alguém que já enfrentou muitas situações parecidas: a experiência oferece pistas úteis. Ao mesmo tempo, uma mudança de contexto pode tornar uma pista menos confiável. Antes de agir, procure distinguir o que você reconhece daquilo que é diferente nesta situação."
+        "narracao": "Gary Klein estudou como profissionais experientes reconhecem padrões e avaliam rapidamente a viabilidade de uma opção. Pense em alguém que já enfrentou muitas situações parecidas: a experiência oferece pistas úteis. Ao mesmo tempo, uma mudança de contexto pode tornar uma pista menos confiável. Antes de agir, procure distinguir o que você reconhece daquilo que é diferente nesta situação. Por exemplo, uma pessoa da equipe recebe um pedido de revisão enquanto prepara uma apresentação. Antes de responder, ela anota o horário necessário para cada entrega e pergunta quem precisa usar a revisão. Assim, a urgência ganha um contexto concreto para a conversa."
       },
       {
         "indice": 4,
@@ -30,7 +30,7 @@
         "indice": 5,
         "titulo": "Aplique em três minutos",
         "visual": "Três perguntas em uma folha; relógio marca três minutos.",
-        "narracao": "Nesta semana, escolha uma decisão que esteja apertando, mesmo pequena. Reserve três minutos e escreva três linhas. Primeiro: o que está realmente em jogo? Segundo: o que eu já sei e o que ainda preciso descobrir? Terceiro: qual próximo passo reversível consigo dar agora? Em um pedido de última hora, por exemplo, esse passo pode ser confirmar o prazo e verificar o impacto sobre a entrega atual antes de assumir um compromisso."
+        "narracao": "Nesta semana, escolha uma decisão que esteja apertando, mesmo pequena. Reserve três minutos e escreva três linhas. Primeiro: o que está realmente em jogo? Segundo: o que eu já sei e o que ainda preciso descobrir? Terceiro: qual próximo passo reversível consigo dar agora? Em um pedido de última hora, por exemplo, esse passo pode ser confirmar o prazo e verificar o impacto sobre a entrega atual antes de assumir um compromisso. Na prática, a pessoa responsável pode oferecer duas opções: revisar apenas os pontos essenciais hoje ou analisar o documento inteiro amanhã. Ao apresentar os efeitos de cada escolha, deixa claro o que precisa ser decidido em conjunto."
       },
       {
         "indice": 6,
@@ -65,13 +65,13 @@
         "indice": 4,
         "titulo": "Um exemplo de trabalho",
         "visual": "Exemplo fictício de escolha de prazo, com previsão e data de revisão.",
-        "narracao": "Imagine que uma equipe escolha entregar uma primeira versão na sexta-feira. Ela registra que considerou uma entrega completa na semana seguinte, mas optou pela primeira versão para obter retorno mais cedo. Espera receber comentários até terça-feira e tem confiança moderada, pois depende da disponibilidade de quem vai avaliar. Se essa disponibilidade mudar, a equipe pode rever a escolha. A anotação cria uma base concreta para conversar depois."
+        "narracao": "Imagine que uma equipe escolha entregar uma primeira versão na sexta-feira. Ela registra que considerou uma entrega completa na semana seguinte, mas optou pela primeira versão para obter retorno mais cedo. Espera receber comentários até terça-feira e tem confiança moderada, pois depende da disponibilidade de quem vai avaliar. Se essa disponibilidade mudar, a equipe pode rever a escolha. A anotação cria uma base concreta para conversar depois. Suponha que a revisão chegue na quarta-feira, um dia depois do previsto. Ao voltar à anotação, a equipe encontra o motivo da escolha e a expectativa original. Isso permite discutir o atraso específico sem reconstruir a conversa apenas pela lembrança de cada pessoa."
       },
       {
         "indice": 5,
         "titulo": "Aplique nesta semana",
         "visual": "Nota de cinco linhas e lembrete de revisão em 30 dias.",
-        "narracao": "Crie seu próprio modelo em uma folha ou aplicativo de notas. Nesta semana, use cinco minutos logo após uma decisão para responder às cinco perguntas. Marque uma revisão para trinta dias depois. Quando chegar a data, compare o que esperava com o que aconteceu e escreva uma lição. Esse hábito também ajuda a equipe a explicar escolhas e revisar combinados com o contexto à mão."
+        "narracao": "Crie seu próprio modelo em uma folha ou aplicativo de notas. Nesta semana, use cinco minutos logo após uma decisão para responder às cinco perguntas. Marque uma revisão para trinta dias depois. Quando chegar a data, compare o que esperava com o que aconteceu e escreva uma lição. Esse hábito também ajuda a equipe a explicar escolhas e revisar combinados com o contexto à mão. Na revisão, alguém pode acrescentar uma linha sobre o que faria de outro modo: confirmar a disponibilidade de quem avalia antes de marcar a entrega. O registro seguinte poderá usar essa observação como pergunta, preservando espaço para avaliar o novo contexto."
       },
       {
         "indice": 6,
@@ -100,7 +100,7 @@
         "indice": 3,
         "titulo": "Atenção pode ser cultivada",
         "visual": "Foco representado por um feixe que ilumina uma tarefa.",
-        "narracao": "Amishi Jha e colegas estudaram como o treinamento de atenção pode modificar aspectos dessa capacidade. A ideia prática é escolher onde colocar a atenção e criar condições para sustentá-la. Pessoas e tarefas diferentes pedem arranjos diferentes. Para uma atividade complexa, por exemplo, pode ajudar separar um período com menos interrupções e uma pergunta clara sobre o que precisa ser feito."
+        "narracao": "Amishi Jha e colegas estudaram como o treinamento de atenção pode modificar aspectos dessa capacidade. A ideia prática é escolher onde colocar a atenção e criar condições para sustentá-la. Pessoas e tarefas diferentes pedem arranjos diferentes. Para uma atividade complexa, por exemplo, pode ajudar separar um período com menos interrupções e uma pergunta clara sobre o que precisa ser feito. Em uma equipe fictícia, Lia precisa revisar uma proposta e também acompanha um canal de mensagens. Ela combina com os colegas um horário para retornar às perguntas e deixa avisado como encontrá-la se houver uma urgência. Depois, abre somente os materiais necessários para a revisão."
       },
       {
         "indice": 4,
@@ -112,7 +112,7 @@
         "indice": 5,
         "titulo": "Observe e experimente",
         "visual": "Registro de dois dias e bloco de 45 minutos no terceiro.",
-        "narracao": "Durante dois dias desta semana, observe suas interrupções sem culpa. Anote o horário, o que interrompeu você e quanto tempo levou para retomar. Pode ser uma mensagem, uma pessoa, uma notificação ou um pensamento. No terceiro dia, escolha um período de quarenta e cinco minutos para silenciar notificações e trabalhar em uma única tarefa. Registre como se sentiu antes e depois."
+        "narracao": "Durante dois dias desta semana, observe suas interrupções sem culpa. Anote o horário, o que interrompeu você e quanto tempo levou para retomar. Pode ser uma mensagem, uma pessoa, uma notificação ou um pensamento. No terceiro dia, escolha um período de quarenta e cinco minutos para silenciar notificações e trabalhar em uma única tarefa. Registre como se sentiu antes e depois. Ao terminar o período combinado, Lia compara sua anotação inicial com o que conseguiu concluir. Se uma interrupção exigiu atenção, registra onde parou e o próximo passo. Esse pequeno marcador facilita encontrar novamente o ponto de trabalho quando voltar à proposta."
       },
       {
         "indice": 6,
@@ -141,7 +141,7 @@
         "indice": 3,
         "titulo": "Atenção e ambiente",
         "visual": "Janela com árvores, caminho curto e planta em uma mesa.",
-        "narracao": "A teoria da restauração da atenção, apresentada por Stephen Kaplan, descreve características de ambientes que podem favorecer a recuperação: uma sensação de afastamento, algo que desperta interesse suavemente, amplitude e compatibilidade com o que a pessoa deseja fazer. Olhar pela janela, caminhar um pouco ou cuidar de uma planta são exemplos simples para explorar. A experiência varia entre pessoas e situações."
+        "narracao": "A teoria da restauração da atenção, apresentada por Stephen Kaplan, descreve características de ambientes que podem favorecer a recuperação: uma sensação de afastamento, algo que desperta interesse suavemente, amplitude e compatibilidade com o que a pessoa deseja fazer. Olhar pela janela, caminhar um pouco ou cuidar de uma planta são exemplos simples para explorar. A experiência varia entre pessoas e situações. Uma pessoa pode testar o intervalo entre duas reuniões: fechar o documento, levantar e observar a rua pela janela. Em outro dia, pode usar o mesmo tempo para conversar com um colega. Ao voltar, ela anota qual atividade escolheu e como percebeu sua atenção."
       },
       {
         "indice": 4,
@@ -153,7 +153,7 @@
         "indice": 5,
         "titulo": "Duas pausas por dia",
         "visual": "Dois cartões de cinco minutos e escala de zero a dez.",
-        "narracao": "Durante esta semana, experimente duas pausas de cinco minutos por dia. Em uma delas, saia da tela: levante, beba água, olhe para longe ou caminhe. Na outra, deixe o trabalho mental de lado: respire por dois minutos ou faça algo diferente das suas tarefas. Antes e depois de cada pausa, dê uma nota de zero a dez para sua energia e sua presença. Compare as anotações ao longo da semana."
+        "narracao": "Durante esta semana, experimente duas pausas de cinco minutos por dia. Em uma delas, saia da tela: levante, beba água, olhe para longe ou caminhe. Na outra, deixe o trabalho mental de lado: respire por dois minutos ou faça algo diferente das suas tarefas. Antes e depois de cada pausa, dê uma nota de zero a dez para sua energia e sua presença. Compare as anotações ao longo da semana. Se o local ou o horário dificultar uma opção, você pode escolher outra que caiba na sua rotina. O registro serve para comparar experiências próprias ao longo dos dias, sem precisar transformar uma preferência em regra para toda a equipe."
       },
       {
         "indice": 6,
@@ -182,7 +182,7 @@
         "indice": 3,
         "titulo": "Quando os fios se misturam",
         "visual": "Fato, interpretação e emoção em fios separados.",
-        "narracao": "Quando essas camadas se misturam, ouvir a outra pessoa fica mais difícil. Um comentário sobre uma entrega pode soar como julgamento sobre todo o nosso trabalho. Separar os fios ajuda: o que foi observado? Que história eu contei para explicar esse fato? O que estou sentindo? Essas perguntas criam espaço para investigar a perspectiva da outra pessoa, que também chega com sua própria experiência."
+        "narracao": "Quando essas camadas se misturam, ouvir a outra pessoa fica mais difícil. Um comentário sobre uma entrega pode soar como julgamento sobre todo o nosso trabalho. Separar os fios ajuda: o que foi observado? Que história eu contei para explicar esse fato? O que estou sentindo? Essas perguntas criam espaço para investigar a perspectiva da outra pessoa, que também chega com sua própria experiência. Imagine que Marina esperava receber um arquivo na terça-feira e ele chegou na quinta. O fato observado é a diferença entre as datas. A ideia de que a outra pessoa não se importou é uma interpretação que Marina pode levar como hipótese, abrindo espaço para perguntar o que aconteceu."
       },
       {
         "indice": 4,
@@ -194,7 +194,7 @@
         "indice": 5,
         "titulo": "Prepare uma página",
         "visual": "Quatro perguntas em uma folha pessoal.",
-        "narracao": "Escolha uma conversa que você está adiando e responda em uma página. Qual fato observável disparou a conversa? Qual história você está contando sobre esse fato? O que quer que mude depois? E o que teme que aconteça? Guarde essa página para você. Ela é um instrumento de preparação, que ajuda a chegar mais claro e com perguntas para ouvir o outro."
+        "narracao": "Escolha uma conversa que você está adiando e responda em uma página. Qual fato observável disparou a conversa? Qual história você está contando sobre esse fato? O que quer que mude depois? E o que teme que aconteça? Guarde essa página para você. Ela é um instrumento de preparação, que ajuda a chegar mais claro e com perguntas para ouvir o outro. Ao preparar a conversa, Marina também pode escolher uma intenção concreta: entender o que dificultou a entrega e combinar como avisar sobre mudanças futuras. Ela pode começar pelas datas e pedir a perspectiva da outra pessoa antes de propor um novo acordo."
       },
       {
         "indice": 6,
@@ -223,7 +223,7 @@
         "indice": 3,
         "titulo": "Um exemplo concreto",
         "visual": "Tabela simples com ação, responsável, prazo e revisão.",
-        "narracao": "Imagine uma conversa sobre atrasos na revisão de um documento. As pessoas combinam que Joana enviará a versão até terça-feira e que Rafael dará retorno até quinta. Na sexta, os dois verificarão se o prazo funcionou. São nomes fictícios e uma situação de exemplo. O importante é que a ação, os responsáveis e os momentos de entrega e revisão estejam claros para ambos. Critérios explícitos ajudam a tornar o combinado compreensível, como discutem Fisher, Ury e Patton."
+        "narracao": "Imagine uma conversa sobre atrasos na revisão de um documento. As pessoas combinam que Joana enviará a versão até terça-feira e que Rafael dará retorno até quinta. Na sexta, os dois verificarão se o prazo funcionou. São nomes fictícios e uma situação de exemplo. O importante é que a ação, os responsáveis e os momentos de entrega e revisão estejam claros para ambos. Critérios explícitos ajudam a tornar o combinado compreensível, como discutem Fisher, Ury e Patton. Se Rafael perceber que não conseguirá responder até quinta, o acordo também pode indicar como avisar Joana e propor outro horário. Na revisão de sexta, eles podem olhar para o que aconteceu e decidir juntos se mantêm os prazos ou mudam a forma de acompanhar."
       },
       {
         "indice": 4,
@@ -235,7 +235,7 @@
         "indice": 5,
         "titulo": "Aplique na próxima conversa",
         "visual": "Mensagem de até cinco linhas começando por “Pelo que conversamos...”.",
-        "narracao": "Na próxima conversa com um combinado, passe pela checklist: o que faremos de diferente, quem é responsável por cada parte, qual é o prazo e quando revisaremos? Depois, escreva um resumo de até cinco linhas e envie para confirmação: “Pelo que conversamos, ficou assim”. Se a outra pessoa entender algo de modo diferente, ajustem o resumo juntos antes de encerrar."
+        "narracao": "Na próxima conversa com um combinado, passe pela checklist: o que faremos de diferente, quem é responsável por cada parte, qual é o prazo e quando revisaremos? Depois, escreva um resumo de até cinco linhas e envie para confirmação: “Pelo que conversamos, ficou assim”. Se a outra pessoa entender algo de modo diferente, ajustem o resumo juntos antes de encerrar. O resumo pode registrar ainda uma questão que segue aberta e quem ficará responsável por trazê-la à próxima conversa. Antes de enviar, cada pessoa confere se a mensagem descreve o que entendeu e convida a outra a corrigir qualquer diferença."
       },
       {
         "indice": 6,
@@ -252,25 +252,25 @@
         "indice": 1,
         "titulo": "Três perguntas",
         "visual": "Três círculos: direção, experiência e valores.",
-        "narracao": "O que faz seu trabalho valer a pena? Essa pergunta pode ter respostas diferentes em momentos diferentes. Para começar, vamos distinguir três palavras próximas. Propósito aponta para uma direção: para que esse trabalho existe? Sentido e significado descrevem como você vive e interpreta o que faz: isso importa para você? Existe alguma ligação com seus valores e com outras pessoas? Essas perguntas ajudam a observar a experiência concreta, inclusive quando a resposta ainda está em construção."
+        "narracao": "O que faz seu trabalho valer a pena? Essa pergunta pode ter respostas diferentes em momentos diferentes. Para começar, vamos distinguir três palavras próximas. Propósito aponta para uma direção: para que esse trabalho existe? Sentido e significado descrevem como você vive e interpreta o que faz: isso importa para você? Existe alguma ligação com seus valores e com outras pessoas? Essas perguntas ajudam a observar a experiência concreta, inclusive quando a resposta ainda está em construção. Imagine uma pessoa que organiza informações para uma equipe. Ela descreve a direção do trabalho como tornar essas informações acessíveis."
       },
       {
         "indice": 2,
         "titulo": "Relações com o trabalho",
         "visual": "Três caminhos identificados como emprego, carreira e vocação.",
-        "narracao": "Na pesquisa de Amy Wrzesniewski e colegas, aparecem três formas de relação com o trabalho. Como emprego, ele pode sustentar a renda e a vida fora dele. Como carreira, pode representar desenvolvimento e reconhecimento. Como vocação, pode ser vivido como realização e contribuição. Cada orientação expressa aquilo que uma pessoa busca em determinada fase. As três merecem respeito. Pense em alguém que valoriza um trabalho estável para cuidar da família e em outra pessoa que busca crescimento profissional: ambas encontram razões legítimas para trabalhar."
+        "narracao": "Na pesquisa de Amy Wrzesniewski e colegas, aparecem três formas de relação com o trabalho. Como emprego, ele pode sustentar a renda e a vida fora dele. Como carreira, pode representar desenvolvimento e reconhecimento. Como vocação, pode ser vivido como realização e contribuição. Cada orientação expressa aquilo que uma pessoa busca em determinada fase. As três merecem respeito. Pense em alguém que valoriza um trabalho estável para cuidar da família e em outra pessoa que busca crescimento profissional: ambas encontram razões legítimas para trabalhar. Em um exemplo fictício, uma profissional pode valorizar a renda estável e também buscar aprender uma ferramenta nova. Outra pode gostar de contribuir com clientes e, ao mesmo tempo, desejar crescer na carreira."
       },
       {
         "indice": 3,
         "titulo": "Significado no cotidiano",
         "visual": "Quatro palavras: propósito, valor, eficácia, valor próprio.",
-        "narracao": "Viktor Frankl escreveu sobre a busca de sentido a partir de sua experiência e de sua prática clínica, olhando para escolhas concretas diante das circunstâncias. Roy Baumeister propõe quatro necessidades relacionadas ao significado: propósito, valor, eficácia e valor próprio positivo. Elas incluem perceber direção, agir de acordo com valores, sentir que se pode produzir efeito e reconhecer qualidades em si. Um estudo de Stillman e colegas, coassinado por Baumeister, também investiga a relação entre exclusão social e significado. No trabalho, observe as condições reais: elas influenciam quais experiências são possíveis e como são vividas."
+        "narracao": "Viktor Frankl escreveu sobre a busca de sentido a partir de sua experiência e de sua prática clínica, olhando para escolhas concretas diante das circunstâncias. Roy Baumeister propõe quatro necessidades relacionadas ao significado: propósito, valor, eficácia e valor próprio positivo. Elas incluem perceber direção, agir de acordo com valores, sentir que se pode produzir efeito e reconhecer qualidades em si. Um estudo de Stillman e colegas, coassinado por Baumeister, também investiga a relação entre exclusão social e significado. No trabalho, observe as condições reais: elas influenciam quais experiências são possíveis e como são vividas. Uma pessoa que melhora um formulário pode perceber sua contribuição quando a equipe consegue usá-lo. Ela pode relacionar a tarefa à direção do trabalho e aos seus valores."
       },
       {
         "indice": 4,
         "titulo": "Aplique e reflita",
         "visual": "Três listas curtas e uma seta para uma ação repetível.",
-        "narracao": "Nesta semana, reserve dez minutos. Primeiro, escreva para que seu trabalho existe do seu ponto de vista. Depois, registre momentos recentes em que ele valeu a pena. Por último, liste valores que você considera essenciais. Escolha um momento da segunda lista e pense em algo concreto que possa repetir ou pedir mais vezes. Talvez seja conversar com quem usa seu trabalho ou reservar espaço para ajudar alguém. Ao terminar, reflita: que diferença existe, para você, entre propósito e significado? Onde percebe cada um deles hoje?"
+        "narracao": "Nesta semana, reserve dez minutos. Primeiro, escreva para que seu trabalho existe do seu ponto de vista. Depois, registre momentos recentes em que ele valeu a pena. Por último, liste valores que você considera essenciais. Escolha um momento da segunda lista e pense em algo concreto que possa repetir ou pedir mais vezes. Talvez seja conversar com quem usa seu trabalho ou reservar espaço para ajudar alguém. Ao terminar, reflita: que diferença existe, para você, entre propósito e significado? Onde percebe cada um deles hoje? Se escolher conversar com quem usa seu trabalho, combine uma pergunta simples sobre o que ajudou e o que ainda gera dúvida."
       }
     ]
   },
@@ -281,31 +281,31 @@
         "indice": 1,
         "titulo": "Valores ajudam a escolher",
         "visual": "Bússola cercada por autonomia, segurança, cuidado e aprendizagem.",
-        "narracao": "Uma oportunidade pode parecer excelente no papel e ainda assim gerar desconforto. Para entender por quê, vale olhar para os valores que orientam suas escolhas. Autonomia, segurança, reconhecimento, criatividade, cuidado e tempo com a família são exemplos. Cada pessoa organiza essas prioridades de acordo com sua situação. Clareza sobre valores ajuda a fazer perguntas melhores diante de uma proposta, de uma mudança de função ou de uma decisão de desenvolvimento."
+        "narracao": "Uma oportunidade pode parecer excelente no papel e ainda assim gerar desconforto. Para entender por quê, vale olhar para os valores que orientam suas escolhas. Autonomia, segurança, reconhecimento, criatividade, cuidado e tempo com a família são exemplos. Cada pessoa organiza essas prioridades de acordo com sua situação. Clareza sobre valores ajuda a fazer perguntas melhores diante de uma proposta, de uma mudança de função ou de uma decisão de desenvolvimento. Imagine duas propostas fictícias com atividades semelhantes. Uma oferece uma rotina previsível; a outra permite experimentar projetos diferentes."
       },
       {
         "indice": 2,
         "titulo": "Valores podem entrar em tensão",
         "visual": "Balança com estabilidade de um lado e liberdade do outro.",
-        "narracao": "A pesquisa de Shalom Schwartz descreve relações entre valores, incluindo tensões entre abertura à mudança e conservação. Na prática, alguém pode valorizar tanto estabilidade quanto liberdade para experimentar. Uma proposta com mais autonomia e renda variável pode colocar essas duas prioridades em conversa. A escolha depende do momento e das condições concretas. Pense no que cada valor protege para você: estabilidade pode significar tranquilidade financeira; liberdade pode significar espaço para criar e aprender."
+        "narracao": "A pesquisa de Shalom Schwartz descreve relações entre valores, incluindo tensões entre abertura à mudança e conservação. Na prática, alguém pode valorizar tanto estabilidade quanto liberdade para experimentar. Uma proposta com mais autonomia e renda variável pode colocar essas duas prioridades em conversa. A escolha depende do momento e das condições concretas. Pense no que cada valor protege para você: estabilidade pode significar tranquilidade financeira; liberdade pode significar espaço para criar e aprender. Para tornar a tensão concreta, escreva o que cada opção oferece e o que ela exige."
       },
       {
         "indice": 3,
         "titulo": "A relação com o trabalho",
         "visual": "Linha do tempo com crescimento, tempo pessoal e contribuição.",
-        "narracao": "Wrzesniewski e colegas estudaram diferentes relações das pessoas com o trabalho, incluindo emprego, carreira e vocação. A experiência e as prioridades de alguém podem mudar ao longo da vida. Em uma fase, crescimento e reconhecimento podem ganhar destaque; em outra, tempo pessoal ou contribuição para outras pessoas podem ganhar mais peso. Observar o momento atual ajuda a avaliar uma escolha com critérios relevantes para sua realidade de hoje."
+        "narracao": "Wrzesniewski e colegas estudaram diferentes relações das pessoas com o trabalho, incluindo emprego, carreira e vocação. A experiência e as prioridades de alguém podem mudar ao longo da vida. Em uma fase, crescimento e reconhecimento podem ganhar destaque; em outra, tempo pessoal ou contribuição para outras pessoas podem ganhar mais peso. Observar o momento atual ajuda a avaliar uma escolha com critérios relevantes para sua realidade de hoje. Uma pessoa fictícia pode ter buscado uma promoção em uma fase e, mais tarde, decidir reservar mais tempo para cuidar da família. Ela ainda pode querer aprender e contribuir."
       },
       {
         "indice": 4,
         "titulo": "Evidências e pequenos passos",
         "visual": "Duas listas e uma coluna de evidências.",
-        "narracao": "Antes de aceitar uma mudança, separe aquilo que é inegociável agora do que é importante e admite negociação. Em seguida, procure evidências. Se autonomia é essencial, que exemplos concretos mostram como as decisões são tomadas na nova equipe? O que você já sabe e o que ainda é suposição? Você também pode explorar uma hipótese em escala pequena, conversando com alguém da área, participando de um projeto ou fazendo uma formação curta. Cada passo oferece informação para a decisão seguinte."
+        "narracao": "Antes de aceitar uma mudança, separe aquilo que é inegociável agora do que é importante e admite negociação. Em seguida, procure evidências. Se autonomia é essencial, que exemplos concretos mostram como as decisões são tomadas na nova equipe? O que você já sabe e o que ainda é suposição? Você também pode explorar uma hipótese em escala pequena, conversando com alguém da área, participando de um projeto ou fazendo uma formação curta. Cada passo oferece informação para a decisão seguinte. Em uma conversa sobre autonomia, pergunte quem define prioridades e como a equipe decide quando há mudanças."
       },
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
         "visual": "Três valores essenciais, três prioridades negociáveis e uma pergunta.",
-        "narracao": "Escreva três valores inegociáveis para seu trabalho hoje e três prioridades importantes que aceitaria negociar em troca de outra coisa. Aplique as listas a uma decisão em aberto e converse com alguém que tenha feito um caminho semelhante. Ao final, pergunte: quais valores estão em conflito nessa escolha? Se precisasse decidir hoje, qual deles viria primeiro e por quê?"
+        "narracao": "Escreva três valores inegociáveis para seu trabalho hoje e três prioridades importantes que aceitaria negociar em troca de outra coisa. Aplique as listas a uma decisão em aberto e converse com alguém que tenha feito um caminho semelhante. Ao final, pergunte: quais valores estão em conflito nessa escolha? Se precisasse decidir hoje, qual deles viria primeiro e por quê? Para uma decisão fictícia, uma pessoa pode listar segurança como essencial e definir o formato das atividades como negociável."
       }
     ]
   },
@@ -316,31 +316,31 @@
         "indice": 1,
         "titulo": "Resultado e continuidade",
         "visual": "Linha do tempo de entregas, energia e qualidade.",
-        "narracao": "Imagine duas semanas cheias de entregas, seguidas por cansaço intenso e dificuldade para manter a qualidade. A quantidade produzida conta apenas uma parte da história. Produtividade sustentável é a capacidade de entregar resultados relevantes ao longo do tempo, preservando saúde, energia e qualidade. A pergunta passa a incluir o ritmo e as condições que permitem continuar fazendo um bom trabalho."
+        "narracao": "Imagine duas semanas cheias de entregas, seguidas por cansaço intenso e dificuldade para manter a qualidade. A quantidade produzida conta apenas uma parte da história. Produtividade sustentável é a capacidade de entregar resultados relevantes ao longo do tempo, preservando saúde, energia e qualidade. A pergunta passa a incluir o ritmo e as condições que permitem continuar fazendo um bom trabalho. Pense em uma equipe fictícia que conclui várias solicitações em poucos dias e, na semana seguinte, precisa refazer parte delas. Ao olhar para o período inteiro, ela pode discutir o volume recebido, o tempo de revisão e o apoio disponível."
       },
       {
         "indice": 2,
         "titulo": "Escolha e progresso",
         "visual": "Muitas tarefas convergem para poucas prioridades.",
-        "narracao": "Morten Hansen estudou profissionais de alto desempenho e destacou a concentração em poucas prioridades importantes. Teresa Amabile e Steven Kramer apresentam uma ideia complementar: perceber progresso em um trabalho que faz sentido pode sustentar a motivação. Para avançar, as pessoas precisam de condições para se concentrar e perceber resultados. Na prática, uma lista menor de prioridades visíveis pode ajudar uma equipe a reconhecer o que está andando e o que precisa de decisão."
+        "narracao": "Morten Hansen estudou profissionais de alto desempenho e destacou a concentração em poucas prioridades importantes. Teresa Amabile e Steven Kramer apresentam uma ideia complementar: perceber progresso em um trabalho que faz sentido pode sustentar a motivação. Para avançar, as pessoas precisam de condições para se concentrar e perceber resultados. Na prática, uma lista menor de prioridades visíveis pode ajudar uma equipe a reconhecer o que está andando e o que precisa de decisão. Uma equipe fictícia escolhe poucas tarefas para avançar primeiro e registra a etapa concluída em cada uma."
       },
       {
         "indice": 3,
         "titulo": "Prioridade, ritmo e limites",
         "visual": "Três colunas: prioridade, ritmo e limites.",
-        "narracao": "Há três perguntas úteis para organizar a semana. Prioridade: quais entregas fazem diferença agora? Ritmo: onde há espaço para alternar esforço e recuperação? Limites: quais acordos de prazo, capacidade e disponibilidade precisam estar claros? Um dia cheio de respostas rápidas pode deixar pouco tempo para uma entrega complexa. Reservar um bloco de concentração e combinar expectativas com a equipe torna essa troca mais visível."
+        "narracao": "Há três perguntas úteis para organizar a semana. Prioridade: quais entregas fazem diferença agora? Ritmo: onde há espaço para alternar esforço e recuperação? Limites: quais acordos de prazo, capacidade e disponibilidade precisam estar claros? Um dia cheio de respostas rápidas pode deixar pouco tempo para uma entrega complexa. Reservar um bloco de concentração e combinar expectativas com a equipe torna essa troca mais visível. Uma pessoa pode reservar tempo para preparar uma proposta e combinar com a equipe quando estará disponível para mensagens."
       },
       {
         "indice": 4,
         "titulo": "A organização também participa",
         "visual": "Pessoa e equipe ao redor do desenho do trabalho.",
-        "narracao": "As diretrizes da Organização Mundial da Saúde sobre saúde mental no trabalho destacam intervenções nas condições de trabalho. Cuidar do próprio ritmo é relevante, e a organização também tem responsabilidade sobre carga, prazos e recursos. Quando as demandas ultrapassam a capacidade da equipe, uma conversa sobre prioridades e ajustes pode abrir caminho para uma solução coletiva. O objetivo é construir condições viáveis para um resultado que dure."
+        "narracao": "As diretrizes da Organização Mundial da Saúde sobre saúde mental no trabalho destacam intervenções nas condições de trabalho. Cuidar do próprio ritmo é relevante, e a organização também tem responsabilidade sobre carga, prazos e recursos. Quando as demandas ultrapassam a capacidade da equipe, uma conversa sobre prioridades e ajustes pode abrir caminho para uma solução coletiva. O objetivo é construir condições viáveis para um resultado que dure. Uma equipe pode reunir pedidos com prazos sobrepostos e apresentar à liderança o esforço estimado."
       },
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
-        "visual": "Lista com três marcas: fazer, esperar, delegar ou encerrar.",
-        "narracao": "Liste tudo o que está aberto nesta semana. Marque até três prioridades que realmente mudam o resultado. Identifique o que pode esperar e o que pode ser delegado ou encerrado mediante uma conversa. Escolha uma prioridade para o primeiro bloco de trabalho do dia e registre o que deixará de fazer para abrir espaço. Agora reflita: no seu trabalho, o que costuma ser tomado como sinal de produtividade — volume, presença constante ou velocidade de resposta? Que mudança de foco você pode propor?"
+        "visual": "Lista com quatro opções: fazer, esperar, delegar ou encerrar.",
+        "narracao": "Liste tudo o que está aberto nesta semana. Marque até três prioridades que realmente mudam o resultado. Identifique o que pode esperar e o que pode ser delegado ou encerrado mediante uma conversa. Escolha uma prioridade para o primeiro bloco de trabalho do dia e registre o que deixará de fazer para abrir espaço. Agora reflita: no seu trabalho, o que costuma ser tomado como sinal de produtividade — volume, presença constante ou velocidade de resposta? Que mudança de foco você pode propor? Ao organizar a lista, marque também as tarefas que dependem de uma resposta de outra pessoa."
       }
     ]
   },
@@ -351,31 +351,31 @@
         "indice": 1,
         "titulo": "Uma nova demanda",
         "visual": "Agenda cheia recebendo um novo cartão de tarefa.",
-        "narracao": "Você recebe uma demanda urgente enquanto já tem entregas combinadas. Aceitar de imediato parece demonstrar compromisso. Ao mesmo tempo, cada novo trabalho ocupa capacidade e pode alterar prazos e qualidade. Negociar é uma habilidade profissional: ela ajuda a tornar essas escolhas visíveis para quem precisa decidir. Uma conversa objetiva pode proteger tanto o resultado quanto o ritmo de quem o produz."
+        "narracao": "Você recebe uma demanda urgente enquanto já tem entregas combinadas. Aceitar de imediato parece demonstrar compromisso. Ao mesmo tempo, cada novo trabalho ocupa capacidade e pode alterar prazos e qualidade. Negociar é uma habilidade profissional: ela ajuda a tornar essas escolhas visíveis para quem precisa decidir. Uma conversa objetiva pode proteger tanto o resultado quanto o ritmo de quem o produz. Imagine que uma equipe esteja preparando um relatório quando recebe um pedido de apresentação para o mesmo período. Quem recebe a demanda pode mostrar o trabalho já combinado e perguntar qual resultado precisa vir primeiro."
       },
       {
         "indice": 2,
         "titulo": "Escolher o essencial",
         "visual": "Quadro com “importante agora” e “pode esperar”.",
-        "narracao": "Greg McKeown usa a ideia de essencialismo para destacar escolhas conscientes sobre o que importa. Morten Hansen também enfatiza a concentração em poucas prioridades. Essas ideias convidam a olhar para a fila inteira, inclusive o que já foi prometido. Uma tarefa urgente pode ser realmente prioritária; a conversa revela qual trabalho deverá mudar de posição para que ela caiba."
+        "narracao": "Greg McKeown usa a ideia de essencialismo para destacar escolhas conscientes sobre o que importa. Morten Hansen também enfatiza a concentração em poucas prioridades. Essas ideias convidam a olhar para a fila inteira, inclusive o que já foi prometido. Uma tarefa urgente pode ser realmente prioritária; a conversa revela qual trabalho deverá mudar de posição para que ela caiba. Uma fila visível pode conter uma entrega para um cliente, uma revisão interna e uma atividade ainda sem prazo definido."
       },
       {
         "indice": 3,
         "titulo": "Fatos, opções e decisão",
         "visual": "Sequência: fila → opções → prioridade → acordo.",
-        "narracao": "Comece apresentando os fatos: quais tarefas estão em andamento, o esforço estimado e os riscos de prazo ou qualidade. Depois ofereça opções. Por exemplo: “Consigo entregar a proposta até sexta se pausarmos a revisão; também posso entregar as duas na próxima semana.” Pergunte qual resultado tem maior prioridade. A partir da resposta, combinem prazo, escopo, apoio ou uma entrega intermediária. Por fim, registre o acordo em uma mensagem curta e definam como acompanhar o andamento."
+        "narracao": "Comece apresentando os fatos: quais tarefas estão em andamento, o esforço estimado e os riscos de prazo ou qualidade. Depois ofereça opções. Por exemplo: “Consigo entregar a proposta até sexta se pausarmos a revisão; também posso entregar as duas na próxima semana.” Pergunte qual resultado tem maior prioridade. A partir da resposta, combinem prazo, escopo, apoio ou uma entrega intermediária. Por fim, registre o acordo em uma mensagem curta e definam como acompanhar o andamento. Ao apresentar opções, procure explicar a consequência de cada escolha."
       },
       {
         "indice": 4,
         "titulo": "Interesses por trás das posições",
         "visual": "Duas pessoas com interesses compartilhados e critérios objetivos.",
-        "narracao": "Fisher, Ury e Patton propõem olhar para os interesses por trás das posições e usar critérios objetivos na negociação. Imagine que a liderança precisa atender um compromisso com um cliente e você precisa de tempo para garantir qualidade. Uma entrega intermediária pode atender à necessidade do cliente enquanto a equipe conclui o restante. O acordo específico depende dos fatos e das pessoas envolvidas. A pergunta útil é: o que cada parte precisa alcançar?"
+        "narracao": "Fisher, Ury e Patton propõem olhar para os interesses por trás das posições e usar critérios objetivos na negociação. Imagine que a liderança precisa atender um compromisso com um cliente e você precisa de tempo para garantir qualidade. Uma entrega intermediária pode atender à necessidade do cliente enquanto a equipe conclui o restante. O acordo específico depende dos fatos e das pessoas envolvidas. A pergunta útil é: o que cada parte precisa alcançar? Um critério concreto é comparar o esforço estimado da apresentação com a capacidade disponível e os prazos já assumidos. A equipe usa essas informações para decidir o que cabe no acordo."
       },
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
         "visual": "Exemplo de contraproposta com duas alternativas.",
-        "narracao": "Na próxima semana, escolha uma demanda que você aceitaria automaticamente. Liste as prioridades atuais e estime o tempo que exigem. Apresente o impacto do novo pedido, ofereça ao menos duas opções e envie um resumo do combinado. Observe o desconforto da conversa e compare com o custo de assumir tudo em silêncio. Para refletir: qual pedido você poderia responder com uma contraproposta? O que estaria protegendo ao negociar prazo ou escopo?"
+        "narracao": "Na próxima semana, escolha uma demanda que você aceitaria automaticamente. Liste as prioridades atuais e estime o tempo que exigem. Apresente o impacto do novo pedido, ofereça ao menos duas opções e envie um resumo do combinado. Observe o desconforto da conversa e compare com o custo de assumir tudo em silêncio. Para refletir: qual pedido você poderia responder com uma contraproposta? O que estaria protegendo ao negociar prazo ou escopo? Se ainda faltar informação para estimar uma tarefa, diga isso ao apresentar a contraproposta e combine quem pode esclarecê-la."
       }
     ]
   },
@@ -386,31 +386,31 @@
         "indice": 1,
         "titulo": "Olhar para as condições",
         "visual": "Equipe no centro de um diagrama de demandas, gestão e relações.",
-        "narracao": "Quando várias pessoas de uma equipe estão esgotadas, vale observar o trabalho que elas realizam e as condições em que ele acontece. Riscos psicossociais são aspectos da organização do trabalho, da gestão e das relações sociais capazes de causar danos à saúde mental e física. Reconhecê-los ajuda a deslocar a conversa para condições que podem ser identificadas, discutidas e modificadas."
+        "narracao": "Quando várias pessoas de uma equipe estão esgotadas, vale observar o trabalho que elas realizam e as condições em que ele acontece. Riscos psicossociais são aspectos da organização do trabalho, da gestão e das relações sociais capazes de causar danos à saúde mental e física. Reconhecê-los ajuda a deslocar a conversa para condições que podem ser identificadas, discutidas e modificadas. Em uma equipe fictícia, várias entregas chegam com prazos próximos e as pessoas recebem orientações diferentes sobre qual fazer primeiro. A descrição desse cenário pode começar pelos pedidos, pelos prazos e por quem define prioridades. Esses elementos ajudam a equipe a conversar sobre o trabalho concreto."
       },
       {
         "indice": 2,
         "titulo": "Exemplos de riscos",
         "visual": "Ícones para carga, autonomia, clareza, relações e jornada.",
-        "narracao": "Esses riscos aparecem de várias formas: carga excessiva, ritmo impossível, pouca autonomia, papéis ambíguos e exigências conflitantes. Também incluem relações hostis, assédio, falta de apoio da liderança, desequilíbrio entre esforço e reconhecimento, mudanças sem participação e jornadas longas. O contexto importa. Para compreender uma situação, é útil descrever o que acontece, com que frequência, quem é afetado e quais condições sustentam o problema."
+        "narracao": "Esses riscos aparecem de várias formas: carga excessiva, ritmo impossível, pouca autonomia, papéis ambíguos e exigências conflitantes. Também incluem relações hostis, assédio, falta de apoio da liderança, desequilíbrio entre esforço e reconhecimento, mudanças sem participação e jornadas longas. O contexto importa. Para compreender uma situação, é útil descrever o que acontece, com que frequência, quem é afetado e quais condições sustentam o problema. Um mesmo contexto pode reunir mais de uma condição. Por exemplo, uma pessoa recebe tarefas de duas áreas e encontra instruções diferentes para a mesma entrega."
       },
       {
         "indice": 3,
         "titulo": "Um exemplo de atendimento",
         "visual": "Atendimento com metas crescentes, pausas e proteção indicadas.",
-        "narracao": "Imagine uma equipe de atendimento com metas crescentes, pouco espaço para pausas e contato frequente com clientes agressivos. Uma análise das condições pode examinar o volume de demanda, a autonomia para pausar e a proteção oferecida diante de agressões. A equipe pode reunir exemplos e levá-los a quem organiza o trabalho. Medidas como rever metas e estabelecer apoio diante de violência dependem da realidade e da responsabilidade de cada organização."
+        "narracao": "Imagine uma equipe de atendimento com metas crescentes, pouco espaço para pausas e contato frequente com clientes agressivos. Uma análise das condições pode examinar o volume de demanda, a autonomia para pausar e a proteção oferecida diante de agressões. A equipe pode reunir exemplos e levá-los a quem organiza o trabalho. Medidas como rever metas e estabelecer apoio diante de violência dependem da realidade e da responsabilidade de cada organização. Na situação fictícia do atendimento, a equipe pode descrever quando as pausas deixam de acontecer e como os episódios de agressão são encaminhados."
       },
       {
         "indice": 4,
         "titulo": "Identificar, avaliar, prevenir",
         "visual": "Ciclo de identificar, avaliar, prevenir e monitorar.",
-        "narracao": "A Organização Mundial da Saúde recomenda tratar esses fatores como riscos ocupacionais, com identificação, avaliação, prevenção e acompanhamento. A ISO 45003 apresenta diretrizes para a gestão de riscos psicossociais em saúde e segurança do trabalho. No Brasil, a NR-17 trata de ergonomia, incluindo aspectos da organização do trabalho. Esses referenciais apoiam um olhar estruturado para o ambiente e para as ações de prevenção."
+        "narracao": "A Organização Mundial da Saúde recomenda tratar esses fatores como riscos ocupacionais, com identificação, avaliação, prevenção e acompanhamento. A ISO 45003 apresenta diretrizes para a gestão de riscos psicossociais em saúde e segurança do trabalho. No Brasil, a NR-17 trata de ergonomia, incluindo aspectos da organização do trabalho. Esses referenciais apoiam um olhar estruturado para o ambiente e para as ações de prevenção. Ao usar esse olhar estruturado, uma equipe pode começar por uma condição observável, como a distribuição de tarefas, e registrar o que precisa conhecer melhor."
       },
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
         "visual": "Três perguntas: situação, pessoas afetadas, mudança possível.",
-        "narracao": "Durante a semana, anote três situações concretas de desgaste. Em cada uma, descreva o que aconteceu, quem foi afetado e o que a organização poderia mudar. Escolha uma situação para acompanhar nas próximas aulas. Ao final, reflita: existe algum cansaço que você costuma associar à própria personalidade e que também merece ser examinado à luz das condições de trabalho?"
+        "narracao": "Durante a semana, anote três situações concretas de desgaste. Em cada uma, descreva o que aconteceu, quem foi afetado e o que a organização poderia mudar. Escolha uma situação para acompanhar nas próximas aulas. Ao final, reflita: existe algum cansaço que você costuma associar à própria personalidade e que também merece ser examinado à luz das condições de trabalho? Para praticar, use uma situação fictícia de instruções conflitantes e preserve a identidade de outras pessoas."
       }
     ]
   },
@@ -421,31 +421,31 @@
         "indice": 1,
         "titulo": "Onde está a fonte do risco?",
         "visual": "Equipe diante de um quadro de metas, pausas e recursos.",
-        "narracao": "Uma equipe recebe orientações de bem-estar enquanto convive com metas incompatíveis com o tempo disponível. Atividades de cuidado podem apoiar as pessoas. Para reduzir o risco associado às metas, é preciso também examinar como o trabalho é organizado. A prevenção na origem procura identificar a condição que produz desgaste e mudar essa condição com participação de quem conhece o trabalho."
+        "narracao": "Uma equipe recebe orientações de bem-estar enquanto convive com metas incompatíveis com o tempo disponível. Atividades de cuidado podem apoiar as pessoas. Para reduzir o risco associado às metas, é preciso também examinar como o trabalho é organizado. A prevenção na origem procura identificar a condição que produz desgaste e mudar essa condição com participação de quem conhece o trabalho. Em um exemplo fictício, uma equipe recebe mais solicitações do que consegue organizar no tempo disponível. Em vez de tratar cada atraso isoladamente, ela reúne os pedidos e conversa com a liderança sobre prioridades, prazos e recursos."
       },
       {
         "indice": 2,
         "titulo": "Ações sobre o trabalho",
         "visual": "Controles de carga, clareza, autonomia, apoio e relações.",
-        "narracao": "A Organização Mundial da Saúde recomenda intervenções nas condições de trabalho. Elas podem envolver gestão de demandas, clareza de papéis, participação, apoio da liderança e canais seguros de relato. Karasek e Theorell estudaram a relação entre demandas, controle e apoio. Em uma equipe, ampliar a voz sobre a ordem das tarefas, garantir pausas reais ou revisar metas pode fazer parte de uma resposta adequada ao risco identificado."
+        "narracao": "A Organização Mundial da Saúde recomenda intervenções nas condições de trabalho. Elas podem envolver gestão de demandas, clareza de papéis, participação, apoio da liderança e canais seguros de relato. Karasek e Theorell estudaram a relação entre demandas, controle e apoio. Em uma equipe, ampliar a voz sobre a ordem das tarefas, garantir pausas reais ou revisar metas pode fazer parte de uma resposta adequada ao risco identificado. A equipe pode apresentar uma lista de tarefas e indicar onde recebe orientações conflitantes."
       },
       {
         "indice": 3,
         "titulo": "Um ciclo contínuo",
         "visual": "Identificar → avaliar → planejar → implementar → monitorar → revisar.",
-        "narracao": "A ISO 45003 apresenta diretrizes para gerir riscos psicossociais dentro da saúde e segurança do trabalho. Pense em um ciclo: identificar os perigos, avaliar os riscos, planejar e implementar ações, acompanhar seus efeitos e revisar o que for necessário. Por exemplo, depois de ajustar a distribuição de tarefas, a equipe pode observar relatos sobre carga e verificar se o prazo acordado está sendo respeitado. O acompanhamento mostra o que mudou e orienta os próximos ajustes."
+        "narracao": "A ISO 45003 apresenta diretrizes para gerir riscos psicossociais dentro da saúde e segurança do trabalho. Pense em um ciclo: identificar os perigos, avaliar os riscos, planejar e implementar ações, acompanhar seus efeitos e revisar o que for necessário. Por exemplo, depois de ajustar a distribuição de tarefas, a equipe pode observar relatos sobre carga e verificar se o prazo acordado está sendo respeitado. O acompanhamento mostra o que mudou e orienta os próximos ajustes. Se interrupções dificultam uma atividade, o grupo pode mudar a distribuição de solicitações e definir quem acompanhará o resultado."
       },
       {
         "indice": 4,
         "titulo": "Três níveis de prevenção",
         "visual": "Três faixas: origem, reconhecimento precoce, apoio.",
-        "narracao": "A prevenção primária age sobre a fonte do risco, como carga, ritmo ou conflito de papéis. A secundária ajuda as pessoas a reconhecer sinais e buscar ajuda cedo. A terciária oferece apoio a quem já adoeceu, incluindo encaminhamento e adaptações no trabalho, com respeito e sem discriminação. Os três níveis têm papéis próprios e podem compor uma resposta coordenada."
+        "narracao": "A prevenção primária age sobre a fonte do risco, como carga, ritmo ou conflito de papéis. A secundária ajuda as pessoas a reconhecer sinais e buscar ajuda cedo. A terciária oferece apoio a quem já adoeceu, incluindo encaminhamento e adaptações no trabalho, com respeito e sem discriminação. Os três níveis têm papéis próprios e podem compor uma resposta coordenada. Imagine uma equipe sem pausas suficientes: a prevenção primária reorganiza tarefas para garantir pausas; a secundária orienta sobre sinais de desgaste; a terciária oferece encaminhamento e adaptação do trabalho a quem adoeceu."
       },
       {
         "indice": 5,
         "titulo": "Aplique e reflita",
         "visual": "Cartão: risco, ação, responsável, prazo e sinal de melhora.",
-        "narracao": "Escolha um risco identificado no seu time. Descreva a condição que provoca desgaste e proponha um ajuste concreto. Registre quem pode cuidar da ação, até quando e qual sinal ajudará a avaliar o resultado. Apresente a proposta em uma reunião curta e combine uma revisão em trinta dias. Se a mudança estiver fora do seu alcance, leve os fatos à liderança e à área de saúde e segurança. Reflita: que ação de bem-estar sua organização oferece hoje e qual mudança na origem complementaria essa ação?"
+        "narracao": "Escolha um risco identificado no seu time. Descreva a condição que provoca desgaste e proponha um ajuste concreto. Registre quem pode cuidar da ação, até quando e qual sinal ajudará a avaliar o resultado. Apresente a proposta em uma reunião curta e combine uma revisão em trinta dias. Se a mudança estiver fora do seu alcance, leve os fatos à liderança e à área de saúde e segurança. Reflita: que ação de bem-estar sua organização oferece hoje e qual mudança na origem complementaria essa ação? Para exercitar o cartão, use cenário fictício e preserve identidades."
       }
     ]
   },
