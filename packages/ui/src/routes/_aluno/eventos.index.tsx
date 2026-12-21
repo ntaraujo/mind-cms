@@ -10,15 +10,21 @@ import { Card } from "@/componentes/ui/card";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { EsqueletoEventos } from "@/componentes/esqueletos";
+import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
-    const [agenda, catalogo] = await Promise.all([
+    const [agenda, encerrados, catalogo] = await Promise.all([
       cliente.eventosAoVivo.agenda({}),
+      cliente.eventosAoVivo.encerrados({
+        limite: TAMANHO_PAGINA,
+        cursor: null,
+      }),
       cliente.conteudo.catalogo(),
     ]);
     return {
       agenda,
+      encerrados,
       jornadas: catalogo.jornadas.map((item) => item.jornada),
     };
   },
@@ -75,16 +81,19 @@ function CartaoEncontro({
 }
 
 function TelaAgenda() {
-  const { agenda, jornadas } = Route.useLoaderData();
+  const { agenda, encerrados, jornadas } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  // A agenda traz o que ainda não terminou; os que já passaram vêm em páginas.
+  const passados = usePaginas(encerrados, (cursor) =>
+    cliente.eventosAoVivo.encerrados({ limite: TAMANHO_PAGINA, cursor }),
+  );
   const agora = new Date();
   const jornadaDe = (evento: EventoAoVivoResumo) =>
     jornadas.find((jornada) => jornada.id === evento.jornadaId);
+  // Algo pode terminar entre a leitura e agora: ele sai de "Próximos".
   const proximos = agenda.filter(
     (evento) => situacaoDoEvento(evento, agora) !== "encerrado",
   );
-  const passados = agenda
-    .filter((evento) => situacaoDoEvento(evento, agora) === "encerrado")
-    .reverse();
 
   return (
     <div className="flex flex-col gap-10 pt-4 md:pt-6">
@@ -117,13 +126,13 @@ function TelaAgenda() {
           </ul>
         )}
       </section>
-      {passados.length === 0 ? null : (
+      {passados.itens.length === 0 ? null : (
         <section className="flex flex-col gap-4" aria-labelledby="passados">
           <h2 id="passados" className="text-titulo-3">
             Já aconteceram
           </h2>
           <ul className="grid gap-4 md:grid-cols-2">
-            {passados.map((evento) => (
+            {passados.itens.map((evento) => (
               <li key={evento.id} className="flex *:flex-1">
                 <CartaoEncontro
                   evento={evento}
@@ -133,6 +142,7 @@ function TelaAgenda() {
               </li>
             ))}
           </ul>
+          <CarregarMais {...passados} />
         </section>
       )}
     </div>

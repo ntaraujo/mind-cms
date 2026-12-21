@@ -25,6 +25,7 @@ import {
 
 import { aulaIdSchema, type BlocoAula, type Certificado } from "@mind/contrato";
 
+import { TAMANHO_PAGINA } from "@/lib/paginacao";
 import {
   BlocoAplique,
   BlocoCitacao,
@@ -65,9 +66,14 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!aula.ok) throw new Error(aula.mensagem);
-    const [progresso, meu, detalhe, progressoCurso] = await Promise.all([
+    const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
       cliente.progresso.daAula({ aulaId: params.aulaId }),
-      cliente.progresso.meu(),
+      // As reflexões desta aula, das mais recentes; são poucas por aula.
+      cliente.progresso.minhasReflexoes({
+        aulaId: params.aulaId,
+        limite: TAMANHO_PAGINA,
+        cursor: null,
+      }),
       cliente.conteudo.curso({ cursoId: aula.valor.curso.id }),
       cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
     ]);
@@ -76,9 +82,7 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
       progresso,
       detalhe,
       progressoCurso,
-      reflexoes: meu.reflexoes.filter(
-        (reflexao) => reflexao.aulaId === params.aulaId,
-      ),
+      reflexoes: reflexoes.itens,
     };
   },
   head: ({ loaderData }) => ({

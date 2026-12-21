@@ -13,6 +13,7 @@ import {
   type EventoDominio,
 } from "@mind/contrato";
 
+import { paginar } from "./paginacao";
 import type { criarDefinidores } from "./contexto";
 
 type Desfecho = RespostaHistoricoTutor["desfecho"];
@@ -440,11 +441,21 @@ export const criarRotasTutorMock = (
       },
     ),
     historico: autenticada(contrato.tutor.historico).handler(
-      ({ context, errors }) => {
+      ({ context, errors, input }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return Array.from(
-          conversasDe(context).values(),
-          ({ id, respostas }) => ({ id, respostas: [...respostas] }),
+        return paginar(
+          Array.from(conversasDe(context).values(), ({ id, respostas }) => ({
+            id,
+            respostas: [...respostas],
+          })),
+          // A conversa vale pela última resposta; só é guardada com uma.
+          ({ id, respostas }) => {
+            const ultima = respostas.at(-1);
+            if (ultima === undefined)
+              throw new Error(`A conversa ${id} foi guardada sem resposta`);
+            return { instante: ultima.respondidaEm, id };
+          },
+          input,
         );
       },
     ),

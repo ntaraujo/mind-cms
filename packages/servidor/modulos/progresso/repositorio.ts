@@ -1,5 +1,11 @@
-import type { EmpresaId, UsuarioId } from "@mind/contrato";
-import { and, eq } from "drizzle-orm";
+import {
+  reflexaoIdSchema,
+  type AulaId,
+  type EmpresaId,
+  type PaginaEntrada,
+  type UsuarioId,
+} from "@mind/contrato";
+import { and, desc, eq, lt, or } from "drizzle-orm";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { aulas, certificados, matriculas, metas, reflexoes } from "./schema";
@@ -38,7 +44,11 @@ export const criarRepositorioProgresso = (
           eq(certificados.usuarioId, titular.usuarioId),
         ),
       ),
-  listarReflexoes: () =>
+  /** Uma página do diário, da mais nova para a mais antiga, com um a mais. */
+  paginarReflexoes: (
+    aulaId: AulaId | null,
+    { limite, cursor }: PaginaEntrada,
+  ) =>
     db
       .select()
       .from(reflexoes)
@@ -46,8 +56,20 @@ export const criarRepositorioProgresso = (
         and(
           eq(reflexoes.empresaId, titular.empresaId),
           eq(reflexoes.usuarioId, titular.usuarioId),
+          aulaId === null ? undefined : eq(reflexoes.aulaId, aulaId),
+          cursor === null
+            ? undefined
+            : or(
+                lt(reflexoes.enviadaEm, new Date(cursor.instante)),
+                and(
+                  eq(reflexoes.enviadaEm, new Date(cursor.instante)),
+                  lt(reflexoes.id, reflexaoIdSchema.parse(cursor.id)),
+                ),
+              ),
         ),
-      ),
+      )
+      .orderBy(desc(reflexoes.enviadaEm), desc(reflexoes.id))
+      .limit(limite + 1),
   lerMeta: () =>
     db
       .select()

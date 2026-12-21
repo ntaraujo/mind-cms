@@ -22,6 +22,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { paginar } from "./paginacao";
 import type {
   eventoAgendadoPayloadSchema,
   gravacaoAnexadaPayloadSchema,
@@ -266,17 +267,33 @@ export const criarMockEventosAoVivo = (
   const router = {
     agenda: autenticada(rotas.agenda).handler(
       async ({ context, errors, input }) => {
+        const agoraMs = Date.now();
         if ("empresaId" in input) {
           await autorizarAlvo(context, input.empresaId, errors);
           return eventos
             .filter(({ empresaId }) => empresaId === input.empresaId)
             .map(({ resumo }) => resumo)
+            .filter((resumo) => !eventoEncerrado(resumo, agoraMs))
             .sort(ordenar);
         }
         if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
         return eventosVisiveis(context, "leitura", errors.NAO_ENCONTRADO)
           .map(({ evento }) => evento.resumo)
+          .filter((resumo) => !eventoEncerrado(resumo, agoraMs))
           .sort(ordenar);
+      },
+    ),
+    encerrados: autenticada(rotas.encerrados).handler(
+      ({ context, errors, input }) => {
+        if (context.papeis.length === 0) throw errors.SEM_PERMISSAO();
+        const agoraMs = Date.now();
+        return paginar(
+          eventosVisiveis(context, "leitura", errors.NAO_ENCONTRADO)
+            .map(({ evento }) => evento.resumo)
+            .filter((resumo) => eventoEncerrado(resumo, agoraMs)),
+          (resumo) => ({ instante: resumo.inicio, id: resumo.id }),
+          input,
+        );
       },
     ),
     daEmpresa: autenticada(rotas.daEmpresa).handler(({ context, errors }) => {

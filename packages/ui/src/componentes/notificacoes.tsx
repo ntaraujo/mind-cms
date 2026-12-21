@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, LoaderCircle } from "lucide-react";
 
-import type { ClienteContrato, Notificacao } from "@mind/contrato";
+import type {
+  CaixaNotificacoes,
+  ClienteContrato,
+  Notificacao,
+} from "@mind/contrato";
+
+/** Quantos avisos o painel do sino mostra; o resto fica em "Ver todos". */
+const AVISOS_NO_PAINEL = 8;
 
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
@@ -104,7 +111,8 @@ export function SinoNotificacoes({
   // Relê a contagem a cada troca de tela: marcar como lido acontece em outra.
   useEffect(() => {
     let ativo = true;
-    cliente.notificacoes.caixa().then(
+    // Uma página mínima basta: a contagem vem da caixa inteira.
+    cliente.notificacoes.caixa({ limite: 1, cursor: null }).then(
       (caixa) => {
         if (ativo) setContagem({ estado: "lida", naoLidas: caixa.naoLidas });
       },
@@ -252,14 +260,15 @@ function PainelAvisos({
 }) {
   const [caixa, setCaixa] = useState<
     | { readonly estado: "lendo" }
-    | { readonly estado: "lida"; readonly itens: readonly Notificacao[] }
+    | { readonly estado: "lida"; readonly caixa: CaixaNotificacoes }
     | { readonly estado: "falhou" }
   >({ estado: "lendo" });
   useEffect(() => {
     let ativo = true;
-    cliente.notificacoes.caixa().then(
+    // O painel mostra os mais recentes; "Ver todos" leva à lista inteira.
+    cliente.notificacoes.caixa({ limite: AVISOS_NO_PAINEL, cursor: null }).then(
       (lida) => {
-        if (ativo) setCaixa({ estado: "lida", itens: lida.itens });
+        if (ativo) setCaixa({ estado: "lida", caixa: lida });
       },
       (erro: unknown) => {
         console.error(`Avisos do painel: ${motivoDe(erro)}`);
@@ -298,7 +307,7 @@ function PainelAvisos({
         </p>
       ) : null}
       {caixa.estado === "lida" ? (
-        <ListaDoPainel cliente={cliente} itens={caixa.itens} aoSair={aoSair} />
+        <ListaDoPainel cliente={cliente} caixa={caixa.caixa} aoSair={aoSair} />
       ) : null}
     </div>
   );
@@ -306,14 +315,14 @@ function PainelAvisos({
 
 function ListaDoPainel({
   cliente,
-  itens,
+  caixa,
   aoSair,
 }: {
   cliente: ClienteContrato;
-  itens: readonly Notificacao[];
+  caixa: CaixaNotificacoes;
   aoSair: () => void;
 }) {
-  const avisos = useAvisos(cliente, itens);
+  const avisos = useAvisos(cliente, caixa);
   if (avisos.itens.length === 0) {
     return (
       <p className="px-2 py-3 text-sm text-muted-foreground">
