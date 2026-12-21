@@ -1,6 +1,6 @@
 import { contrato, type LerBemEstarLigado } from "@mind/contrato";
 import { implement } from "@orpc/server";
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 
 import type { criarServicoBanco } from "../../src/banco/servico";
 import { ServicoBanco } from "../../src/banco/servico";
@@ -137,15 +137,11 @@ const emBanco = <A, E>(
     ),
   );
 
-/** Fronteira com a leitura de Configuração, que o contrato define em Promise. */
+/** A leitura de Configuração que diz se o check-in está ligado na empresa. */
 const lerLigado = (
   lerBemEstarLigado: LerBemEstarLigado,
   contexto: Parameters<LerBemEstarLigado>[0],
-) =>
-  Effect.tryPromise({
-    try: () => lerBemEstarLigado(contexto),
-    catch: (causa) => new FalhaLeituraBemEstarLigado({ causa }),
-  }).pipe(Effect.map(({ valor }) => valor));
+) => lerBemEstarLigado(contexto).pipe(Effect.map(({ valor }) => valor));
 
 const exigirLigado = <E, F>(
   ligado: Effect.Effect<boolean, E>,
@@ -154,11 +150,6 @@ const exigirLigado = <E, F>(
   Effect.flatMap(ligado, (valor) =>
     valor ? Effect.void : Effect.fail(desligado()),
   );
-
-/** A leitura de "bem-estar ligado" na Configuração falhou. */
-export class FalhaLeituraBemEstarLigado extends Data.TaggedError(
-  "FalhaLeituraBemEstarLigado",
-)<{ readonly causa: unknown }> {}
 
 export const criarRotaAgregadosBemEstar = (
   resolver: ResolvedorContextos,

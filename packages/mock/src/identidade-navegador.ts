@@ -290,7 +290,9 @@ export const criarIdentidadeNavegador = (
             throw errors.SEM_PERMISSAO();
           }
           const token = cookie.ler();
-          const decisao = await resolverExclusao(context, input.pedidoId);
+          const decisao = await Effect.runPromise(
+            resolverExclusao(context, input.pedidoId),
+          );
           if (decisao.estado === "ja_confirmado") return null;
           if (decisao.estado === "invalido") {
             negar(context, "identidade.removerTitular.pedidoInvalido");

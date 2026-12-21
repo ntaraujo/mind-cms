@@ -26,6 +26,7 @@ import {
   type RegistroAuditoriaPlataforma,
   type ResumoPedidoTitular,
   type RemoverTitularCliente,
+  type ResolucaoExclusaoTitular,
   type ResolverExclusaoTitular,
 } from "@mind/contrato";
 import { Effect } from "effect";
@@ -182,30 +183,28 @@ export const criarMockPrivacidade = (
     });
   };
 
-  const resolverExclusao: ResolverExclusaoTitular = async (
-    contexto,
-    pedidoId,
-  ) => {
-    const pedido = pedidos().get(pedidoId);
-    if (
-      !contexto.papeis.includes("plataforma") ||
-      pedido?.tipo !== "exclusao" ||
-      pedido.empresaId !== contexto.empresaId
-    ) {
-      return { estado: "invalido" };
-    }
-    if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
-    const aprovacao = aprovacoes().get(pedidoId);
-    if (
-      aprovacao?.ator !== contexto.usuarioId ||
-      aprovacao.titular !== pedido.usuarioId ||
-      aprovacao.confirmada ||
-      aprovacao.venceEm <= Date.now()
-    ) {
-      return { estado: "invalido" };
-    }
-    return { estado: "autorizado", usuarioId: pedido.usuarioId };
-  };
+  const resolverExclusao: ResolverExclusaoTitular = (contexto, pedidoId) =>
+    Effect.sync((): ResolucaoExclusaoTitular => {
+      const pedido = pedidos().get(pedidoId);
+      if (
+        !contexto.papeis.includes("plataforma") ||
+        pedido?.tipo !== "exclusao" ||
+        pedido.empresaId !== contexto.empresaId
+      ) {
+        return { estado: "invalido" };
+      }
+      if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
+      const aprovacao = aprovacoes().get(pedidoId);
+      if (
+        aprovacao?.ator !== contexto.usuarioId ||
+        aprovacao.titular !== pedido.usuarioId ||
+        aprovacao.confirmada ||
+        aprovacao.venceEm <= Date.now()
+      ) {
+        return { estado: "invalido" };
+      }
+      return { estado: "autorizado", usuarioId: pedido.usuarioId };
+    });
 
   /**
    * O pedido e a aprovação que a sessão de plataforma pode confirmar agora,
