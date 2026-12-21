@@ -93,6 +93,8 @@
   --text-numero--letter-spacing: -0.04em;
 
   --animate-revelar: revelar 420ms var(--ease-mind) both;
+  --animate-surgir: surgir 360ms var(--ease-mind) both;
+  --animate-desenhar-check: desenhar-check 520ms var(--ease-mind) 200ms both;
   --animate-tarjar: tarjar 420ms var(--ease-mind) both;
   --animate-percurso-barra: percurso-barra 8400ms linear both;
   --animate-percurso-etapa: percurso-etapa 2400ms var(--ease-mind) both;
@@ -142,6 +144,26 @@
     }
     to {
       clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes desenhar-check {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
     }
   }
 
