@@ -289,10 +289,7 @@ export const rotasIdentidade = (
               "identidade.removerTitular",
               context.papeis.includes("plataforma"),
             );
-            const decisao = yield* Effect.tryPromise({
-              try: () => resolverExclusao(context, input.pedidoId),
-              catch: (causa) => causa,
-            });
+            const decisao = yield* resolverExclusao(context, input.pedidoId);
             if (decisao.estado === "ja_confirmado") return null;
             if (decisao.estado === "invalido") {
               return yield* autorizar(

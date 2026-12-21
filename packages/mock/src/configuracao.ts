@@ -23,6 +23,8 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 
+import { Effect } from "effect";
+
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
 
@@ -136,13 +138,14 @@ export const criarMockConfiguracao = (
     ].flatMap(({ vencedora }) => ("id" in vencedora ? [vencedora] : []));
   };
 
-  const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
-    return resolverEscalar(
-      "bemEstarLigado",
-      candidatos({ empresaId, recorte: null, alunoId: null }),
-      Date.now(),
+  const lerBemEstarLigado: LerBemEstarLigado = ({ empresaId }) =>
+    Effect.sync(() =>
+      resolverEscalar(
+        "bemEstarLigado",
+        candidatos({ empresaId, recorte: null, alunoId: null }),
+        Date.now(),
+      ),
     );
-  };
 
   const registrarAlteracao = (
     { id, alvo, dado }: Sobrescrita,

@@ -16,6 +16,7 @@ import { rotaAutenticada, rotaServico, rotaTransacaoTitular } from "./rota";
 
 // Capacidade autenticada de composição: não montada no roteador HTTP.
 export {
+  FalhaResolucaoExclusaoTitular,
   resolucaoExclusaoTitularSchema,
   type ResolucaoExclusaoTitular,
   type ResolverExclusaoTitular,

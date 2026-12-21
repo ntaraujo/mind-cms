@@ -2,6 +2,7 @@ import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-servico";
 import {
   contrato,
+  FalhaResolucaoExclusaoTitular,
   type ClienteContrato,
   type ContextoAutenticado,
   type ContextoInicialServico,
@@ -132,7 +133,10 @@ export const criarRouter = (
       publicador,
       receber,
       (contexto, pedidoId) =>
-        executar(verificarPedidoExclusao(contexto, pedidoId)),
+        Effect.tryPromise({
+          try: () => executar(verificarPedidoExclusao(contexto, pedidoId)),
+          catch: (causa) => new FalhaResolucaoExclusaoTitular({ causa }),
+        }),
       autorizar,
       createRouterClient(cargos, { context: { capacidadeServico: null } }),
     ),

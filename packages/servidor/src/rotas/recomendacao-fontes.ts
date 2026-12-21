@@ -53,7 +53,7 @@ export const criarLeiturasRecomendacao = (
             conteudo.catalogo(undefined, { signal }),
           ),
           atribuicoes: titular
-            ? Effect.tryPromise(() => lerAtribuicoes(contexto))
+            ? lerAtribuicoes(contexto)
             : configuracao.administrativa(usuarioId),
           dados: titular
             ? progresso.titular()

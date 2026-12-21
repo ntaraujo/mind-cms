@@ -144,7 +144,7 @@ export const criarMockBemEstar = (
   return {
     minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
       async ({ context, errors }) => {
-        const { valor } = await lerBemEstarLigado(context);
+        const { valor } = await Effect.runPromise(lerBemEstarLigado(context));
         if (!valor) {
           throw errors.CONFLITO({
             message: "O check-in de bem-estar está desligado na sua empresa",
@@ -180,7 +180,7 @@ export const criarMockBemEstar = (
             message: "O início do período não pode ser depois do fim",
           });
         }
-        const { valor } = await lerBemEstarLigado(context);
+        const { valor } = await Effect.runPromise(lerBemEstarLigado(context));
         if (!valor)
           return agregarBemEstarMock(
             context.empresaId,
@@ -200,7 +200,7 @@ export const criarMockBemEstar = (
     ),
     questionarioAtivo: autenticada(rotas.questionarioAtivo).handler(
       async ({ context }) => {
-        const { valor } = await lerBemEstarLigado(context);
+        const { valor } = await Effect.runPromise(lerBemEstarLigado(context));
         if (!valor) return { estado: "desligado" };
         const pendente = momentoPendente(context);
         return pendente === null
@@ -210,7 +210,7 @@ export const criarMockBemEstar = (
     ),
     responderCheckin: autenticada(rotas.responderCheckin).handler(
       async ({ context, input, errors }) => {
-        const { valor } = await lerBemEstarLigado(context);
+        const { valor } = await Effect.runPromise(lerBemEstarLigado(context));
         if (!valor) {
           throw errors.CONFLITO({
             message: "O check-in de bem-estar está desligado na sua empresa",
