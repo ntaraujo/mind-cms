@@ -54,6 +54,12 @@ const seguir = <T>(proximo: () => T | PromiseLike<T>) =>
     catch: (causa) => causa,
   });
 
+/** Segue quando a condição vale; senão falha com o erro dado. */
+export const exigir = <F>(
+  condicao: boolean,
+  falha: () => F,
+): Effect.Effect<void, F> => (condicao ? Effect.void : Effect.fail(falha()));
+
 /**
  * O contexto resolvido ou a falha dada quando não há contexto (por exemplo,
  * `NAO_AUTENTICADO`).
