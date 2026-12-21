@@ -100,6 +100,25 @@ const etapas = [
   },
 ] as const;
 
+/** Mesma luz que segue o ponteiro no cartão grande e nos pequenos. */
+const luz = cn(
+  "pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300 ease-mind",
+  "bg-[radial-gradient(circle_at_var(--luz-x,50%)_var(--luz-y,50%),color-mix(in_srgb,var(--color-light)_12%,transparent),transparent_55%)]",
+);
+
+/** Guarda onde o ponteiro está, em porcentagem, para a luz seguir. */
+const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
+  const caixa = alvo.getBoundingClientRect();
+  alvo.style.setProperty(
+    "--luz-x",
+    `${(((x - caixa.left) / caixa.width) * 100).toFixed(1)}%`,
+  );
+  alvo.style.setProperty(
+    "--luz-y",
+    `${(((y - caixa.top) / caixa.height) * 100).toFixed(1)}%`,
+  );
+};
+
 export function PercursoEntrada() {
   const [pilar, setPilar] = useState<Pilar>("flow");
   const [fixada, setFixada] = useState(false);
@@ -118,8 +137,7 @@ export function PercursoEntrada() {
     const y = (evento.clientY - caixa.top) / caixa.height - 0.5;
     alvo.style.setProperty("--girar-x", `${(-y * 6).toFixed(2)}deg`);
     alvo.style.setProperty("--girar-y", `${(x * 8).toFixed(2)}deg`);
-    alvo.style.setProperty("--luz-x", `${((x + 0.5) * 100).toFixed(1)}%`);
-    alvo.style.setProperty("--luz-y", `${((y + 0.5) * 100).toFixed(1)}%`);
+    posicionarLuz(alvo, evento.clientX, evento.clientY);
   };
 
   const endireitar = () => {
@@ -152,13 +170,7 @@ export function PercursoEntrada() {
             "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
           )}
         >
-          <span
-            className={cn(
-              "pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300",
-              "bg-[radial-gradient(circle_at_var(--luz-x,50%)_var(--luz-y,50%),color-mix(in_srgb,var(--color-light)_12%,transparent),transparent_55%)]",
-              fixada && "opacity-100",
-            )}
-          />
+          <span className={cn(luz, fixada && "opacity-100")} />
           <div key={pilar} className="relative flex flex-col gap-4 baixa:gap-3">
             <div className="flex items-center justify-between gap-3 animate-revelar">
               <span
@@ -173,8 +185,10 @@ export function PercursoEntrada() {
               <span className="text-xs text-cinza-100">Aula de hoje</span>
             </div>
             <div className="flex flex-col gap-1 animate-revelar">
-              <span className="text-xs text-cinza-100">{jornada.curso}</span>
-              <span className="text-lg font-black tracking-[-0.025em]">
+              <span className="truncate text-xs text-cinza-100">
+                {jornada.curso}
+              </span>
+              <span className="truncate text-lg font-black tracking-[-0.025em]">
                 {jornada.aula}
               </span>
             </div>
@@ -248,24 +262,37 @@ export function PercursoEntrada() {
                 setFixada(true);
               }}
               onPointerLeave={() => setFixada(false)}
+              onPointerMove={(evento) => {
+                if (evento.pointerType === "mouse") {
+                  posicionarLuz(
+                    evento.currentTarget,
+                    evento.clientX,
+                    evento.clientY,
+                  );
+                }
+              }}
               className={cn(
-                "group flex items-center gap-4 rounded-quadro p-4 transition-[background-color,transform] duration-300 ease-mind baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
-                "motion-safe:hover:-translate-y-0.5",
+                "group relative flex items-center gap-4 overflow-hidden rounded-quadro p-4 transition-colors duration-300 ease-mind baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
                 ativa ? "bg-cinza-300" : "bg-cinza-300/50",
               )}
             >
               <span
                 aria-hidden
+                className={cn(luz, "group-hover:opacity-100")}
+              />
+              {/* Tamanho fixo: só a escala muda, então nada em volta se mexe. */}
+              <span
+                aria-hidden
                 className={cn(
-                  "h-10 w-1.5 rounded-pilula transition-[height,width] duration-300 ease-mind",
-                  "group-hover:h-12 group-hover:w-2",
-                  ativa && "h-12 w-2",
-                  "baixa:h-1.5! baixa:w-8! baixa:group-hover:w-12!",
-                  ativa && "baixa:w-12!",
+                  "relative h-12 w-2 shrink-0 origin-center rounded-pilula transition-transform duration-300 ease-mind",
+                  "baixa:h-1.5 baixa:w-12 baixa:origin-left",
+                  ativa
+                    ? "scale-100"
+                    : "scale-y-[0.8] group-hover:scale-y-100 baixa:scale-x-[0.66] baixa:scale-y-100 baixa:group-hover:scale-x-100",
                   corDoPilar[item.pilar].preenchimento,
                 )}
               />
-              <span className="flex-1">
+              <span className="relative min-w-0 flex-1">
                 <span className="block font-bold baixa:text-sm">
                   {item.nome} · {item.tema}
                 </span>
@@ -273,17 +300,32 @@ export function PercursoEntrada() {
                   {item.frase}
                 </span>
               </span>
-              <span aria-hidden className="flex items-end gap-1 baixa:hidden">
+              <span
+                aria-hidden
+                className="relative flex h-7 items-end gap-1 baixa:hidden"
+              >
                 {[0, 1, 2].map((passo) => (
                   <span
                     key={passo}
                     className={cn(
-                      "w-1.5 rounded-pilula opacity-40 transition-[height,opacity] duration-300 ease-mind",
-                      "group-hover:opacity-100",
-                      passo === 0 && "h-2 group-hover:h-3",
-                      passo === 1 && "h-3 group-hover:h-5 delay-75",
-                      passo === 2 && "h-4 group-hover:h-7 delay-150",
-                      ativa && "opacity-100",
+                      "h-full w-1.5 origin-bottom rounded-pilula transition-[transform,opacity] duration-300 ease-mind",
+                      passo === 1 && "delay-75",
+                      passo === 2 && "delay-150",
+                      ativa
+                        ? "opacity-100"
+                        : "opacity-40 group-hover:opacity-100",
+                      passo === 0 &&
+                        (ativa
+                          ? "scale-y-[0.43]"
+                          : "scale-y-[0.29] group-hover:scale-y-[0.43]"),
+                      passo === 1 &&
+                        (ativa
+                          ? "scale-y-[0.71]"
+                          : "scale-y-[0.43] group-hover:scale-y-[0.71]"),
+                      passo === 2 &&
+                        (ativa
+                          ? "scale-y-100"
+                          : "scale-y-[0.57] group-hover:scale-y-100"),
                       corDoPilar[item.pilar].preenchimento,
                     )}
                   />
