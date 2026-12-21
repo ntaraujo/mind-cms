@@ -18,7 +18,9 @@ import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
 import { formatarDataLonga } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { useFiltroPrivacidade } from "@/privacidade/filtro";
 import { corDoPilar } from "./pilar";
+import { TextoComTarjas } from "./tarja";
 
 type Bloco<T extends BlocoAula["tipo"]> = Extract<BlocoAula, { tipo: T }>;
 
@@ -179,6 +181,7 @@ export function BlocoReflita({
   const idAjuda = useId();
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const { estado, proteger, tentarDeNovo } = useFiltroPrivacidade();
   const [erro, setErro] = useState<string | null>(null);
 
   const enviar = async (evento: FormEvent<HTMLFormElement>) => {
@@ -189,8 +192,16 @@ export function BlocoReflita({
     }
     setEnviando(true);
     setErro(null);
+    const protecao = await proteger(texto.trim());
+    if (!protecao.ok) {
+      setEnviando(false);
+      setErro(
+        "Não foi possível proteger a reflexão. Nada foi enviado. Tente de novo.",
+      );
+      return;
+    }
     const resultado = await chamar(
-      cliente.progresso.enviarReflexao({ aulaId, texto: texto.trim() }),
+      cliente.progresso.enviarReflexao({ aulaId, texto: protecao.valor.texto }),
     );
     setEnviando(false);
     if (!resultado.ok) {
@@ -219,7 +230,7 @@ export function BlocoReflita({
               <span className="text-sm text-cinza-100">
                 Você escreveu em {formatarDataLonga(reflexao.enviadaEm)}
               </span>
-              <p className="text-corpo">{reflexao.texto}</p>
+              <TextoComTarjas className="text-corpo" texto={reflexao.texto} />
             </li>
           ))}
         </ul>
@@ -230,6 +241,7 @@ export function BlocoReflita({
         </Label>
         <textarea
           id={idCampo}
+          disabled={enviando}
           value={texto}
           onChange={(evento) => setTexto(evento.target.value)}
           rows={4}
@@ -247,12 +259,17 @@ export function BlocoReflita({
           Privado. Vai para o seu diário; a sua empresa nunca lê o texto.
         </p>
         <p role="alert" className="min-h-5 text-sm font-bold text-coral">
-          {erro}
+          {estado.fase === "falhou" ? "O filtro de privacidade falhou." : erro}
         </p>
+        {estado.fase === "falhou" ? (
+          <Button type="button" variant="secondary" onClick={tentarDeNovo}>
+            Recarregar filtro de privacidade
+          </Button>
+        ) : null}
         <Button
           type="submit"
           variant="secondary"
-          disabled={enviando}
+          disabled={enviando || estado.fase === "falhou"}
           className="w-full sm:w-fit"
         >
           {enviando ? (
