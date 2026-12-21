@@ -32,7 +32,6 @@ export const Route = createFileRoute("/sala")({
     }
   },
   loader: async ({ context: { cliente } }) => {
-    const agora = new Date();
     const agenda = await cliente.eventosAoVivo.agenda({});
     const detalhes = await Promise.all(
       agenda.map((evento) =>
@@ -41,9 +40,7 @@ export const Route = createFileRoute("/sala")({
     );
     return detalhes.flatMap((evento) =>
       evento.sessoes
-        .filter(
-          (sessao) => sessao.sala !== null && sessaoAcontecendo(sessao, agora),
-        )
+        .filter((sessao) => sessao.sala !== null)
         .map((sessao) => ({ evento: evento.titulo, sessao })),
     );
   },
@@ -74,8 +71,13 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         }
         setLeitura({ fase: "pronto", qr: resultado.valor });
         // O QR vence numa hora conhecida: busca o próximo nessa hora.
-        const espera = Date.parse(resultado.valor.expiraEm) - Date.now();
-        troca = setTimeout(() => setPedido((atual) => atual + 1), espera);
+        const expiracao = Date.parse(resultado.valor.expiraEm);
+        if (expiracao < Date.parse(sessao.fim)) {
+          troca = setTimeout(
+            () => setPedido((atual) => atual + 1),
+            expiracao - Date.now(),
+          );
+        }
       },
       (erro: unknown) => {
         if (ativo) {
@@ -90,7 +92,7 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
       ativo = false;
       if (troca !== null) clearTimeout(troca);
     };
-  }, [cliente, sessao.id, pedido]);
+  }, [cliente, sessao.id, sessao.fim, pedido]);
 
   switch (leitura.fase) {
     case "lendo":
@@ -130,6 +132,25 @@ function TelaSala() {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
+  const [agora, setAgora] = useState(() => Date.now());
+
+  useEffect(() => {
+    const proximoLimite = sessoes
+      .flatMap(({ sessao }) => [
+        Date.parse(sessao.inicio),
+        Date.parse(sessao.fim),
+      ])
+      .filter((limite) => limite > agora)
+      .reduce((menor, limite) => Math.min(menor, limite), Infinity);
+    if (proximoLimite === Infinity) return;
+    const espera = Math.min(proximoLimite - Date.now(), 2_147_483_647);
+    const temporizador = setTimeout(() => setAgora(Date.now()), espera);
+    return () => clearTimeout(temporizador);
+  }, [agora, sessoes]);
+
+  const sessoesAtuais = sessoes.filter(({ sessao }) =>
+    sessaoAcontecendo(sessao, new Date(agora)),
+  );
 
   const sair = async () => {
     const resultado = await chamar(cliente.identidade.sair());
@@ -164,13 +185,13 @@ function TelaSala() {
           {erro}
         </p>
       )}
-      {sessoes.length === 0 ? (
+      {sessoesAtuais.length === 0 ? (
         <EstadoVazio titulo="Nenhuma sessão presencial agora" nivel="h2">
           O QR aparece aqui no horário de cada sessão presencial.
         </EstadoVazio>
       ) : (
         <ul className="grid gap-6 md:grid-cols-2">
-          {sessoes.map(({ evento, sessao }) => (
+          {sessoesAtuais.map(({ evento, sessao }) => (
             <li key={sessao.id}>
               <Card className="items-center gap-4 text-center md:p-8">
                 <div className="flex flex-col gap-1">
