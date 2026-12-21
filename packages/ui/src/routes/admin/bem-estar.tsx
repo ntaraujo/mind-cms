@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CabecalhoPainel, Definicao } from "@/componentes/cabecalho-painel";
 import { minimoRespondentesBemEstar } from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import { BarraProgresso, corDoPilar } from "@/componentes/pilar";
 import { Card } from "@/componentes/ui/card";
@@ -15,6 +16,8 @@ export const Route = createFileRoute("/admin/bem-estar")({
   validateSearch: lerRecorte,
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { cliente }, deps }) => {
+    if (!deps.valido)
+      return { ok: false, erro: new Error(deps.motivo) } as const;
     const intervalo = intervaloDoPeriodo(deps.periodo, new Date());
     const [agregados, catalogo] = await Promise.all([
       cliente.bemEstar.agregados({
@@ -23,11 +26,28 @@ export const Route = createFileRoute("/admin/bem-estar")({
       }),
       cliente.conteudo.catalogo(),
     ]);
+    const jornadas = catalogo.jornadas.map(({ jornada }) => jornada);
+    // A jornada vem do endereço: fora do pacote, a tela mostra a falha.
+    const jornadaEscolhida =
+      deps.jornada === "todas"
+        ? null
+        : jornadas.find((item) => item.id === deps.jornada);
+    if (jornadaEscolhida === undefined) {
+      return {
+        ok: false,
+        erro: new Error(
+          `A jornada ${deps.jornada} não faz parte do pacote da empresa`,
+        ),
+      } as const;
+    }
     return {
+      ok: true,
+      recorte: { periodo: deps.periodo, jornada: deps.jornada },
+      jornadaEscolhida,
       intervalo,
       agregados,
-      jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
-    };
+      jornadas,
+    } as const;
   },
   head: () => ({ meta: [{ title: "Bem-estar · Painel da empresa" }] }),
   component: TelaBemEstar,
@@ -39,14 +59,10 @@ const media = new Intl.NumberFormat("pt-BR", {
 });
 
 function TelaBemEstar() {
-  const { intervalo, agregados, jornadas } = Route.useLoaderData();
-  const { periodo, jornada } = Route.useSearch();
+  const dados = Route.useLoaderData();
   const navegar = Route.useNavigate();
-  const jornadaEscolhida =
-    jornada === "todas" ? null : jornadas.find((item) => item.id === jornada);
-  if (jornadaEscolhida === undefined) {
-    throw new Error(`A jornada ${jornada} não faz parte do pacote da empresa`);
-  }
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  const { recorte, jornadaEscolhida, intervalo, agregados, jornadas } = dados;
 
   const maiorTema = Math.max(1, ...agregados.temas.map((item) => item.pessoas));
 
@@ -62,7 +78,7 @@ function TelaBemEstar() {
       />
 
       <FiltrosDoPainel
-        recorte={{ periodo, jornada }}
+        recorte={recorte}
         jornadas={jornadas}
         aoMudar={(recorte) => void navegar({ search: recorte })}
       />
