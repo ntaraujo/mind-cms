@@ -54,6 +54,7 @@ import { PlayerAula } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { EsqueletoAula } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -90,6 +91,7 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
       },
     ],
   }),
+  pendingComponent: EsqueletoAula,
   component: TelaAula,
 });
 

@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 
 import type { ClienteContrato } from "@mind/contrato";
+import { CarregandoInicial } from "../componentes/esqueletos";
 import { prepararInstalacao } from "../lib/instalacao";
 import estilos from "../styles.css?url";
 
@@ -40,6 +41,8 @@ export const Route = createRootRouteWithContext<{
       { rel: "apple-touch-icon", href: "/icones/apple-touch-icon.png" },
     ],
   }),
+  // Antes de existir área, só a marca no meio da tela.
+  pendingComponent: CarregandoInicial,
   shellComponent: Documento,
   component: Raiz,
 });

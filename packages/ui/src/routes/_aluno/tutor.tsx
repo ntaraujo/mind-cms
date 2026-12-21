@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PainelTutor } from "@/componentes/tutor";
+import { EsqueletoTutor } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/tutor")({
   loader: async ({ context: { cliente } }) => {
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/_aluno/tutor")({
     return { conversa: ultima === undefined ? null : ultima };
   },
   head: () => ({ meta: [{ title: "Tutor · Trilhas" }] }),
+  pendingComponent: EsqueletoTutor,
   component: TelaTutor,
 });
 

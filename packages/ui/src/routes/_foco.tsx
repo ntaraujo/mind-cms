@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
-import { Carregando } from "../componentes/estados";
+import { EsqueletoGenerico } from "../componentes/esqueletos";
 import { exigirAluno } from "../lib/sessao-aluno";
 import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_foco")({
     exigirAluno(context.cliente, location.href),
   pendingComponent: () => (
     <div className="mx-auto w-full max-w-3xl px-5 pt-[72px] md:px-10">
-      <Carregando />
+      <EsqueletoGenerico />
     </div>
   ),
   component: LayoutFoco,

@@ -13,6 +13,7 @@ import { Input } from "@/componentes/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
 import { avancoDoCurso } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
+import { EsqueletoCatalogo } from "@/componentes/esqueletos";
 
 export interface BuscaCatalogo {
   busca?: string;
@@ -48,6 +49,7 @@ export const Route = createFileRoute("/_aluno/catalogo")({
   // A busca e o filtro mudam só a URL; os dados só recarregam quando invalidados.
   staleTime: Number.POSITIVE_INFINITY,
   head: () => ({ meta: [{ title: "Catálogo · Trilhas" }] }),
+  pendingComponent: EsqueletoCatalogo,
   component: TelaCatalogo,
 });
 
