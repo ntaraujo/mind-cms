@@ -84,7 +84,7 @@ function TelaEntrar() {
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <section className="superficie-escura flex flex-col justify-between gap-10 bg-dark px-6 py-8 text-light md:px-12 md:py-12 lg:min-h-dvh">
+      <section className="superficie-escura flex flex-col justify-between gap-10 bg-dark px-6 py-8 text-light md:px-12 md:py-12 lg:min-h-dvh baixa:gap-6 baixa:py-8">
         <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
           <span
             aria-hidden
@@ -94,8 +94,8 @@ function TelaEntrar() {
           </span>
           Trilhas
         </div>
-        <div className="flex flex-col gap-8">
-          <h1 className="max-w-lg text-titulo-2 md:text-titulo-1">
+        <div className="flex flex-col gap-8 baixa:gap-5">
+          <h1 className="max-w-lg text-titulo-2 md:text-titulo-1 baixa:text-titulo-2">
             Aprender, aplicar, refletir<span className="text-coral">.</span>
           </h1>
           <PercursoEntrada />
