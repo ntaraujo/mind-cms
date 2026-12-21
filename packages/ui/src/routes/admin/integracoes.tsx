@@ -2,7 +2,15 @@ import { useId, useState, type FormEvent } from "react";
 import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { ORPCError } from "@orpc/client";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Copy, KeyRound, RefreshCw, Trash2, Webhook } from "lucide-react";
+import {
+  Copy,
+  KeyRound,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Webhook,
+} from "lucide-react";
 
 import {
   chaveWebhookSchema,
@@ -41,7 +49,7 @@ import {
   TableRow,
 } from "@/componentes/ui/table";
 import { chamar } from "@/contrato/erros";
-import { formatarDataCurta, formatarDiaEHora } from "@/lib/formato";
+import { formatarDataCurta, formatarHora } from "@/lib/formato";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
 import { cn } from "@/lib/utils";
 
@@ -223,6 +231,7 @@ function Marcar<T extends string>({
           <div key={opcao} className="flex min-h-11 items-center gap-3">
             <Checkbox
               id={id}
+              className="rounded-[6px]"
               checked={marcado}
               onCheckedChange={(valor) =>
                 aoMudar(
@@ -320,9 +329,14 @@ function NovaChave() {
       onOpenChange={(valor) => (valor ? setAberto(true) : fechar())}
     >
       <DialogTrigger asChild>
-        <Button className="w-fit">
-          <KeyRound aria-hidden />
-          Nova chave
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:w-11 max-sm:px-0"
+          title="Nova chave"
+        >
+          <Plus aria-hidden />
+          <span className="sr-only sm:not-sr-only">Nova chave</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -406,9 +420,11 @@ function Confirmar({
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-label={`${rotuloBotao}: ${titulo}`}
+          title={rotuloBotao}
+          className="text-coral-escuro hover:bg-coral/10 hover:text-coral-escuro"
         >
           <Trash2 aria-hidden />
           {rotuloBotao}
@@ -424,7 +440,11 @@ function Confirmar({
           <Button variant="outline" onClick={() => setAberto(false)}>
             Cancelar
           </Button>
-          <Button onClick={() => void executar()} disabled={enviando}>
+          <Button
+            variant="destructive"
+            onClick={() => void executar()}
+            disabled={enviando}
+          >
             {enviando ? "Aguarde…" : confirmar}
           </Button>
         </DialogFooter>
@@ -523,7 +543,10 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
               </Badge>
             </TableCell>
             <TableCell>{entrega.tentativas}</TableCell>
-            <TableCell>{formatarDiaEHora(entrega.ultimaTentativaEm)}</TableCell>
+            <TableCell className="whitespace-nowrap">
+              {formatarDataCurta(entrega.ultimaTentativaEm)},{" "}
+              {formatarHora(entrega.ultimaTentativaEm)}
+            </TableCell>
             <TableCell>
               {entrega.codigoResposta === null
                 ? "Sem resposta"
@@ -563,12 +586,13 @@ function EventosDoDestino({ destino }: { destino: DestinoWebhook }) {
           )}
         </ul>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="-ml-3 w-fit"
+          className="w-fit"
           onClick={() => setEditando(true)}
         >
-          Escolher eventos
+          <Pencil aria-hidden />
+          Editar eventos
         </Button>
       </div>
     );
@@ -717,6 +741,7 @@ function TrocarSegredo({ destino }: { destino: DestinoWebhook }) {
 function NovoDestino() {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
+  const [aberto, setAberto] = useState(false);
   const [url, setUrl] = useState("");
   const [eventos, setEventos] = useState<readonly TipoEventoSaida[]>([]);
   const [segredo, setSegredo] = useState("");
@@ -758,40 +783,65 @@ function NovoDestino() {
     setUrl("");
     setEventos([]);
     setSegredo("");
+    setAberto(false);
     await router.invalidate();
   };
 
   return (
-    <form
-      onSubmit={(evento) => void enviar(evento)}
-      className="flex flex-col gap-4"
-    >
-      <h3 className="text-base font-bold">Novo destino</h3>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="destino-url">Endereço que recebe os eventos</Label>
-        <Input
-          id="destino-url"
-          type="url"
-          inputMode="url"
-          value={url}
-          onChange={(evento) => setUrl(evento.target.value)}
-          placeholder="https://"
-          required
-        />
-      </div>
-      <CampoSegredo id="destino-segredo" valor={segredo} aoMudar={setSegredo} />
-      <Marcar
-        legenda="Eventos enviados"
-        opcoes={tipoEventoSaidaSchema.options}
-        rotulos={rotuloDoEventoSaida}
-        marcados={eventos}
-        aoMudar={setEventos}
-      />
-      <Retorno erro={erro} />
-      <Button type="submit" className="w-fit" disabled={enviando}>
-        {enviando ? "Cadastrando…" : "Cadastrar destino"}
-      </Button>
-    </form>
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:w-11 max-sm:px-0"
+          title="Novo destino"
+        >
+          <Plus aria-hidden />
+          <span className="sr-only sm:not-sr-only">Novo destino</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Novo destino de webhook</DialogTitle>
+          <DialogDescription>
+            O endereço recebe os eventos marcados, assinados com o segredo.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(evento) => void enviar(evento)}
+          className="flex flex-col gap-4"
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="destino-url">Endereço que recebe os eventos</Label>
+            <Input
+              id="destino-url"
+              type="url"
+              inputMode="url"
+              value={url}
+              onChange={(evento) => setUrl(evento.target.value)}
+              placeholder="https://"
+              required
+            />
+          </div>
+          <CampoSegredo
+            id="destino-segredo"
+            valor={segredo}
+            aoMudar={setSegredo}
+          />
+          <Marcar
+            legenda="Eventos enviados"
+            opcoes={tipoEventoSaidaSchema.options}
+            rotulos={rotuloDoEventoSaida}
+            marcados={eventos}
+            aoMudar={setEventos}
+          />
+          <Retorno erro={erro} />
+          <Button type="submit" className="w-fit" disabled={enviando}>
+            {enviando ? "Cadastrando…" : "Cadastrar destino"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -811,7 +861,7 @@ function TelaIntegracoes() {
       />
 
       <Card className="gap-4 p-6 md:p-8">
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 className="flex items-center gap-2 text-titulo-3">
               <KeyRound aria-hidden className="size-5" />
@@ -824,7 +874,7 @@ function TelaIntegracoes() {
           <NovaChave />
         </div>
         {chaves.length === 0 ? (
-          <p className="font-bold">Nenhuma chave ativa.</p>
+          <p className="text-muted-foreground">Nenhuma chave ativa.</p>
         ) : (
           <ul className="divide-y divide-border">
             {chaves.map((chave) => (
@@ -835,17 +885,20 @@ function TelaIntegracoes() {
       </Card>
 
       <Card className="gap-4 p-6 md:p-8">
-        <div className="flex flex-col gap-1">
-          <h2 className="flex items-center gap-2 text-titulo-3">
-            <Webhook aria-hidden className="size-5" />
-            Destinos de webhook
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Uma entrega que falha fica registrada com a resposta do destino.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="flex items-center gap-2 text-titulo-3">
+              <Webhook aria-hidden className="size-5" />
+              Destinos de webhook
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Uma entrega que falha fica registrada com a resposta do destino.
+            </p>
+          </div>
+          <NovoDestino />
         </div>
         {destinos.length === 0 ? (
-          <p className="font-bold">Nenhum destino cadastrado.</p>
+          <p className="text-muted-foreground">Nenhum destino cadastrado.</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {destinos.map((destino) => {
@@ -902,9 +955,6 @@ function TelaIntegracoes() {
             })}
           </ul>
         )}
-        <div className="border-t border-border pt-6">
-          <NovoDestino />
-        </div>
       </Card>
     </div>
   );
