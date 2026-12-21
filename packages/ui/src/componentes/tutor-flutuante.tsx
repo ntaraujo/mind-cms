@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMatch, useRouterState } from "@tanstack/react-router";
-import { LoaderCircle, MessageCircleQuestion } from "lucide-react";
+import { LoaderCircle, MessageCircleQuestion, X } from "lucide-react";
 
 import type { AulaId, ClienteContrato, ConversaTutor } from "@mind/contrato";
 
@@ -10,11 +10,11 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/componentes/ui/sheet";
 import { chamar } from "@/contrato/erros";
+import { useNoComputador } from "@/lib/tela";
+import { cn } from "@/lib/utils";
 
 type Historico =
   | { readonly fase: "carregando" }
@@ -25,9 +25,13 @@ type Historico =
 function ConversaDoPainel({
   cliente,
   aulaId,
+  cabecalho,
+  acoes,
 }: {
   cliente: ClienteContrato;
   aulaId: AulaId | null;
+  cabecalho: ReactNode;
+  acoes: ReactNode;
 }) {
   const [historico, setHistorico] = useState<Historico>({
     fase: "carregando",
@@ -55,20 +59,27 @@ function ConversaDoPainel({
 
   switch (historico.fase) {
     case "carregando":
-      return (
-        <p
-          role="status"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
-        >
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          Abrindo a conversa.
-        </p>
-      );
     case "falhou":
       return (
-        <p role="alert" className="text-sm font-bold">
-          Não conseguimos abrir a conversa agora. Feche e tente de novo.
-        </p>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-2">
+            {cabecalho}
+            {acoes}
+          </div>
+          {historico.fase === "carregando" ? (
+            <p
+              role="status"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              Abrindo a conversa.
+            </p>
+          ) : (
+            <p role="alert" className="text-sm font-bold">
+              Não conseguimos abrir a conversa agora. Feche e tente de novo.
+            </p>
+          )}
+        </div>
       );
     case "pronto":
       return (
@@ -77,17 +88,42 @@ function ConversaDoPainel({
           cliente={cliente}
           aulaId={aulaId}
           conversaInicial={historico.conversa}
+          cabecalho={cabecalho}
+          acoes={acoes}
+          largura="painel"
         />
       );
   }
 }
 
 /**
- * O tutor fica num botão fixo no canto inferior direito de toda tela do
- * aluno e abre ao lado, sem tirar a pessoa de onde está. Dentro de uma aula,
- * a aula entra como contexto da pergunta.
+ * Largura do Tutor ao lado no computador. A coluna existe sempre no layout
+ * (zero quando fechado), para a página encolher e crescer com transição.
  */
-export function TutorFlutuante({ cliente }: { cliente: ClienteContrato }) {
+const LARGURA_TUTOR = "min(26rem,40vw)";
+export const colunasDoTutor = (aberto: boolean) =>
+  aberto ? "md:[--tutor:min(26rem,40vw)]" : "md:[--tutor:0px]";
+
+const descricao = (aulaId: AulaId | null) =>
+  aulaId === null
+    ? "Respostas só das aulas e dos documentos de apoio, com a fonte."
+    : "Com a aula aberta como contexto. Respostas só das aulas e dos documentos de apoio, com a fonte.";
+
+/**
+ * O Tutor fica num botão fixo no canto inferior direito de toda tela do
+ * aluno. No computador ele abre ao lado e a página encolhe para caber, tudo
+ * continua à vista e usável; no celular ele cobre a tela. Dentro de uma
+ * aula, a aula entra como contexto da pergunta.
+ */
+export function TutorFlutuante({
+  cliente,
+  aberto,
+  aoMudar,
+}: {
+  cliente: ClienteContrato;
+  aberto: boolean;
+  aoMudar: (aberto: boolean) => void;
+}) {
   const aulaAberta = useMatch({
     from: "/_aluno/aulas/$aulaId",
     shouldThrow: false,
@@ -95,30 +131,110 @@ export function TutorFlutuante({ cliente }: { cliente: ClienteContrato }) {
   const naPaginaDoTutor = useRouterState({
     select: (estado) => estado.location.pathname.startsWith("/tutor"),
   });
+  const noComputador = useNoComputador();
+  // Depois de aberta uma vez, a conversa fica montada: fechar não a perde.
+  const [montado, setMontado] = useState(false);
+  const painelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (aberto) setMontado(true);
+  }, [aberto]);
+  useEffect(() => {
+    if (naPaginaDoTutor) aoMudar(false);
+  }, [naPaginaDoTutor, aoMudar]);
+  // Ao abrir ao lado, o foco vai para a caixa de pergunta.
+  useEffect(() => {
+    if (!aberto || !noComputador || !montado) return;
+    const caixa = painelRef.current?.querySelector("textarea");
+    if (caixa !== null && caixa !== undefined) caixa.focus();
+  }, [aberto, noComputador, montado]);
+
   if (naPaginaDoTutor) return null;
   const aulaId = aulaAberta === undefined ? null : aulaAberta.params.aulaId;
 
+  const botao = aberto ? null : (
+    <Button
+      onClick={() => aoMudar(true)}
+      aria-expanded={false}
+      className="fixed right-4 bottom-20 z-40 h-14 px-5 shadow-flutuante md:right-8 md:bottom-8"
+    >
+      <MessageCircleQuestion aria-hidden className="size-5" />
+      Tutor
+    </Button>
+  );
+
+  if (!noComputador) {
+    return (
+      <>
+        {botao}
+        <Sheet open={aberto} onOpenChange={aoMudar}>
+          <SheetContent side="right" className="w-full gap-0 p-5 sm:max-w-md">
+            <ConversaDoPainel
+              cliente={cliente}
+              aulaId={aulaId}
+              cabecalho={
+                <div className="flex flex-col gap-1">
+                  <SheetTitle>Tutor</SheetTitle>
+                  <SheetDescription className="text-xs">
+                    {descricao(aulaId)}
+                  </SheetDescription>
+                </div>
+              }
+              // O X do painel fica no canto; o menu da conversa abre ao lado dele.
+              acoes={<span aria-hidden className="w-11" />}
+            />
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  }
+
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button className="fixed right-4 bottom-20 z-40 h-14 px-5 shadow-flutuante md:right-8 md:bottom-8">
-          <MessageCircleQuestion aria-hidden className="size-5" />
-          Tutor
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Tutor</SheetTitle>
-          <SheetDescription>
-            {aulaId === null
-              ? "Respostas só das aulas e dos documentos de apoio, com a fonte."
-              : "Com a aula aberta como contexto. Respostas só das aulas e dos documentos de apoio, com a fonte."}
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col px-5 pb-5">
-          <ConversaDoPainel cliente={cliente} aulaId={aulaId} />
+    <>
+      {botao}
+      <aside
+        ref={painelRef}
+        aria-label="Tutor"
+        inert={!aberto}
+        onKeyDown={(evento) => {
+          if (evento.key === "Escape") aoMudar(false);
+        }}
+        className={cn(
+          "sticky top-0 h-dvh overflow-hidden bg-background transition-shadow duration-300",
+          aberto && "shadow-flutuante",
+        )}
+      >
+        <div
+          style={{ width: LARGURA_TUTOR }}
+          className="flex h-full flex-col px-5 py-4"
+        >
+          {montado ? (
+            <ConversaDoPainel
+              cliente={cliente}
+              aulaId={aulaId}
+              cabecalho={
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-titulo-3">Tutor</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {descricao(aulaId)}
+                  </p>
+                </div>
+              }
+              acoes={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => aoMudar(false)}
+                  aria-label="Fechar o Tutor"
+                  title="Fechar (Esc)"
+                >
+                  <X aria-hidden />
+                </Button>
+              }
+            />
+          ) : null}
         </div>
-      </SheetContent>
-    </Sheet>
+      </aside>
+    </>
   );
 }

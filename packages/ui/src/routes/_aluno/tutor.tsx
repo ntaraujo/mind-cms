@@ -16,25 +16,27 @@ export const Route = createFileRoute("/_aluno/tutor")({
 function TelaTutor() {
   const { conversa } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
+  // A conversa ocupa a altura da tela e rola por dentro, como num chat.
   return (
-    <div className="flex min-h-[calc(100dvh-72px-8rem)] flex-col gap-6 pt-4 md:min-h-[calc(100dvh-72px-4rem)] md:pt-6">
-      <header className="flex flex-col gap-2">
-        <p className="rotulo">Tutor</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">
-          Tire dúvidas sobre as aulas<span className="text-coral">.</span>
-        </h1>
-        <p className="leitura text-muted-foreground">
-          As respostas vêm só das aulas do seu pacote e dos documentos de apoio,
-          com a fonte de cada parte. O tutor não é terapeuta.
-        </p>
-      </header>
-      <div className="flex max-w-3xl flex-1 flex-col">
-        <PainelTutor
-          cliente={cliente}
-          aulaId={null}
-          conversaInicial={conversa}
-        />
-      </div>
+    <div className="flex h-[calc(100dvh-72px-8.5rem)] flex-col pt-2 md:h-[calc(100dvh-6rem)] md:pt-0">
+      <PainelTutor
+        cliente={cliente}
+        aulaId={null}
+        conversaInicial={conversa}
+        largura="pagina"
+        cabecalho={
+          <header className="flex flex-col gap-1">
+            <h1 className="text-titulo-3 md:text-titulo-2">
+              Tutor<span className="text-coral">.</span>
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Respostas só das aulas do seu pacote e dos documentos de apoio,
+              com a fonte de cada parte. O tutor não é terapeuta.
+            </p>
+          </header>
+        }
+        acoes={null}
+      />
     </div>
   );
 }

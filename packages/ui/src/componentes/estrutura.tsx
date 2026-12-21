@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { SinoNotificacoes } from "@/componentes/notificacoes";
-import { TutorFlutuante } from "@/componentes/tutor-flutuante";
+import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import { cn } from "@/lib/utils";
@@ -73,14 +73,29 @@ const itens = [
 ] as const;
 
 /**
- * A lateral do computador fica recolhida, só com os ícones, e abre por cima
- * do conteúdo sem empurrá-lo. Os ícones não mudam de lugar ao abrir: cada
- * um fica centrado na faixa de 88px.
+ * A partir de 1280px (`xl`) cabem a lateral aberta (248px), o conteúdo e o
+ * Tutor ao lado; abaixo disso, ou com o Tutor aberto, a lateral fica só nos
+ * ícones e abre por cima do conteúdo, sem empurrá-lo, ao passar o mouse ou
+ * chegar nela pelo teclado. Os ícones não mudam de lugar ao abrir: cada um
+ * fica centrado na faixa de 88px. O layout usa as mesmas colunas.
  */
-export function LateralDoComputador({ children }: { children: ReactNode }) {
+export const colunasDaLateral = (aberta: boolean) =>
+  aberta ? "md:[--lateral:88px] xl:[--lateral:248px]" : "md:[--lateral:88px]";
+
+export function LateralDoComputador({
+  aberta,
+  children,
+}: {
+  /** Aberta por padrão quando a tela é larga; recolhe com o Tutor ao lado. */
+  aberta: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="relative hidden md:block">
-      <aside className="group/lateral fixed inset-y-0 left-0 z-40 flex w-[88px] flex-col gap-8 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 transition-[width,box-shadow] duration-200 ease-mind hover:w-[248px] hover:shadow-flutuante has-[:focus-visible]:w-[248px] has-[:focus-visible]:shadow-flutuante has-[[data-state=open]]:w-[248px] has-[[data-state=open]]:shadow-flutuante">
+      <aside
+        data-aberta={aberta}
+        className="group/lateral fixed inset-y-0 left-0 z-40 flex w-[88px] flex-col gap-8 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 transition-[width,box-shadow] duration-300 ease-mind hover:w-[248px] hover:shadow-flutuante has-[:focus-visible]:w-[248px] has-[:focus-visible]:shadow-flutuante has-[[data-state=open]]:w-[248px] has-[[data-state=open]]:shadow-flutuante xl:data-[aberta=true]:w-[248px] xl:data-[aberta=true]:shadow-none!"
+      >
         {children}
       </aside>
     </div>
@@ -236,11 +251,18 @@ export function EstruturaAluno({
     select: (estado) => estado.location.pathname,
   });
   const [erro, setErro] = useState<string | null>(null);
+  const [tutorAberto, setTutorAberto] = useState(false);
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[88px_minmax(0,1fr)]">
+    <div
+      className={cn(
+        "min-h-dvh transition-[grid-template-columns] duration-300 ease-mind md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)_var(--tutor)]",
+        colunasDaLateral(!tutorAberto),
+        colunasDoTutor(tutorAberto),
+      )}
+    >
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -248,7 +270,7 @@ export function EstruturaAluno({
         Pular para o conteúdo
       </a>
 
-      <LateralDoComputador>
+      <LateralDoComputador aberta={!tutorAberto}>
         <Marca para="/inicio" naLateral />
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
@@ -326,7 +348,11 @@ export function EstruturaAluno({
         </main>
       </div>
 
-      <TutorFlutuante cliente={cliente} />
+      <TutorFlutuante
+        cliente={cliente}
+        aberto={tutorAberto}
+        aoMudar={setTutorAberto}
+      />
 
       <nav
         aria-label="Principal"
