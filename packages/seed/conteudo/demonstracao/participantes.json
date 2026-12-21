@@ -1,0 +1,302 @@
+[
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-ana.lima",
+      "nome": "Ana Lima",
+      "email": "ana.lima@lumen.example",
+      "cargo": "Coordenadora de operações",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-bruno.moraes",
+      "nome": "Bruno Moraes",
+      "email": "bruno.moraes@lumen.example",
+      "cargo": "Analista de energia",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-carla.souza",
+      "nome": "Carla Souza",
+      "email": "carla.souza@lumen.example",
+      "cargo": "Especialista de pessoas",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-daniel.rocha",
+      "nome": "Daniel Rocha",
+      "email": "daniel.rocha@lumen.example",
+      "cargo": "Supervisor de campo",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-elisa.martins",
+      "nome": "Elisa Martins",
+      "email": "elisa.martins@lumen.example",
+      "cargo": "Analista de projetos",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-fabio.alves",
+      "nome": "Fábio Alves",
+      "email": "fabio.alves@lumen.example",
+      "cargo": "Engenheiro de manutenção",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-gabriela.costa",
+      "nome": "Gabriela Costa",
+      "email": "gabriela.costa@lumen.example",
+      "cargo": "Analista de atendimento",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-henrique.dias",
+      "nome": "Henrique Dias",
+      "email": "henrique.dias@lumen.example",
+      "cargo": "Técnico de operações",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-isabela.pinto",
+      "nome": "Isabela Pinto",
+      "email": "isabela.pinto@lumen.example",
+      "cargo": "Gerente de pessoas",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-joao.ramos",
+      "nome": "João Ramos",
+      "email": "joao.ramos@lumen.example",
+      "cargo": "Analista financeiro",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-karina.melo",
+      "nome": "Karina Melo",
+      "email": "karina.melo@lumen.example",
+      "cargo": "Especialista de segurança",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-lucas.reis",
+      "nome": "Lucas Reis",
+      "email": "lucas.reis@lumen.example",
+      "cargo": "Técnico de manutenção",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-mariana.leal",
+      "nome": "Mariana Leal",
+      "email": "mariana.leal@lumen.example",
+      "cargo": "Líder de atendimento",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-nicolas.freitas",
+      "nome": "Nicolas Freitas",
+      "email": "nicolas.freitas@lumen.example",
+      "cargo": "Analista de planejamento",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-lumen",
+    "membro": {
+      "usuarioId": "usuario-olivia.barros",
+      "nome": "Olívia Barros",
+      "email": "olivia.barros@lumen.example",
+      "cargo": "Assistente de pessoas",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-paula.mendes",
+      "nome": "Paula Mendes",
+      "email": "paula.mendes@ponte.example",
+      "cargo": "Gerente de operações",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-rafael.lopes",
+      "nome": "Rafael Lopes",
+      "email": "rafael.lopes@ponte.example",
+      "cargo": "Analista de seguros",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-sabrina.mota",
+      "nome": "Sabrina Mota",
+      "email": "sabrina.mota@ponte.example",
+      "cargo": "Especialista de pessoas",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-tiago.faria",
+      "nome": "Tiago Faria",
+      "email": "tiago.faria@ponte.example",
+      "cargo": "Supervisor de atendimento",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-ursula.campos",
+      "nome": "Úrsula Campos",
+      "email": "ursula.campos@ponte.example",
+      "cargo": "Analista de riscos",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-victor.brito",
+      "nome": "Victor Brito",
+      "email": "victor.brito@ponte.example",
+      "cargo": "Consultor de seguros",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-wanda.cardoso",
+      "nome": "Wanda Cardoso",
+      "email": "wanda.cardoso@ponte.example",
+      "cargo": "Analista de sinistros",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-xavier.santos",
+      "nome": "Xavier Santos",
+      "email": "xavier.santos@ponte.example",
+      "cargo": "Especialista de dados",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-yasmin.ferreira",
+      "nome": "Yasmin Ferreira",
+      "email": "yasmin.ferreira@ponte.example",
+      "cargo": "Líder de produtos",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-zoe.nunes",
+      "nome": "Zoé Nunes",
+      "email": "zoe.nunes@ponte.example",
+      "cargo": "Analista de pessoas",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-andre.teixeira",
+      "nome": "André Teixeira",
+      "email": "andre.teixeira@ponte.example",
+      "cargo": "Analista financeiro",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-beatriz.machado",
+      "nome": "Beatriz Machado",
+      "email": "beatriz.machado@ponte.example",
+      "cargo": "Consultora de clientes",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-caio.pires",
+      "nome": "Caio Pires",
+      "email": "caio.pires@ponte.example",
+      "cargo": "Analista de operações",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-debora.correia",
+      "nome": "Débora Correia",
+      "email": "debora.correia@ponte.example",
+      "cargo": "Gerente de riscos",
+      "papeis": ["aluno"]
+    }
+  },
+  {
+    "empresaId": "empresa-ponte",
+    "membro": {
+      "usuarioId": "usuario-eduardo.silva",
+      "nome": "Eduardo Silva",
+      "email": "eduardo.silva@ponte.example",
+      "cargo": "Assistente de atendimento",
+      "papeis": ["aluno"]
+    }
+  }
+]
