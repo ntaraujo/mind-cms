@@ -1,4 +1,6 @@
 import type {
+  AtorServico,
+  EventoDominioId,
   RegistroAuditoria,
   CategoriaDadoPessoal,
   ConsentimentoId,
@@ -110,6 +112,8 @@ export const registrosAuditoria = pgTable.withRLS(
     acao: text("acao").notNull().$type<RegistroAuditoria["acao"]>(),
     recurso: text("recurso").notNull(),
     origem: text("origem").notNull().$type<OrigemAuditoria>(),
+    servico: text("servico").$type<AtorServico>(),
+    fatoId: text("fato_id").$type<EventoDominioId>(),
     ocorridoEm: timestamp("ocorrido_em", {
       withTimezone: true,
       mode: "date",

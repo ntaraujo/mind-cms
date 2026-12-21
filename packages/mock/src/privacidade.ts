@@ -411,6 +411,8 @@ export const criarMockPrivacidade = (
               acao,
               recurso,
               origem,
+              servico: null,
+              fatoId: null,
               ocorridoEm,
             })),
         };
