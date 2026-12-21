@@ -438,6 +438,7 @@ export const criarIdentidadeNavegador = (
     resultadosExclusao: () => resultadosExclusao.slice(),
     falhasRelatoExclusao: () => falhasRelatoExclusao.slice(),
     pessoa,
+    alunoAtivo,
     pessoas: () => [...contas().values()].map(pessoaMock),
     alunosDaEmpresa: (empresaId: ContextoAutenticado["empresaId"]) =>
       [...contas().values()]

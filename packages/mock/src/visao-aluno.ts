@@ -9,17 +9,21 @@ import {
 import { ORPCError } from "@orpc/server";
 
 import type { Definidores } from "./contexto";
-import type { UsuarioMock } from "./dados/contas";
+import type { PessoaMock } from "./identidade-navegador";
 import type { SaidaEventos } from "./saida";
 
 interface DependenciasVisaoAluno {
-  readonly usuarios: () => readonly UsuarioMock[];
+  /** O aluno com vínculo ativo de aluno na empresa, lido da identidade viva. */
+  readonly aluno: (
+    empresaId: ContextoAutenticado["empresaId"],
+    usuarioId: UsuarioId,
+  ) => PessoaMock | undefined;
   readonly inicio: (
-    aluno: UsuarioMock,
+    aluno: PessoaMock,
     agora: Date,
   ) => Promise<InicioAdministrativo>;
   readonly ordemCatalogo: (
-    aluno: UsuarioMock,
+    aluno: PessoaMock,
     agora: Date,
   ) => Promise<OrdemCatalogo>;
   readonly saida: SaidaEventos;
@@ -33,20 +37,13 @@ export const criarRotasVisaoAluno = (
     contexto: ContextoAutenticado,
     usuarioId: UsuarioId,
     recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
-    projetar: (aluno: UsuarioMock, agora: Date) => Promise<T>,
+    projetar: (aluno: PessoaMock, agora: Date) => Promise<T>,
   ): Promise<T> => {
     const podeVisualizar =
       contexto.papeis.includes("admin") ||
       contexto.papeis.includes("plataforma");
     const aluno = podeVisualizar
-      ? dependencias
-          .usuarios()
-          .find(
-            (candidato) =>
-              candidato.empresaId === contexto.empresaId &&
-              candidato.id === usuarioId &&
-              candidato.papeis.includes("aluno"),
-          )
+      ? dependencias.aluno(contexto.empresaId, usuarioId)
       : undefined;
     const agora = new Date();
     dependencias.saida.registrar(contexto.empresaId, agora, {
