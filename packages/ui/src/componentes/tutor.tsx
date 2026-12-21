@@ -224,9 +224,6 @@ function AvaliarResposta({
   );
 }
 
-const megabytes = (bytes: number) =>
-  `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(bytes / 1_000_000)} MB`;
-
 /** O filtro do aparelho é parte do visual: o aluno vê se ele está de pé. */
 function SituacaoFiltro({
   estado,
@@ -236,19 +233,9 @@ function SituacaoFiltro({
   tentarDeNovo: () => void;
 }) {
   switch (estado.fase) {
+    // O filtro se prepara em segundo plano; a pergunta espera por ele ao enviar.
     case "parado":
     case "carregando":
-      return (
-        <p
-          role="status"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
-        >
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          {estado.fase === "carregando" && estado.total > 0
-            ? `Preparando o filtro de dados pessoais neste aparelho: ${megabytes(estado.carregado)} de ${megabytes(estado.total)}.`
-            : "Preparando o filtro de dados pessoais neste aparelho."}
-        </p>
-      );
     case "pronto":
       return (
         <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -324,7 +311,7 @@ export function PainelTutor({
       pergunta === "" ||
       fase !== "livre" ||
       apagamentoEmAndamento ||
-      estado.fase !== "pronto"
+      estado.fase === "falhou"
     )
       return;
     setErro(null);
@@ -475,7 +462,7 @@ export function PainelTutor({
   };
 
   const ocupado = fase !== "livre" || apagamentoEmAndamento;
-  const podeEnviar = estado.fase === "pronto" && !ocupado;
+  const podeEnviar = estado.fase !== "falhou" && !ocupado;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
