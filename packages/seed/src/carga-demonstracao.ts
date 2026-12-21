@@ -108,7 +108,9 @@ export const lerConfiguracaoCarga = () => {
     }),
   );
   const credenciais = obrigatoria("MIDIA_UPLOAD");
-  const armazenamento = prepararArmazenamentoMidiaLocal(credenciais);
+  const armazenamento = Effect.runSync(
+    prepararArmazenamentoMidiaLocal(credenciais),
+  );
   const embeddings = criarEmbeddingsCarga(
     obrigatoria("MIND_CARGA_IA_CONTA"),
     Redacted.make(obrigatoria("MIND_CARGA_IA_CHAVE")),

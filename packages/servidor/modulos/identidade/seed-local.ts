@@ -10,7 +10,7 @@ import { carregarIdentidadesLocais, lerSenhaDemo } from "./carga-local";
 
 BunRuntime.runMain(
   Effect.gen(function* () {
-    const banco = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
+    const banco = yield* nomeBancoDaIssue(process.env["MIND_ISSUE"]);
     const url = `postgres://mind_app@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`;
     yield* carregarIdentidadesLocais(
       url,

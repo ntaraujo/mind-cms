@@ -3,13 +3,15 @@ import {
   hostPostgresLocal,
   portaPostgresLocal,
 } from "../../servidor/src/banco/config-local";
+import { Effect } from "effect";
+
 import {
   carregarDemonstracao,
   lerConfiguracaoCarga,
 } from "./carga-demonstracao";
 
 const configuracao = lerConfiguracaoCarga();
-const bancoLocal = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
+const bancoLocal = Effect.runSync(nomeBancoDaIssue(process.env["MIND_ISSUE"]));
 const destino = `${hostPostgresLocal}:${portaPostgresLocal}/${bancoLocal}`;
 
 await import("../../servidor/src/banco/reset-local");
