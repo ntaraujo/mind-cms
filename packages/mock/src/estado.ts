@@ -46,7 +46,7 @@ interface DadosAluno {
     { readonly id: MatriculaId; readonly em: Date }
   >;
   readonly aulas: Map<AulaId, RegistroAula>;
-  certificados: Certificado[];
+  readonly certificados: Certificado[];
   readonly reflexoes: Reflexao[];
   metaSemanal: number | null;
 }
@@ -114,9 +114,8 @@ export const duracaoDoVideo = (aula: AulaCatalogo): number => {
  */
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
-  readonly #alunos = new Map<UsuarioId, DadosAluno>();
+  #estado = { alunos: new Map<UsuarioId, DadosAluno>(), sequencia: 0 };
   readonly #saida: SaidaEventos;
-  #sequencia = 0;
 
   readonly #empresas: EmpresasMock;
 
@@ -133,7 +132,7 @@ export class EstadoProgresso {
     saida.ouvir((evento) => {
       if (evento.tipo !== "presenca.registrada") return;
       const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
-      const aluno = this.#alunos.get(usuarioId);
+      const aluno = this.#estado.alunos.get(usuarioId);
       const aula = this.#catalogo.aulas.get(aulaId);
       if (
         aluno === undefined ||
@@ -155,12 +154,12 @@ export class EstadoProgresso {
   }
 
   adicionarUsuario(usuario: PessoaMock): void {
-    if (!this.#alunos.has(usuario.id)) this.#semear(usuario);
+    if (!this.#estado.alunos.has(usuario.id)) this.#semear(usuario);
   }
 
   excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId): void {
-    if (this.#alunos.get(usuarioId)?.usuario.empresaId === empresaId) {
-      this.#alunos.delete(usuarioId);
+    if (this.#estado.alunos.get(usuarioId)?.usuario.empresaId === empresaId) {
+      this.#estado.alunos.delete(usuarioId);
     }
   }
 
@@ -182,7 +181,7 @@ export class EstadoProgresso {
   }
 
   aluno(usuarioId: UsuarioId): DadosAluno {
-    const aluno = this.#alunos.get(usuarioId);
+    const aluno = this.#estado.alunos.get(usuarioId);
     if (aluno === undefined) {
       throw new Error(`Aluno ${usuarioId} não existe no mock`);
     }
@@ -190,7 +189,7 @@ export class EstadoProgresso {
   }
 
   alunos(): readonly DadosAluno[] {
-    return [...this.#alunos.values()];
+    return [...this.#estado.alunos.values()];
   }
 
   progressoAula(usuarioId: UsuarioId, aula: AulaCatalogo): ProgressoAula {
@@ -255,7 +254,7 @@ export class EstadoProgresso {
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
   ): ProgressoDoAluno | null {
-    const aluno = this.#alunos.get(usuarioId);
+    const aluno = this.#estado.alunos.get(usuarioId);
     if (
       aluno === undefined ||
       aluno.usuario.empresaId !== empresaId ||
@@ -322,9 +321,9 @@ export class EstadoProgresso {
   matricular(usuarioId: UsuarioId, curso: CursoCatalogo, agora: Date): void {
     const aluno = this.aluno(usuarioId);
     if (aluno.matriculas.has(curso.base.id)) return;
-    this.#sequencia += 1;
+    this.#estado.sequencia += 1;
     aluno.matriculas.set(curso.base.id, {
-      id: matriculaIdSchema.parse(`matricula-${this.#sequencia}`),
+      id: matriculaIdSchema.parse(`matricula-${this.#estado.sequencia}`),
       em: agora,
     });
     this.#emitir(aluno, agora, {
@@ -381,9 +380,9 @@ export class EstadoProgresso {
     if (pergunta === undefined || pergunta.tipo !== "reflita") {
       throw new Error(`Aula sem pergunta de reflexão: ${aula.resumo.id}`);
     }
-    this.#sequencia += 1;
+    this.#estado.sequencia += 1;
     const reflexao: Reflexao = {
-      id: reflexaoIdSchema.parse(`reflexao-${this.#sequencia}`),
+      id: reflexaoIdSchema.parse(`reflexao-${this.#estado.sequencia}`),
       aulaId: aula.resumo.id,
       cursoId: aula.cursoId,
       pergunta: pergunta.pergunta,
@@ -484,12 +483,12 @@ export class EstadoProgresso {
     aula: AulaCatalogo,
     agora: Date,
   ): RegistroAula {
-    const aluno = this.aluno(usuarioId);
     const curso = this.#catalogo.cursos.get(aula.cursoId);
     if (curso === undefined) {
       throw new Error(`Aula ${aula.resumo.id} cita curso fora do catálogo`);
     }
     this.matricular(usuarioId, curso, agora);
+    const aluno = this.aluno(usuarioId);
     const existente = aluno.aulas.get(aula.resumo.id);
     if (existente !== undefined) {
       existente.atualizadaEm = agora;
@@ -507,7 +506,11 @@ export class EstadoProgresso {
       tipo: "aula.iniciada",
       payload: this.#vinculoAula(aluno, aula),
     });
-    return registro;
+    const atual = this.aluno(usuarioId).aulas.get(aula.resumo.id);
+    if (atual === undefined) {
+      throw new Error(`Aula ${aula.resumo.id} ausente após início`);
+    }
+    return atual;
   }
 
   #concluir(
@@ -535,21 +538,31 @@ export class EstadoProgresso {
       agora,
       fatos,
     );
-    const certificadosAtualizados = [...aluno.certificados, ...certificados];
-    const lote = this.#saida.prepararLote(
+    const aulas = new Map(aluno.aulas);
+    aulas.set(aula.resumo.id, {
+      ...registro,
+      situacao: "concluida",
+      concluidaEm: agora,
+      atualizadaEm: agora,
+    });
+    const alunos = new Map(this.#estado.alunos);
+    alunos.set(usuarioId, {
+      ...aluno,
+      aulas,
+      certificados: [...aluno.certificados, ...certificados],
+    });
+    const estado = { alunos, sequencia };
+    this.#saida.registrarLote(
       fatos.map((conteudo) => ({
         empresa: aluno.usuario.empresaId,
         agora,
         conteudo,
       })),
+      () => {
+        this.#estado = estado;
+        return undefined;
+      },
     );
-    lote.confirmar();
-    registro.situacao = "concluida";
-    registro.concluidaEm = agora;
-    registro.atualizadaEm = agora;
-    aluno.certificados = certificadosAtualizados;
-    this.#sequencia = sequencia;
-    lote.entregar();
     return certificados;
   }
 
@@ -568,11 +581,11 @@ export class EstadoProgresso {
       );
     const curso = this.#catalogo.cursos.get(cursoId);
     if (curso === undefined || !concluido(curso)) {
-      return { certificados: [], sequencia: this.#sequencia };
+      return { certificados: [], sequencia: this.#estado.sequencia };
     }
 
     const emitidos: Certificado[] = [];
-    let sequencia = this.#sequencia;
+    let sequencia = this.#estado.sequencia;
     const novoCertificadoId = () => {
       sequencia += 1;
       return certificadoIdSchema.parse(`certificado-${sequencia}`);
@@ -699,7 +712,7 @@ export class EstadoProgresso {
       reflexoes: [],
       metaSemanal: usuario.metaSemanal,
     };
-    this.#alunos.set(usuario.id, aluno);
+    this.#estado.alunos.set(usuario.id, aluno);
     if (!usuario.papeis.includes("aluno")) return;
     const agora = Date.now();
     const quando = (diasAtras: number) => new Date(agora - diasAtras * DIA_MS);

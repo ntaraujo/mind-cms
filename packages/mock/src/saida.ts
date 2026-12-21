@@ -97,13 +97,15 @@ export class SaidaEventos {
       ...conteudo,
     });
     const pendente = prepararPendente(evento);
-    const lote = this.#preparar([pendente]);
-    lote.confirmar();
-    lote.entregar();
+    this.#projecao = this.#preparar([pendente]);
+    this.#despachar();
     return pendente.resultado;
   }
 
-  prepararLote(fatos: readonly FatoSaidaMock[]) {
+  registrarLote(
+    fatos: readonly FatoSaidaMock[],
+    confirmarEstado: () => undefined,
+  ) {
     const pendentes = fatos.map(({ empresa, agora, conteudo }, indice) =>
       prepararPendente(
         structuredClone({
@@ -113,14 +115,12 @@ export class SaidaEventos {
         }),
       ),
     );
-    return this.#preparar(pendentes);
-  }
-
-  registrarLote(fatos: readonly FatoSaidaMock[]) {
-    const lote = this.prepararLote(fatos);
-    lote.confirmar();
-    lote.entregar();
-    return lote.resultados;
+    const projecao = this.#preparar(pendentes);
+    const resultados = pendentes.map(({ resultado }) => resultado);
+    confirmarEstado();
+    this.#projecao = projecao;
+    this.#despachar();
+    return resultados;
   }
 
   registrarConfiguracaoGlobal(
@@ -134,9 +134,8 @@ export class SaidaEventos {
       payload,
     } satisfies EventoConfiguracaoGlobal);
     const pendente = prepararPendente(evento);
-    const lote = this.#preparar([pendente]);
-    lote.confirmar();
-    lote.entregar();
+    this.#projecao = this.#preparar([pendente]);
+    this.#despachar();
     return pendente.resultado;
   }
 
@@ -155,26 +154,7 @@ export class SaidaEventos {
       [...anterior.eventos, ...pendentes.map(({ evento }) => evento)],
       [...anterior.pendentes, ...pendentes],
     );
-    const resultados = pendentes.map(({ resultado }) => resultado);
-    let confirmada = false;
-    let entregue = false;
-    return {
-      resultados,
-      confirmar: () => {
-        if (confirmada || this.#projecao !== anterior) {
-          throw new Error("Lote já confirmado ou projeção de saída alterada");
-        }
-        this.#projecao = projecao;
-        confirmada = true;
-      },
-      entregar: () => {
-        if (!confirmada || entregue) {
-          throw new Error("Lote não confirmado ou já entregue");
-        }
-        entregue = true;
-        this.#despachar();
-      },
-    };
+    return projecao;
   }
 
   #despachar() {
