@@ -1,5 +1,5 @@
-import { ORPCError } from "@orpc/server";
-import { Cause, Effect, Stream } from "effect";
+import { ORPCError, streamToEventIterator } from "@orpc/server";
+import { Data, Effect, Queue, Stream } from "effect";
 
 import {
   contrato,
@@ -56,6 +56,16 @@ interface CaixaDoAluno {
     { id: AparelhoNotificacaoId; inscricao: InscricaoPush }
   >;
 }
+
+/** A confirmação de presença não respondeu dentro do prazo. */
+export class PrazoConfirmacaoPresenca extends Data.TaggedError(
+  "PrazoConfirmacaoPresenca",
+)<{ readonly prazo: string }> {}
+
+/** A confirmação de presença pela rota de Eventos ao vivo falhou. */
+export class FalhaConfirmacaoPresenca extends Data.TaggedError(
+  "FalhaConfirmacaoPresenca",
+)<{ readonly causa: unknown }> {}
 
 /** Leituras mínimas, posteriores ao commit, sem uma sessão de aluno. */
 export interface PortasNotificacoesMock extends LeiturasNotificacoes {
@@ -454,14 +464,18 @@ export const criarMockNotificacoes = (
       ),
     })),
     marcarLida: autenticada(rotas.marcarLida).handler(
-      ({ context, input, errors }) => {
-        const notificacao = caixaDe(
-          context.empresaId,
-          context.usuarioId,
-        ).itens.find((item) => item.id === input.notificacaoId);
-        if (notificacao === undefined) throw errors.NAO_ENCONTRADO();
-        return marcar(context, notificacao);
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const notificacao = caixaDe(
+              context.empresaId,
+              context.usuarioId,
+            ).itens.find((item) => item.id === input.notificacaoId);
+            if (notificacao === undefined)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            return marcar(context, notificacao);
+          }),
+        ),
     ),
     marcarTodasLidas: autenticada(rotas.marcarTodasLidas).handler(
       ({ context }) => {
@@ -474,65 +488,64 @@ export const criarMockNotificacoes = (
       },
     ),
     acaoRapida: autenticada(rotas.acaoRapida).handler(
-      async ({ context, input, errors, signal }) => {
-        const notificacao = caixaDe(
-          context.empresaId,
-          context.usuarioId,
-        ).itens.find((item) => item.id === input.notificacaoId);
-        if (notificacao === undefined) throw errors.NAO_ENCONTRADO();
-        const { acaoRapida } = notificacao;
-        if (acaoRapida === null) {
-          if (
-            caixaDe(context.empresaId, context.usuarioId).acoesOriginais.has(
-              notificacao.id,
-            )
-          )
-            return marcar(context, notificacao);
-          throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
-        }
-        const controle = new AbortController();
-        const cancelar = () => controle.abort(signal?.reason);
-        signal?.addEventListener("abort", cancelar, { once: true });
-        if (signal?.aborted === true) cancelar();
-        const prazo = new Error("Prazo da confirmação de presença excedido");
-        let temporizador: ReturnType<typeof setTimeout> | null = null;
-        await Effect.runPromise(
-          Effect.tryPromise({
-            try: () =>
-              Promise.race([
+      ({ context, input, errors, signal }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const notificacao = caixaDe(
+              context.empresaId,
+              context.usuarioId,
+            ).itens.find((item) => item.id === input.notificacaoId);
+            if (notificacao === undefined)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            const { acaoRapida } = notificacao;
+            if (acaoRapida === null) {
+              if (
+                caixaDe(
+                  context.empresaId,
+                  context.usuarioId,
+                ).acoesOriginais.has(notificacao.id)
+              )
+                return marcar(context, notificacao);
+              return yield* Effect.fail(
+                errors.CONFLITO({ message: "Esta notificação não tem ação" }),
+              );
+            }
+            // O fim da requisição interrompe a espera e cancela a inscrição.
+            yield* Effect.tryPromise({
+              try: (sinal) =>
                 eventosAoVivo.inscrever(
                   { eventoId: acaoRapida.eventoId },
-                  { signal: controle.signal },
+                  { signal: sinal },
                 ),
-                new Promise<never>((_, rejeitar) => {
-                  temporizador = setTimeout(() => {
-                    rejeitar(prazo);
-                    controle.abort(prazo);
-                  }, 30_000);
-                }),
-              ]),
-            catch: (erro) => {
-              if (erro instanceof ORPCError && erro.code === "NAO_ENCONTRADO")
-                return errors.NAO_ENCONTRADO({ cause: erro });
-              if (erro instanceof ORPCError && erro.code === "CONFLITO")
-                return errors.CONFLITO({ message: erro.message, cause: erro });
-              return erro;
-            },
-          }).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                signal?.removeEventListener("abort", cancelar);
-                if (temporizador !== null) clearTimeout(temporizador);
+              catch: (erro) => {
+                if (erro instanceof ORPCError && erro.code === "NAO_ENCONTRADO")
+                  return errors.NAO_ENCONTRADO({ cause: erro });
+                if (erro instanceof ORPCError && erro.code === "CONFLITO")
+                  return errors.CONFLITO({
+                    message: erro.message,
+                    cause: erro,
+                  });
+                return new FalhaConfirmacaoPresenca({ causa: erro });
+              },
+            }).pipe(
+              Effect.timeoutOrElse({
+                duration: "30 seconds",
+                orElse: () =>
+                  Effect.fail(
+                    new PrazoConfirmacaoPresenca({ prazo: "30 seconds" }),
+                  ),
               }),
-            ),
-          ),
-        );
-        const atual = caixaDe(context.empresaId, context.usuarioId).itens.find(
-          (item) => item.id === input.notificacaoId,
-        );
-        if (atual === undefined) throw errors.NAO_ENCONTRADO();
-        return marcar(context, { ...atual, acaoRapida: null });
-      },
+            );
+            const atual = caixaDe(
+              context.empresaId,
+              context.usuarioId,
+            ).itens.find((item) => item.id === input.notificacaoId);
+            if (atual === undefined)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            return marcar(context, { ...atual, acaoRapida: null });
+          }),
+          { signal },
+        ),
     ),
     preferencias: autenticada(rotas.preferencias).handler(
       ({ context }) =>
@@ -544,73 +557,62 @@ export const criarMockNotificacoes = (
         return input;
       },
     ),
-    acompanhar: autenticada(rotas.acompanhar).handler(async function* ({
-      context,
-      input,
-      errors,
-      signal,
-    }) {
-      const fila: Notificacao[] = [];
-      let acordar: (() => void) | null = null;
-      const ouvinte = (notificacao: Notificacao) => {
-        fila.push(notificacao);
-        if (acordar !== null) acordar();
-      };
-      const { ouvintes, itens } = caixaDe(context.empresaId, context.usuarioId);
-      // Espera o próximo aviso ou o fim da conexão; não há intervalo.
-      const esperarAviso = Effect.promise(
-        () =>
-          new Promise<void>((resolver) => {
-            function encerrarEspera() {
-              signal?.removeEventListener("abort", encerrarEspera);
-              resolver();
+    acompanhar: autenticada(rotas.acompanhar).handler(
+      ({ context, input, errors, signal }) => {
+        const { ouvintes, itens } = caixaDe(
+          context.empresaId,
+          context.usuarioId,
+        );
+        // Cada notificação nova chega pelo ouvinte; não há intervalo. O
+        // ouvinte e a escuta do fim da conexão vivem enquanto o fluxo vive.
+        const avisos = Stream.callback<
+          Notificacao,
+          ReturnType<typeof errors.ENTRADA_INVALIDA>
+        >((fila) =>
+          Effect.gen(function* () {
+            const ouvinte = (notificacao: Notificacao) => {
+              Queue.offerUnsafe(fila, notificacao);
+            };
+            yield* Effect.acquireRelease(
+              Effect.sync(() => {
+                ouvintes.add(ouvinte);
+              }),
+              () =>
+                Effect.sync(() => {
+                  ouvintes.delete(ouvinte);
+                }),
+            );
+            if (signal !== undefined) {
+              const encerrar = () => {
+                Queue.endUnsafe(fila);
+              };
+              yield* Effect.acquireRelease(
+                Effect.sync(() => {
+                  signal.addEventListener("abort", encerrar, { once: true });
+                  if (signal.aborted) encerrar();
+                }),
+                () =>
+                  Effect.sync(() => {
+                    signal.removeEventListener("abort", encerrar);
+                  }),
+              );
             }
-            acordar = encerrarEspera;
-            signal?.addEventListener("abort", encerrarEspera, { once: true });
-          }),
-      ).pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            acordar = null;
-          }),
-        ),
-      );
-      const proximoAviso: Effect.Effect<Notificacao, Cause.Done> =
-        Effect.suspend(() => {
-          if (signal !== undefined && signal.aborted) return Cause.done();
-          const proxima = fila.shift();
-          if (proxima !== undefined) return Effect.succeed(proxima);
-          return Effect.andThen(esperarAviso, proximoAviso);
-        });
-      // O ouvinte vive enquanto o fluxo vive: sai no fim, na falha e no
-      // cancelamento, como o antigo finally.
-      const avisos = Stream.unwrap(
-        Effect.acquireRelease(
-          Effect.sync(() => {
-            ouvintes.add(ouvinte);
-          }),
-          () =>
-            Effect.sync(() => {
-              ouvintes.delete(ouvinte);
-            }),
-        ).pipe(
-          Effect.andThen(() => {
             const indice =
               input.cursor === null
                 ? -1
                 : itens.findIndex((item) => item.id === input.cursor);
             if (input.cursor !== null && indice === -1)
-              return Effect.fail(
+              return yield* Effect.fail(
                 errors.ENTRADA_INVALIDA({
                   message: "Cursor de notificação inválido para esta sessão",
                 }),
               );
-            fila.push(...itens.slice(indice + 1));
-            return Effect.succeed(Stream.fromEffectRepeat(proximoAviso));
+            for (const item of itens.slice(indice + 1))
+              Queue.offerUnsafe(fila, item);
           }),
-        ),
-      );
-      yield* Stream.toAsyncIterable(avisos);
-    }),
+        );
+        return streamToEventIterator(Stream.toReadableStream(avisos));
+      },
+    ),
   };
 };

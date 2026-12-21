@@ -1,7 +1,6 @@
 import {
   arquivoMidiaIdSchema,
   contrato,
-  errosLeituraMidia,
   type ArquivoMidiaId,
   type EmpresaId,
   type ContextoAutenticado,
@@ -9,8 +8,7 @@ import {
   type RegistroArquivoMidia,
 } from "@mind/contrato";
 
-import { ORPCError } from "@orpc/server";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import type { Definidores, ResolvedorContextos } from "./contexto";
 import type { SaidaEventos } from "./saida";
@@ -114,10 +112,36 @@ const montarUrlAssinada = (
   return url.toString();
 };
 
+/** A autorização chega pelo cliente do contrato do Conteúdo. */
 export type AutorizarCatalogoMock = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => DecisaoCatalogoMidia | Promise<DecisaoCatalogoMidia>;
+) => Promise<DecisaoCatalogoMidia>;
+
+/** A leitura de empresas pelo cliente do contrato falhou. */
+export class FalhaLeituraEmpresaMidia extends Data.TaggedError(
+  "FalhaLeituraEmpresaMidia",
+)<{ readonly causa: unknown }> {}
+
+/** A autorização de catálogo pelo cliente do Conteúdo falhou. */
+export class FalhaAutorizacaoCatalogoMidia extends Data.TaggedError(
+  "FalhaAutorizacaoCatalogoMidia",
+)<{ readonly causa: unknown }> {}
+
+/** O arquivo do acervo não pôde ser lido; `causa` traz o motivo. */
+export class ArquivoAcervoMidiaIndisponivel extends Data.TaggedError(
+  "ArquivoAcervoMidiaIndisponivel",
+)<{ readonly caminho: string; readonly causa: unknown }> {}
+
+/** A validade pedida venceu antes de a URL de leitura ser emitida. */
+export class PrazoLeituraMidiaExpirado extends Data.TaggedError(
+  "PrazoLeituraMidiaExpirado",
+)<{ readonly arquivoId: ArquivoMidiaId }> {}
+
+/** A legenda do Tutor não pôde ser lida; `causa` traz o motivo. */
+export class FalhaLeituraLegendaTutorMidia extends Data.TaggedError(
+  "FalhaLeituraLegendaTutorMidia",
+)<{ readonly arquivoId: ArquivoMidiaId; readonly causa: unknown }> {}
 
 export const criarMidiaMock = (
   { autenticada }: Definidores,
@@ -238,301 +262,355 @@ export const criarMidiaMock = (
     return registroFicticio(id);
   };
 
-  const receberUpload = async (pedido: Request): Promise<Response> => {
-    if (!pertenceAoUploadMock(pedido, origem, transporte))
-      return new Response(null, { status: 404 });
-    if (pedido.method !== "PUT")
-      return new Response(null, { status: 405, headers: { allow: "PUT" } });
-    const contexto = autenticar();
-    const sessao = lerSessao();
-    if (contexto === null || sessao === null)
-      return new Response(null, { status: 401 });
-    if (!contexto.papeis.includes("plataforma"))
-      return new Response(null, { status: 403 });
-    const pendente = uploadsPendentes.get(pedido.url);
-    if (
-      pendente === undefined ||
-      pendente.sessao !== sessao ||
-      (pendente.empresaId !== null && pendente.empresaId !== contexto.empresaId)
-    )
-      return new Response(null, { status: 404 });
-    const restanteMs = pendente.expiraEmMs - Date.now();
-    if (restanteMs <= 0) return new Response(null, { status: 410 });
-    if (
-      pedido.headers.get("if-none-match") !== "*" ||
-      pendente.estado.tipo !== "reservado"
-    ) {
-      return new Response(null, { status: 412 });
-    }
-    if (pedido.headers.get("content-type") !== pendente.contentType)
-      return new Response(null, { status: 415 });
-    pendente.estado = { tipo: "recebendo" };
-    const corpo = await lerCorpoUpload(pedido, restanteMs);
-    if (
-      corpo.tipo !== "recebido" ||
-      Date.now() >= pendente.expiraEmMs ||
-      lerSessao() !== sessao
-    ) {
-      pendente.estado = { tipo: "reservado" };
-      const status =
-        corpo.tipo === "vencido" || Date.now() >= pendente.expiraEmMs
-          ? 408
-          : lerSessao() !== sessao
-            ? 401
-            : 400;
-      return corpo.tipo === "falhou"
-        ? responderFalhaLeitura(corpo, status)
-        : new Response(null, { status });
-    }
-    const autorizado = autenticar();
-    if (autorizado === null || !autorizado.papeis.includes("plataforma")) {
-      pendente.estado = { tipo: "reservado" };
-      return new Response(null, { status: 403 });
-    }
-    pendente.estado = { tipo: "recebido", bytes: corpo.bytes };
-    return new Response(null, { status: 201 });
-  };
+  const receberUploadEfeito = (pedido: Request) =>
+    Effect.gen(function* () {
+      if (!pertenceAoUploadMock(pedido, origem, transporte))
+        return new Response(null, { status: 404 });
+      if (pedido.method !== "PUT")
+        return new Response(null, { status: 405, headers: { allow: "PUT" } });
+      const contexto = autenticar();
+      const sessao = lerSessao();
+      if (contexto === null || sessao === null)
+        return new Response(null, { status: 401 });
+      if (!contexto.papeis.includes("plataforma"))
+        return new Response(null, { status: 403 });
+      const pendente = uploadsPendentes.get(pedido.url);
+      if (
+        pendente === undefined ||
+        pendente.sessao !== sessao ||
+        (pendente.empresaId !== null &&
+          pendente.empresaId !== contexto.empresaId)
+      )
+        return new Response(null, { status: 404 });
+      const restanteMs = pendente.expiraEmMs - Date.now();
+      if (restanteMs <= 0) return new Response(null, { status: 410 });
+      if (
+        pedido.headers.get("if-none-match") !== "*" ||
+        pendente.estado.tipo !== "reservado"
+      ) {
+        return new Response(null, { status: 412 });
+      }
+      if (pedido.headers.get("content-type") !== pendente.contentType)
+        return new Response(null, { status: 415 });
+      pendente.estado = { tipo: "recebendo" };
+      const corpo = yield* lerCorpoUpload(pedido, restanteMs);
+      if (
+        corpo.tipo !== "recebido" ||
+        Date.now() >= pendente.expiraEmMs ||
+        lerSessao() !== sessao
+      ) {
+        pendente.estado = { tipo: "reservado" };
+        const status =
+          corpo.tipo === "vencido" || Date.now() >= pendente.expiraEmMs
+            ? 408
+            : lerSessao() !== sessao
+              ? 401
+              : 400;
+        return corpo.tipo === "falhou"
+          ? responderFalhaLeitura(corpo, status)
+          : new Response(null, { status });
+      }
+      const autorizado = autenticar();
+      if (autorizado === null || !autorizado.papeis.includes("plataforma")) {
+        pendente.estado = { tipo: "reservado" };
+        return new Response(null, { status: 403 });
+      }
+      pendente.estado = { tipo: "recebido", bytes: corpo.bytes };
+      return new Response(null, { status: 201 });
+    });
+
+  /** Fronteira com quem hospeda o mock: responde a um `fetch` de upload. */
+  const receberUpload = (pedido: Request) =>
+    Effect.runPromise(receberUploadEfeito(pedido));
 
   const criarRotas = (
     autenticada: Definidores["autenticada"],
     autorizarCatalogo: AutorizarCatalogoMock,
   ) => ({
     verificarGravacao: autenticada(contrato.midia.verificarGravacao).handler(
-      async ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma"))
-          throw errors.SEM_PERMISSAO();
-        if (!(await empresaExiste(input.empresaId)))
-          throw errors.NAO_ENCONTRADO();
-        const registro = buscarRegistro(input.arquivoId);
-        if (
-          registro === undefined ||
-          registro.tipo !== "video" ||
-          (registro.escopo === "privada" &&
-            registro.empresaId !== input.empresaId)
-        )
-          throw errors.NAO_ENCONTRADO();
-        return null;
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("plataforma"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const existe = yield* Effect.tryPromise({
+              try: () => empresaExiste(input.empresaId),
+              catch: (causa) => new FalhaLeituraEmpresaMidia({ causa }),
+            });
+            if (!existe) return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            const registro = buscarRegistro(input.arquivoId);
+            if (
+              registro === undefined ||
+              registro.tipo !== "video" ||
+              (registro.escopo === "privada" &&
+                registro.empresaId !== input.empresaId)
+            )
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            return null;
+          }),
+        ),
     ),
     pedirUrlUpload: autenticada(contrato.midia.pedirUrlUpload).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma")) {
-          throw errors.SEM_PERMISSAO();
-        }
-        const arquivoId = arquivoMidiaIdSchema.parse(crypto.randomUUID());
-        const empresaId =
-          input.escopo === "catalogo" ? null : context.empresaId;
-        const pasta = empresaId === null ? "catalogo" : empresaId;
-        const chaveR2 = `midia/${pasta}/${arquivoId}/${input.nomeArquivo}`;
-        const sessao = lerSessao();
-        if (sessao === null) throw errors.NAO_AUTENTICADO();
-        const validadeMs = 900_000;
-        const expiraEmMs = Date.now() + validadeMs;
-        const expiraEm = new Date(expiraEmMs).toISOString();
-        const urlUpload = urlUploadMock(arquivoId, origem, transporte);
-        // A remoção única no vencimento libera a reserva e os bytes órfãos.
-        const temporizador = setTimeout(
-          () => uploadsPendentes.delete(urlUpload),
-          validadeMs,
-        );
-        uploadsPendentes.set(urlUpload, {
-          nomeArquivo: input.nomeArquivo,
-          contentType: input.contentType,
-          empresaId,
-          chaveR2,
-          sessao,
-          expiraEmMs,
-          temporizador,
-          estado: { tipo: "reservado" },
-        });
-        return {
-          arquivoId,
-          cabecalhosUpload: {
-            "content-type": input.contentType,
-            "if-none-match": "*",
-          },
-          urlUpload,
-          expiraEm,
-        };
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("plataforma"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const arquivoId = arquivoMidiaIdSchema.parse(crypto.randomUUID());
+            const empresaId =
+              input.escopo === "catalogo" ? null : context.empresaId;
+            const pasta = empresaId === null ? "catalogo" : empresaId;
+            const chaveR2 = `midia/${pasta}/${arquivoId}/${input.nomeArquivo}`;
+            const sessao = lerSessao();
+            if (sessao === null)
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            const validadeMs = 900_000;
+            const expiraEmMs = Date.now() + validadeMs;
+            const expiraEm = new Date(expiraEmMs).toISOString();
+            const urlUpload = urlUploadMock(arquivoId, origem, transporte);
+            // A remoção única no vencimento libera a reserva e os bytes órfãos.
+            const temporizador = setTimeout(
+              () => uploadsPendentes.delete(urlUpload),
+              validadeMs,
+            );
+            uploadsPendentes.set(urlUpload, {
+              nomeArquivo: input.nomeArquivo,
+              contentType: input.contentType,
+              empresaId,
+              chaveR2,
+              sessao,
+              expiraEmMs,
+              temporizador,
+              estado: { tipo: "reservado" },
+            });
+            return {
+              arquivoId,
+              cabecalhosUpload: {
+                "content-type": input.contentType,
+                "if-none-match": "*",
+              },
+              urlUpload,
+              expiraEm,
+            };
+          }),
+        ),
     ),
 
     confirmarUpload: autenticada(contrato.midia.confirmarUpload).handler(
-      ({ context, input, errors }) => {
-        if (!context.papeis.includes("plataforma")) {
-          throw errors.SEM_PERMISSAO();
-        }
-        const confirmado = registros.get(input.arquivoId);
-        const empresaId =
-          input.escopo === "catalogo" ? null : context.empresaId;
-        if (confirmado?.empresaId === empresaId) {
-          throw errors.CONFLITO();
-        }
-        const urlUpload = urlUploadMock(input.arquivoId, origem, transporte);
-        const pendente = uploadsPendentes.get(urlUpload);
-        if (
-          pendente === undefined ||
-          pendente.empresaId !== empresaId ||
-          pendente.nomeArquivo !== input.nomeArquivo ||
-          pendente.sessao !== lerSessao() ||
-          pendente.expiraEmMs <= Date.now()
-        ) {
-          throw errors.NAO_ENCONTRADO();
-        }
-        if (pendente.estado.tipo !== "recebido") throw errors.CONFLITO();
-        if (pendente.estado.bytes.size !== input.tamanhoBytes)
-          throw errors.ENTRADA_INVALIDA();
-        if (
-          input.tipo === "video" &&
-          pendente.contentType.split(";")[0]?.trim().toLowerCase() !==
-            "video/mp4"
-        ) {
-          throw errors.ENTRADA_INVALIDA();
-        }
-        const registro: RegistroArquivoMidia = {
-          id: input.arquivoId,
-          ...(input.escopo === "catalogo"
-            ? { escopo: "catalogo", empresaId: null }
-            : { escopo: "privada", empresaId: context.empresaId }),
-          tipo: input.tipo,
-          tamanhoBytes: input.tamanhoBytes,
-          duracaoSegundos: input.duracaoSegundos,
-          criadoEm: new Date().toISOString(),
-        };
-        registros.set(registro.id, {
-          ...registro,
-          chaveR2: pendente.chaveR2,
-          conteudo: pendente.estado.bytes.slice(
-            0,
-            pendente.estado.bytes.size,
-            pendente.contentType,
-          ),
-        });
-        clearTimeout(pendente.temporizador);
-        uploadsPendentes.delete(urlUpload);
-        saida.registrar(context.empresaId, new Date(registro.criadoEm), {
-          tipo: "midia.enviada",
-          payload: {
-            arquivoId: registro.id,
-            tipo: registro.tipo,
-            tamanhoBytes: registro.tamanhoBytes,
-            duracaoSegundos: registro.duracaoSegundos,
-          },
-        });
-        return registro;
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("plataforma"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const confirmado = registros.get(input.arquivoId);
+            const empresaId =
+              input.escopo === "catalogo" ? null : context.empresaId;
+            if (confirmado?.empresaId === empresaId)
+              return yield* Effect.fail(errors.CONFLITO());
+            const urlUpload = urlUploadMock(
+              input.arquivoId,
+              origem,
+              transporte,
+            );
+            const pendente = uploadsPendentes.get(urlUpload);
+            if (
+              pendente === undefined ||
+              pendente.empresaId !== empresaId ||
+              pendente.nomeArquivo !== input.nomeArquivo ||
+              pendente.sessao !== lerSessao() ||
+              pendente.expiraEmMs <= Date.now()
+            )
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            if (pendente.estado.tipo !== "recebido")
+              return yield* Effect.fail(errors.CONFLITO());
+            if (pendente.estado.bytes.size !== input.tamanhoBytes)
+              return yield* Effect.fail(errors.ENTRADA_INVALIDA());
+            if (
+              input.tipo === "video" &&
+              pendente.contentType.split(";")[0]?.trim().toLowerCase() !==
+                "video/mp4"
+            )
+              return yield* Effect.fail(errors.ENTRADA_INVALIDA());
+            const registro: RegistroArquivoMidia = {
+              id: input.arquivoId,
+              ...(input.escopo === "catalogo"
+                ? { escopo: "catalogo", empresaId: null }
+                : { escopo: "privada", empresaId: context.empresaId }),
+              tipo: input.tipo,
+              tamanhoBytes: input.tamanhoBytes,
+              duracaoSegundos: input.duracaoSegundos,
+              criadoEm: new Date().toISOString(),
+            };
+            registros.set(registro.id, {
+              ...registro,
+              chaveR2: pendente.chaveR2,
+              conteudo: pendente.estado.bytes.slice(
+                0,
+                pendente.estado.bytes.size,
+                pendente.contentType,
+              ),
+            });
+            clearTimeout(pendente.temporizador);
+            uploadsPendentes.delete(urlUpload);
+            saida.registrar(context.empresaId, new Date(registro.criadoEm), {
+              tipo: "midia.enviada",
+              payload: {
+                arquivoId: registro.id,
+                tipo: registro.tipo,
+                tamanhoBytes: registro.tamanhoBytes,
+                duracaoSegundos: registro.duracaoSegundos,
+              },
+            });
+            return registro;
+          }),
+        ),
     ),
 
     pedirUrlLeitura: autenticada(contrato.midia.pedirUrlLeitura).handler(
-      async ({ context, input, errors }) => {
-        if (context.papeis.length === 0) {
-          throw errors.SEM_PERMISSAO();
-        }
-        const registro = buscarRegistro(input.arquivoId);
-        if (
-          registro === undefined ||
-          (registro.escopo === "privada" &&
-            registro.empresaId !== context.empresaId)
-        ) {
-          throw errors.NAO_ENCONTRADO();
-        }
-        if (
-          registro.escopo === "catalogo" &&
-          !context.papeis.includes("plataforma")
-        ) {
-          const decisao = await autorizarCatalogo(context, input.arquivoId);
-          if (decisao === "indisponivel") {
-            throw new ORPCError("AUTORIZACAO_CATALOGO_INDISPONIVEL", {
-              ...errosLeituraMidia.AUTORIZACAO_CATALOGO_INDISPONIVEL,
-              defined: true,
-            });
-          }
-          if (decisao === "negada") {
-            throw errors.NAO_ENCONTRADO();
-          }
-        }
-        const expiraEmMs = Date.now() + input.validadeSegundos * 1000;
-        const expiraEm = new Date(expiraEmMs).toISOString();
-        if ("caminho" in registro || "conteudo" in registro) {
-          let conteudo: Blob;
-          if ("caminho" in registro) {
-            const resposta = await Effect.runPromise(
-              lerAcervoComPrazo(lerAcervo, registro.caminho, undefined),
-            );
-            if (resposta.conteudo === null)
-              throw new Error(
-                `Arquivo do acervo indisponível: ${registro.caminho}`,
-              );
-            conteudo = resposta.conteudo;
-          } else {
-            conteudo = registro.conteudo;
-          }
-          const restanteMs = expiraEmMs - Date.now();
-          if (restanteMs <= 0)
-            throw new Error(
-              "Prazo da leitura de mídia expirou durante a emissão",
-            );
-          if (transporte === "http") {
-            const capacidade = crypto.randomUUID();
-            const url = new URL("/midia/mock", origem);
-            url.searchParams.set("capacidade", capacidade);
-            leituras.set(capacidade, {
-              conteudo,
-              tipo: registro.tipo,
-              expiraEmMs,
-            });
-            setTimeout(() => leituras.delete(capacidade), restanteMs);
-            return { urlLeitura: url.href, expiraEm };
-          }
-          const urlLeitura = URL.createObjectURL(conteudo);
-          setTimeout(() => URL.revokeObjectURL(urlLeitura), restanteMs);
-          return { urlLeitura, expiraEm };
-        }
-        return {
-          urlLeitura: montarUrlAssinada(
-            registro.chaveR2,
-            input.validadeSegundos,
-            expiraEm,
-          ),
-          expiraEm,
-        };
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (context.papeis.length === 0)
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const registro = buscarRegistro(input.arquivoId);
+            if (
+              registro === undefined ||
+              (registro.escopo === "privada" &&
+                registro.empresaId !== context.empresaId)
+            )
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            if (
+              registro.escopo === "catalogo" &&
+              !context.papeis.includes("plataforma")
+            ) {
+              const decisao = yield* Effect.tryPromise({
+                try: () => autorizarCatalogo(context, input.arquivoId),
+                catch: (causa) => new FalhaAutorizacaoCatalogoMidia({ causa }),
+              });
+              if (decisao === "indisponivel")
+                return yield* Effect.fail(
+                  errors.AUTORIZACAO_CATALOGO_INDISPONIVEL(),
+                );
+              if (decisao === "negada")
+                return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            }
+            const expiraEmMs = Date.now() + input.validadeSegundos * 1000;
+            const expiraEm = new Date(expiraEmMs).toISOString();
+            if ("caminho" in registro || "conteudo" in registro) {
+              const conteudo =
+                "caminho" in registro
+                  ? yield* lerDoAcervo(registro.caminho, undefined)
+                  : registro.conteudo;
+              const restanteMs = expiraEmMs - Date.now();
+              if (restanteMs <= 0)
+                return yield* Effect.fail(
+                  new PrazoLeituraMidiaExpirado({
+                    arquivoId: input.arquivoId,
+                  }),
+                );
+              if (transporte === "http") {
+                const capacidade = crypto.randomUUID();
+                const url = new URL("/midia/mock", origem);
+                url.searchParams.set("capacidade", capacidade);
+                leituras.set(capacidade, {
+                  conteudo,
+                  tipo: registro.tipo,
+                  expiraEmMs,
+                });
+                setTimeout(() => leituras.delete(capacidade), restanteMs);
+                return { urlLeitura: url.href, expiraEm };
+              }
+              const urlLeitura = URL.createObjectURL(conteudo);
+              setTimeout(() => URL.revokeObjectURL(urlLeitura), restanteMs);
+              return { urlLeitura, expiraEm };
+            }
+            return {
+              urlLeitura: montarUrlAssinada(
+                registro.chaveR2,
+                input.validadeSegundos,
+                expiraEm,
+              ),
+              expiraEm,
+            };
+          }),
+        ),
     ),
   });
-  const lerArquivoTutor = async (
+  /** Um arquivo do acervo, lido com o prazo de `lerAcervoComPrazo`. */
+  const lerDoAcervo = (caminho: string, signal: AbortSignal | undefined) =>
+    lerAcervoComPrazo(lerAcervo, caminho, signal).pipe(
+      Effect.mapError(
+        (causa) => new ArquivoAcervoMidiaIndisponivel({ caminho, causa }),
+      ),
+      Effect.flatMap(({ status, conteudo }) =>
+        conteudo === null
+          ? Effect.fail(
+              new ArquivoAcervoMidiaIndisponivel({
+                caminho,
+                causa: new Error(`HTTP ${status}`),
+              }),
+            )
+          : Effect.succeed(conteudo),
+      ),
+    );
+  const lerArquivoTutor = (
     id: ArquivoMidiaId,
     signal: AbortSignal | undefined,
-  ) => {
-    signal?.throwIfAborted();
-    const registro = registros.get(id);
-    if (registro !== undefined) {
-      if (registro.tipo !== "transcricao" || registro.escopo !== "catalogo")
-        return null;
-      return { tipo: "encontrada" as const, conteudo: registro.conteudo };
-    }
-    const arquivo = arquivosAcervo.get(id);
-    if (arquivo === undefined || arquivo.tipo !== "transcricao") return null;
-    const referencia = referenciasLegendas.get(id);
-    if (referencia === undefined)
-      throw new Error("Referência inicial da legenda ausente");
-    if (referencia instanceof Error) throw referencia;
-    const resposta = await Effect.runPromise(
-      lerAcervoComPrazo(lerAcervo, arquivo.caminho, signal),
-    );
-    if (resposta.status === 404) return null;
-    if (resposta.conteudo === null)
-      throw new Error("Legenda do acervo indisponível");
-    const conteudo = resposta.conteudo;
-    const bytesIniciais = new Uint8Array(await referencia.arrayBuffer());
-    const bytesAtuais = new Uint8Array(await conteudo.arrayBuffer());
-    signal?.throwIfAborted();
-    if (
-      bytesIniciais.length !== bytesAtuais.length ||
-      bytesIniciais.some((byte, indice) => byte !== bytesAtuais[indice])
-    )
-      return { tipo: "alterada" as const };
-    return { tipo: "encontrada" as const, conteudo };
-  };
+  ): Effect.Effect<
+    { tipo: "encontrada"; conteudo: Blob } | { tipo: "alterada" } | null,
+    FalhaLeituraLegendaTutorMidia
+  > =>
+    Effect.gen(function* () {
+      const falhar = (causa: unknown) =>
+        Effect.fail(
+          new FalhaLeituraLegendaTutorMidia({ arquivoId: id, causa }),
+        );
+      const abortado = () => signal?.aborted === true;
+      if (abortado()) return yield* falhar(signal?.reason);
+      const registro = registros.get(id);
+      if (registro !== undefined) {
+        if (registro.tipo !== "transcricao" || registro.escopo !== "catalogo")
+          return null;
+        return { tipo: "encontrada" as const, conteudo: registro.conteudo };
+      }
+      const arquivo = arquivosAcervo.get(id);
+      if (arquivo === undefined || arquivo.tipo !== "transcricao") return null;
+      const referencia = referenciasLegendas.get(id);
+      if (referencia === undefined)
+        return yield* falhar(
+          new Error("Referência inicial da legenda ausente"),
+        );
+      if (referencia instanceof Error) return yield* falhar(referencia);
+      const resposta = yield* lerAcervoComPrazo(
+        lerAcervo,
+        arquivo.caminho,
+        signal,
+      ).pipe(
+        Effect.mapError(
+          (causa) =>
+            new FalhaLeituraLegendaTutorMidia({ arquivoId: id, causa }),
+        ),
+      );
+      if (resposta.status === 404) return null;
+      if (resposta.conteudo === null)
+        return yield* falhar(new Error("Legenda do acervo indisponível"));
+      const conteudo = resposta.conteudo;
+      const bytes = (blob: Blob) =>
+        Effect.tryPromise({
+          try: () => blob.arrayBuffer(),
+          catch: (causa) =>
+            new FalhaLeituraLegendaTutorMidia({ arquivoId: id, causa }),
+        }).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
+      const bytesIniciais = yield* bytes(referencia);
+      const bytesAtuais = yield* bytes(conteudo);
+      if (abortado()) return yield* falhar(signal?.reason);
+      if (
+        bytesIniciais.length !== bytesAtuais.length ||
+        bytesIniciais.some((byte, indice) => byte !== bytesAtuais[indice])
+      )
+        return { tipo: "alterada" as const };
+      return { tipo: "encontrada" as const, conteudo };
+    });
   const rotas = criarRotas(autenticada, autorizarCatalogo);
   return { rotas, receberUpload, receberLeitura, criarRotas, lerArquivoTutor };
 };

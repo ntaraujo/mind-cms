@@ -522,11 +522,9 @@ export const criarMockComUpload = (
           ),
         ),
       (contexto, registrar) =>
-        Effect.runPromise(
-          Effect.scoped(
-            iniciarTitular(contexto.usuarioId, contexto.empresaId).pipe(
-              Effect.map(registrar),
-            ),
+        Effect.scoped(
+          iniciarTitular(contexto.usuarioId, contexto.empresaId).pipe(
+            Effect.flatMap(registrar),
           ),
         ),
       autenticarTitular,
