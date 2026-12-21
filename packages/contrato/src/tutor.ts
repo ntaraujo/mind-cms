@@ -90,6 +90,17 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("trecho"),
     trecho: trechoRespostaTutorSchema,
   }),
+  /**
+   * O uso da janela de perguntas, para a tela mostrar o progresso: quantas
+   * perguntas a pessoa já fez na janela, o limite e quando a próxima vaga
+   * abre. Vem logo depois da fase `limite`, também quando ela recusa.
+   */
+  z.strictObject({
+    tipo: z.literal("uso"),
+    usadas: z.int().min(0),
+    limite: z.int().min(1),
+    renovaEm: z.iso.datetime(),
+  }),
   z.strictObject({ tipo: z.literal("notificacao_falhou") }),
   z.strictObject({
     tipo: z.literal("concluida"),
