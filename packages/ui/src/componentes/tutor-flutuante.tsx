@@ -3,6 +3,7 @@ import { useMatch, useRouterState } from "@tanstack/react-router";
 import { LoaderCircle, MessageCircleQuestion, X } from "lucide-react";
 
 import type { AulaId, ClienteContrato, ConversaTutor } from "@mind/contrato";
+import { Cause, Effect, Fiber } from "effect";
 
 import { PainelTutor } from "@/componentes/tutor";
 import { Button } from "@/componentes/ui/button";
@@ -13,7 +14,8 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/componentes/ui/sheet";
-import { chamar } from "@/contrato/erros";
+import { daPromessa } from "@/lib/operacao-tela";
+import { comPrazo } from "@/lib/prazo";
 import { useNoComputador } from "@/lib/tela";
 import { cn } from "@/lib/utils";
 
@@ -39,25 +41,32 @@ function ConversaDoPainel({
   });
 
   useEffect(() => {
-    let ativo = true;
-    // Só a conversa mais recente: é a que continua no painel.
-    void chamar(cliente.tutor.historico({ limite: 1, cursor: null })).then(
-      (resultado) => {
-        if (!ativo) return;
-        if (!resultado.ok) {
-          console.error(`Histórico do tutor: ${resultado.mensagem}`);
-          setHistorico({ fase: "falhou", motivo: resultado.mensagem });
-          return;
-        }
-        const [ultima] = resultado.valor.itens;
-        setHistorico({
-          fase: "pronto",
-          conversa: ultima === undefined ? null : ultima,
-        });
-      },
+    // Só a conversa mais recente: é a que continua no painel. Toda falha,
+    // inclusive o prazo, termina em "falhou" com a causa.
+    const leitura = Effect.runFork(
+      daPromessa(() =>
+        comPrazo(20_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+          cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
+        ),
+      ).pipe(
+        Effect.matchCause({
+          onFailure: (causa) => {
+            const falha = Cause.squash(causa);
+            setHistorico({
+              fase: "falhou",
+              motivo: falha instanceof Error ? falha.message : String(falha),
+            });
+          },
+          onSuccess: ({ itens: [ultima] }) =>
+            setHistorico({
+              fase: "pronto",
+              conversa: ultima === undefined ? null : ultima,
+            }),
+        }),
+      ),
     );
     return () => {
-      ativo = false;
+      Effect.runFork(Fiber.interrupt(leitura));
     };
   }, [cliente]);
 
@@ -79,9 +88,12 @@ function ConversaDoPainel({
               Abrindo a conversa.
             </p>
           ) : (
-            <p role="alert" className="text-sm font-bold">
-              Não conseguimos abrir a conversa agora. Feche e tente de novo.
-            </p>
+            <div role="alert" className="flex flex-col gap-1 text-sm">
+              <p className="font-bold">
+                Não conseguimos abrir a conversa agora. Feche e tente de novo.
+              </p>
+              <p className="text-muted-foreground">{historico.motivo}</p>
+            </div>
           )}
         </div>
       );
