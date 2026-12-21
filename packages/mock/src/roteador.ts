@@ -1397,22 +1397,34 @@ export const criarMockComUpload = (
         ),
         minhasReflexoes: autenticada(
           contrato.progresso.minhasReflexoes,
-        ).handler(({ input: { aulaId, ...pagina }, context }) =>
+        ).handler(({ input: { aulaId, ...pagina }, context, errors }) =>
           Effect.runPromise(
-            Effect.map(
-              estado.aluno(context.empresaId, context.usuarioId),
-              (aluno) =>
-                paginar(
-                  aluno.reflexoes.filter(
-                    (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
-                  ),
-                  (reflexao) => ({
-                    instante: reflexao.enviadaEm,
-                    id: reflexao.id,
-                  }),
-                  pagina,
+            Effect.gen(function* () {
+              const permitido = context.papeis.includes("aluno");
+              const aluno = permitido
+                ? yield* estado.aluno(context.empresaId, context.usuarioId)
+                : null;
+              saida.registrar(context.empresaId, new Date(), {
+                tipo: "auditoria.registro_solicitado",
+                payload: {
+                  usuarioId: context.usuarioId,
+                  acao: permitido ? "leitura_sensivel" : "acesso_negado",
+                  recurso: "progresso.minhasReflexoes",
+                },
+              });
+              if (aluno === null)
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              return paginar(
+                aluno.reflexoes.filter(
+                  (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
                 ),
-            ),
+                (reflexao) => ({
+                  instante: reflexao.enviadaEm,
+                  id: reflexao.id,
+                }),
+                pagina,
+              );
+            }),
           ),
         ),
         doCurso: autenticada(contrato.progresso.doCurso).handler(

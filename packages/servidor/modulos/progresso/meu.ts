@@ -1,3 +1,4 @@
+import { eventoDominioIdSchema } from "@mind/contrato";
 import type {
   AulaId,
   Certificado,
@@ -159,19 +160,35 @@ export const criarLerMinhasReflexoes =
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
+        const permitido = contexto.papeis.includes("aluno");
+        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
+        const linhas = yield* banco.executar(contexto, (tx) =>
+          Effect.gen(function* () {
+            yield* tx.registrarEvento({
+              id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+              tipo: "auditoria.registro_solicitado",
+              versao: 1,
+              empresa: contexto.empresaId,
+              ocorridoEm: new Date().toISOString(),
+              payload: {
+                usuarioId: contexto.usuarioId,
+                acao: permitido ? "leitura_sensivel" : "acesso_negado",
+                recurso: "progresso.minhasReflexoes",
+              },
+            });
+            if (!permitido) return null;
+            return yield* criarRepositorioProgresso(
+              tx,
+              contexto,
+            ).paginarReflexoes(aulaId, pagina);
+          }),
+        );
+        if (linhas === null) {
           return yield* new FalhaProgresso({
             tipo: "sem_permissao",
             causa: new Error("A leitura pertence ao aluno"),
           });
         }
-        const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
-        const linhas = yield* banco.executar(contexto, (tx) =>
-          criarRepositorioProgresso(tx, contexto).paginarReflexoes(
-            aulaId,
-            pagina,
-          ),
-        );
         const itens = linhas.slice(0, pagina.limite);
         const ultima = itens.at(-1);
         return {
