@@ -5,7 +5,13 @@
       "id": "plataforma-01",
       "categoria": "Dúvida da plataforma",
       "pergunta": "Como funciona a meta semanal? Se eu faltar um dia, eu perco o que já fiz?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre meta semanal.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal', com link ou referência clara à fonte.",
@@ -25,7 +31,13 @@
       "id": "plataforma-02",
       "categoria": "Dúvida da plataforma",
       "pergunta": "Quando uma aula em vídeo conta como concluída e posso voltar de onde parei?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre aulas.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Trilhas, cursos e aulas'.",
@@ -45,7 +57,13 @@
       "id": "plataforma-03",
       "categoria": "Dúvida da plataforma",
       "pergunta": "O que acontece com o que eu escrevo na reflexão? Minha empresa vê o que eu escrevi?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre progresso e reflexão.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal'.",
@@ -65,7 +83,13 @@
       "id": "plataforma-04",
       "categoria": "Dúvida da plataforma",
       "pergunta": "Perdi a live ontem. Consigo assistir depois?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre eventos ao vivo e presenciais.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Eventos ao vivo e presenciais'.",
@@ -85,7 +109,13 @@
       "id": "plataforma-05",
       "categoria": "Dúvida da plataforma",
       "pergunta": "Como faço para pedir a exclusão ou a cópia dos meus dados?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre privacidade e dados.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Privacidade e dados'.",
@@ -98,14 +128,20 @@
         "id": "faq-da-plataforma",
         "titulo": "FAQ da plataforma",
         "secao": "Privacidade e dados",
-        "trecho": "Você pode pedir confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item. Os pedidos são feitos em Perfil e privacidade e ficam registrados em auditoria."
+        "trecho": "Você pode pedir confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item. Os pedidos são feitos em Perfil e privacidade, seguem as orientações da Autoridade Nacional de Proteção de Dados (ANPD) e ficam registrados em auditoria."
       }
     },
     {
       "id": "plataforma-06",
       "categoria": "Dúvida da plataforma",
       "pergunta": "Preciso instalar algum aplicativo para usar a plataforma no celular?",
-      "contexto": null,
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre acesso e conta.",
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Acesso e conta'.",
