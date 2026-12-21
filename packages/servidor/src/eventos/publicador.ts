@@ -1,4 +1,4 @@
-import type { EventoDominio } from "@mind/contrato";
+import type { EventoDominio, EventoDominioId } from "@mind/contrato";
 import { Data, Effect, Result } from "effect";
 
 export class ErroPublicacao extends Data.TaggedError("ErroPublicacao")<{
@@ -6,10 +6,18 @@ export class ErroPublicacao extends Data.TaggedError("ErroPublicacao")<{
   readonly causa: Error;
 }> {}
 
+export class FalhaPublicacaoTopico extends Data.TaggedError(
+  "FalhaPublicacaoTopico",
+)<{
+  readonly tipo: EventoDominio["tipo"];
+  readonly eventos: ReadonlyArray<EventoDominioId>;
+  readonly causa: ErroPublicacao;
+}> {}
+
 export class FalhaPublicacaoEventos extends Data.TaggedError(
   "FalhaPublicacaoEventos",
 )<{
-  readonly causas: ReadonlyArray<ErroPublicacao>;
+  readonly causas: ReadonlyArray<FalhaPublicacaoTopico>;
 }> {}
 
 export interface PublicadorEventos {
@@ -39,7 +47,17 @@ export const publicarEventosPosCommit = (
     const resultados = yield* Effect.forEach(
       [...porTipo.entries()],
       ([tipo, eventosDoTipo]) =>
-        publicador.publicarTopico(tipo, eventosDoTipo).pipe(Effect.result),
+        publicador.publicarTopico(tipo, eventosDoTipo).pipe(
+          Effect.mapError(
+            (causa) =>
+              new FalhaPublicacaoTopico({
+                tipo,
+                eventos: eventosDoTipo.map((evento) => evento.id),
+                causa,
+              }),
+          ),
+          Effect.result,
+        ),
     );
     const causas = resultados.flatMap((resultado) =>
       Result.isFailure(resultado) ? [resultado.failure] : [],
