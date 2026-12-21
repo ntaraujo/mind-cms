@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { CircleHelp, LoaderCircle } from "lucide-react";
 
 import type { ClienteContrato, Origem } from "@mind/contrato";
@@ -21,21 +22,31 @@ type Explicacao =
   | { readonly fase: "falhou"; readonly motivo: string };
 
 /**
- * "Por que estou vendo isso?": pede à Privacidade a explicação da origem do
- * item. O aluno vê a camada e o texto que quem definiu escolheu mostrar.
+ * "Por que estou vendo isso?": mostra o motivo concreto do item, quando a
+ * tela o tem, e pede à Privacidade a origem registrada (a camada e o texto
+ * que quem definiu escolheu mostrar).
  */
 export function PorQueEstouVendo({
   cliente,
   itemId,
   origem,
-  assunto,
+  titulo,
+  item,
+  motivo,
   forma,
 }: {
   cliente: ClienteContrato;
   itemId: string;
   origem: Origem;
-  /** Do que se trata, para o título do diálogo e o leitor de tela. */
-  assunto: string;
+  /** Pergunta curta do diálogo, pelo tipo do item: "Por que esta aula". */
+  titulo: string;
+  /** O nome do item, mostrado como subtítulo e lido pelo leitor de tela. */
+  item: string;
+  /**
+   * O motivo concreto que a tela já conhece pelos dados do item, ou `null`
+   * quando só a origem registrada explica.
+   */
+  motivo: string | null;
   /**
    * `botao` escreve a pergunta; `icone` mostra só o ícone, para telas com
    * vários itens, onde a pergunta repetida em cada um vira ruído.
@@ -59,12 +70,30 @@ export function PorQueEstouVendo({
         textoVisivel: origem.textoVisivel,
       }),
     );
+    if (!resultado.ok) {
+      console.error(`Explicação do item ${itemId}: ${resultado.mensagem}`);
+    }
     setExplicacao(
       resultado.ok
         ? { fase: "pronta", texto: resultado.valor.explicacao }
         : { fase: "falhou", motivo: resultado.mensagem },
     );
   };
+
+  const origemRegistrada = (
+    <>
+      {explicacao.fase === "carregando" ? (
+        <span className="inline-flex items-center gap-2">
+          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+          Buscando a origem deste item.
+        </span>
+      ) : null}
+      {explicacao.fase === "pronta" ? explicacao.texto : null}
+      {explicacao.fase === "falhou" ? (
+        <span role="alert">Não conseguimos buscar a origem agora.</span>
+      ) : null}
+    </>
+  );
 
   return (
     <Dialog
@@ -81,44 +110,50 @@ export function PorQueEstouVendo({
           >
             <CircleHelp aria-hidden />
             Por que estou vendo isso?
-            <span className="sr-only"> ({assunto})</span>
+            <span className="sr-only"> ({item})</span>
           </Button>
         ) : (
           <Button
             variant="ghost"
             size="icon"
             title="Por que estou vendo isso?"
-            aria-label={`Por que estou vendo isso? (${assunto})`}
+            aria-label={`Por que estou vendo isso? (${item})`}
             className="relative z-10 shrink-0 text-current opacity-70 hover:bg-current/10 hover:opacity-100"
           >
             <CircleHelp aria-hidden />
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Por que você vê {assunto}</DialogTitle>
-          <DialogDescription asChild>
-            <div className="flex flex-col gap-3 text-base">
-              {explicacao.fase === "carregando" ? (
-                <p className="inline-flex items-center gap-2">
-                  <LoaderCircle aria-hidden className="size-4 animate-spin" />
-                  Buscando a origem deste item.
-                </p>
-              ) : null}
-              {explicacao.fase === "pronta" ? <p>{explicacao.texto}</p> : null}
-              {explicacao.fase === "falhou" ? (
-                <p role="alert">
-                  Não conseguimos explicar agora: {explicacao.motivo}
-                </p>
-              ) : null}
-              <p className="text-sm">
-                Você pode pedir mais detalhes ou corrigir seus dados em Perfil e
-                privacidade.
-              </p>
-            </div>
-          </DialogDescription>
+      <DialogContent className="gap-6">
+        <DialogHeader className="gap-2">
+          <DialogTitle>{titulo}</DialogTitle>
+          <DialogDescription className="line-clamp-2">{item}</DialogDescription>
         </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {motivo === null ? (
+            <p className="leitura text-base">{origemRegistrada}</p>
+          ) : (
+            <>
+              <p className="leitura text-base">{motivo}</p>
+              <div className="flex flex-col gap-1 rounded-quadro bg-cinza-50 p-4 text-sm">
+                <span className="font-bold">Quem definiu</span>
+                <span className="text-muted-foreground">
+                  {origemRegistrada}
+                </span>
+              </div>
+            </>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Para pedir mais detalhes ou corrigir seus dados, abra{" "}
+            <Link
+              to="/privacidade"
+              className="font-bold text-foreground underline underline-offset-4"
+            >
+              Perfil e privacidade
+            </Link>
+            .
+          </p>
+        </div>
       </DialogContent>
     </Dialog>
   );

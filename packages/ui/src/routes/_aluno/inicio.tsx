@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import {
   ehHoje,
   formatarDataCurta,
+  formatarDataLonga,
   formatarDiaEHora,
   formatarDuracao,
   formatarHora,
@@ -213,6 +214,25 @@ const fraseDoDia = ({
   return `Você parou em “${continuar.titulo}”.`;
 };
 
+/** O motivo de a aula aparecer em "De onde você parou". */
+const motivoContinuar = (progresso: ProgressoAula): string => {
+  switch (progresso.tipo) {
+    case "texto":
+      return "É a leitura que você começou e ainda não concluiu.";
+    case "video":
+      return `É a aula em que você parou, com ${porcentagem(progresso.fracaoAssistida)} do vídeo assistido.`;
+    case "ao_vivo":
+      return "É a próxima aula ao vivo do curso que você está fazendo.";
+  }
+};
+
+/** O motivo de um obrigatório: o texto que a empresa escolheu mostrar e o prazo. */
+const motivoObrigatorio = (
+  textoVisivel: string | null,
+  prazo: string,
+): string =>
+  `${textoVisivel === null ? "Sua empresa marcou este curso como obrigatório para você." : textoVisivel} O prazo é ${formatarDataLonga(prazo)}.`;
+
 const textoAndamento = (progresso: ProgressoAula): string => {
   switch (progresso.tipo) {
     case "texto":
@@ -351,7 +371,9 @@ function TelaInicio() {
                     cliente={cliente}
                     itemId={`continuar:${continuar.aula.aula.id}`}
                     origem={continuar.origem}
-                    assunto={`a aula ${continuar.aula.aula.titulo} para continuar`}
+                    titulo="Por que esta aula"
+                    item={continuar.aula.aula.titulo}
+                    motivo={motivoContinuar(continuar.progressoAula)}
                   />
                 </CantoPorQue>
                 <div className="flex flex-col gap-2 pr-10">
@@ -417,7 +439,12 @@ function TelaInicio() {
                             cliente={cliente}
                             itemId={`obrigatorio:${obrigatorio.cursoId}`}
                             origem={obrigatorio.origem}
-                            assunto={`o curso ${curso.titulo} como obrigatório`}
+                            titulo="Por que este curso"
+                            item={curso.titulo}
+                            motivo={motivoObrigatorio(
+                              obrigatorio.origem.textoVisivel,
+                              obrigatorio.prazo,
+                            )}
                           />
                         </CantoPorQue>
                         <div className="flex flex-col gap-1 pr-10">
@@ -482,7 +509,13 @@ function TelaInicio() {
                         cliente={cliente}
                         itemId={`evento:${evento.id}`}
                         origem={inicio.proximoEvento.origem}
-                        assunto="este encontro"
+                        titulo="Por que este encontro"
+                        item={evento.titulo}
+                        motivo={
+                          jornada === undefined
+                            ? "É o próximo encontro ao vivo da sua empresa."
+                            : `É o próximo encontro ao vivo da jornada ${jornada.nome}, que a sua empresa oferece.`
+                        }
                       />
                     </CantoPorQue>
                     <div className="flex flex-col gap-1 pr-10">
@@ -588,7 +621,9 @@ function TelaInicio() {
                     cliente={cliente}
                     itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
                     origem={inicio.lembreteReflexao.origem}
-                    assunto={`o lembrete de reflexão da aula ${lembrete.aula.titulo}`}
+                    titulo="Por que este lembrete"
+                    item={lembrete.aula.titulo}
+                    motivo={`Na aula “${lembrete.aula.titulo}” você combinou uma ação para aplicar. Este lembrete pergunta como foi.`}
                   />
                 </CantoPorQue>
                 <p className="pr-10 text-sm text-muted-foreground">
@@ -687,7 +722,9 @@ function TelaInicio() {
                             cliente={cliente}
                             itemId={`recomendado:${recomendado.cursoId}`}
                             origem={recomendado.origem}
-                            assunto={`a recomendação de ${curso.titulo}`}
+                            titulo="Por que este curso"
+                            item={curso.titulo}
+                            motivo={recomendado.motivo}
                           />
                         </CantoPorQue>
                         <div className="flex flex-col gap-1 pr-10">
