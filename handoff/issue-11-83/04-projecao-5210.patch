@@ -1,0 +1,217 @@
+diff --git a/packages/ui/src/componentes/conclusao-aula.tsx b/packages/ui/src/componentes/conclusao-aula.tsx
+index cfcec22..122064a 100644
+--- a/packages/ui/src/componentes/conclusao-aula.tsx
++++ b/packages/ui/src/componentes/conclusao-aula.tsx
+@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
+ import type { AulaId, Certificado } from "@mind/contrato";
+ 
+ import type { FalhaAvancoVideo } from "./video";
++import type { criarFilaProgressoVideo } from "@/lib/progresso-video";
+ 
+ export type EstadoConclusao = {
+   concluindo: boolean;
+@@ -9,6 +10,10 @@ export type EstadoConclusao = {
+   erro: Error | null;
+   certificados: readonly Certificado[];
+   falhasAvanco: readonly FalhaAvancoVideo[];
++  projecoes: ReadonlyMap<
++    string,
++    Awaited<ReturnType<ReturnType<typeof criarFilaProgressoVideo>["ler"]>>
++  >;
+ };
+ 
+ const estadoInicial: EstadoConclusao = {
+@@ -17,6 +22,7 @@ const estadoInicial: EstadoConclusao = {
+   erro: null,
+   certificados: [],
+   falhasAvanco: [],
++  projecoes: new Map(),
+ };
+ 
+ const ContextoConclusao = createContext<{
+diff --git a/packages/ui/src/componentes/video.tsx b/packages/ui/src/componentes/video.tsx
+index 35c9abd..225bfd6 100644
+--- a/packages/ui/src/componentes/video.tsx
++++ b/packages/ui/src/componentes/video.tsx
+@@ -93,6 +93,7 @@ export function PlayerAula({
+   const geracao = useRef(0);
+   const intencao = useRef(false);
+   const retomando = useRef(false);
++  const interagiu = useRef(false);
+   const interrompida = useRef<{
+     posicao: number;
+     velocidade: number;
+@@ -221,6 +222,7 @@ export function PlayerAula({
+ 
+     const aoTocar = () => {
+       intencao.current = !player.paused;
++      if (troca.current === null) interagiu.current = true;
+       inicioReproducao = player.currentTime;
+       reproduzidosAnteriores = reproduzidos();
+       if (troca.current !== null) {
+@@ -236,6 +238,8 @@ export function PlayerAula({
+       if (duracao >= SEGUNDOS_POR_ENVIO) enviar();
+     };
+     const aoBuscar = () => {
++      if (!retomando.current && troca.current === null)
++        interagiu.current = true;
+       if (inicioReproducao !== null && troca.current === null) {
+         for (const trecho of reproduzidos()) {
+           for (const novo of removerCobertura(trecho, reproduzidosAnteriores)) {
+@@ -325,6 +329,7 @@ export function PlayerAula({
+         geracao.current++;
+         intencao.current = false;
+         retomando.current = false;
++        interagiu.current = false;
+         troca.current = null;
+         player.pause();
+       }
+@@ -393,12 +398,13 @@ export function PlayerAula({
+     if (anterior !== null) {
+       interrompida.current = null;
+       player.playbackRate = anterior.velocidade;
+-      if (player.currentTime !== anterior.posicao) {
++      if (!interagiu.current && player.currentTime !== anterior.posicao) {
+         retomando.current = true;
+         player.currentTime = anterior.posicao;
+       }
+       return;
+     }
++    if (interagiu.current) return;
+     if (progresso.situacao === "concluida") return;
+     const posicaoLocal = progresso.posicaoSegundos - deslocamentoSegundos;
+     if (
+@@ -412,6 +418,35 @@ export function PlayerAula({
+     }
+   };
+ 
++  useEffect(() => {
++    if (
++      player === null ||
++      player.readyState < HTMLMediaElement.HAVE_METADATA ||
++      interagiu.current ||
++      troca.current !== null ||
++      interrompida.current !== null ||
++      progresso.situacao === "concluida"
++    )
++      return;
++    const posicaoLocal = progresso.posicaoSegundos - deslocamentoSegundos;
++    if (
++      posicaoLocal >= 0 &&
++      (posicaoLocal < video.duracaoSegundos ||
++        (ultimoVideo && posicaoLocal === video.duracaoSegundos)) &&
++      posicaoLocal !== player.currentTime
++    ) {
++      retomando.current = true;
++      player.currentTime = posicaoLocal;
++    }
++  }, [
++    player,
++    progresso.posicaoSegundos,
++    progresso.situacao,
++    deslocamentoSegundos,
++    ultimoVideo,
++    video.duracaoSegundos,
++  ]);
++
+   const meta = Math.round(progresso.fracaoParaConcluir * 100);
+   const leituraVideo = fonteVideo;
+   const leituraLegenda = video.legendasUrl;
+@@ -432,6 +467,13 @@ export function PlayerAula({
+                   preload="metadata"
+                   playsInline
+                   onLoadedMetadata={retomar}
++                  onPlay={() => {
++                    if (troca.current === null) interagiu.current = true;
++                  }}
++                  onSeeking={() => {
++                    if (!retomando.current && troca.current === null)
++                      interagiu.current = true;
++                  }}
+                   onError={() => setErroVideo(leituraVideo.url)}
+                   aria-label={`Vídeo da aula: ${titulo}`}
+                   fallback={null}
+diff --git a/packages/ui/src/routes/_aluno/aulas.$aulaId.tsx b/packages/ui/src/routes/_aluno/aulas.$aulaId.tsx
+index a47eda0..8319617 100644
+--- a/packages/ui/src/routes/_aluno/aulas.$aulaId.tsx
++++ b/packages/ui/src/routes/_aluno/aulas.$aulaId.tsx
+@@ -399,22 +399,43 @@ function TelaAula() {
+           falhasAvanco: [...atual.falhasAvanco, falha],
+         }))
+       }
++      aoProjetar={(projecao) =>
++        atualizar(aula.id, (atual) => {
++          const anterior = atual.projecoes.get(projecao.origem);
++          if (anterior !== undefined && anterior.sequencia > projecao.sequencia)
++            return atual;
++          const projecoes = new Map(atual.projecoes);
++          projecoes.set(projecao.origem, projecao);
++          return { ...atual, projecoes };
++        })
++      }
+     />
+   );
+ }
+ 
+ function ConteudoAula({
+-  estado: { concluindo, confirmada, erro, certificados, falhasAvanco },
++  estado: {
++    concluindo,
++    confirmada,
++    erro,
++    certificados,
++    falhasAvanco,
++    projecoes,
++  },
+   situacaoRef,
+   concluirTexto,
+   aoEmitir,
+   aoFalharAvanco,
++  aoProjetar,
+ }: {
+   estado: EstadoConclusao;
+   situacaoRef: RefObject<HTMLParagraphElement | null>;
+   concluirTexto: () => Promise<void>;
+   aoEmitir: (emitidos: readonly Certificado[]) => void;
+   aoFalharAvanco: (falha: FalhaAvancoVideo) => void;
++  aoProjetar: (
++    projecao: NonNullable<ReturnType<EstadoConclusao["projecoes"]["get"]>>,
++  ) => void;
+ }) {
+   const {
+     aula,
+@@ -429,16 +450,10 @@ function ConteudoAula({
+   } = Route.useLoaderData();
+   const { cliente, filaProgressoVideo, sessao } = Route.useRouteContext();
+   const router = useRouter();
+-  const [projecaoAcao, setProjecaoAcao] = useState<{
+-    progresso: typeof progressoLoader.progresso;
+-    origem: string;
+-    sequencia: number;
+-  } | null>(null);
++  const projecao = projecoes.get(progressoLoader.origem);
+   const progresso =
+-    projecaoAcao !== null &&
+-    (projecaoAcao.origem !== progressoLoader.origem ||
+-      projecaoAcao.sequencia > progressoLoader.sequencia)
+-      ? projecaoAcao.progresso
++    projecao !== undefined && projecao.sequencia > progressoLoader.sequencia
++      ? projecao.progresso
+       : progressoLoader.progresso;
+   const enfileirarVideo = (
+     dados: Omit<FalhaAvancoVideo, "mensagem">,
+@@ -464,13 +479,7 @@ function ConteudoAula({
+           return false;
+         }
+         const { resultado, origem, sequencia } = resposta.valor;
+-        setProjecaoAcao((anterior) =>
+-          anterior !== null &&
+-          anterior.origem === origem &&
+-          anterior.sequencia > sequencia
+-            ? anterior
+-            : { progresso: resultado.progresso, origem, sequencia },
+-        );
++        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+         aoEmitir(resultado.certificadosEmitidos);
+         if (resultado.progresso.situacao !== progresso.situacao)
+           void router.invalidate();

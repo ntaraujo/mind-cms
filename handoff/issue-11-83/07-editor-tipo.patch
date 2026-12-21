@@ -1,0 +1,42 @@
+diff --git a/packages/ui/src/componentes/editor-aula.tsx b/packages/ui/src/componentes/editor-aula.tsx
+index 22bfc75..2ea1eab 100644
+--- a/packages/ui/src/componentes/editor-aula.tsx
++++ b/packages/ui/src/componentes/editor-aula.tsx
+@@ -31,6 +31,14 @@ import { Label } from "@/componentes/ui/label";
+ import { Textarea } from "@/componentes/ui/textarea";
+ import { comPrazo, PrazoVencido } from "@/lib/prazo";
+ 
++class TipoArquivoNaoIdentificado extends Error {
++  constructor() {
++    super(
++      "Não foi possível identificar o tipo do arquivo. Escolha um arquivo com tipo reconhecido pelo navegador.",
++    );
++  }
++}
++
+ export function EditorAula({
+   aula,
+   cliente,
+@@ -129,10 +137,7 @@ export function EditorAula({
+     const nomeArquivo = nomeArquivoSchema.parse(arquivo.name);
+     const tipoIdentificado =
+       tipo === "transcricao" && eLegenda(arquivo) ? "text/vtt" : arquivo.type;
+-    if (tipoIdentificado === "")
+-      throw new Error(
+-        "Não foi possível identificar o tipo do arquivo. Escolha um arquivo com tipo reconhecido pelo navegador.",
+-      );
++    if (tipoIdentificado === "") throw new TipoArquivoNaoIdentificado();
+     const contentType = contentTypeSchema.parse(tipoIdentificado);
+     return comPrazo(
+       120_000,
+@@ -247,7 +252,9 @@ export function EditorAula({
+         } catch (falha) {
+           if (!(falha instanceof Error)) throw falha;
+           let motivo = "";
+-          if (falha instanceof PrazoVencido) {
++          if (falha instanceof TipoArquivoNaoIdentificado) {
++            motivo = ` ${falha.message}`;
++          } else if (falha instanceof PrazoVencido) {
+             motivo =
+               " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
+           } else if (falha.cause instanceof Response) {

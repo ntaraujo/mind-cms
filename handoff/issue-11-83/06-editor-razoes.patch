@@ -1,0 +1,73 @@
+diff --git a/packages/ui/src/componentes/editor-aula.tsx b/packages/ui/src/componentes/editor-aula.tsx
+index 9b48656..22bfc75 100644
+--- a/packages/ui/src/componentes/editor-aula.tsx
++++ b/packages/ui/src/componentes/editor-aula.tsx
+@@ -6,6 +6,7 @@ import {
+   type FormEvent,
+ } from "react";
+ import { useBlocker } from "@tanstack/react-router";
++import { ORPCError } from "@orpc/client";
+ 
+ import {
+   blocoIdSchema,
+@@ -28,7 +29,7 @@ import { Card } from "@/componentes/ui/card";
+ import { Input } from "@/componentes/ui/input";
+ import { Label } from "@/componentes/ui/label";
+ import { Textarea } from "@/componentes/ui/textarea";
+-import { comPrazo } from "@/lib/prazo";
++import { comPrazo, PrazoVencido } from "@/lib/prazo";
+ 
+ export function EditorAula({
+   aula,
+@@ -143,7 +144,9 @@ export function EditorAula({
+         );
+         const resposta = await enviarUpload(pedido, arquivo, signal);
+         if (!resposta.ok)
+-          throw new Error(`Falha no envio de mídia: HTTP ${resposta.status}`);
++          throw new Error(`Falha no envio de mídia: HTTP ${resposta.status}`, {
++            cause: resposta,
++          });
+         const registro = await cliente.midia.confirmarUpload(
+           {
+             arquivoId: pedido.arquivoId,
+@@ -243,12 +246,38 @@ export function EditorAula({
+           setMensagem("Arquivo enviado e confirmado.");
+         } catch (falha) {
+           if (!(falha instanceof Error)) throw falha;
++          let motivo = "";
++          if (falha instanceof PrazoVencido) {
++            motivo =
++              " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
++          } else if (falha.cause instanceof Response) {
++            motivo = ` O envio retornou HTTP ${falha.cause.status}; informe esse código ao suporte.`;
++          } else if (falha instanceof ORPCError && falha.defined) {
++            switch (falha.code) {
++              case "NAO_AUTENTICADO":
++                motivo = " Sessão não autenticada; entre novamente.";
++                break;
++              case "SEM_PERMISSAO":
++                motivo = " Sem permissão; solicite acesso à plataforma.";
++                break;
++              case "ENTRADA_INVALIDA":
++                motivo = " Entrada inválida; confira o arquivo selecionado.";
++                break;
++              case "NAO_ENCONTRADO":
++                motivo = " Recurso não encontrado; informe o suporte.";
++                break;
++              case "CONFLITO":
++                motivo = " Conflito na operação; informe o suporte.";
++                break;
++            }
++          }
+           setErro(
+             tipoBloco === "video"
+               ? new Error(
+-                  etapaVideo === "video"
++                  (etapaVideo === "video"
+                     ? "A etapa de envio e confirmação do vídeo não foi concluída pelo editor. O bloco não foi adicionado."
+-                    : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.",
++                    : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.") +
++                    motivo,
+                   { cause: falha },
+                 )
+               : falha,
