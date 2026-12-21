@@ -10,11 +10,7 @@ import type {
   RotaMarcada,
   errosBase,
 } from "@mind/contrato";
-import {
-  implement,
-  type MiddlewareNextFn,
-  type ORPCError,
-} from "@orpc/server";
+import { implement, type MiddlewareNextFn, type ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
 /**
