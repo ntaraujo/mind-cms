@@ -21,7 +21,11 @@ import {
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import { cursosDashboardMock } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
-import type { ConteudoEvento, SaidaEventos } from "./saida";
+import {
+  criarCelulaEstadoProgresso,
+  type ConteudoEvento,
+  type SaidaEventos,
+} from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
@@ -49,6 +53,11 @@ interface DadosAluno {
   readonly certificados: Certificado[];
   readonly reflexoes: Reflexao[];
   metaSemanal: number | null;
+}
+
+export interface ProjecaoProgressoMock {
+  readonly alunos: Map<UsuarioId, DadosAluno>;
+  sequencia: number;
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -114,9 +123,8 @@ export const duracaoDoVideo = (aula: AulaCatalogo): number => {
  */
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
-  readonly #alunos = new Map<UsuarioId, DadosAluno>();
+  readonly #celula = criarCelulaEstadoProgresso();
   readonly #saida: SaidaEventos;
-  #sequencia = 0;
 
   readonly #empresas: EmpresasMock;
 
@@ -133,7 +141,7 @@ export class EstadoProgresso {
     saida.ouvir((evento) => {
       if (evento.tipo !== "presenca.registrada") return;
       const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
-      const aluno = this.#alunos.get(usuarioId);
+      const aluno = this.#celula.valor.alunos.get(usuarioId);
       const aula = this.#catalogo.aulas.get(aulaId);
       if (
         aluno === undefined ||
@@ -155,12 +163,14 @@ export class EstadoProgresso {
   }
 
   adicionarUsuario(usuario: PessoaMock): void {
-    if (!this.#alunos.has(usuario.id)) this.#semear(usuario);
+    if (!this.#celula.valor.alunos.has(usuario.id)) this.#semear(usuario);
   }
 
   excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId): void {
-    if (this.#alunos.get(usuarioId)?.usuario.empresaId === empresaId) {
-      this.#alunos.delete(usuarioId);
+    if (
+      this.#celula.valor.alunos.get(usuarioId)?.usuario.empresaId === empresaId
+    ) {
+      this.#celula.valor.alunos.delete(usuarioId);
     }
   }
 
@@ -182,7 +192,7 @@ export class EstadoProgresso {
   }
 
   aluno(usuarioId: UsuarioId): DadosAluno {
-    const aluno = this.#alunos.get(usuarioId);
+    const aluno = this.#celula.valor.alunos.get(usuarioId);
     if (aluno === undefined) {
       throw new Error(`Aluno ${usuarioId} não existe no mock`);
     }
@@ -190,7 +200,7 @@ export class EstadoProgresso {
   }
 
   alunos(): readonly DadosAluno[] {
-    return [...this.#alunos.values()];
+    return [...this.#celula.valor.alunos.values()];
   }
 
   progressoAula(usuarioId: UsuarioId, aula: AulaCatalogo): ProgressoAula {
@@ -255,7 +265,7 @@ export class EstadoProgresso {
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
   ): ProgressoDoAluno | null {
-    const aluno = this.#alunos.get(usuarioId);
+    const aluno = this.#celula.valor.alunos.get(usuarioId);
     if (
       aluno === undefined ||
       aluno.usuario.empresaId !== empresaId ||
@@ -322,9 +332,9 @@ export class EstadoProgresso {
   matricular(usuarioId: UsuarioId, curso: CursoCatalogo, agora: Date): void {
     const aluno = this.aluno(usuarioId);
     if (aluno.matriculas.has(curso.base.id)) return;
-    this.#sequencia += 1;
+    this.#celula.valor.sequencia += 1;
     aluno.matriculas.set(curso.base.id, {
-      id: matriculaIdSchema.parse(`matricula-${this.#sequencia}`),
+      id: matriculaIdSchema.parse(`matricula-${this.#celula.valor.sequencia}`),
       em: agora,
     });
     this.#emitir(aluno, agora, {
@@ -381,9 +391,9 @@ export class EstadoProgresso {
     if (pergunta === undefined || pergunta.tipo !== "reflita") {
       throw new Error(`Aula sem pergunta de reflexão: ${aula.resumo.id}`);
     }
-    this.#sequencia += 1;
+    this.#celula.valor.sequencia += 1;
     const reflexao: Reflexao = {
-      id: reflexaoIdSchema.parse(`reflexao-${this.#sequencia}`),
+      id: reflexaoIdSchema.parse(`reflexao-${this.#celula.valor.sequencia}`),
       aulaId: aula.resumo.id,
       cursoId: aula.cursoId,
       pergunta: pergunta.pergunta,
@@ -484,12 +494,12 @@ export class EstadoProgresso {
     aula: AulaCatalogo,
     agora: Date,
   ): RegistroAula {
-    const aluno = this.aluno(usuarioId);
     const curso = this.#catalogo.cursos.get(aula.cursoId);
     if (curso === undefined) {
       throw new Error(`Aula ${aula.resumo.id} cita curso fora do catálogo`);
     }
     this.matricular(usuarioId, curso, agora);
+    const aluno = this.aluno(usuarioId);
     const existente = aluno.aulas.get(aula.resumo.id);
     if (existente !== undefined) {
       existente.atualizadaEm = agora;
@@ -507,7 +517,11 @@ export class EstadoProgresso {
       tipo: "aula.iniciada",
       payload: this.#vinculoAula(aluno, aula),
     });
-    return registro;
+    const atual = this.aluno(usuarioId).aulas.get(aula.resumo.id);
+    if (atual === undefined) {
+      throw new Error(`Aula ${aula.resumo.id} ausente após início`);
+    }
+    return atual;
   }
 
   #concluir(
@@ -519,58 +533,123 @@ export class EstadoProgresso {
     const aluno = this.aluno(usuarioId);
     const registro = aluno.aulas.get(aula.resumo.id);
     if (registro === undefined || registro.situacao === "concluida") return [];
-    registro.situacao = "concluida";
-    registro.concluidaEm = agora;
-    registro.atualizadaEm = agora;
-    this.#emitir(aluno, agora, {
-      tipo: "aula.concluida",
-      payload: {
-        ...this.#vinculoAula(aluno, aula),
-        tempoAssistidoSegundos,
+    const fatos: ConteudoEvento[] = [
+      {
+        tipo: "aula.concluida",
+        payload: {
+          ...this.#vinculoAula(aluno, aula),
+          tempoAssistidoSegundos,
+        },
       },
+    ];
+    const { certificados, sequencia } = this.#emitirCertificados(
+      aluno,
+      aula.cursoId,
+      aula.resumo.id,
+      agora,
+      fatos,
+    );
+    const aulas = new Map(aluno.aulas);
+    aulas.set(aula.resumo.id, {
+      ...registro,
+      situacao: "concluida",
+      concluidaEm: agora,
+      atualizadaEm: agora,
     });
-    return this.#emitirCertificados(aluno, aula.cursoId, agora);
+    const alunos = new Map(this.#celula.valor.alunos);
+    alunos.set(usuarioId, {
+      ...aluno,
+      aulas,
+      certificados: [...aluno.certificados, ...certificados],
+    });
+    const estado = { alunos, sequencia };
+    this.#saida.registrarLote(
+      fatos.map((conteudo) => ({
+        empresa: aluno.usuario.empresaId,
+        agora,
+        conteudo,
+      })),
+      this.#celula,
+      estado,
+    );
+    return certificados;
   }
 
   #emitirCertificados(
     aluno: DadosAluno,
     cursoId: CursoId,
+    aulaConcluidaId: AulaId,
     agora: Date,
-  ): readonly Certificado[] {
+    fatos: ConteudoEvento[],
+  ) {
     const concluido = (curso: CursoCatalogo) =>
       curso.aulas.every(
-        (aula) => aluno.aulas.get(aula.resumo.id)?.situacao === "concluida",
+        (aula) =>
+          aula.resumo.id === aulaConcluidaId ||
+          aluno.aulas.get(aula.resumo.id)?.situacao === "concluida",
       );
     const curso = this.#catalogo.cursos.get(cursoId);
-    if (curso === undefined || !concluido(curso)) return [];
+    if (curso === undefined || !concluido(curso)) {
+      return {
+        certificados: [],
+        sequencia: this.#celula.valor.sequencia,
+      };
+    }
 
-    const emitidos: Certificado[] = [
-      {
+    const emitidos: Certificado[] = [];
+    let sequencia = this.#celula.valor.sequencia;
+    const novoCertificadoId = () => {
+      sequencia += 1;
+      return certificadoIdSchema.parse(`certificado-${sequencia}`);
+    };
+    const novoSelo = () => {
+      sequencia += 1;
+      const sufixo = String(sequencia * 7919)
+        .padStart(5, "0")
+        .slice(-5);
+      return `TRL-${agora.getFullYear()}-${sufixo}`;
+    };
+    if (
+      !aluno.certificados.some(
+        (certificado) =>
+          certificado.tipo === "curso" && certificado.cursoId === cursoId,
+      )
+    ) {
+      const certificado: Certificado = {
         tipo: "curso",
-        id: this.#novoCertificadoId(),
+        id: novoCertificadoId(),
         cursoId,
         emitidoEm: agora.toISOString(),
-        codigoSelo: this.#novoSelo(agora),
-      },
-    ];
-    this.#emitir(aluno, agora, {
-      tipo: "curso.concluido",
-      payload: this.#vinculo(aluno, cursoId),
-    });
+        codigoSelo: novoSelo(),
+      };
+      emitidos.push(certificado);
+      fatos.push({
+        tipo: "curso.concluido",
+        payload: this.#vinculo(aluno, cursoId),
+      });
+    }
     // O certificado da jornada considera os cursos dela que estão no pacote
     // da empresa: é a mesma régua que a tela usa para mostrar a jornada.
     const daJornada = this.cursosDaEmpresa(aluno.usuario.empresaId).filter(
       (item) => item.base.jornadaId === curso.base.jornadaId,
     );
-    if (daJornada.every(concluido)) {
-      emitidos.push({
+    if (
+      !aluno.certificados.some(
+        (certificado) =>
+          certificado.tipo === "jornada" &&
+          certificado.jornadaId === curso.base.jornadaId,
+      ) &&
+      daJornada.every(concluido)
+    ) {
+      const certificado: Certificado = {
         tipo: "jornada",
-        id: this.#novoCertificadoId(),
+        id: novoCertificadoId(),
         jornadaId: curso.base.jornadaId,
         emitidoEm: agora.toISOString(),
-        codigoSelo: this.#novoSelo(agora),
-      });
-      this.#emitir(aluno, agora, {
+        codigoSelo: novoSelo(),
+      };
+      emitidos.push(certificado);
+      fatos.push({
         tipo: "trilha.concluida",
         payload: {
           usuarioId: aluno.usuario.id,
@@ -579,7 +658,7 @@ export class EstadoProgresso {
       });
     }
     for (const certificado of emitidos) {
-      this.#emitir(aluno, agora, {
+      fatos.push({
         tipo: "certificado.emitido",
         payload: {
           usuarioId: aluno.usuario.id,
@@ -587,21 +666,7 @@ export class EstadoProgresso {
         },
       });
     }
-    aluno.certificados.push(...emitidos);
-    return emitidos;
-  }
-
-  #novoCertificadoId() {
-    this.#sequencia += 1;
-    return certificadoIdSchema.parse(`certificado-${this.#sequencia}`);
-  }
-
-  #novoSelo(agora: Date): string {
-    this.#sequencia += 1;
-    const sufixo = String(this.#sequencia * 7919)
-      .padStart(5, "0")
-      .slice(-5);
-    return `TRL-${agora.getFullYear()}-${sufixo}`;
+    return { certificados: emitidos, sequencia };
   }
 
   /** Matrícula e atividade da coorte usam os mesmos fatos que o dashboard. */
@@ -659,7 +724,7 @@ export class EstadoProgresso {
       reflexoes: [],
       metaSemanal: usuario.metaSemanal,
     };
-    this.#alunos.set(usuario.id, aluno);
+    this.#celula.valor.alunos.set(usuario.id, aluno);
     if (!usuario.papeis.includes("aluno")) return;
     const agora = Date.now();
     const quando = (diasAtras: number) => new Date(agora - diasAtras * DIA_MS);
