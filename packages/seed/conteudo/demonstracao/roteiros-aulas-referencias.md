@@ -2,7 +2,7 @@
 
 Este documento acompanha `roteiros-aulas.json`. Cada seção usa o slug da aula e preserva a duração estimada e as referências do roteiro editorial correspondente.
 
-As 12 aulas de Flow e Focus incorporam acréscimos às falas dos roteiros originais, aprovados nas propostas editoriais `issue-154-flow-ampliado.json` e `issue-154-focus-ampliado.json`. Os acréscimos incluem exemplos e orientações de aplicação; as referências de cada seção são as registradas nos roteiros originais. A aula Produtividade 01 apresenta quatro opções no visual do slide 5. As seis aulas de Mastery preservam seus roteiros anteriores.
+As aulas de Flow, Focus e Mastery incorporam ampliações aprovadas nas propostas editoriais `issue-154-flow-ampliado.json`, `issue-154-focus-ampliado.json` e `issue-154-mastery-ampliado.json`. Os acréscimos incluem exemplos e orientações de aplicação; as referências de cada seção são as registradas nos roteiros originais. A aula Produtividade 01 apresenta quatro opções no visual do slide 5.
 
 As durações abaixo são metas editoriais dos roteiros originais, anteriores aos acréscimos, incluindo as pausas neles descritas. A duração efetiva dos áudios, slides e arquivos finais depende da medição dos artefatos produzidos. As metas não representam a duração medida das versões ampliadas.
 
@@ -153,6 +153,8 @@ A referência à NR-17 no roteiro não especifica data ou versão.
 - EDMONDSON, A. C. “Psychological Safety and Learning Behavior in Work Teams”. _Administrative Science Quarterly_, 1999.
 - KAHN, W. A. “Psychological Conditions of Personal Engagement and Disengagement at Work”. _Academy of Management Journal_, 1990.
 
+Em equipes pequenas, retirar nomes não garante anonimato: detalhes e combinações de respostas ainda podem permitir identificação. Se houver esse risco, os dados ficam fora da apresentação.
+
 ## feedback-erro-e-aprendizagem-01
 
 **Duração estimada:** 3min10s: narração a cerca de 120 palavras por minuto e 21 segundos de pausas distribuídas entre os slides.
@@ -192,3 +194,5 @@ A referência à NR-17 no roteiro não especifica data ou versão.
 - AMABILE, T. M.; KRAMER, S. J. _The Progress Principle_. Harvard Business Review Press, 2011.
 - RYAN, R. M.; DECI, E. L. “Self-Determination Theory and the Facilitation of Intrinsic Motivation, Social Development, and Well-Being”. _American Psychologist_, 2000.
 - SCOTT, K. _Radical Candor_. St. Martin's Press, 2017.
+
+O reconhecimento público ou privado respeita a preferência da pessoa, inclusive ao destacar seu progresso.
