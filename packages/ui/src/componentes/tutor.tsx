@@ -36,7 +36,7 @@ import {
   type TrechoRespostaTutor,
 } from "@mind/contrato";
 
-import { TextoComTarjas } from "@/componentes/tarja";
+import { TextoComTarjas, TextoRedigido } from "@/componentes/tarja";
 import { Button } from "@/componentes/ui/button";
 import {
   Dialog,
@@ -83,7 +83,13 @@ const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
 
 interface Troca {
   readonly chave: string;
+  /** A pergunta mascarada: a que foi para o tutor e fica no histórico. */
   readonly pergunta: string;
+  /**
+   * O que o aluno digitou, só nas perguntas feitas nesta tela e só na
+   * memória dela: serve para a animação de riscar. Nunca é enviado.
+   */
+  readonly original: string | null;
   readonly etapas: readonly string[];
   readonly trechos: readonly TrechoRespostaTutor[];
   readonly desfecho: DesfechoTutor | null;
@@ -96,6 +102,7 @@ const trocasDaConversa = (conversa: ConversaTutor): Troca[] =>
   conversa.respostas.map((resposta) => ({
     chave: resposta.id,
     pergunta: resposta.pergunta,
+    original: null,
     etapas: [],
     trechos: resposta.trechos,
     desfecho: resposta.desfecho,
@@ -434,6 +441,7 @@ export function PainelTutor({
       {
         chave,
         pergunta: protegido,
+        original: pergunta,
         etapas: [],
         trechos: [],
         desfecho: null,
@@ -658,10 +666,18 @@ export function PainelTutor({
               <article key={troca.chave} className="flex flex-col gap-2">
                 <div className="ml-auto max-w-[85%] rounded-cartao rounded-br-quadro bg-primary px-4 py-3 text-primary-foreground superficie-escura">
                   <h3 className="sr-only">Sua pergunta</h3>
-                  <TextoComTarjas
-                    texto={troca.pergunta}
-                    className="leading-relaxed whitespace-pre-wrap"
-                  />
+                  {troca.original === null ? (
+                    <TextoComTarjas
+                      texto={troca.pergunta}
+                      className="leading-relaxed whitespace-pre-wrap"
+                    />
+                  ) : (
+                    <TextoRedigido
+                      original={troca.original}
+                      mascarado={troca.pergunta}
+                      className="whitespace-pre-wrap"
+                    />
+                  )}
                 </div>
                 <Etapas troca={troca} emAndamento={emAndamento} />
                 {troca.falha === null ? null : (
