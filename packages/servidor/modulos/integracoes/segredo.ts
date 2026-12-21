@@ -64,7 +64,10 @@ export const criarProtecaoWebhook = (
       ),
     });
   const importar = Effect.gen(function* () {
-    const formato = chaveWebhookSchema.safeParse(Redacted.value(chaveAmbiente));
+    const formato = yield* Effect.try({
+      try: () => chaveWebhookSchema.safeParse(Redacted.value(chaveAmbiente)),
+      catch: falhaImportacao,
+    });
     if (!formato.success) {
       return yield* new ProtecaoWebhookIndisponivel({
         etapa: "validar_chave",
