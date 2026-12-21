@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import {
   Link,
   createFileRoute,
@@ -27,6 +27,10 @@ import {
   BlocoReflita,
   BlocoTexto,
 } from "@/componentes/blocos";
+import {
+  useConclusaoAula,
+  type EstadoConclusao,
+} from "../../componentes/conclusao-aula";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import {
@@ -157,44 +161,102 @@ function Etapa({
 }
 
 function TelaAula() {
+  const { aula } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const situacaoRef = useRef<HTMLParagraphElement>(null);
+  const aulaAtual = useRef(aula.id);
+  aulaAtual.current = aula.id;
+  const { estado, atualizar } = useConclusaoAula(aula.id);
+
+  const aoEmitir = (emitidos: readonly Certificado[]) => {
+    if (emitidos.length > 0)
+      atualizar(aula.id, (atual) => ({ ...atual, certificados: emitidos }));
+  };
+
+  const concluirTexto = async () => {
+    atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
+    let resultado;
+    try {
+      resultado = await chamar(
+        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
+      );
+    } catch (causa) {
+      atualizar(aula.id, (atual) => ({
+        ...atual,
+        concluindo: false,
+        erro: new Error(
+          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+          { cause: causa },
+        ),
+      }));
+      return;
+    }
+    if (!resultado.ok) {
+      atualizar(aula.id, (atual) => ({
+        ...atual,
+        concluindo: false,
+        erro: new Error(
+          `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+          {
+            cause: resultado,
+          },
+        ),
+      }));
+      return;
+    }
+    atualizar(aula.id, (atual) => ({
+      ...atual,
+      confirmada: true,
+    }));
+    aoEmitir(resultado.valor.certificadosEmitidos);
+    try {
+      await router.invalidate();
+    } catch (causa) {
+      atualizar(aula.id, (atual) => ({
+        ...atual,
+        concluindo: false,
+        erro: new Error(
+          "A aula foi concluída, mas não conseguimos atualizar os dados.",
+          { cause: causa },
+        ),
+      }));
+      return;
+    }
+    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+    if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
+  };
+
+  return (
+    <ConteudoAula
+      key={aula.id}
+      estado={estado}
+      situacaoRef={situacaoRef}
+      concluirTexto={concluirTexto}
+      aoEmitir={aoEmitir}
+    />
+  );
+}
+
+function ConteudoAula({
+  estado: { concluindo, confirmada, erro, certificados },
+  situacaoRef,
+  concluirTexto,
+  aoEmitir,
+}: {
+  estado: EstadoConclusao;
+  situacaoRef: RefObject<HTMLParagraphElement | null>;
+  concluirTexto: () => Promise<void>;
+  aoEmitir: (emitidos: readonly Certificado[]) => void;
+}) {
   const { aula, curso, modulo, anterior, proxima, progresso, reflexoes } =
     Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
-  const situacaoRef = useRef<HTMLParagraphElement>(null);
-  const [concluindo, setConcluindo] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [certificados, setCertificados] = useState<readonly Certificado[]>([]);
   const pilar = curso.jornada.pilar;
-  const concluida = progresso.situacao === "concluida";
+  const concluida = progresso.situacao === "concluida" || confirmada;
   // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
   const alvo = useLocation({ select: (local) => local.hash });
-
-  useEffect(() => {
-    setCertificados([]);
-    setErro(null);
-  }, [aula.id]);
-
-  const aoEmitir = (emitidos: readonly Certificado[]) => {
-    if (emitidos.length > 0) setCertificados(emitidos);
-  };
-
-  const concluirTexto = async () => {
-    setConcluindo(true);
-    setErro(null);
-    const resultado = await chamar(
-      cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
-    );
-    setConcluindo(false);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos concluir a aula: ${resultado.mensagem}`);
-      return;
-    }
-    aoEmitir(resultado.valor.certificadosEmitidos);
-    await router.invalidate();
-    // O botão some depois de concluir: o foco vai para a situação, que é anunciada.
-    situacaoRef.current?.focus();
-  };
 
   const grupos = agruparPorPasso(aula.blocos);
 
@@ -391,7 +453,7 @@ function TelaAula() {
       </div>
 
       <Card asChild className="md:flex-row md:items-center md:justify-between">
-        <footer>
+        <footer aria-busy={concluindo}>
           <div className="flex flex-col gap-1">
             <p
               ref={situacaoRef}
@@ -404,7 +466,7 @@ function TelaAula() {
             </p>
             {erro === null ? null : (
               <p role="alert" className="text-sm font-bold text-destructive">
-                {erro}
+                {erro.message}
               </p>
             )}
           </div>
