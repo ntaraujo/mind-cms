@@ -5,9 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 
 import type {
   CursoId,
-  CursoResumo,
   EmpresaId,
   Jornada,
+  JornadaComCursos,
   ObjetoPrioridade,
   Pilar,
   Sobrescrita,
@@ -116,10 +116,7 @@ interface Linha {
  */
 const juntarObjeto = (
   objeto: ObjetoPrioridade,
-  jornadas: readonly {
-    readonly jornada: Jornada;
-    readonly cursos: readonly CursoResumo[];
-  }[],
+  jornadas: readonly JornadaComCursos[],
 ): readonly { readonly titulo: string; readonly pilar: Pilar }[] =>
   objeto.tipo === "curso"
     ? juntarAoCatalogo([objeto], jornadas).map(({ curso, jornada }) => ({

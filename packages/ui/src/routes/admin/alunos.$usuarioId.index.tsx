@@ -11,9 +11,8 @@ import { ArrowLeft, Eye } from "lucide-react";
 import {
   usuarioIdSchema,
   type ConfiguracaoResolvida,
-  type CursoResumo,
   type EmpresaId,
-  type Jornada,
+  type JornadaComCursos,
   type PassoConfiguracao,
 } from "@mind/contrato";
 
@@ -101,10 +100,7 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/")({
   component: TelaAluno,
 });
 
-type JornadasDoCatalogo = readonly {
-  readonly jornada: Jornada;
-  readonly cursos: readonly CursoResumo[];
-}[];
+type JornadasDoCatalogo = readonly JornadaComCursos[];
 
 /**
  * O que um passo de obrigatória ou prioridade pede, em palavras, junto do
