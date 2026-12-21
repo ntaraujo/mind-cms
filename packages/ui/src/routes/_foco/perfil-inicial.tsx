@@ -8,6 +8,7 @@ import {
   type ResultadoPerfilInicial,
 } from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { PorQueEstouVendo } from "@/componentes/por-que";
 import { TextoComTarjas } from "@/componentes/tarja";
@@ -21,18 +22,25 @@ import { Label } from "@/componentes/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
-import { indexarCatalogo } from "@/lib/catalogo";
+import { juntarAoCatalogo } from "@/lib/catalogo";
 import { marcarPerfilInicialPulado } from "@/lib/perfil-inicial-pulado";
 import { cn } from "@/lib/utils";
 import { useFiltroPrivacidade } from "@/privacidade/filtro";
 
 export const Route = createFileRoute("/_foco/perfil-inicial")({
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // Sem a sessão, o layout mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const [perfilInicial, catalogo] = await Promise.all([
       cliente.recomendacao.perfilInicial(),
       cliente.conteudo.catalogo(),
     ]);
-    return { perfilInicial, catalogo };
+    return {
+      ok: true,
+      sessao: acesso.sessao,
+      perfilInicial,
+      catalogo,
+    } as const;
   },
   head: () => ({ meta: [{ title: "Perfil inicial · Trilhas" }] }),
   component: TelaPerfilInicial,
@@ -193,65 +201,79 @@ function Desafio({
   );
 }
 
-function Resultado({ resultado }: { resultado: ResultadoPerfilInicial }) {
-  const { catalogo } = Route.useLoaderData();
+type DadosPerfilInicial = Extract<
+  (typeof Route)["types"]["loaderData"],
+  { ok: true }
+>;
+
+function Resultado({
+  resultado,
+  catalogo,
+}: {
+  resultado: ResultadoPerfilInicial;
+  catalogo: DadosPerfilInicial["catalogo"];
+}) {
   const { cliente } = Route.useRouteContext();
-  const item = indexarCatalogo(catalogo.jornadas).get(
-    resultado.sugestao.cursoId,
-  );
-  if (item === undefined) {
-    throw new Error(
-      `A sugestão citou o curso ${resultado.sugestao.cursoId}, fora do catálogo`,
-    );
-  }
-  const { curso, jornada } = item;
   return (
     <section className="flex animate-revelar flex-col gap-6">
       <div className="flex flex-col gap-2">
         <p className="rotulo">Pronto</p>
         <h2 className="text-titulo-2">Sua trilha sugerida</h2>
       </div>
-      <Card className="gap-4 md:p-8">
-        <EtiquetaJornada
-          pilar={jornada.pilar}
-          nome={jornada.nome}
-          tema={jornada.tema}
-        />
-        <h3 className="text-titulo-3 md:text-titulo-2">{curso.titulo}</h3>
-        <p className="leitura rounded-quadro bg-cinza-50 p-4">
-          <span className="font-bold">Por quê: </span>
-          {resultado.sugestao.motivo}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/cursos/$cursoId"
-            params={{ cursoId: curso.id }}
-            className={buttonVariants({ variant: "default" })}
-          >
-            Ver o curso
-            <ArrowRight aria-hidden />
-          </Link>
-          <Link to="/inicio" className={buttonVariants({ variant: "outline" })}>
-            Ir para o início
-          </Link>
-          <PorQueEstouVendo
-            forma="botao"
-            cliente={cliente}
-            itemId={`sugestao:${curso.id}`}
-            origem={resultado.sugestao.origem}
-            titulo="Por que esta sugestão"
-            item={curso.titulo}
-            motivo={resultado.sugestao.motivo}
-          />
-        </div>
-      </Card>
+      {juntarAoCatalogo([resultado.sugestao], catalogo.jornadas).map(
+        ({ curso, jornada }) => (
+          <Card key={curso.id} className="gap-4 md:p-8">
+            <EtiquetaJornada
+              pilar={jornada.pilar}
+              nome={jornada.nome}
+              tema={jornada.tema}
+            />
+            <h3 className="text-titulo-3 md:text-titulo-2">{curso.titulo}</h3>
+            <p className="leitura rounded-quadro bg-cinza-50 p-4">
+              <span className="font-bold">Por quê: </span>
+              {resultado.sugestao.motivo}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/cursos/$cursoId"
+                params={{ cursoId: curso.id }}
+                className={buttonVariants({ variant: "default" })}
+              >
+                Ver o curso
+                <ArrowRight aria-hidden />
+              </Link>
+              <Link
+                to="/inicio"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Ir para o início
+              </Link>
+              <PorQueEstouVendo
+                forma="botao"
+                cliente={cliente}
+                itemId={`sugestao:${curso.id}`}
+                origem={resultado.sugestao.origem}
+                titulo="Por que esta sugestão"
+                item={curso.titulo}
+                motivo={resultado.sugestao.motivo}
+              />
+            </div>
+          </Card>
+        ),
+      )}
     </section>
   );
 }
 
 function TelaPerfilInicial() {
-  const { perfilInicial } = Route.useLoaderData();
-  const { cliente, sessao } = Route.useRouteContext();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <PerfilInicialCarregado dados={dados} />;
+}
+
+function PerfilInicialCarregado({ dados }: { dados: DadosPerfilInicial }) {
+  const { perfilInicial, catalogo, sessao } = dados;
+  const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const anterior =
     perfilInicial.estado === "respondido" ? perfilInicial.perfil : null;
@@ -356,7 +378,7 @@ function TelaPerfilInicial() {
         </header>
 
         {resultado !== null ? (
-          <Resultado resultado={resultado} />
+          <Resultado resultado={resultado} catalogo={catalogo} />
         ) : (
           <form onSubmit={proximo} className="flex flex-col gap-8">
             {passo === "sobre" ? (

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { EsqueletoGenerico } from "../componentes/esqueletos";
+import { TelaErro } from "../componentes/estados";
 import { exigirAluno } from "../lib/sessao-aluno";
 import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 
@@ -21,7 +22,9 @@ export const Route = createFileRoute("/_foco")({
 });
 
 function LayoutFoco() {
+  const { acesso } = Route.useRouteContext();
   // A pergunta aberta do perfil inicial passa pelo filtro: prepara já.
   useEffect(() => prepararFiltroEmSegundoPlano(), []);
+  if (!acesso.ok) return <TelaErro error={acesso.erro} />;
   return <Outlet />;
 }
