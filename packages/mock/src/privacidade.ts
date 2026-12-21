@@ -1,5 +1,6 @@
 import {
   aplicarMascaramento,
+  categoriaDadoPessoalSchema,
   consentimentoIdSchema,
   contrato,
   descreverOrigemVisivel,
@@ -12,6 +13,7 @@ import {
   somarDiasPrazoTitular,
   usuarioIdSchema,
   limiteRemocaoTitularMs,
+  type CategoriaDadoPessoal,
   type Consentimento,
   type ContextoAutenticado,
   type ContextoInicialServico,
@@ -35,6 +37,9 @@ import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   auditoriaDemoSeguranca,
+  contagensMascaramentoDemo,
+  criarAuditoriaDemoSegurancaRelativa,
+  criarPedidosDemoSegurancaRelativos,
   pedidosDemoSeguranca,
 } from "./dados/privacidade";
 
@@ -74,9 +79,13 @@ const auditoriaDemo: RegistroAuditoria = {
   ocorridoEm: dataDemo,
 };
 
-export const criarProjecaoPedidosPrivacidadeMock = () => ({
+export const criarProjecaoPedidosPrivacidadeMock = (partida: Date) => ({
   pedidos: new Map(
-    [pedidoDemo, ...pedidosDemoSeguranca].map((pedido) => [pedido.id, pedido]),
+    [
+      pedidoDemo,
+      ...pedidosDemoSeguranca,
+      ...criarPedidosDemoSegurancaRelativos(partida),
+    ].map((pedido) => [pedido.id, pedido]),
   ),
   aprovacoes: new Map<
     PedidoTitular["id"],
@@ -111,6 +120,7 @@ export const criarMockPrivacidade = (
     readonly etapa: "privacidade";
     readonly desfecho: "falhou";
   }) => undefined,
+  partida: Date,
 ) => {
   const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
     const contexto = resolver.autenticado();
@@ -128,7 +138,41 @@ export const criarMockPrivacidade = (
     Pick<RegistroAuditoriaPlataforma, "servico" | "fatoId">)[] = [
     auditoriaDemo,
     ...auditoriaDemoSeguranca,
+    ...criarAuditoriaDemoSegurancaRelativa(partida),
   ].map((registro) => ({ ...registro, servico: null, fatoId: null }));
+
+  // Contagens por empresa e categoria, como a tabela do servidor: a base
+  // fictícia de demonstração mais o que o mock mascarar nesta sessão.
+  const contagensMascaramento = new Map<
+    EmpresaId,
+    Map<CategoriaDadoPessoal, number>
+  >();
+  const somarMascaramentos = (
+    empresaId: EmpresaId,
+    contagens: ReadonlyMap<CategoriaDadoPessoal, number>,
+  ) => {
+    const anteriores = contagensMascaramento.get(empresaId);
+    const atuais =
+      anteriores === undefined
+        ? new Map<CategoriaDadoPessoal, number>()
+        : anteriores;
+    for (const [categoria, quantidade] of contagens) {
+      const anterior = atuais.get(categoria);
+      atuais.set(
+        categoria,
+        anterior === undefined ? quantidade : anterior + quantidade,
+      );
+    }
+    contagensMascaramento.set(empresaId, atuais);
+  };
+  for (const { empresaId, categoria, quantidade } of contagensMascaramentoDemo)
+    somarMascaramentos(empresaId, new Map([[categoria, quantidade]]));
+  /** Mascara um texto em nome de uma empresa e conta o que foi tarjado. */
+  const mascararNaEmpresa = (empresaId: EmpresaId, texto: string) => {
+    const { saida, contagens } = aplicarMascaramento(texto);
+    somarMascaramentos(empresaId, contagens);
+    return saida;
+  };
 
   const removidos = new Map<
     ContextoAutenticado["empresaId"],
@@ -379,8 +423,8 @@ export const criarMockPrivacidade = (
       });
   const router = {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver.servico),
-    mascararTexto: rotas.mascararTexto.handler(
-      ({ input }) => aplicarMascaramento(input.texto).saida,
+    mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
+      mascararNaEmpresa(context.empresaId, input.texto),
     ),
     registrarConsentimento: rotas.registrarConsentimento.handler(
       ({ context, input, errors }) =>
@@ -665,6 +709,36 @@ export const criarMockPrivacidade = (
         };
       },
     ),
+    contagensMascaramento: rotas.contagensMascaramento.handler(
+      async ({ context, input, errors }) => {
+        const recurso = "privacidade.contagensMascaramento";
+        if (!context.papeis.includes("plataforma")) {
+          auditar(context, "acesso_negado", recurso);
+          throw errors.SEM_PERMISSAO();
+        }
+        let existe: boolean;
+        try {
+          existe = await empresaExiste(input.empresaId);
+        } catch (cause) {
+          throw errors.MASCARAMENTOS_INDISPONIVEIS({ cause });
+        }
+        if (!existe) {
+          auditar(context, "acesso_negado", recurso);
+          throw errors.NAO_ENCONTRADO();
+        }
+        // Categoria sem contagem nunca foi mascarada nesta empresa: zero.
+        const daEmpresa = contagensMascaramento.get(input.empresaId);
+        return {
+          contagens: categoriaDadoPessoalSchema.options.map((categoria) => {
+            const quantidade = daEmpresa?.get(categoria);
+            return {
+              categoria,
+              quantidade: quantidade === undefined ? 0 : quantidade,
+            };
+          }),
+        };
+      },
+    ),
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
     ),
@@ -734,6 +808,7 @@ export const criarMockPrivacidade = (
     });
   return {
     router,
+    mascararNaEmpresa,
     resolverExclusao,
     autorizarConfirmacaoExclusao,
     prepararConfirmacaoExclusao,
