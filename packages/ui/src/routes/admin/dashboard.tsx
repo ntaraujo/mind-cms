@@ -259,12 +259,9 @@ function LinhaEvento({
   evento: EventoAoVivoResumo;
   jornada: Jornada;
 }) {
-  const fracao =
-    presenca.inscritos === 0 ? 0 : presenca.presentes / presenca.inscritos;
-  // Um evento que ainda vai acontecer não tem presença para contar.
   const aconteceu = Date.parse(evento.inicio) <= Date.now();
   return (
-    <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center md:gap-6">
+    <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center md:gap-6">
       <div className="min-w-0">
         <p className="font-bold">{evento.titulo}</p>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -279,23 +276,24 @@ function LinhaEvento({
           {aconteceu ? null : " · ainda vai acontecer"}
         </p>
       </div>
-      {aconteceu ? (
-        <BarraProgresso
-          fracao={fracao}
-          pilar={jornada.pilar}
-          rotulo={`${presenca.presentes} presentes de ${presenca.inscritos} inscritos em ${evento.titulo}`}
-        />
-      ) : (
-        <span aria-hidden />
-      )}
       <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
         <span className="text-titulo-3">
-          {numero.format(aconteceu ? presenca.presentes : presenca.inscritos)}
+          {numero.format(presenca.inscritos)}
         </span>
         <span className="text-sm text-muted-foreground">
-          {aconteceu
-            ? `presentes de ${plural(presenca.inscritos, "inscrito", "inscritos")}`
-            : plural(presenca.inscritos, "inscrito", "inscritos")}
+          {presenca.inscritos === 1
+            ? "inscrição confirmada"
+            : "inscrições confirmadas"}
+        </span>
+      </p>
+      <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
+        <span className="text-titulo-3">
+          {numero.format(presenca.presentes)}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {presenca.presentes === 1
+            ? "presença registrada"
+            : "presenças registradas"}
         </span>
       </p>
     </li>
@@ -329,9 +327,10 @@ function InscritosEPresentes({
     <Card className="gap-2 p-6 md:p-8">
       <h2 className="text-titulo-3">Inscritos e presentes por evento</h2>
       <p className="leitura text-sm text-muted-foreground">
-        Pessoas da empresa inscritas em cada evento no período e, delas, as que
-        tiveram presença registrada. Só entram eventos com{" "}
-        {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais.
+        Pessoas da empresa com inscrição confirmada no período e pessoas com
+        presença registrada no período, contadas separadamente para cada evento.
+        Só entram eventos com {minimoPessoasNoDashboardDaEmpresa} pessoas ou
+        mais.
       </p>
       {faltando.length > 0 ? (
         <p
