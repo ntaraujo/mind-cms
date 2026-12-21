@@ -1,6 +1,6 @@
 import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
 import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
-import { Cause, Clock, Effect, Exit, Ref, Result } from "effect";
+import { Cause, Clock, Data, Effect, Exit, Ref, Result } from "effect";
 import type {
   BancoComContexto,
   ErroBanco,
@@ -8,6 +8,7 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
+import { maxRetriesFilaEventos } from "../../src/eventos/configuracao";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
 import { transicionarEntrega } from "./maquina";
 import type {
@@ -24,6 +25,7 @@ import type {
 export type RequisicaoWebhook = VinculoSegredoWebhook & {
   readonly segredoProtegido: EnvelopeSegredoWebhook;
   readonly corpo: string;
+  readonly enviarAte: number;
   readonly eventoId: typeof entregasWebhook.$inferSelect.eventoId;
 };
 export type EnviarWebhook = (entrada: RequisicaoWebhook) => Effect.Effect<
@@ -46,6 +48,17 @@ const estadosAceitamEntrega =
       transicionarEntrega(situacao, { type: "entregar" }) === "entregue",
   );
 
+const prazoEnvioMs = 15_000;
+const prazoTentativaMs = 30_000;
+
+export class TentativaWebhookAtiva extends Data.TaggedError(
+  "TentativaWebhookAtiva",
+)<{ readonly expiraEm: string }> {}
+
+class PrazoEnvioWebhook extends Data.TaggedError("PrazoEnvioWebhook")<{
+  readonly enviarAte: number;
+}> {}
+
 export class TentativaWebhookRepetida extends Error {
   constructor(
     readonly numero: number,
@@ -65,19 +78,31 @@ const iniciarTentativa = (
   numero: number,
 ) =>
   Effect.gen(function* () {
-    const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
     const [atual] = yield* consultas
       .select({
         situacao: entregasWebhook.situacao,
         tentativas: entregasWebhook.tentativas,
+        inicio: entregasWebhook.ultimaTentativaEm,
       })
       .from(entregasWebhook)
-      .where(eq(entregasWebhook.id, tarefa.entregaId));
+      .where(eq(entregasWebhook.id, tarefa.entregaId))
+      .for("update");
     if (atual === undefined)
       return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
     const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
     if (situacao === null) return null;
+    const inicio = yield* Clock.currentTimeMillis;
+    const agora = new Date(inicio).toISOString();
+    if (atual.situacao === "tentando") {
+      if (atual.inicio === null)
+        return yield* Effect.fail(new Error("Tentativa sem início registrado"));
+      const expira = Date.parse(atual.inicio) + prazoTentativaMs;
+      if (inicio < expira)
+        return yield* new TentativaWebhookAtiva({
+          expiraEm: new Date(expira).toISOString(),
+        });
+    }
     if (numero <= atual.tentativas) {
       const [tentativa] = yield* consultas
         .select({ resultado: tentativasWebhook.resultado })
@@ -164,6 +189,7 @@ const iniciarTentativa = (
       iniciadaEm: agora,
     });
     return {
+      enviarAte: inicio + prazoEnvioMs,
       eventoId: gravada.eventoId,
       corpo: gravada.corpo,
       destino:
@@ -193,7 +219,9 @@ const fecharTentativa = (
       ? transicionarEntrega("tentando", { type: "entregar" })
       : resultado === "cancelada"
         ? transicionarEntrega("tentando", { type: "cancelar" })
-        : transicionarEntrega("tentando", { type: "falhar" });
+        : transicionarEntrega("tentando", {
+            type: numero >= maxRetriesFilaEventos + 1 ? "esgotar" : "falhar",
+          });
     if (situacao === null) return;
     yield* consultas
       .update(entregasWebhook)
@@ -325,6 +353,7 @@ export class FalhaRegistroTentativaWebhook extends Error {
     readonly causaOriginal:
       | Effect.Error<ReturnType<EnviarWebhook>>
       | Cause.TimeoutError
+      | PrazoEnvioWebhook
       | WebhookRecusado,
     readonly falhaRegistro:
       ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente,
@@ -398,13 +427,22 @@ export const executarTentativaWebhook = (
       void,
       FalhaLiberacaoRespostaWebhook | FalhaRegistroLiberacaoWebhook
     > | null>(null);
+    const restante = entrega.enviarAte - (yield* Clock.currentTimeMillis);
+    if (restante <= 0) {
+      const prazo = new PrazoEnvioWebhook({ enviarAte: entrega.enviarAte });
+      yield* concluir("prazo", null).pipe(
+        Effect.mapError((erro) => new FalhaRegistroTentativaWebhook(prazo, erro)),
+      );
+      return yield* prazo;
+    }
     const resultado = yield* Effect.acquireUseRelease(
       enviar({
+        enviarAte: entrega.enviarAte,
         empresaId: tarefa.empresaId,
         ...entrega.destino,
         corpo: entrega.corpo,
         eventoId: entrega.eventoId,
-      }).pipe(Effect.timeout("15 seconds")),
+      }).pipe(Effect.timeout(restante)),
       (resposta) =>
         Effect.gen(function* () {
           const codigo = resposta.codigoResposta;
