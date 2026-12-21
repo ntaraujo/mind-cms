@@ -48,7 +48,7 @@ import {
   DialogTitle,
 } from "@/componentes/ui/dialog";
 import { Input } from "@/componentes/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
 import { fimDoEvento, situacaoDoEvento } from "@/lib/eventos";
 import {
@@ -803,16 +803,13 @@ function NovoEvento({
                 size="sm"
                 spacing={2}
                 className="flex-wrap justify-start"
-              >
-                {duracoesComuns.map((item) => (
-                  <ToggleGroupItem
-                    key={item.minutos}
-                    value={String(item.minutos)}
-                  >
-                    {item.rotulo}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+
+                itens={duracoesComuns.map((item) => ({
+                  valor: String(item.minutos),
+                  conteudo: <>{item.rotulo}</>,
+                  desabilitado: false,
+                }))}
+              />
               <div className="flex items-center gap-3">
                 <Input
                   id="evento-duracao"

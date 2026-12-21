@@ -1,3 +1,4 @@
+import { Data, type Effect } from "effect";
 import { z } from "zod";
 
 import type { ContextoAutenticado } from "./contexto";
@@ -18,4 +19,9 @@ export type ResolucaoExclusaoTitular = z.infer<
 export type ResolverExclusaoTitular = (
   contexto: ContextoAutenticado,
   pedidoId: PedidoTitularId,
-) => Promise<ResolucaoExclusaoTitular>;
+) => Effect.Effect<ResolucaoExclusaoTitular, FalhaResolucaoExclusaoTitular>;
+
+/** A resolução do pedido de exclusão falhou; `causa` é a falha original. */
+export class FalhaResolucaoExclusaoTitular extends Data.TaggedError(
+  "FalhaResolucaoExclusaoTitular",
+)<{ readonly causa: unknown }> {}

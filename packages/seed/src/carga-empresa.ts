@@ -8,7 +8,7 @@ import {
 } from "../../servidor/modulos/empresas/schema";
 import { gravarRegrasDaCarga } from "../../servidor/modulos/recomendacao/carga";
 import type { TransacaoComContexto } from "../../servidor/src/banco/servico";
-import type { montarHistoriaDemonstracao } from "./historia";
+import type { HistoriaDemonstracao } from "./historia";
 
 export class RegrasDaEmpresaAusentes extends Data.TaggedError(
   "RegrasDaEmpresaAusentes",
@@ -19,9 +19,7 @@ export class RegrasDaEmpresaAusentes extends Data.TaggedError(
 export const carregarEmpresaDemonstracao = (
   tx: TransacaoComContexto,
   empresa: Empresa,
-  configuracoes: Awaited<
-    ReturnType<typeof montarHistoriaDemonstracao>
-  >["regras"],
+  configuracoes: HistoriaDemonstracao["regras"],
 ) =>
   Effect.gen(function* () {
     const empresaId = empresa.id;

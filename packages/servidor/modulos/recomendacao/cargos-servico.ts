@@ -1,4 +1,3 @@
-import type { ContextoAutenticado } from "@mind/contrato";
 import { and, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 
@@ -6,6 +5,7 @@ import { cargosAdministrativosContrato } from "@mind/contrato";
 import type { BancoComContexto } from "../../src/banco/servico";
 import {
   criarDefinidores,
+  type AutorizarAcesso,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
 import { recomendacaoPerfis } from "./schema";
@@ -13,23 +13,19 @@ import { recomendacaoPerfis } from "./schema";
 export const criarRotaCargosAdministrativos = (
   resolver: ResolvedorContextos,
   abrirBanco: Effect.Effect<BancoComContexto>,
-  autorizar: (
-    contexto: ContextoAutenticado,
-    recurso: string,
-    permitido: boolean,
-  ) => Promise<void>,
+  autorizar: AutorizarAcesso,
 ) =>
   criarDefinidores(resolver)
     .autenticada(cargosAdministrativosContrato)
-    .handler(async ({ context, input, signal }) => {
-      await autorizar(
-        context,
-        "recomendacao.cargosAdministrativos",
-        context.papeis.includes("admin"),
-      );
-      return Effect.runPromise(
+    .handler(({ context, input, signal }) =>
+      Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
+            yield* autorizar(
+              context,
+              "recomendacao.cargosAdministrativos",
+              context.papeis.includes("admin"),
+            );
             const banco = yield* abrirBanco;
             const linhas = yield* banco.executar(context, (tx) =>
               tx.consultas
@@ -52,5 +48,5 @@ export const criarRotaCargosAdministrativos = (
           }),
         ),
         { signal },
-      );
-    });
+      ),
+    );

@@ -13,7 +13,9 @@ import {
 import type { mapearAcervoParaPublicacao } from "./acervo-publicacao";
 
 export const prepararFontesTutor = (
-  fontes: ReturnType<typeof mapearAcervoParaPublicacao>["fontesTutor"],
+  fontes: Effect.Success<
+    ReturnType<typeof mapearAcervoParaPublicacao>
+  >["fontesTutor"],
   legendasPorArquivo: ReadonlyMap<ArquivoMidiaId, string>,
 ) =>
   Effect.gen(function* () {

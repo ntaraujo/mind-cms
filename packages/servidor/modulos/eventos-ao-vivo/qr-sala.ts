@@ -5,7 +5,7 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { DurableObject } from "cloudflare:workers";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import {
   AoVivoConflito,
@@ -23,49 +23,66 @@ type Indisponivel = {
 type RespostaQr<T> = Disponivel<T> | Indisponivel;
 type CodigoVigente = { readonly codigoQr: CodigoQr; readonly expiraMs: number };
 
-export class QrSessao extends DurableObject {
-  emitir(janela: JanelaQr): Promise<RespostaQr<QrSala>> {
-    return this.ctx.blockConcurrencyWhile(async () => {
-      const agora = Date.now();
-      const { inicioMs, fimMs, sessaoId } = janela;
-      if (agora < inicioMs || agora >= fimMs) {
-        return { estado: "negado", motivo: "fora_da_janela" };
-      }
+class FalhaArmazenamentoQr extends Data.TaggedError("FalhaArmazenamentoQr")<{
+  readonly operacao: "agendar_limpeza" | "limpar";
+  readonly causa: unknown;
+}> {}
 
-      const vigente = this.ctx.storage.kv.get<CodigoVigente>("qr");
-      if (vigente !== undefined && agora < vigente.expiraMs) {
-        return {
-          estado: "ok",
-          valor: {
-            sessaoId,
-            codigoQr: vigente.codigoQr,
-            expiraEm: new Date(vigente.expiraMs).toISOString(),
-          },
-        };
-      }
+const emitirQr = (
+  storage: DurableObjectStorage,
+  janela: JanelaQr,
+): Effect.Effect<RespostaQr<QrSala>, FalhaArmazenamentoQr> =>
+  Effect.gen(function* () {
+    const agora = Date.now();
+    const { inicioMs, fimMs, sessaoId } = janela;
+    if (agora < inicioMs || agora >= fimMs) {
+      return { estado: "negado", motivo: "fora_da_janela" };
+    }
 
-      await this.ctx.storage.setAlarm(fimMs);
-      const emitidoEm = Date.now();
-      if (emitidoEm >= fimMs)
-        return { estado: "negado", motivo: "fora_da_janela" };
-      const codigoQr = codigoQrSchema.parse(crypto.randomUUID());
-      const proximaRotacao =
-        inicioMs +
-        (Math.floor((emitidoEm - inicioMs) / ROTACAO_MS) + 1) * ROTACAO_MS;
-      const expiraMs = Math.min(fimMs, proximaRotacao);
-      this.ctx.storage.kv.put("qr", {
-        codigoQr,
-        expiraMs,
-      } satisfies CodigoVigente);
+    const vigente = storage.kv.get<CodigoVigente>("qr");
+    if (vigente !== undefined && agora < vigente.expiraMs) {
       return {
         estado: "ok",
         valor: {
           sessaoId,
-          codigoQr,
-          expiraEm: new Date(expiraMs).toISOString(),
+          codigoQr: vigente.codigoQr,
+          expiraEm: new Date(vigente.expiraMs).toISOString(),
         },
       };
+    }
+
+    yield* Effect.tryPromise({
+      try: () => storage.setAlarm(fimMs),
+      catch: (causa) =>
+        new FalhaArmazenamentoQr({ operacao: "agendar_limpeza", causa }),
     });
+    const emitidoEm = Date.now();
+    if (emitidoEm >= fimMs)
+      return { estado: "negado", motivo: "fora_da_janela" };
+    const codigoQr = codigoQrSchema.parse(crypto.randomUUID());
+    const proximaRotacao =
+      inicioMs +
+      (Math.floor((emitidoEm - inicioMs) / ROTACAO_MS) + 1) * ROTACAO_MS;
+    const expiraMs = Math.min(fimMs, proximaRotacao);
+    storage.kv.put("qr", {
+      codigoQr,
+      expiraMs,
+    } satisfies CodigoVigente);
+    return {
+      estado: "ok",
+      valor: {
+        sessaoId,
+        codigoQr,
+        expiraEm: new Date(expiraMs).toISOString(),
+      },
+    };
+  });
+
+export class QrSessao extends DurableObject {
+  emitir(janela: JanelaQr) {
+    return this.ctx.blockConcurrencyWhile(() =>
+      Effect.runPromise(emitirQr(this.ctx.storage, janela)),
+    );
   }
 
   aceitar(
@@ -96,8 +113,14 @@ export class QrSessao extends DurableObject {
     });
   }
 
-  override async alarm(): Promise<void> {
-    await this.ctx.storage.deleteAll();
+  override alarm() {
+    return Effect.runPromise(
+      Effect.tryPromise({
+        try: () => this.ctx.storage.deleteAll(),
+        catch: (causa) =>
+          new FalhaArmazenamentoQr({ operacao: "limpar", causa }),
+      }),
+    );
   }
 }
 

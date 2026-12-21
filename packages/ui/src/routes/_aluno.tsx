@@ -6,8 +6,8 @@ import {
 } from "@tanstack/react-router";
 
 import { CascaCarregando, esqueletoDoCaminho } from "../componentes/esqueletos";
+import { TelaErro } from "../componentes/estados";
 import { EstruturaAluno } from "../componentes/estrutura";
-import { ProvedorConclusaoAula } from "../componentes/conclusao-aula";
 import { exigirAluno } from "../lib/sessao-aluno";
 import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 
@@ -33,9 +33,11 @@ function CarregandoAluno() {
 }
 
 function LayoutAluno() {
-  const { perfil, sessao, cliente } = Route.useRouteContext();
+  const { acesso, cliente } = Route.useRouteContext();
   // O tutor precisa do filtro: prepara já, sem avisar.
   useEffect(() => prepararFiltroEmSegundoPlano(), []);
+  if (!acesso.ok) return <TelaErro error={acesso.erro} />;
+  const { sessao, perfil } = acesso;
   return (
     <EstruturaAluno
       key={JSON.stringify([sessao.empresaId, sessao.usuarioId])}
@@ -43,9 +45,7 @@ function LayoutAluno() {
       papeis={sessao.papeis}
       cliente={cliente}
     >
-      <ProvedorConclusaoAula>
-        <Outlet />
-      </ProvedorConclusaoAula>
+      <Outlet />
     </EstruturaAluno>
   );
 }

@@ -3,7 +3,6 @@ import {
   Outlet,
   createFileRoute,
   redirect,
-  type ErrorComponentProps,
 } from "@tanstack/react-router";
 
 import { CascaCarregando, EsqueletoPainel } from "../componentes/esqueletos";
@@ -12,17 +11,11 @@ import { EstruturaAdmin } from "../componentes/estrutura-admin";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "../contrato/erros";
 
-/** A sessão existe, mas o servidor recusou o painel para ela. */
-class SemAcessoAoPainel extends Error {
-  constructor(mensagem: string) {
-    super(mensagem);
-    this.name = "SemAcessoAoPainel";
-  }
-}
-
 /**
  * Toda tela do painel passa por aqui. Quem decide o acesso é o servidor: a
- * empresa própria só volta para quem é admin dela.
+ * empresa própria só volta para quem é admin dela. A recusa e qualquer outra
+ * falha chegam como valor em `acesso`, e o layout as mostra no lugar do
+ * conteúdo.
  */
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context, location }) => {
@@ -30,27 +23,46 @@ export const Route = createFileRoute("/admin")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
-    const empresa = await chamar(context.cliente.empresas.propria());
-    if (!empresa.ok && empresa.codigo === "SEM_PERMISSAO") {
-      throw new SemAcessoAoPainel(empresa.mensagem);
+    if (!sessao.ok) {
+      return {
+        acesso: { ok: false, semAcesso: false, erro: sessao.erro },
+      } as const;
     }
-    if (!empresa.ok) throw new Error(empresa.mensagem);
-    const perfil = await context.cliente.identidade.perfil();
-    return { sessao: sessao.valor, perfil, empresa: empresa.valor };
+    const empresa = await chamar(context.cliente.empresas.propria());
+    if (!empresa.ok) {
+      return {
+        acesso: {
+          ok: false,
+          semAcesso: empresa.codigo === "SEM_PERMISSAO",
+          erro: empresa.erro,
+        },
+      } as const;
+    }
+    const perfil = await chamar(context.cliente.identidade.perfil());
+    if (!perfil.ok) {
+      return {
+        acesso: { ok: false, semAcesso: false, erro: perfil.erro },
+      } as const;
+    }
+    return {
+      acesso: {
+        ok: true,
+        sessao: sessao.valor,
+        perfil: perfil.valor,
+        empresa: empresa.valor,
+      },
+    } as const;
   },
   pendingComponent: () => (
     <CascaCarregando larguraMaxima="painel">
       <EsqueletoPainel />
     </CascaCarregando>
   ),
-  errorComponent: ErroDoPainel,
   component: LayoutAdmin,
 });
 
-function ErroDoPainel(props: ErrorComponentProps) {
-  if (!(props.error instanceof SemAcessoAoPainel))
-    return <TelaErro {...props} />;
+/** A sessão existe, mas o servidor recusou o painel para ela. */
+function SemAcessoAoPainel() {
   return (
     <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-12 md:px-10 md:py-20">
       <p className="rotulo">Painel da empresa</p>
@@ -69,7 +81,15 @@ function ErroDoPainel(props: ErrorComponentProps) {
 }
 
 function LayoutAdmin() {
-  const { perfil, sessao, empresa, cliente } = Route.useRouteContext();
+  const { acesso, cliente } = Route.useRouteContext();
+  if (!acesso.ok) {
+    return acesso.semAcesso ? (
+      <SemAcessoAoPainel />
+    ) : (
+      <TelaErro error={acesso.erro} />
+    );
+  }
+  const { perfil, sessao, empresa } = acesso;
   return (
     <EstruturaAdmin
       perfil={perfil}

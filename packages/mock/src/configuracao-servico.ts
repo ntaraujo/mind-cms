@@ -7,6 +7,7 @@ import {
   type VinculoPorFatoCliente,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { criarMockConfiguracao } from "./configuracao";
 import type { Definidores } from "./contexto";
@@ -24,46 +25,54 @@ export const criarRotasConfiguracaoPorFatoMock = (
 ) => ({
   atribuicoesRecomendacao: comServico(
     configuracaoServicoContrato.atribuicoesRecomendacao,
-  ).handler(async ({ context, errors }) => {
+  ).handler(({ context, errors }) => {
     const contexto = { capacidadeServico: context.capacidadeServico };
-    const negar = async () => {
+    const negar = () => {
       const negacao = errors.SEM_PERMISSAO();
-      try {
-        await criarClienteAuditoria(contexto)({
-          acao: "acesso_negado",
-          recurso: "configuracao.atribuicoesRecomendacao",
-        });
-      } catch (causa) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          cause: new AggregateError([negacao, causa]),
-        });
-      }
-      throw negacao;
+      return Effect.tryPromise({
+        try: () =>
+          criarClienteAuditoria(contexto)({
+            acao: "acesso_negado",
+            recurso: "configuracao.atribuicoesRecomendacao",
+          }),
+        catch: (causa) =>
+          new ORPCError("INTERNAL_SERVER_ERROR", {
+            cause: new AggregateError([negacao, causa]),
+          }),
+      }).pipe(Effect.andThen(Effect.fail(negacao)));
     };
-    if (
-      context.servico !== "recomendacao" ||
-      (context.fato.tipo !== "matricula.criada" &&
-        context.fato.tipo !== "aula.concluida" &&
-        context.fato.tipo !== "curso.concluido" &&
-        context.fato.tipo !== "trilha.concluida" &&
-        context.fato.tipo !== "sinal.recebido")
-    )
-      return negar();
-    const vinculo = await criarClienteVinculo(contexto)();
-    if (vinculo.situacao === "ausente") return negar();
-    if (context.capacidadeServico === null) return negar();
-    const atual = autenticar(context.capacidadeServico);
-    if (
-      atual === null ||
-      atual.servico !== context.servico ||
-      atual.fato !== context.fato
-    )
-      return negar();
-    const registros = configuracao.candidatos({
-      empresaId: vinculo.empresaId,
-      alunoId: vinculo.usuarioId,
-      recorte: null,
-    });
-    return resolverAtribuicoesRecomendacao(registros, Date.now());
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        if (
+          context.servico !== "recomendacao" ||
+          (context.fato.tipo !== "matricula.criada" &&
+            context.fato.tipo !== "aula.concluida" &&
+            context.fato.tipo !== "curso.concluido" &&
+            context.fato.tipo !== "trilha.concluida" &&
+            context.fato.tipo !== "sinal.recebido")
+        )
+          return yield* negar();
+        // Fronteira com o cliente oRPC do vínculo: a falha sobe com a causa.
+        const vinculo = yield* Effect.tryPromise({
+          try: () => criarClienteVinculo(contexto)(),
+          catch: (causa) => causa,
+        });
+        if (vinculo.situacao === "ausente") return yield* negar();
+        if (context.capacidadeServico === null) return yield* negar();
+        const atual = autenticar(context.capacidadeServico);
+        if (
+          atual === null ||
+          atual.servico !== context.servico ||
+          atual.fato !== context.fato
+        )
+          return yield* negar();
+        const registros = configuracao.candidatos({
+          empresaId: vinculo.empresaId,
+          alunoId: vinculo.usuarioId,
+          recorte: null,
+        });
+        return resolverAtribuicoesRecomendacao(registros, Date.now());
+      }),
+    );
   }),
 });

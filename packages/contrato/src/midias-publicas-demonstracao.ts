@@ -1,54 +1,7 @@
 import { z } from "zod";
 
 import { duracoesVideosDemonstracaoSchema } from "./duracoes-videos-demonstracao";
-import {
-  arquivosMidiasDemonstracaoSchema,
-  gravacaoDemonstracaoSchema,
-  midiasDemonstracaoSchema,
-  type ArquivoMidiaId,
-} from "./midia";
-
-const verificarReferencias = (
-  duracoes: z.output<typeof duracoesVideosDemonstracaoSchema>,
-  gravacao: z.output<typeof gravacaoDemonstracaoSchema>,
-  arquivos: z.output<typeof arquivosMidiasDemonstracaoSchema>,
-) => {
-  if (gravacao.arquivoId === gravacao.legendaId)
-    return "A gravação e sua legenda devem ter identificadores distintos";
-  for (const id of duracoes.keys()) {
-    if (!arquivos.has(id)) return "Vídeo de aula ausente do mapa de arquivos";
-    if (id === gravacao.arquivoId || id === gravacao.legendaId)
-      return "A gravação deve ser separada dos vídeos de aula";
-  }
-  return null;
-};
-
-export const midiasPublicasDemonstracaoSchema = z
-  .strictObject({
-    duracoes: duracoesVideosDemonstracaoSchema,
-    gravacao: gravacaoDemonstracaoSchema,
-    arquivos: arquivosMidiasDemonstracaoSchema,
-  })
-  .refine((midias) => midias.arquivos.has(midias.gravacao.arquivoId), {
-    path: ["gravacao", "arquivoId"],
-    error: "Gravação ausente do mapa de arquivos",
-  })
-  .refine((midias) => midias.arquivos.has(midias.gravacao.legendaId), {
-    path: ["gravacao", "legendaId"],
-    error: "Legenda da gravação ausente do mapa de arquivos",
-  })
-  .refine(
-    (midias) =>
-      verificarReferencias(
-        midias.duracoes,
-        midias.gravacao,
-        midias.arquivos,
-      ) === null,
-    {
-      path: ["duracoes"],
-      error: "Referências de mídia da demonstração inconsistentes",
-    },
-  );
+import { midiasDemonstracaoSchema, type ArquivoMidiaId } from "./midia";
 
 export const projetarMidiasPublicasDemonstracao = (
   midias: z.output<typeof midiasDemonstracaoSchema>,

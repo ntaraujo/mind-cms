@@ -29,6 +29,28 @@ export const indexarCatalogo = (
   );
 
 /**
+ * Junta, na ordem de `itens`, cada item que cita um curso ao curso e à
+ * jornada do catálogo. É uma junção: a tela não confere se o módulo que
+ * citou o curso concorda com o que o Conteúdo devolveu (§2.3); mostra o que
+ * os dois devolveram em comum.
+ */
+export const juntarAoCatalogo = <
+  T extends { readonly cursoId: CursoId },
+  C extends { readonly id: CursoId },
+  J,
+>(
+  itens: readonly T[],
+  jornadas: readonly { readonly jornada: J; readonly cursos: readonly C[] }[],
+): readonly { readonly item: T; readonly curso: C; readonly jornada: J }[] =>
+  itens.flatMap((item) =>
+    jornadas.flatMap(({ jornada, cursos }) =>
+      cursos
+        .filter((curso) => curso.id === item.cursoId)
+        .map((curso) => ({ item, curso, jornada })),
+    ),
+  );
+
+/**
  * `progresso.meu` lista só os cursos com matrícula. Um curso que não está ali
  * é um curso sem matrícula, e a tela mostra isso como "Não iniciado" (`null`).
  */
