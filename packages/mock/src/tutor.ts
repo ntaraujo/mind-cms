@@ -30,17 +30,25 @@ export interface FronteirasTutorMock {
   readonly mascarar: (
     contexto: ContextoAutenticado,
     texto: string,
-    signal: AbortSignal,
-  ) => Promise<{ readonly texto: string; readonly houveMascara: boolean }>;
+  ) => Effect.Effect<
+    { readonly texto: string; readonly houveMascara: boolean },
+    unknown
+  >;
   readonly prepararContexto: (contexto: ContextoAutenticado) => {
-    readonly buscar: (
-      signal: AbortSignal,
-    ) => ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>;
-    readonly buscarAulas: (
-      signal: AbortSignal,
-    ) => ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>;
-    readonly retencaoMs: (signal: AbortSignal) => Promise<number>;
-    readonly verificarSessao: () => void;
+    readonly buscar: Effect.Effect<
+      Effect.Success<
+        ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>
+      >,
+      unknown
+    >;
+    readonly buscarAulas: Effect.Effect<
+      Effect.Success<
+        ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>
+      >,
+      unknown
+    >;
+    readonly retencaoMs: Effect.Effect<number, unknown>;
+    readonly verificarSessao: Effect.Effect<void, unknown>;
   };
   readonly situacaoIndexacaoAula: ReturnType<
     typeof criarIndiceTutorMock
@@ -78,28 +86,22 @@ class FalhaPublicacaoRespostaTutor extends Data.TaggedError(
 const prazoFronteira = "8 seconds";
 
 /**
- * Executa uma fronteira com prazo. Ao vencer, a espera é interrompida (o
- * `signal` da fronteira é abortado) e a falha é `PrazoMockTutor`; qualquer
- * outra rejeição segue intacta, para quem chama distinguir.
+ * Executa uma fronteira com prazo. Ao vencer, a espera é interrompida (a
+ * chamada da fronteira é abortada) e a falha é `PrazoMockTutor`; qualquer
+ * outra falha segue intacta, para quem chama distinguir.
  */
-const executarAteOPrazo = <A>(executar: (signal: AbortSignal) => Promise<A>) =>
-  Effect.tryPromise({
-    try: (signal) => executar(signal),
-    catch: (causa): unknown => causa,
-  }).pipe(
+const executarAteOPrazo = <A, E>(executar: Effect.Effect<A, E>) =>
+  executar.pipe(
     Effect.timeoutOrElse({
       duration: prazoFronteira,
       orElse: () => Effect.fail(new PrazoMockTutor({ prazo: prazoFronteira })),
     }),
   );
 
-/** A verificação da sessão é síncrona e lança a falha da própria sessão. */
-const verificar = (sessao: { readonly verificarSessao: () => void }) =>
-  Effect.try({
-    try: () => sessao.verificarSessao(),
-    // A falha da sessão segue intacta, com o código que o cliente espera.
-    catch: (causa): unknown => causa,
-  });
+/** A falha da sessão segue intacta, com o código que o cliente espera. */
+const verificar = (sessao: {
+  readonly verificarSessao: Effect.Effect<void, unknown>;
+}) => sessao.verificarSessao;
 
 const normalizar = (texto: string) =>
   texto
@@ -307,8 +309,8 @@ export const criarRotasTutorMock = (
       }
 
       estado.fase = "mascara";
-      const mascara = yield* executarAteOPrazo((signal) =>
-        fronteiras.mascarar(contexto, entrada.texto, signal),
+      const mascara = yield* executarAteOPrazo(
+        fronteiras.mascarar(contexto, entrada.texto),
       );
       yield* verificar(sessao);
       yield* emitir({
@@ -379,9 +381,7 @@ export const criarRotasTutorMock = (
           },
         });
         estado.fase = "busca";
-        const resultadoBusca = yield* executarAteOPrazo((signal) =>
-          sessao.buscar(signal),
-        );
+        const resultadoBusca = yield* executarAteOPrazo(sessao.buscar);
         if (resultadoBusca.tipo === "falha") {
           yield* emitir({
             tipo: "falhou",
@@ -476,9 +476,7 @@ export const criarRotasTutorMock = (
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
               expiraEm:
                 gravadaEm.getTime() +
-                (yield* executarAteOPrazo((signal) =>
-                  sessao.retencaoMs(signal),
-                )),
+                (yield* executarAteOPrazo(sessao.retencaoMs)),
               respostas: [],
             }
           : conversasDe(contexto).get(conversaId);
@@ -588,13 +586,11 @@ export const criarRotasTutorMock = (
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             const sessao = fronteiras.prepararContexto(context);
             yield* verificar(sessao);
-            const mascara = yield* executarAteOPrazo((signal) =>
-              fronteiras.mascarar(context, input.consulta, signal),
+            const mascara = yield* executarAteOPrazo(
+              fronteiras.mascarar(context, input.consulta),
             );
             yield* verificar(sessao);
-            const resultado = yield* executarAteOPrazo((signal) =>
-              sessao.buscarAulas(signal),
-            );
+            const resultado = yield* executarAteOPrazo(sessao.buscarAulas);
             if (resultado.tipo === "falha")
               return yield* Effect.fail(resultado.causa);
             const aulasComTrechosVisiveis = new Set(

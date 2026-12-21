@@ -116,7 +116,7 @@ const montarUrlAssinada = (
 export type AutorizarCatalogoMock = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => Promise<DecisaoCatalogoMidia>;
+) => Effect.Effect<DecisaoCatalogoMidia, unknown>;
 
 /** A leitura de empresas pelo cliente do contrato falhou. */
 export class FalhaLeituraEmpresaMidia extends Data.TaggedError(
@@ -149,7 +149,7 @@ export const criarMidiaMock = (
   autenticar: ResolvedorContextos["autenticado"],
   lerSessao: () => string | null,
   saida: Pick<SaidaEventos, "registrar">,
-  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
+  empresaExiste: (empresaId: EmpresaId) => Effect.Effect<boolean, unknown>,
   arquivosAcervo: ReadonlyMap<
     ArquivoMidiaId,
     { tipo: "video" | "transcricao"; caminho: string }
@@ -333,10 +333,9 @@ export const criarMidiaMock = (
           Effect.gen(function* () {
             if (!context.papeis.includes("plataforma"))
               return yield* Effect.fail(errors.SEM_PERMISSAO());
-            const existe = yield* Effect.tryPromise({
-              try: () => empresaExiste(input.empresaId),
-              catch: (causa) => new FalhaLeituraEmpresaMidia({ causa }),
-            });
+            const existe = yield* empresaExiste(input.empresaId).pipe(
+              Effect.mapError((causa) => new FalhaLeituraEmpresaMidia({ causa })),
+            );
             if (!existe) return yield* Effect.fail(errors.NAO_ENCONTRADO());
             const registro = buscarRegistro(input.arquivoId);
             if (
@@ -483,10 +482,14 @@ export const criarMidiaMock = (
               registro.escopo === "catalogo" &&
               !context.papeis.includes("plataforma")
             ) {
-              const decisao = yield* Effect.tryPromise({
-                try: () => autorizarCatalogo(context, input.arquivoId),
-                catch: (causa) => new FalhaAutorizacaoCatalogoMidia({ causa }),
-              });
+              const decisao = yield* autorizarCatalogo(
+                context,
+                input.arquivoId,
+              ).pipe(
+                Effect.mapError(
+                  (causa) => new FalhaAutorizacaoCatalogoMidia({ causa }),
+                ),
+              );
               if (decisao === "indisponivel")
                 return yield* Effect.fail(
                   errors.AUTORIZACAO_CATALOGO_INDISPONIVEL(),

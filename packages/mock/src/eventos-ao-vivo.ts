@@ -105,7 +105,7 @@ export const criarMockEventosAoVivo = (
   lerPacote: LerPacote,
   saida: SaidaEventos,
   alunoDaEmpresa: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
-  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
+  empresaExiste: (empresaId: EmpresaId) => Effect.Effect<boolean, unknown>,
   verificarGravacao: ClienteContrato["midia"]["verificarGravacao"],
   historia: ReturnType<typeof historiaEventosAoVivo>,
 ) => {
@@ -287,10 +287,9 @@ export const criarMockEventosAoVivo = (
     Effect.gen(function* () {
       if (!contexto.papeis.includes("plataforma"))
         return yield* Effect.fail(errors.SEM_PERMISSAO());
-      const existe = yield* Effect.tryPromise({
-        try: () => empresaExiste(empresaId),
-        catch: (causa) => new FalhaLeituraEmpresaEventos({ causa }),
-      });
+      const existe = yield* empresaExiste(empresaId).pipe(
+        Effect.mapError((causa) => new FalhaLeituraEmpresaEventos({ causa })),
+      );
       if (!existe) return yield* Effect.fail(errors.NAO_ENCONTRADO());
     });
 
