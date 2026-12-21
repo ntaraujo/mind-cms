@@ -6,6 +6,7 @@ import {
   eventoDominioIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverEscalar,
   resolverMinhaConfiguracao,
   sobrescritaIdSchema,
   type AlvoConfiguracao,
@@ -42,7 +43,7 @@ const mesmoAlvo = (alvo: AlvoConfiguracao) => {
 
 const camposRegistro = { id: tabela.id, registro: tabela.registro };
 
-export const lerConfiguracao = (
+const lerRegistrosConfiguracao = (
   contexto: ContextoBanco,
   entrada: LerConfiguracao,
 ) =>
@@ -60,14 +61,33 @@ export const lerConfiguracao = (
               or(...alvosDaConfiguracao(entrada.contexto).map(mesmoAlvo)),
             ),
           );
-        return resolverCadeiasConfiguracao(
-          entrada.chave,
-          linhas.map(({ id, registro }) => ({ id, ...registro })),
+        return {
+          registros: linhas.map(({ id, registro }) => ({ id, ...registro })),
           agora,
-        );
+        };
       }),
     );
   });
+
+export const lerConfiguracao = (
+  contexto: ContextoBanco,
+  entrada: LerConfiguracao,
+) =>
+  lerRegistrosConfiguracao(contexto, entrada).pipe(
+    Effect.map(({ registros, agora }) =>
+      resolverCadeiasConfiguracao(entrada.chave, registros, agora),
+    ),
+  );
+
+export const lerBemEstarLigado = (contexto: ContextoBanco) =>
+  lerRegistrosConfiguracao(contexto, {
+    chave: "bemEstarLigado",
+    contexto: { empresaId: contexto.empresaId, recorte: null, alunoId: null },
+  }).pipe(
+    Effect.map(({ registros, agora }) =>
+      resolverEscalar("bemEstarLigado", registros, agora),
+    ),
+  );
 
 export const registrarNegacaoMinhaConfiguracao = (
   contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
