@@ -588,8 +588,5 @@ export const executarTentativaWebhook = (
         new FalhaRegistroTentativaWebhook(recusado, fechamento.failure),
       );
     }
-    if (falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook) {
-      return yield* Effect.fail(falhaSecundaria);
-    }
     return yield* Effect.fail(recusado);
   });
