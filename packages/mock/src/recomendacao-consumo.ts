@@ -87,15 +87,18 @@ export const criarConsumoRecomendacaoMock = (
       : registro.sinais;
   };
 
+  const falhaConsumo = (causa: unknown): FalhaConsumoEventoMock => ({
+    _tag: "FalhaRecomendacaoMock",
+    causa,
+  });
+
   const consumir = (fato: FatoIndividual, signal: AbortSignal) =>
-    Effect.tryPromise({
-      try: async () => {
+    Effect.try({
+      try: () => {
         const chave = JSON.stringify([fato.empresa, fato.payload.usuarioId]);
-        let geracao = geracoes.get(chave);
-        if (geracao === undefined) {
-          geracao = {};
-          geracoes.set(chave, geracao);
-        }
+        const existente = geracoes.get(chave);
+        const geracao = existente === undefined ? {} : existente;
+        if (existente === undefined) geracoes.set(chave, geracao);
         const anterior = filas.get(chave);
         const turno = Promise.withResolvers<void>();
         filas.set(chave, turno.promise);
@@ -111,56 +114,64 @@ export const criarConsumoRecomendacaoMock = (
           else void anterior.then(concluir);
         };
         signal.addEventListener("abort", liberar, { once: true });
-        try {
-          signal.throwIfAborted();
-          if (anterior !== undefined) await anterior;
-          signal.throwIfAborted();
-          const registro = celula.ler(fato.empresa, fato.payload.usuarioId);
-          if (registro?.recebidos.has(fato.id)) return;
-          await lerFontes(fato, signal, (fontes) => {
-            signal.throwIfAborted();
-            if (geracoes.get(chave) !== geracao)
-              throw new Error("Titular removido durante recomendação");
-            const anteriores = sinais(fato.empresa, fato.payload.usuarioId);
-            const novosSinais =
-              fato.tipo === "sinal.recebido"
-                ? [
-                    ...anteriores,
-                    {
-                      id: fato.id,
-                      ocorridoEm: fato.ocorridoEm,
-                      payload: fato.payload,
-                    },
-                  ]
-                : anteriores;
-            const decisao = decidirRecomendacao({
-              ...fontes,
-              perfil: lerPerfil(fato.payload.usuarioId),
-              regras: lerRegras(fato.empresa),
-              sinais: novosSinais,
-              agora: new Date().toISOString(),
-            });
-            const recebidos = new Set(
-              registro === undefined ? [] : registro.recebidos,
-            );
-            recebidos.add(fato.id);
-            saida.confirmarRecomendacao(
-              celula,
-              fato,
-              { decisao: decisao.prioridade, sinais: novosSinais, recebidos },
-              signal,
-            );
-          });
-        } finally {
-          signal.removeEventListener("abort", liberar);
-          liberar();
-        }
+        return { chave, geracao, anterior, liberar };
       },
-      catch: (causa): FalhaConsumoEventoMock => ({
-        _tag: "FalhaRecomendacaoMock",
-        causa,
-      }),
-    });
+      catch: falhaConsumo,
+    }).pipe(
+      Effect.flatMap(({ chave, geracao, anterior, liberar }) =>
+        Effect.tryPromise({
+          try: async () => {
+            signal.throwIfAborted();
+            if (anterior !== undefined) await anterior;
+            signal.throwIfAborted();
+            const registro = celula.ler(fato.empresa, fato.payload.usuarioId);
+            if (registro?.recebidos.has(fato.id)) return;
+            await lerFontes(fato, signal, (fontes) => {
+              signal.throwIfAborted();
+              if (geracoes.get(chave) !== geracao)
+                throw new Error("Titular removido durante recomendação");
+              const anteriores = sinais(fato.empresa, fato.payload.usuarioId);
+              const novosSinais =
+                fato.tipo === "sinal.recebido"
+                  ? [
+                      ...anteriores,
+                      {
+                        id: fato.id,
+                        ocorridoEm: fato.ocorridoEm,
+                        payload: fato.payload,
+                      },
+                    ]
+                  : anteriores;
+              const decisao = decidirRecomendacao({
+                ...fontes,
+                perfil: lerPerfil(fato.payload.usuarioId),
+                regras: lerRegras(fato.empresa),
+                sinais: novosSinais,
+                agora: new Date().toISOString(),
+              });
+              const recebidos = new Set(
+                registro === undefined ? [] : registro.recebidos,
+              );
+              recebidos.add(fato.id);
+              saida.confirmarRecomendacao(
+                celula,
+                fato,
+                { decisao: decisao.prioridade, sinais: novosSinais, recebidos },
+                signal,
+              );
+            });
+          },
+          catch: falhaConsumo,
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              signal.removeEventListener("abort", liberar);
+              liberar();
+            }),
+          ),
+        ),
+      ),
+    );
 
   saida.ouvir((evento) => {
     if (
