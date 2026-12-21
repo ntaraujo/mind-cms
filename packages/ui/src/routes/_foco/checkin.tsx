@@ -231,7 +231,7 @@ function Formulario({
           <span className="text-sm font-medium text-muted-foreground">
             São tratadas como dado sensível. A sua empresa só vê médias de
             grupos com 5 pessoas ou mais, nunca as suas respostas. Você pode
-            revogar em Perfil e privacidade.
+            revogar em Configurações e privacidade.
           </span>
         </Label>
       </Card>
