@@ -51,6 +51,7 @@ import {
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
 import { perfilInicialFoiPulado } from "@/lib/perfil-inicial-pulado";
+import { EsqueletoInicio } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/inicio")({
   loader: async ({ context: { cliente, sessao } }) => {
@@ -125,6 +126,7 @@ export const Route = createFileRoute("/_aluno/inicio")({
     };
   },
   head: () => ({ meta: [{ title: "Início · Trilhas" }] }),
+  pendingComponent: EsqueletoInicio,
   component: TelaInicio,
 });
 

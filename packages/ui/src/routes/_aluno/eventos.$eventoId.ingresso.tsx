@@ -17,6 +17,7 @@ import { buttonVariants } from "@/componentes/ui/button";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { EsqueletoIngresso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   params: {
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
     };
   },
   head: () => ({ meta: [{ title: "Ingresso · Trilhas" }] }),
+  pendingComponent: EsqueletoIngresso,
   component: TelaIngresso,
 });
 

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
-import { Outlet, createFileRoute } from "@tanstack/react-router";
+import {
+  Outlet,
+  createFileRoute,
+  useRouterState,
+} from "@tanstack/react-router";
 
-import { Carregando } from "../componentes/estados";
+import { CascaCarregando, esqueletoDoCaminho } from "../componentes/esqueletos";
 import { EstruturaAluno } from "../componentes/estrutura";
 import { ProvedorConclusaoAula } from "../componentes/conclusao-aula";
 import { exigirAluno } from "../lib/sessao-aluno";
@@ -11,13 +15,22 @@ import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 export const Route = createFileRoute("/_aluno")({
   beforeLoad: ({ context, location }) =>
     exigirAluno(context.cliente, location.href),
-  pendingComponent: () => (
-    <div className="mx-auto w-full max-w-[1120px] px-5 pt-[72px] md:px-10">
-      <Carregando />
-    </div>
-  ),
+  pendingComponent: CarregandoAluno,
   component: LayoutAluno,
 });
+
+/** Enquanto a sessão é conferida: o menu e o esqueleto da tela pedida. */
+function CarregandoAluno() {
+  const caminho = useRouterState({
+    select: (estado) => estado.location.pathname,
+  });
+  const Esqueleto = esqueletoDoCaminho(caminho);
+  return (
+    <CascaCarregando larguraMaxima="aluno">
+      <Esqueleto />
+    </CascaCarregando>
+  );
+}
 
 function LayoutAluno() {
   const { perfil, sessao, cliente } = Route.useRouteContext();

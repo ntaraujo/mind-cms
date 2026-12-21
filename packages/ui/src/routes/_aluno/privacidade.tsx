@@ -25,6 +25,7 @@ import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
 import { indexarCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
+import { EsqueletoConfiguracoes } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/privacidade")({
   loader: async ({ context: { cliente } }) => {
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_aluno/privacidade")({
   head: () => ({
     meta: [{ title: "Configurações e privacidade · Trilhas" }],
   }),
+  pendingComponent: EsqueletoConfiguracoes,
   component: TelaPrivacidade,
 });
 
