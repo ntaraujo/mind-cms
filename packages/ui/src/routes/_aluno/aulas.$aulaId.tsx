@@ -664,12 +664,12 @@ function ConteudoAula({
                   </p>
                 )}
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-wrap gap-2">
                 {!concluida && aula.tipo === "texto" ? (
                   <Button
                     onClick={concluirTexto}
                     disabled={concluindo}
-                    className="w-full sm:w-auto"
+                    className="max-sm:flex-1"
                   >
                     {concluindo ? (
                       <LoaderCircle aria-hidden className="animate-spin" />
@@ -682,7 +682,7 @@ function ConteudoAula({
                 <Button
                   variant={concluida ? "default" : "outline"}
                   asChild
-                  className="w-full sm:w-auto"
+                  className="max-sm:flex-1"
                 >
                   {proxima === null ? (
                     <Link to="/cursos/$cursoId" params={{ cursoId: curso.id }}>

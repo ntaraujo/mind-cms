@@ -165,9 +165,12 @@ function TelaJornada() {
                   <Link
                     to="/cursos/$cursoId"
                     params={{ cursoId: curso.id }}
-                    className={buttonVariants({
-                      variant: concluido ? "outline" : "default",
-                    })}
+                    className={cn(
+                      buttonVariants({
+                        variant: concluido ? "outline" : "default",
+                      }),
+                      "max-md:self-start",
+                    )}
                     aria-label={`${concluido ? "Rever" : iniciado ? "Continuar" : "Começar"} ${curso.titulo}`}
                   >
                     {concluido ? "Rever" : iniciado ? "Continuar" : "Começar"}
