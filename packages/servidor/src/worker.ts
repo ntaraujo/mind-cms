@@ -2,6 +2,7 @@ import {
   errosBase,
   eventoDominioIdSchema,
   type EventoDominio,
+  type SeloPublico,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { criarOperacoesIdentidade } from "../modulos/identidade/auth";
@@ -25,6 +26,10 @@ import { criarRouter } from "./rotas";
 import { caminhoLeituraMidia, entregarMidia } from "../modulos/midia/leitura";
 import type { AutorizarCatalogo } from "../modulos/midia/servico";
 import { criarArmazenamentoR2 } from "../modulos/midia/r2";
+import { pngDoSelo } from "../modulos/progresso/imagem-selo";
+import { FalhaProgresso } from "../modulos/progresso/portas";
+import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
+import { criarLerSelo } from "../modulos/progresso/selo";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
@@ -193,6 +198,94 @@ export const atenderWorker = async (
     return new Response(response.body, { status: response.status, headers });
   }
   return new Response("Not Found", { status: 404 });
+};
+
+/** A leitura pública do selo, pelo código, sem sessão. */
+const lerSeloPublico = (env: WorkerEnv) =>
+  criarLerSelo({
+    executarPorCodigo: (_codigoSelo, ler) =>
+      Effect.scoped(
+        Effect.flatMap(criarBancoWorker(env), (banco) =>
+          banco.executar({ escopo: "leitura-publica", usuarioId: null }, ler),
+        ),
+      ).pipe(
+        Effect.mapError((causa) =>
+          causa instanceof FalhaProgresso
+            ? causa
+            : new FalhaProgresso({ tipo: "interno", causa }),
+        ),
+      ),
+  });
+
+type LeituraSelo =
+  | { readonly tipo: "encontrado"; readonly selo: SeloPublico }
+  | { readonly tipo: "nao_encontrado" }
+  | { readonly tipo: "falhou"; readonly causa: FalhaProgresso };
+
+const buscarSelo = (env: WorkerEnv, codigoSelo: string) =>
+  Effect.runPromise(
+    lerSeloPublico(env)(codigoSelo).pipe(
+      Effect.match({
+        onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
+        onFailure: (causa): LeituraSelo =>
+          causa.tipo === "nao_encontrado"
+            ? { tipo: "nao_encontrado" }
+            : { tipo: "falhou", causa },
+      }),
+    ),
+  );
+
+/**
+ * A página pública do selo com a prévia para LinkedIn e afins: o documento
+ * da interface ganha as tags com os dados do selo. Se a leitura falhar, o
+ * documento segue sem elas e a própria página mostra o erro.
+ */
+export const atenderPreviaSelo = async (
+  request: Request,
+  env: WorkerEnv,
+  codigoSelo: string,
+  documento: Response,
+): Promise<Response> => {
+  const leitura = await buscarSelo(env, codigoSelo);
+  if (leitura.tipo === "falhou") {
+    console.error("Prévia do selo sem dados", leitura.causa);
+    return documento;
+  }
+  return comPreviaDoSelo(
+    documento,
+    new URL(request.url),
+    leitura.tipo === "encontrado" ? leitura.selo : null,
+  );
+};
+
+/** A imagem da prévia do selo, guardada no cache da borda por um dia. */
+export const atenderImagemSelo = async (
+  request: Request,
+  env: WorkerEnv,
+  codigoSelo: string,
+  aoTerminar: (tarefa: Promise<unknown>) => void,
+): Promise<Response> => {
+  const cache = await caches.open("selos");
+  const guardada = await cache.match(request);
+  if (guardada !== undefined) return guardada;
+  const leitura = await buscarSelo(env, codigoSelo);
+  if (leitura.tipo === "nao_encontrado") {
+    return new Response(null, { status: 404 });
+  }
+  if (leitura.tipo === "falhou") {
+    console.error("Imagem do selo sem dados", leitura.causa);
+    return new Response(null, { status: 503 });
+  }
+  const png = await pngDoSelo(leitura.selo);
+  // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
+  const resposta = new Response(new Uint8Array(png), {
+    headers: {
+      "content-type": "image/png",
+      "cache-control": "public, max-age=86400",
+    },
+  });
+  aoTerminar(cache.put(request, resposta.clone()));
+  return resposta;
 };
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
