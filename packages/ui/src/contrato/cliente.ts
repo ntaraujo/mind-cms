@@ -6,15 +6,29 @@ import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
 
 export type Implementacao = "mock" | "servidor";
 
-const lerImplementacao = (): Implementacao => {
+/** A configuração lida, ou por que ela não vale. */
+type LeituraImplementacao =
+  | { readonly ok: true; readonly implementacao: Implementacao }
+  | { readonly ok: false; readonly falha: Error };
+
+const lerImplementacao = (): LeituraImplementacao => {
   const valor: unknown = import.meta.env["VITE_CONTRATO"];
-  if (valor === "mock" || valor === "servidor") return valor;
-  throw new Error(
-    `VITE_CONTRATO precisa ser "mock" ou "servidor"; veio ${JSON.stringify(valor)}`,
-  );
+  if (valor === "mock" || valor === "servidor") {
+    return { ok: true, implementacao: valor };
+  }
+  return {
+    ok: false,
+    falha: new Error(
+      `VITE_CONTRATO precisa ser "mock" ou "servidor"; veio ${JSON.stringify(valor)}`,
+    ),
+  };
 };
 
-export const implementacao = lerImplementacao();
+const leitura = lerImplementacao();
+
+/** Se a página é desenhada no servidor: só com o contrato do servidor. */
+export const desenhaNoServidor =
+  leitura.ok && leitura.implementacao === "servidor";
 
 const criarClienteServidor = createIsomorphicFn()
   .server(() => {
@@ -41,8 +55,13 @@ const criarClienteServidor = createIsomorphicFn()
     ),
   );
 
+/**
+ * O transporte da implementação configurada. Com a configuração inválida, a
+ * promessa falha com a causa, e a rota raiz mostra a falha na TelaErro.
+ */
 export const criarTransporte = async () => {
-  switch (implementacao) {
+  if (!leitura.ok) return Promise.reject(leitura.falha);
+  switch (leitura.implementacao) {
     case "mock": {
       const [
         { criarTransporteMockNoNavegador },
