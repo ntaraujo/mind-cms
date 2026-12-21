@@ -387,6 +387,7 @@ function TelaPrivacidade() {
               >
                 <span className="font-bold">{item.titulo}</span>
                 <PorQueEstouVendo
+                  forma="botao"
                   cliente={cliente}
                   itemId={item.chave}
                   origem={item.origem}

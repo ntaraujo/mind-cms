@@ -28,8 +28,8 @@ export function EstadoVazio({
 }) {
   const Titulo = nivel;
   return (
-    <Card className="items-start md:p-8">
-      <CardHeader>
+    <Card className="items-center py-10 text-center md:p-12">
+      <CardHeader className="w-full justify-items-center">
         <CardTitle asChild>
           <Titulo>{titulo}</Titulo>
         </CardTitle>

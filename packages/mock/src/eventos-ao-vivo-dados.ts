@@ -60,6 +60,10 @@ const proximaOcorrencia = (agora: Date, diaDaSemana: number, hora: number) => {
 
 const somar = (data: Date, ms: number) => new Date(data.getTime() + ms);
 
+/** Arredonda para a meia hora cheia anterior: agenda real não marca 14:49. */
+const meiaHoraAntes = (data: Date) =>
+  new Date(Math.floor(data.getTime() / (30 * MINUTO_MS)) * 30 * MINUTO_MS);
+
 /**
  * A agenda com que o mock sobe, nos ids do catálogo e de Empresas: um
  * encontro online e uma oficina presencial acontecendo agora na Lumen, uma
@@ -88,11 +92,13 @@ export const historiaEventosAoVivo = (agora: Date) => {
     }[];
   };
   const quinta = proximaOcorrencia(agora, 4, 22);
-  const oficina = new Date(agora.getTime() - 20 * MINUTO_MS);
+  // Em andamento: começou entre 20 e 49 minutos atrás, em horário redondo.
+  const oficina = meiaHoraAntes(somar(agora, -20 * MINUTO_MS));
   const passada = new Date(agora.getTime() - 9 * DIA_MS);
   passada.setUTCHours(21, 30, 0, 0);
   const terca = proximaOcorrencia(agora, 2, 9);
-  const hibrido = somar(agora, -10 * MINUTO_MS);
+  // Em andamento: começou entre 10 e 39 minutos atrás, em horário redondo.
+  const hibrido = meiaHoraAntes(somar(agora, -10 * MINUTO_MS));
 
   const dados: Dados[] = [
     {

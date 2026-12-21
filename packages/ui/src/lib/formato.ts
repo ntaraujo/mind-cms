@@ -44,6 +44,10 @@ export const formatarDataLonga = (iso: string) =>
 
 export const formatarDiaEHora = (iso: string) => diaEHora.format(new Date(iso));
 
+/** Se o instante cai no dia de hoje, no fuso de quem vê. */
+export const ehHoje = (iso: string): boolean =>
+  new Date(iso).toDateString() === new Date().toDateString();
+
 export const diasAte = (isoData: string): number => {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
