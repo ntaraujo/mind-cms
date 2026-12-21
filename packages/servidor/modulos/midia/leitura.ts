@@ -209,6 +209,12 @@ const servirArquivo = (
         headers.set("content-length", String(comprimento));
         return new Response(objeto.body, { status: 206, headers });
       }
+    } else if (
+      arquivo.tipo === "transcricao" &&
+      objeto.httpMetadata?.contentType?.split(";")[0]?.trim().toLowerCase() ===
+        "text/vtt"
+    ) {
+      headers.set("content-type", "text/vtt; charset=utf-8");
     } else {
       headers.set("content-type", "application/octet-stream");
       headers.set("content-disposition", "attachment");
