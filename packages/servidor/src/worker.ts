@@ -460,7 +460,7 @@ export const atenderPreviaSelo = (
         { concurrency: 2 },
       );
       if (leitura.tipo === "falhou") {
-        console.error("Prévia do selo sem dados", leitura.causa);
+        console.error("Prévia do selo sem dados", { tipo: leitura.causa.tipo });
         return pagina;
       }
       return comPreviaDoSelo(
@@ -499,7 +499,7 @@ export const atenderImagemSelo = (
         return new Response(null, { status: 404 });
       }
       if (leitura.tipo === "falhou") {
-        console.error("Imagem do selo sem dados", leitura.causa);
+        console.error("Imagem do selo sem dados", { tipo: leitura.causa.tipo });
         return new Response(null, { status: 503 });
       }
       const png = yield* pngDoSelo(leitura.selo);
