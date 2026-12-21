@@ -20,6 +20,8 @@ export const apresentarAula = (
   // a aula segue (§2.4).
   const emitir = (arquivoId: ArquivoMidiaId) =>
     lerMidia(arquivoId).pipe(
+      // A espera pela mídia tem prazo; ao vencer, a falha fica com a mídia.
+      Effect.timeout("15 seconds"),
       Effect.mapError((causa) => new FalhaEmissaoMidia({ arquivoId, causa })),
       Effect.match({
         onSuccess: (url): LeituraMidiaAula => ({ situacao: "disponivel", url }),
