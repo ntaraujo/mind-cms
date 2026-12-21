@@ -8,7 +8,7 @@ import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import { Card } from "@/componentes/ui/card";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
-import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
+import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
@@ -28,12 +28,13 @@ export const Route = createFileRoute("/_aluno/eventos/")({
 function CartaoEncontro({
   evento,
   jornada,
-  encerrado,
+  agora,
 }: {
   evento: EventoAoVivoResumo;
   jornada: Jornada | undefined;
-  encerrado: boolean;
+  agora: Date;
 }) {
+  const situacao = situacaoDoEvento(evento, agora);
   return (
     <Card asChild className="gap-3 p-5 transition-colors hover:bg-light">
       <Link to="/eventos/$eventoId" params={{ eventoId: evento.id }}>
@@ -46,7 +47,13 @@ function CartaoEncontro({
             />
           )}
           <Badge variant="outline">{rotuloModalidade[evento.modalidade]}</Badge>
-          {encerrado ? <Badge variant="outline">Encerrado</Badge> : null}
+          {situacao === "agora" ? (
+            <Badge variant="aviso">Acontecendo agora</Badge>
+          ) : situacao === "futuro" && ehHoje(evento.inicio) ? (
+            <Badge variant="aviso">Hoje</Badge>
+          ) : situacao === "encerrado" ? (
+            <Badge variant="outline">Encerrado</Badge>
+          ) : null}
         </div>
         <h3 className="text-titulo-3">{evento.titulo}</h3>
         <p className="flex flex-col gap-1 text-sm text-muted-foreground">
@@ -80,7 +87,6 @@ function TelaAgenda() {
   return (
     <div className="flex flex-col gap-10 pt-4 md:pt-6">
       <header className="flex flex-col gap-2">
-        <p className="rotulo">Ao vivo</p>
         <h1 className="text-titulo-2 md:text-titulo-1">Encontros</h1>
         <p className="leitura text-corpo text-muted-foreground">
           Lives e sessões presenciais ligadas às jornadas da sua empresa.
@@ -102,7 +108,7 @@ function TelaAgenda() {
                 <CartaoEncontro
                   evento={evento}
                   jornada={jornadaDe(evento)}
-                  encerrado={false}
+                  agora={agora}
                 />
               </li>
             ))}
@@ -120,7 +126,7 @@ function TelaAgenda() {
                 <CartaoEncontro
                   evento={evento}
                   jornada={jornadaDe(evento)}
-                  encerrado
+                  agora={agora}
                 />
               </li>
             ))}
