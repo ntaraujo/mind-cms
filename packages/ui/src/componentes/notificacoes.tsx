@@ -4,6 +4,8 @@ import { Bell } from "lucide-react";
 
 import type { ClienteContrato, Notificacao } from "@mind/contrato";
 
+import { cn } from "@/lib/utils";
+
 const motivoDe = (erro: unknown) =>
   erro instanceof Error ? erro.message : String(erro);
 
@@ -72,7 +74,14 @@ type Contagem =
  * Se a contagem ou a escuta falhar, o sino mostra o alerta e leva para a
  * tela de avisos, que traz a causa e o botão de tentar de novo.
  */
-export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
+export function SinoNotificacoes({
+  cliente,
+  comRotulo,
+}: {
+  cliente: ClienteContrato;
+  /** Na lateral aberta, o sino ganha o nome "Avisos" ao lado. */
+  comRotulo: boolean;
+}) {
   const [contagem, setContagem] = useState<Contagem>({ estado: "lendo" });
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
@@ -131,20 +140,24 @@ export function SinoNotificacoes({ cliente }: { cliente: ClienteContrato }) {
       to="/notificacoes"
       aria-label={rotulo}
       title={rotulo}
-      className="relative grid size-11 place-items-center rounded-redondo transition-colors hover:bg-muted"
+      className={cn(
+        "relative flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        comRotulo ? "px-3" : "w-11 justify-center",
+      )}
     >
-      <Bell aria-hidden className="size-5" />
+      <Bell aria-hidden className="size-5 shrink-0" />
+      {comRotulo ? <span aria-hidden>Avisos</span> : null}
       {falha !== null ? (
         <span
           aria-hidden
-          className="absolute top-1 right-1 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+          className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
         >
           !
         </span>
       ) : naoLidas === 0 ? null : (
         <span
           aria-hidden
-          className="absolute top-1 right-1 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+          className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
         >
           {naoLidas > 9 ? "9+" : naoLidas}
         </span>
