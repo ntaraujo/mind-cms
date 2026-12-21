@@ -132,7 +132,7 @@ export function PercursoEntrada() {
   };
 
   return (
-    <div className="flex max-w-md flex-col gap-5 baixa:gap-4">
+    <div className="flex w-full max-w-md flex-col gap-5 baixa:gap-4">
       <figure
         aria-label="Como é uma aula: aprender, aplicar e refletir, nas três jornadas"
         className="[perspective:900px]"

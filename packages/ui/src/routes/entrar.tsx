@@ -84,32 +84,29 @@ function TelaEntrar() {
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <section className="superficie-escura flex flex-col justify-between gap-10 bg-dark px-6 py-8 text-light md:px-12 md:py-12 lg:min-h-dvh baixa:gap-6 baixa:py-8">
-        <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
-          <span
-            aria-hidden
-            className="grid size-9 place-items-center rounded-quadro bg-card"
-          >
-            <span className="size-3 rounded-redondo bg-coral" />
-          </span>
-          Trilhas
-        </div>
-        <div className="flex flex-col gap-8 baixa:gap-5">
-          <h1 className="max-w-lg text-titulo-2 md:text-titulo-1 baixa:text-titulo-2">
-            Aprender, aplicar, refletir<span className="text-coral">.</span>
-          </h1>
+      <section className="superficie-escura flex flex-col gap-10 bg-dark px-6 py-10 text-light max-lg:order-last md:px-12 lg:min-h-dvh lg:py-12 baixa:gap-6 baixa:py-8">
+        <div className="flex flex-1 items-center justify-center">
           <PercursoEntrada />
         </div>
-        <p className="hidden text-sm text-cinza-100 lg:block">
+        <p className="hidden text-center text-sm text-cinza-100 lg:block">
           Trilhas de liderança e bem-estar para a sua empresa.
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-10 md:px-12">
-        <div className="flex w-full max-w-md flex-col gap-8">
+      <section className="flex items-center justify-center px-5 py-10 max-lg:min-h-dvh md:px-12 baixa:py-8">
+        <div className="flex w-full max-w-md flex-col gap-8 baixa:gap-6">
+          <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
+            <span
+              aria-hidden
+              className="grid size-9 place-items-center rounded-quadro bg-primary"
+            >
+              <span className="size-3 rounded-redondo bg-coral" />
+            </span>
+            Trilhas
+          </div>
           <div className="flex flex-col gap-2">
             <p className="rotulo">Entrar</p>
-            <h2 className="text-titulo-2">Bom ter você aqui</h2>
+            <h1 className="text-titulo-2">Bom ter você aqui</h1>
             <p className="text-muted-foreground">
               Use o e-mail e a senha que a sua empresa cadastrou.
             </p>
