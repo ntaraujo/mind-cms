@@ -383,9 +383,8 @@ export const criarMockComUpload = (
       ]),
     );
     if (contas.length === 0) {
-      for (const { usuarioId, perfil } of montarPerfisIniciaisDemonstracao(
-        participantes,
-      ))
+      const iniciais = yield* montarPerfisIniciaisDemonstracao(participantes);
+      for (const { usuarioId, perfil } of iniciais)
         perfisIniciais.set(usuarioId, perfil);
     }
     const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
