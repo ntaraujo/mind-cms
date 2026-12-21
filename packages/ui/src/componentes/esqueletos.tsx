@@ -254,7 +254,7 @@ export function EsqueletoTutor() {
     <div
       role="status"
       aria-live="polite"
-      className="flex h-[calc(100dvh-72px-8.5rem)] flex-col pt-2 md:h-[calc(100dvh-6rem)] md:pt-0"
+      className="flex h-dvh flex-col px-4 pt-2 pb-3 md:h-[calc(100dvh-6rem)] md:p-0"
     >
       <span className="sr-only">Carregando</span>
       <div className="flex flex-col gap-2 pb-3">
