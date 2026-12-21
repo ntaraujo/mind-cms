@@ -51,99 +51,72 @@ export const criarRotasEmpresas = (
     plataforma: boolean,
     erros: ErrosEmpresas,
     operacao: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
-    signal: AbortSignal | undefined,
   ) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const banco = yield* abrirBanco;
-          // Só as rotas de plataforma autenticada escolhem o alvo. O ID do
-          // autor não muda; fato e evento compartilham o contexto da empresa-alvo.
-          return yield* banco.executar(
-            { usuarioId: contexto.usuarioId, empresaId },
-            (tx) =>
-              plataforma
-                ? habilitarAcessoPlataforma(tx).pipe(
-                    Effect.andThen(operacao(tx)),
-                  )
-                : operacao(tx),
-          );
-        }),
-      ).pipe(
-        Effect.catchIf(
-          (erro) => erro instanceof EmpresaNaoEncontrada,
-          (cause) => Effect.fail(erros.NAO_ENCONTRADO({ cause })),
-        ),
+    Effect.scoped(
+      Effect.gen(function* () {
+        const banco = yield* abrirBanco;
+        // Só as rotas de plataforma autenticada escolhem o alvo. O ID do
+        // autor não muda; fato e evento compartilham o contexto da empresa-alvo.
+        return yield* banco.executar(
+          { usuarioId: contexto.usuarioId, empresaId },
+          (tx) =>
+            plataforma
+              ? habilitarAcessoPlataforma(tx).pipe(Effect.andThen(operacao(tx)))
+              : operacao(tx),
+        );
+      }),
+    ).pipe(
+      Effect.catchIf(
+        (erro) => erro instanceof EmpresaNaoEncontrada,
+        (cause) => Effect.fail(erros.NAO_ENCONTRADO({ cause })),
       ),
-      { signal },
     );
 
   const rotas = contrato.empresas;
   return {
-    existe: autenticada(rotas.existe).handler(
-      ({ context, input, errors, signal }) => {
-        verificar(context, "plataforma", errors);
-        return executar(
-          context,
-          input.empresaId,
-          false,
-          errors,
-          (tx) => existeEmpresa(tx, input.empresaId),
-          signal,
-        );
-      },
-    ),
-    listar: autenticada(rotas.listar).handler(({ context, errors, signal }) => {
+    existe: autenticada(rotas.existe).handler(({ context, input, errors }) => {
       verificar(context, "plataforma", errors);
-      return executar(
-        context,
-        context.empresaId,
-        true,
-        errors,
-        listarEmpresas,
-        signal,
+      return Effect.runPromise(
+        executar(context, input.empresaId, false, errors, (tx) =>
+          existeEmpresa(tx, input.empresaId),
+        ),
       );
     }),
-    criar: autenticada(rotas.criar).handler(
-      ({ context, errors, input, signal }) => {
-        verificar(context, "plataforma", errors);
-        const empresa = {
-          id: empresaIdSchema.parse(crypto.randomUUID()),
-          ...input,
-        };
-        return executar(
-          context,
-          empresa.id,
-          true,
-          errors,
-          (tx) => criarEmpresa(tx, empresa),
-          signal,
-        );
-      },
-    ),
+    listar: autenticada(rotas.listar).handler(({ context, errors }) => {
+      verificar(context, "plataforma", errors);
+      return Effect.runPromise(
+        executar(context, context.empresaId, true, errors, listarEmpresas),
+      );
+    }),
+    criar: autenticada(rotas.criar).handler(({ context, errors, input }) => {
+      verificar(context, "plataforma", errors);
+      const empresa = {
+        id: empresaIdSchema.parse(crypto.randomUUID()),
+        ...input,
+      };
+      return Effect.runPromise(
+        executar(context, empresa.id, true, errors, (tx) =>
+          criarEmpresa(tx, empresa),
+        ),
+      );
+    }),
     alterarPacote: autenticada(rotas.alterarPacote).handler(
-      ({ context, errors, input, signal }) => {
+      ({ context, errors, input }) => {
         verificar(context, "plataforma", errors);
-        return executar(
-          context,
-          input.empresaId,
-          true,
-          errors,
-          (tx) => alterarPacote(tx, input.empresaId, input.pacote),
-          signal,
+        return Effect.runPromise(
+          executar(context, input.empresaId, true, errors, (tx) =>
+            alterarPacote(tx, input.empresaId, input.pacote),
+          ),
         );
       },
     ),
     alterarRetencao: autenticada(rotas.alterarRetencao).handler(
-      ({ context, errors, input, signal }) => {
+      ({ context, errors, input }) => {
         verificar(context, "plataforma", errors);
-        return executar(
-          context,
-          input.empresaId,
-          true,
-          errors,
-          (tx) => alterarRetencao(tx, input.empresaId, input.retencao),
-          signal,
+        return Effect.runPromise(
+          executar(context, input.empresaId, true, errors, (tx) =>
+            alterarRetencao(tx, input.empresaId, input.retencao),
+          ),
         );
       },
     ),
@@ -155,28 +128,29 @@ export const criarRotasEmpresas = (
         ) {
           throw errors.SEM_PERMISSAO();
         }
-        return executar(
-          context,
-          context.empresaId,
-          false,
-          errors,
-          obterConfiguracaoEmpresa,
-          signal,
+        return Effect.runPromise(
+          executar(
+            context,
+            context.empresaId,
+            false,
+            errors,
+            obterConfiguracaoEmpresa,
+          ),
+          { signal },
         );
       },
     ),
-    propria: autenticada(rotas.propria).handler(
-      ({ context, errors, signal }) => {
-        verificar(context, "admin", errors);
-        return executar(
+    propria: autenticada(rotas.propria).handler(({ context, errors }) => {
+      verificar(context, "admin", errors);
+      return Effect.runPromise(
+        executar(
           context,
           context.empresaId,
           false,
           errors,
           obterEmpresaPropria,
-          signal,
-        );
-      },
-    ),
+        ),
+      );
+    }),
   };
 };
