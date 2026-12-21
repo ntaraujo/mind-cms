@@ -30,11 +30,30 @@ const payloadExterno = (evento: EventoExportavel) => {
       const { usuarioId, jornadaId, cursoId, matriculaId } = evento.payload;
       return { usuarioId, jornadaId, cursoId, matriculaId };
     }
-    case "aula.iniciada":
-    case "aula.concluida": {
+    case "aula.iniciada": {
       const { usuarioId, jornadaId, cursoId, matriculaId, aulaId, ordemAula } =
         evento.payload;
       return { usuarioId, jornadaId, cursoId, matriculaId, aulaId, ordemAula };
+    }
+    case "aula.concluida": {
+      const {
+        usuarioId,
+        jornadaId,
+        cursoId,
+        matriculaId,
+        aulaId,
+        ordemAula,
+        tempoAssistidoSegundos,
+      } = evento.payload;
+      return {
+        usuarioId,
+        jornadaId,
+        cursoId,
+        matriculaId,
+        aulaId,
+        ordemAula,
+        tempoAssistidoSegundos,
+      };
     }
     case "presenca.registrada": {
       const { usuarioId, eventoId, jornadaId, cursoId, aulaId } =

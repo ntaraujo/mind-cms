@@ -12,6 +12,7 @@ import { Effect } from "effect";
 
 import type { ErroBanco, TransacaoComContexto } from "../../src/banco/servico";
 import { decidirAvancoVideo, decidirConclusaoAula } from "./avanco";
+import { segundosAssistidos } from "./dominio";
 import { projetarAula } from "./leitura";
 import { transitarMatricula } from "./maquinas";
 import { FalhaProgresso } from "./portas";
@@ -164,13 +165,25 @@ export const persistirAcaoAula = (
       });
     }
     if (decisao.concluiu) {
+      const trechosMedidos =
+        aula.tipo !== "video"
+          ? null
+          : acao.tipo === "video"
+            ? registro.trechos
+            : anterior !== undefined && anterior.trechos.length > 0
+              ? anterior.trechos
+              : null;
       yield* tx.registrarEvento({
         id: eventoDominioIdSchema.parse(crypto.randomUUID()),
         tipo: "aula.concluida",
         versao: 1,
         empresa: titular.empresaId,
         ocorridoEm: agora.toISOString(),
-        payload,
+        payload: {
+          ...payload,
+          tempoAssistidoSegundos:
+            trechosMedidos === null ? null : segundosAssistidos(trechosMedidos),
+        },
       });
     }
     const certificadosEmitidos =
