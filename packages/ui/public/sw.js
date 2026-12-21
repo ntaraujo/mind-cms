@@ -5,8 +5,8 @@
 //   primeira vez que são buscados, o que deixa o app instalado rápido.
 // - Todo o resto (páginas, contrato em /rpc, vídeos) vai direto à rede.
 
-const VERSAO = "trilhas-v1";
 const VERSOES_DO_APP = ["trilhas-v1"];
+const VERSAO = VERSOES_DO_APP[0];
 
 self.addEventListener("install", () => {
   self.skipWaiting();
