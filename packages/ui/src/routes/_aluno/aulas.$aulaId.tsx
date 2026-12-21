@@ -482,71 +482,7 @@ function ConteudoAula({
   // menor), vira uma faixa de barrinhas que abre por cima ao passar o mouse
   // ou chegar pelo teclado; bem estreito, vira gaveta.
   return (
-    <div className="@container/aula flex flex-col gap-6 pt-4 md:pt-6">
-      <nav aria-label="Você está em" className="flex flex-col gap-1">
-        <Link
-          to="/cursos/$cursoId"
-          params={{ cursoId: curso.id }}
-          className="inline-flex w-fit items-center gap-2 rounded-pilula py-1 pr-3 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft aria-hidden className="size-4 shrink-0" />
-          <span>
-            <span className="sr-only">Voltar para </span>
-            {curso.titulo}
-          </span>
-        </Link>
-        <p className="pl-6 text-sm text-muted-foreground">
-          Módulo {modulo.posicao} · {modulo.titulo}
-        </p>
-      </nav>
-
-      <header className="flex max-w-3xl flex-col gap-4">
-        <EtiquetaJornada
-          pilar={pilar}
-          nome={curso.jornada.nome}
-          tema={curso.jornada.tema}
-        />
-        <h1 className="leitura text-titulo-2">{aula.titulo}</h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            {aula.tipo === "texto" ? (
-              <FileText aria-hidden className="size-4" />
-            ) : (
-              <Video aria-hidden className="size-4" />
-            )}
-            {aula.tipo === "texto"
-              ? "Leitura"
-              : aula.tipo === "video"
-                ? "Vídeo"
-                : "Ao vivo"}{" "}
-            · {formatarDuracao(aula.duracaoMinutos)}
-          </span>
-          {concluida ? (
-            <Badge variant="sucesso">
-              <Check aria-hidden />
-              Concluída
-            </Badge>
-          ) : null}
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="sm" className="@2xl/aula:hidden">
-                <ListTree aria-hidden />
-                Sumário do curso
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="gap-0">
-              <SheetHeader>
-                <SheetTitle>Sumário do curso</SheetTitle>
-                <SheetDescription>{curso.titulo}</SheetDescription>
-              </SheetHeader>
-              <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
-                {sumario}
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
-      </header>
-
+    <div className="@container/aula pt-4 md:pt-6">
       <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
         <aside className="group/sumario sticky top-6 z-30 hidden @2xl/aula:block">
           <FaixaSumario
@@ -560,6 +496,82 @@ function ConteudoAula({
           </div>
         </aside>
         <article className="flex max-w-3xl min-w-0 flex-col gap-10">
+          <div className="flex flex-col gap-5">
+            <nav
+              aria-label="Você está em"
+              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+            >
+              <Link
+                to="/cursos/$cursoId"
+                params={{ cursoId: curso.id }}
+                className="inline-flex min-w-0 items-center gap-2 rounded-pilula py-1 pr-1 font-bold transition-colors hover:text-foreground"
+              >
+                <ArrowLeft aria-hidden className="size-4 shrink-0" />
+                <span className="truncate">
+                  <span className="sr-only">Voltar para </span>
+                  {curso.titulo}
+                </span>
+              </Link>
+              <span aria-hidden>/</span>
+              <span className="min-w-0 truncate">
+                Módulo {modulo.posicao} · {modulo.titulo}
+              </span>
+            </nav>
+
+            <header className="flex flex-col gap-4">
+              <EtiquetaJornada
+                pilar={pilar}
+                nome={curso.jornada.nome}
+                tema={curso.jornada.tema}
+              />
+              <h1 className="text-titulo-2 text-balance md:text-titulo-1">
+                {aula.titulo}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  {aula.tipo === "texto" ? (
+                    <FileText aria-hidden className="size-4" />
+                  ) : (
+                    <Video aria-hidden className="size-4" />
+                  )}
+                  {aula.tipo === "texto"
+                    ? "Leitura"
+                    : aula.tipo === "video"
+                      ? "Vídeo"
+                      : "Ao vivo"}{" "}
+                  · {formatarDuracao(aula.duracaoMinutos)}
+                </span>
+                {concluida ? (
+                  <Badge variant="sucesso">
+                    <Check aria-hidden />
+                    Concluída
+                  </Badge>
+                ) : null}
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="@2xl/aula:hidden"
+                    >
+                      <ListTree aria-hidden />
+                      Sumário do curso
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="left" className="gap-0">
+                    <SheetHeader>
+                      <SheetTitle>Sumário do curso</SheetTitle>
+                      <SheetDescription>{curso.titulo}</SheetDescription>
+                    </SheetHeader>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
+                      {sumario}
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              </div>
+            </header>
+          </div>
+
           <LinhaEtapas passos={grupos.map((grupo) => grupo.passo)} />
 
           {grupos.map((grupo, indice) => (

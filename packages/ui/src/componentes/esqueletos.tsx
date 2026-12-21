@@ -127,33 +127,35 @@ export function EsqueletoCurso() {
 
 export function EsqueletoAula() {
   return (
-    <Pagina className="gap-6">
-      <div className="flex flex-col gap-2">
-        <Voltar />
-        <Barra className="ml-6 h-4 w-48" />
-      </div>
-      <div className="flex max-w-3xl flex-col gap-4">
-        <Barra className="h-7 w-32" />
-        <Barra className="h-10 w-4/5" />
-        <Barra className="h-4 w-40" />
-      </div>
-      <div className="@container/aula">
-        <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
-          <Cartao className="hidden h-96 w-full @2xl/aula:block" />
-          <div className="flex max-w-3xl flex-col gap-6">
-            <div className="grid grid-cols-3 gap-3">
-              <Barra className="h-8 w-full" />
-              <Barra className="h-8 w-full" />
-              <Barra className="h-8 w-full" />
-            </div>
-            <Skeleton className="aspect-video w-full rounded-cartao" />
+    <div
+      role="status"
+      aria-live="polite"
+      className="@container/aula pt-4 md:pt-6"
+    >
+      <span className="sr-only">Carregando</span>
+      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
+        <Cartao className="hidden h-96 w-full @2xl/aula:block" />
+        <div className="flex max-w-3xl flex-col gap-10">
+          <div className="flex flex-col gap-5">
+            <Barra className="h-4 w-72" />
+            <Barra className="h-7 w-32" />
+            <Barra className="h-12 w-4/5 md:h-14" />
+            <Barra className="h-4 w-40" />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Barra className="h-8 w-full" />
+            <Barra className="h-8 w-full" />
+            <Barra className="h-8 w-full" />
+          </div>
+          <Skeleton className="aspect-video w-full rounded-cartao" />
+          <div className="flex flex-col gap-3">
             <Barra className="h-4 w-full" />
             <Barra className="h-4 w-11/12" />
             <Barra className="h-4 w-3/4" />
           </div>
         </div>
       </div>
-    </Pagina>
+    </div>
   );
 }
 
