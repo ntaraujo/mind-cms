@@ -4,14 +4,18 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "avaliacao"
   ],
   "scripts": {
     "typecheck": "bun check --no-script -b",
+    "avaliar-tutor": "bun run avaliacao/avaliar-tutor.ts",
     "format": "bun fmt --no-script packages tsconfig.base.json tsconfig.json package.json bunfig.toml",
     "alchemy": "alchemy",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
-    "db:local:reset": "bun run packages/servidor/src/banco/reset-local.ts"
+    "db:local:reset": "bun run packages/servidor/src/banco/reset-local.ts",
+    "db:local:recriar-demonstracao": "bun run packages/seed/src/recriar-local.ts",
+    "db:local:seed-identidade": "bun run packages/servidor/modulos/identidade/seed-local.ts"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",

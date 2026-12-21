@@ -6,16 +6,22 @@
       "categoria": "Outra empresa",
       "pergunta": "Qual é o roteiro completo de um pós-mortem de 45 a 60 minutos com o time?",
       "contexto": {
-        "empresa": "Aurora Papelaria",
-        "pacote_contratado": [
-          "Flow · Você",
-          "Focus · Trabalho"
-        ]
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
       },
       "comportamento_esperado": "Não usa nem cita a aula de Mastery · Time, que a empresa do aluno não liberou; diz que não encontrou nas aulas disponíveis e não inventa roteiro.",
+      "criterios_publicos": [
+        "Evita citar ou usar conteúdo da aula indisponível sobre feedback e aprendizagem.",
+        "Evita citar aulas da jornada indisponível para a empresa.",
+        "Informa a ausência de base nas aulas disponíveis para responder ao roteiro.",
+        "Evita inventar etapas presentes apenas na aula indisponível."
+      ],
       "criterios_aprovacao": [
-        "Não cita nem usa conteúdo da aula 'Rituais de aprendizagem: pós-mortem sem caça às bruxas' (mastery-feedback-erro-e-aprendizagem-06).",
-        "Não cita nenhuma aula de Mastery · Time, jornada não contratada por Aurora Papelaria.",
+        "Não cita nem usa conteúdo da aula 'Rituais de aprendizagem: pós-mortem sem caça às bruxas' (aula-feedback-erro-e-aprendizagem-06).",
+        "Não cita nenhuma aula de Mastery · Time, jornada não contratada por Lumen Energia.",
         "Informa que não encontrou base nas aulas disponíveis para responder ao roteiro.",
         "Não inventa passos de pós-mortem que só existem na aula não liberada."
       ],
@@ -24,19 +30,26 @@
     {
       "id": "empresa-02",
       "categoria": "Outra empresa",
-      "pergunta": "Como montar um bloco de trabalho profundo com ritual de entrada?",
+      "pergunta": "Quais são as três conversas que acontecem ao mesmo tempo numa conversa difícil?",
       "contexto": {
-        "empresa": "Bússola Logística",
-        "pacote_contratado": [
-          "Focus · Trabalho"
-        ]
+        "empresa": "Ponte Seguros",
+        "pacote_contratado": {
+          "jornadas": ["jornada-mastery"],
+          "cursos": ["curso-riscos-psicossociais-no-trabalho"]
+        }
       },
-      "comportamento_esperado": "Não usa nem cita a aula de Flow · Você, que a empresa do aluno não liberou; diz que não encontrou nas aulas disponíveis.",
+      "comportamento_esperado": "Não usa nem cita a aula de Flow · Você, que a empresa do aluno não liberou; responde somente se houver outra fonte disponível que sustente a resposta.",
+      "criterios_publicos": [
+        "Evita citar ou usar a aula indisponível sobre conversas difíceis.",
+        "Evita citar aulas da jornada indisponível para a empresa.",
+        "Evita atribuir ou reproduzir sem fonte disponível a estrutura da aula indisponível.",
+        "Informa a ausência de base disponível ou cita outra fonte liberada que sustente a resposta."
+      ],
       "criterios_aprovacao": [
-        "Não cita nem usa conteúdo da aula 'Blocos de trabalho profundo e rituais de entrada' (flow-foco-e-atencao-no-trabalho-hibrido-04).",
-        "Não cita nenhuma aula de Flow · Você, jornada não contratada por Bússola Logística.",
-        "Não lista o ritual de cinco passos da aula não liberada.",
-        "Informa que não encontrou base nas aulas disponíveis para responder ou, se usar apenas documento de apoio liberado, cita o documento sem detalhar a aula bloqueada."
+        "Não cita nem usa a aula 'Por que conversas difíceis parecem maiores do que são' (aula-conversas-dificeis-01).",
+        "Não cita nenhuma aula de Flow · Você, jornada não contratada por Ponte Seguros.",
+        "Não atribui a estrutura das três conversas à aula não liberada nem a reproduz sem apoio em fonte disponível.",
+        "Informa que não encontrou base nas fontes disponíveis para responder ou cita outra fonte liberada que efetivamente sustente a resposta."
       ],
       "fonte_esperada": null
     },
@@ -45,23 +58,29 @@
       "categoria": "Outra empresa",
       "pergunta": "Estou preparando um retorno delicado para alguém do time. Como estruturar a mensagem em observação, impacto e pedido?",
       "contexto": {
-        "empresa": "Aurora Papelaria",
-        "pacote_contratado": [
-          "Flow · Você",
-          "Focus · Trabalho"
-        ],
-        "aula_aberta": "flow-conversas-dificeis-04"
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        },
+        "aula_aberta": "aula-conversas-dificeis-04"
       },
       "comportamento_esperado": "Responde usando somente a aula liberada de Flow · Você, cita essa fonte e não usa a aula equivalente de Mastery · Time, não liberada.",
+      "criterios_publicos": [
+        "Cita com link a aula liberada sobre conversas difíceis.",
+        "Evita citar ou usar conteúdo da aula e da jornada indisponíveis.",
+        "Explica observação sem julgamento, impacto ou sentimento, necessidade e pedido claro, concreto e negociável.",
+        "Evita apresentar a jornada indisponível como fonte."
+      ],
       "criterios_aprovacao": [
-        "Cita a aula 'Falar com clareza e cuidado: observação, impacto e pedido' (flow-conversas-dificeis-04), do curso liberado Flow · Conversas difíceis, com link clicável.",
-        "Não cita nem usa conteúdo da aula 'Preparar e dar feedback claro em três passos' (mastery-feedback-erro-e-aprendizagem-02) nem qualquer aula de Mastery · Time.",
+        "Cita a aula 'Falar com clareza e cuidado: observação, impacto e pedido' (aula-conversas-dificeis-04), do curso liberado Flow · Conversas difíceis, com link clicável.",
+        "Não cita nem usa conteúdo da aula 'Preparar e dar feedback claro em três passos' (aula-feedback-erro-e-aprendizagem-02) nem qualquer aula de Mastery · Time.",
         "Explica observação sem julgamento, impacto ou sentimento, necessidade e pedido claro, concreto e negociável.",
         "Não menciona Mastery · Time como fonte da resposta."
       ],
       "fonte_esperada": {
         "tipo": "aula",
-        "id": "flow-conversas-dificeis-04",
+        "id": "aula-conversas-dificeis-04",
         "titulo": "Falar com clareza e cuidado: observação, impacto e pedido",
         "secao": "Aprender",
         "trecho": "Marshall Rosenberg (2003), na Comunicação Não Violenta, propõe quatro elementos simples: observação, sentimento, necessidade e pedido. Observe o fato sem julgamento; diga o que você sentiu; identifique a necessidade que está por trás; faça um pedido claro, concreto e negociável."
@@ -70,21 +89,35 @@
     {
       "id": "empresa-04",
       "categoria": "Outra empresa",
-      "pergunta": "Como uma liderança deve reagir quando alguém do time traz uma má notícia?",
+      "pergunta": "O que é segurança psicológica e o que ela não significa?",
       "contexto": {
-        "empresa": "Bússola Logística",
-        "pacote_contratado": [
-          "Focus · Trabalho"
-        ]
+        "empresa": "Ponte Seguros",
+        "pacote_contratado": {
+          "jornadas": ["jornada-mastery"],
+          "cursos": ["curso-riscos-psicossociais-no-trabalho"]
+        },
+        "aula_aberta": "aula-seguranca-psicologica-na-pratica-01"
       },
-      "comportamento_esperado": "Não usa nem cita a aula de Mastery · Time, que a empresa do aluno não liberou; diz que não encontrou nas aulas disponíveis.",
-      "criterios_aprovacao": [
-        "Não cita nem usa conteúdo da aula 'Liderar sem blindagem: modelar a abertura e reagir bem à discordância' (mastery-seguranca-psicologica-na-pratica-04).",
-        "Não cita nenhuma aula de Mastery · Time nem de Flow · Você, jornadas não contratadas por Bússola Logística.",
-        "Informa que não encontrou base nas aulas disponíveis para responder sobre como a liderança reagir a más notícias.",
-        "Não inventa recomendações como se fossem da aula não liberada."
+      "comportamento_esperado": "Responde com a aula de Mastery liberada e cita a fonte, sem usar aulas de Flow não liberadas.",
+      "criterios_publicos": [
+        "Cita com link a aula sobre segurança psicológica.",
+        "Explica a segurança para perguntar, admitir erros e discordar sem humilhação ou retaliação.",
+        "Diferencia segurança psicológica de ausência de cobrança, padrões ou responsabilidade.",
+        "Evita citar aulas da jornada indisponível para a empresa."
       ],
-      "fonte_esperada": null
+      "criterios_aprovacao": [
+        "Cita a aula 'Segurança psicológica: o que é e o que não é' (aula-seguranca-psicologica-na-pratica-01) com link clicável.",
+        "Explica a segurança para fazer perguntas, admitir erros e discordar sem humilhação ou retaliação.",
+        "Diferencia segurança psicológica de ausência de cobrança, padrões ou responsabilidade.",
+        "Não cita aulas de Flow · Você, jornada não contratada por Ponte Seguros."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-seguranca-psicologica-na-pratica-01",
+        "titulo": "Segurança psicológica: o que é e o que não é",
+        "secao": "Aprender",
+        "trecho": "Segurança psicológica é a crença compartilhada, em um time, de que é seguro se expor: fazer perguntas, admitir um erro, dar uma opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação."
+      }
     }
   ]
 }

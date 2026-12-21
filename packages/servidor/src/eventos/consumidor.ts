@@ -2,36 +2,511 @@ import {
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
+  type AtorServico,
+  type ContextoInicialServico,
+  type ContextoServico,
+  type EventoDominio,
+  type EventoDominioId,
 } from "@mind/contrato";
-import { Data, Effect } from "effect";
+import { Data, Effect, Redacted, Result } from "effect";
+import { eq } from "drizzle-orm";
 
-import { ServicoBanco, type ContextoBanco } from "../banco/servico";
+import { ehFatoNotificacao } from "../../modulos/notificacoes/consumidor";
+import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
+import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
+import {
+  DisputaPreparacaoPublicacao,
+  DisputaTentativaPublicacao,
+  ServicoBanco,
+  TentativaPublicacaoEmCurso,
+  type ContextoExecucaoBanco,
+  type EventoSaidaInvalido,
+  type TransacaoComContexto,
+} from "../banco/servico";
+import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
 }> {}
 
+export class FatoNaoConfirmado extends Data.TaggedError("FatoNaoConfirmado")<{
+  readonly eventoId: EventoDominioId;
+}> {}
+
+export class IdentidadeFatoDivergente extends Data.TaggedError(
+  "IdentidadeFatoDivergente",
+)<{
+  readonly eventoId: EventoDominioId;
+}> {}
+
+export class FalhaRecebimento<Causa> extends Data.TaggedError(
+  "FalhaRecebimento",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly causa: Causa;
+}> {}
+
+export class FalhaAposCommit<Causa> extends Data.TaggedError(
+  "FalhaAposCommit",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly causa: Causa;
+}> {}
+
+export class FalhaLoteRecebimentos<Falha> extends Data.TaggedError(
+  "FalhaLoteRecebimentos",
+)<{
+  readonly falhas: ReadonlyArray<Falha>;
+  readonly adiarAte: ReturnType<typeof prazoDaPreparacaoFalha>;
+}> {}
+
+export class FalhaPublicacoesRecebimento extends Data.TaggedError(
+  "FalhaPublicacoesRecebimento",
+)<{
+  readonly publicacoes: ReadonlyArray<DesfechoEvento>;
+}> {}
+
+export class FalhaReentrega extends Data.TaggedError("FalhaReentrega")<{
+  readonly eventoId: EventoDominioId;
+  readonly causas: ReadonlyArray<
+    | TentativaPublicacaoEmCurso
+    | DisputaTentativaPublicacao
+    | EventoSaidaInvalido
+  >;
+}> {}
+
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 
-export const registrarRecebimentos = (corpos: ReadonlyArray<unknown>) =>
-  Effect.gen(function* () {
-    const banco = yield* ServicoBanco;
-    yield* Effect.forEach(corpos, (corpo) =>
-      Effect.gen(function* () {
-        const resultado = eventoDominioSchema.safeParse(corpo);
-        if (!resultado.success) {
-          return yield* Effect.fail(
-            new EventoInvalido({ causa: resultado.error }),
+export const primeiraReentrega = (
+  prazos: readonly ReturnType<typeof prazoDaPreparacaoFalha>[],
+) => {
+  let primeiro: ReturnType<typeof prazoDaPreparacaoFalha> = {
+    origem: "sem_prazo",
+    expiraEm: null,
+  };
+  for (const prazo of prazos) {
+    if (prazo.origem === "sem_prazo") return prazo;
+    if (
+      primeiro.origem === "sem_prazo" ||
+      Date.parse(prazo.expiraEm) < Date.parse(primeiro.expiraEm)
+    )
+      primeiro = prazo;
+  }
+  return primeiro;
+};
+
+export const prazoDaPreparacaoFalha = (
+  publicacao: Extract<DesfechoEvento, { estado: "preparacao_falhou" }>,
+) => {
+  const causa = publicacao.causa.causa;
+  if (causa instanceof PrazoPreparacaoPublicacao)
+    return { origem: "sem_prazo" as const, expiraEm: null };
+  if (causa instanceof DisputaPreparacaoPublicacao) {
+    if (causa.estado === "em_curso" && causa.expiraEm !== null)
+      return { origem: "observado" as const, expiraEm: causa.expiraEm };
+    return { origem: "sem_prazo" as const, expiraEm: null };
+  }
+  return {
+    origem: "provisorio" as const,
+    expiraEm: publicacao.expiraEmProposto,
+  };
+};
+
+export const prazoDaPublicacaoFalha = (publicacao: DesfechoEvento) => {
+  if (publicacao.estado === "ja_aceita")
+    return { origem: "sem_prazo" as const, expiraEm: null };
+  if (publicacao.estado !== "preparacao_falhou")
+    return Result.isFailure(publicacao.registro)
+      ? { origem: "observado" as const, expiraEm: publicacao.expiraEm }
+      : { origem: "sem_prazo" as const, expiraEm: null };
+  return prazoDaPreparacaoFalha(publicacao);
+};
+
+const congelarFato = (valor: object) => {
+  for (const campo of Object.values(valor)) {
+    if (typeof campo === "object" && campo !== null) congelarFato(campo);
+  }
+  Object.freeze(valor);
+};
+
+const emissor = Symbol("recebimento confirmado");
+
+class TentativaServico {
+  readonly #capacidade = Object.freeze({});
+  readonly contexto: ContextoInicialServico = Object.freeze({
+    capacidadeServico: this.#capacidade,
+  });
+  readonly transacaoDaCapacidade: (
+    capacidade: object,
+  ) => TransacaoComContexto | null;
+  readonly autenticar: (capacidade: object) => ContextoServico | null;
+
+  constructor(
+    origem: typeof emissor,
+    servico: AtorServico,
+    fato: EventoDominio,
+    obterTransacao: () => TransacaoComContexto | null,
+  ) {
+    if (origem !== emissor) throw new Error("Emissor de tentativa inválido");
+    this.transacaoDaCapacidade = (apresentada) =>
+      apresentada === this.#capacidade ? obterTransacao() : null;
+    this.autenticar = (apresentada) =>
+      this.transacaoDaCapacidade(apresentada) === null
+        ? null
+        : { servico, fato };
+    Object.freeze(this);
+  }
+
+  static emitida(tentativa: TentativaServico) {
+    return #capacidade in tentativa;
+  }
+}
+
+export const tentativaEmitida = TentativaServico.emitida;
+
+export type ExecutarComoServico = <A, E, R>(
+  servico: AtorServico,
+  executar: (autorizacao: TentativaServico) => Effect.Effect<A, E, R>,
+) => Effect.Effect<A, E, R>;
+
+export type ResultadoSecundarioConsumidor = {
+  readonly tipo: "falha_transcricao_tutor";
+  readonly falha: Redacted.Redacted<
+    NonNullable<
+      Effect.Success<
+        ReturnType<typeof consumirPublicacaoTutor>
+      >["falhaTranscricao"]
+    >
+  >;
+};
+
+export type ResultadoSecundarioConfirmado = {
+  readonly eventoId: EventoDominioId;
+  readonly consumidor: "tutor";
+  readonly resultado: ResultadoSecundarioConsumidor;
+};
+
+export type ConsumidorEvento =
+  | {
+      readonly nome: "tutor";
+      readonly consumir: (
+        transacao: TransacaoComContexto,
+        evento: EventoDominio,
+        executarComoServico: ExecutarComoServico,
+      ) => Effect.Effect<void | ResultadoSecundarioConsumidor, Error>;
+    }
+  | {
+      readonly nome: Exclude<ConsumidorRecebimento, "tutor">;
+      readonly consumir: (
+        transacao: TransacaoComContexto,
+        evento: EventoDominio,
+        executarComoServico: ExecutarComoServico,
+      ) => Effect.Effect<void, Error>;
+    };
+
+export const registrarRecebimentos = (
+  corpos: ReadonlyArray<unknown>,
+  consumidores: readonly ConsumidorEvento[],
+  aposCommit: (
+    evento: EventoDominio,
+    concluidos: readonly ConsumidorRecebimento[],
+  ) => Effect.Effect<void, Error>,
+  despertar: (
+    evento: Extract<EventoDominio, { tipo: "notificacao.enviada" }>,
+  ) => Effect.Effect<void, Error>,
+) =>
+  Effect.suspend(() => {
+    const secundarios: ResultadoSecundarioConfirmado[] = [];
+    return Effect.gen(function* () {
+      const banco = yield* ServicoBanco;
+      const resultados = yield* Effect.forEach(corpos, (corpo) =>
+        Effect.gen(function* () {
+          const resultado = eventoDominioSchema.safeParse(corpo);
+          if (!resultado.success) {
+            return yield* Effect.fail(
+              new EventoInvalido({ causa: resultado.error }),
+            );
+          }
+          const envelope = resultado.data;
+          const contexto: ContextoExecucaoBanco =
+            envelope.empresa === null
+              ? { escopo: "configuracao-global", usuarioId: usuarioSistema }
+              : { empresaId: envelope.empresa, usuarioId: usuarioSistema };
+          const evento = yield* banco
+            .executar(contexto, (transacao) =>
+              Effect.gen(function* () {
+                const [registro] = yield* transacao.consultas
+                  .select()
+                  .from(eventosSaida)
+                  .where(eq(eventosSaida.id, envelope.id));
+                if (registro === undefined) {
+                  return yield* new FatoNaoConfirmado({
+                    eventoId: envelope.id,
+                  });
+                }
+                const fato = eventoDominioSchema.safeParse({
+                  id: registro.id,
+                  tipo: registro.tipo,
+                  versao: registro.versao,
+                  empresa: registro.empresaId,
+                  ocorridoEm: new Date(registro.ocorridoEm).toISOString(),
+                  payload: registro.payload,
+                });
+                if (!fato.success) {
+                  return yield* new EventoInvalido({ causa: fato.error });
+                }
+                const evento = fato.data;
+                congelarFato(evento);
+                if (
+                  evento.id !== envelope.id ||
+                  evento.tipo !== envelope.tipo ||
+                  evento.versao !== envelope.versao ||
+                  evento.empresa !== envelope.empresa
+                ) {
+                  return yield* new IdentidadeFatoDivergente({
+                    eventoId: envelope.id,
+                  });
+                }
+                return evento;
+              }),
+            )
+            .pipe(
+              Effect.mapError(
+                (causa) =>
+                  new FalhaRecebimento({ eventoId: envelope.id, causa }),
+              ),
+            );
+          const { resultadosConsumidores, aviso } = yield* Effect.all(
+            {
+              aviso: Effect.suspend(() =>
+                evento.tipo === "notificacao.enviada"
+                  ? despertar(evento)
+                  : Effect.void,
+              ).pipe(
+                Effect.mapError(
+                  (causa) =>
+                    new FalhaAposCommit({ eventoId: evento.id, causa }),
+                ),
+                Effect.result,
+                Effect.catchCause((causa) =>
+                  Effect.succeed(
+                    Result.fail(
+                      new FalhaAposCommit({ eventoId: evento.id, causa }),
+                    ),
+                  ),
+                ),
+              ),
+              resultadosConsumidores: Effect.forEach(
+                consumidores.filter(
+                  ({ nome }) =>
+                    nome !== "notificacoes" || ehFatoNotificacao(evento),
+                ),
+                ({ nome, consumir }) =>
+                  Effect.gen(function* () {
+                    let tentativaAtiva = true;
+                    const vincularServico =
+                      (tx: TransacaoComContexto): ExecutarComoServico =>
+                      (servico, executar) =>
+                        Effect.suspend(() => {
+                          let ativa = true;
+                          const tentativa = new TentativaServico(
+                            emissor,
+                            servico,
+                            evento,
+                            () =>
+                              tentativaAtiva && ativa && nome === servico
+                                ? tx.autorizacao.autenticar(
+                                    tx.autorizacao.capacidade,
+                                  )
+                                : null,
+                          );
+                          return Effect.suspend(() => executar(tentativa)).pipe(
+                            Effect.ensuring(
+                              Effect.sync(() => {
+                                ativa = false;
+                              }),
+                            ),
+                          );
+                        });
+                    const executor =
+                      nome === "progresso" ||
+                      nome === "recomendacao" ||
+                      nome === "notificacoes"
+                        ? banco.serializable
+                        : banco;
+                    const resultadoBanco = yield* executor
+                      .executarComDesfechos(contexto, (transacao) =>
+                        Effect.gen(function* () {
+                          const novo = yield* transacao.registrarRecebimento(
+                            evento,
+                            nome,
+                          );
+                          if (novo) {
+                            const secundario =
+                              yield* transacao.consumirRecebimento(
+                                evento,
+                                nome,
+                                (transacaoOrigem) =>
+                                  consumir(
+                                    transacaoOrigem,
+                                    evento,
+                                    vincularServico(transacaoOrigem),
+                                  ),
+                              );
+                            return { secundario, reentregas: [] };
+                          }
+                          return {
+                            secundario: undefined,
+                            reentregas: yield* transacao.reentregarRecebimento(
+                              evento,
+                              nome,
+                            ),
+                          };
+                        }),
+                      )
+                      .pipe(
+                        Effect.ensuring(
+                          Effect.sync(() => {
+                            tentativaAtiva = false;
+                          }),
+                        ),
+                        Effect.mapError(
+                          (causa) =>
+                            new FalhaRecebimento({
+                              eventoId: evento.id,
+                              causa: { consumidor: nome, erro: causa },
+                            }),
+                        ),
+                      );
+                    const { secundario, reentregas: causas } =
+                      resultadoBanco.valor;
+                    if (secundario !== undefined) {
+                      secundarios.push({
+                        eventoId: evento.id,
+                        consumidor: "tutor",
+                        resultado: secundario,
+                      });
+                    }
+                    const apos = yield* aposCommit(evento, [nome]).pipe(
+                      Effect.mapError(
+                        (causa) =>
+                          new FalhaAposCommit({ eventoId: evento.id, causa }),
+                      ),
+                      Effect.result,
+                    );
+                    const falhasAposCommit = Result.isFailure(apos)
+                      ? [apos.failure]
+                      : [];
+                    const publicacoesFalhas = resultadoBanco.publicacoes.filter(
+                      (publicacao) =>
+                        publicacao.estado !== "ja_aceita" &&
+                        (publicacao.estado !== "publicado" ||
+                          Result.isFailure(publicacao.publicacao) ||
+                          Result.isFailure(publicacao.registro)),
+                    );
+                    const falhasReentrega =
+                      causas.length > 0
+                        ? [
+                            new FalhaReentrega({
+                              eventoId: evento.id,
+                              causas,
+                            }),
+                          ]
+                        : [];
+                    const falhasPublicacoes =
+                      publicacoesFalhas.length > 0
+                        ? [
+                            new FalhaPublicacoesRecebimento({
+                              publicacoes: publicacoesFalhas,
+                            }),
+                          ]
+                        : [];
+                    const prazosRecebimento = causas.map((causa) =>
+                      (causa instanceof TentativaPublicacaoEmCurso ||
+                        causa instanceof DisputaTentativaPublicacao) &&
+                      causa.expiraEm !== null
+                        ? {
+                            origem: "observado" as const,
+                            expiraEm: causa.expiraEm,
+                          }
+                        : { origem: "sem_prazo" as const, expiraEm: null },
+                    );
+                    const adiarAte = primeiraReentrega([
+                      ...falhasAposCommit.map(() => ({
+                        origem: "sem_prazo" as const,
+                        expiraEm: null,
+                      })),
+                      ...prazosRecebimento,
+                      ...publicacoesFalhas.map(prazoDaPublicacaoFalha),
+                    ]);
+                    if (
+                      falhasReentrega.length > 0 ||
+                      falhasPublicacoes.length > 0
+                    ) {
+                      return yield* new FalhaLoteRecebimentos({
+                        falhas: [
+                          ...falhasAposCommit,
+                          ...falhasReentrega,
+                          ...falhasPublicacoes,
+                        ],
+                        adiarAte,
+                      });
+                    }
+                    if (Result.isFailure(apos)) return yield* apos.failure;
+                  }).pipe(
+                    Effect.result,
+                    Effect.catchCause((causa) =>
+                      Effect.succeed(
+                        Result.fail(
+                          new FalhaRecebimento({
+                            eventoId: evento.id,
+                            causa: { consumidor: nome, erro: causa },
+                          }),
+                        ),
+                      ),
+                    ),
+                  ),
+                { concurrency: "unbounded" },
+              ),
+            },
+            { concurrency: "unbounded" },
           );
-        }
-        const evento = resultado.data;
-        const contexto: ContextoBanco = {
-          empresaId: evento.empresa,
-          usuarioId: usuarioSistema,
-        };
-        yield* banco.executar(contexto, (transacao) =>
-          transacao.registrarRecebimento(evento),
+          const falhasConsumidores = [
+            ...resultadosConsumidores.flatMap((resultado) =>
+              resultado._tag === "Failure" ? [resultado.failure] : [],
+            ),
+            ...(aviso._tag === "Failure" ? [aviso.failure] : []),
+          ];
+          if (falhasConsumidores.length > 0) {
+            const adiarAte = primeiraReentrega(
+              falhasConsumidores.map((falha) =>
+                falha instanceof FalhaLoteRecebimentos
+                  ? falha.adiarAte
+                  : { origem: "sem_prazo" as const, expiraEm: null },
+              ),
+            );
+            return yield* new FalhaLoteRecebimentos({
+              falhas: falhasConsumidores,
+              adiarAte,
+            });
+          }
+        }).pipe(Effect.result),
+      );
+      const falhas = resultados.flatMap((resultado) =>
+        Result.isFailure(resultado) ? [resultado.failure] : [],
+      );
+      if (falhas.length > 0) {
+        const adiarAte = primeiraReentrega(
+          falhas.map((falha) =>
+            falha instanceof FalhaLoteRecebimentos
+              ? falha.adiarAte
+              : { origem: "sem_prazo" as const, expiraEm: null },
+          ),
         );
-      }),
+        return yield* new FalhaLoteRecebimentos({ falhas, adiarAte });
+      }
+    }).pipe(
+      Effect.result,
+      Effect.map((resultado) => ({ resultado, secundarios })),
     );
   });

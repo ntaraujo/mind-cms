@@ -1,0 +1,32 @@
+import { createRouter } from "@tanstack/react-router";
+
+import { Carregando, TelaErro, TelaNaoEncontrada } from "./componentes/estados";
+import { criarTransporte } from "./contrato/cliente";
+import { criarFilaProgressoVideo } from "./lib/progresso-video";
+import { routeTree } from "./routeTree.gen";
+
+export const getRouter = () => {
+  let transporte: ReturnType<typeof criarTransporte> | null = null;
+  return createRouter({
+    routeTree,
+    context: {
+      filaProgressoVideo: criarFilaProgressoVideo(),
+      obterTransporte: () => {
+        if (transporte === null) transporte = criarTransporte();
+        return transporte;
+      },
+    },
+    scrollRestoration: true,
+    defaultPreload: "intent",
+    defaultPendingMs: 150,
+    defaultPendingComponent: Carregando,
+    defaultErrorComponent: TelaErro,
+    defaultNotFoundComponent: TelaNaoEncontrada,
+  });
+};
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof getRouter>;
+  }
+}

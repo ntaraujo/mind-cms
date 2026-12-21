@@ -9,7 +9,11 @@ import {
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "./packages/servidor/src/banco/config-local";
+import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sala";
+import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
+import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
+import type { NotificacoesDaEmpresa } from "./packages/servidor/modulos/notificacoes/canal-tempo-real";
 
 const origemPostgres = (url: string) => {
   const analisada = new URL(url);
@@ -39,15 +43,38 @@ const origemPostgresLocal = (database: string) => ({
 });
 
 export const FilaEventos = Cloudflare.Queues.Queue("FilaEventos");
-export const Midia = Cloudflare.R2.Bucket("Midia");
+export const FilaEventosMorta = Cloudflare.Queues.Queue("FilaEventosMorta");
+export const Midia = Cloudflare.R2.Bucket("Midia", {
+  publicAccess: false,
+  cors: Effect.gen(function* () {
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      return [];
+    }
+    return [
+      {
+        allowedMethods: ["PUT"],
+        allowedOrigins: [yield* Config.String("MIND_APP_ORIGEM")],
+        allowedHeaders: ["content-type", "if-none-match"],
+      },
+    ] satisfies NonNullable<Cloudflare.R2.BucketProps["cors"]>;
+  }),
+});
 
-export const Worker = Cloudflare.Worker("Servidor", {
-  main: "./packages/servidor/src/worker.ts",
+export const Worker = Cloudflare.Website.Vite("Servidor", {
+  rootDir: "./packages/ui",
+  main: "../../worker.ts",
+  domain: Effect.gen(function* () {
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      return undefined;
+    }
+    return yield* Config.String("MIDIA_DOMINIO");
+  }),
   compatibility: {
     flags: ["nodejs_compat"],
     date: "2026-11-24",
   },
   env: {
+    VITE_CONTRATO: "servidor",
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
@@ -62,9 +89,26 @@ export const Worker = Cloudflare.Worker("Servidor", {
         origin: origemPostgres(Redacted.value(urlBanco)),
       });
     }),
+    PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
+    INTEGRACOES_CHAVE_PROTECAO: Config.Redacted("INTEGRACOES_CHAVE_PROTECAO"),
     MIDIA: Midia,
+    SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
+    QR_SESSAO: Cloudflare.DurableObject<QrSessao>("QrSessao"),
+    MIDIA_UPLOAD: Cloudflare.R2.S3Credentials(Midia, { access: "write" }),
+    MIDIA_ORIGEM: Cloudflare.Worker.URL,
+    MIDIA_CHAVE_LEITURA: Config.Redacted("MIDIA_CHAVE_LEITURA"),
+    MIDIA_IMAGENS: Cloudflare.Images.Images("MIDIA_IMAGENS"),
     HASH_SENHA: Cloudflare.DurableObject<HashSenha>("HashSenha"),
+    AGENDA: Cloudflare.DurableObject<AgendaMind>("AgendaMind"),
+    NOTIFICACOES: Cloudflare.DurableObject<NotificacoesDaEmpresa>(
+      "NotificacoesDaEmpresa",
+    ),
+    IA_TUTOR: Cloudflare.Workers.AI("IA_TUTOR"),
+    LIMITE_TUTOR: Cloudflare.Workers.RateLimit("LIMITE_TUTOR", {
+      namespaceId: 14,
+      simple: { limit: 10, period: 60 },
+    }),
   },
 });
 
@@ -78,11 +122,14 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* () {
     const fila = yield* FilaEventos;
+    const filaMorta = yield* FilaEventosMorta;
     yield* Midia;
     const worker = yield* Worker;
     yield* Cloudflare.Queues.Consumer("ConsumidorEventos", {
       queueId: fila.queueId,
       scriptName: worker.workerName,
+      deadLetterQueue: filaMorta.queueName,
+      settings: { batchSize: 1, maxRetries: 3 },
     });
     return {
       url: worker.url,

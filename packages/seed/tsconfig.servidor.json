@@ -1,0 +1,11 @@
+{
+  "extends": "../servidor/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "rootDir": "../..",
+    "outDir": "../../.tipos/seed-servidor",
+    "tsBuildInfoFile": "../../.tipos/seed-servidor.tsbuildinfo"
+  }
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "privacidade_pedidos_titular" ADD COLUMN "tentativa_aprovacao" text;--> statement-breakpoint
+ALTER TABLE "privacidade_pedidos_titular" ADD COLUMN "aprovacao_expira_em" timestamp with time zone;

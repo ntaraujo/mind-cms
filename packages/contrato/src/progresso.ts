@@ -4,8 +4,10 @@ import {
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
+  empresaIdSchema,
   jornadaIdSchema,
   reflexaoIdSchema,
+  usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
 
@@ -15,6 +17,58 @@ export const situacaoAulaSchema = z.enum([
   "concluida",
 ]);
 export type SituacaoAula = z.infer<typeof situacaoAulaSchema>;
+
+export const aulaPublicadaProgressoSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("texto"),
+    duracaoMinutos: z.number().nonnegative(),
+  }),
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("ao_vivo"),
+    duracaoMinutos: z.number().nonnegative(),
+  }),
+  z.strictObject({
+    id: aulaIdSchema,
+    tipo: z.literal("video"),
+    duracaoMinutos: z.number().nonnegative(),
+    duracaoSegundos: z.number().positive().nullable(),
+  }),
+]);
+export type AulaPublicadaProgresso = z.infer<
+  typeof aulaPublicadaProgressoSchema
+>;
+
+export const cursoPublicadoProgressoSchema = z.strictObject({
+  id: cursoIdSchema,
+  jornadaId: jornadaIdSchema,
+  titulo: z.string().min(1),
+  aulas: z.array(aulaPublicadaProgressoSchema).readonly(),
+});
+export type CursoPublicadoProgresso = z.infer<
+  typeof cursoPublicadoProgressoSchema
+>;
+
+export const jornadaPublicadaProgressoSchema = z.strictObject({
+  id: jornadaIdSchema,
+  titulo: z.string().min(1),
+  cursos: z.array(cursoIdSchema).readonly(),
+});
+export type JornadaPublicadaProgresso = z.infer<
+  typeof jornadaPublicadaProgressoSchema
+>;
+
+export const situacaoCursosProgressoSchema = z.strictObject({
+  iniciados: z.array(cursoIdSchema).readonly(),
+  concluidos: z.array(cursoIdSchema).readonly(),
+});
+export type SituacaoCursosProgresso = z.infer<
+  typeof situacaoCursosProgressoSchema
+>;
+
+export const aulasComReflexaoSchema = z.array(aulaIdSchema).readonly();
+export type AulasComReflexao = z.infer<typeof aulasComReflexaoSchema>;
 
 const fracaoSchema = z.number().min(0).max(1);
 
@@ -91,9 +145,53 @@ export const progressoCursoSchema = z.strictObject({
 });
 export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
 
+export const atividadeAulaProgressoSchema = z.strictObject({
+  aulaId: aulaIdSchema,
+  cursoId: cursoIdSchema,
+  situacao: situacaoAulaSchema,
+  atualizadaEm: z.iso.datetime(),
+  concluidaEm: z.iso.datetime().nullable(),
+});
+
+export const matriculaRecomendacaoSchema = matriculaSchema.extend({
+  concluidaEm: z.iso.datetime().nullable(),
+});
+
+export const progressoRecomendacaoSchema = z.strictObject({
+  matriculas: z.array(matriculaRecomendacaoSchema).readonly(),
+  aulas: z.array(atividadeAulaProgressoSchema).readonly(),
+  aulasComReflexao: z.array(aulaIdSchema).readonly(),
+});
+export type ProgressoRecomendacao = z.infer<typeof progressoRecomendacaoSchema>;
+
+export const progressoDoAlunoSchema = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  aulas: z.array(atividadeAulaProgressoSchema).readonly(),
+  cursos: z
+    .array(
+      matriculaRecomendacaoSchema.extend(
+        progressoCursoSchema.pick({
+          aulasConcluidas: true,
+          totalAulas: true,
+          ultimaAtividadeEm: true,
+        }).shape,
+      ),
+    )
+    .readonly(),
+});
+export type ProgressoDoAluno = z.infer<typeof progressoDoAlunoSchema>;
+
+/** Faixa de aulas por semana que a meta aceita; a tela oferece a faixa toda. */
+export const META_SEMANAL_MINIMA = 1;
+export const META_SEMANAL_MAXIMA = 20;
+export const aulasPorSemanaSchema = z
+  .int()
+  .min(META_SEMANAL_MINIMA)
+  .max(META_SEMANAL_MAXIMA);
+
 /** Meta semanal escolhida pelo aluno. Faltar um dia não zera nada. */
 export const metaSemanalSchema = z.strictObject({
-  aulasPorSemana: z.int().min(1).max(20),
+  aulasPorSemana: aulasPorSemanaSchema,
   origem: z.enum(["padrao", "aluno"]),
   semana: z.strictObject({
     inicio: z.iso.date(),
@@ -155,6 +253,11 @@ export const trechoAssistidoSchema = z
 export type TrechoAssistido = z.infer<typeof trechoAssistidoSchema>;
 
 const entradaAula = z.strictObject({ aulaId: aulaIdSchema });
+const titularEsperado = z.strictObject({
+  usuarioId: usuarioIdSchema,
+  empresaId: empresaIdSchema,
+});
+export type TitularProgresso = z.infer<typeof titularEsperado>;
 
 export const progressoContrato = {
   matricular: rotaAutenticada((base) =>
@@ -163,13 +266,23 @@ export const progressoContrato = {
       .output(progressoCursoSchema),
   ),
   meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  paraRecomendacao: rotaAutenticada((base) =>
+    base.output(progressoRecomendacaoSchema),
+  ),
+  doAluno: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+      .output(progressoDoAlunoSchema),
+  ),
   doCurso: rotaAutenticada((base) =>
     base
       .input(z.strictObject({ cursoId: cursoIdSchema }))
       .output(progressoCursoSchema),
   ),
   daAula: rotaAutenticada((base) =>
-    base.input(entradaAula).output(progressoAulaSchema),
+    base
+      .input(entradaAula.extend({ titular: titularEsperado }))
+      .output(progressoAulaSchema),
   ),
   concluirAulaTexto: rotaAutenticada((base) =>
     base.input(entradaAula).output(resultadoAcaoProgressoSchema),
@@ -179,6 +292,7 @@ export const progressoContrato = {
       .input(
         z.strictObject({
           aulaId: aulaIdSchema,
+          titular: titularEsperado,
           posicaoSegundos: z.number().nonnegative(),
           trechos: z.array(trechoAssistidoSchema).readonly(),
         }),
@@ -197,7 +311,7 @@ export const progressoContrato = {
   ),
   definirMetaSemanal: rotaAutenticada((base) =>
     base
-      .input(z.strictObject({ aulasPorSemana: z.int().min(1).max(20) }))
+      .input(z.strictObject({ aulasPorSemana: aulasPorSemanaSchema }))
       .output(metaSemanalSchema),
   ),
   selo: rotaPublica((base) =>

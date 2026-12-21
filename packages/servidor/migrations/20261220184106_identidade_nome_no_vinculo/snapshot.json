@@ -1,0 +1,82 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "24df2cf8-9792-46ef-b068-0471ccbc2260",
+  "prevIds": [
+    "5e2f6459-6dd7-4cdc-a18d-4b3be4685574"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identidade_membro",
+        "nome_certificado"
+      ],
+      "writes": [
+        "s|col|public.identidade_membro.nome_certificado",
+        "n|col|public.identidade_membro.nome_certificado",
+        "e|col|public.identidade_membro.nome_certificado"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|pol|public.identidade_membro.identidade_membro_nome_certificado_servico",
+        "n|pol|public.identidade_membro.identidade_membro_nome_certificado_servico",
+        "e|pol|public.identidade_membro.identidade_membro_nome_certificado_servico"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.identidade_membro"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "nome_certificado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "identidade_membro_nome_certificado_servico",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"identidade_membro\".\"papel\" = 'aluno' and \"identidade_membro\".\"nome_certificado\" is not null and current_setting('app.escopo', true) = concat('identidade-servico:eventos-ao-vivo:', length(\"identidade_membro\".\"empresa_id\"), ':', \"identidade_membro\".\"empresa_id\", ':', \"identidade_membro\".\"usuario_id\")",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

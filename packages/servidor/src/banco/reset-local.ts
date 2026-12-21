@@ -27,7 +27,11 @@ try {
   await admin.end();
 }
 
-const cliente = new Pool({ ...conexaoAdmin, database });
+const cliente = new Pool({
+  ...conexaoAdmin,
+  database,
+  options: "-c search_path=public",
+});
 try {
   const banco = drizzle({ client: cliente });
   await migrate(banco, {

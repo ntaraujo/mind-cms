@@ -7,13 +7,13 @@ tipo: texto
 duracao_estimada: 6 min
 ---
 
-# Premortem: imaginar o erro antes que ele aconteça
+# Pré-mortem: imaginar o erro antes que ele aconteça
 
 ## Aprender
 
-O cérebro tende a confirmar o que já decidimos. Depois de escolher um plano, começamos a notar os sinais de que ele vai dar certo e a minimizar os riscos. O **premortem**, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar "o que pode dar errado?", a equipe assume que o projeto **já fracassou** e passa a explicar por quê.
+O cérebro tende a confirmar o que já decidimos. Depois de escolher um plano, começamos a notar os sinais de que ele vai dar certo e a minimizar os riscos. O **pré-mortem**, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar "o que pode dar errado?", a equipe assume que o projeto **já fracassou** e passa a explicar por quê.
 
-A diferença parece pequena, mas muda a postura. Quando a pergunta é "quais são os riscos?", as pessoas costumam dar respostas genéricas e politicamente seguras. Quando a premissa é "o projeto fracassou, o que aconteceu?", a imaginação encontra causas mais concretas e específicas. Kahneman (2011) considera o premortem útil porque legitima a discordância e reduz o excesso de confiança antes que o custo do erro apareça.
+A diferença parece pequena, mas muda a postura. Quando a pergunta é "quais são os riscos?", as pessoas costumam dar respostas genéricas e politicamente seguras. Quando a premissa é "o projeto fracassou, o que aconteceu?", a imaginação encontra causas mais concretas e específicas. Kahneman (2011) considera o pré-mortem útil porque legitima a discordância e reduz o excesso de confiança antes que o custo do erro apareça.
 
 O exercício funciona melhor com algumas regras:
 
@@ -26,7 +26,7 @@ Annie Duke (2018) acrescenta uma pergunta complementar: "o que eu esperaria ver 
 
 ## Aplique isso
 
-Escolha um projeto, uma contratação ou uma mudança de processo que esteja planejando para as próximas semanas. Reserve 15 minutos para um premortem:
+Escolha um projeto, uma contratação ou uma mudança de processo que esteja planejando para as próximas semanas. Reserve 15 minutos para um pré-mortem:
 
 1. Escreva no topo de uma folha: "Estamos em três meses no futuro e esse plano fracassou. O que aconteceu?"
 2. Liste pelo menos cinco causas específicas de fracasso.
