@@ -38,17 +38,29 @@ export const criarRotaAuditoriaServico = (
 ) =>
   criarDefinidores(resolver)
     .comServico(contrato.privacidade.registrarAuditoriaServico)
-    .handler(async ({ context, input, errors }) => {
-      const resultado = await executar(
-        registrarAuditoriaServico(context, input).pipe(Effect.result),
-      );
-      if (Result.isFailure(resultado)) {
-        const cause = resultado.failure;
-        if (cause === "sem_empresa")
-          throw errors.AUDITORIA_SERVICO_SEM_EMPRESA({ cause });
-        throw errors.AUDITORIA_SERVICO_INDISPONIVEL({ cause });
-      }
-    });
+    .handler(({ context, input, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const resultado = yield* Effect.tryPromise({
+            try: () =>
+              executar(
+                registrarAuditoriaServico(context, input).pipe(Effect.result),
+              ),
+            catch: (causa) => causa,
+          });
+          if (Result.isFailure(resultado)) {
+            const cause = resultado.failure;
+            if (cause === "sem_empresa")
+              return yield* Effect.fail(
+                errors.AUDITORIA_SERVICO_SEM_EMPRESA({ cause }),
+              );
+            return yield* Effect.fail(
+              errors.AUDITORIA_SERVICO_INDISPONIVEL({ cause }),
+            );
+          }
+        }),
+      ),
+    );
 
 export const criarClienteAuditoriaServico = (
   resolver: ResolvedorContextos,
