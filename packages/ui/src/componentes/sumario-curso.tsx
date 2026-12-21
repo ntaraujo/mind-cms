@@ -28,8 +28,8 @@ export function SumarioCurso({
       <ol className="flex flex-col gap-5">
         {curso.modulos.map((modulo) => (
           <li key={modulo.id} className="flex flex-col gap-1">
-            <p className="px-2 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase">
-              Módulo {modulo.posicao} · {modulo.titulo}
+            <p className="px-2 text-sm font-bold text-muted-foreground">
+              {modulo.posicao}. {modulo.titulo}
             </p>
             <ol className="flex flex-col">
               {modulo.aulas.map((aula) => {
@@ -42,8 +42,8 @@ export function SumarioCurso({
                       params={{ aulaId: aula.id }}
                       aria-current={atual ? "page" : undefined}
                       className={cn(
-                        "flex min-h-11 items-start gap-2 rounded-quadro px-2 py-2 text-sm transition-colors hover:bg-card",
-                        atual && "bg-card font-bold",
+                        "flex min-h-11 items-start gap-2 rounded-quadro px-2 py-2 text-sm transition-colors hover:bg-muted",
+                        atual && "bg-muted font-bold",
                       )}
                     >
                       <span
