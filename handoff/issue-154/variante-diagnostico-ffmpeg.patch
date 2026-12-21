@@ -1,0 +1,42 @@
+diff --git a/packages/mock/scripts/gerar-gravacao.ts b/packages/mock/scripts/gerar-gravacao.ts
+index de582c1..4e8d968 100644
+--- a/packages/mock/scripts/gerar-gravacao.ts
++++ b/packages/mock/scripts/gerar-gravacao.ts
+@@ -429,13 +429,12 @@ await new Promise<void>((concluir, falhar) => {
+       );
+       return;
+     }
+-    if (codigo !== 0)
+-      console.error(
+-        `etapa=ffmpeg evento=close codigo_saida=${codigo} sinal=${motivo}`,
+-      );
+     if (erro !== undefined) falhar(erro);
+     else if (codigo === 0) concluir();
+     else {
++      console.error(
++        `etapa=ffmpeg evento=close codigo_saida=${codigo} sinal=${motivo}`,
++      );
+       falhar(new Error(`ffmpeg terminou: código ${codigo}, sinal ${motivo}`));
+     }
+   });
+diff --git a/packages/mock/scripts/gerar-videos.ts b/packages/mock/scripts/gerar-videos.ts
+index 3918fd0..6d762da 100644
+--- a/packages/mock/scripts/gerar-videos.ts
++++ b/packages/mock/scripts/gerar-videos.ts
+@@ -293,13 +293,12 @@ const ffmpeg = async (args: readonly string[], cwd: string) => {
+         );
+         return;
+       }
+-      if (codigo !== 0)
+-        console.error(
+-          `etapa=ffmpeg evento=close codigo_saida=${codigo} sinal=${motivo}`,
+-        );
+       if (erro !== undefined) falhar(erro);
+       else if (codigo === 0) concluir();
+       else {
++        console.error(
++          `etapa=ffmpeg evento=close codigo_saida=${codigo} sinal=${motivo}`,
++        );
+         falhar(new Error(`ffmpeg terminou: código ${codigo}, sinal ${motivo}`));
+       }
+     });

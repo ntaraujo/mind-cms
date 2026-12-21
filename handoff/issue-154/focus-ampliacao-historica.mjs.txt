@@ -1,0 +1,82 @@
+import { readFile, writeFile } from "node:fs/promises";
+
+const base = "<diretorio-de-trabalho-historico>";
+const fonte = JSON.parse(await readFile(`${base}/issue-154-roteiros-producao-20261221.json`, "utf8"));
+const acrescimos = {
+  "significado-no-trabalho-01": [
+    "Imagine uma pessoa que organiza informações para uma equipe. Ela descreve a direção do trabalho como tornar essas informações acessíveis. Em um dia específico, percebe significado ao ver alguém usá-las para esclarecer uma dúvida. Direção e experiência aparecem juntas, com palavras diferentes.",
+    "Em um exemplo fictício, uma profissional pode valorizar a renda estável e também buscar aprender uma ferramenta nova. Outra pode gostar de contribuir com clientes e, ao mesmo tempo, desejar crescer na carreira. Essas descrições ajudam a conversar sobre prioridades, sem precisar colocar alguém em uma única caixa.",
+    "Uma pessoa que melhora um formulário pode perceber sua contribuição quando a equipe consegue usá-lo. Ela pode relacionar a tarefa à direção do trabalho e aos seus valores. A experiência também depende de haver tempo, apoio e condições para realizar a tarefa.",
+    "Se escolher conversar com quem usa seu trabalho, combine uma pergunta simples sobre o que ajudou e o que ainda gera dúvida. Depois, anote o que descobriu e veja se existe espaço para repetir a conversa. Sua lista é pessoal: ela serve para orientar uma escolha possível, no contexto em que você trabalha.",
+  ],
+  "significado-no-trabalho-07": [
+    "Imagine duas propostas fictícias com atividades semelhantes. Uma oferece uma rotina previsível; a outra permite experimentar projetos diferentes. Antes de comparar títulos ou benefícios, a pessoa pode perguntar quanto valor dá hoje à previsibilidade e quanto espaço deseja reservar para aprender.",
+    "Para tornar a tensão concreta, escreva o que cada opção oferece e o que ela exige. Uma renda variável, por exemplo, pode pedir planejamento financeiro; mais liberdade pode trazer decisões novas. A lista ajuda a formular perguntas para a conversa, enquanto a escolha continua pertencendo à pessoa.",
+    "Uma pessoa fictícia pode ter buscado uma promoção em uma fase e, mais tarde, decidir reservar mais tempo para cuidar da família. Ela ainda pode querer aprender e contribuir. Ao olhar para o presente, a pessoa escolhe quais critérios precisam ter mais peso naquela decisão específica.",
+    "Em uma conversa sobre autonomia, pergunte quem define prioridades e como a equipe decide quando há mudanças. Compare a resposta com exemplos de situações já vividas pela equipe. Anote separadamente aquilo que ouviu e aquilo que ainda precisa descobrir antes de chegar a uma conclusão.",
+    "Para uma decisão fictícia, uma pessoa pode listar segurança como essencial e definir o formato das atividades como negociável. Ao conversar com alguém da área, ela pode descobrir perguntas que ainda não havia feito. Depois, revise as listas para ver se elas expressam suas prioridades atuais.",
+  ],
+  "produtividade-sustentavel-e-burnout-01": [
+    "Pense em uma equipe fictícia que conclui várias solicitações em poucos dias e, na semana seguinte, precisa refazer parte delas. Ao olhar para o período inteiro, ela pode discutir o volume recebido, o tempo de revisão e o apoio disponível. Esse retrato dá mais contexto para planejar a próxima entrega.",
+    "Uma equipe fictícia escolhe poucas tarefas para avançar primeiro e registra a etapa concluída em cada uma. Na reunião seguinte, usa essa informação para decidir onde precisa de ajuda e quais tarefas continuam aguardando uma definição de prioridade.",
+    "Uma pessoa pode reservar tempo para preparar uma proposta e combinar com a equipe quando estará disponível para mensagens. Se surgir uma urgência, todos podem olhar para os compromissos existentes e decidir o que muda. Assim, o limite vira um acordo de trabalho explícito.",
+    "Uma equipe pode reunir pedidos com prazos sobrepostos e apresentar à liderança o esforço estimado. A conversa pode levar a uma revisão de prazos, à divisão do trabalho ou à decisão de interromper uma entrega.",
+    "Ao organizar a lista, marque também as tarefas que dependem de uma resposta de outra pessoa. Para o que for delegado ou encerrado, combine isso com quem participa da entrega. No fim da semana, observe o que avançou e quais condições ajudaram ou dificultaram o plano.",
+  ],
+  "produtividade-sustentavel-e-burnout-07": [
+    "Imagine que uma equipe esteja preparando um relatório quando recebe um pedido de apresentação para o mesmo período. Quem recebe a demanda pode mostrar o trabalho já combinado e perguntar qual resultado precisa vir primeiro. A resposta ajuda a equipe a ajustar o plano de forma compartilhada.",
+    "Uma fila visível pode conter uma entrega para um cliente, uma revisão interna e uma atividade ainda sem prazo definido. A equipe pode conversar sobre o impacto de cada uma e decidir a ordem. A posição de uma tarefa pode mudar quando chegam informações relevantes.",
+    "Ao apresentar opções, procure explicar a consequência de cada escolha. Se a revisão for pausada, combine quando ela será retomada; se as duas entregas forem adiadas, confirme quem precisa saber. O registro final deve permitir que as pessoas envolvidas entendam a mesma decisão.",
+    "Um critério concreto é comparar o esforço estimado da apresentação com a capacidade disponível e os prazos já assumidos. A equipe usa essas informações para decidir o que cabe no acordo.",
+    "Se ainda faltar informação para estimar uma tarefa, diga isso ao apresentar a contraproposta e combine quem pode esclarecê-la. Depois de receber a decisão, confira se o resumo inclui a tarefa, o prazo e a mudança nas prioridades. Use um exemplo fictício ao compartilhar esse exercício.",
+  ],
+  "riscos-psicossociais-no-trabalho-01": [
+    "Em uma equipe fictícia, várias entregas chegam com prazos próximos e as pessoas recebem orientações diferentes sobre qual fazer primeiro. A descrição desse cenário pode começar pelos pedidos, pelos prazos e por quem define prioridades. Esses elementos ajudam a equipe a conversar sobre o trabalho concreto.",
+    "Um mesmo contexto pode reunir mais de uma condição. Por exemplo, uma pessoa recebe tarefas de duas áreas e encontra instruções diferentes para a mesma entrega. Registrar os pedidos e seus prazos oferece um ponto de partida para discutir quem decide a ordem e como esclarecer responsabilidades.",
+    "Na situação fictícia do atendimento, a equipe pode descrever quando as pausas deixam de acontecer e como os episódios de agressão são encaminhados. Essas informações podem ser discutidas com quem tem responsabilidade por metas, recursos e proteção. A conversa deve preservar a privacidade das pessoas envolvidas.",
+    "Ao usar esse olhar estruturado, uma equipe pode começar por uma condição observável, como a distribuição de tarefas, e registrar o que precisa conhecer melhor. Depois, pode discutir uma ação com responsáveis e combinar como acompanhar o que mudou, de acordo com o contexto.",
+    "Para praticar com privacidade, você pode começar por uma situação fictícia: pedidos de duas áreas chegam com instruções diferentes. Descreva a situação, indique que a equipe de atendimento é afetada e pense em como esclarecer a prioridade. Guarde seus registros pessoais em local apropriado.",
+  ],
+  "riscos-psicossociais-no-trabalho-07": [
+    "Em um exemplo fictício, uma equipe recebe mais solicitações do que consegue organizar no tempo disponível. Em vez de tratar cada atraso isoladamente, ela reúne os pedidos e conversa com a liderança sobre prioridades, prazos e recursos. Quem realiza as tarefas participa da descrição do problema.",
+    "A equipe pode apresentar uma lista de tarefas e indicar onde recebe orientações conflitantes. A liderança pode ajudar a definir uma ordem, explicar responsabilidades e combinar um canal para relatar obstáculos. As ações escolhidas precisam corresponder à condição identificada e às possibilidades da organização.",
+    "Se interrupções dificultam uma atividade, o grupo pode mudar a distribuição de solicitações e definir quem acompanhará o resultado. Na revisão, compara o combinado com o que foi observado e decide o próximo passo.",
+    "Considere novamente uma equipe com dificuldades para fazer pausas. Rever a distribuição de tarefas atua sobre a condição de trabalho. Orientar sobre sinais de desgaste e oferecer apoio a quem precisa também têm seus espaços próprios. A resposta precisa considerar a situação e as pessoas envolvidas.",
+    "Para exercitar o cartão, use uma situação fictícia: tarefas com prioridades conflitantes. Uma ação possível é combinar com a liderança quem define a ordem. Registre um responsável pelo acordo, um prazo e um sinal observável, como a existência de prioridades esclarecidas para a equipe.",
+  ],
+};
+
+const resultado = [];
+const contar = (texto) => texto.trim().split(/\s+/u).filter((palavra) => /[\p{L}\p{N}]/u.test(palavra)).length;
+for (const [slug, partes] of Object.entries(acrescimos)) {
+  const aula = fonte.find((item) => item.slug === slug);
+  if (!aula || aula.slides.length !== partes.length) throw new Error(`Roteiro divergente: ${slug}`);
+  const sentencas = partes.map((parte) => parte.match(/[^.!?]+[.!?]+/gu).map((frase) => frase.trim()));
+  const selecionadas = sentencas.map((frases) => [frases.shift()]);
+  let quantidade = contar(aula.slides.map((slide) => slide.narracao).join(" ") + " " + selecionadas.flat().join(" "));
+  let avancou = true;
+  while (avancou) {
+    avancou = false;
+    for (const [indice, frases] of sentencas.entries()) {
+      const frase = frases[0];
+      if (frase && quantidade + contar(frase) <= 455) {
+        selecionadas[indice].push(frases.shift());
+        quantidade += contar(frase);
+        avancou = true;
+      }
+    }
+  }
+  if (quantidade < 415 || quantidade > 460) throw new Error(`${slug}: ${quantidade} palavras fora da faixa`);
+  resultado.push({
+    ...aula,
+    slides: aula.slides.map((slide, indice) => ({
+      ...slide,
+      narracao: `${slide.narracao} ${selecionadas[indice].join(" ")}`,
+    })),
+  });
+}
+await writeFile(`${base}/issue-154-focus-ampliado.json`, `${JSON.stringify(resultado, null, 2)}\n`, { encoding: "utf8" });
+for (const aula of resultado) {
+  const palavras = contar(aula.slides.map((slide) => slide.narracao).join(" "));
+  console.log(`${aula.slug}: ${palavras} palavras; ${(palavras / 135).toFixed(2)}–${(palavras / 125).toFixed(2)} min`);
+}

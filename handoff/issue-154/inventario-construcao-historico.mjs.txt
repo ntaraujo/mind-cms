@@ -1,0 +1,85 @@
+import { readFile, writeFile } from "node:fs/promises";
+
+const base = "<diretorio-de-trabalho-historico>";
+const roteiros = JSON.parse(await readFile(`${base}/issue-154-roteiros-producao-20261221.json`, "utf8"));
+const matriz = await readFile(`${base}/issue-154-matriz-visual-20261221.md`, "utf8");
+const categorias = new Map();
+for (const linha of matriz.split("\n")) {
+  if (!/^\| [a-z0-9-]+ \| \d+ \|/.test(linha)) continue;
+  const [, slug, indice, categoria, , visual] = linha.split("|").map((campo) => campo.trim());
+  categorias.set(`${slug}/${indice}`, { categoria, visual });
+}
+
+const decisoes = {
+  "decisao-sob-pressao-01/5": "Selecionar redação das três perguntas da narração para a folha.",
+  "decisao-sob-pressao-01/6": "Selecionar a pergunta final entre as perguntas da narração.",
+  "decisao-sob-pressao-07/1": "Definir o conteúdo das anotações originais.",
+  "decisao-sob-pressao-07/3": "Definir se o cartão mostra campos vazios ou um exemplo preenchido.",
+  "decisao-sob-pressao-07/4": "Selecionar os dados do exemplo fictício narrado e sua expressão textual.",
+  "decisao-sob-pressao-07/5": "Definir o texto da nota de cinco linhas e do lembrete.",
+  "decisao-sob-pressao-07/6": "Selecionar a pergunta final entre as perguntas da narração.",
+  "foco-e-atencao-no-trabalho-hibrido-01/4": "Definir a prioridade escrita e o conteúdo visível da mensagem.",
+  "foco-e-atencao-no-trabalho-hibrido-01/5": "Definir o conteúdo do registro dos dois dias.",
+  "foco-e-atencao-no-trabalho-hibrido-01/6": "Selecionar a pergunta final entre as perguntas da narração.",
+  "foco-e-atencao-no-trabalho-hibrido-07/6": "Selecionar a redação da pergunta sobre a pausa.",
+  "conversas-dificeis-01/5": "Selecionar a redação das quatro perguntas da narração.",
+  "conversas-dificeis-01/6": "Selecionar a pergunta final e preservar a relação visual com os círculos do índice 2.",
+  "conversas-dificeis-07/1": "Definir como apresentar as duas versões do combinado.",
+  "conversas-dificeis-07/3": "Definir os valores da tabela a partir do exemplo narrado.",
+  "conversas-dificeis-07/4": "Selecionar o texto do reconhecimento a partir da narração.",
+  "conversas-dificeis-07/5": "Definir o restante da mensagem após o início fornecido.",
+  "conversas-dificeis-07/6": "Selecionar a pergunta final entre as perguntas da narração.",
+  "significado-no-trabalho-01/4": "Definir o conteúdo das três listas e a ação repetível.",
+  "significado-no-trabalho-07/4": "Definir itens das listas e evidências a exibir.",
+  "significado-no-trabalho-07/5": "Definir valores, prioridades e qual pergunta exibir.",
+  "produtividade-sustentavel-e-burnout-01/2": "Definir as tarefas e prioridades concretas apresentadas.",
+  "produtividade-sustentavel-e-burnout-01/5": "Esclarecer três marcas para quatro ações e definir itens da lista.",
+  "produtividade-sustentavel-e-burnout-07/4": "Definir os interesses e critérios concretos exibidos.",
+  "produtividade-sustentavel-e-burnout-07/5": "Selecionar o texto das duas alternativas do exemplo narrado.",
+  "riscos-psicossociais-no-trabalho-01/5": "Definir a redação das três perguntas sobre situação, pessoas e mudança.",
+  "riscos-psicossociais-no-trabalho-07/2": "Definir o que significa cada controle e sua representação.",
+  "riscos-psicossociais-no-trabalho-07/5": "Definir se o cartão usa campos vazios ou um exemplo fictício preenchido.",
+  "seguranca-psicologica-na-pratica-01/1": "Selecionar o texto da pergunta do balão a partir da narração.",
+  "seguranca-psicologica-na-pratica-01/5": "Definir a redação das quatro perguntas e a ação para a semana.",
+  "seguranca-psicologica-na-pratica-07/1": "Definir quais perguntas permanecem abertas e como apresentá-las.",
+  "seguranca-psicologica-na-pratica-07/2": "Definir as afirmações literais do questionário.",
+  "seguranca-psicologica-na-pratica-07/5": "Definir quantidade e texto das perguntas, data, reunião e ação.",
+  "feedback-erro-e-aprendizagem-07/5": "Definir prática, reação e repetição a exibir.",
+  "accountability-sem-medo-01/5": "Definir a redação das três perguntas.",
+  "accountability-sem-medo-07/3": "Definir entrega e contribuições fictícias identificadas.",
+};
+const linhas = [];
+for (const roteiro of roteiros) {
+  for (const slide of roteiro.slides) {
+    const chave = `${roteiro.slug}/${slide.indice}`;
+    const classificacao = categorias.get(chave);
+    if (!classificacao || classificacao.visual !== slide.visual) throw new Error(`Matriz divergente: ${chave}`);
+    const nome = String(slide.indice).padStart(4, "0");
+    linhas.push(`| ${roteiro.slug} | ${slide.indice} | ${roteiro.slug}/${nome}.png | ${classificacao.categoria} | ${slide.visual} | 0–479 × 0–379; 704–1183 × 160–539 |`);
+  }
+}
+if (linhas.length !== 95 || categorias.size !== 95) throw new Error("Inventário divergente de 95 slides");
+const faltantes = Object.keys(decisoes).filter((chave) => !categorias.has(chave));
+if (faltantes.length) throw new Error(`Itens editoriais ausentes: ${faltantes.join(", ")}`);
+const texto = `# Issue 154 — inventário editorial de artes previstas
+
+Fonte canônica: \`issue-154-roteiros-producao-20261221.json\`; categorias: \`issue-154-matriz-visual-20261221.md\`. Caminhos relativos à pasta de artes fornecida ao gerador. São 95 PNGs previstos para 18 aulas, sem afirmar existência de arquivos, aprovação visual ou procedência de bytes.
+
+O gerador da central, na leitura desta data, lê \`<pasta-artes>/<slug>/<índice de quatro dígitos>.png\`, exige PNG 480 × 380 e posiciona a arte em x=704, y=160. A última coluna indica coordenadas inclusivas: na arte, x=0–479 e y=0–379; no quadro, x=704–1183 e y=160–539. O retângulo de imagem é limite de posicionamento, sem margem interna ou área segura adicional definida.
+
+Categorias da matriz: D diagrama; T tabela ou quadro; C cena ou elemento figurativo; O outros requisitos. A categoria dominante não exclui elementos de outras categorias.
+
+| Slug | Índice | Caminho relativo previsto | Categoria | Orientação literal | Limites arte / quadro (px) |
+|---|---:|---|:---:|---|---|
+${linhas.join("\n")}
+
+## Definição editorial adicional concreta
+
+Os itens a seguir descrevem escolhas cujo conteúdo ou relação visual precisa ser explicitado antes de compor. A narração fornece contexto e possíveis fontes para a decisão; a inclusão nesta lista não afirma que a resposta esteja ausente do restante do roteiro. A lista não substitui a aprovação de estilo, origem e direitos dos elementos figurativos de todas as artes.
+
+${Object.entries(decisoes).map(([chave, decisao]) => `- \`${chave}\`: ${decisao}`).join("\n")}
+
+Este documento é inventário editorial, sem hashes ou manifesto de bytes. Após a produção autorizada, o manifesto visual separado exigido pelo gerador deverá vincular slug, índice, orientação literal e SHA-256 dos bytes reais. Geração, licenciamento, aprovação e verificação das artes permanecem pendentes.
+`;
+await writeFile(`${base}/issue-154-inventario-artes-20261221.md`, texto, { encoding: "utf8", flag: "wx" });
+console.log(`Inventário: ${linhas.length} entradas; ${Object.keys(decisoes).length} itens com decisão editorial explícita.`);

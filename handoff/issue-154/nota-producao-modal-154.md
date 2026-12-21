@@ -1,0 +1,28 @@
+# Nota externa — produção de narração no Modal #154
+
+Consulta documental de 21/12/2026. Esta nota descreve condições para uma possível operação futura; não autoriza instalação, acesso à conta, envio, síntese, QA ou publicação. A #154 exige autorização explícita do coordenador para procedimento, ferramentas, local, fontes, modelo e voz, licenças, recursos e custo. `docs/stack.md` registra Modal para gerar a narração do seed, fora do caminho do aluno.
+
+## Condição financeira
+
+`docs/stack.md` exige custo zero, planos gratuitos e nenhum cartão cobrado. A [cobrança oficial do Modal](https://modal.com/docs/guide/billing.md) informa que um método de pagamento deve estar cadastrado para usar o serviço. A compatibilidade dessa exigência com a restrição do projeto precisa de decisão do coordenador; esta nota não autoriza cadastrar ou utilizar método de pagamento.
+
+A [tabela pública](https://modal.com/pricing) descreve o plano Starter com assinatura de US$ 0, US$ 30 mensais de créditos de computação e 1 TiB mensal de saída de rede incluído. Computação, armazenamento e excedentes possuem preços; créditos e franquias não comprovam custo zero para este lote. Saldo, uso concorrente, custo de inicialização, modelo, tempo, armazenamento, tráfego e eventual cobrança efetiva são desconhecidos. A situação específica de uma conta não foi consultada.
+
+O [guia de orçamento](https://modal.com/docs/guide/budgets.md) distingue limite de uso do workspace, antes dos créditos, e limite de gasto líquido após créditos; limites por ambiente são de planos Team/Enterprise. A configuração é responsabilidade de Owner ou Manager. Antes da execução autorizada, o responsável deve estabelecer e confirmar limites e créditos aplicáveis e avaliar também armazenamento e tráfego. Limites dependem do plano e das condições vigentes; esta nota não afirma que uma configuração particular impede toda cobrança. Falta de confirmação ou custos desconhecidos bloqueiam o início e vão ao coordenador.
+
+## Pacotes e retenção
+
+1. **Pacote de entrada:** preparar uma cópia identificada da versão aprovada do roteiro autoral fictício, contendo apenas os textos necessários à narração e identificadores de slug e índice. Registrar versão e SHA-256 do arquivo de origem e correspondência com cada fala. Dados pessoais, credenciais e conteúdo privado ficam fora do pacote. A gravação fictícia usa sua própria fonte aprovada e identificadores.
+2. **Saída separada:** cada fala produz um WAV associado ao identificador da entrada, em destino exclusivo de tentativa; as aulas requerem PCM16 mono 24 kHz e os nomes definidos na #154. A gravação requer suas falas e pausas próprias. Preservar a origem, versão, licença e direitos da voz e dos demais recursos; a publicação de áudio exige aprovação própria. Nenhum resultado foi gerado ou validado por esta nota.
+3. **Logs:** o desenho da execução deve excluir texto de narração, conteúdo de áudio, credenciais e respostas brutas de stdout, stderr e logs de aplicação, incluindo exceções. Registrar apenas estado, etapa e identificadores seguros. Esta é uma exigência de implementação e revisão prévia; ainda não existe comprovação de que um fluxo Modal do projeto a cumpra.
+
+Segundo a [documentação de segurança do Modal](https://modal.com/docs/guide/security.md), entradas e saídas de Functions podem ser retidas por até sete dias; logs no Starter por um dia; arquivos em Volumes e Images persistem até exclusão. Servers, Endpoints e Model APIs possuem regras específicas de retenção de payload distintas de Functions; logs e armazenamento escolhidos continuam sujeitos a suas próprias regras. A ausência de texto em logs não elimina a retenção de entradas e saídas. Definir e autorizar previamente produto, local de processamento, armazenamento, prazo de retenção, responsável e tratamento de resíduos, respeitando a proibição de apagar arquivos sem autorização explícita.
+
+## Procedimento sujeito a autorização
+
+1. Coordenador resolve o conflito financeiro e aprova uso do Modal, modelo e voz PT-BR, licença dos pesos e da voz, direitos do áudio, dados, retenção, recursos, custos e limites. Uma solução de síntese específica e sua receita de execução ainda precisam ser preparadas e revisadas.
+2. Após autorização própria, o responsável confirma condições reais do plano, créditos, consumo compartilhado, limites de uso e gasto e estimativa que contemple computação, rede e armazenamento. Indisponibilidade, conflito de regras ou custo não estimável encerram a preparação com falha explícita.
+3. Preparar o pacote fictício e revisão do fluxo de logs; executar a síntese somente mediante autorização específica e nos limites aprovados, com prazo e estado por tentativa. Cada chamada deve produzir saída identificada ou falha explícita. Erro, prazo, interrupção, falha de cota, resposta incompleta, custo desconhecido ou resultado indeterminado impedem aceite; preservar a causa em local autorizado sem expor texto ou segredos. Qualquer nova tentativa exige decisão operacional explícita.
+4. Após autorização separada, conferir cada WAV em relação ao roteiro e à especificação, inclusive formato, integridade e audição. Registrar resultado e proveniência. Composição audiovisual, metadados e distribuição seguem `especificacao-narracao-83.md`, `procedimento-midia-26-83/PROCEDIMENTO.md` e as autorizações das issues responsáveis.
+
+O [acordo público do Modal](https://modal.com/legal/terms) atribui ao cliente a responsabilidade pelos direitos das entradas e revisão das saídas; informa também que o fornecedor não treina modelos com dados do cliente sem consentimento prévio por escrito. Licença do serviço, do modelo, da voz e direitos de distribuição da saída são questões distintas.
