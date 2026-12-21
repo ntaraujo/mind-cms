@@ -8,6 +8,7 @@ import {
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
+  questionarioBemEstarSchema,
   sessaoNoPacote,
   type ContextoAutenticado,
   type AulaId,
@@ -112,6 +113,16 @@ export const criarMockComUpload = (
   lerCredencialChaveApi: () => string | null,
   contasIniciais: readonly UsuarioMock[] = usuariosMock,
 ) => {
+  const caminhoQuestionario = "bem-estar/questionario.json";
+  const questionarioBruto = arquivos.get(caminhoQuestionario);
+  if (questionarioBruto === undefined) {
+    throw new Error(
+      `Questionário demonstrativo ausente: ${caminhoQuestionario}`,
+    );
+  }
+  const questionario = questionarioBemEstarSchema.parse(
+    JSON.parse(questionarioBruto),
+  );
   const acervo = criarAcervoMock(arquivos);
   const { catalogo } = acervo;
   const empresas = new Map(
@@ -619,6 +630,7 @@ export const criarMockComUpload = (
     }),
     integracoes: criarMockIntegracoes(definidores, saida),
     bemEstar: criarMockBemEstar(definidores, {
+      questionario,
       lerBemEstarLigado: mockConfiguracao.lerBemEstarLigado,
       saida,
       privacidade: createRouterClient(mockPrivacidade),
