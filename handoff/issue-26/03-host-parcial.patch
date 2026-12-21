@@ -1,0 +1,282 @@
+diff --git a/packages/mock/src/conteudo-dados.ts b/packages/mock/src/conteudo-dados.ts
+index 2c8fc7da769f58b932179f0edb0d59c2d98edef4..a084f84eae289fe4a0ffda3a67fef158c2c4151c 100644
+--- a/packages/mock/src/conteudo-dados.ts
++++ b/packages/mock/src/conteudo-dados.ts
+@@ -5,0 +6 @@ import {
++  type DuracoesVideosDemonstracao,
+@@ -34,0 +36 @@ export const criarAcervoMock = (
++  duracoes: DuracoesVideosDemonstracao,
+@@ -36 +38 @@ export const criarAcervoMock = (
+-  const semente = carregarCatalogo(arquivos, publicacoesAoVivo);
++  const semente = carregarCatalogo(arquivos, publicacoesAoVivo, duracoes);
+diff --git a/packages/mock/src/dados/catalogo.ts b/packages/mock/src/dados/catalogo.ts
+index e27d810bc189073cb56bc3da511309fbb040f026..5f52fe19680fd5ab5bf2679df05363e1ef60f649 100644
+--- a/packages/mock/src/dados/catalogo.ts
++++ b/packages/mock/src/dados/catalogo.ts
+@@ -14,0 +15 @@ import {
++  type DuracoesVideosDemonstracao,
+@@ -238,0 +240 @@ export const carregarLegendasIniciais = async (
++  arquivos: ReadonlyMap<ArquivoMidiaId, string>,
+@@ -247,24 +249,28 @@ export const carregarLegendasIniciais = async (
+-      if (videos.length === 0) return;
+-      try {
+-        const resposta = await lerAcervoComPrazo(
+-          lerAcervo,
+-          caminhoLegendas(aula.slug),
+-          undefined,
+-        );
+-        if (resposta.conteudo === null)
+-          throw new Error(`HTTP ${resposta.status}`);
+-        const objeto = resposta.conteudo;
+-        const webvtt = await objeto.text();
+-        for (const bloco of videos) {
+-          legendas.set(bloco.legendaId, webvtt);
+-          referencias.set(bloco.legendaId, objeto);
+-        }
+-      } catch (cause) {
+-        const erro = new Error(`Falha ao ler legenda de ${aula.slug}`, {
+-          cause,
+-        });
+-        for (const bloco of videos) {
+-          legendas.set(bloco.legendaId, erro);
+-          referencias.set(bloco.legendaId, erro);
+-        }
+-      }
++      await Promise.all(
++        videos.map(async (bloco) => {
++          try {
++            const nome = exigir(
++              "mídia",
++              `legenda ${bloco.legendaId}`,
++              arquivos.get(bloco.legendaId),
++            );
++            const resposta = await lerAcervoComPrazo(
++              lerAcervo,
++              `/midia/${nome.split("/").map(encodeURIComponent).join("/")}`,
++              undefined,
++            );
++            if (resposta.conteudo === null)
++              throw new Error(`HTTP ${resposta.status}`);
++            const objeto = resposta.conteudo;
++            const webvtt = await objeto.text();
++            legendas.set(bloco.legendaId, webvtt);
++            referencias.set(bloco.legendaId, objeto);
++          } catch (cause) {
++            const erro = new Error(`Falha ao ler legenda de ${aula.slug}`, {
++              cause,
++            });
++            legendas.set(bloco.legendaId, erro);
++            referencias.set(bloco.legendaId, erro);
++          }
++        }),
++      );
+@@ -280,0 +287 @@ const montarCurso = (
++  duracoes: DuracoesVideosDemonstracao,
+@@ -335,0 +343 @@ const montarCurso = (
++      const referencias = referenciasVideo(aulaSlug);
+@@ -339,2 +347,6 @@ const montarCurso = (
+-        ...referenciasVideo(aulaSlug),
+-        duracaoSegundos: roteiro.length * SEGUNDOS_POR_FALA,
++        ...referencias,
++        duracaoSegundos: exigir(
++          arquivo,
++          "duração medida",
++          duracoes.get(referencias.arquivoId),
++        ),
+@@ -451,0 +464 @@ export const carregarCatalogo = (
++  duracoes: DuracoesVideosDemonstracao,
+@@ -459 +472 @@ export const carregarCatalogo = (
+-      return montarCurso(arquivos, jornadas, arquivo, desteCurso);
++      return montarCurso(arquivos, jornadas, arquivo, desteCurso, duracoes);
+diff --git a/packages/mock/src/navegador.ts b/packages/mock/src/navegador.ts
+index d4939c2478315e05ababb11303b13186d92e99de..9166b976d2e208f389dc94c34921fc7da9705b86 100644
+--- a/packages/mock/src/navegador.ts
++++ b/packages/mock/src/navegador.ts
+@@ -3 +3,5 @@ import { createRouterClient } from "@orpc/server";
+-import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
++import {
++  midiasPublicasDemonstracaoSchema,
++  type ClienteContrato,
++  type PedirUrlUploadSaida,
++} from "@mind/contrato";
+@@ -5 +9 @@ import type { ClienteContrato, PedirUrlUploadSaida } from "@mind/contrato";
+-import type { ArquivosConteudo } from "./dados/catalogo";
++import { lerAcervoComPrazo, type ArquivosConteudo } from "./dados/catalogo";
+@@ -19,0 +24,17 @@ export const criarTransporteMockNoNavegador = async (
++  const lerAcervo = (caminho: string, signal: AbortSignal) =>
++    fetch(new URL(caminho, window.location.origin), {
++      signal,
++      credentials: "omit",
++    });
++  const resposta = await lerAcervoComPrazo(
++    lerAcervo,
++    "/midia/midias-publicas.json",
++    undefined,
++  );
++  if (resposta.conteudo === null)
++    throw new Error(
++      `Metadados públicos de mídia indisponíveis: HTTP ${resposta.status}`,
++    );
++  const midias = midiasPublicasDemonstracaoSchema.parse(
++    JSON.parse(await resposta.conteudo.text()),
++  );
+@@ -30,0 +52 @@ export const criarTransporteMockNoNavegador = async (
++    midias,
+@@ -36,5 +58 @@ export const criarTransporteMockNoNavegador = async (
+-    (caminho, signal) =>
+-      fetch(new URL(caminho, window.location.origin), {
+-        signal,
+-        credentials: "omit",
+-      }),
++    lerAcervo,
+diff --git a/packages/mock/src/roteador.ts b/packages/mock/src/roteador.ts
+index f5fe49996b63011f29664b444d160a734df1c9c9..fc77605be9f727af3b896081c46d67430b464f3f 100644
+--- a/packages/mock/src/roteador.ts
++++ b/packages/mock/src/roteador.ts
+@@ -15,0 +16 @@ import {
++  midiasPublicasDemonstracaoSchema,
+@@ -36,0 +38,2 @@ import {
++  type GravacaoDemonstracao,
++  type PublicacaoAtualAulaParaIndice,
+@@ -49 +51,0 @@ import {
+-  caminhoLegendas,
+@@ -51 +52,0 @@ import {
+-  caminhoVideo,
+@@ -142,0 +144,4 @@ export interface DemonstracaoMock {
++  montarAulaGravacaoDemonstracao: (
++    agenda: AgendaDemonstracao,
++    gravacao: GravacaoDemonstracao,
++  ) => PublicacaoAtualAulaParaIndice;
+@@ -167,0 +173 @@ export const criarMockComUpload = async (
++  midias: ReturnType<typeof midiasPublicasDemonstracaoSchema.parse>,
+@@ -206 +212,8 @@ export const criarMockComUpload = async (
+-    demonstracao.montarAulasAoVivo(agendaMetricas),
++    [
++      ...demonstracao.montarAulasAoVivo(agendaMetricas),
++      demonstracao.montarAulaGravacaoDemonstracao(
++        agendaMetricas,
++        midias.gravacao,
++      ),
++    ],
++    midias.duracoes,
+@@ -616,0 +630,6 @@ export const criarMockComUpload = async (
++      const nomeVideo = midias.arquivos.get(bloco.arquivoId);
++      const nomeLegenda = midias.arquivos.get(bloco.legendaId);
++      if (nomeVideo === undefined || nomeLegenda === undefined)
++        throw new Error(
++          `Mídia ausente do manifesto público: ${aula.publicada.id}`,
++        );
+@@ -619 +638 @@ export const criarMockComUpload = async (
+-        caminho: caminhoVideo(aula.slug),
++        caminho: `/midia/${nomeVideo.split("/").map(encodeURIComponent).join("/")}`,
+@@ -623 +642 @@ export const criarMockComUpload = async (
+-        caminho: caminhoLegendas(aula.slug),
++        caminho: `/midia/${nomeLegenda.split("/").map(encodeURIComponent).join("/")}`,
+@@ -644 +663,5 @@ export const criarMockComUpload = async (
+-  const cargaLegendas = await carregarLegendasIniciais(lerAcervo, catalogo);
++  const cargaLegendas = await carregarLegendasIniciais(
++    lerAcervo,
++    catalogo,
++    midias.arquivos,
++  );
+@@ -704 +727,5 @@ export const criarMockComUpload = async (
+-  const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
++  const historiaEventos = historiaEventosAoVivo(
++    partida,
++    agendaMetricas,
++    midias.gravacao.arquivoId,
++  );
+@@ -1405,0 +1433 @@ export const criarMockHttp = async (
++  midias: ReturnType<typeof midiasPublicasDemonstracaoSchema.parse>,
+@@ -1427,0 +1456 @@ export const criarMockHttp = async (
++    midias,
+@@ -1499,0 +1529 @@ export const criarMock = async (
++    midias,
+@@ -1512,0 +1543 @@ export const criarMock = async (
++      midias,
+diff --git a/packages/seed/src/acervo-publicacao.ts b/packages/seed/src/acervo-publicacao.ts
+index dcdf40e10c3970646967e55d36ddcd6e1f559c66..60f55f92da44c52207212944ef18ce5bfe5334db 100644
+--- a/packages/seed/src/acervo-publicacao.ts
++++ b/packages/seed/src/acervo-publicacao.ts
+@@ -1 +1,4 @@
+-import { versaoConteudoIdSchema } from "@mind/contrato";
++import {
++  versaoConteudoIdSchema,
++  type DuracoesVideosDemonstracao,
++} from "@mind/contrato";
+@@ -25,0 +29 @@ export const mapearAcervoParaPublicacao = (
++  duracoes: DuracoesVideosDemonstracao,
+@@ -36,4 +40,5 @@ export const mapearAcervoParaPublicacao = (
+-  } = lerAcervoInicial(arquivos, [
+-    ...montarAulasAoVivo(agenda),
+-    publicacaoGravacao,
+-  ]);
++  } = lerAcervoInicial(
++    arquivos,
++    [...montarAulasAoVivo(agenda), publicacaoGravacao],
++    duracoes,
++  );
+diff --git a/packages/seed/src/historia.ts b/packages/seed/src/historia.ts
+index 7417785a96375ab9cc55476e0ae9e9bde73b2d2f..769e00dda9ca2d2a8250092915f9a7b096d7deb0 100644
+--- a/packages/seed/src/historia.ts
++++ b/packages/seed/src/historia.ts
+@@ -14,0 +15 @@ import { historicoIndividualDemonstracaoSchema } from "@mind/contrato";
++import { lerDuracoesVideosDemonstracao } from "@mind/mock";
+@@ -26,0 +28,8 @@ export const montarHistoriaDemonstracao = async (
++  const caminhoDuracoes = "demonstracao/duracoes-videos.json";
++  acervo.set(
++    caminhoDuracoes,
++    await Bun.file(
++      new URL(`../conteudo/${caminhoDuracoes}`, import.meta.url),
++    ).text(),
++  );
++  const duracoes = lerDuracoesVideosDemonstracao(acervo);
+@@ -40 +49,6 @@ export const montarHistoriaDemonstracao = async (
+-  const publicacao = mapearAcervoParaPublicacao(acervo, agenda, meios.gravacao);
++  const publicacao = mapearAcervoParaPublicacao(
++    acervo,
++    agenda,
++    meios.gravacao,
++    duracoes,
++  );
+diff --git a/packages/seed/src/mock-http-local.ts b/packages/seed/src/mock-http-local.ts
+index 382c8b863022ad4c8e1a06341dc93f4751f079cc..04c57788f9ae204f43f07c23eaf7a8b99cc4f0e4 100644
+--- a/packages/seed/src/mock-http-local.ts
++++ b/packages/seed/src/mock-http-local.ts
+@@ -2,0 +3 @@ import { criarMockHttp } from "@mind/mock";
++import { midiasPublicasDemonstracaoSchema } from "@mind/contrato";
+@@ -5,0 +7 @@ import { montarAulasAoVivo } from "./aulas-ao-vivo";
++import { montarAulaGravacaoDemonstracao } from "./aula-gravacao";
+@@ -28,0 +31 @@ const demonstracao = {
++  montarAulaGravacaoDemonstracao,
+@@ -34,0 +38,8 @@ const raizMidia = new URL("../../ui/public/midia/", import.meta.url);
++const midias = midiasPublicasDemonstracaoSchema.parse(
++  JSON.parse(
++    await readFile(new URL("midias-publicas.json", raizMidia), {
++      encoding: "utf8",
++      signal: AbortSignal.timeout(10_000),
++    }),
++  ),
++);
+@@ -37,0 +49 @@ const mock = await criarMockHttp(
++  midias,
+@@ -40,3 +52,2 @@ const mock = await criarMockHttp(
+-    const nome = /^\/midia\/([a-z0-9-]+\.(?:vtt|mp4))$/.exec(caminho)?.[1];
+-    if (nome === undefined)
+-      throw new Error(`Caminho de acervo inválido: ${caminho}`);
++    const nome = caminho.startsWith("/midia/") ? caminho.slice(7) : "";
++    if (nome === "") throw new Error(`Caminho de acervo inválido: ${caminho}`);
+diff --git a/packages/ui/src/contrato/conteudo-mock.ts b/packages/ui/src/contrato/conteudo-mock.ts
+index 4dc82055cfd43d5c29c7ddcb9652a7addce2f668..930bd03af69202b48d510c9181a4617d974d4668 100644
+--- a/packages/ui/src/contrato/conteudo-mock.ts
++++ b/packages/ui/src/contrato/conteudo-mock.ts
+@@ -6,0 +7 @@ import { montarAulasAoVivo } from "../../../seed/src/aulas-ao-vivo";
++import { montarAulaGravacaoDemonstracao } from "../../../seed/src/aula-gravacao";
+@@ -16,0 +18 @@ export const demonstracao = {
++  montarAulaGravacaoDemonstracao,
+diff --git a/packages/ui/tsconfig.json b/packages/ui/tsconfig.json
+index b47e3daa9976511ad690ebef83dea1d03e8710af..f17944aa9fe53d3165b734e468c24f7eb7250690 100644
+--- a/packages/ui/tsconfig.json
++++ b/packages/ui/tsconfig.json
+@@ -14,0 +15 @@
++    "../seed/src/aula-gravacao.ts",

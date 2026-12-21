@@ -1,0 +1,180 @@
+diff --git a/packages/servidor/modulos/midia/leitura.ts b/packages/servidor/modulos/midia/leitura.ts
+index e35bf0e0c49932f4510b0f9715f6be3b04fe0fad..b9d092bda5a215d7fa8cfea5ab7fdd3a109a6ff9 100644
+--- a/packages/servidor/modulos/midia/leitura.ts
++++ b/packages/servidor/modulos/midia/leitura.ts
+@@ -152 +152,5 @@ const buscarObjeto = (
+-    catch: (causa) => new FalhaR2({ causa }),
++    catch: (causa) =>
++      new FalhaR2({
++        operacao: "entregar",
++        detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
++      }),
+@@ -202 +206,7 @@ const servirArquivo = (
+-            causa: new Error("R2 não retornou a faixa solicitada"),
++            operacao: "entregar",
++            detalhe: {
++              origem: "resposta",
++              causa: Redacted.make(
++                new Error("R2 não retornou a faixa solicitada"),
++              ),
++            },
+diff --git a/packages/servidor/modulos/midia/r2-carga.ts b/packages/servidor/modulos/midia/r2-carga.ts
+index ac1629caf19582b772d774a25d2140331d2848f9..18f7c5badb6db7f073088212ed9b43972b58888b 100644
+--- a/packages/servidor/modulos/midia/r2-carga.ts
++++ b/packages/servidor/modulos/midia/r2-carga.ts
+@@ -2 +2 @@ import { presign } from "@distilled.cloud/aws4signer";
+-import { Effect, Redacted, Schema } from "effect";
++import { Effect, Redacted } from "effect";
+@@ -4 +4 @@ import { Effect, Redacted, Schema } from "effect";
+-import { credenciaisR2 } from "./r2";
++import { decodificarCredenciaisR2 } from "./r2";
+@@ -20,2 +20,10 @@ const requisitar = (
+-    const s3 =
+-      yield* Schema.decodeUnknownEffect(credenciaisR2)(credenciaisUpload);
++    const operacao = method === "HEAD" ? "inspecionar" : "lerLegenda";
++    const s3 = yield* decodificarCredenciaisR2(credenciaisUpload).pipe(
++      Effect.mapError(
++        (causa) =>
++          new FalhaR2({
++            operacao,
++            detalhe: { origem: "configuracao", causa: Redacted.make(causa) },
++          }),
++      ),
++    );
+@@ -42,3 +50,8 @@ const requisitar = (
+-    });
+-    return yield* Effect.tryPromise((signal) =>
+-      fetch(url, { method, headers, signal, redirect: "error" }),
++    }).pipe(
++      Effect.mapError(
++        (causa) =>
++          new FalhaR2({
++            operacao,
++            detalhe: { origem: "assinatura", causa: Redacted.make(causa) },
++          }),
++      ),
+@@ -46,3 +59,10 @@ const requisitar = (
+-  }).pipe(
+-    Effect.mapError((causa) => new FalhaR2({ causa: Redacted.make(causa) })),
+-  );
++    return yield* Effect.tryPromise({
++      try: (signal) =>
++        fetch(url, { method, headers, signal, redirect: "error" }),
++      catch: (causa) =>
++        new FalhaR2({
++          operacao,
++          detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
++        }),
++    });
++  });
+@@ -64 +84,5 @@ export const criarArmazenamentoR2Carga = (
+-          causa: new Error(`R2 HEAD: ${resposta.status}`),
++          operacao: "inspecionar",
++          detalhe: {
++            origem: "resposta",
++            causa: Redacted.make(new Error(`R2 HEAD: ${resposta.status}`)),
++          },
+@@ -77 +101,5 @@ export const criarArmazenamentoR2Carga = (
+-          causa: new Error("Metadados R2 inválidos"),
++          operacao: "inspecionar",
++          detalhe: {
++            origem: "metadados",
++            causa: Redacted.make(new Error("Metadados R2 inválidos")),
++          },
+@@ -87 +115,6 @@ export const criarArmazenamentoR2Carga = (
+-        causa instanceof FalhaR2 ? causa : new FalhaR2({ causa }),
++        causa instanceof FalhaR2
++          ? causa
++          : new FalhaR2({
++              operacao: "inspecionar",
++              detalhe: { origem: "prazo", causa: Redacted.make(causa) },
++            }),
+@@ -102 +135,5 @@ export const criarArmazenamentoR2Carga = (
+-          causa: new Error(`R2 GET: ${resposta.status}`),
++          operacao: "lerLegenda",
++          detalhe: {
++            origem: "resposta",
++            causa: Redacted.make(new Error(`R2 GET: ${resposta.status}`)),
++          },
+@@ -114 +151,5 @@ export const criarArmazenamentoR2Carga = (
+-        catch: (causa) => new FalhaR2({ causa: Redacted.make(causa) }),
++        catch: (causa) =>
++          new FalhaR2({
++            operacao: "lerLegenda",
++            detalhe: { origem: "corpo", causa: Redacted.make(causa) },
++          }),
+diff --git a/packages/servidor/modulos/midia/r2.ts b/packages/servidor/modulos/midia/r2.ts
+index f39ba963d7ea85fa05f97b3e712c46e77bb5ac5e..9ce38e1c4d429401bfe10f36bb239d13c1ca38be 100644
+--- a/packages/servidor/modulos/midia/r2.ts
++++ b/packages/servidor/modulos/midia/r2.ts
+@@ -2 +2 @@ import { presign } from "@distilled.cloud/aws4signer";
+-import { Effect, Redacted, Schema } from "effect";
++import { Cause, Effect, Redacted, Schema } from "effect";
+@@ -20,0 +21,2 @@ export const credenciaisR2 = Schema.fromJsonString(
++export const decodificarCredenciaisR2 =
++  Schema.decodeUnknownEffect(credenciaisR2);
+@@ -32 +34,11 @@ export const criarArmazenamentoR2 = (
+-      Effect.mapError((causa) => new FalhaR2({ causa })),
++      Effect.mapError((causa) =>
++        Cause.isTimeoutError(causa)
++          ? new FalhaR2({
++              operacao: "inspecionar",
++              detalhe: { origem: "prazo", causa: Redacted.make(causa) },
++            })
++          : new FalhaR2({
++              operacao: "inspecionar",
++              detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
++            }),
++      ),
+diff --git a/packages/servidor/modulos/midia/servico.ts b/packages/servidor/modulos/midia/servico.ts
+index 24abc09958182b8f49215c9224adf6227585aa19..d802313020504a7a0d762070f967037d161e0b52 100644
+--- a/packages/servidor/modulos/midia/servico.ts
++++ b/packages/servidor/modulos/midia/servico.ts
+@@ -20 +20,2 @@ import { and, eq, or, sql } from "drizzle-orm";
+-import { Data, Effect } from "effect";
++import type { presign } from "@distilled.cloud/aws4signer";
++import { Cause, Data, Effect, Redacted } from "effect";
+@@ -26,0 +28 @@ import { arquivosMidia } from "./schema";
++import type { decodificarCredenciaisR2 } from "./r2";
+@@ -36 +38,26 @@ export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
+-  readonly causa: unknown;
++  readonly operacao: "inspecionar" | "lerLegenda" | "entregar";
++  readonly detalhe:
++    | {
++        readonly origem: "armazenamento" | "corpo";
++        readonly causa: Redacted.Redacted<unknown>;
++      }
++    | {
++        readonly origem: "prazo";
++        readonly causa: Redacted.Redacted<Cause.TimeoutError>;
++      }
++    | {
++        readonly origem: "resposta" | "metadados";
++        readonly causa: Redacted.Redacted<Error>;
++      }
++    | {
++        readonly origem: "configuracao";
++        readonly causa: Redacted.Redacted<
++          Effect.Error<ReturnType<typeof decodificarCredenciaisR2>>
++        >;
++      }
++    | {
++        readonly origem: "assinatura";
++        readonly causa: Redacted.Redacted<
++          Effect.Error<ReturnType<typeof presign>>
++        >;
++      };
+@@ -55 +82,5 @@ export const lerLegendaR2 = (
+-      catch: (causa) => new FalhaR2({ causa }),
++      catch: (causa) =>
++        new FalhaR2({
++          operacao: "lerLegenda",
++          detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
++        }),
+@@ -66 +97,5 @@ export const lerLegendaR2 = (
+-      catch: (causa) => new FalhaR2({ causa }),
++      catch: (causa) =>
++        new FalhaR2({
++          operacao: "lerLegenda",
++          detalhe: { origem: "corpo", causa: Redacted.make(causa) },
++        }),

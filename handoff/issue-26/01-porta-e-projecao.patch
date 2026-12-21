@@ -1,0 +1,319 @@
+diff --git a/packages/contrato/src/index.ts b/packages/contrato/src/index.ts
+index 94b1e243df9749b125fd8dc51bc8e927c664e8ef..73f2abac1eb7ac69d3bc3e7fd1cd3d5d35674651 100644
+--- a/packages/contrato/src/index.ts
++++ b/packages/contrato/src/index.ts
+@@ -43,0 +44 @@ export * from "./midia-tutor-servico";
++export * from "./midia-carga-local";
+diff --git a/packages/contrato/src/midia-carga-local.ts b/packages/contrato/src/midia-carga-local.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..7cc5df21700fea947a75678d569d17ecb267942d
+--- /dev/null
++++ b/packages/contrato/src/midia-carga-local.ts
+@@ -0,0 +1,36 @@
++import { z } from "zod";
++import {
++  arquivoMidiaIdSchema,
++  duracaoSegundosSchema,
++  nomeArquivoSchema,
++} from "./midia";
++
++const arquivoCargaMidiaLocalSchema = z.discriminatedUnion("tipo", [
++  z.strictObject({
++    id: arquivoMidiaIdSchema,
++    nome: nomeArquivoSchema,
++    criadoEm: z.iso.datetime(),
++    tipo: z.literal("video"),
++    duracaoSegundos: duracaoSegundosSchema.unwrap(),
++  }),
++  z.strictObject({
++    id: arquivoMidiaIdSchema,
++    nome: nomeArquivoSchema,
++    criadoEm: z.iso.datetime(),
++    tipo: z.literal("transcricao"),
++    duracaoSegundos: z.null(),
++  }),
++]);
++
++export const entradaCargaMidiaLocalSchema = z.array(
++  arquivoCargaMidiaLocalSchema,
++);
++export type EntradaCargaMidiaLocal = z.infer<
++  typeof entradaCargaMidiaLocalSchema
++>;
++
++export const saidaCargaMidiaLocalSchema = z.map(
++  arquivoMidiaIdSchema,
++  z.string(),
++);
++export type SaidaCargaMidiaLocal = z.infer<typeof saidaCargaMidiaLocalSchema>;
+diff --git a/packages/contrato/src/midias-publicas-demonstracao.ts b/packages/contrato/src/midias-publicas-demonstracao.ts
+index d7c1c25f5d6937d69398e68845afa470ab852abb..7745bef2025c1bbe4fc193234820087021f7ab43 100644
+--- a/packages/contrato/src/midias-publicas-demonstracao.ts
++++ b/packages/contrato/src/midias-publicas-demonstracao.ts
+@@ -67 +67 @@ export const projetarMidiasPublicasDemonstracao = (
+-    throw new Error("Durações incompatíveis com o inventário de vídeos");
++    return { estado: "falha", motivo: "duracoes_incompativeis" } as const;
+@@ -77 +77 @@ export const projetarMidiasPublicasDemonstracao = (
+-    throw new Error("Identificadores de mídia incompatíveis");
++    return { estado: "falha", motivo: "referencias_incompativeis" } as const;
+@@ -81 +81 @@ export const projetarMidiasPublicasDemonstracao = (
+-      throw new Error("Arquivo de aula ausente do mapa de arquivos");
++      return { estado: "falha", motivo: "referencia_ausente" } as const;
+@@ -85,6 +85,9 @@ export const projetarMidiasPublicasDemonstracao = (
+-    duracoes: Object.fromEntries(duracoes),
+-    gravacao: { arquivoId, legendaId, duracaoSegundos },
+-    arquivos: Object.fromEntries(
+-      [...midias.arquivos].filter(([id]) => idsPublicos.has(id)),
+-    ),
+-  };
++    estado: "sucesso",
++    valor: {
++      duracoes: Object.fromEntries(duracoes),
++      gravacao: { arquivoId, legendaId, duracaoSegundos },
++      arquivos: Object.fromEntries(
++        [...midias.arquivos].filter(([id]) => idsPublicos.has(id)),
++      ),
++    },
++  } as const;
+diff --git a/packages/seed/src/carga-historia.ts b/packages/seed/src/carga-historia.ts
+index 401559bc1ba62002c6880da28c4e16d72b97c162..e3e5a2295978e8886adf20eab5d4a0eb0fda10e8 100644
+--- a/packages/seed/src/carga-historia.ts
++++ b/packages/seed/src/carga-historia.ts
+@@ -7,0 +8 @@ import type { BancoComContexto } from "../../servidor/src/banco/servico";
++import type { criarComposicaoCargaMidiaLocal } from "../../servidor/src/index";
+@@ -26,4 +27 @@ import { projetarCertificadosDemonstracao } from "./certificados";
+-import {
+-  carregarMidiaDemonstracao,
+-  montarMidiasDemonstracao,
+-} from "./carga-midia";
++import { montarMidiasDemonstracao } from "./carga-midia";
+@@ -55 +53 @@ export const carregarHistoriaDemonstracao = (
+-  armazenamento: Parameters<typeof carregarMidiaDemonstracao>[1],
++  carregarMidia: ReturnType<typeof criarComposicaoCargaMidiaLocal>,
+@@ -77,6 +75 @@ export const carregarHistoriaDemonstracao = (
+-    const legendas = yield* carregarMidiaDemonstracao(
+-      banco,
+-      armazenamento,
+-      contexto,
+-      arquivos,
+-    );
++    const legendas = yield* carregarMidia(arquivos);
+diff --git a/packages/seed/src/carga-midia.ts b/packages/seed/src/carga-midia.ts
+index f63573b285c5fb3c53dfea4b983a940f943bf15c..053ad9b7943bb40aae9363e1fbdc302f1497d188 100644
+--- a/packages/seed/src/carga-midia.ts
++++ b/packages/seed/src/carga-midia.ts
+@@ -1 +1,5 @@
+-import type { ArquivoMidiaId, GravacaoDemonstracao } from "@mind/contrato";
++import type {
++  ArquivoMidiaId,
++  EntradaCargaMidiaLocal,
++  GravacaoDemonstracao,
++} from "@mind/contrato";
+@@ -3,5 +6,0 @@ import { Data } from "effect";
+-import {
+-  registrarMidiasDemonstracao,
+-  type ObjetoMidiaDemonstracao,
+-} from "../../servidor/modulos/midia/carga";
+-import { chaveDoArquivo } from "../../servidor/modulos/midia/servico";
+@@ -34 +33 @@ export const montarMidiasDemonstracao = (
+-  const arquivos = new Map<ArquivoMidiaId, ObjetoMidiaDemonstracao>();
++  const arquivos = new Map<ArquivoMidiaId, EntradaCargaMidiaLocal[number]>();
+@@ -36 +35 @@ export const montarMidiasDemonstracao = (
+-    arquivo: ObjetoMidiaDemonstracao,
++    arquivo: EntradaCargaMidiaLocal[number],
+@@ -53 +52 @@ export const montarMidiasDemonstracao = (
+-  const chave = (
++  const nomeDoArquivo = (
+@@ -64 +63 @@ export const montarMidiasDemonstracao = (
+-    return chaveDoArquivo(null, id, nome);
++    return nome;
+@@ -86 +85 @@ export const montarMidiasDemonstracao = (
+-          chaveR2: chave(bloco.arquivoId, arquivo),
++          nome: nomeDoArquivo(bloco.arquivoId, arquivo),
+@@ -96 +95 @@ export const montarMidiasDemonstracao = (
+-          chaveR2: chave(bloco.legendaId, legenda),
++          nome: nomeDoArquivo(bloco.legendaId, legenda),
+@@ -117 +116 @@ export const montarMidiasDemonstracao = (
+-      chaveR2: chave(gravacao.arquivoId, arquivoGravacao),
++      nome: nomeDoArquivo(gravacao.arquivoId, arquivoGravacao),
+@@ -127 +126 @@ export const montarMidiasDemonstracao = (
+-      chaveR2: chave(gravacao.legendaId, legendaGravacao),
++      nome: nomeDoArquivo(gravacao.legendaId, legendaGravacao),
+@@ -136,2 +134,0 @@ export const montarMidiasDemonstracao = (
+-
+-export { registrarMidiasDemonstracao as carregarMidiaDemonstracao };
+diff --git a/packages/seed/src/index.ts b/packages/seed/src/index.ts
+index 44072fbeaa57fe897d62d9d6444a712934dddd71..b975300aafea190ade43f766fe5dcc38a28e79b5 100644
+--- a/packages/seed/src/index.ts
++++ b/packages/seed/src/index.ts
+@@ -15,4 +15 @@ export { carregarHistoriaDemonstracao } from "./carga-historia";
+-export {
+-  carregarMidiaDemonstracao,
+-  montarMidiasDemonstracao,
+-} from "./carga-midia";
++export { montarMidiasDemonstracao } from "./carga-midia";
+diff --git a/packages/seed/src/preparar-midias-publicas.ts b/packages/seed/src/preparar-midias-publicas.ts
+index 6b7e61f5018256cda605adaeeb1602869061ed70..05681a0ddc295ad5f4b2bac297f3f8805e539f0f 100644
+--- a/packages/seed/src/preparar-midias-publicas.ts
++++ b/packages/seed/src/preparar-midias-publicas.ts
+@@ -9 +9 @@ import { listarVideosDoAcervo } from "@mind/mock";
+-import { Redacted } from "effect";
++import { Effect, Redacted } from "effect";
+@@ -11,0 +12,13 @@ import { carregarAcervoDemonstracao } from "./acervo";
++class FalhaProjecao extends Error {
++  constructor(
++    readonly falha: Extract<
++      ReturnType<typeof projetarMidiasPublicasDemonstracao>,
++      { estado: "falha" }
++    >,
++  ) {
++    super("Falha na projeção de metadados públicos", {
++      cause: Redacted.make(falha),
++    });
++  }
++}
++
+@@ -64 +77,18 @@ try {
+-  const publico = projetarMidiasPublicasDemonstracao(midias, duracoes, videos);
++  const resultado = await Effect.runPromise(
++    Effect.gen(function* () {
++      const projecao = projetarMidiasPublicasDemonstracao(
++        midias,
++        duracoes,
++        videos,
++      );
++      if (projecao.estado === "falha") return yield* Effect.fail(projecao);
++      return projecao.valor;
++    }).pipe(
++      Effect.match({
++        onFailure: (falha) => new FalhaProjecao(falha),
++        onSuccess: (publico) => publico,
++      }),
++    ),
++  );
++  if (resultado instanceof FalhaProjecao) throw resultado;
++  const publico = resultado;
+@@ -100,10 +130,3 @@ try {
+-  else if (etapa === "projecao" && causa instanceof Error) {
+-    if (causa.message === "Arquivo de aula ausente do mapa de arquivos")
+-      motivo = "referencia_ausente";
+-    else if (
+-      causa.message === "Durações incompatíveis com o inventário de vídeos"
+-    )
+-      motivo = "duracoes_incompativeis";
+-    else if (causa.message === "Identificadores de mídia incompatíveis")
+-      motivo = "referencias_incompativeis";
+-  } else if (
++  else if (etapa === "projecao" && causa instanceof FalhaProjecao)
++    motivo = causa.falha.motivo;
++  else if (
+diff --git a/packages/seed/src/recriar-local.ts b/packages/seed/src/recriar-local.ts
+index 9e3e4b2c711d12193246d4a3203a797c7a88518b..91c8175154f21f1479d13fb2f0aa0fb1440d6866 100644
+--- a/packages/seed/src/recriar-local.ts
++++ b/packages/seed/src/recriar-local.ts
+@@ -6 +6 @@ import {
+-import { Cause, Effect, Redacted, Schema } from "effect";
++import { Cause, Effect, Redacted } from "effect";
+@@ -11,2 +11,4 @@ import {
+-import { credenciaisR2 } from "../../servidor/modulos/midia/r2";
+-import { criarArmazenamentoR2Carga } from "../../servidor/modulos/midia/r2-carga";
++import {
++  criarComposicaoCargaMidiaLocal,
++  prepararArmazenamentoMidiaLocal,
++} from "../../servidor/src/index";
+@@ -106,6 +108 @@ const credenciais = obrigatoria("MIDIA_UPLOAD");
+-const configuracaoR2 = Schema.decodeUnknownExit(credenciaisR2)(credenciais);
+-if (configuracaoR2._tag === "Failure")
+-  throw new Error("MIDIA_UPLOAD inválido", {
+-    cause: Redacted.make(configuracaoR2.cause),
+-  });
+-const armazenamento = criarArmazenamentoR2Carga(credenciais);
++const armazenamento = prepararArmazenamentoMidiaLocal(credenciais);
+@@ -159 +156 @@ const carga = Effect.gen(function* () {
+-          armazenamento,
++          criarComposicaoCargaMidiaLocal(banco, armazenamento, plataforma),
+diff --git a/packages/servidor/modulos/midia/carga.ts b/packages/servidor/modulos/midia/carga.ts
+index c5e5c11599b7d52efed15d3fd874f6d82df2eafe..67499a95c10b975351abb170eb9d3aa818138639 100644
+--- a/packages/servidor/modulos/midia/carga.ts
++++ b/packages/servidor/modulos/midia/carga.ts
+@@ -1 +1,6 @@
+-import type { ArquivoMidiaId, ContextoAutenticado } from "@mind/contrato";
++import type {
++  ArquivoMidiaId,
++  ContextoAutenticado,
++  EntradaCargaMidiaLocal,
++  SaidaCargaMidiaLocal,
++} from "@mind/contrato";
+@@ -8,0 +14 @@ import {
++  chaveDoArquivo,
+@@ -13,9 +18,0 @@ import {
+-export type ObjetoMidiaDemonstracao = {
+-  readonly id: ArquivoMidiaId;
+-  readonly chaveR2: string;
+-  readonly criadoEm: string;
+-} & (
+-  | { readonly tipo: "video"; readonly duracaoSegundos: number }
+-  | { readonly tipo: "transcricao"; readonly duracaoSegundos: null }
+-);
+-
+@@ -28 +25 @@ const inspecionarMidiaDemonstracao = (
+-  arquivo: ObjetoMidiaDemonstracao,
++  arquivo: EntradaCargaMidiaLocal[number],
+@@ -31 +28,3 @@ const inspecionarMidiaDemonstracao = (
+-    const objeto = yield* armazenamento.inspecionar(arquivo.chaveR2);
++    const { nome, ...dados } = arquivo;
++    const chaveR2 = chaveDoArquivo(null, arquivo.id, nome);
++    const objeto = yield* armazenamento.inspecionar(chaveR2);
+@@ -39 +38,2 @@ const inspecionarMidiaDemonstracao = (
+-      ...arquivo,
++      ...dados,
++      chaveR2,
+@@ -51 +51 @@ export const registrarMidiasDemonstracao = (
+-  arquivos: readonly ObjetoMidiaDemonstracao[],
++  arquivos: EntradaCargaMidiaLocal,
+@@ -71 +71 @@ export const registrarMidiasDemonstracao = (
+-    return legendas;
++    return legendas satisfies SaidaCargaMidiaLocal;
+diff --git a/packages/servidor/src/carga/midia-local.ts b/packages/servidor/src/carga/midia-local.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..76ca8d995dd1fb35c8168736c7027bd1f71fcce1
+--- /dev/null
++++ b/packages/servidor/src/carga/midia-local.ts
+@@ -0,0 +1,27 @@
++import type {
++  ContextoAutenticado,
++  EntradaCargaMidiaLocal,
++} from "@mind/contrato";
++import { Redacted, Schema } from "effect";
++import { registrarMidiasDemonstracao } from "../../modulos/midia/carga";
++import { credenciaisR2 } from "../../modulos/midia/r2";
++import { criarArmazenamentoR2Carga } from "../../modulos/midia/r2-carga";
++import type { BancoComContexto } from "../banco/servico";
++
++export const prepararArmazenamentoMidiaLocal = (credenciais: string) => {
++  const configuracao = Schema.decodeUnknownExit(credenciaisR2)(credenciais);
++  if (configuracao._tag === "Failure")
++    throw new Error("MIDIA_UPLOAD inválido", {
++      cause: Redacted.make(configuracao.cause),
++    });
++  return criarArmazenamentoR2Carga(credenciais);
++};
++
++export const criarComposicaoCargaMidiaLocal =
++  (
++    banco: BancoComContexto,
++    armazenamento: ReturnType<typeof prepararArmazenamentoMidiaLocal>,
++    plataforma: ContextoAutenticado,
++  ) =>
++  (arquivos: EntradaCargaMidiaLocal) =>
++    registrarMidiasDemonstracao(banco, armazenamento, plataforma, arquivos);
+diff --git a/packages/servidor/src/index.ts b/packages/servidor/src/index.ts
+index e482b592b917958254653883521e2ebd42c44bc9..a1031bda8e7800e58e1eb7a86f775080039ef590 100644
+--- a/packages/servidor/src/index.ts
++++ b/packages/servidor/src/index.ts
+@@ -4,0 +5,5 @@ import type { ContextoAutenticado, ContextoChaveApi } from "@mind/contrato";
++export {
++  criarComposicaoCargaMidiaLocal,
++  prepararArmazenamentoMidiaLocal,
++} from "./carga/midia-local";
++
