@@ -5,6 +5,10 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
+import { useState } from "react";
+import { GraduationCap } from "lucide-react";
+
+import { MenuDaConta, type AtalhoDeArea } from "@/componentes/estrutura";
 import { chamar } from "@/contrato/erros";
 import { destinoDaConta } from "@/lib/papeis";
 import { comPrazo } from "@/lib/prazo";
@@ -24,15 +28,41 @@ export const Route = createFileRoute("/plataforma")({
     if (!sessao.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
+    const perfil = await context.cliente.identidade.perfil();
+    return { sessao: sessao.valor, perfil };
   },
   component: PainelPlataforma,
 });
 
 function PainelPlataforma() {
+  const { sessao, perfil, cliente } = Route.useRouteContext();
+  const [erro, setErro] = useState<string | null>(null);
+  // Quem também estuda chega ao app do aluno pelo menu da conta, e todos
+  // saem por ele, como no painel da empresa.
+  const atalhos: readonly AtalhoDeArea[] = sessao.papeis.includes("aluno")
+    ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
+    : [];
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1200px] flex-col gap-8 px-5 py-8 md:px-10">
       <header className="flex flex-col gap-4">
-        <p className="rotulo">Equipe da plataforma</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="rotulo">Equipe da plataforma</p>
+          <MenuDaConta
+            sessao={perfil}
+            cliente={cliente}
+            atalhos={atalhos}
+            aoFalhar={setErro}
+            posicao="topo"
+          />
+        </div>
+        {erro === null ? null : (
+          <p
+            role="alert"
+            className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold"
+          >
+            {erro}
+          </p>
+        )}
         <nav aria-label="Painel da plataforma">
           <ul className="flex flex-wrap gap-4 font-bold">
             <li>

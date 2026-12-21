@@ -119,34 +119,34 @@ const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
   );
 };
 
+/** O mesmo 3D do cartão grande e dos pequenos: só a transformação muda. */
+const inclinavel = cn(
+  "transition-[transform,background-color] duration-300 ease-mind",
+  "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
+);
+
+/** Inclina o elemento na direção do mouse e leva a luz junto. */
+const inclinarPara = (alvo: HTMLElement, evento: PointerEvent<HTMLElement>) => {
+  if (evento.pointerType !== "mouse") return;
+  const caixa = alvo.getBoundingClientRect();
+  const x = (evento.clientX - caixa.left) / caixa.width - 0.5;
+  const y = (evento.clientY - caixa.top) / caixa.height - 0.5;
+  alvo.style.setProperty("--girar-x", `${(-y * 6).toFixed(2)}deg`);
+  alvo.style.setProperty("--girar-y", `${(x * 8).toFixed(2)}deg`);
+  posicionarLuz(alvo, evento.clientX, evento.clientY);
+};
+
+const endireitar = (alvo: HTMLElement) => {
+  alvo.style.setProperty("--girar-x", "0deg");
+  alvo.style.setProperty("--girar-y", "0deg");
+};
+
 export function PercursoEntrada() {
   const [pilar, setPilar] = useState<Pilar>("flow");
   const [fixada, setFixada] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
   const jornada = jornadas[pilar];
   const pausa = fixada ? "[animation-play-state:paused]" : "";
-
-  const inclinar = (evento: PointerEvent<HTMLDivElement>) => {
-    const alvo = cartao.current;
-    if (alvo === null || evento.pointerType !== "mouse") {
-      return;
-    }
-    const caixa = alvo.getBoundingClientRect();
-    const x = (evento.clientX - caixa.left) / caixa.width - 0.5;
-    const y = (evento.clientY - caixa.top) / caixa.height - 0.5;
-    alvo.style.setProperty("--girar-x", `${(-y * 6).toFixed(2)}deg`);
-    alvo.style.setProperty("--girar-y", `${(x * 8).toFixed(2)}deg`);
-    posicionarLuz(alvo, evento.clientX, evento.clientY);
-  };
-
-  const endireitar = () => {
-    const alvo = cartao.current;
-    if (alvo === null) {
-      return;
-    }
-    alvo.style.setProperty("--girar-x", "0deg");
-    alvo.style.setProperty("--girar-y", "0deg");
-  };
 
   return (
     <div className="flex w-full max-w-md flex-col gap-5 baixa:gap-4">
@@ -156,17 +156,18 @@ export function PercursoEntrada() {
         onPointerEnter={() => setFixada(true)}
         onPointerLeave={() => {
           setFixada(false);
-          endireitar();
+          if (cartao.current !== null) endireitar(cartao.current);
         }}
-        onPointerMove={inclinar}
+        onPointerMove={(evento) => {
+          if (cartao.current !== null) inclinarPara(cartao.current, evento);
+        }}
       >
         <div
           ref={cartao}
           aria-hidden
           className={cn(
             "relative overflow-hidden rounded-cartao bg-cinza-300 p-5 shadow-flutuante baixa:p-4",
-            "transition-transform duration-300 ease-mind",
-            "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
+            inclinavel,
           )}
         >
           <span className={cn(luz, fixada && "opacity-100")} />
@@ -193,7 +194,7 @@ export function PercursoEntrada() {
         </div>
       </figure>
 
-      <ul className="hidden flex-col gap-3 sm:flex baixa:grid baixa:grid-cols-3">
+      <ul className="hidden flex-col gap-3 [perspective:900px] sm:flex baixa:grid baixa:grid-cols-3">
         {ordem.map((chave) => {
           const item = jornadas[chave];
           const ativa = chave === pilar;
@@ -204,18 +205,16 @@ export function PercursoEntrada() {
                 setPilar(chave);
                 setFixada(true);
               }}
-              onPointerLeave={() => setFixada(false)}
-              onPointerMove={(evento) => {
-                if (evento.pointerType === "mouse") {
-                  posicionarLuz(
-                    evento.currentTarget,
-                    evento.clientX,
-                    evento.clientY,
-                  );
-                }
+              onPointerLeave={(evento) => {
+                setFixada(false);
+                endireitar(evento.currentTarget);
               }}
+              onPointerMove={(evento) =>
+                inclinarPara(evento.currentTarget, evento)
+              }
               className={cn(
-                "group relative flex items-center gap-4 overflow-hidden rounded-quadro p-4 transition-colors duration-300 ease-mind baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
+                "group relative flex items-center gap-4 overflow-hidden rounded-quadro p-4 baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
+                inclinavel,
                 ativa ? "bg-cinza-300" : "bg-cinza-300/50",
               )}
             >
