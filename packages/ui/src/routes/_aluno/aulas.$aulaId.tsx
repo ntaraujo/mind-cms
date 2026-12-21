@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Link,
   createFileRoute,
@@ -157,6 +157,11 @@ function Etapa({
 }
 
 function TelaAula() {
+  const { aula } = Route.useLoaderData();
+  return <ConteudoAula key={aula.id} />;
+}
+
+function ConteudoAula() {
   const { aula, curso, modulo, anterior, proxima, progresso, reflexoes } =
     Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
@@ -169,11 +174,6 @@ function TelaAula() {
   const concluida = progresso.situacao === "concluida";
   // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
   const alvo = useLocation({ select: (local) => local.hash });
-
-  useEffect(() => {
-    setCertificados([]);
-    setErro(null);
-  }, [aula.id]);
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
     if (emitidos.length > 0) setCertificados(emitidos);
