@@ -30,7 +30,7 @@ export interface DependenciasConteudo {
   readonly lerMidia: (
     contexto: ContextoAutenticado,
     arquivoId: ArquivoMidiaId,
-  ) => Promise<string>;
+  ) => Effect.Effect<string, unknown>;
 }
 
 interface ErrosConteudo {

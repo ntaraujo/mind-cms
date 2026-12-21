@@ -14,15 +14,13 @@ class FalhaEmissaoMidia extends Data.TaggedError("FalhaEmissaoMidia")<{
 
 export const apresentarAula = (
   aula: AulaPersistida,
-  lerMidia: (arquivoId: ArquivoMidiaId) => Promise<string>,
+  lerMidia: (arquivoId: ArquivoMidiaId) => Effect.Effect<string, unknown>,
 ) => {
   // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
   // a aula segue (§2.4).
   const emitir = (arquivoId: ArquivoMidiaId) =>
-    Effect.tryPromise({
-      try: () => lerMidia(arquivoId),
-      catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
-    }).pipe(
+    lerMidia(arquivoId).pipe(
+      Effect.mapError((causa) => new FalhaEmissaoMidia({ arquivoId, causa })),
       Effect.match({
         onSuccess: (url): LeituraMidiaAula => ({ situacao: "disponivel", url }),
         onFailure: ({ causa }): LeituraMidiaAula => ({

@@ -63,11 +63,15 @@ export const criarLeiturasRecomendacao = (
                   aulas,
                 })),
               ),
-          proximoEvento: Effect.tryPromise(async (signal) => {
+          proximoEvento: Effect.gen(function* () {
             const agora = Date.now();
-            const agenda = await eventos.agenda({}, { signal });
+            const agenda = yield* Effect.tryPromise((signal) =>
+              eventos.agenda({}, { signal }),
+            );
             const pacoteGlobal = contexto.papeis.includes("plataforma")
-              ? (await empresas.configuracao(undefined, { signal })).pacote
+              ? (yield* Effect.tryPromise((signal) =>
+                  empresas.configuracao(undefined, { signal }),
+                )).pacote
               : null;
             const candidatos = agenda
               .filter((evento) => !eventoEncerrado(evento, agora))
@@ -78,14 +82,13 @@ export const criarLeiturasRecomendacao = (
               );
             for (const evento of candidatos) {
               if (pacoteGlobal !== null) {
-                const detalhe = await eventos.detalhe(
-                  { eventoId: evento.id },
-                  { signal },
+                const detalhe = yield* Effect.tryPromise((signal) =>
+                  eventos.detalhe({ eventoId: evento.id }, { signal }),
                 );
                 if (!eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes))
                   continue;
               }
-              return {
+              const proximo = {
                 evento,
                 origem: {
                   camada: "padrao",
@@ -93,6 +96,7 @@ export const criarLeiturasRecomendacao = (
                   textoVisivel: null,
                 } satisfies Origem,
               };
+              return proximo;
             }
             return null;
           }),
