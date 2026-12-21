@@ -74,19 +74,31 @@ export class SaidaEventos {
     agora: Date,
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
-    return this.#publicar({ ...this.#envelopar(agora), empresa, ...conteudo });
+    return this.registrarParaEntrega(empresa, agora, conteudo)();
+  }
+
+  registrarParaEntrega(
+    empresa: EmpresaId,
+    agora: Date,
+    conteudo: ConteudoEvento,
+  ) {
+    return this.#registrarParaEntrega({
+      ...this.#envelopar(agora),
+      empresa,
+      ...conteudo,
+    });
   }
 
   registrarConfiguracaoGlobal(
     agora: Date,
     payload: EventoConfiguracaoGlobal["payload"],
   ): ResultadoSaidaMock {
-    return this.#publicar({
+    return this.#registrarParaEntrega({
       ...this.#envelopar(agora),
       tipo: "configuracao.alterada",
       empresa: null,
       payload,
-    });
+    })();
   }
 
   #envelopar(agora: Date) {
@@ -98,8 +110,17 @@ export class SaidaEventos {
     };
   }
 
-  #publicar(evento: EventoDominio): ResultadoSaidaMock {
+  #registrarParaEntrega(evento: EventoDominio) {
     this.#eventos.push(evento);
+    let entregue = false;
+    return () => {
+      if (entregue) throw new Error("Evento já entregue");
+      entregue = true;
+      return this.#publicar(evento);
+    };
+  }
+
+  #publicar(evento: EventoDominio): ResultadoSaidaMock {
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
       try {
