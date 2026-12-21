@@ -15,6 +15,53 @@ import {
   type VerificarConsentimentoCheckin,
 } from "./servico";
 
+export const criarRotaAgregadosBemEstar = (
+  resolver: ResolvedorContextos,
+  abrirBanco: ReturnType<typeof criarServicoBanco>,
+  lerBemEstarLigado: LerBemEstarLigado,
+) => {
+  const rotas = implement(contrato.bemEstar).use(async ({ errors, next }) => {
+    const contexto = await resolver.autenticado();
+    if (contexto === null) throw errors.NAO_AUTENTICADO();
+    return next({ context: contexto });
+  });
+  const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.flatMap(abrirBanco, (banco) =>
+          Effect.provideService(operacao, ServicoBanco, banco),
+        ),
+      ),
+    );
+  return rotas.agregados.handler(async ({ context, input, errors }) => {
+    if (!context.papeis.includes("admin")) {
+      await rodar(auditarNegacaoBemEstar(context, "bemEstar.agregados"));
+      throw errors.SEM_PERMISSAO();
+    }
+    if (Date.parse(input.inicio) > Date.parse(input.fim))
+      throw errors.ENTRADA_INVALIDA({
+        message: "O início do período não pode ser depois do fim",
+      });
+    if (!(await lerBemEstarLigado(context)).valor) {
+      await rodar(
+        auditarLeituraBemEstar(context, "bemEstar.agregados").pipe(
+          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+          ),
+        ),
+      );
+      return { pulso: [], temas: [] };
+    }
+    return rodar(
+      lerAgregadosBemEstar(context, input).pipe(
+        Effect.catchTag("FalhaBloqueioBanco", (cause) =>
+          Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
+        ),
+      ),
+    );
+  });
+};
+
 export const criarRotasBemEstar = (
   resolver: ResolvedorContextos,
   abrirBanco: ReturnType<typeof criarServicoBanco>,
@@ -35,33 +82,6 @@ export const criarRotasBemEstar = (
       ),
     );
   return {
-    agregados: rotas.agregados.handler(async ({ context, input, errors }) => {
-      if (!context.papeis.includes("admin")) {
-        await rodar(auditarNegacaoBemEstar(context, "bemEstar.agregados"));
-        throw errors.SEM_PERMISSAO();
-      }
-      if (Date.parse(input.inicio) > Date.parse(input.fim))
-        throw errors.ENTRADA_INVALIDA({
-          message: "O início do período não pode ser depois do fim",
-        });
-      if (!(await lerBemEstarLigado(context)).valor) {
-        await rodar(
-          auditarLeituraBemEstar(context, "bemEstar.agregados").pipe(
-            Effect.catchTag("FalhaBloqueioBanco", (cause) =>
-              Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
-            ),
-          ),
-        );
-        return { pulso: [], temas: [] };
-      }
-      return rodar(
-        lerAgregadosBemEstar(context, input).pipe(
-          Effect.catchTag("FalhaBloqueioBanco", (cause) =>
-            Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
-          ),
-        ),
-      );
-    }),
     questionarioAtivo: rotas.questionarioAtivo.handler(
       async ({ context, errors }) => {
         if (!(await lerBemEstarLigado(context)).valor)
