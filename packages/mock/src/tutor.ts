@@ -251,15 +251,31 @@ export const criarRotasTutorMock = (
         registradas === undefined
           ? []
           : registradas.filter((quando) => agora - quando < janelaMs);
+      // A vaga mais antiga da janela é a próxima a abrir.
+      const renovaEm = (contadas: readonly number[]) =>
+        new Date(Math.min(...contadas) + janelaMs).toISOString();
       if (naJanela.length >= limitePorHora) {
+        yield {
+          tipo: "uso",
+          usadas: naJanela.length,
+          limite: limitePorHora,
+          renovaEm: renovaEm(naJanela),
+        };
         yield { tipo: "falhou", fase, causa: "limite_de_uso" };
         return;
       }
-      perguntasPorTitular.set(chave, [...naJanela, agora]);
+      const contadas = [...naJanela, agora];
+      perguntasPorTitular.set(chave, contadas);
       yield {
         tipo: "etapa",
         fase,
-        mensagem: `Pergunta ${naJanela.length + 1} de ${limitePorHora} na última hora.`,
+        mensagem: `Pergunta ${contadas.length} de ${limitePorHora} na última hora.`,
+      };
+      yield {
+        tipo: "uso",
+        usadas: contadas.length,
+        limite: limitePorHora,
+        renovaEm: renovaEm(contadas),
       };
 
       fase = "crise";
