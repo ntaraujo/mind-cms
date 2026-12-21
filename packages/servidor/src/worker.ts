@@ -481,7 +481,7 @@ export const atenderImagemSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  aoTerminar: (tarefa: Promise<unknown>) => void,
+  aoTerminar: (tarefa: Effect.Effect<void, FalhaCacheSelo>) => void,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -511,14 +511,20 @@ export const atenderImagemSelo = (
         },
       });
       // Guardar no cache é efeito secundário: segue depois da resposta.
-      aoTerminar(cache.put(request, resposta.clone()));
+      const copia = resposta.clone();
+      aoTerminar(
+        Effect.tryPromise({
+          try: () => cache.put(request, copia),
+          catch: (causa) => new FalhaCacheSelo({ causa }),
+        }),
+      );
       return resposta;
     }),
   );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
 export default {
-  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  fetch(request: Request, env: WorkerEnv) {
     return atenderWorker(request, env);
   },
 
