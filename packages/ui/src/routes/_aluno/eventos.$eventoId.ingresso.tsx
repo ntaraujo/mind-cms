@@ -1,6 +1,6 @@
 import { useId, useState, type ChangeEvent } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
+import { ArrowLeft, Camera, Check, LoaderCircle, ScanLine } from "lucide-react";
 import jsQR from "jsqr";
 
 import {
@@ -15,7 +15,7 @@ import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { buttonVariants } from "@/componentes/ui/button";
 import { sessaoAcontecendo } from "@/lib/eventos";
-import { formatarDiaEHora } from "@/lib/formato";
+import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
@@ -110,7 +110,7 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
   };
 
   return (
-    <Card className="gap-3">
+    <div className="flex flex-col gap-3 rounded-quadro bg-muted p-4">
       <div className="flex flex-col gap-1">
         <p className="text-sm font-bold text-muted-foreground">
           {sessao.sala} · agora
@@ -122,51 +122,40 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
           <span className="grid size-8 place-items-center rounded-redondo bg-check">
             <Check aria-hidden className="size-4 text-dark" />
           </span>
-          Presença registrada às{" "}
-          {new Intl.DateTimeFormat("pt-BR", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }).format(new Date(leitura.presenca.registradaEm))}
-          .
+          Presença registrada às {formatarHora(leitura.presenca.registradaEm)}.
         </p>
       ) : (
-        <>
-          <label
-            htmlFor={idCampo}
-            className={cn(
-              buttonVariants({ variant: "default" }),
-              "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
-              leitura.fase === "lendo" && "pointer-events-none opacity-50",
-            )}
-          >
-            {leitura.fase === "lendo" ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <Camera aria-hidden />
-            )}
-            Fotografar o QR da sala
-            {/* Dentro do rótulo, para o foco do teclado aparecer no botão. */}
-            <input
-              id={idCampo}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={(evento) => void aoEscolher(evento)}
-            />
-          </label>
-          <p className="text-sm text-muted-foreground">
-            O QR fica na tela da sala e muda a cada poucos minutos. A foto é
-            lida neste aparelho e não é enviada.
-          </p>
-        </>
+        <label
+          htmlFor={idCampo}
+          className={cn(
+            buttonVariants({ variant: "default" }),
+            "w-full cursor-pointer sm:w-fit has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-dark",
+            leitura.fase === "lendo" && "pointer-events-none opacity-50",
+          )}
+        >
+          {leitura.fase === "lendo" ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : (
+            <Camera aria-hidden />
+          )}
+          Fotografar o QR da sala
+          {/* Dentro do rótulo, para o foco do teclado aparecer no botão. */}
+          <input
+            id={idCampo}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(evento) => void aoEscolher(evento)}
+          />
+        </label>
       )}
       {leitura.fase === "falhou" ? (
         <p role="alert" className="text-sm font-bold text-destructive">
           {leitura.motivo}
         </p>
       ) : null}
-    </Card>
+    </div>
   );
 }
 
@@ -198,43 +187,68 @@ function TelaIngresso() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-3">
         <Link
           to="/eventos/$eventoId"
           params={{ eventoId: evento.id }}
-          className="w-fit text-sm font-bold underline-offset-4 hover:underline"
+          className="inline-flex w-fit items-center gap-2 rounded-pilula py-2 pr-3 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
         >
-          {evento.titulo}
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          <span>
+            <span className="sr-only">Voltar para </span>
+            {evento.titulo}
+          </span>
         </Link>
         <h1 className="text-titulo-2 md:text-titulo-1">Seu ingresso</h1>
       </header>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:items-start">
-        <Card className="items-center gap-4 text-center">
-          <QrDesenhado
-            codigo={ingresso.codigoQr}
-            descricao="QR do seu ingresso para a entrada"
-            className="aspect-square w-full max-w-72 rounded-quadro"
-          />
-          <div className="flex flex-col gap-1">
-            <p className="font-bold">Mostre este QR na entrada</p>
-            <p className="text-sm text-muted-foreground first-letter:uppercase">
-              {formatarDiaEHora(evento.inicio)} · {evento.local}
-            </p>
-          </div>
-          {ingresso.credenciadoEm === null ? (
+      <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        {ingresso.credenciadoEm === null ? (
+          <Card className="h-full items-center gap-4 text-center">
+            <QrDesenhado
+              codigo={ingresso.codigoQr}
+              descricao="QR do seu ingresso para a entrada"
+              className="aspect-square w-full max-w-72 rounded-quadro"
+            />
+            <div className="flex flex-col gap-1">
+              <p className="font-bold">Mostre este QR na entrada</p>
+              <p className="text-sm text-muted-foreground first-letter:uppercase">
+                {formatarDiaEHora(evento.inicio)} · {evento.local}
+              </p>
+            </div>
             <p className="rounded-pilula bg-cinza-50 px-4 py-2 text-sm font-bold">
               Ainda não credenciado
             </p>
-          ) : (
-            <p className="inline-flex items-center gap-2 rounded-pilula bg-check-16 px-4 py-2 text-sm font-bold">
-              <Check aria-hidden className="size-4" />
-              Entrada registrada
-            </p>
-          )}
-        </Card>
+          </Card>
+        ) : (
+          // Com a entrada feita, o que importa é o estado; o QR fica à mão,
+          // menor, para o caso de pedirem de novo.
+          <Card className="h-full gap-5">
+            <div role="status" className="flex items-center gap-3">
+              <span className="grid size-12 shrink-0 place-items-center rounded-redondo bg-check">
+                <Check aria-hidden className="size-6 text-dark" />
+              </span>
+              <div className="flex flex-col">
+                <p className="text-titulo-3">Entrada registrada</p>
+                <p className="text-sm text-muted-foreground">
+                  Às {formatarHora(ingresso.credenciadoEm)} · {evento.local}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 rounded-quadro bg-muted p-3">
+              <QrDesenhado
+                codigo={ingresso.codigoQr}
+                descricao="QR do seu ingresso para a entrada"
+                className="aspect-square w-24 shrink-0 rounded-quadro"
+              />
+              <p className="text-sm text-muted-foreground">
+                Seu QR de entrada continua aqui, se pedirem de novo.
+              </p>
+            </div>
+          </Card>
+        )}
 
-        <section className="flex flex-col gap-4" aria-labelledby="presenca">
+        <Card role="region" className="h-full gap-4" aria-labelledby="presenca">
           <h2
             id="presenca"
             className="inline-flex items-center gap-2 text-titulo-3"
@@ -248,11 +262,17 @@ function TelaIngresso() {
               da sala aparece aqui no horário de cada sessão.
             </p>
           ) : (
-            salasAgora.map((sessao) => (
-              <LeitorQrSala key={sessao.id} sessao={sessao} />
-            ))
+            <>
+              <p className="text-sm text-muted-foreground">
+                O QR fica na tela da sala e muda a cada poucos minutos. A foto é
+                lida neste aparelho e não é enviada.
+              </p>
+              {salasAgora.map((sessao) => (
+                <LeitorQrSala key={sessao.id} sessao={sessao} />
+              ))}
+            </>
           )}
-        </section>
+        </Card>
       </div>
     </div>
   );
