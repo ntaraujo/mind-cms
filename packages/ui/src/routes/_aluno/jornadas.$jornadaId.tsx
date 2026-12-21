@@ -26,6 +26,7 @@ import { formatarDataLonga, plural } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoCurso } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
   params: {
@@ -37,13 +38,18 @@ export const Route = createFileRoute("/_aluno/jornadas/$jornadaId")({
     stringify: (params) => ({ jornadaId: params.jornadaId }),
   },
   loader: async ({ context: { cliente }, params }) => {
-    const [jornada, progresso, encontros] = await Promise.all([
+    const [jornada, complementos] = await Promise.all([
       chamar(cliente.conteudo.jornada({ jornadaId: params.jornadaId })),
-      cliente.progresso.meu(),
-      lerEncontrosDosCursos(cliente),
+      resultadoDe(() =>
+        Promise.all([cliente.progresso.meu(), lerEncontrosDosCursos(cliente)]),
+      ),
     ]);
     if (!jornada.ok && jornada.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!jornada.ok) return { ok: false, erro: jornada.erro } as const;
+    // A falha das outras leituras chega à tela como valor, com a causa.
+    if (!complementos.ok)
+      return { ok: false, erro: complementos.falha } as const;
+    const [progresso, encontros] = complementos.valor;
     return {
       ok: true,
       ...jornadaComEncontros(jornada.valor, encontros),
