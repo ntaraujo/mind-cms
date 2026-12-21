@@ -4,7 +4,9 @@ import {
   type EventoConfiguracaoGlobal,
   type EventoDaEmpresa,
   type EventoDominio,
+  type FalhaConsumoEventoMock,
 } from "@mind/contrato";
+import { Effect, Exit, type Cause } from "effect";
 
 /** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
 export type ConteudoEvento = EventoDaEmpresa extends infer E
@@ -13,21 +15,33 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
     : never
   : never;
 
-type Ouvinte = (evento: EventoDominio) => void;
+type Ouvinte = (evento: EventoDominio) => undefined;
+type OuvinteAssincrono = (
+  evento: EventoDominio,
+  signal: AbortSignal,
+) => Effect.Effect<void, FalhaConsumoEventoMock>;
+
+const prazoEntregaMs = 8_000;
 
 export interface FalhaEntregaMock {
   readonly eventoId: EventoDominio["id"];
   readonly tipo: EventoDominio["tipo"];
   readonly etapa: "consumo" | "registro_da_falha";
-  readonly causa: Error;
+  readonly causa:
+    Error | Cause.Cause<FalhaConsumoEventoMock | Cause.TimeoutError>;
 }
 
 export type ResultadoSaidaMock =
-  | { readonly estado: "entregue"; readonly evento: EventoDominio }
+  | {
+      readonly estado: "entregue";
+      readonly evento: EventoDominio;
+      readonly conclusao: Promise<readonly FalhaEntregaMock[]>;
+    }
   | {
       readonly estado: "falha_de_consumidor";
       readonly evento: EventoDominio;
       readonly falhas: readonly FalhaEntregaMock[];
+      readonly conclusao: Promise<readonly FalhaEntregaMock[]>;
     };
 
 /**
@@ -40,10 +54,11 @@ export class SaidaEventos {
   readonly #eventos: EventoDominio[] = [];
   readonly #falhas: FalhaEntregaMock[] = [];
   readonly #ouvintes = new Set<Ouvinte>();
+  readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
   #sequencia = 0;
-  readonly #reportar: (falha: FalhaEntregaMock) => void;
+  readonly #reportar: (falha: FalhaEntregaMock) => undefined;
 
-  constructor(reportar: (falha: FalhaEntregaMock) => void) {
+  constructor(reportar: (falha: FalhaEntregaMock) => undefined) {
     this.#reportar = reportar;
   }
 
@@ -62,19 +77,31 @@ export class SaidaEventos {
     agora: Date,
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
-    return this.#publicar({ ...this.#envelopar(agora), empresa, ...conteudo });
+    return this.registrarParaEntrega(empresa, agora, conteudo)();
+  }
+
+  registrarParaEntrega(
+    empresa: EmpresaId,
+    agora: Date,
+    conteudo: ConteudoEvento,
+  ) {
+    return this.#registrarParaEntrega({
+      ...this.#envelopar(agora),
+      empresa,
+      ...conteudo,
+    });
   }
 
   registrarConfiguracaoGlobal(
     agora: Date,
     payload: EventoConfiguracaoGlobal["payload"],
   ): ResultadoSaidaMock {
-    return this.#publicar({
+    return this.#registrarParaEntrega({
       ...this.#envelopar(agora),
       tipo: "configuracao.alterada",
       empresa: null,
       payload,
-    });
+    })();
   }
 
   #envelopar(agora: Date) {
@@ -86,8 +113,17 @@ export class SaidaEventos {
     };
   }
 
-  #publicar(evento: EventoDominio): ResultadoSaidaMock {
+  #registrarParaEntrega(evento: EventoDominio) {
     this.#eventos.push(evento);
+    let entregue = false;
+    return () => {
+      if (entregue) throw new Error("Evento já entregue");
+      entregue = true;
+      return this.#publicar(evento);
+    };
+  }
+
+  #publicar(evento: EventoDominio): ResultadoSaidaMock {
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
       try {
@@ -104,7 +140,45 @@ export class SaidaEventos {
         });
       }
     }
-    if (falhas.length === 0) return { estado: "entregue", evento };
+    const recebidas = this.#registrarFalhas(falhas);
+    const entregas = [...this.#ouvintesAssincronos].map((ouvinte) =>
+      this.#entregarAssincrono(ouvinte, evento),
+    );
+    const conclusao = Promise.all(entregas).then((resultados) =>
+      resultados.flat(),
+    );
+    if (recebidas.length === 0)
+      return { estado: "entregue", evento, conclusao };
+    return {
+      estado: "falha_de_consumidor",
+      evento,
+      falhas: recebidas,
+      conclusao,
+    };
+  }
+
+  async #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
+    const controlador = new AbortController();
+    const resultado = await Effect.runPromiseExit(
+      Effect.suspend(() => ouvinte(evento, controlador.signal)).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => controlador.abort())),
+        Effect.timeout(prazoEntregaMs),
+      ),
+    );
+    if (Exit.isFailure(resultado)) {
+      return this.#registrarFalhas([
+        {
+          eventoId: evento.id,
+          tipo: evento.tipo,
+          etapa: "consumo",
+          causa: resultado.cause,
+        },
+      ]);
+    }
+    return [];
+  }
+
+  #registrarFalhas(falhas: readonly FalhaEntregaMock[]) {
     const falhasDeRegistro: FalhaEntregaMock[] = [];
     for (const falha of falhas) {
       try {
@@ -122,7 +196,7 @@ export class SaidaEventos {
     }
     const recebidas = [...falhas, ...falhasDeRegistro];
     this.#falhas.push(...recebidas);
-    return { estado: "falha_de_consumidor", evento, falhas: recebidas };
+    return recebidas;
   }
 
   /**
@@ -133,6 +207,13 @@ export class SaidaEventos {
     this.#ouvintes.add(ouvinte);
     return () => {
       this.#ouvintes.delete(ouvinte);
+    };
+  }
+
+  ouvirAssincrono(ouvinte: OuvinteAssincrono): () => void {
+    this.#ouvintesAssincronos.add(ouvinte);
+    return () => {
+      this.#ouvintesAssincronos.delete(ouvinte);
     };
   }
 }

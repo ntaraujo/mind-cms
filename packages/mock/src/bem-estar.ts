@@ -9,7 +9,6 @@ import {
   type ConsentimentoId,
   type ContextoAutenticado,
   type EmpresaId,
-  type EventoDominio,
   type EventoDominioId,
   type JornadaId,
   type LerBemEstarLigado,
@@ -103,7 +102,7 @@ export const criarMockBemEstar = (
       (item) => item.empresaId === empresaId && item.usuarioId === usuarioId,
     );
 
-  const consumir = (evento: EventoDominio) => {
+  const consumir: Parameters<SaidaEventos["ouvir"]>[0] = (evento) => {
     if (processados.has(evento.id)) return;
     if (evento.tipo === "privacidade.exclusao_solicitada") {
       processados.add(evento.id);
