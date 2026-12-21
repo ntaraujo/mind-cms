@@ -1103,7 +1103,7 @@ export const criarMockComUpload = async (
               if (!autorizado) return { estado: "sem_consentimento" } as const;
               return {
                 estado: "confirmado",
-                resultado: confirmar(capacidade),
+                resultado: yield* confirmar(capacidade),
               } as const;
             }),
           ),
