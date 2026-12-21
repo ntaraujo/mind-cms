@@ -1,0 +1,120 @@
+{
+  "empresaId": "empresa-lumen",
+  "usuarioId": "usuario-marina",
+  "matriculas": [
+    { "cursoSlug": "produtividade-sustentavel-e-burnout", "diasAtras": 31 },
+    { "cursoSlug": "decisao-sob-pressao", "diasAtras": 16 }
+  ],
+  "atividades": [
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 0,
+      "diasAtras": 30,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 1,
+      "diasAtras": 29,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 2,
+      "diasAtras": 27,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 3,
+      "diasAtras": 26,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 4,
+      "diasAtras": 23,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 5,
+      "diasAtras": 22,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 6,
+      "diasAtras": 20,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 7,
+      "diasAtras": 19,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 0,
+      "diasAtras": 15,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 1,
+      "diasAtras": 14,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 2,
+      "diasAtras": 12,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 3,
+      "diasAtras": 9,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 4,
+      "diasAtras": 6,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "conversas-dificeis",
+      "aula": 0,
+      "diasAtras": 2,
+      "fracaoVideo": null
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 6,
+      "diasAtras": 1,
+      "fracaoVideo": 0.4
+    }
+  ],
+  "reflexoes": [
+    {
+      "cursoSlug": "produtividade-sustentavel-e-burnout",
+      "aula": 7,
+      "diasAtras": 19,
+      "texto": "O plano da semana do fechamento cabia no papel, não na energia que eu tinha. Combinei com a minha gestora tirar duas entregas da semana e passar para a seguinte."
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 1,
+      "diasAtras": 14,
+      "texto": "Boa parte da urgência da semana veio de pedidos que chegaram sem prazo e eu tratei como se fossem para hoje. Renegociei dois deles e ninguém se incomodou."
+    },
+    {
+      "cursoSlug": "decisao-sob-pressao",
+      "aula": 4,
+      "diasAtras": 6,
+      "texto": "Confio demais na primeira impressão quando escolho quem chamar para um projeto. Na escala de dezembro pedi uma segunda opinião e apareceu um nome que eu não tinha considerado."
+    }
+  ]
+}

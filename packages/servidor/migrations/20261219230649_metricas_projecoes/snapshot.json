@@ -1,0 +1,2814 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "82995bbd-1144-430c-a137-19b2cb6b6e8a",
+  "prevIds": [
+    "b1851efa-fc91-4061-bf77-8fe1f46553a2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_conclusoes_aula"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_conclusoes_aula",
+        "n|tbl|public.metricas_conclusoes_aula",
+        "e|tbl|public.metricas_conclusoes_aula",
+        "n|rel|public.metricas_conclusoes_aula",
+        "n|type|public.metricas_conclusoes_aula",
+        "n|rel|public.metricas_conclusoes_aula_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_conclusoes_curso"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_conclusoes_curso",
+        "n|tbl|public.metricas_conclusoes_curso",
+        "e|tbl|public.metricas_conclusoes_curso",
+        "n|rel|public.metricas_conclusoes_curso",
+        "n|type|public.metricas_conclusoes_curso",
+        "n|rel|public.metricas_conclusoes_curso_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_dashboard_cache"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_dashboard_cache",
+        "n|tbl|public.metricas_dashboard_cache",
+        "e|tbl|public.metricas_dashboard_cache",
+        "n|rel|public.metricas_dashboard_cache",
+        "n|type|public.metricas_dashboard_cache",
+        "n|rel|public.metricas_dashboard_cache_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_inicios_aula"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_inicios_aula",
+        "n|tbl|public.metricas_inicios_aula",
+        "e|tbl|public.metricas_inicios_aula",
+        "n|rel|public.metricas_inicios_aula",
+        "n|type|public.metricas_inicios_aula",
+        "n|rel|public.metricas_inicios_aula_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_inscricoes"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_inscricoes",
+        "n|tbl|public.metricas_inscricoes",
+        "e|tbl|public.metricas_inscricoes",
+        "n|rel|public.metricas_inscricoes",
+        "n|type|public.metricas_inscricoes",
+        "n|rel|public.metricas_inscricoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_matriculas"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_matriculas",
+        "n|tbl|public.metricas_matriculas",
+        "e|tbl|public.metricas_matriculas",
+        "n|rel|public.metricas_matriculas",
+        "n|type|public.metricas_matriculas",
+        "n|rel|public.metricas_matriculas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_presencas"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_presencas",
+        "n|tbl|public.metricas_presencas",
+        "e|tbl|public.metricas_presencas",
+        "n|rel|public.metricas_presencas",
+        "n|type|public.metricas_presencas",
+        "n|rel|public.metricas_presencas_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_respostas_tutor"
+      ],
+      "writes": [
+        "s|tbl|public.metricas_respostas_tutor",
+        "n|tbl|public.metricas_respostas_tutor",
+        "e|tbl|public.metricas_respostas_tutor",
+        "n|rel|public.metricas_respostas_tutor",
+        "n|type|public.metricas_respostas_tutor",
+        "n|rel|public.metricas_respostas_tutor_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_aula",
+        "metricas_conclusoes_aula_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_aula_empresa_data_idx",
+        "n|idx|public.metricas_conclusoes_aula_empresa_data_idx",
+        "e|idx|public.metricas_conclusoes_aula_empresa_data_idx",
+        "n|rel|public.metricas_conclusoes_aula_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_aula.empresa_id",
+        "n|col|public.metricas_conclusoes_aula.concluida_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_aula",
+        "metricas_conclusoes_aula_empresa_aula_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_aula_empresa_aula_idx",
+        "n|idx|public.metricas_conclusoes_aula_empresa_aula_idx",
+        "e|idx|public.metricas_conclusoes_aula_empresa_aula_idx",
+        "n|rel|public.metricas_conclusoes_aula_empresa_aula_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_aula.empresa_id",
+        "n|col|public.metricas_conclusoes_aula.aula_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_aula",
+        "metricas_conclusoes_aula_empresa_curso_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_aula_empresa_curso_idx",
+        "n|idx|public.metricas_conclusoes_aula_empresa_curso_idx",
+        "e|idx|public.metricas_conclusoes_aula_empresa_curso_idx",
+        "n|rel|public.metricas_conclusoes_aula_empresa_curso_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_aula.empresa_id",
+        "n|col|public.metricas_conclusoes_aula.curso_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_aula",
+        "metricas_conclusoes_aula_empresa_aluno_aula_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_aula_empresa_aluno_aula_idx",
+        "n|idx|public.metricas_conclusoes_aula_empresa_aluno_aula_idx",
+        "e|idx|public.metricas_conclusoes_aula_empresa_aluno_aula_idx",
+        "n|rel|public.metricas_conclusoes_aula_empresa_aluno_aula_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_aula.empresa_id",
+        "n|col|public.metricas_conclusoes_aula.aluno_id",
+        "n|col|public.metricas_conclusoes_aula.curso_id",
+        "n|col|public.metricas_conclusoes_aula.aula_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_aula",
+        "metricas_conclusoes_aula_empresa_jornada_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_aula_empresa_jornada_idx",
+        "n|idx|public.metricas_conclusoes_aula_empresa_jornada_idx",
+        "e|idx|public.metricas_conclusoes_aula_empresa_jornada_idx",
+        "n|rel|public.metricas_conclusoes_aula_empresa_jornada_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_aula.empresa_id",
+        "n|col|public.metricas_conclusoes_aula.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_curso",
+        "metricas_conclusoes_curso_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_curso_empresa_data_idx",
+        "n|idx|public.metricas_conclusoes_curso_empresa_data_idx",
+        "e|idx|public.metricas_conclusoes_curso_empresa_data_idx",
+        "n|rel|public.metricas_conclusoes_curso_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_curso",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_curso.empresa_id",
+        "n|col|public.metricas_conclusoes_curso.concluido_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_curso",
+        "metricas_conclusoes_curso_empresa_aluno_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_curso_empresa_aluno_idx",
+        "n|idx|public.metricas_conclusoes_curso_empresa_aluno_idx",
+        "e|idx|public.metricas_conclusoes_curso_empresa_aluno_idx",
+        "n|rel|public.metricas_conclusoes_curso_empresa_aluno_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_curso",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_curso.empresa_id",
+        "n|col|public.metricas_conclusoes_curso.aluno_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_curso",
+        "metricas_conclusoes_curso_empresa_curso_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_curso_empresa_curso_idx",
+        "n|idx|public.metricas_conclusoes_curso_empresa_curso_idx",
+        "e|idx|public.metricas_conclusoes_curso_empresa_curso_idx",
+        "n|rel|public.metricas_conclusoes_curso_empresa_curso_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_curso",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_curso.empresa_id",
+        "n|col|public.metricas_conclusoes_curso.curso_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_conclusoes_curso",
+        "metricas_conclusoes_curso_empresa_jornada_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_conclusoes_curso_empresa_jornada_idx",
+        "n|idx|public.metricas_conclusoes_curso_empresa_jornada_idx",
+        "e|idx|public.metricas_conclusoes_curso_empresa_jornada_idx",
+        "n|rel|public.metricas_conclusoes_curso_empresa_jornada_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_curso",
+        "n|sch|public",
+        "n|col|public.metricas_conclusoes_curso.empresa_id",
+        "n|col|public.metricas_conclusoes_curso.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inicios_aula",
+        "metricas_inicios_aula_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inicios_aula_empresa_data_idx",
+        "n|idx|public.metricas_inicios_aula_empresa_data_idx",
+        "e|idx|public.metricas_inicios_aula_empresa_data_idx",
+        "n|rel|public.metricas_inicios_aula_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|col|public.metricas_inicios_aula.empresa_id",
+        "n|col|public.metricas_inicios_aula.iniciada_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inicios_aula",
+        "metricas_inicios_aula_empresa_aula_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inicios_aula_empresa_aula_idx",
+        "n|idx|public.metricas_inicios_aula_empresa_aula_idx",
+        "e|idx|public.metricas_inicios_aula_empresa_aula_idx",
+        "n|rel|public.metricas_inicios_aula_empresa_aula_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|col|public.metricas_inicios_aula.empresa_id",
+        "n|col|public.metricas_inicios_aula.aula_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inicios_aula",
+        "metricas_inicios_aula_empresa_curso_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inicios_aula_empresa_curso_idx",
+        "n|idx|public.metricas_inicios_aula_empresa_curso_idx",
+        "e|idx|public.metricas_inicios_aula_empresa_curso_idx",
+        "n|rel|public.metricas_inicios_aula_empresa_curso_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|col|public.metricas_inicios_aula.empresa_id",
+        "n|col|public.metricas_inicios_aula.curso_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inicios_aula",
+        "metricas_inicios_aula_empresa_aluno_curso_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inicios_aula_empresa_aluno_curso_idx",
+        "n|idx|public.metricas_inicios_aula_empresa_aluno_curso_idx",
+        "e|idx|public.metricas_inicios_aula_empresa_aluno_curso_idx",
+        "n|rel|public.metricas_inicios_aula_empresa_aluno_curso_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|col|public.metricas_inicios_aula.empresa_id",
+        "n|col|public.metricas_inicios_aula.aluno_id",
+        "n|col|public.metricas_inicios_aula.curso_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inicios_aula",
+        "metricas_inicios_aula_empresa_jornada_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inicios_aula_empresa_jornada_idx",
+        "n|idx|public.metricas_inicios_aula_empresa_jornada_idx",
+        "e|idx|public.metricas_inicios_aula_empresa_jornada_idx",
+        "n|rel|public.metricas_inicios_aula_empresa_jornada_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|col|public.metricas_inicios_aula.empresa_id",
+        "n|col|public.metricas_inicios_aula.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inscricoes",
+        "metricas_inscricoes_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inscricoes_empresa_data_idx",
+        "n|idx|public.metricas_inscricoes_empresa_data_idx",
+        "e|idx|public.metricas_inscricoes_empresa_data_idx",
+        "n|rel|public.metricas_inscricoes_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inscricoes",
+        "n|sch|public",
+        "n|col|public.metricas_inscricoes.empresa_id",
+        "n|col|public.metricas_inscricoes.confirmada_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inscricoes",
+        "metricas_inscricoes_empresa_evento_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inscricoes_empresa_evento_idx",
+        "n|idx|public.metricas_inscricoes_empresa_evento_idx",
+        "e|idx|public.metricas_inscricoes_empresa_evento_idx",
+        "n|rel|public.metricas_inscricoes_empresa_evento_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inscricoes",
+        "n|sch|public",
+        "n|col|public.metricas_inscricoes.empresa_id",
+        "n|col|public.metricas_inscricoes.evento_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_inscricoes",
+        "metricas_inscricoes_empresa_aluno_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_inscricoes_empresa_aluno_idx",
+        "n|idx|public.metricas_inscricoes_empresa_aluno_idx",
+        "e|idx|public.metricas_inscricoes_empresa_aluno_idx",
+        "n|rel|public.metricas_inscricoes_empresa_aluno_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inscricoes",
+        "n|sch|public",
+        "n|col|public.metricas_inscricoes.empresa_id",
+        "n|col|public.metricas_inscricoes.aluno_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_matriculas",
+        "metricas_matriculas_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_matriculas_empresa_data_idx",
+        "n|idx|public.metricas_matriculas_empresa_data_idx",
+        "e|idx|public.metricas_matriculas_empresa_data_idx",
+        "n|rel|public.metricas_matriculas_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_matriculas",
+        "n|sch|public",
+        "n|col|public.metricas_matriculas.empresa_id",
+        "n|col|public.metricas_matriculas.criada_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_matriculas",
+        "metricas_matriculas_empresa_curso_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_matriculas_empresa_curso_idx",
+        "n|idx|public.metricas_matriculas_empresa_curso_idx",
+        "e|idx|public.metricas_matriculas_empresa_curso_idx",
+        "n|rel|public.metricas_matriculas_empresa_curso_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_matriculas",
+        "n|sch|public",
+        "n|col|public.metricas_matriculas.empresa_id",
+        "n|col|public.metricas_matriculas.curso_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_matriculas",
+        "metricas_matriculas_empresa_jornada_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_matriculas_empresa_jornada_idx",
+        "n|idx|public.metricas_matriculas_empresa_jornada_idx",
+        "e|idx|public.metricas_matriculas_empresa_jornada_idx",
+        "n|rel|public.metricas_matriculas_empresa_jornada_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_matriculas",
+        "n|sch|public",
+        "n|col|public.metricas_matriculas.empresa_id",
+        "n|col|public.metricas_matriculas.jornada_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_matriculas",
+        "metricas_matriculas_empresa_aluno_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_matriculas_empresa_aluno_idx",
+        "n|idx|public.metricas_matriculas_empresa_aluno_idx",
+        "e|idx|public.metricas_matriculas_empresa_aluno_idx",
+        "n|rel|public.metricas_matriculas_empresa_aluno_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_matriculas",
+        "n|sch|public",
+        "n|col|public.metricas_matriculas.empresa_id",
+        "n|col|public.metricas_matriculas.aluno_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_presencas",
+        "metricas_presencas_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_presencas_empresa_data_idx",
+        "n|idx|public.metricas_presencas_empresa_data_idx",
+        "e|idx|public.metricas_presencas_empresa_data_idx",
+        "n|rel|public.metricas_presencas_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_presencas",
+        "n|sch|public",
+        "n|col|public.metricas_presencas.empresa_id",
+        "n|col|public.metricas_presencas.registrada_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_presencas",
+        "metricas_presencas_empresa_evento_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_presencas_empresa_evento_idx",
+        "n|idx|public.metricas_presencas_empresa_evento_idx",
+        "e|idx|public.metricas_presencas_empresa_evento_idx",
+        "n|rel|public.metricas_presencas_empresa_evento_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_presencas",
+        "n|sch|public",
+        "n|col|public.metricas_presencas.empresa_id",
+        "n|col|public.metricas_presencas.evento_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_presencas",
+        "metricas_presencas_empresa_aluno_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_presencas_empresa_aluno_idx",
+        "n|idx|public.metricas_presencas_empresa_aluno_idx",
+        "e|idx|public.metricas_presencas_empresa_aluno_idx",
+        "n|rel|public.metricas_presencas_empresa_aluno_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_presencas",
+        "n|sch|public",
+        "n|col|public.metricas_presencas.empresa_id",
+        "n|col|public.metricas_presencas.aluno_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_respostas_tutor",
+        "metricas_respostas_tutor_empresa_data_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_respostas_tutor_empresa_data_idx",
+        "n|idx|public.metricas_respostas_tutor_empresa_data_idx",
+        "e|idx|public.metricas_respostas_tutor_empresa_data_idx",
+        "n|rel|public.metricas_respostas_tutor_empresa_data_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_respostas_tutor",
+        "n|sch|public",
+        "n|col|public.metricas_respostas_tutor.empresa_id",
+        "n|col|public.metricas_respostas_tutor.respondida_em"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "metricas_respostas_tutor",
+        "metricas_respostas_tutor_empresa_tema_idx"
+      ],
+      "writes": [
+        "s|idx|public.metricas_respostas_tutor_empresa_tema_idx",
+        "n|idx|public.metricas_respostas_tutor_empresa_tema_idx",
+        "e|idx|public.metricas_respostas_tutor_empresa_tema_idx",
+        "n|rel|public.metricas_respostas_tutor_empresa_tema_idx"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_respostas_tutor",
+        "n|sch|public",
+        "n|col|public.metricas_respostas_tutor.empresa_id",
+        "n|col|public.metricas_respostas_tutor.tema"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_conclusoes_aula"
+      ],
+      "writes": [
+        "s|pol|public.metricas_conclusoes_aula.metricas_conclusoes_aula_por_empresa",
+        "n|pol|public.metricas_conclusoes_aula.metricas_conclusoes_aula_por_empresa",
+        "e|pol|public.metricas_conclusoes_aula.metricas_conclusoes_aula_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_aula",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_conclusoes_aula"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_conclusoes_curso"
+      ],
+      "writes": [
+        "s|pol|public.metricas_conclusoes_curso.metricas_conclusoes_curso_por_empresa",
+        "n|pol|public.metricas_conclusoes_curso.metricas_conclusoes_curso_por_empresa",
+        "e|pol|public.metricas_conclusoes_curso.metricas_conclusoes_curso_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_conclusoes_curso",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_conclusoes_curso"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_dashboard_cache"
+      ],
+      "writes": [
+        "s|pol|public.metricas_dashboard_cache.metricas_dashboard_cache_por_empresa",
+        "n|pol|public.metricas_dashboard_cache.metricas_dashboard_cache_por_empresa",
+        "e|pol|public.metricas_dashboard_cache.metricas_dashboard_cache_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_dashboard_cache",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_dashboard_cache"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_inicios_aula"
+      ],
+      "writes": [
+        "s|pol|public.metricas_inicios_aula.metricas_inicios_aula_por_empresa",
+        "n|pol|public.metricas_inicios_aula.metricas_inicios_aula_por_empresa",
+        "e|pol|public.metricas_inicios_aula.metricas_inicios_aula_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inicios_aula",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_inicios_aula"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_inscricoes"
+      ],
+      "writes": [
+        "s|pol|public.metricas_inscricoes.metricas_inscricoes_por_empresa",
+        "n|pol|public.metricas_inscricoes.metricas_inscricoes_por_empresa",
+        "e|pol|public.metricas_inscricoes.metricas_inscricoes_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_inscricoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_inscricoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_matriculas"
+      ],
+      "writes": [
+        "s|pol|public.metricas_matriculas.metricas_matriculas_por_empresa",
+        "n|pol|public.metricas_matriculas.metricas_matriculas_por_empresa",
+        "e|pol|public.metricas_matriculas.metricas_matriculas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_matriculas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_matriculas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_presencas"
+      ],
+      "writes": [
+        "s|pol|public.metricas_presencas.metricas_presencas_por_empresa",
+        "n|pol|public.metricas_presencas.metricas_presencas_por_empresa",
+        "e|pol|public.metricas_presencas.metricas_presencas_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_presencas",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_presencas"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "metricas_respostas_tutor"
+      ],
+      "writes": [
+        "s|pol|public.metricas_respostas_tutor.metricas_respostas_tutor_por_empresa",
+        "n|pol|public.metricas_respostas_tutor.metricas_respostas_tutor_por_empresa",
+        "e|pol|public.metricas_respostas_tutor.metricas_respostas_tutor_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.metricas_respostas_tutor",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.metricas_respostas_tutor"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_conclusoes_aula",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_conclusoes_curso",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_dashboard_cache",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_inicios_aula",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_inscricoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_matriculas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_presencas",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "metricas_respostas_tutor",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "aula_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "ordem_aula",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "concluida_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "concluido_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "filtro",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "resultado",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "atualizado_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "aula_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "ordem_aula",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "iniciada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "confirmada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "matricula_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "curso_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "criada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "jornada_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "aluno_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "registrada_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "tema",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "teve_fonte",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "latencia_ms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "respondida_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "concluida_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_empresa_aula_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aula_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_empresa_curso_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_empresa_aluno_aula_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aula_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_empresa_jornada_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "concluido_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_empresa_aluno_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_empresa_curso_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_empresa_jornada_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "iniciada_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_empresa_aula_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aula_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_empresa_curso_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_empresa_aluno_curso_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_empresa_jornada_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "metricas_inscricoes_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "confirmada_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "metricas_inscricoes_empresa_evento_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "evento_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "metricas_inscricoes_empresa_aluno_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "criada_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_empresa_curso_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "curso_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_empresa_jornada_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "jornada_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_empresa_aluno_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "metricas_presencas_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "registrada_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "metricas_presencas_empresa_evento_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "evento_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "metricas_presencas_empresa_aluno_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "aluno_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "metricas_respostas_tutor_empresa_data_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "respondida_em",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "metricas_respostas_tutor_empresa_tema_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "empresa_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "tema",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "metricas_dashboard_cache_pkey",
+        "columns": [
+          "empresa_id",
+          "filtro"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "metricas_inscricoes_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "metricas_presencas_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "metricas_respostas_tutor_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_aula",
+        "name": "metricas_conclusoes_aula_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_conclusoes_aula\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_conclusoes_aula\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_conclusoes_curso",
+        "name": "metricas_conclusoes_curso_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_conclusoes_curso\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_conclusoes_curso\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_dashboard_cache",
+        "name": "metricas_dashboard_cache_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_dashboard_cache\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_dashboard_cache\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inicios_aula",
+        "name": "metricas_inicios_aula_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_inicios_aula\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_inicios_aula\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_inscricoes",
+        "name": "metricas_inscricoes_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_inscricoes\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_inscricoes\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_matriculas",
+        "name": "metricas_matriculas_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_matriculas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_presencas",
+        "name": "metricas_presencas_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_presencas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_presencas\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "metricas_respostas_tutor",
+        "name": "metricas_respostas_tutor_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"metricas_respostas_tutor\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": "\"metricas_respostas_tutor\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "entityType": "policies"
+      }
+    }
+  ]
+}

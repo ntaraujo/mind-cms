@@ -1,0 +1,248 @@
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  GraduationCap,
+  HeartPulse,
+  LayoutDashboard,
+  ListChecks,
+  Users,
+  Webhook,
+} from "lucide-react";
+
+import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
+
+import {
+  colunasDaLateral,
+  LateralDoComputador,
+  Marca,
+  MenuDaConta,
+  type AtalhoDeArea,
+} from "@/componentes/estrutura";
+import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
+import { recortePadrao } from "@/lib/periodo-painel";
+import { cn } from "@/lib/utils";
+
+/** Destinos do painel, na ordem de docs/telas.md. Ver como aluno nasce de cada aluno. */
+const itens = [
+  {
+    destino: "dashboard",
+    rotulo: "Dashboard",
+    Icone: LayoutDashboard,
+    prefixos: ["/admin/dashboard"],
+  },
+  {
+    destino: "alunos",
+    rotulo: "Alunos",
+    Icone: Users,
+    prefixos: ["/admin/alunos"],
+  },
+  {
+    destino: "atribuicoes",
+    rotulo: "Atribuições",
+    Icone: ListChecks,
+    prefixos: ["/admin/atribuicoes"],
+  },
+  {
+    destino: "bem-estar",
+    rotulo: "Bem-estar",
+    Icone: HeartPulse,
+    prefixos: ["/admin/bem-estar"],
+  },
+  {
+    destino: "integracoes",
+    rotulo: "Integrações",
+    Icone: Webhook,
+    prefixos: ["/admin/integracoes"],
+  },
+] as const;
+
+type DestinoPainel = (typeof itens)[number]["destino"];
+
+/** Cada destino abre no recorte com que a tela começa. */
+function LinkDoDestino({
+  destino,
+  ativo,
+  className,
+  children,
+}: {
+  destino: DestinoPainel;
+  ativo: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  const comum = {
+    className,
+    "aria-current": ativo ? ("page" as const) : undefined,
+  };
+  switch (destino) {
+    case "dashboard":
+      return (
+        <Link to="/admin/dashboard" search={recortePadrao} {...comum}>
+          {children}
+        </Link>
+      );
+    case "alunos":
+      return (
+        <Link to="/admin/alunos" {...comum}>
+          {children}
+        </Link>
+      );
+    case "atribuicoes":
+      return (
+        <Link to="/admin/atribuicoes" {...comum}>
+          {children}
+        </Link>
+      );
+    case "bem-estar":
+      return (
+        <Link to="/admin/bem-estar" search={recortePadrao} {...comum}>
+          {children}
+        </Link>
+      );
+    case "integracoes":
+      return (
+        <Link to="/admin/integracoes" {...comum}>
+          {children}
+        </Link>
+      );
+  }
+}
+
+/**
+ * Lateral no computador; no celular, os destinos ficam numa faixa logo abaixo
+ * do cabeçalho, porque o painel tem mais destinos do que cabem embaixo.
+ */
+export function EstruturaAdmin({
+  perfil,
+  papeis,
+  nomeEmpresa,
+  cliente,
+  children,
+}: {
+  perfil: Perfil;
+  papeis: readonly Papel[];
+  nomeEmpresa: string;
+  cliente: ClienteContrato;
+  children: ReactNode;
+}) {
+  const caminho = useRouterState({
+    select: (estado) => estado.location.pathname,
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const ativo = (prefixos: readonly string[]) =>
+    prefixos.some((prefixo) => caminho.startsWith(prefixo));
+  const atalhos: readonly AtalhoDeArea[] = papeis.includes("aluno")
+    ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
+    : [];
+
+  return (
+    <div
+      className={cn(
+        "min-h-dvh md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)]",
+        colunasDaLateral(true),
+      )}
+    >
+      <a
+        href="#conteudo"
+        className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Pular para o conteúdo
+      </a>
+
+      <LateralDoComputador aberta>
+        <Marca para="/admin" naLateral />
+        <div
+          className={cn(
+            rotuloDaLateral,
+            "flex w-[216px] flex-col gap-1 px-[18px]",
+          )}
+        >
+          <p className="rotulo">Painel da empresa</p>
+          <p className="truncate font-bold">{nomeEmpresa}</p>
+        </div>
+        <nav aria-label="Painel">
+          <ul className="flex flex-col gap-1">
+            {itens.map(({ destino, rotulo, Icone, prefixos }) => (
+              <li key={destino}>
+                <LinkDoDestino
+                  destino={destino}
+                  ativo={ativo(prefixos)}
+                  className={cn(
+                    itemDaLateral,
+                    "h-12",
+                    ativo(prefixos) && "bg-card text-foreground",
+                  )}
+                >
+                  <Icone aria-hidden className="size-5 shrink-0" />
+                  <span className={rotuloDaLateral}>{rotulo}</span>
+                </LinkDoDestino>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="mt-auto flex flex-col">
+          <MenuDaConta
+            sessao={perfil}
+            cliente={cliente}
+            atalhos={atalhos}
+            aoFalhar={setErro}
+            posicao="lateral"
+          />
+        </div>
+      </LateralDoComputador>
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-30 bg-background md:hidden">
+          <div className="flex h-[72px] items-center justify-between gap-4 px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <Marca para="/admin" naLateral={false} />
+            </div>
+            <MenuDaConta
+              sessao={perfil}
+              cliente={cliente}
+              atalhos={atalhos}
+              aoFalhar={setErro}
+              posicao="topo"
+            />
+          </div>
+          <nav aria-label="Painel">
+            <p className="px-5 pb-2 text-sm font-bold text-muted-foreground">
+              {nomeEmpresa}
+            </p>
+            <ul className="flex gap-2 overflow-x-auto px-5 pb-3">
+              {itens.map(({ destino, rotulo, Icone, prefixos }) => (
+                <li key={destino} className="shrink-0">
+                  <LinkDoDestino
+                    destino={destino}
+                    ativo={ativo(prefixos)}
+                    className={cn(
+                      "flex h-11 items-center gap-2 rounded-pilula px-4 text-sm font-bold text-muted-foreground",
+                      ativo(prefixos) && "bg-card text-foreground",
+                    )}
+                  >
+                    <Icone aria-hidden className="size-4" />
+                    {rotulo}
+                  </LinkDoDestino>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </header>
+        {erro === null ? null : (
+          <p
+            role="alert"
+            className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
+          >
+            {erro}
+          </p>
+        )}
+        <main
+          id="conteudo"
+          className="mx-auto w-full max-w-[1200px] flex-1 px-5 pt-2 pb-16 md:px-10 md:pt-8"
+        >
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

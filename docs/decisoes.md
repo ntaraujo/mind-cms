@@ -1,0 +1,63 @@
+# Decisões
+
+Registro das escolhas e das alternativas descartadas. Agentes não reabrem uma decisão daqui por conta própria: proponha numa issue e espere o coordenador.
+
+Formato: decisão · por quê · alternativas descartadas.
+
+## Infraestrutura
+
+- **Alchemy para a infraestrutura Cloudflare**: recursos declarados em TypeScript e bindings tipados, então o typecheck pega recurso renomeado ou ausente; modo local com Miniflare. Descartado: `wrangler.toml` solto, sem tipo.
+
+- **Cloudflare (Workers, Durable Objects, Queues, R2, Workers AI)**: custo zero, tudo perto do usuário, uma infraestrutura só. Descartado: hospedagem dividida em vários serviços gratuitos.
+- **Worker é a porta; Durable Object só onde precisa de ponto único** (tempo real, QR de presença, hash de senha). Durable Object atende uma requisição por vez num lugar só; servir o app por ele viraria fila única.
+- **Queues para eventos e webhooks**: nova tentativa e fila de mortas prontas. Descartado: fila própria em Durable Object.
+- **Uma fila de eventos e uma DLQ compartilhada para Integrações** (#25/#53): `FilaEventos` recebe uma mensagem por entrega (destino, evento) com ACK/retry independentes, e `FilaEventosMorta` é a única dead-letter do Consumer existente; um destino lento não atrasa outro. Descartado: criar fila ou DLQ por destino.
+- **Rate limit nativo do Worker para o tutor**. Descartado: um Durable Object por aluno só para contar.
+- **Postgres (Neon) via Hyperdrive, não D1**: RLS para isolar empresas no banco, pgvector na mesma transação, folga de escrita para eventos. D1 não tem RLS e exigiria índice vetorial separado.
+- **R2 para mídia**: compatível com S3, sem custo de saída, aceita leitura por faixa. Descartado: mídia no banco; streaming adaptativo pago.
+- **`@distilled.cloud/aws4signer` como dependência direta para SigV4 do R2** (Mídia #12): assina o upload direto e a leitura assinada de mídia no R2; o pacote já está no lockfile como transitiva do Alchemy e o runtime do Worker não tem mecanismo nativo equivalente de presign S3/SigV4. Descartado: implementar SigV4 à mão; passar todo upload pelo Worker; depender de pacote transitivo sem declarar.
+- **Durable Object guarda só estado de coordenação recriável**. Nada que o dashboard ou a LGPD precisem consultar fica fora do Postgres.
+
+## Segurança e dados
+
+- **Better Auth para identidade; autorização no domínio (Effect) e no banco (RLS)**. O Better Auth não aplica RLS; a ponte é nossa (`SET LOCAL` por transação).
+- **Um banco com isolamento por empresa**, não banco por empresa: suficiente para o case, desenho permite evoluir.
+- **Escopo global explícito para sobrescritas de Configuração** (#38): só sessão com papel plataforma grava ou remove esse alvo. A transação não assume empresa; o evento global de Configuração usa `empresa: null` na mesma saída transacional, com políticas próprias de RLS. Os demais eventos continuam vinculados a uma empresa. Descartado: atribuir a alteração global à empresa da sessão ou inventar uma empresa global.
+- **Envelope cifrado para o segredo HMAC de destino de webhook** (#25/#53): Integrações é dona do envelope autenticado do destino; o segredo é recebido só no cadastro/rotação admin, nunca retorna em leitura/listagem/log, e fica persistido somente em AES-256-GCM (WebCrypto da plataforma, sem dependência nova) com a chave de proteção exclusivamente em variável de ambiente (`INTEGRACOES_CHAVE_PROTECAO`); ausência da chave falha explicitamente. Descartado: segredo em texto claro no banco ou em log; segredo só em ambiente por destino sem envelope; biblioteca nova de criptografia.
+- **Filtro de dados pessoais no navegador e regras fixas no servidor**. Descartado: filtro só no servidor (o dado sairia do aparelho); filtro só no navegador (servidor confiaria no cliente).
+
+## IA
+
+- **Workers AI como provedor padrão do tutor**: cota gratuita, dados ficam na mesma infraestrutura. Provedor atrás de serviço configurável.
+- **Modelo de decisão (Clef-flash) escolhe o contexto**, com validação rígida de manter ou fechar por candidato. Validar consumo de cota no início.
+- **Recusa por regra no código** quando nada foi mantido, não por pedido no prompt.
+- **Descartado: login com ChatGPT usando o plano do usuário**: só vale para assinantes pagos, o app pode precisar ser aceito pela OpenAI, e o dado da empresa passaria pela conta pessoal do aluno.
+- **Descartado: modelos gratuitos de agregadores**: vários rodam em provedores que podem treinar com os prompts, sem alternativa de servidor, e somem em meses.
+- **Descartado: IA embutida no navegador para gerar respostas**: só funciona em parte dos navegadores de computador, não no celular.
+- **Descartado: harness de agente durável para o tutor**: o tutor é pergunta e resposta; Effect e XState já cuidam do estado.
+- **Avaliação do tutor no desenvolvimento**, não no produto; o produto só lê o relatório.
+
+## Produto
+
+- **Meta semanal escolhida pelo aluno, sem sequência diária nem ranking**: coerente com o tema de bem-estar.
+- **Recomendação por regras explícitas como dado**; IA só justifica e classifica texto aberto em lista fechada.
+- **Bem-estar interno é cliente substituível da API**: a plataforma é a intervenção que outros sistemas medem.
+- **Evento ao vivo é tipo de aula**: presença vira progresso, gravação vira aula.
+- **Origem sempre registrada, exibição decidida à parte**: o aluno não vê quem mandou, mas pode pedir explicação (direito do titular).
+
+## Design
+
+- **Linguagem visual pública da Mind** (Satoshi, coral, roxo e verde como cores dos pilares, cartões de 24 px, botões em pílula), sem logotipo nem nome da marca como identidade. Descartado: identidade visual própria genérica, que não conversa com o cliente.
+- **Cor da jornada é semântica**: Flow coral, Focus roxo, Mastery verde, em toda a interface.
+
+## Front-end
+
+- **Parâmetros de URL opcionais na borda** (#41): `voltarPara`, `busca` e `pilar` permanecem opcionais em `packages/ui/src/routes/entrar.tsx` e `catalogo.tsx` por serem parâmetros de URL decodificados na borda; a ausência representa ausência real de redirecionamento ou filtro. Descartado: tornar os campos obrigatórios ou inventar valor padrão.
+- **Exceção pontual para `packages/ui/src/routeTree.gen.ts` gerado pelo TanStack Router** (#41): o gerador 1.169.1 emite `as any`; remover gera 11 erros TS2353 e `disableTypes` apaga a tipagem das rotas. O arquivo gerado permanece incluído no typecheck, sem `@ts-nocheck` nem supressão manual; o código autoral continua sem `any`/`as`. Descartado: desligar a geração de tipos ou suprimir o typecheck do arquivo.
+
+## Processo
+
+- **Sem CI até o fim**: cada agente roda o typecheck integral fechado antes de cada push; o CI é a última coisa a entrar.
+- **Só typecheck como verificação automática de código**; sem testes unitários ou de ponta a ponta. Teste é manual, pelo fluxo real.
+- **Estado final antes das fases**.
+- **Revisão independente obrigatória** em todo PR.

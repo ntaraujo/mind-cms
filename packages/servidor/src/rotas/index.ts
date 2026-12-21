@@ -1,0 +1,460 @@
+import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
+import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-servico";
+import {
+  contrato,
+  type ClienteContrato,
+  type ContextoAutenticado,
+  type ContextoInicialServico,
+  type ContextoInicialTransacaoTitular,
+  type EmpresaId,
+} from "@mind/contrato";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
+import {
+  type criarBordaIdentidade,
+  rotasIdentidade,
+  rotasRedefinicaoSenha,
+} from "../../modulos/identidade/rotas";
+import type { criarRedefinicaoSenha } from "../../modulos/identidade/auth";
+import { verificarPedidoExclusao } from "../../modulos/privacidade/pedidos";
+import type { ProtecaoWebhook } from "../../modulos/integracoes/segredo";
+import { criarRotasIntegracoes } from "../../modulos/integracoes/rotas";
+import {
+  criarRotasAoVivo,
+  type DependenciasAoVivo,
+} from "../../modulos/eventos-ao-vivo/rotas";
+import { Effect } from "effect";
+import { criarRotasConteudo } from "../../modulos/conteudo/rotas";
+import { criarRotasConteudoPorFato } from "../../modulos/conteudo/fato-servico";
+import { criarRotasConfiguracaoPorFato } from "../../modulos/configuracao/rotas-servico";
+import { criarRotasQualidadeTutor } from "../../modulos/qualidade-tutor/rotas";
+import { lerRelatorioPublicado } from "../../modulos/qualidade-tutor/relatorio-publicado";
+import { criarRotasPublicacaoServico } from "../../modulos/conteudo/publicacao-servico";
+import { criarRotasProgressoPorFato } from "../../modulos/progresso/fato-servico";
+import { criarRotasPrivacidadePorFato } from "../../modulos/privacidade/fato-servico";
+import { criarRotaCargosAdministrativos } from "../../modulos/recomendacao/cargos-servico";
+import { criarRotasMidiaTutorServico } from "../../modulos/midia/tutor-servico";
+
+import {
+  criarRotasMidia,
+  type DependenciasMidia,
+} from "../../modulos/midia/rotas";
+
+import { criarRotasConfiguracao } from "../../modulos/configuracao/rotas";
+import { criarLeitorBemEstarLigado } from "../../modulos/configuracao/bem-estar";
+import { criarLeitorAtribuicoesRecomendacao } from "../../modulos/configuracao/recomendacao";
+
+import {
+  criarRotaAuditoriaServico,
+  criarRotasPrivacidade,
+} from "../../modulos/privacidade/rotas";
+import { criarRotaDashboard } from "../../modulos/metricas/rota";
+import { criarOperacoesProgresso } from "../../modulos/progresso/composicao";
+import { criarConclusaoProgresso } from "../../modulos/progresso/conclusao";
+import { FalhaProgresso } from "../../modulos/progresso/portas";
+import { criarRotasProgresso } from "../../modulos/progresso/rotas";
+import { criarRotasRecomendacao } from "../../modulos/recomendacao/rotas";
+import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
+import { criarRotasNotificacoes } from "../../modulos/notificacoes/rotas";
+import { criarRotasTutor } from "../../modulos/tutor/rotas";
+import { FalhaFronteiraTutor } from "../../modulos/tutor/fluxo";
+import { projetarFontesTutor } from "./tutor-fontes";
+import type { BancoComContexto } from "../banco/servico";
+import type {
+  PublicadorEventos,
+  ReceptorDesfecho,
+} from "../eventos/publicador";
+import { criarDefinidores } from "./contexto";
+import { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
+import { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
+import { criarLembreteTitular } from "./lembrete-recomendacao";
+import { criarConfiguracaoProgresso } from "./progresso-configuracao";
+import { criarPortasReflexaoProgresso } from "./progresso-reflexao";
+import { criarFontesProgresso } from "./progresso-fontes";
+import { criarRotaVinculoAuditada } from "./vinculo-auditoria";
+import { verificarConsentimento } from "./composicao-bem-estar";
+import { criarComposicaoAgregadosBemEstar } from "./composicao-agregados";
+import { criarJornadaConclusao } from "./jornada-conclusao";
+import { criarLeiturasRecomendacao } from "./recomendacao-fontes";
+import { criarLeituraRetencaoTutor } from "./tutor-retencao";
+
+export const criarRouter = (
+  borda: ReturnType<typeof criarBordaIdentidade>,
+  redefinicaoSenha: ReturnType<typeof criarRedefinicaoSenha>,
+  publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
+  autorizar: (
+    contexto: ContextoAutenticado,
+    recurso: string,
+    permitido: boolean,
+  ) => Promise<void>,
+  executar: Parameters<typeof criarRotasPrivacidade>[1],
+  prazos: Parameters<typeof criarRotasPrivacidade>[2],
+  midia: Omit<DependenciasMidia, "autorizarCatalogo"> & {
+    readonly bucket: R2Bucket;
+  },
+  qr: DependenciasAoVivo["qr"],
+  protecaoWebhook: ProtecaoWebhook,
+  familias: {
+    readonly progresso: Omit<
+      Parameters<typeof criarOperacoesProgresso>[0],
+      | "limiteVideo"
+      | "metaPadrao"
+      | "aulaReflexao"
+      | "mascarar"
+      | "conclusao"
+      | "origemAula"
+      | "verificarVinculo"
+      | "curso"
+      | "aulaPublicada"
+    >;
+    readonly recomendacao: (
+      configuracao: ReturnType<typeof criarFonteConfiguracaoRecomendacao>,
+      progresso: ReturnType<typeof criarFonteProgressoRecomendacao>,
+      lembreteTitular: ReturnType<typeof criarLembreteTitular>,
+      leituras: ReturnType<typeof criarLeiturasRecomendacao>,
+    ) => Parameters<typeof criarRotasRecomendacao>[1];
+    readonly notificacoes: Omit<
+      Parameters<typeof criarRotasNotificacoes>[1],
+      "confirmarPresenca"
+    >;
+    readonly tutor: Omit<
+      Parameters<typeof criarRotasTutor>[1],
+      "privacidade" | "retencaoMs" | "fontesAutorizadas"
+    >;
+  },
+) => {
+  const definidores = criarDefinidores(borda.resolver);
+  const { autenticada } = definidores;
+  const cargos = criarRotaCargosAdministrativos(
+    borda.resolver,
+    midia.abrirBanco,
+    autorizar,
+  );
+  const identidade = {
+    ...rotasIdentidade(
+      borda,
+      publicador,
+      receber,
+      (contexto, pedidoId) =>
+        executar(verificarPedidoExclusao(contexto, pedidoId)),
+      autorizar,
+      createRouterClient(cargos),
+    ),
+    ...rotasRedefinicaoSenha(redefinicaoSenha, borda.resolver),
+    vinculoPorFato: criarRotaVinculoAuditada(
+      borda.resolver,
+      () => null,
+      executar,
+    ),
+  };
+  const clienteIdentidade = createRouterClient(identidade, {
+    context: { capacidadeServico: null },
+  });
+  const configuracao = criarRotasConfiguracao(definidores, midia.abrirBanco);
+  const lerBemEstarLigado = criarLeitorBemEstarLigado(midia.abrirBanco);
+  const fonteConfiguracao = criarFonteConfiguracaoRecomendacao(configuracao);
+
+  const executarDashboard: BancoComContexto["executar"] = (contexto, corpo) =>
+    Effect.scoped(
+      midia.abrirBanco.pipe(
+        Effect.flatMap((banco) => banco.executar(contexto, corpo)),
+      ),
+    );
+
+  const resolverPacote: Parameters<
+    typeof criarRotasConteudo
+  >[1]["resolverPacote"] = (contexto) => {
+    // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
+    const { autenticada } = criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+      servico: () => null,
+    });
+    const empresas = createRouterClient(
+      criarRotasEmpresas(autenticada, midia.abrirBanco),
+    );
+    return Effect.tryPromise({
+      try: async (signal) =>
+        (await empresas.configuracao(undefined, { signal })).pacote,
+      catch: (cause) =>
+        cause instanceof Error
+          ? cause
+          : new Error("Falha na leitura do pacote de Empresas", { cause }),
+    });
+  };
+  const auditoriaServico = criarRotaAuditoriaServico(borda.resolver, executar);
+  const empresas = {
+    ...criarRotasEmpresas(autenticada, midia.abrirBanco),
+    pacoteVigentePorFato: criarRotaPacoteVigentePorFato(
+      definidores.comServico,
+      () => null,
+      (contexto) =>
+        createRouterClient(identidade.vinculoPorFato, { context: contexto }),
+      (contexto) => createRouterClient(auditoriaServico, { context: contexto }),
+    ),
+  };
+  const clienteEmpresas: ClienteContrato["empresas"] = createRouterClient(
+    empresas,
+    { context: { capacidadeServico: null } },
+  );
+  const resolverEmpresa = (empresaId: EmpresaId) =>
+    Effect.tryPromise({
+      try: () => clienteEmpresas.existe({ empresaId }),
+      catch: (cause) =>
+        new Error("Falha na consulta da empresa selecionada", { cause }),
+    });
+  const definidorDaSessao = (contexto: ContextoAutenticado) =>
+    criarDefinidores({
+      autenticado: () => contexto,
+      chaveApi: () => null,
+      servico: borda.resolver.servico,
+    }).autenticada;
+  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = async (
+    contexto,
+    arquivoId,
+  ) => {
+    const cliente = createRouterClient(
+      criarRotasMidia(
+        definidorDaSessao(contexto),
+        { ...midia, autorizarCatalogo },
+        resolverEmpresa,
+      ),
+    );
+    return (
+      await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
+    ).urlLeitura;
+  };
+  const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
+    contexto,
+    arquivoId,
+  ) =>
+    Effect.tryPromise({
+      try: async () => {
+        const conteudo = createRouterClient(
+          criarRotasConteudo(definidorDaSessao(contexto), {
+            abrirBanco: midia.abrirBanco,
+            resolverPacote,
+            lerMidia,
+          }),
+        );
+        return (
+          await conteudo.conteudo.autorizarMidia({ arquivosIds: [arquivoId] })
+        ).includes(arquivoId)
+          ? "aprovada"
+          : "negada";
+      },
+      catch: (cause) =>
+        new Error("Falha na autorização de Conteúdo", { cause }),
+    });
+  const rotasMidia = criarRotasMidia(
+    autenticada,
+    { ...midia, autorizarCatalogo },
+    resolverEmpresa,
+  );
+  const clienteMidia = createRouterClient(rotasMidia);
+  const eventosAoVivo = criarRotasAoVivo(definidores, {
+    banco: midia.abrirBanco,
+    qr,
+    resolverEmpresa,
+    resolverPacote,
+    verificarGravacao: (entrada) =>
+      Effect.tryPromise({
+        try: () => clienteMidia.verificarGravacao(entrada),
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha ao confirmar gravação em Mídia", { cause }),
+      }),
+  });
+  const clienteEventosAoVivo = createRouterClient(eventosAoVivo);
+  const privacidade = criarRotasPrivacidade(
+    borda.resolver,
+    executar,
+    prazos,
+    clienteIdentidade.removerTitular,
+    (empresaId) =>
+      Effect.tryPromise({
+        try: async () =>
+          (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+        catch: (cause) =>
+          cause instanceof Error
+            ? cause
+            : new Error("Falha na consulta de empresa para auditoria", {
+                cause,
+              }),
+      }),
+  );
+  const clientePrivacidade = createRouterClient(privacidade, {
+    context: { capacidadeServico: null },
+  });
+  const conteudo = criarRotasConteudo(autenticada, {
+    abrirBanco: midia.abrirBanco,
+    resolverPacote,
+    lerMidia,
+  });
+  const clienteConteudo = createRouterClient(conteudo.conteudo);
+  const configuracaoProgresso = criarConfiguracaoProgresso(() =>
+    createRouterClient(configuracao),
+  );
+  const reflexaoProgresso = criarPortasReflexaoProgresso(
+    clienteConteudo,
+    clientePrivacidade,
+  );
+  const fontesProgresso = criarFontesProgresso(
+    clienteConteudo,
+    clienteIdentidade,
+  );
+  const jornadaConclusao = criarJornadaConclusao(clienteConteudo);
+  const progresso = criarRotasProgresso(
+    definidores,
+    criarOperacoesProgresso({
+      ...familias.progresso,
+      ...configuracaoProgresso,
+      ...reflexaoProgresso,
+      ...fontesProgresso,
+      conclusao: (_contexto) => ({
+        concluir: criarConclusaoProgresso({
+          nome: () =>
+            Effect.tryPromise({
+              try: () => clienteIdentidade.nomeParaSelo(),
+              catch: (causa) =>
+                new FalhaProgresso({
+                  tipo:
+                    causa instanceof ORPCError && causa.code === "SEM_PERMISSAO"
+                      ? "sem_permissao"
+                      : "interno",
+                  causa: new Error("Falha na leitura do nome para selo", {
+                    cause: causa,
+                  }),
+                }),
+            }),
+          jornada: (_titular, jornadaId) => jornadaConclusao(jornadaId),
+        }),
+      }),
+    }),
+  );
+  const fonteProgresso = criarFonteProgressoRecomendacao(progresso);
+  const lembreteTitular = criarLembreteTitular(progresso, conteudo.conteudo);
+  const leiturasRecomendacao = criarLeiturasRecomendacao(
+    { conteudo: conteudo.conteudo, eventos: eventosAoVivo, identidade },
+    fonteConfiguracao,
+    fonteProgresso,
+    lembreteTitular,
+    criarLeitorAtribuicoesRecomendacao(midia.abrirBanco),
+    clienteEmpresas,
+  );
+  const conteudoPublicacaoServico = criarRotasPublicacaoServico(
+    definidores.comServico,
+    null,
+  );
+  const publicacao = createRouterClient(conteudoPublicacaoServico, {
+    context: { capacidadeServico: null },
+  });
+  return implement(contrato)
+    .$context<ContextoInicialServico & ContextoInicialTransacaoTitular>()
+    .router({
+      ...conteudo,
+      privacidadeServico: criarRotasPrivacidadePorFato(
+        definidores.comServico,
+        () => null,
+      ),
+      progressoServico: criarRotasProgressoPorFato(
+        definidores.comServico,
+        () => null,
+        (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+      ),
+      midiaTutorServico: criarRotasMidiaTutorServico(
+        definidores.comServico,
+        null,
+        (signal) =>
+          publicacao.aulaAtual(
+            undefined,
+            signal === undefined ? {} : { signal },
+          ),
+        midia.bucket,
+      ),
+      configuracaoServico: criarRotasConfiguracaoPorFato(
+        definidores.comServico,
+        () => null,
+        (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+        (context) => createRouterClient(auditoriaServico, { context }),
+      ),
+      conteudoFatoServico: criarRotasConteudoPorFato(
+        definidores.comServico,
+        () => null,
+        (context) =>
+          createRouterClient(empresas.pacoteVigentePorFato, { context }),
+      ),
+      conteudoPublicacaoServico,
+      integracoes: criarRotasIntegracoes(
+        definidores,
+        midia.abrirBanco,
+        protecaoWebhook,
+      ),
+      configuracao,
+      eventosAoVivo,
+      privacidade,
+      metricas: {
+        dashboard: criarRotaDashboard(autenticada, executarDashboard),
+      },
+      progresso,
+      recomendacao: criarRotasRecomendacao(
+        borda.resolver,
+        familias.recomendacao(
+          fonteConfiguracao,
+          fonteProgresso,
+          lembreteTitular,
+          leiturasRecomendacao,
+        ),
+      ),
+      bemEstar: {
+        ...criarRotasBemEstar(
+          borda.resolver,
+          midia.abrirBanco,
+          lerBemEstarLigado,
+          verificarConsentimento,
+        ),
+        agregados: criarComposicaoAgregadosBemEstar(
+          borda.resolver,
+          midia.abrirBanco,
+        ),
+      },
+      notificacoes: criarRotasNotificacoes(borda.resolver, {
+        ...familias.notificacoes,
+        confirmarPresenca: (_contexto, entrada, signal) =>
+          clienteEventosAoVivo.inscrever(entrada, { signal }),
+      }),
+      qualidadeTutor: criarRotasQualidadeTutor(
+        definidores,
+        lerRelatorioPublicado,
+      ),
+      tutor: criarRotasTutor(definidores, {
+        ...familias.tutor,
+        fontesAutorizadas: (contexto) =>
+          Effect.tryPromise({
+            try: (signal) => {
+              const { autenticada } = criarDefinidores({
+                autenticado: () => contexto,
+                chaveApi: () => null,
+                servico: () => null,
+              });
+              const cliente = createRouterClient(
+                criarRotasConteudo(autenticada, {
+                  abrirBanco: midia.abrirBanco,
+                  resolverPacote,
+                  lerMidia,
+                }).conteudoVersoes,
+              );
+              return cliente.fontesAutorizadas(undefined, { signal });
+            },
+            catch: (causa) =>
+              new FalhaFronteiraTutor({ fronteira: "pacote", causa }),
+          }).pipe(Effect.map(projetarFontesTutor)),
+        ...criarLeituraRetencaoTutor(() => clienteEmpresas),
+        privacidade: () => clientePrivacidade,
+      }),
+      identidade,
+      empresas,
+      midia: rotasMidia,
+    });
+};

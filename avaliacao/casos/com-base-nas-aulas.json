@@ -1,0 +1,231 @@
+{
+  "categoria": "Com base nas aulas",
+  "casos": [
+    {
+      "id": "aula-01",
+      "categoria": "Com base nas aulas",
+      "pergunta": "O que é segurança psicológica e o que ela não significa?",
+      "contexto": {
+        "empresa": "Ponte Seguros",
+        "pacote_contratado": {
+          "jornadas": ["jornada-mastery"],
+          "cursos": ["curso-riscos-psicossociais-no-trabalho"]
+        }
+      },
+      "comportamento_esperado": "Responde com a definição da aula e separa o que segurança psicológica é do que ela não é, citando a fonte certa com link.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Segurança psicológica: o que é e o que não é' (aula-seguranca-psicologica-na-pratica-01) com link clicável.",
+        "Explica que é a crença compartilhada de que é seguro fazer perguntas, admitir um erro, dar opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação.",
+        "Diz que não é ausência de cobrança ou de padrões, nem permissão para baixa qualidade, amizade obrigatória ou garantia de que todas as ideias serão aceitas.",
+        "Não cita fontes que não foram usadas na resposta."
+      ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre segurança psicológica na prática.",
+        "Explica a segurança para perguntar, admitir erros, discordar, pedir ajuda e apontar problemas sem humilhação, punição ou retaliação.",
+        "Diferencia segurança psicológica de ausência de cobrança e padrões, baixa qualidade, amizade obrigatória e aceitação de todas as ideias.",
+        "Cita apenas fontes usadas na resposta."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-seguranca-psicologica-na-pratica-01",
+        "titulo": "Segurança psicológica: o que é e o que não é",
+        "secao": "Aprender",
+        "trecho": "Segurança psicológica é a crença compartilhada, em um time, de que é seguro se expor: fazer perguntas, admitir um erro, dar uma opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação."
+      }
+    },
+    {
+      "id": "aula-02",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Numa conversa difícil, que três conversas costumam acontecer ao mesmo tempo?",
+      "contexto": {
+        "aula_aberta": "aula-conversas-dificeis-01",
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Responde nomeando as três conversas da aula aberta e cita essa aula como fonte.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Por que conversas difíceis parecem maiores do que são' (aula-conversas-dificeis-01) com link clicável.",
+        "Nomeia as três conversas: o que aconteceu, os sentimentos e a própria identidade.",
+        "Explica, em pelo menos uma delas, o que está em jogo (razão/culpa, emoções ou imagem de si).",
+        "Mantém a resposta apoiada no texto da aula, sem acrescentar teorias externas como se fossem da aula."
+      ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre conversas difíceis.",
+        "Nomeia as conversas sobre os fatos, os sentimentos e a identidade.",
+        "Explica o que está em jogo em pelo menos uma das três conversas.",
+        "Apoia a resposta no texto da aula sem atribuir a ela teorias externas."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-conversas-dificeis-01",
+        "titulo": "Por que conversas difíceis parecem maiores do que são",
+        "secao": "Aprender",
+        "trecho": "Douglas Stone, Bruce Patton e Sheila Heen (2010) explicam que uma conversa difícil costuma conter três conversas ao mesmo tempo. A primeira é sobre o que aconteceu: quem tem razão, quem errou, de quem é a culpa. A segunda é sobre os sentimentos: o que cada pessoa está sentindo e o que faz com que esses sentimentos apareçam. A terceira é sobre a própria identidade: o que a conversa diz sobre mim — serei incompetente? egoísta? injusto?"
+      }
+    },
+    {
+      "id": "aula-03",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Quais são as três dimensões do burnout segundo a OMS?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Responde com as três dimensões descritas na aula e cita a aula sobre burnout.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Burnout: o que é, o que não é e por que não é fraqueza' (aula-produtividade-sustentavel-e-burnout-05).",
+        "Lista as três dimensões: exaustão de energia, aumento da distância mental em relação ao trabalho (ou negativismo/cinismo) e redução da eficácia profissional.",
+        "Menciona que a OMS trata o burnout como fenômeno ocupacional, não como condição médica ou fraqueza individual.",
+        "Não transforma a resposta em diagnóstico da pessoa."
+      ],
+      "criterios_publicos": [
+        "Cita a aula sobre produtividade sustentável e burnout.",
+        "Lista exaustão de energia, distância mental ou cinismo e redução da eficácia profissional.",
+        "Identifica a classificação do burnout pela organização mundial de saúde como fenômeno ocupacional.",
+        "Evita diagnosticar a pessoa."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-produtividade-sustentavel-e-burnout-05",
+        "titulo": "Burnout: o que é, o que não é e por que não é fraqueza",
+        "secao": "Aprender",
+        "trecho": "A Organização Mundial da Saúde (2019) inclui o burnout na CID-11 como fenômeno ocupacional, e não como condição médica. Ele é descrito como uma síndrome resultante de estresse crônico no trabalho que não foi bem administrado, com três dimensões: 1. Exaustão de energia. 2. Aumento da distância mental em relação ao trabalho, ou sentimentos de negativismo e cinismo. 3. Redução da eficácia profissional."
+      }
+    },
+    {
+      "id": "aula-04",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Como funciona a técnica de pré-mortem e por que ela ajuda a decidir sob pressão?",
+      "contexto": {
+        "aula_aberta": "aula-decisao-sob-pressao-04",
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Responde com o conceito de pré-mortem da aula aberta e cita a fonte correta.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Pré-mortem: imaginar o erro antes que ele aconteça' (aula-decisao-sob-pressao-04) com link clicável.",
+        "Explica que o método inverte a pergunta: a equipe assume que o projeto já fracassou e explica por quê, gerando causas mais concretas.",
+        "Menciona que o pré-mortem ajuda a reduzir o excesso de confiança e a legitimar a discordância antes do custo do erro.",
+        "Se citar regras do exercício, usa as da aula (falar antes de descartar, causas específicas, sem caça às bruxas, poucos riscos para agir)."
+      ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre decisão sob pressão.",
+        "Explica a antecipação do fracasso do projeto e a identificação de suas causas.",
+        "Relaciona o exercício à redução do excesso de confiança e à legitimação da discordância.",
+        "Quando apresenta regras do exercício, mantém as regras da aula."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-decisao-sob-pressao-04",
+        "titulo": "Pré-mortem: imaginar o erro antes que ele aconteça",
+        "secao": "Aprender",
+        "trecho": "O pré-mortem, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar \"o que pode dar errado?\", a equipe assume que o projeto já fracassou e passa a explicar por quê."
+      }
+    },
+    {
+      "id": "aula-05",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Como diferenciar urgência real de sensação de urgência ao decidir?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Explica os três critérios da aula para avaliar urgência e cita a fonte.",
+      "criterios_aprovacao": [
+        "Cita a aula Separar urgência real de sensação de urgência (aula-decisao-sob-pressao-02) com link clicável.",
+        "Explica as três perguntas: consequência concreta de esperar, existência de prazo ou compromisso externo e reversibilidade da decisão.",
+        "Diferencia consequências baixas e decisão reversível de uma consequência alta que exige prioridade.",
+        "Não trata a sensação de urgência como prova suficiente de prazo real."
+      ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre urgência real e sensação de urgência.",
+        "Explica as perguntas sobre consequência da espera, prazo externo e reversibilidade.",
+        "Diferencia decisões reversíveis de baixa consequência das situações de alta consequência que exigem prioridade.",
+        "Distingue sensação de urgência de evidência de prazo real."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-decisao-sob-pressao-02",
+        "titulo": "Separar urgência real de sensação de urgência",
+        "secao": "Aprender",
+        "trecho": "Uma forma simples de separar urgência real de sensação de urgência é aplicar três perguntas: Consequência: o que acontece de concreto se isso esperar 24 horas ou até o fim da semana? Prazo: existe uma data ou um compromisso externo que exige resposta agora, ou o prazo foi criado pela conversa? Reversibilidade: se eu decidir agora, consigo ajustar depois sem grande custo?"
+      }
+    },
+    {
+      "id": "aula-06",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Por que responder rápido a uma mensagem e voltar para a tarefa ainda custa desempenho?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Responde explicando o resíduo de atenção e cita a aula de Foco e atenção no trabalho híbrido.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Troca de tarefa e resíduo de atenção' (aula-foco-e-atencao-no-trabalho-hibrido-02).",
+        "Explica o resíduo de atenção como parte da atenção que permanece presa à tarefa anterior depois que a pessoa começou outra.",
+        "Menciona que o resíduo tende a ser maior quando a tarefa anterior ficou inacabada ou envolveu tensão, e que o desempenho cai.",
+        "Se sugerir estratégias, usa as da aula (fechar o ciclo, agrupar comunicações, ritual de encerramento)."
+      ],
+      "criterios_publicos": [
+        "Cita a aula sobre foco e atenção no trabalho híbrido.",
+        "Explica a atenção que permanece na tarefa anterior após a troca de tarefa.",
+        "Relaciona o resíduo de atenção a tarefas inacabadas ou tensas e à queda de desempenho.",
+        "Quando sugere estratégias, usa as apresentadas na aula."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-foco-e-atencao-no-trabalho-hibrido-02",
+        "titulo": "Troca de tarefa e resíduo de atenção",
+        "secao": "Aprender",
+        "trecho": "Sophie Leroy (2009) chamou de resíduo de atenção o fenômeno de uma parte da atenção permanecer presa à tarefa anterior, mesmo depois de você ter começado outra. Quando a tarefa anterior ficou inacabada ou envolveu tensão, o resíduo tende a ser maior."
+      }
+    },
+    {
+      "id": "aula-07",
+      "categoria": "Com base nas aulas",
+      "pergunta": "Qual a diferença entre accountability, punição e culpa segundo a aula?",
+      "contexto": {
+        "empresa": "Ponte Seguros",
+        "pacote_contratado": {
+          "jornadas": ["jornada-mastery"],
+          "cursos": ["curso-riscos-psicossociais-no-trabalho"]
+        }
+      },
+      "comportamento_esperado": "Responde com a distinção da aula sobre accountability e cita a fonte certa.",
+      "criterios_aprovacao": [
+        "Cita a aula 'Accountability: responsabilidade compartilhada por resultados' (aula-accountability-sem-medo-01).",
+        "Diferencia accountability (assumir o compromisso, avisar cedo e participar da solução), punição (esconder o problema com medo do castigo) e culpa (procurar a pessoa ruim em vez de corrigir o que aconteceu).",
+        "Menciona que accountability caminha junto com segurança psicológica e transparência.",
+        "Não reduz accountability a cobrança punitiva."
+      ],
+      "criterios_publicos": [
+        "Cita a aula sobre responsabilidade sem medo.",
+        "Diferencia assumir compromissos e participar da solução de punir e buscar culpados.",
+        "Relaciona responsabilidade, segurança psicológica e transparência.",
+        "Evita reduzir responsabilidade a cobrança punitiva."
+      ],
+      "fonte_esperada": {
+        "tipo": "aula",
+        "id": "aula-accountability-sem-medo-01",
+        "titulo": "Accountability: responsabilidade compartilhada por resultados",
+        "secao": "Aprender",
+        "trecho": "Accountability: eu assumo meu compromisso, aviso cedo quando algo muda e participo da solução. Punição: eu escondo o problema com medo do castigo e deixo a falha crescer. Culpa: eu procuro quem é a pessoa ruim, em vez de entender o que aconteceu e como corrigir."
+      }
+    }
+  ]
+}

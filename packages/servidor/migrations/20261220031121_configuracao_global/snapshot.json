@@ -1,0 +1,295 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "31749118-a394-4885-92a6-0f4a932cd639",
+  "prevIds": [
+    "ab2bcde8-4883-4b38-91b3-0095c1eacef2",
+    "c811c3ca-d162-484a-b2d2-7d027c40b25e",
+    "13cc02e9-2377-42fa-9cec-9c903bcab72b",
+    "c4d642f5-ff6c-4433-879d-04d3afa70a2d"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "empresa_id"
+      ],
+      "writes": [
+        "s|colprop|public.eventos_recebidos.empresa_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.empresa_id"
+      ],
+      "sqlHash": "145113a1196f400b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_saida",
+        "empresa_id"
+      ],
+      "writes": [
+        "s|colprop|public.eventos_saida.empresa_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|col|public.eventos_saida.empresa_id"
+      ],
+      "sqlHash": "7714ae3a98138bc1"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|ck|public.eventos_recebidos.eventos_recebidos_global_so_configuracao",
+        "n|ck|public.eventos_recebidos.eventos_recebidos_global_so_configuracao",
+        "e|ck|public.eventos_recebidos.eventos_recebidos_global_so_configuracao",
+        "n|con|public.eventos_recebidos.eventos_recebidos_global_so_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.empresa_id",
+        "n|col|public.eventos_recebidos.tipo"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_saida"
+      ],
+      "writes": [
+        "s|ck|public.eventos_saida.eventos_saida_global_so_configuracao",
+        "n|ck|public.eventos_saida.eventos_saida_global_so_configuracao",
+        "e|ck|public.eventos_saida.eventos_saida_global_so_configuracao",
+        "n|con|public.eventos_saida.eventos_saida_global_so_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|col|public.eventos_saida.empresa_id",
+        "n|col|public.eventos_saida.tipo"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|pol|public.eventos_recebidos.eventos_recebidos_global_configuracao",
+        "n|pol|public.eventos_recebidos.eventos_recebidos_global_configuracao",
+        "e|pol|public.eventos_recebidos.eventos_recebidos_global_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.eventos_recebidos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_saida"
+      ],
+      "writes": [
+        "s|pol|public.eventos_saida.eventos_saida_global_configuracao",
+        "n|pol|public.eventos_saida.eventos_saida_global_configuracao",
+        "e|pol|public.eventos_saida.eventos_saida_global_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.eventos_saida"
+      ]
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|pol|public.eventos_recebidos.eventos_recebidos_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "428c3efabb69fc27"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_saida"
+      ],
+      "writes": [
+        "s|pol|public.eventos_saida.eventos_saida_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "df5e22673cdcc98d"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "sobrescritas_configuracao"
+      ],
+      "writes": [
+        "s|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_leitura"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "42831cbd530c6a63"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "sobrescritas_configuracao"
+      ],
+      "writes": [
+        "s|pol|public.sobrescritas_configuracao.sobrescritas_configuracao_alteracao"
+      ],
+      "reads": [
+        "n|tbl|public.sobrescritas_configuracao",
+        "n|sch|public",
+        "n|role|mind_app"
+      ],
+      "sqlHash": "5550480706c467d2"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "eventos_recebidos_global_so_configuracao",
+        "value": "\"empresa_id\" is not null or \"tipo\" = 'configuracao.alterada'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_saida",
+        "name": "eventos_saida_global_so_configuracao",
+        "value": "\"empresa_id\" is not null or \"tipo\" = 'configuracao.alterada'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "eventos_recebidos_global_configuracao",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"eventos_recebidos\".\"empresa_id\" is null and \"eventos_recebidos\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "withCheck": "\"eventos_recebidos\".\"empresa_id\" is null and \"eventos_recebidos\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_saida",
+        "name": "eventos_saida_global_configuracao",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"eventos_saida\".\"empresa_id\" is null and \"eventos_saida\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "withCheck": "\"eventos_saida\".\"empresa_id\" is null and \"eventos_saida\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"eventos_recebidos\",\"empresa_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"eventos_saida\",\"empresa_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"eventos_recebidos\",\"eventos_recebidos_por_empresa\"]",
+      "set": {
+        "using": "\"eventos_recebidos\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"eventos_recebidos\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"eventos_saida\",\"eventos_saida_por_empresa\"]",
+      "set": {
+        "using": "\"eventos_saida\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"eventos_saida\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"sobrescritas_configuracao\",\"sobrescritas_configuracao_leitura\"]",
+      "set": {
+        "using": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or ((\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null) and ((current_setting('app.escopo', true) = 'configuracao-global') or nullif(current_setting('app.empresa_id', true), '') is not null))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"sobrescritas_configuracao\",\"sobrescritas_configuracao_alteracao\"]",
+      "set": {
+        "using": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or ((\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null) and (current_setting('app.escopo', true) = 'configuracao-global'))",
+        "withCheck": "(\"sobrescritas_configuracao\".\"camada\" <> 'global' and \"sobrescritas_configuracao\".\"empresa_id\" = current_setting('app.empresa_id', true)) or ((\"sobrescritas_configuracao\".\"camada\" = 'global' and \"sobrescritas_configuracao\".\"empresa_id\" is null) and (current_setting('app.escopo', true) = 'configuracao-global'))"
+      }
+    }
+  ]
+}

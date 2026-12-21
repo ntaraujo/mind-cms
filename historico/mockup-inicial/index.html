@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup da plataforma de trilhas</title>
+<meta name="claude:search" content="Protótipo HTML clicável de uma plataforma de cursos com trilhas, com telas do aluno e do administrador. Navega entre login, catálogo por jornadas, aula, tutor com IA que cita fontes, painel de métricas, gestão de cursos e privacidade. Lembra um LMS ou área de membros, com um mapa que liga cada tela aos requisitos do case.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1d26);--soft:light-dark(#eef4f6,#11303d);--line:light-dark(#d8e3e8,#1f4656);--ink:light-dark(#0c2430,#e8f1f4);--mute:light-dark(#4f6873,#9bb4be);--deep:#0f3b4c;--acc:#ff6a4d;--ok:light-dark(#1f7a55,#5fd3a0);--warn:light-dark(#a35a00,#ffb357)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .4em}h1{font-size:clamp(26px,4vw,38px);font-weight:800}h2{font-size:21px;font-weight:700}h3{font-size:16px;font-weight:700}
+p{margin:0 0 .8em}a{color:inherit}.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}input,select,textarea{font-size:16px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
+.btn{background:var(--acc);border-color:var(--acc);color:#fff}.btn2{background:var(--deep);border-color:var(--deep);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px}
+.brand{font-weight:800;font-size:18px;margin-inline-end:auto;display:flex;gap:10px;align-items:center}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:inline-block}
+.brand small{font-weight:500;opacity:.75;font-size:13px}
+.seg{display:flex;background:#ffffff1f;border-radius:12px;padding:3px}
+.seg button{border:0;background:transparent;color:#fff;min-height:38px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--deep)}
+.top .map{background:transparent;color:#fff;border-color:#ffffff55}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 62px)}
+nav.side{background:var(--soft);border-inline-end:1px solid var(--line);padding:16px 10px;position:sticky;top:62px;height:calc(100vh - 62px);overflow:auto}
+nav.side h4{font-size:12px;color:var(--mute);margin:14px 10px 6px;font-weight:700}
+nav.side a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;padding:9px 10px;border-radius:9px;font-weight:500;font-size:15px}
+nav.side a[aria-current=page]{background:var(--bg);color:var(--acc);font-weight:700;box-shadow:0 1px 0 var(--line)}
+nav.side a span{font-size:11px;color:var(--mute);font-weight:600;align-self:center}
+main{padding:24px clamp(16px,3vw,36px) 90px;max-width:1240px;width:100%}
+.note{font-size:13px;color:var(--mute);margin:0 0 14px}
+.case{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.case b{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:light-dark(#a8321b,#ffb09f)}
+.case b.x{background:var(--soft);color:var(--mute)}
+@media(max-width:860px){.shell{grid-template-columns:1fr}nav.side{position:fixed;inset:auto 0 0 0;top:auto;height:auto;max-height:46vh;z-index:6;display:none;border-top:1px solid var(--line)}body.navopen nav.side{display:block}.menu{display:inline-flex!important}}
+.menu{display:none;align-items:center;background:transparent;color:#fff;border-color:#ffffff55}
+</style>
+<header class="top">
+  <div class="brand"><i></i>Trilhas <small>mockup do case · dados fictícios</small></div>
+  <div class="seg" role="group" aria-label="Perfil do protótipo">
+    <button id="as-aluno" aria-pressed="true">Aluno</button>
+    <button id="as-admin" aria-pressed="false">Administrador</button>
+  </div>
+  <button class="map" id="go-map">Mapa do case</button>
+  <button class="menu" id="menu">Telas</button>
+</header>
+<div class="shell">
+<nav class="side" id="side" aria-label="Telas"></nav>
+<main id="view"></main>
+</div>
+
+<style>
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg)}
+.soft{background:var(--soft);border-color:transparent}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.j-flow{--j:#ff6a4d}.j-focus{--j:#2a9dc4}.j-mastery{--j:#7b5cd6}
+.jtag{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--j) 18%,transparent);color:var(--j)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--j,var(--acc));border-radius:9px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{margin-inline-start:auto}
+.kpi{font-size:34px;font-weight:800;line-height:1}.kpi small{font-size:14px;font-weight:600;color:var(--ok);margin-inline-start:6px}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.list li:last-child{border:0}
+.thumb{width:100%;aspect-ratio:16/8;border-radius:12px;background:linear-gradient(135deg,var(--j) 0%,color-mix(in srgb,var(--j) 40%,var(--deep)) 100%);margin-bottom:12px;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:800;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--mute);font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px;background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--warn);font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<style>
+.login{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:72vh;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.login .art{background:var(--deep);color:#fff;padding:36px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.login .art .j{display:grid;gap:10px}.login .art .j div{background:#ffffff14;border-radius:14px;padding:14px 16px;border-inline-start:6px solid var(--j)}
+.login form{padding:36px;display:grid;gap:14px;align-content:center}
+@media(max-width:760px){.login{grid-template-columns:1fr}}
+.player{aspect-ratio:16/9;border-radius:16px;background:radial-gradient(circle at 30% 30%,#1d5a70,#071c25);display:grid;place-items:center;color:#fff}
+.player i{width:72px;height:72px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-style:normal;font-size:26px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}@media(max-width:980px){.lay{grid-template-columns:1fr}}
+.steps{display:flex;gap:8px;flex-wrap:wrap}.steps span{flex:1 1 120px;padding:10px 12px;border-radius:12px;background:var(--soft);font-weight:700;font-size:14px}.steps span.on{background:var(--deep);color:#fff}
+.chat{display:grid;gap:14px}.msg{max-width:78ch;padding:14px 16px;border-radius:16px;background:var(--soft)}.msg.me{justify-self:end;background:var(--deep);color:#fff}
+.red{display:inline-block;background:#000;color:#fff;border-radius:6px;padding:0 6px;font-size:13px;font-weight:700}
+.src{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.src a{font-size:13px;font-weight:700;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:6px 12px;background:var(--bg);color:var(--ink)}
+.guard{border-inline-start:4px solid var(--acc);padding:10px 14px;background:color-mix(in srgb,var(--acc) 9%,transparent);border-radius:8px;font-size:14px}
+.road{display:grid;gap:12px;counter-reset:s}.road .card{border-inline-start:6px solid var(--j)}
+.hbar{display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:10px;align-items:center;margin:8px 0}.hbar .t{font-size:14px}
+</style>
+
+<script>
+{
+const J={flow:{n:'Flow',s:'Você',d:'Regulação sob pressão, foco e resiliência'},focus:{n:'Focus',s:'Trabalho',d:'Propósito, engajamento e produtividade sustentável'},mastery:{n:'Mastery',s:'Time',d:'Segurança psicológica, feedback e accountability'}};
+const C=[
+ {id:'c1',j:'flow',t:'Decisão sob pressão',m:4,a:14,p:72},
+ {id:'c2',j:'flow',t:'Foco e atenção no trabalho híbrido',m:4,a:12,p:30},
+ {id:'c3',j:'flow',t:'Conversas difíceis',m:4,a:16,p:0},
+ {id:'c4',j:'focus',t:'Significado no trabalho',m:4,a:12,p:100},
+ {id:'c5',j:'focus',t:'Produtividade sustentável e burnout',m:4,a:15,p:12},
+ {id:'c6',j:'focus',t:'Riscos psicossociais e NR-1',m:3,a:10,p:0},
+ {id:'c7',j:'mastery',t:'Segurança psicológica na prática',m:4,a:16,p:45},
+ {id:'c8',j:'mastery',t:'Feedback, erro e aprendizagem',m:4,a:13,p:0},
+ {id:'c9',j:'mastery',t:'Accountability sem medo',m:3,a:11,p:0}];
+const jt=k=>`<span class="jtag j-${k}">${J[k].n} · ${J[k].s}</span>`;
+const bar=(p,k)=>`<div class="bar j-${k||'flow'}"><i style="width:${p}%"></i></div>`;
+const tags=a=>`<div class="case">${a.map(x=>x[0]=='~'?`<b class="x">${x.slice(1)}</b>`:`<b>${x}</b>`).join('')}</div>`;
+const card=c=>`<a class="card" href="#curso" style="text-decoration:none"><div class="thumb j-${c.j}">${c.m} módulos · ${c.a} aulas</div>${jt(c.j)}<h3 style="margin-top:8px">${c.t}</h3>${c.p?bar(c.p,c.j)+`<p class="note" style="margin:6px 0 0">${c.p}% concluído</p>`:`<p class="note" style="margin:6px 0 0">Não iniciado</p>`}</a>`;
+
+const P={
+login:{who:'all',g:'Acesso',t:'Login',h:()=>`${tags(['Módulo 1 · Login','Perfis aluno e admin','Segurança 20%'])}
+<div class="login"><div class="art"><div><h1>Aprender, aplicar, refletir.</h1><p style="opacity:.85">Trilhas de liderança e bem-estar para equipes, com um tutor que responde a partir das próprias aulas.</p></div>
+<div class="j">${Object.entries(J).map(([k,v])=>`<div class="j-${k}"><b>${v.n}</b> · ${v.s}<br><small style="opacity:.8">${v.d}</small></div>`).join('')}</div></div>
+<form id="f-login"><h2>Entrar</h2><label>E-mail<input id="l-email" type="email" autocomplete="username" placeholder="voce@empresa.com.br"></label>
+<label>Senha<input type="password" autocomplete="current-password" placeholder="••••••••"></label>
+<button class="btn" type="submit">Entrar</button>
+<div class="row"><a href="#login" class="note">Esqueci minha senha</a><span class="sp note">Contas demo: admin e aluno (enviadas por e-mail)</span></div>
+<p class="guard">A permissão de cada perfil é checada no servidor em toda rota. Um aluno chamando uma rota de admin recebe 403, mesmo que digite o endereço direto.</p></form></div>`},
+
+onboarding:{who:'aluno',g:'Aluno',t:'Perfil inicial',badge:'bônus',h:()=>`${tags(['Bônus · trilha personalizada','Cargo, objetivos, histórico'])}
+<h1>Vamos montar sua trilha</h1><p class="note">Três perguntas. Dá para mudar depois em Perfil e privacidade.</p>
+<div class="grid g2"><div class="card"><h3>Qual é o seu papel hoje?</h3><div class="row">${['Lidero uma equipe','Colaborador individual','RH / People','Diretoria'].map((x,i)=>`<button class="chip" aria-pressed="${i==0}">${x}</button>`).join('')}</div>
+<h3 style="margin-top:18px">O que você quer melhorar?</h3><div class="row">${['Decidir sob pressão','Dar feedback','Evitar burnout no time','Engajar a equipe','Ter conversas difíceis','Cumprir a NR-1'].map((x,i)=>`<button class="chip" aria-pressed="${i==1||i==2}">${x}</button>`).join('')}</div>
+<h3 style="margin-top:18px">Quanto tempo por semana?</h3><select><option>1 a 2 horas</option><option selected>2 a 4 horas</option><option>Mais de 4 horas</option></select></div>
+<div class="card soft"><span class="pill">Recomendação</span><h2 style="margin-top:10px">Comece por Mastery</h2>
+<div class="road">${[['c8','Você lidera uma equipe e quer dar feedback: este curso é o ponto de partida.'],['c7','Já está 45% feito; termina em cerca de 2 semanas.'],['c5','Liga com seu objetivo de evitar burnout no time.']].map(([id,w])=>{const c=C.find(x=>x.id==id);return `<div class="card j-${c.j}" style="padding:12px 14px">${jt(c.j)}<h3 style="margin:6px 0 2px">${c.t}</h3><p class="note" style="margin:0">${w}</p></div>`}).join('')}</div>
+<p class="note" style="margin-top:12px">A regra que escolhe é uma consulta SQL sobre cargo, objetivos e aulas concluídas; o modelo só escreve a justificativa.</p><a class="btn" href="#inicio" style="display:inline-flex;align-items:center;padding:0 16px;border-radius:10px;text-decoration:none;min-height:44px">Ir para o início</a></div></div>`},
+
+inicio:{who:'aluno',g:'Aluno',t:'Início',h:()=>`${tags(['Módulo 2 · Progresso','Bônus · recomendado para você','Mobile'])}
+<h1>Olá, Ana</h1><p class="note">Ana Ribeiro · Coordenadora de operações · Construtora Horizonte</p>
+<div class="grid g2"><a class="card j-mastery" href="#aula" style="text-decoration:none;border-inline-start:6px solid var(--j)"><span class="pill">Continue de onde parou</span><h2 style="margin-top:10px">Segurança psicológica na prática</h2><p>Módulo 2 · Aula 3: A reunião de 1:1 como espaço seguro</p>${bar(45,'mastery')}<p class="note" style="margin-top:6px">45% · faltam 9 aulas</p></a>
+<div class="card soft"><span class="pill">Recomendado para você</span><h3 style="margin-top:10px">Feedback, erro e aprendizagem</h3><p class="note">Porque você lidera uma equipe e marcou "dar feedback". Combina com o que já fez em Segurança psicológica.</p><a href="#curso" class="btn2" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;text-decoration:none">Ver curso</a></div></div>
+<h2 style="margin-top:26px">Suas jornadas</h2><div class="grid g3">${Object.entries(J).map(([k,v])=>{const cs=C.filter(c=>c.j==k),p=Math.round(cs.reduce((s,c)=>s+c.p,0)/cs.length);return `<a class="card j-${k}" href="#jornada" style="text-decoration:none">${jt(k)}<p style="margin:8px 0">${v.d}</p>${bar(p,k)}<p class="note" style="margin:6px 0 0">${p}% · ${cs.length} cursos</p></a>`}).join('')}</div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Atividades da semana</h3><ul class="list"><li><b>Aplicar</b> Fazer uma pergunta aberta na próxima 1:1<span class="sp pill">até sex</span></li><li><b>Refletir</b> O que mudou na conversa?<span class="sp pill">após aplicar</span></li></ul></div>
+<a class="card" href="#tutor" style="text-decoration:none"><h3>Pergunte ao tutor</h3><p class="note">Responde só com base nas aulas e mostra de onde tirou a resposta.</p><input placeholder="Ex.: como começo uma conversa difícil?" readonly></a></div>`},
+
+catalogo:{who:'aluno',g:'Aluno',t:'Catálogo',h:()=>`${tags(['Módulo 2 · Catálogo','Jornadas Flow, Focus, Mastery'])}
+<div class="row"><h1 style="margin:0">Catálogo</h1><input class="sp" style="max-width:320px" placeholder="Buscar curso ou tema"></div>
+<div class="row" style="margin:14px 0 18px"><button class="chip" aria-pressed="true">Todas</button>${Object.values(J).map(v=>`<button class="chip" aria-pressed="false">${v.n}</button>`).join('')}<button class="chip" aria-pressed="false">Vídeo</button><button class="chip" aria-pressed="false">Texto</button></div>
+${Object.keys(J).map(k=>`<h2 style="margin-top:20px">${J[k].n} <span class="note" style="font-weight:500">· ${J[k].d}</span></h2><div class="grid g3">${C.filter(c=>c.j==k).map(card).join('')}</div>`).join('')}`},
+
+jornada:{who:'aluno',g:'Aluno',t:'Jornada',h:()=>`${tags(['Módulo 2 · Trilhas','~Certificado por jornada (extra)'])}
+<div class="card j-mastery" style="background:var(--deep);color:#fff;border:0">${jt('mastery')}<h1 style="margin-top:10px">Mastery · Time</h1><p style="opacity:.85">Três cursos que se somam. Ao concluir a jornada, você recebe um certificado com selo compartilhável.</p>${bar(15,'mastery')}<p style="opacity:.8;font-size:14px;margin-top:6px">15% da jornada · 1 de 3 cursos em andamento</p></div>
+<div class="road" style="margin-top:18px">${C.filter(c=>c.j=='mastery').map((c,i)=>`<a class="card j-mastery" href="#curso" style="text-decoration:none"><div class="row"><span class="pill">Curso ${i+1}</span><span class="sp note">${c.m} módulos · ${c.a} aulas</span></div><h3 style="margin-top:8px">${c.t}</h3>${bar(c.p,'mastery')}</a>`).join('')}
+<div class="card soft"><h3>Certificado da jornada</h3><p class="note" style="margin:0">Liberado ao concluir os três cursos.</p></div></div>`},
+
+curso:{who:'aluno',g:'Aluno',t:'Curso',h:()=>`${tags(['Módulo 2 · Cursos','Aulas em texto ou vídeo','Progresso por aula'])}
+<div class="lay"><div>${jt('mastery')}<h1 style="margin-top:10px">Segurança psicológica na prática</h1><p class="note">4 módulos · 16 aulas · cerca de 5 horas</p>
+${[['Fundamentos',['O que é segurança psicológica','Sinais no dia a dia','Mitos comuns','Reflexão do módulo'],4],['Na rotina do time',['Perguntas que abrem espaço','Reagindo a más notícias','A reunião de 1:1 como espaço seguro','Prática guiada'],2],['Erro e aprendizagem',['Erro honesto x negligência','Retrospectivas sem culpados','Estudo de caso','Reflexão do módulo'],0],['Sustentando no tempo',['Medindo o clima','Rituais','Plano de 30 dias','Encerramento'],0]].map(([m,as,d],mi)=>`<div class="card" style="margin-top:12px"><div class="row"><h3 style="margin:0">Módulo ${mi+1} · ${m}</h3><span class="sp note">${d}/${as.length}</span></div><ul class="list">${as.map((a,i)=>`<li><span class="${i<d?'ok':''}">${i<d?'✓':'○'}</span><a href="#aula">${a}</a><span class="sp pill">${i%2?'Texto':'Vídeo'}</span></li>`).join('')}</ul></div>`).join('')}</div>
+<aside class="grid" style="align-content:start"><div class="card soft"><h3>Seu progresso</h3>${bar(45,'mastery')}<p class="note" style="margin-top:6px">6 de 16 aulas · matriculada em 02/12</p><a href="#aula" class="btn" style="display:flex;justify-content:center;align-items:center;min-height:44px;border-radius:10px;text-decoration:none">Continuar</a></div>
+<div class="card"><h3>Depois deste</h3><p class="note" style="margin:0">Feedback, erro e aprendizagem</p></div></aside></div>`},
+
+aula:{who:'aluno',g:'Aluno',t:'Aula',h:()=>`${tags(['Módulo 2 · Aula','Progresso por aula','Aprender · Aplicar · Refletir'])}
+<p class="note">Segurança psicológica na prática › Módulo 2 › Aula 3</p>
+<div class="lay"><div><div class="player"><i>▶</i></div><h1 style="margin-top:16px">A reunião de 1:1 como espaço seguro</h1>
+<div class="steps" style="margin:12px 0 16px"><span class="on">Aprender</span><span>Aplicar</span><span>Refletir</span></div>
+<p>Uma 1:1 vira espaço seguro quando a pessoa sabe que pode trazer um problema sem ser punida por isso. A aula mostra três movimentos: abrir com uma pergunta genuína, reagir à má notícia com curiosidade e fechar com um próximo passo combinado.</p>
+<div class="card soft"><h3>Aplicar nesta semana</h3><p style="margin:0">Na próxima 1:1, comece com: "O que está difícil agora que eu talvez não esteja vendo?"</p></div>
+<div class="card" style="margin-top:12px"><h3>Refletir</h3><textarea id="refl" rows="3" placeholder="O que você percebeu quando tentou?"></textarea><p class="note" style="margin:6px 0 0">Sua reflexão é privada. Só aparece em análises agregadas e anônimas de grupos com 5 ou mais pessoas.</p></div>
+<div class="row" style="margin-top:16px"><button>← Aula anterior</button><button class="btn sp">Marcar como concluída</button><button>Próxima →</button></div></div>
+<aside class="grid" style="align-content:start"><a class="card soft" href="#tutor" style="text-decoration:none"><h3>Dúvida nesta aula?</h3><p class="note">O tutor já abre com esta aula como contexto.</p><input placeholder="Pergunte ao tutor" readonly></a>
+<div class="card"><h3>Materiais</h3><ul class="list"><li>Roteiro da 1:1<span class="sp pill">Texto</span></li><li>Transcrição da aula<span class="sp pill">Texto</span></li></ul></div></aside></div>`},
+
+tutor:{who:'aluno',g:'Aluno',t:'Tutor com IA',h:()=>`${tags(['Módulo 4 · Tutor com IA','Cita a aula de origem','Diz quando não sabe','LGPD · mascaramento','Limite de uso'])}
+<div class="row"><h1 style="margin:0">Tutor</h1><span class="sp pill">12 de 30 perguntas hoje</span></div>
+<p class="guard" style="margin-top:12px">Antes de qualquer mensagem sair do servidor, nomes, CPF, CNPJ, contatos, chaves e relatos de saúde que identifiquem alguém são mascarados. O provedor de IA nunca recebe o dado original.</p>
+<div class="chat" style="margin-top:16px">
+<div class="msg me">Tenho uma 1:1 com o <span class="red">[NOME]</span> amanhã, CPF <span class="red">[CPF]</span>, ele anda muito ansioso. Como começo sem parecer cobrança?</div>
+<div class="note" style="justify-self:end;margin-top:-8px">2 dados pessoais e 1 menção de saúde mascarados nesta mensagem</div>
+<div class="msg">Pelas aulas, o caminho é abrir com uma pergunta genuína e não com o assunto da entrega. Algo como "O que está difícil agora que eu talvez não esteja vendo?". Se ele trouxer uma má notícia, reaja com curiosidade antes de propor solução, e feche combinando um próximo passo pequeno.
+<div class="src"><a href="#aula">Segurança psicológica na prática · M2 · Aula 3</a><a href="#aula">Conversas difíceis · M1 · Aula 2</a></div></div>
+<div class="msg me">E qual a melhor ação para investir este mês?</div>
+<div class="msg"><b>Não encontrei isso nas aulas.</b> Eu só respondo com base no conteúdo dos cursos. Posso ajudar com algo de liderança, foco ou bem-estar no trabalho?</div></div>
+<form class="row" id="f-chat" style="margin-top:18px"><input id="chat-in" style="flex:1 1 240px" placeholder="Pergunte sobre as aulas"><button class="btn">Enviar</button></form>
+<div class="row" style="margin-top:10px">${['Como dar feedback difícil?','O que é segurança psicológica?','Resumo do módulo 2'].map(x=>`<button class="chip" type="button">${x}</button>`).join('')}</div>`},
+
+progresso:{who:'aluno',g:'Aluno',t:'Meu progresso',h:()=>`${tags(['Módulo 2 · Progresso','~Certificados (extra)'])}
+<h1>Meu progresso</h1><div class="grid g4">${[['Aulas concluídas','38'],['Cursos concluídos','1'],['Horas de estudo','11h'],['Sequência','4 semanas']].map(([a,b])=>`<div class="card soft"><p class="note" style="margin:0">${a}</p><div class="kpi">${b}</div></div>`).join('')}</div>
+<h2 style="margin-top:24px">Cursos</h2><div class="card"><table class="stack"><thead><tr><th>Curso</th><th>Jornada</th><th>Progresso</th><th>Última aula</th></tr></thead><tbody>${C.filter(c=>c.p).map(c=>`<tr><td>${c.t}</td><td>${J[c.j].n}</td><td>${c.p}%</td><td>${c.p==100?'Concluído':'há 2 dias'}</td></tr>`).join('')}</tbody></table></div>
+<h2 style="margin-top:24px">Certificados</h2><div class="grid g3"><div class="card j-focus" style="border-inline-start:6px solid var(--j)"><h3>Significado no trabalho</h3><p class="note">Concluído em 11/12 · selo compartilhável</p><button>Copiar link do selo</button></div></div>`},
+
+privacidade:{who:'aluno',g:'Aluno',t:'Perfil e privacidade',h:()=>`${tags(['LGPD · direitos do titular','Segurança 20%'])}
+<h1>Perfil e privacidade</h1><div class="grid g2"><div class="card"><h3>Perfil</h3><label>Nome<input value="Ana Ribeiro"></label><label style="display:block;margin-top:10px">Cargo<input value="Coordenadora de operações"></label><label style="display:block;margin-top:10px">Objetivos<input value="Dar feedback, evitar burnout no time"></label></div>
+<div class="card"><h3>Seus dados</h3><ul class="list"><li>Baixar uma cópia dos meus dados<button class="sp">Pedir</button></li><li>Corrigir dados<button class="sp">Editar</button></li><li>Apagar minha conta e histórico<button class="sp">Pedir</button></li></ul>
+<h3 style="margin-top:14px">Para que usamos</h3><ul class="list"><li>Progresso e certificados<span class="sp ok">necessário</span></li><li>Recomendações pelo perfil<span class="sp">ligado</span></li><li>Conversas com o tutor guardadas por 30 dias<span class="sp">ligado</span></li></ul></div></div>`},
+
+admin:{who:'admin',g:'Administrador',t:'Dashboard',h:()=>`${tags(['Módulo 3 · Dashboard','Calculado em SQL','Cache no Redis'])}
+<div class="row"><h1 style="margin:0">41% dos matriculados concluíram pelo menos um curso</h1></div>
+<div class="row" style="margin:12px 0 18px"><select style="width:auto"><option>Últimos 30 dias</option><option>Últimos 90 dias</option></select><select style="width:auto"><option>Todas as jornadas</option>${Object.values(J).map(v=>`<option>${v.n}</option>`)}</select><select style="width:auto"><option>Todas as empresas</option><option>Construtora Horizonte</option><option>Banco Aurora</option></select></div>
+<div class="grid g4">${[['Matrículas','248','+31'],['Taxa de conclusão','41%','+4 pp'],['Alunos ativos 7 dias','132','+9'],['Perguntas ao tutor','1.204','+180']].map(([a,b,c])=>`<div class="card"><p class="note" style="margin:0">${a}</p><div class="kpi">${b}<small>${c}</small></div></div>`).join('')}</div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Conclusão por jornada</h3>${[['flow',38],['focus',52],['mastery',33]].map(([k,p])=>`<div class="hbar j-${k}"><div><div class="t">${J[k].n}</div>${bar(p,k)}</div><b>${p}%</b></div>`).join('')}</div>
+<div class="card"><h3>Aulas com mais abandono</h3><p class="note">Alunos que abriram a aula e não concluíram nem seguiram adiante.</p><table class="stack"><thead><tr><th>Aula</th><th>Curso</th><th>Abandono</th></tr></thead><tbody>${[['Mitos comuns','Segurança psicológica',38],['Mapeando riscos psicossociais','Riscos psicossociais e NR-1',34],['Prática guiada','Conversas difíceis',29],['Plano de 30 dias','Produtividade sustentável',24]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="warn">${r[2]}%</td></tr>`).join('')}</tbody></table></div></div>
+<p class="note" style="margin-top:12px">Cada número sai de uma consulta SQL documentada no README. O resultado fica em cache e é renovado quando entra uma matrícula ou um progresso novo.</p>`},
+
+'admin-cursos':{who:'admin',g:'Administrador',t:'Cursos e jornadas',h:()=>`${tags(['Módulo 2 · Admin cadastra cursos'])}
+<div class="row"><h1 style="margin:0">Cursos</h1><a class="btn sp" href="#admin-editor" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;text-decoration:none">Novo curso</a></div>
+<div class="card" style="margin-top:16px"><table class="stack"><thead><tr><th>Curso</th><th>Jornada</th><th>Aulas</th><th>Matrículas</th><th>Situação</th></tr></thead><tbody>${C.map((c,i)=>`<tr><td><a href="#admin-editor">${c.t}</a></td><td>${J[c.j].n}</td><td>${c.a}</td><td>${[64,41,22,58,37,12,49,0,0][i]}</td><td>${i<7?'<span class="ok">Publicado</span>':'Rascunho'}</td></tr>`).join('')}</tbody></table></div>`},
+
+'admin-editor':{who:'admin',g:'Administrador',t:'Editor de curso',h:()=>`${tags(['Módulo 2 · Cadastro','Aulas em texto ou vídeo'])}
+<p class="note">Cursos › Segurança psicológica na prática</p><div class="lay"><div class="card"><label>Título<input value="Segurança psicológica na prática"></label>
+<div class="grid g2" style="margin-top:10px"><label>Jornada<select><option>Mastery · Time</option><option>Flow · Você</option><option>Focus · Trabalho</option></select></label><label>Ordem na jornada<input value="1"></label></div>
+<label style="display:block;margin-top:10px">Descrição<textarea rows="3">Como criar um ambiente em que as pessoas falam de problemas cedo.</textarea></label>
+<h3 style="margin-top:18px">Módulos e aulas</h3>${['Fundamentos','Na rotina do time','Erro e aprendizagem','Sustentando no tempo'].map((m,i)=>`<div class="card soft" style="margin-top:8px;padding:12px 14px"><div class="row"><b>Módulo ${i+1} · ${m}</b><span class="sp note">4 aulas</span><a href="#admin-aula">Editar aulas</a></div></div>`).join('')}<button style="margin-top:10px">+ Módulo</button></div>
+<aside class="grid" style="align-content:start"><div class="card"><h3>Publicação</h3><p class="note">Publicado · 16 aulas · 16 indexadas para o tutor</p><button class="btn" style="width:100%">Salvar alterações</button></div></aside></div>`},
+
+'admin-aula':{who:'admin',g:'Administrador',t:'Editor de aula',h:()=>`${tags(['Módulo 2 · Aula em texto ou vídeo','Módulo 4 · Base do tutor'])}
+<p class="note">Segurança psicológica na prática › Módulo 2 › Aula 3</p><div class="lay"><div class="card"><label>Título<input value="A reunião de 1:1 como espaço seguro"></label>
+<div class="row" style="margin:12px 0"><button class="chip" aria-pressed="true">Vídeo</button><button class="chip" aria-pressed="false">Texto</button></div>
+<label>Endereço do vídeo<input value="https://videos.exemplo/1x1-espaco-seguro"></label>
+<label style="display:block;margin-top:10px">Transcrição e texto da aula<textarea rows="6">Uma 1:1 vira espaço seguro quando a pessoa sabe que pode trazer um problema sem ser punida por isso...</textarea></label>
+<label style="display:block;margin-top:10px">Atividade de aplicar<input value="Comece a próxima 1:1 com uma pergunta aberta."></label></div>
+<aside class="grid" style="align-content:start"><div class="card soft"><h3>Base do tutor</h3><p class="note">O texto vira trechos indexados. O tutor só responde com o que estiver aqui.</p><p><span class="ok">Indexada</span> · 7 trechos · atualizada ao salvar</p></div></aside></div>`},
+
+'admin-alunos':{who:'admin',g:'Administrador',t:'Alunos',h:()=>`${tags(['Dados fictícios carregados','Perfis e matrículas'])}
+<div class="row"><h1 style="margin:0">Alunos</h1><input class="sp" style="max-width:300px" placeholder="Buscar aluno"></div>
+<div class="card" style="margin-top:16px"><table class="stack"><thead><tr><th>Nome</th><th>Empresa</th><th>Cargo</th><th>Cursos</th><th>Última atividade</th></tr></thead><tbody>${[['Ana Ribeiro','Construtora Horizonte','Coordenadora','3','hoje'],['Bruno Tavares','Banco Aurora','Gerente de produto','2','ontem'],['Carla Nunes','Rede Vitta','Analista de RH','4','há 3 dias'],['Diego Prado','Construtora Horizonte','Engenheiro','1','há 9 dias'],['Elisa Moura','Banco Aurora','Diretora','2','hoje']].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`},
+
+'admin-tutor':{who:'admin',g:'Administrador',t:'Qualidade do tutor',h:()=>`${tags(['Módulo 4 · Fonte e recusa','Uso de IA 10%'])}
+<h1>Tutor</h1><div class="grid g4">${[['Respostas com fonte','91%'],['"Não encontrei"','9%'],['Dados mascarados (30 dias)','214'],['Perguntas bloqueadas por limite','17']].map(([a,b])=>`<div class="card"><p class="note" style="margin:0">${a}</p><div class="kpi">${b}</div></div>`).join('')}</div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Aulas mais citadas</h3><ul class="list"><li>A reunião de 1:1 como espaço seguro<span class="sp pill">142</span></li><li>Reagindo a más notícias<span class="sp pill">97</span></li><li>Sinais de burnout<span class="sp pill">81</span></li></ul></div>
+<div class="card"><h3>Temas sem base nas aulas</h3><p class="note">Ajuda a decidir o próximo conteúdo. Só temas agregados, nunca a conversa de alguém.</p><ul class="list"><li>Trabalho remoto internacional<span class="sp pill">23</span></li><li>Avaliação de desempenho<span class="sp pill">18</span></li></ul></div></div>`},
+
+'admin-bemestar':{who:'admin',g:'Administrador',t:'Bem-estar',badge:'extra',h:()=>`${tags(['~Extra · fora do escopo obrigatório','Quantitativo e qualitativo'])}
+<h1>Bem-estar das turmas</h1><p class="note">Quantitativo: pulsos curtos de 1 a 5. Qualitativo: temas das reflexões, resumidos sem identificar ninguém. Grupos com menos de 5 pessoas não aparecem.</p>
+<div class="grid g2"><div class="card"><h3>Pulso semanal</h3>${[['Energia',3.4],['Clareza de prioridades',3.9],['Segurança para falar',3.1]].map(([a,v])=>`<div class="hbar j-focus"><div><div class="t">${a}</div>${bar(v/5*100,'focus')}</div><b>${v}</b></div>`).join('')}</div>
+<div class="card"><h3>Temas das reflexões</h3><ul class="list"><li>Medo de errar em público<span class="sp pill">31%</span></li><li>Reuniões demais<span class="sp pill">24%</span></li><li>1:1 ajudou a destravar<span class="sp pill">19%</span></li></ul></div></div>`},
+
+'admin-empresas':{who:'admin',g:'Administrador',t:'Empresas',h:()=>`${tags(['Isolamento por empresa','Segurança 20%'])}
+<h1>Empresas clientes</h1><p class="note">Um banco só, com cada linha presa a uma empresa. Uma consulta que não traz a empresa não chega a compilar.</p>
+<div class="card"><table class="stack"><thead><tr><th>Empresa</th><th>Alunos</th><th>Administradores</th><th>Retenção do tutor</th><th>Isolamento</th></tr></thead><tbody>${[['Construtora Horizonte',96,2,'30 dias'],['Banco Aurora',88,3,'7 dias'],['Rede Vitta',64,1,'30 dias']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="ok">regras de linha ativas</td></tr>`).join('')}</tbody></table></div>`},
+
+'admin-lgpd':{who:'admin',g:'Administrador',t:'Segurança e LGPD',h:()=>`${tags(['LGPD','Segurança 20%','Segredos só no servidor'])}
+<h1>Segurança e LGPD</h1><div class="grid g4">${[['Pedidos de titulares abertos','2'],['Mascaramentos (30 dias)','214'],['Acessos negados (403)','11'],['Chaves fora do servidor','0']].map(([a,b])=>`<div class="card"><p class="note" style="margin:0">${a}</p><div class="kpi">${b}</div></div>`).join('')}</div>
+<div class="grid g2" style="margin-top:16px"><div class="card"><h3>O que foi mascarado</h3>${[['Nomes',96],['Relatos de saúde',41],['E-mails e telefones',38],['CPF',21],['Chaves e senhas',4]].map(([a,n])=>`<div class="hbar"><div><div class="t">${a}</div>${bar(n/96*100,'flow')}</div><b>${n}</b></div>`).join('')}</div>
+<div class="card"><h3>Pedidos dos titulares</h3><table class="stack"><thead><tr><th>Pedido</th><th>Empresa</th><th>Prazo</th></tr></thead><tbody><tr><td>Cópia dos dados</td><td>Banco Aurora</td><td>8 dias</td></tr><tr><td>Exclusão</td><td>Rede Vitta</td><td>12 dias</td></tr></tbody></table>
+<h3 style="margin-top:16px">Registro de auditoria</h3><ul class="list"><li>Admin alterou curso "Accountability sem medo"<span class="sp note">10:42</span></li><li>Aluno tentou abrir /admin, negado<span class="sp note">09:15</span></li></ul></div></div>`},
+
+mapa:{who:'all',g:'Referência',t:'Mapa do case',h:()=>`<h1>Cada exigência do case, e onde ela aparece</h1><p class="note">Pesos da avaliação entre parênteses. Clique para abrir a tela.</p>
+<div class="card"><table class="stack"><thead><tr><th>Exigência</th><th>Telas</th></tr></thead><tbody>${[
+['Login com perfis aluno e admin, checado no servidor (Segurança 20%)',['login','admin-lgpd']],
+['Catálogo nas jornadas Flow, Focus e Mastery',['catalogo','jornada']],
+['Aulas em texto ou vídeo, progresso por aula',['curso','aula','progresso']],
+['Admin cadastra cursos',['admin-cursos','admin-editor','admin-aula']],
+['Dashboard: matrículas, conclusão, abandono em SQL; Redis',['admin']],
+['Tutor cita a aula e diz quando não sabe (Uso de IA 10%)',['tutor','admin-tutor']],
+['Bônus: trilha personalizada por cargo, objetivos, histórico',['onboarding','inicio']],
+['Funciona no celular (Frontend 20%)',['inicio','aula']],
+['Dados fictícios carregados',['admin-alunos','admin-empresas']],
+['LGPD e isolamento por empresa (pedido real da Mind)',['tutor','privacidade','admin-empresas','admin-lgpd']],
+['Quantitativo e qualitativo (extra, conversa da entrevista)',['admin-bemestar']]].map(([a,ps])=>`<tr><td>${a}</td><td>${ps.map(p=>`<a href="#${p}">${P[p].t}</a>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`}
+};
+
+let role='aluno';
+const nav=document.getElementById('side'),view=document.getElementById('view');
+const drawNav=cur=>{const gs={};for(const [k,v] of Object.entries(P)){if(v.who!='all'&&v.who!=role)continue;(gs[v.g]=gs[v.g]||[]).push([k,v])}
+ nav.innerHTML=Object.entries(gs).map(([g,ps])=>`<h4>${g}</h4>${ps.map(([k,v])=>`<a href="#${k}" ${k==cur?'aria-current="page"':''}>${v.t}${v.badge?`<span>${v.badge}</span>`:''}</a>`).join('')}`).join('')};
+const go=()=>{let k=location.hash.slice(1);if(!P[k])k='login';const p=P[k];if(p.who!='all'&&p.who!=role){role=p.who;setRole()}view.innerHTML=p.h();drawNav(k);document.body.classList.remove('navopen');window.scrollTo(0,0);bind()};
+const setRole=()=>{document.getElementById('as-aluno').setAttribute('aria-pressed',role=='aluno');document.getElementById('as-admin').setAttribute('aria-pressed',role=='admin')};
+const bind=()=>{view.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true')));
+ const fl=document.getElementById('f-login');if(fl)fl.addEventListener('submit',e=>{e.preventDefault();const em=document.getElementById('l-email').value;role=/admin/.test(em)?'admin':'aluno';setRole();location.hash=role=='admin'?'admin':'inicio'});
+ const fc=document.getElementById('f-chat');if(fc)fc.addEventListener('submit',e=>e.preventDefault())};
+document.getElementById('as-aluno').addEventListener('click',()=>{role='aluno';setRole();location.hash='inicio'});
+document.getElementById('as-admin').addEventListener('click',()=>{role='admin';setRole();location.hash='admin'});
+document.getElementById('go-map').addEventListener('click',()=>{location.hash='mapa'});
+document.getElementById('menu').addEventListener('click',()=>document.body.classList.toggle('navopen'));
+addEventListener('hashchange',go);go();
+}
+</script>
+</body>
+</html>

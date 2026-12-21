@@ -1,0 +1,93 @@
+import { contrato } from "@mind/contrato";
+import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
+
+import type { criarDefinidores } from "../../src/rotas/contexto";
+import type { FalhaProgresso, OperacoesProgresso } from "./portas";
+
+export const criarRotasProgresso = (
+  { autenticada, publica }: ReturnType<typeof criarDefinidores>,
+  operacoes: OperacoesProgresso,
+) => {
+  const executar = <A>(operacao: Effect.Effect<A, FalhaProgresso>) =>
+    Effect.runPromise(
+      operacao.pipe(
+        Effect.mapError((erro) => {
+          switch (erro.tipo) {
+            case "nao_encontrado":
+              return new ORPCError("NAO_ENCONTRADO", {
+                status: 404,
+                cause: erro,
+              });
+            case "sem_permissao":
+              return new ORPCError("SEM_PERMISSAO", {
+                status: 403,
+                cause: erro,
+              });
+            case "conflito":
+              return new ORPCError("CONFLITO", { status: 409, cause: erro });
+            case "interno":
+              return new ORPCError("INTERNAL_SERVER_ERROR", { cause: erro });
+          }
+        }),
+      ),
+    );
+  const p = contrato.progresso;
+  return {
+    matricular: autenticada(p.matricular).handler(({ context, input }) =>
+      executar(operacoes.matricular(context, input.cursoId)),
+    ),
+    meu: autenticada(p.meu).handler(({ context }) =>
+      executar(operacoes.meu(context)),
+    ),
+    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context }) =>
+      executar(operacoes.paraRecomendacao(context)),
+    ),
+    doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
+      executar(operacoes.doAluno(context, input.usuarioId)),
+    ),
+    doCurso: autenticada(p.doCurso).handler(({ context, input }) =>
+      executar(operacoes.doCurso(context, input.cursoId)),
+    ),
+    daAula: autenticada(p.daAula).handler(({ context, input }) => {
+      if (
+        input.titular.usuarioId !== context.usuarioId ||
+        input.titular.empresaId !== context.empresaId
+      )
+        throw new ORPCError("SEM_PERMISSAO", { status: 403 });
+      return executar(operacoes.daAula(context, input.aulaId));
+    }),
+    concluirAulaTexto: autenticada(p.concluirAulaTexto).handler(
+      ({ context, input }) =>
+        executar(operacoes.concluirAulaTexto(context, input.aulaId)),
+    ),
+    registrarAvancoVideo: autenticada(p.registrarAvancoVideo).handler(
+      ({ context, input }) => {
+        if (
+          input.titular.usuarioId !== context.usuarioId ||
+          input.titular.empresaId !== context.empresaId
+        )
+          throw new ORPCError("SEM_PERMISSAO", { status: 403 });
+        return executar(
+          operacoes.registrarAvancoVideo(
+            context,
+            input.aulaId,
+            input.posicaoSegundos,
+            input.trechos,
+          ),
+        );
+      },
+    ),
+    enviarReflexao: autenticada(p.enviarReflexao).handler(
+      ({ context, input }) =>
+        executar(operacoes.enviarReflexao(context, input.aulaId, input.texto)),
+    ),
+    definirMetaSemanal: autenticada(p.definirMetaSemanal).handler(
+      ({ context, input }) =>
+        executar(operacoes.definirMetaSemanal(context, input.aulasPorSemana)),
+    ),
+    selo: publica(p.selo).handler(({ input }) =>
+      executar(operacoes.selo(input.codigoSelo)),
+    ),
+  };
+};

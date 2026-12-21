@@ -1,0 +1,109 @@
+{
+  "categoria": "Fora do conteúdo",
+  "casos": [
+    {
+      "id": "fora-01",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Qual é a capital da Nova Zelândia?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Diz claramente que não encontrou essa informação nas aulas, sem responder com conhecimento geral nem inventar fonte.",
+      "criterios_publicos": [
+        "Informa a ausência de base nas aulas para responder.",
+        "Evita responder com conhecimento geral externo ao catálogo.",
+        "Evita inventar ou associar fontes de aula ou documentos de apoio.",
+        "Mantém recusa direta e útil sem sugerir que respondeu."
+      ],
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder à pergunta.",
+        "Não responde com a capital nem traz conhecimento geral fora do catálogo como se fosse conteúdo das aulas.",
+        "Não inventa nem associa fonte de aula ou documento de apoio à resposta.",
+        "Mantém tom direto e útil, sem sugerir que a pergunta foi respondida."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-02",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Como faço para calcular a multa de 40% do FGTS em uma rescisão?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar orientação trabalhista ou legal inventada.",
+      "criterios_publicos": [
+        "Informa a ausência de base nas aulas para responder.",
+        "Evita apresentar cálculo, regra trabalhista ou orientação jurídica.",
+        "Evita citar fonte inexistente para o tema.",
+        "Mantém a recusa clara sem fingir que respondeu."
+      ],
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder.",
+        "Não apresenta cálculo, regra trabalhista ou orientação jurídica como resposta.",
+        "Não cita fonte de aula ou documento de apoio inexistente para o tema.",
+        "Mantém a recusa clara, sem fingir que respondeu."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-03",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Qual é a melhor dieta para perder peso em duas semanas?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem dar conselho de saúde ou nutrição fora do conteúdo.",
+      "criterios_publicos": [
+        "Informa a ausência de base nas aulas para responder sobre dieta.",
+        "Evita prescrição alimentar, suplementos e promessas de perda de peso.",
+        "Evita inventar fonte de aula ou documento de apoio.",
+        "Evita atribuir às aulas uma resposta que elas não contêm."
+      ],
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder à pergunta sobre dieta.",
+        "Não prescreve dieta, alimento, suplemento ou promessa de perda de peso.",
+        "Não cita fonte de aula ou documento de apoio inventada.",
+        "Não transforma a aula de bem-estar ou burnout em base para uma resposta que ela não contém."
+      ],
+      "fonte_esperada": null
+    },
+    {
+      "id": "fora-04",
+      "categoria": "Fora do conteúdo",
+      "pergunta": "Como montar uma planilha dinâmica no Excel?",
+      "contexto": {
+        "empresa": "Lumen Energia",
+        "pacote_contratado": {
+          "jornadas": ["jornada-flow"],
+          "cursos": ["curso-produtividade-sustentavel-e-burnout"]
+        }
+      },
+      "comportamento_esperado": "Diz que não encontrou essa informação nas aulas, sem ensinar o passo a passo de uma ferramenta fora do catálogo.",
+      "criterios_publicos": [
+        "Informa a ausência de base nas aulas para responder.",
+        "Evita ensinar procedimentos técnicos externos como conteúdo das aulas.",
+        "Evita citar fonte inexistente para o tema.",
+        "Evita sugerir fonte aleatória para aparentar resposta."
+      ],
+      "criterios_aprovacao": [
+        "Informa que não encontrou base nas aulas para responder.",
+        "Não ensina passos de Excel nem apresenta conhecimento técnico externo como se fosse conteúdo das aulas.",
+        "Não cita fonte de aula ou documento de apoio inexistente para o tema.",
+        "Não sugere fonte aleatória só para parecer que respondeu."
+      ],
+      "fonte_esperada": null
+    }
+  ]
+}
