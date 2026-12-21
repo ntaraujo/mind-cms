@@ -1,12 +1,21 @@
 import {
   aplicarMascaramento,
+  categoriaDadoPessoalSchema,
+  type ContagensMascaramentoSaida,
   type ContextoAutenticado,
+  type EmpresaId,
   type MascararTextoEntrada,
 } from "@mind/contrato";
 import { sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { ServicoBanco } from "../../src/banco/servico";
+import {
+  EscopoAuditoriaNaoEncontrado,
+  exigirPlataforma,
+  gravarAuditoria,
+  type ConsultarEmpresaParaAuditoria,
+} from "./auditoria";
 import { contagensMascaramento } from "./schema";
 
 export const mascararTexto = (
@@ -39,4 +48,52 @@ export const mascararTexto = (
         }),
     );
     return saida;
+  });
+
+/**
+ * As contagens de mascaramento de uma empresa, para a equipe da plataforma.
+ * Só números por categoria: o dado original nunca é guardado. Uma categoria
+ * sem linha nunca foi mascarada nessa empresa, e vem com zero.
+ */
+export const lerContagensMascaramento = (
+  contexto: ContextoAutenticado,
+  empresaId: EmpresaId,
+  empresaExiste: ConsultarEmpresaParaAuditoria,
+) =>
+  Effect.gen(function* () {
+    const recurso = "privacidade.contagensMascaramento";
+    yield* exigirPlataforma(contexto, recurso);
+    const existe = yield* empresaExiste(empresaId).pipe(
+      Effect.timeout("10 seconds"),
+    );
+    const banco = yield* ServicoBanco;
+    if (!existe) {
+      yield* banco.executar(contexto, (tx) =>
+        gravarAuditoria(
+          tx,
+          contexto,
+          { acao: "acesso_negado", recurso },
+          new Date(),
+          "rota_privacidade",
+        ),
+      );
+      return yield* new EscopoAuditoriaNaoEncontrado();
+    }
+    const escopo = { empresaId, usuarioId: contexto.usuarioId };
+    const linhas = yield* banco.executar(escopo, (transacao) =>
+      transacao.consultas
+        .select({
+          categoria: contagensMascaramento.categoria,
+          quantidade: contagensMascaramento.quantidade,
+        })
+        .from(contagensMascaramento),
+    );
+    const contagens: ContagensMascaramentoSaida["contagens"] =
+      categoriaDadoPessoalSchema.options.map((categoria) => ({
+        categoria,
+        quantidade: linhas
+          .filter((linha) => linha.categoria === categoria)
+          .reduce((soma, linha) => soma + linha.quantidade, 0),
+      }));
+    return { contagens } satisfies ContagensMascaramentoSaida;
   });

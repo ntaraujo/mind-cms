@@ -42,7 +42,7 @@ export * from "./conteudo-publicacao-servico";
 export * from "./conteudo-fato-servico";
 export * from "./midia-tutor-servico";
 export * from "./midia-carga-local";
-export { textoWebVtt } from "./webvtt";
+export { textoWebVtt, WebVttInvalido } from "./webvtt";
 export * from "./contexto";
 export * from "./empresas";
 export * from "./duracoes-videos-demonstracao";

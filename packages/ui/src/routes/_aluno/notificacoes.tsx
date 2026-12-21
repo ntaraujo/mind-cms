@@ -1,9 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { BellOff, CheckCheck, Settings2 } from "lucide-react";
 
-import { EstadoVazio } from "@/componentes/estados";
+import { EstadoVazio, TelaErro } from "@/componentes/estados";
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
-import { useProjecaoNotificacoes } from "@/componentes/projecao-notificacoes";
+import {
+  useProjecaoNotificacoes,
+  type ProjecaoNotificacoes,
+} from "@/componentes/projecao-notificacoes";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoAvisos } from "@/componentes/esqueletos";
@@ -16,9 +19,27 @@ export const Route = createFileRoute("/_aluno/notificacoes")({
 });
 
 function TelaNotificacoes() {
+  const projecaoNotificacoes = useProjecaoNotificacoes();
+  if (projecaoNotificacoes === null) {
+    return (
+      <TelaErro
+        error={
+          new Error("Os avisos só existem dentro da área do aluno, com o menu.")
+        }
+      />
+    );
+  }
+  return <Avisos projecaoNotificacoes={projecaoNotificacoes} />;
+}
+
+function Avisos({
+  projecaoNotificacoes,
+}: {
+  projecaoNotificacoes: ProjecaoNotificacoes;
+}) {
   const { cliente } = Route.useRouteContext();
-  const avisos = useAvisos(cliente);
-  const { projecao, conexao, tentarNovamente } = useProjecaoNotificacoes();
+  const avisos = useAvisos(cliente, projecaoNotificacoes);
+  const { projecao, conexao, tentarNovamente } = projecaoNotificacoes;
   const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
 
   if (projecao.estado === "lendo") return <EsqueletoAvisos />;

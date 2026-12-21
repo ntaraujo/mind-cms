@@ -15,7 +15,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Effect, Redacted } from "effect";
+import { Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -28,7 +28,10 @@ import {
   type CorpoFilaCompartilhada,
 } from "./eventos/fila-compartilhada";
 import { criarProtecaoWebhook } from "../modulos/integracoes/segredo";
-import { criarEnvioWebhook } from "../modulos/integracoes/transporte";
+import {
+  criarEnvioWebhook,
+  transmitirPorFetch,
+} from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
 import {
   criarReceptorDesfechos,
@@ -47,6 +50,7 @@ import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
 import { criarModeloRecomendacao } from "./rotas/recomendacao-modelo";
 import { criarAgendaRetencaoTutor } from "./rotas/tutor-retencao";
+import { operacoesHashSenhaRemotas } from "./hash-senha";
 
 export { HashSenha } from "./hash-senha";
 export { AgendaMind } from "./agendamentos/composicao";
@@ -112,14 +116,12 @@ const consumirMensagem = (
         { nome: "privacidade", consumir: consumirEventoPrivacidade },
         criarConsumidorProgresso(
           {
-            autenticado: () => null,
-            chaveApi: () => null,
+            autenticado: () => Effect.succeed(null),
+            chaveApi: () => Effect.succeed(null),
             servico: () => null,
           },
           (operacao) =>
-            Effect.runPromise(
-              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-            ),
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
         ),
         {
           nome: "metricas",
@@ -137,8 +139,8 @@ const consumirMensagem = (
                   modelos,
                   (tentativa) => {
                     const { comServico } = criarDefinidores({
-                      autenticado: () => null,
-                      chaveApi: () => null,
+                      autenticado: () => Effect.succeed(null),
+                      chaveApi: () => Effect.succeed(null),
                       servico: tentativa.autenticar,
                     });
                     const publicacao = createRouterClient(
@@ -151,11 +153,11 @@ const consumirMensagem = (
                       criarRotasMidiaTutorServico(
                         comServico,
                         transacao,
-                        (signal) =>
-                          publicacao.aulaAtual(
-                            undefined,
-                            signal === undefined ? {} : { signal },
-                          ),
+                        Effect.tryPromise({
+                          try: (signal) =>
+                            publicacao.aulaAtual(undefined, { signal }),
+                          catch: (causa) => causa,
+                        }),
                         env.MIDIA,
                       ),
                       { context: tentativa.contexto },
@@ -190,38 +192,36 @@ const consumirMensagem = (
           )
             yield* agendarExpurgoPrivacidade(env, evento);
         }),
-      enviarWebhook: criarEnvioWebhook(protecao.abrir, (pedido) =>
-        fetch(pedido),
-      ),
+      enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
       Effect.ensuring(Effect.sync(receptor.decidir)),
     );
   });
 
-export const atenderWorker = async (
-  request: Request,
-  env: WorkerEnv,
-): Promise<Response> => {
+export const atenderWorker = (request: Request, env: WorkerEnv) =>
+  Effect.runPromise(atenderRequisicao(request, env));
+
+const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   const url = new URL(request.url);
   const segredo = Redacted.make(env.MIDIA_CHAVE_LEITURA);
   if (url.pathname === caminhoLeituraMidia) {
     if (url.origin !== new URL(env.MIDIA_ORIGEM).origin) {
-      return new Response(null, { status: 404 });
+      return Effect.succeed(new Response(null, { status: 404 }));
     }
-    return Effect.runPromise(
-      entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo),
-    );
+    return entregarMidia(request, url, env.MIDIA, env.MIDIA_IMAGENS, segredo);
   }
   const { origin } = url;
   if (
     request.headers.has("origin") &&
     request.headers.get("origin") !== origin
   ) {
-    return new Response(null, { status: 403 });
+    return Effect.succeed(new Response(null, { status: 403 }));
   }
   const cookies: string[] = [];
-  const hashSenha = env.HASH_SENHA.getByName(crypto.randomUUID());
+  const hashSenha = operacoesHashSenhaRemotas(
+    env.HASH_SENHA.getByName(crypto.randomUUID()),
+  );
   const operacoes = criarOperacoesIdentidade(
     env.CONEXAO_BANCO.connectionString,
     origin,
@@ -293,37 +293,42 @@ export const atenderWorker = async (
       redefinicaoSenha,
       publicador,
       receptor.receber,
-      async (contexto, recurso, permitido) => {
-        if (permitido) return;
-        await Effect.runPromise(
-          Effect.scoped(
-            Effect.gen(function* () {
-              const banco = yield* abrirBanco;
-              yield* banco.executar(contexto, (tx) =>
-                tx.registrarEvento({
-                  id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                  tipo: "auditoria.registro_solicitado",
-                  versao: 1,
-                  empresa: contexto.empresaId,
-                  ocorridoEm: new Date().toISOString(),
-                  payload: {
-                    usuarioId: contexto.usuarioId,
-                    acao: "acesso_negado",
-                    recurso,
-                  },
-                }),
-              );
-            }),
-          ),
-        );
-        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-      },
-      (operacao) =>
-        Effect.runPromise(
-          Effect.scoped(
-            Effect.flatMap(abrirBanco, (banco) =>
-              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+      (contexto, recurso, permitido) =>
+        permitido
+          ? Effect.void
+          : Effect.scoped(
+              Effect.gen(function* () {
+                const banco = yield* abrirBanco;
+                yield* banco.executar(contexto, (tx) =>
+                  tx.registrarEvento({
+                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                    tipo: "auditoria.registro_solicitado",
+                    versao: 1,
+                    empresa: contexto.empresaId,
+                    ocorridoEm: new Date().toISOString(),
+                    payload: {
+                      usuarioId: contexto.usuarioId,
+                      acao: "acesso_negado",
+                      recurso,
+                    },
+                  }),
+                );
+              }),
+            ).pipe(
+              // A falha do registro sobe com a causa original.
+              Effect.mapError(
+                (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+              ),
+              Effect.andThen(
+                Effect.fail(
+                  new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO),
+                ),
+              ),
             ),
+      (operacao) =>
+        Effect.scoped(
+          Effect.flatMap(abrirBanco, (banco) =>
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
           ),
         ),
       env.PRAZOS_TITULAR,
@@ -366,19 +371,29 @@ export const atenderWorker = async (
       },
     ),
   );
-  const { matched, response } = await rpcHandler
-    .handle(request, {
-      prefix: "/rpc",
-      context: { capacidadeServico: null, capacidadeTransacao: null },
-    })
-    .finally(receptor.decidir);
-  if (matched) {
-    const headers = new Headers(response.headers);
-    headers.set("cache-control", "no-store");
-    for (const cookie of cookies) headers.append("set-cookie", cookie);
-    return new Response(response.body, { status: response.status, headers });
-  }
-  return new Response("Not Found", { status: 404 });
+  // Fronteira com o oRPC: a falha do handler sobe com a causa original.
+  return Effect.tryPromise({
+    try: () =>
+      rpcHandler.handle(request, {
+        prefix: "/rpc",
+        context: { capacidadeServico: null, capacidadeTransacao: null },
+      }),
+    catch: (causa) => causa,
+  }).pipe(
+    Effect.ensuring(Effect.sync(receptor.decidir)),
+    Effect.map(({ matched, response }) => {
+      if (matched) {
+        const headers = new Headers(response.headers);
+        headers.set("cache-control", "no-store");
+        for (const cookie of cookies) headers.append("set-cookie", cookie);
+        return new Response(response.body, {
+          status: response.status,
+          headers,
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    }),
+  );
 };
 
 /** A leitura pública do selo, pelo código, sem sessão. */
@@ -405,91 +420,137 @@ type LeituraSelo =
   | { readonly tipo: "falhou"; readonly causa: FalhaProgresso };
 
 const buscarSelo = (env: WorkerEnv, codigoSelo: string) =>
-  Effect.runPromise(
-    lerSeloPublico(env)(codigoSelo).pipe(
-      Effect.match({
-        onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
-        onFailure: (causa): LeituraSelo =>
-          causa.tipo === "nao_encontrado"
-            ? { tipo: "nao_encontrado" }
-            : { tipo: "falhou", causa },
-      }),
-    ),
+  lerSeloPublico(env)(codigoSelo).pipe(
+    Effect.match({
+      onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
+      onFailure: (causa): LeituraSelo =>
+        causa.tipo === "nao_encontrado"
+          ? { tipo: "nao_encontrado" }
+          : { tipo: "falhou", causa },
+    }),
   );
+
+/** O documento da interface, gerado pelo SSR (fronteira em Promise). */
+class FalhaDocumentoSelo extends Data.TaggedError("FalhaDocumentoSelo")<{
+  readonly causa: unknown;
+}> {}
 
 /**
  * A página pública do selo com a prévia para LinkedIn e afins: o documento
  * da interface ganha as tags com os dados do selo. Se a leitura falhar, o
- * documento segue sem elas e a própria página mostra o erro.
+ * documento segue sem elas e a própria página mostra o erro: a falha é da
+ * prévia, não da página (§2.4).
  */
-export const atenderPreviaSelo = async (
+export const atenderPreviaSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  documento: Response,
-): Promise<Response> => {
-  const leitura = await buscarSelo(env, codigoSelo);
-  if (leitura.tipo === "falhou") {
-    console.error("Prévia do selo sem dados", leitura.causa);
-    return documento;
-  }
-  return comPreviaDoSelo(
-    documento,
-    new URL(request.url),
-    leitura.tipo === "encontrado" ? leitura.selo : null,
+  documento: () => Response | Promise<Response>,
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const [leitura, pagina] = yield* Effect.all(
+        [
+          buscarSelo(env, codigoSelo),
+          Effect.tryPromise({
+            try: () => Promise.resolve(documento()),
+            catch: (causa) => new FalhaDocumentoSelo({ causa }),
+          }),
+        ],
+        { concurrency: 2 },
+      );
+      if (leitura.tipo === "falhou") {
+        console.error("Prévia do selo sem dados", leitura.causa);
+        return pagina;
+      }
+      return comPreviaDoSelo(
+        pagina,
+        new URL(request.url),
+        leitura.tipo === "encontrado" ? leitura.selo : null,
+      );
+    }),
   );
-};
+
+/** O cache da borda (fronteira em Promise) falhou. */
+class FalhaCacheSelo extends Data.TaggedError("FalhaCacheSelo")<{
+  readonly causa: unknown;
+}> {}
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
-export const atenderImagemSelo = async (
+export const atenderImagemSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  aoTerminar: (tarefa: Promise<unknown>) => void,
-): Promise<Response> => {
-  const cache = await caches.open("selos");
-  const guardada = await cache.match(request);
-  if (guardada !== undefined) return guardada;
-  const leitura = await buscarSelo(env, codigoSelo);
-  if (leitura.tipo === "nao_encontrado") {
-    return new Response(null, { status: 404 });
-  }
-  if (leitura.tipo === "falhou") {
-    console.error("Imagem do selo sem dados", leitura.causa);
-    return new Response(null, { status: 503 });
-  }
-  const png = await pngDoSelo(leitura.selo);
-  // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
-  const resposta = new Response(new Uint8Array(png), {
-    headers: {
-      "content-type": "image/png",
-      "cache-control": "public, max-age=86400",
-    },
-  });
-  aoTerminar(cache.put(request, resposta.clone()));
-  return resposta;
-};
+  aoTerminar: (tarefa: Effect.Effect<void, FalhaCacheSelo>) => void,
+) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const cache = yield* Effect.tryPromise({
+        try: () => caches.open("selos"),
+        catch: (causa) => new FalhaCacheSelo({ causa }),
+      });
+      const guardada = yield* Effect.tryPromise({
+        try: () => cache.match(request),
+        catch: (causa) => new FalhaCacheSelo({ causa }),
+      });
+      if (guardada !== undefined) return guardada;
+      const leitura = yield* buscarSelo(env, codigoSelo);
+      if (leitura.tipo === "nao_encontrado") {
+        return new Response(null, { status: 404 });
+      }
+      if (leitura.tipo === "falhou") {
+        console.error("Imagem do selo sem dados", leitura.causa);
+        return new Response(null, { status: 503 });
+      }
+      const png = yield* pngDoSelo(leitura.selo);
+      // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
+      const resposta = new Response(new Uint8Array(png), {
+        headers: {
+          "content-type": "image/png",
+          "cache-control": "public, max-age=86400",
+        },
+      });
+      // Guardar no cache é efeito secundário: segue depois da resposta.
+      const copia = resposta.clone();
+      aoTerminar(
+        Effect.tryPromise({
+          try: () => cache.put(request, copia),
+          catch: (causa) => new FalhaCacheSelo({ causa }),
+        }),
+      );
+      return resposta;
+    }),
+  );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
 export default {
-  fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  fetch(request: Request, env: WorkerEnv) {
     return atenderWorker(request, env);
   },
 
-  async queue(
-    batch: MessageBatch<CorpoFilaCompartilhada>,
-    env: WorkerEnv,
-  ): Promise<void> {
+  queue(batch: MessageBatch<CorpoFilaCompartilhada>, env: WorkerEnv) {
+    return Effect.runPromise(consumirLote(batch, env));
+  },
+};
+
+/** O lote da fila compartilhada veio com mais de uma mensagem. */
+class LoteFilaInvalido extends Data.TaggedError("LoteFilaInvalido")<{
+  readonly quantidade: number;
+}> {}
+
+const consumirLote = (
+  batch: MessageBatch<CorpoFilaCompartilhada>,
+  env: WorkerEnv,
+) =>
+  Effect.gen(function* () {
     const [mensagem] = batch.messages;
     if (mensagem === undefined) return;
     if (batch.messages.length !== 1) {
-      throw new Error(
-        "A fila compartilhada exige exatamente uma mensagem por lote",
-      );
+      return yield* new LoteFilaInvalido({
+        quantidade: batch.messages.length,
+      });
     }
-    const resultado = await Effect.runPromise(
-      Effect.scoped(consumirMensagem(mensagem, env)),
-    );
+    const resultado = yield* Effect.scoped(consumirMensagem(mensagem, env));
     for (const secundario of resultado.secundarios) {
       switch (secundario.resultado.tipo) {
         case "falha_transcricao_tutor":
@@ -506,5 +567,4 @@ export default {
         numero: mensagem.attempts,
       });
     }
-  },
-};
+  });

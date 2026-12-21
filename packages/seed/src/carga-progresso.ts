@@ -7,14 +7,12 @@ import {
   reflexoes,
 } from "../../servidor/modulos/progresso/schema";
 import type { TransacaoComContexto } from "../../servidor/src/banco/servico";
-import type { montarHistoriaDemonstracao } from "./historia";
+import type { HistoriaDemonstracao } from "./historia";
 import type { projetarCertificadosDemonstracao } from "./certificados";
 
 export const gravarProgressoDemonstracao = (
   transacao: TransacaoComContexto,
-  progresso: Awaited<
-    ReturnType<typeof montarHistoriaDemonstracao>
-  >["progresso"][number],
+  progresso: HistoriaDemonstracao["progresso"][number],
   certificadosHistoricos: ReturnType<typeof projetarCertificadosDemonstracao>,
 ) =>
   Effect.gen(function* () {
@@ -33,9 +31,7 @@ export const gravarProgressoDemonstracao = (
 
 export const gravarReflexoesIndividuais = (
   transacao: TransacaoComContexto,
-  reflexoesIndividuais: Awaited<
-    ReturnType<typeof montarHistoriaDemonstracao>
-  >["reflexoesIndividuais"]["itens"],
+  reflexoesIndividuais: HistoriaDemonstracao["reflexoesIndividuais"]["itens"],
 ) =>
   Effect.gen(function* () {
     for (const reflexao of reflexoesIndividuais) {

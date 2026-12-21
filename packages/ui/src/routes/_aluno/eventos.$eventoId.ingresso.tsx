@@ -16,8 +16,10 @@ import { chamar } from "@/contrato/erros";
 import { buttonVariants } from "@/componentes/ui/button";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
 import { EsqueletoIngresso } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   params: {
@@ -32,14 +34,17 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
+    // Sem presença confirmada, o Eventos ao vivo responde que não há
+    // ingresso; qualquer outra falha é a falha desta tela.
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
-      throw new Error(ingresso.mensagem);
+      return { ok: false, erro: ingresso.erro } as const;
     }
     return {
+      ok: true,
       evento: detalhe.valor,
       ingresso: ingresso.ok ? ingresso.valor : null,
-    };
+    } as const;
   },
   head: () => ({ meta: [{ title: "Ingresso · Trilhas" }] }),
   pendingComponent: EsqueletoIngresso,
@@ -52,20 +57,27 @@ type Leitura =
   | { readonly fase: "registrada"; readonly presenca: PresencaAoVivo }
   | { readonly fase: "falhou"; readonly motivo: string };
 
+type LeituraFoto =
+  | { readonly tipo: "lida"; readonly texto: string | null }
+  | { readonly tipo: "sem_desenho" };
+
 /** Lê o código de uma foto do QR que está na tela da sala. */
-const lerQrDaFoto = async (arquivo: File): Promise<string | null> => {
+const lerQrDaFoto = async (arquivo: File): Promise<LeituraFoto> => {
   const bitmap = await createImageBitmap(arquivo);
   const escala = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
   const largura = Math.round(bitmap.width * escala);
   const altura = Math.round(bitmap.height * escala);
   const tela = new OffscreenCanvas(largura, altura);
   const contexto = tela.getContext("2d");
-  if (contexto === null) throw new Error("O aparelho não desenha a foto");
+  if (contexto === null) {
+    bitmap.close();
+    return { tipo: "sem_desenho" };
+  }
   contexto.drawImage(bitmap, 0, 0, largura, altura);
   bitmap.close();
   const pixels = contexto.getImageData(0, 0, largura, altura);
   const achado = jsQR(pixels.data, largura, altura);
-  return achado === null ? null : achado.data;
+  return { tipo: "lida", texto: achado === null ? null : achado.data };
 };
 
 /** O leitor de QR da sala: a foto vira presença na sessão presencial. */
@@ -79,16 +91,22 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
     evento.target.value = "";
     if (arquivo === undefined) return;
     setLeitura({ fase: "lendo" });
-    let texto: string | null;
-    try {
-      texto = await lerQrDaFoto(arquivo);
-    } catch (erro) {
+    const foto = await resultadoDe(() => lerQrDaFoto(arquivo));
+    if (!foto.ok) {
       setLeitura({
         fase: "falhou",
-        motivo: `Não conseguimos abrir a foto: ${erro instanceof Error ? erro.message : String(erro)}`,
+        motivo: `Não conseguimos abrir a foto: ${motivoDe(foto.falha)}`,
       });
       return;
     }
+    if (foto.valor.tipo === "sem_desenho") {
+      setLeitura({
+        fase: "falhou",
+        motivo: "Não conseguimos abrir a foto: o aparelho não desenha a foto.",
+      });
+      return;
+    }
+    const { texto } = foto.valor;
     const codigo = codigoQrSchema.safeParse(texto);
     if (texto === null || !codigo.success) {
       setLeitura({
@@ -98,6 +116,8 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
       });
       return;
     }
+    // Toda falha do registro termina a leitura em "falhou" com a causa, em
+    // vez de deixar a tela em "lendo" (§2.5).
     const resultado = await chamar(
       cliente.eventosAoVivo.registrarPresencaQr({
         sessaoId: sessao.id,
@@ -162,7 +182,9 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
 }
 
 function TelaIngresso() {
-  const { evento, ingresso } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  const { evento, ingresso } = dados;
   const agora = new Date();
   const salasAgora = evento.sessoes.filter(
     (sessao) => sessao.sala !== null && sessaoAcontecendo(sessao, agora),

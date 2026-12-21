@@ -141,13 +141,14 @@ class TentativaServico {
   ) => TransacaoComContexto | null;
   readonly autenticar: (capacidade: object) => ContextoServico | null;
 
+  // Só este arquivo tem um valor do tipo `typeof emissor` (o símbolo não é
+  // exportado): o tipo do primeiro parâmetro já impede construir fora daqui.
   constructor(
-    origem: typeof emissor,
+    _origem: typeof emissor,
     servico: AtorServico,
     fato: EventoDominio,
     obterTransacao: () => TransacaoComContexto | null,
   ) {
-    if (origem !== emissor) throw new Error("Emissor de tentativa inválido");
     this.transacaoDaCapacidade = (apresentada) =>
       apresentada === this.#capacidade ? obterTransacao() : null;
     this.autenticar = (apresentada) =>

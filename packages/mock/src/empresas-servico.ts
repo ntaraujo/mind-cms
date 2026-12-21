@@ -6,6 +6,7 @@ import {
   type VinculoPorFatoCliente,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { criarDefinidores } from "./contexto";
 import type { EmpresasMock } from "./empresas";
@@ -21,26 +22,29 @@ export const criarMockPacoteVigentePorFato = (
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
 ) =>
   comServico(contrato.empresas.pacoteVigentePorFato).handler(
-    async ({ context, errors }) => {
+    ({ context, errors }) => {
       const auditar = criarClienteAuditoria({
         capacidadeServico: context.capacidadeServico,
       });
-      const negar = async () => {
+      // Fronteira com os clientes oRPC (Promise): a falha sobe com a causa.
+      const chamar = <A>(chamada: () => Promise<A>) =>
+        Effect.tryPromise({ try: chamada, catch: (causa) => causa });
+      const negar = () => {
         const negacao = errors.SEM_PERMISSAO();
-        try {
-          await auditar({
-            acao: "acesso_negado",
-            recurso: "empresas.pacoteVigentePorFato",
-          });
-        } catch (causa) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new FalhaNegacaoAuditada(
-              negacao,
-              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-            ),
-          });
-        }
-        throw negacao;
+        return Effect.tryPromise({
+          try: () =>
+            auditar({
+              acao: "acesso_negado",
+              recurso: "empresas.pacoteVigentePorFato",
+            }),
+          catch: (causa) =>
+            new ORPCError("INTERNAL_SERVER_ERROR", {
+              cause: new FalhaNegacaoAuditada(
+                negacao,
+                new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+              ),
+            }),
+        }).pipe(Effect.andThen(Effect.fail(negacao)));
       };
       const permitido =
         (context.servico === "progresso" &&
@@ -53,18 +57,26 @@ export const criarMockPacoteVigentePorFato = (
             context.fato.tipo === "curso.concluido" ||
             context.fato.tipo === "trilha.concluida" ||
             context.fato.tipo === "sinal.recebido"));
-      if (!permitido) return negar();
-
-      const vinculo = await criarClienteVinculo({
-        capacidadeServico: context.capacidadeServico,
-      })();
-      if (vinculo.situacao === "ausente") return negar();
-      await auditar({
-        acao: "leitura_sensivel",
-        recurso: "empresas.pacoteVigentePorFato",
-      });
-      const empresa = empresas.get(vinculo.empresaId);
-      if (empresa === undefined) throw errors.NAO_ENCONTRADO();
-      return empresa.pacote;
+      return Effect.runPromise(
+        Effect.gen(function* () {
+          if (!permitido) return yield* negar();
+          const vinculo = yield* chamar(() =>
+            criarClienteVinculo({
+              capacidadeServico: context.capacidadeServico,
+            })(),
+          );
+          if (vinculo.situacao === "ausente") return yield* negar();
+          yield* chamar(() =>
+            auditar({
+              acao: "leitura_sensivel",
+              recurso: "empresas.pacoteVigentePorFato",
+            }),
+          );
+          const empresa = empresas.get(vinculo.empresaId);
+          if (empresa === undefined)
+            return yield* Effect.fail(errors.NAO_ENCONTRADO());
+          return empresa.pacote;
+        }),
+      );
     },
   );

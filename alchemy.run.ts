@@ -45,21 +45,31 @@ const origemPostgresLocal = (database: string) => ({
 
 export const FilaEventos = Cloudflare.Queues.Queue("FilaEventos");
 export const FilaEventosMorta = Cloudflare.Queues.Queue("FilaEventosMorta");
-export const Midia = Cloudflare.R2.Bucket("Midia", {
-  publicAccess: false,
-  cors: Effect.gen(function* () {
-    if (yield* Alchemy.ALCHEMY_DEV) {
-      return [];
-    }
-    return [
-      {
-        allowedMethods: ["PUT"],
-        allowedOrigins: [yield* Config.String("MIND_APP_ORIGEM")],
-        allowedHeaders: ["content-type", "if-none-match"],
-      },
-    ] satisfies NonNullable<Cloudflare.R2.BucketProps["cors"]>;
-  }),
-});
+// O Alchemy só resolve Effect nas props inteiras do recurso, não num campo
+// solto: com `cors` como Effect, o deploy real recebia o Effect em vez da lista.
+export const Midia = Cloudflare.R2.Bucket(
+  "Midia",
+  Effect.orDie(
+    Effect.gen(function* () {
+      if (yield* Alchemy.ALCHEMY_DEV) {
+        return {
+          publicAccess: false,
+          cors: [],
+        } satisfies Cloudflare.R2.BucketProps;
+      }
+      return {
+        publicAccess: false,
+        cors: [
+          {
+            allowedMethods: ["PUT"],
+            allowedOrigins: [yield* Config.String("MIND_APP_ORIGEM")],
+            allowedHeaders: ["content-type", "if-none-match"],
+          },
+        ],
+      } satisfies Cloudflare.R2.BucketProps;
+    }),
+  ),
+);
 
 // Sem domínio próprio: o app fica no endereço grátis do workers.dev,
 // https://mind-cms.<subdomínio-da-conta>.workers.dev. O nome fixo deixa esse
@@ -77,7 +87,7 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
-        const origem = origemPostgresLocal(nomeBancoDaIssue(issue));
+        const origem = origemPostgresLocal(yield* nomeBancoDaIssue(issue));
         return yield* Cloudflare.Hyperdrive.Connection("ConexaoBanco", {
           origin: origem,
           dev: origem,

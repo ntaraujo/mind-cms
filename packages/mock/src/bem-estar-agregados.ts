@@ -72,18 +72,6 @@ export const agregarBemEstarMock = (
   temas: readonly ObservacaoTemaMock[],
   questionario: QuestionarioBemEstar,
 ): AgregadosBemEstar => {
-  const escalaDo = (pilar: Pilar) => {
-    const perguntas = questionario.perguntas.filter(
-      (pergunta) => pergunta.pilar === pilar,
-    );
-    if (perguntas.length === 0) {
-      throw new Error(`O questionário não tem pergunta do pilar ${pilar}`);
-    }
-    return {
-      minimo: Math.min(...perguntas.map((pergunta) => pergunta.escala.minimo)),
-      maximo: Math.max(...perguntas.map((pergunta) => pergunta.escala.maximo)),
-    };
-  };
   const desde = Date.parse(inicio);
   const ate = Date.parse(fim);
   const noRecorte = (item: {
@@ -113,18 +101,31 @@ export const agregarBemEstarMock = (
     }
   }
   const respondentes = porPessoa.size;
-  const pulso = pilarSchema.options.map((pilar) => ({
-    pilar,
-    media:
-      respondentes < minimoRespondentesBemEstar
-        ? null
-        : [...porPessoa.values()].reduce(
-            (soma, item) => soma + item.resultadoPorPilar[pilar],
-            0,
-          ) / respondentes,
-    respondentes,
-    escala: escalaDo(pilar),
-  }));
+  // A escala de cada pilar vem das perguntas que o medem; um pilar sem
+  // pergunta no questionário não tem escala e não entra no pulso.
+  const pulso = pilarSchema.options.flatMap((pilar) => {
+    const escalas = questionario.perguntas
+      .filter((pergunta) => pergunta.pilar === pilar)
+      .map(({ escala }) => escala);
+    if (escalas.length === 0) return [];
+    return [
+      {
+        pilar,
+        media:
+          respondentes < minimoRespondentesBemEstar
+            ? null
+            : [...porPessoa.values()].reduce(
+                (soma, item) => soma + item.resultadoPorPilar[pilar],
+                0,
+              ) / respondentes,
+        respondentes,
+        escala: {
+          minimo: Math.min(...escalas.map(({ minimo }) => minimo)),
+          maximo: Math.max(...escalas.map(({ maximo }) => maximo)),
+        },
+      },
+    ];
+  });
 
   const pessoasPorTema = new Map<string, Set<UsuarioId>>();
   for (const item of temas) {

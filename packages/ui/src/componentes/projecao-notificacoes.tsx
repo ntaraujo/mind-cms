@@ -69,7 +69,8 @@ const chaveOperacao = (operacao: OperacaoAviso) =>
     ? operacao.tipo
     : JSON.stringify([operacao.tipo, operacao.id]);
 
-function usarProjecao(cliente: ClienteContrato) {
+/** A projeção dos avisos da sessão: a caixa, a escuta e as ações em curso. */
+export function useProjecao(cliente: ClienteContrato) {
   const [projecao, setProjecao] = useState<{
     itens: readonly Notificacao[];
     cursor: NotificacaoId | null | undefined;
@@ -203,18 +204,26 @@ function usarProjecao(cliente: ClienteContrato) {
   };
 }
 
-const ContextoNotificacoes = createContext<ReturnType<
-  typeof usarProjecao
-> | null>(null);
+export type ProjecaoNotificacoes = ReturnType<typeof useProjecao>;
 
+/**
+ * A projeção da estrutura do aluno, para as telas que vêm pelo roteador e
+ * não a recebem por props. Fora da estrutura não há projeção (`null`), e a
+ * tela mostra isso como falha.
+ */
+const ContextoNotificacoes = createContext<ProjecaoNotificacoes | null>(null);
+
+/**
+ * Publica a projeção que a estrutura criou e mostra as falhas das ações.
+ * Quem está dentro da estrutura recebe a projeção por props.
+ */
 export function ProvedorNotificacoes({
-  cliente,
+  valor,
   children,
 }: {
-  cliente: ClienteContrato;
+  valor: ProjecaoNotificacoes;
   children: ReactNode;
 }) {
-  const valor = usarProjecao(cliente);
   return (
     <ContextoNotificacoes value={valor}>
       {valor.falhasAcoes.map((falha) => (
@@ -238,8 +247,7 @@ export function ProvedorNotificacoes({
   );
 }
 
-export function useProjecaoNotificacoes() {
-  const contexto = useContext(ContextoNotificacoes);
-  if (contexto === null) throw new Error("Provedor de notificações ausente");
-  return contexto;
+/** A projeção publicada pela estrutura, ou `null` fora dela. */
+export function useProjecaoNotificacoes(): ProjecaoNotificacoes | null {
+  return useContext(ContextoNotificacoes);
 }

@@ -49,6 +49,7 @@ import {
 } from "../../lib/formato";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoCurso } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
   params: {
@@ -60,24 +61,25 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
       cliente.conteudo.curso({ cursoId: params.cursoId }),
     );
     if (!curso.ok && curso.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!curso.ok) throw new Error(curso.mensagem);
+    if (!curso.ok) return { ok: false, erro: curso.erro } as const;
     const [progresso, meu, encontros] = await Promise.all([
       cliente.progresso.doCurso({ cursoId: params.cursoId }),
       cliente.progresso.meu(),
       lerEncontrosDosCursos(cliente),
     ]);
     return {
+      ok: true,
       ...curso.valor,
       curso: comEncontro(curso.valor.curso, encontros),
       progresso,
       certificados: meu.certificados,
-    };
+    } as const;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
         title:
-          loaderData === undefined
+          loaderData === undefined || !loaderData.ok
             ? "Curso · Trilhas"
             : `${loaderData.curso.titulo} · Trilhas`,
       },
@@ -159,7 +161,9 @@ function BotaoMatricular({
 }
 
 function TelaCurso() {
-  const { curso, jornada, progresso, certificados } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  const { curso, jornada, progresso, certificados } = dados;
   const porAula = new Map(progresso.aulas.map((aula) => [aula.aulaId, aula]));
   const aulas = curso.modulos.flatMap((modulo) => modulo.aulas);
   const primeira = aulas[0];

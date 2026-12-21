@@ -1,38 +1,28 @@
-import { senhaMaxima, senhaMinima } from "@mind/contrato";
-import { Effect } from "effect";
+import { BunRuntime } from "@effect/platform-bun";
+import { Console, Effect } from "effect";
 
 import {
   hostPostgresLocal,
   nomeBancoDaIssue,
   portaPostgresLocal,
 } from "../../src/banco/config-local";
-import { carregarIdentidadesLocais } from "./carga-local";
+import { carregarIdentidadesLocais, lerSenhaDemo } from "./carga-local";
 
-const lerSenhaDemo = (variavel: string) => {
-  const valor = process.env[variavel];
-  if (
-    valor === undefined ||
-    valor.length < senhaMinima ||
-    valor.length > senhaMaxima
-  ) {
-    throw new Error(
-      `Defina ${variavel} com ${senhaMinima} a ${senhaMaxima} caracteres`,
+BunRuntime.runMain(
+  Effect.gen(function* () {
+    const banco = yield* nomeBancoDaIssue(process.env["MIND_ISSUE"]);
+    const url = `postgres://mind_app@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`;
+    yield* carregarIdentidadesLocais(
+      url,
+      {
+        aluno: yield* lerSenhaDemo("MIND_DEMO_SENHA_ALUNO"),
+        admin: yield* lerSenhaDemo("MIND_DEMO_SENHA_ADMIN"),
+        plataforma: yield* lerSenhaDemo("MIND_DEMO_SENHA_PLATAFORMA"),
+      },
+      new Date(),
     );
-  }
-  return valor;
-};
-
-const banco = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
-const url = `postgres://mind_app@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`;
-await Effect.runPromise(
-  carregarIdentidadesLocais(
-    url,
-    {
-      aluno: lerSenhaDemo("MIND_DEMO_SENHA_ALUNO"),
-      admin: lerSenhaDemo("MIND_DEMO_SENHA_ADMIN"),
-      plataforma: lerSenhaDemo("MIND_DEMO_SENHA_PLATAFORMA"),
-    },
-    new Date(),
-  ),
+    yield* Console.log(
+      `Identidades de demonstração carregadas no banco local ${banco}.`,
+    );
+  }),
 );
-console.log(`Identidades de demonstração carregadas no banco local ${banco}.`);

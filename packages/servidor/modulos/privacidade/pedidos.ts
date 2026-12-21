@@ -35,17 +35,16 @@ export class FalhaRemocaoTitular extends Data.TaggedError(
 }> {}
 
 type LinhaPedido = typeof pedidosTitular.$inferSelect;
-export const pedidoParaContrato = ({
-  remocaoConfirmadaEm: _remocaoConfirmadaEm,
-  aprovadoPor: _aprovadoPor,
-  tentativaAprovacao: _tentativaAprovacao,
-  aprovacaoExpiraEm: _aprovacaoExpiraEm,
-  ...linha
-}: LinhaPedido): PedidoTitular => ({
-  ...linha,
+export const pedidoParaContrato = (linha: LinhaPedido): PedidoTitular => ({
+  id: linha.id,
+  empresaId: linha.empresaId,
+  usuarioId: linha.usuarioId,
+  tipo: linha.tipo,
+  estado: linha.estado,
   criadoEm: linha.criadoEm.toISOString(),
   prazoEm: linha.prazoEm.toISOString(),
   atendidoEm: linha.atendidoEm === null ? null : linha.atendidoEm.toISOString(),
+  atendidoPor: linha.atendidoPor,
 });
 
 export const criarPedidoTitular = (
