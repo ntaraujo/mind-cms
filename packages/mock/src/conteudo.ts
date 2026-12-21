@@ -221,14 +221,36 @@ export const criarMockConteudo = (
     acervo.apagarTopologia(id);
   };
 
+  /** Uma página pela ordem do id, como o servidor: depois do cursor, até o limite. */
+  const paginaPorId = <I extends string, T extends { readonly id: I }>(
+    todos: readonly T[],
+    {
+      limite,
+      cursor,
+    }: { readonly limite: number; readonly cursor: { readonly id: I } | null },
+  ) => {
+    const ordenados = [...todos]
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .filter((item) => cursor === null || item.id > cursor.id);
+    const itens = ordenados.slice(0, limite);
+    const ultimo = itens.at(-1);
+    return {
+      itens,
+      proximoCursor:
+        ordenados.length > limite && ultimo !== undefined
+          ? { id: ultimo.id }
+          : null,
+    };
+  };
+
   const g = contrato.conteudoGestao;
   const v = contrato.conteudoVersoes;
   return {
     conteudoGestao: {
       listarJornadas: autenticada(g.listarJornadas).handler(
-        ({ context, errors }) => {
+        ({ context, errors, input }) => {
           plataforma(context, errors);
-          return [...jornadas.values()];
+          return paginaPorId([...jornadas.values()], input);
         },
       ),
       criarJornada: autenticada(g.criarJornada).handler(
@@ -265,9 +287,16 @@ export const criarMockConteudo = (
         },
       ),
       listarCursos: autenticada(g.listarCursos).handler(
-        ({ context, errors }) => {
+        ({ context, errors, input }) => {
           plataforma(context, errors);
-          return [...cursos.values()];
+          return paginaPorId(
+            [...cursos.values()].filter(
+              (curso) =>
+                input.jornadaId === null ||
+                curso.rascunho.jornadaId === input.jornadaId,
+            ),
+            input,
+          );
         },
       ),
       criarCurso: autenticada(g.criarCurso).handler(

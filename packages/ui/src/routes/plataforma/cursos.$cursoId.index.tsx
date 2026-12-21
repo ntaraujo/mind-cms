@@ -65,6 +65,7 @@ import {
   SelectValue,
 } from "@/componentes/ui/select";
 import { Textarea } from "@/componentes/ui/textarea";
+import { lerTodasAsJornadas, lerTodosOsCursos } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
 import { formatarDiaEHora, formatarDuracao, plural } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
@@ -86,12 +87,8 @@ const lerCurso = async (
   }>
 > => {
   const [cursos, jornadas, modulos] = await Promise.all([
-    executar((signal) =>
-      cliente.conteudoGestao.listarCursos(undefined, { signal }),
-    ),
-    executar((signal) =>
-      cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-    ),
+    lerTodosOsCursos(cliente),
+    lerTodasAsJornadas(cliente),
     executar((signal) =>
       cliente.conteudoGestao.listarModulos({ cursoId }, { signal }),
     ),
