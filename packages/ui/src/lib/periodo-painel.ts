@@ -37,21 +37,30 @@ export type LeituraRecorte =
   | { readonly valido: false; readonly motivo: string };
 
 /**
- * Lê o recorte do endereço. Quem navega passa um `RecortePainel`; o endereço
- * pode ter sido digitado, então cada valor é lido aqui, na borda, como
- * desconhecido.
+ * O recorte como está no endereço, ainda sem ler. Quem navega passa um
+ * `RecortePainel`; o endereço pode ter sido digitado, então cada valor fica
+ * desconhecido até `lerRecorte`. O roteador grava de volta no endereço o
+ * que esta função devolve, por isso ela devolve só as duas chaves.
  */
-export const lerRecorte = (
+export const recorteDoEndereco = (
   search: RecortePainel & SearchSchemaInput,
+): { readonly periodo: unknown; readonly jornada: unknown } => ({
+  periodo: search.periodo,
+  jornada: search.jornada,
+});
+
+/** Lê o recorte do endereço, na borda: o valor que não existe é falha. */
+export const lerRecorte = (
+  search: ReturnType<typeof recorteDoEndereco>,
 ): LeituraRecorte => {
-  const periodo: unknown = search.periodo;
+  const periodo = search.periodo;
   if (!ehPeriodo(periodo)) {
     return {
       valido: false,
       motivo: `Período do painel desconhecido: ${JSON.stringify(periodo)}`,
     };
   }
-  const jornada: unknown = search.jornada;
+  const jornada = search.jornada;
   if (jornada === "todas") return { valido: true, periodo, jornada };
   const jornadaId = jornadaIdSchema.safeParse(jornada);
   if (!jornadaId.success) {

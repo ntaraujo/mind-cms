@@ -21,12 +21,16 @@ import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { TelaErro } from "@/componentes/estados";
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import { formatarDataCurta, plural, porcentagem } from "../../lib/formato";
-import { intervaloDoPeriodo, lerRecorte } from "../../lib/periodo-painel";
+import {
+  intervaloDoPeriodo,
+  lerRecorte,
+  recorteDoEndereco,
+} from "../../lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/dashboard")({
-  validateSearch: lerRecorte,
-  loaderDeps: ({ search }) => search,
+  validateSearch: recorteDoEndereco,
+  loaderDeps: ({ search }) => lerRecorte(search),
   loader: async ({ context: { cliente }, deps }) => {
     if (!deps.valido)
       return { ok: false, erro: new Error(deps.motivo) } as const;
