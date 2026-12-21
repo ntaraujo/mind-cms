@@ -8,6 +8,7 @@ import { Effect, Exit, Redacted, Result } from "effect";
 
 import {
   executarTentativaWebhook,
+  TentativaWebhookAtiva,
   type EnviarWebhook,
 } from "../../modulos/integracoes/entrega";
 import { gravarEntregasDoEvento } from "../../modulos/integracoes/consumidor";
@@ -131,7 +132,9 @@ export const criarConsumidorFilaCompartilhada = ({
           ...falhas.map((falha) =>
             falha instanceof FalhaLoteRecebimentos
               ? falha.adiarAte
-              : { origem: "sem_prazo" as const, expiraEm: null },
+              : falha instanceof TentativaWebhookAtiva
+                ? { origem: "observado" as const, expiraEm: falha.expiraEm }
+                : { origem: "sem_prazo" as const, expiraEm: null },
           ),
           ...publicacoes.map(prazoDaPublicacaoFalha),
         ]);
