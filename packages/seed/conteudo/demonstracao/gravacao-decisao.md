@@ -65,7 +65,7 @@ Este roteiro é original e destinado à produção de mídia. Pessoas, situaçõ
 
 **Marina:** Digam qual opção será testada, por quem, por quanto tempo, como voltar atrás e quando revisar. Compartilhem o registro com as pessoas envolvidas para que todos saibam qual ação está em curso. Assim, quem participa conhece o combinado e sabe a quem levar uma informação relevante.
 
-**Produção:** Manter o registro do caso na tela. Reservar três minutos para cada pessoa escrever uma decisão própria, seus critérios de encerramento da busca e a pessoa responsável por comunicá-la. Deixar um minuto para releitura silenciosa.
+**Produção:** Manter o registro do caso na tela. Reservar três minutos para cada pessoa escrever, em seu registro individual privado do exercício, uma decisão própria, seus critérios de encerramento da busca e a pessoa responsável por comunicá-la. Deixar um minuto para releitura silenciosa desse registro.
 
 ## 23:00–30:00 · Quando revisar
 
@@ -101,11 +101,11 @@ Este roteiro é original e destinado à produção de mídia. Pessoas, situaçõ
 
 **Marina:** Leve a informação para o momento ou gatilho de revisão. Descreva a hipótese, o que foi observado e o ajuste possível. Aprender com a escolha faz parte de uma decisão revisável. No caso da fila, o grupo pode comparar a expectativa de encontrar responsáveis com o que conseguiu observar durante a semana. Em seguida, registra o que fará a partir dessa informação e quem acompanhará o próximo passo. Essa comparação ajuda a tornar a revisão concreta e a manter visível a decisão que passa a valer.
 
-**Produção:** Reservar dois minutos para leitura silenciosa dos registros. Em seguida, retomar as duas perguntas finais.
+**Produção:** Reservar dois minutos para leitura silenciosa dos registros individuais privados do exercício. Em seguida, retomar as duas perguntas finais.
 
 ## 37:00–43:00 · Aplique e reflita
 
-**Marina:** Vamos fechar o registro em quatro perguntas:
+**Marina:** Vamos fechar seu registro individual privado do exercício em quatro perguntas:
 
 1. A decisão é reversível? Qual é o custo de voltar atrás?
 2. Quais informações são necessárias para escolher entre as melhores opções?
