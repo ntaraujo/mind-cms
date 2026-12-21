@@ -292,6 +292,7 @@ export function PainelTutor({
   );
   const [uso, setUso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [falhaApagamento, setFalhaApagamento] = useState<Error | null>(null);
   const [apagando, setApagando] = useState(false);
   const [apagamentoEmAndamento, setApagamentoEmAndamento] = useState(false);
   const fimRef = useRef<HTMLDivElement>(null);
@@ -309,7 +310,13 @@ export function PainelTutor({
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
     const pergunta = texto.trim();
-    if (pergunta === "" || fase !== "livre" || estado.fase !== "pronto") return;
+    if (
+      pergunta === "" ||
+      fase !== "livre" ||
+      apagamentoEmAndamento ||
+      estado.fase !== "pronto"
+    )
+      return;
     setErro(null);
     setFase("protegendo");
     let protegido: string;
@@ -418,13 +425,17 @@ export function PainelTutor({
   const apagar = async () => {
     if (conversaId === null || apagamentoEmAndamento) return;
     setApagamentoEmAndamento(true);
+    setErro(null);
+    setFalhaApagamento(null);
     try {
       const resultado = await chamar(
         cliente.tutor.apagarConversa({ conversaId }),
       );
       setApagando(false);
       if (!resultado.ok) {
-        setErro(`Não conseguimos apagar a conversa: ${resultado.mensagem}`);
+        setFalhaApagamento(
+          new Error("Não conseguimos apagar a conversa.", { cause: resultado }),
+        );
         return;
       }
       // A conversa só sai da tela quando o apagamento ficou agendado.
@@ -437,6 +448,11 @@ export function PainelTutor({
       setConversaId(null);
       setTrocas([]);
       setUso(null);
+    } catch (causa) {
+      setApagando(false);
+      setFalhaApagamento(
+        new Error("Não conseguimos apagar a conversa.", { cause: causa }),
+      );
     } finally {
       setApagamentoEmAndamento(false);
     }
@@ -509,6 +525,11 @@ export function PainelTutor({
       {erro === null ? null : (
         <p role="alert" className="text-sm font-bold text-destructive">
           {erro}
+        </p>
+      )}
+      {falhaApagamento === null ? null : (
+        <p role="alert" className="text-sm font-bold text-destructive">
+          {falhaApagamento.message}
         </p>
       )}
 
