@@ -26,10 +26,6 @@ const lerImplementacao = (): LeituraImplementacao => {
 
 const leitura = lerImplementacao();
 
-/** Se a página é desenhada no servidor: só com o contrato do servidor. */
-export const desenhaNoServidor =
-  leitura.ok && leitura.implementacao === "servidor";
-
 const criarClienteServidor = createIsomorphicFn()
   .server(() => {
     const request = getRequest();

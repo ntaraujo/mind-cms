@@ -26,10 +26,11 @@ interface EstiloDoGrupo {
   readonly spacing: number;
 }
 
-/** Um item do grupo: o valor que ele escolhe e o que mostra. */
+/** Um item do grupo: o valor que ele escolhe, o que mostra e se está ativo. */
 export interface ItemDoGrupo {
   readonly valor: string;
   readonly conteudo: React.ReactNode;
+  readonly desabilitado: boolean;
 }
 
 /**
@@ -60,7 +61,12 @@ function ToggleGroup({
       {...props}
     >
       {itens.map((item) => (
-        <ToggleGroupItem key={item.valor} estilo={estilo} value={item.valor}>
+        <ToggleGroupItem
+          key={item.valor}
+          estilo={estilo}
+          value={item.valor}
+          disabled={item.desabilitado}
+        >
           {item.conteudo}
         </ToggleGroupItem>
       ))}

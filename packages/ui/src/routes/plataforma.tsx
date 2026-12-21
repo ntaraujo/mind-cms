@@ -1,117 +1,84 @@
 import {
-  Link,
+  Navigate,
   Outlet,
   createFileRoute,
-  redirect,
+  useRouterState,
 } from "@tanstack/react-router";
 
-import { useState } from "react";
-import { GraduationCap } from "lucide-react";
-
-import type { Perfil, SessaoAtual } from "@mind/contrato";
-
-import { TelaErro } from "@/componentes/estados";
-import { MenuDaConta, type AtalhoDeArea } from "@/componentes/estrutura";
-import { chamar } from "@/contrato/erros";
+import { CascaCarregando, EsqueletoPainel } from "@/componentes/esqueletos";
+import { FalhaDaTela } from "@/componentes/plataforma/estados";
+import { EstruturaPlataforma } from "@/componentes/plataforma/estrutura";
+import { executar } from "@/lib/chamada";
 import { destinoDaConta } from "@/lib/papeis";
-import { comPrazo } from "@/lib/prazo";
 
+/**
+ * Toda tela da equipe da plataforma passa por aqui. O servidor diz quem é a
+ * sessão; quem não entrou vai para a entrada, e quem não é da plataforma vai
+ * para a própria área. A decisão é um valor, sem exceção lançada.
+ */
 export const Route = createFileRoute("/plataforma")({
-  beforeLoad: async ({ context, location }) => {
-    const sessao = await comPrazo(
-      120_000,
-      "Prazo de sessão excedido",
-      (signal) =>
-        chamar(context.cliente.identidade.sessaoAtual(undefined, { signal })),
+  beforeLoad: async ({ context: { cliente } }) => {
+    const sessao = await executar((signal) =>
+      cliente.identidade.sessaoAtual(undefined, { signal }),
     );
-    if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
-      throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
-    }
-    if (!sessao.ok)
-      return { acesso: { ok: false, erro: sessao.erro } } as const;
-    if (!sessao.valor.papeis.includes("plataforma")) {
-      throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
-    }
-    const perfil = await chamar(context.cliente.identidade.perfil());
-    if (!perfil.ok)
-      return { acesso: { ok: false, erro: perfil.erro } } as const;
+    if (!sessao.ok) return { acesso: sessao };
+    if (!sessao.valor.papeis.includes("plataforma"))
+      return {
+        acesso: {
+          ok: true as const,
+          valor: { tipo: "outra" as const, papeis: sessao.valor.papeis },
+        },
+      };
+    const perfil = await executar((signal) =>
+      cliente.identidade.perfil(undefined, { signal }),
+    );
+    if (!perfil.ok) return { acesso: perfil };
     return {
-      acesso: { ok: true, sessao: sessao.valor, perfil: perfil.valor },
-    } as const;
+      acesso: {
+        ok: true as const,
+        valor: {
+          tipo: "plataforma" as const,
+          papeis: sessao.valor.papeis,
+          perfil: perfil.valor,
+        },
+      },
+    };
   },
-  component: PainelPlataforma,
+  pendingComponent: () => (
+    <CascaCarregando larguraMaxima="painel">
+      <EsqueletoPainel />
+    </CascaCarregando>
+  ),
+  head: () => ({ meta: [{ title: "Plataforma · Trilhas" }] }),
+  component: LayoutPlataforma,
 });
 
-/** A falha da sessão aparece no lugar do painel, com a causa. */
-function PainelPlataforma() {
-  const { acesso } = Route.useRouteContext();
-  if (!acesso.ok) return <TelaErro error={acesso.erro} />;
-  return <Painel sessao={acesso.sessao} perfil={acesso.perfil} />;
-}
-
-function Painel({ sessao, perfil }: { sessao: SessaoAtual; perfil: Perfil }) {
-  const { cliente } = Route.useRouteContext();
-  const [erro, setErro] = useState<string | null>(null);
-  // Quem também estuda chega ao app do aluno pelo menu da conta, e todos
-  // saem por ele, como no painel da empresa.
-  const atalhos: readonly AtalhoDeArea[] = sessao.papeis.includes("aluno")
-    ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
-    : [];
-  return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1200px] flex-col gap-8 px-5 py-8 md:px-10">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="rotulo">Equipe da plataforma</p>
-          <MenuDaConta
-            sessao={perfil}
-            cliente={cliente}
-            atalhos={atalhos}
-            aoFalhar={setErro}
-            posicao="topo"
-          />
-        </div>
-        {erro === null ? null : (
-          <p
-            role="alert"
-            className="rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold"
-          >
-            {erro}
-          </p>
-        )}
-        <nav aria-label="Painel da plataforma">
-          <ul className="flex flex-wrap gap-4 font-bold">
-            <li>
-              <Link to="/plataforma">Cursos</Link>
-            </li>
-            <li>
-              <Link to="/plataforma" hash="documentos">
-                Documentos
-              </Link>
-            </li>
-            <li>
-              <Link to="/plataforma/credenciamento">Credenciamento</Link>
-            </li>
-            <li>
-              <Link to="/plataforma/empresas">Empresas</Link>
-            </li>
-            <li>
-              <Link to="/plataforma/eventos">Eventos</Link>
-            </li>
-            <li>
-              <Link to="/plataforma/qualidade">Qualidade do tutor</Link>
-            </li>
-            <li>
-              <Link to="/plataforma/seguranca">Segurança e LGPD</Link>
-            </li>
-            <li>
-              <Link to="/sala">QR da sala</Link>
-            </li>
-          </ul>
-        </nav>
-      </header>
-      <main id="conteudo">
-        <Outlet />
+function LayoutPlataforma() {
+  const { acesso, cliente } = Route.useRouteContext();
+  const caminho = useRouterState({
+    select: (estado) => estado.location.href,
+  });
+  const editorDeAula = useRouterState({
+    select: (estado) => /\/aulas\/[^/]+$/.test(estado.location.pathname),
+  });
+  if (!acesso.ok && acesso.codigo === "NAO_AUTENTICADO")
+    return <Navigate to="/entrar" search={{ voltarPara: caminho }} replace />;
+  if (!acesso.ok)
+    return (
+      <main className="mx-auto w-full max-w-[1120px] px-5 md:px-10">
+        <FalhaDaTela titulo="o painel da plataforma" falha={acesso} />
       </main>
-    </div>
+    );
+  if (acesso.valor.tipo === "outra")
+    return <Navigate to={destinoDaConta(acesso.valor.papeis)} replace />;
+  return (
+    <EstruturaPlataforma
+      perfil={acesso.valor.perfil}
+      papeis={acesso.valor.papeis}
+      cliente={cliente}
+      telaCheia={editorDeAula}
+    >
+      <Outlet />
+    </EstruturaPlataforma>
   );
 }

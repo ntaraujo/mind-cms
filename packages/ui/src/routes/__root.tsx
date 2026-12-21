@@ -8,7 +8,7 @@ import {
 
 import type { ConclusoesAula } from "../componentes/conclusao-aula";
 import { CarregandoInicial } from "../componentes/esqueletos";
-import { desenhaNoServidor, type criarTransporte } from "../contrato/cliente";
+import type { criarTransporte } from "../contrato/cliente";
 import type { criarFilaProgressoVideo } from "../lib/progresso-video";
 import { prepararInstalacao } from "../lib/instalacao";
 import estilos from "../styles.css?url";
@@ -18,7 +18,7 @@ export const Route = createRootRouteWithContext<{
   filaProgressoVideo: ReturnType<typeof criarFilaProgressoVideo>;
   conclusoesAula: ConclusoesAula;
 }>()({
-  ssr: () => desenhaNoServidor,
+  ssr: false,
   beforeLoad: async ({ context }) => context.obterTransporte(),
   head: () => ({
     meta: [
