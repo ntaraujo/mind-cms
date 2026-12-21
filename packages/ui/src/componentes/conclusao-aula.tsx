@@ -3,12 +3,14 @@ import type { AulaId, Certificado } from "@mind/contrato";
 
 export type EstadoConclusao = {
   concluindo: boolean;
-  erro: { mensagem: string; causa: unknown } | null;
+  confirmada: boolean;
+  erro: Error | null;
   certificados: readonly Certificado[];
 };
 
 const estadoInicial: EstadoConclusao = {
   concluindo: false,
+  confirmada: false,
   erro: null,
   certificados: [],
 };
