@@ -350,13 +350,17 @@ function TelaAula() {
 }
 
 function AulaCarregada({ dados }: { dados: DadosAula }) {
-  const { aula } = dados;
-  const { cliente } = Route.useRouteContext();
+  const { aula, sessao } = dados;
+  const { cliente, conclusoesAula } = Route.useRouteContext();
   const router = useRouter();
   const situacaoRef = useRef<HTMLParagraphElement>(null);
   const aulaAtual = useRef(aula.id);
   aulaAtual.current = aula.id;
-  const { estado, atualizar } = useConclusaoAula(aula.id);
+  const { estado, atualizar } = useConclusaoAula(
+    conclusoesAula,
+    { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+    aula.id,
+  );
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
     if (emitidos.length > 0)

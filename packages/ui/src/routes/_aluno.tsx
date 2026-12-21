@@ -8,7 +8,6 @@ import {
 import { CascaCarregando, esqueletoDoCaminho } from "../componentes/esqueletos";
 import { TelaErro } from "../componentes/estados";
 import { EstruturaAluno } from "../componentes/estrutura";
-import { ProvedorConclusaoAula } from "../componentes/conclusao-aula";
 import { exigirAluno } from "../lib/sessao-aluno";
 import { prepararFiltroEmSegundoPlano } from "../privacidade/filtro";
 
@@ -46,9 +45,7 @@ function LayoutAluno() {
       papeis={sessao.papeis}
       cliente={cliente}
     >
-      <ProvedorConclusaoAula>
-        <Outlet />
-      </ProvedorConclusaoAula>
+      <Outlet />
     </EstruturaAluno>
   );
 }
