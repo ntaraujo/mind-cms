@@ -28,7 +28,10 @@ import {
   type CorpoFilaCompartilhada,
 } from "./eventos/fila-compartilhada";
 import { criarProtecaoWebhook } from "../modulos/integracoes/segredo";
-import { criarEnvioWebhook } from "../modulos/integracoes/transporte";
+import {
+  criarEnvioWebhook,
+  transmitirPorFetch,
+} from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
 import {
   criarReceptorDesfechos,
@@ -191,9 +194,7 @@ const consumirMensagem = (
           )
             yield* agendarExpurgoPrivacidade(env, evento);
         }),
-      enviarWebhook: criarEnvioWebhook(protecao.abrir, (pedido) =>
-        fetch(pedido),
-      ),
+      enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
       Effect.ensuring(Effect.sync(receptor.decidir)),
