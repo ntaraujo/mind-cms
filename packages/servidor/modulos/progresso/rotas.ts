@@ -40,6 +40,9 @@ export const criarRotasProgresso = (
     meu: autenticada(p.meu).handler(({ context }) =>
       executar(operacoes.meu(context)),
     ),
+    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context }) =>
+      executar(operacoes.paraRecomendacao(context)),
+    ),
     doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
       executar(operacoes.doAluno(context, input.usuarioId)),
     ),
