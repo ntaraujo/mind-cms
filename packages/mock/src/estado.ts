@@ -46,7 +46,7 @@ interface DadosAluno {
     { readonly id: MatriculaId; readonly em: Date }
   >;
   readonly aulas: Map<AulaId, RegistroAula>;
-  readonly certificados: Certificado[];
+  certificados: Certificado[];
   readonly reflexoes: Reflexao[];
   metaSemanal: number | null;
 }
@@ -519,32 +519,71 @@ export class EstadoProgresso {
     const aluno = this.aluno(usuarioId);
     const registro = aluno.aulas.get(aula.resumo.id);
     if (registro === undefined || registro.situacao === "concluida") return [];
+    const fatos: ConteudoEvento[] = [
+      {
+        tipo: "aula.concluida",
+        payload: {
+          ...this.#vinculoAula(aluno, aula),
+          tempoAssistidoSegundos,
+        },
+      },
+    ];
+    const { certificados, sequencia } = this.#emitirCertificados(
+      aluno,
+      aula.cursoId,
+      aula.resumo.id,
+      agora,
+      fatos,
+    );
+    const certificadosAtualizados = [...aluno.certificados, ...certificados];
+    const lote = this.#saida.prepararLote(
+      fatos.map((conteudo) => ({
+        empresa: aluno.usuario.empresaId,
+        agora,
+        conteudo,
+      })),
+    );
+    lote.confirmar();
     registro.situacao = "concluida";
     registro.concluidaEm = agora;
     registro.atualizadaEm = agora;
-    this.#emitir(aluno, agora, {
-      tipo: "aula.concluida",
-      payload: {
-        ...this.#vinculoAula(aluno, aula),
-        tempoAssistidoSegundos,
-      },
-    });
-    return this.#emitirCertificados(aluno, aula.cursoId, agora);
+    aluno.certificados = certificadosAtualizados;
+    this.#sequencia = sequencia;
+    lote.entregar();
+    return certificados;
   }
 
   #emitirCertificados(
     aluno: DadosAluno,
     cursoId: CursoId,
+    aulaConcluidaId: AulaId,
     agora: Date,
-  ): readonly Certificado[] {
+    fatos: ConteudoEvento[],
+  ) {
     const concluido = (curso: CursoCatalogo) =>
       curso.aulas.every(
-        (aula) => aluno.aulas.get(aula.resumo.id)?.situacao === "concluida",
+        (aula) =>
+          aula.resumo.id === aulaConcluidaId ||
+          aluno.aulas.get(aula.resumo.id)?.situacao === "concluida",
       );
     const curso = this.#catalogo.cursos.get(cursoId);
-    if (curso === undefined || !concluido(curso)) return [];
+    if (curso === undefined || !concluido(curso)) {
+      return { certificados: [], sequencia: this.#sequencia };
+    }
 
     const emitidos: Certificado[] = [];
+    let sequencia = this.#sequencia;
+    const novoCertificadoId = () => {
+      sequencia += 1;
+      return certificadoIdSchema.parse(`certificado-${sequencia}`);
+    };
+    const novoSelo = () => {
+      sequencia += 1;
+      const sufixo = String(sequencia * 7919)
+        .padStart(5, "0")
+        .slice(-5);
+      return `TRL-${agora.getFullYear()}-${sufixo}`;
+    };
     if (
       !aluno.certificados.some(
         (certificado) =>
@@ -553,14 +592,13 @@ export class EstadoProgresso {
     ) {
       const certificado: Certificado = {
         tipo: "curso",
-        id: this.#novoCertificadoId(),
+        id: novoCertificadoId(),
         cursoId,
         emitidoEm: agora.toISOString(),
-        codigoSelo: this.#novoSelo(agora),
+        codigoSelo: novoSelo(),
       };
-      aluno.certificados.push(certificado);
       emitidos.push(certificado);
-      this.#emitir(aluno, agora, {
+      fatos.push({
         tipo: "curso.concluido",
         payload: this.#vinculo(aluno, cursoId),
       });
@@ -580,14 +618,13 @@ export class EstadoProgresso {
     ) {
       const certificado: Certificado = {
         tipo: "jornada",
-        id: this.#novoCertificadoId(),
+        id: novoCertificadoId(),
         jornadaId: curso.base.jornadaId,
         emitidoEm: agora.toISOString(),
-        codigoSelo: this.#novoSelo(agora),
+        codigoSelo: novoSelo(),
       };
-      aluno.certificados.push(certificado);
       emitidos.push(certificado);
-      this.#emitir(aluno, agora, {
+      fatos.push({
         tipo: "trilha.concluida",
         payload: {
           usuarioId: aluno.usuario.id,
@@ -596,7 +633,7 @@ export class EstadoProgresso {
       });
     }
     for (const certificado of emitidos) {
-      this.#emitir(aluno, agora, {
+      fatos.push({
         tipo: "certificado.emitido",
         payload: {
           usuarioId: aluno.usuario.id,
@@ -604,20 +641,7 @@ export class EstadoProgresso {
         },
       });
     }
-    return emitidos;
-  }
-
-  #novoCertificadoId() {
-    this.#sequencia += 1;
-    return certificadoIdSchema.parse(`certificado-${this.#sequencia}`);
-  }
-
-  #novoSelo(agora: Date): string {
-    this.#sequencia += 1;
-    const sufixo = String(this.#sequencia * 7919)
-      .padStart(5, "0")
-      .slice(-5);
-    return `TRL-${agora.getFullYear()}-${sufixo}`;
+    return { certificados: emitidos, sequencia };
   }
 
   /** Matrícula e atividade da coorte usam os mesmos fatos que o dashboard. */
