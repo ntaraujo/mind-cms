@@ -150,7 +150,7 @@ export class EstadoProgresso {
         return;
       const agora = new Date(evento.ocorridoEm);
       this.#iniciar(usuarioId, aula, agora);
-      this.#concluir(usuarioId, aula, agora);
+      this.#concluir(usuarioId, aula, agora, null);
     });
   }
 
@@ -306,8 +306,12 @@ export class EstadoProgresso {
     aula: AulaCatalogo,
     agora: Date,
   ): readonly Certificado[] {
-    this.#iniciar(usuarioId, aula, agora);
-    return this.#concluir(usuarioId, aula, agora);
+    const registro = this.#iniciar(usuarioId, aula, agora);
+    const tempoAssistidoSegundos =
+      aula.publicada.tipo === "video" && registro.trechos.length > 0
+        ? somaTrechos(registro.trechos)
+        : null;
+    return this.#concluir(usuarioId, aula, agora, tempoAssistidoSegundos);
   }
 
   registrarVideo(
@@ -322,7 +326,12 @@ export class EstadoProgresso {
     registro.trechos = juntarTrechos(registro.trechos, trechos, duracao);
     registro.posicaoSegundos = Math.min(posicaoSegundos, duracao);
     if (somaTrechos(registro.trechos) / duracao >= FRACAO_VIDEO_PARA_CONCLUIR) {
-      return this.#concluir(usuarioId, aula, agora);
+      return this.#concluir(
+        usuarioId,
+        aula,
+        agora,
+        aula.publicada.tipo === "video" ? somaTrechos(registro.trechos) : null,
+      );
     }
     return [];
   }
@@ -473,6 +482,7 @@ export class EstadoProgresso {
     usuarioId: UsuarioId,
     aula: AulaCatalogo,
     agora: Date,
+    tempoAssistidoSegundos: number | null,
   ): readonly Certificado[] {
     const aluno = this.aluno(usuarioId);
     const registro = aluno.aulas.get(aula.resumo.id);
@@ -484,10 +494,7 @@ export class EstadoProgresso {
       tipo: "aula.concluida",
       payload: {
         ...this.#vinculoAula(aluno, aula),
-        tempoAssistidoSegundos:
-          aula.publicada.tipo === "video"
-            ? somaTrechos(registro.trechos)
-            : null,
+        tempoAssistidoSegundos,
       },
     });
     return this.#emitirCertificados(aluno, aula.cursoId, agora);
