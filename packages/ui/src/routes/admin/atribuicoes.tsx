@@ -48,6 +48,7 @@ import { formatarDataLonga, formatarPrazo } from "@/lib/formato";
 import {
   autoriaDoPasso,
   paraQuemVale,
+  textoOuFalha,
   fimDoDia,
   indexarMembros,
   textoOuNulo,
@@ -237,13 +238,14 @@ function LinhaSobrescrita({
           {titulo}
         </p>
         <p className="text-sm">
-          {paraQuemVale(sobrescrita.alvo, contexto.membros)} · {detalhe}
+          {textoOuFalha(paraQuemVale(sobrescrita.alvo, contexto.membros))} ·{" "}
+          {detalhe}
         </p>
         <p className="text-sm text-muted-foreground">
           {sobrescrita.textoVisivel === null
             ? "O aluno vê o item sem o motivo."
             : `O aluno lê: “${sobrescrita.textoVisivel}”`}{" "}
-          · {autoriaDoPasso(sobrescrita, contexto.membros)}
+          · {textoOuFalha(autoriaDoPasso(sobrescrita, contexto.membros))}
         </p>
       </div>
       {sobrescrita.alvo.camada === "global" ? (
@@ -254,7 +256,9 @@ function LinhaSobrescrita({
         <Remover
           sobrescrita={sobrescrita}
           titulo={titulo}
-          paraQuem={paraQuemVale(sobrescrita.alvo, contexto.membros)}
+          paraQuem={textoOuFalha(
+            paraQuemVale(sobrescrita.alvo, contexto.membros),
+          )}
           aoAvisar={contexto.aoAvisar}
         />
       )}

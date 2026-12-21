@@ -53,27 +53,41 @@ export const indexarMembros = (
 ): NomesDeMembros =>
   new Map(membros.map((membro) => [membro.usuarioId, membro]));
 
+/**
+ * Um texto do painel que cita uma pessoa pelo id. A pessoa pode ter saído
+ * da empresa depois de gravar ou de receber a atribuição: aí o texto é a
+ * falha, explícita, para a tela mostrar no lugar do nome.
+ */
+export type TextoComPessoa =
+  | { readonly ok: true; readonly texto: string }
+  | { readonly ok: false; readonly falha: string };
+
 /** Quem definiu um passo da cadeia, pelo nome que a pessoa tem na empresa. */
 export const autoriaDoPasso = (
   passo: PassoConfiguracao,
   membros: NomesDeMembros,
-): string => {
+): TextoComPessoa => {
   const { origem } = passo;
   switch (origem.tipo) {
     case "codigo":
-      return passo.alvo.camada === "padrao"
-        ? "Padrão do produto"
-        : "Registrada na implantação";
+      return {
+        ok: true,
+        texto:
+          passo.alvo.camada === "padrao"
+            ? "Padrão do produto"
+            : "Registrada na implantação",
+      };
     case "chaveApi":
-      return "Por uma integração da empresa";
+      return { ok: true, texto: "Por uma integração da empresa" };
     case "usuario": {
       const membro = membros.get(origem.usuarioId);
-      if (membro === undefined) {
-        throw new Error(
-          "Quem gravou esta atribuição não está entre os membros da empresa",
-        );
-      }
-      return `Por ${membro.nome}`;
+      return membro === undefined
+        ? {
+            ok: false,
+            falha:
+              "Quem gravou esta atribuição não está entre os membros da empresa",
+          }
+        : { ok: true, texto: `Por ${membro.nome}` };
     }
   }
 };
@@ -82,40 +96,39 @@ export const autoriaDoPasso = (
 export const paraQuemVale = (
   alvo: AlvoConfiguracao,
   membros: NomesDeMembros,
-): string => {
+): TextoComPessoa => {
   switch (alvo.camada) {
     case "global":
-      return "Todas as empresas";
+      return { ok: true, texto: "Todas as empresas" };
     case "empresa":
-      return "Toda a empresa";
+      return { ok: true, texto: "Toda a empresa" };
     case "turma":
-      return "Uma turma da empresa";
+      return { ok: true, texto: "Uma turma da empresa" };
     case "trilha":
-      return "Quem está numa trilha";
+      return { ok: true, texto: "Quem está numa trilha" };
     case "aluno": {
       const membro = membros.get(alvo.alunoId);
-      if (membro === undefined) {
-        throw new Error("A pessoa desta atribuição não está entre os membros");
-      }
-      return membro.nome;
+      return membro === undefined
+        ? {
+            ok: false,
+            falha: "A pessoa desta atribuição não está entre os membros",
+          }
+        : { ok: true, texto: membro.nome };
     }
   }
 };
 
-/** Um dia do calendário (AAAA-MM-DD) vale até o fim dele, no fuso de quem escolhe. */
-export const fimDoDia = (data: string): string => {
-  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data);
-  if (partes === null)
-    throw new Error(`Data sem o formato AAAA-MM-DD: ${data}`);
-  return new Date(
-    Number(partes[1]),
-    Number(partes[2]) - 1,
-    Number(partes[3]),
-    23,
-    59,
-    59,
-  ).toISOString();
-};
+/** O texto de um `TextoComPessoa`: o nome ou, no lugar dele, a falha. */
+export const textoOuFalha = (texto: TextoComPessoa): string =>
+  texto.ok ? texto.texto : texto.falha;
+
+/**
+ * Um dia do calendário (AAAA-MM-DD, como o campo de data entrega) vale até
+ * o fim dele, no fuso de quem escolhe: data e hora sem fuso são lidas como
+ * hora local.
+ */
+export const fimDoDia = (data: string): string =>
+  new Date(`${data}T23:59:59`).toISOString();
 
 /** Texto livre opcional: em branco quer dizer que o aluno não vê motivo. */
 export const textoOuNulo = (texto: string): string | null => {
