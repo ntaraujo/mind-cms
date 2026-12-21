@@ -4,6 +4,7 @@ import {
   contrato,
   aparelhoNotificacaoIdSchema,
   notificacaoIdSchema,
+  preferenciasNotificacaoPadrao,
   type AparelhoNotificacaoId,
   type ClienteContrato,
   type ContextoAutenticado,
@@ -29,12 +30,6 @@ const DIA_MS = 24 * 60 * 60 * 1000;
 const JANELA_LEMBRETE_MS = 10 * DIA_MS;
 /** O que chegou antes disso, na partida, já aparece como lido. */
 const JANELA_NAO_LIDA_MS = DIA_MS;
-
-/** Camada padrão: todo tipo ligado até o aluno mudar. */
-const PREFERENCIAS_PADRAO: PreferenciasNotificacao = {
-  evento: true,
-  lembrete_reflexao: true,
-};
 
 const terminou = (resumo: EventoAoVivoResumo, agora: Date) =>
   Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60 * 1000 <=
@@ -100,7 +95,7 @@ export const criarMockNotificacoes = (
     if (existente !== undefined) return existente;
     const nova: CaixaDoAluno = {
       itens: [],
-      preferencias: PREFERENCIAS_PADRAO,
+      preferencias: preferenciasNotificacaoPadrao,
       ouvintes: new Set(),
       acoesOriginais: new Set(),
       aparelhos: new Map(),
@@ -162,6 +157,7 @@ export const criarMockNotificacoes = (
       (evento.tipo !== "evento.agendado" &&
         evento.tipo !== "inscricao.confirmada" &&
         evento.tipo !== "aula.concluida" &&
+        evento.tipo !== "prioridade.definida" &&
         evento.tipo !== "privacidade.exclusao_solicitada") ||
       processados.has(evento.id)
     ) {
@@ -170,6 +166,25 @@ export const criarMockNotificacoes = (
     processados.add(evento.id);
     const agora = new Date();
     switch (evento.tipo) {
+      case "prioridade.definida": {
+        const { usuarioId, cursoId, textoVisivel } = evento.payload;
+        entregar(
+          evento,
+          usuarioId,
+          {
+            tipo: "prioridade",
+            titulo: "Uma prioridade para você",
+            texto:
+              textoVisivel === null
+                ? "Você tem um curso recomendado para conhecer."
+                : textoVisivel,
+            destino: { tipo: "curso", cursoId },
+            acaoRapida: null,
+          },
+          agora,
+        );
+        return;
+      }
       case "privacidade.exclusao_solicitada": {
         const { usuarioId } = evento.payload;
         caixas.delete(JSON.stringify([evento.empresa, usuarioId]));
