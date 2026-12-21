@@ -285,7 +285,20 @@ export const criarServicoAoVivo = (
       const visibilidade: Visibilidade =
         papel === "leitura" && c.papeis.includes("plataforma")
           ? { tipo: "plataforma" }
-          : { tipo: "pacote", pacote: yield* resolverPacote(c) };
+          : {
+              tipo: "pacote",
+              pacote: yield* operacao === "inscrever"
+                ? resolverPacote(c).pipe(
+                    Effect.timeoutOrElse({
+                      duration: "5 seconds",
+                      orElse: () =>
+                        Effect.fail(
+                          new AoVivoPrazo({ operacao: "pacote_inscricao" }),
+                        ),
+                    }),
+                  )
+                : resolverPacote(c),
+            };
       return yield* banco.executar(c, (tx) =>
         corpo(repositorioAoVivo(tx, c), visibilidade),
       );
