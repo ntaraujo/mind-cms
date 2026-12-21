@@ -505,10 +505,7 @@ export const atenderImagemSelo = (
         console.error("Imagem do selo sem dados", leitura.causa);
         return new Response(null, { status: 503 });
       }
-      const png = yield* Effect.tryPromise({
-        try: () => pngDoSelo(leitura.selo),
-        catch: (causa) => causa,
-      });
+      const png = yield* pngDoSelo(leitura.selo);
       // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
       const resposta = new Response(new Uint8Array(png), {
         headers: {
