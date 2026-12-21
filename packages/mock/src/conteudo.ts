@@ -308,6 +308,7 @@ export const criarMockConteudo = (
             posicao: posicaoFinal(aulasDoModulo(input.moduloId)),
             rascunho: { id, ...input.dados },
             publicada: null,
+            versaoPublicadaId: null,
           };
           aulas.set(id, aula);
           acervo.aulasPublicadasAtuais.set(id, null);
@@ -328,7 +329,11 @@ export const criarMockConteudo = (
           plataforma(context, errors);
           const atual = exigir(aulas.get(input.aulaId), errors);
           const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
-          aulas.set(atual.id, { ...atual, publicada: atual.rascunho });
+          aulas.set(atual.id, {
+            ...atual,
+            publicada: atual.rascunho,
+            versaoPublicadaId: versaoId,
+          });
           versoes.set(versaoId, atual.rascunho);
           acervo.aulasPublicadasAtuais.set(atual.id, atual.rascunho);
           acervo.atualizarPublicados();
