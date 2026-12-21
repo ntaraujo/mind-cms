@@ -5,7 +5,7 @@ import {
   type ResolverExclusaoTitular,
   type UsuarioId,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import { criarRotasRedefinicaoSenhaMock } from "./identidade-redefinicao-senha";
@@ -79,13 +79,19 @@ export const criarIdentidadeNavegador = (
     readonly etapa: "cookie" | "despacho";
     readonly causa: ErrorOptions["cause"];
   }[] = [];
-  const reportar = (etapa: "cookie" | "despacho") => {
-    try {
-      reportarExclusao({ etapa, desfecho: "falhou" });
-    } catch (causa) {
-      falhasRelatoExclusao.push({ etapa, causa });
-    }
-  };
+  const reportar = (etapa: "cookie" | "despacho") =>
+    Effect.runSync(
+      Effect.try({
+        try: () => reportarExclusao({ etapa, desfecho: "falhou" }),
+        catch: (causa): ErrorOptions["cause"] => causa,
+      }).pipe(
+        Effect.catch((causa) =>
+          Effect.sync(() => {
+            falhasRelatoExclusao.push({ etapa, causa });
+          }),
+        ),
+      ),
+    );
   const porEmail = (email: string) =>
     [...contas().values()].find((conta) => conta.email === email);
   const sessaoAtual = () => {
@@ -353,37 +359,26 @@ export const criarIdentidadeNavegador = (
                   empresas,
                   preparo.fato,
                 );
-                let falhaCookie = false;
-                if (limparCookie) {
-                  try {
-                    if (cookie.ler() === token) {
-                      cookie.gravar(null);
-                      resultadosExclusao.push({
-                        resultado,
-                        cookie: { estado: "limpo" },
-                      });
-                    } else {
-                      resultadosExclusao.push({
-                        resultado,
-                        cookie: { estado: "inalterado" },
-                      });
-                    }
-                  } catch (causa) {
-                    falhaCookie = true;
-                    resultadosExclusao.push({
-                      resultado,
-                      cookie: { estado: "falhou", causa },
-                    });
-                  }
-                } else {
-                  resultadosExclusao.push({
-                    resultado,
-                    cookie: { estado: "inalterado" },
-                  });
-                }
+                type DesfechoCookie =
+                  (typeof resultadosExclusao)[number]["cookie"];
+                const desfechoCookie: DesfechoCookie = limparCookie
+                  ? yield* Effect.try({
+                      try: (): DesfechoCookie => {
+                        if (cookie.ler() !== token)
+                          return { estado: "inalterado" };
+                        cookie.gravar(null);
+                        return { estado: "limpo" };
+                      },
+                      catch: (causa): DesfechoCookie => ({
+                        estado: "falhou",
+                        causa,
+                      }),
+                    }).pipe(Effect.result, Effect.map(Result.merge))
+                  : { estado: "inalterado" };
+                resultadosExclusao.push({ resultado, cookie: desfechoCookie });
                 if (resultado.despacho.estado === "falhou")
                   reportar("despacho");
-                if (falhaCookie) reportar("cookie");
+                if (desfechoCookie.estado === "falhou") reportar("cookie");
               }),
             ),
           );
