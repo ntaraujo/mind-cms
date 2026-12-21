@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
@@ -16,6 +16,7 @@ import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { CabecalhoPainel, Definicao } from "@/componentes/cabecalho-painel";
+import { GraficoSerie } from "@/componentes/grafico-serie";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import { formatarDataCurta, plural, porcentagem } from "../../lib/formato";
@@ -141,11 +142,13 @@ function Indicador({
   valor,
   definicao,
   comparacao,
+  grafico,
 }: {
   titulo: string;
   valor: string | null;
   definicao: string;
   comparacao: { texto: string; sinal: number } | null;
+  grafico: ReactNode;
 }) {
   return (
     <Card className="gap-3 p-6">
@@ -173,6 +176,7 @@ function Indicador({
           )}
         </>
       )}
+      <div className="mt-auto pt-3">{grafico}</div>
     </Card>
   );
 }
@@ -503,11 +507,19 @@ function TelaDashboard() {
               ? null
               : numero.format(dashboard.matriculas)
           }
-          definicao="Matrículas em cursos criadas no período."
+          definicao="Matrículas em cursos criadas no período. O gráfico mostra as matrículas por semana; uma semana com menos de 5 pessoas se junta às seguintes, para ninguém ser identificado."
           comparacao={compararMatriculas(
             dashboard.matriculas,
             dashboardAnterior.matriculas,
           )}
+          grafico={
+            <GraficoSerie
+              serie={dashboard.serieMatriculas}
+              descrever={(ponto) =>
+                `${plural(ponto.valor, "matrícula", "matrículas")} de ${formatarDataCurta(ponto.inicio)} a ${formatarDataCurta(ponto.fim)}`
+              }
+            />
+          }
         />
         <Indicador
           titulo="Taxa de conclusão"
@@ -516,11 +528,19 @@ function TelaDashboard() {
               ? null
               : porcentagem(dashboard.taxaConclusao)
           }
-          definicao="Pessoas matriculadas no período que concluíram ao menos um curso, divididas pelas pessoas matriculadas no período."
+          definicao="Pessoas matriculadas no período que concluíram ao menos um curso, divididas pelas pessoas matriculadas no período. O gráfico mostra quantas pessoas concluíram um curso por semana; uma semana com menos de 5 pessoas se junta às seguintes."
           comparacao={compararTaxa(
             dashboard.taxaConclusao,
             dashboardAnterior.taxaConclusao,
           )}
+          grafico={
+            <GraficoSerie
+              serie={dashboard.serieConclusoes}
+              descrever={(ponto) =>
+                `${plural(ponto.valor, "pessoa concluiu", "pessoas concluíram")} um curso de ${formatarDataCurta(ponto.inicio)} a ${formatarDataCurta(ponto.fim)}`
+              }
+            />
+          }
         />
       </section>
 
