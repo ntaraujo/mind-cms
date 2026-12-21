@@ -211,9 +211,9 @@ export const criarIndiceTutorMock = (
                 etapa: "legenda_ausente",
                 causa: new Error(`Legenda indisponível: ${bloco.legendaId}`),
               });
-            return yield* Effect.try({
-              try: () =>
-                textoWebVtt(webvtt)
+            return yield* textoWebVtt(webvtt).pipe(
+              Effect.map((trechos) =>
+                trechos
                   .map((trecho): FonteTutor => ({
                     tipo: "aula",
                     aulaId: publicacao.aula.id,
@@ -222,11 +222,12 @@ export const criarIndiceTutorMock = (
                     trecho,
                   }))
                   .map(mascararFonteTutorMock),
-              catch: (causa): FalhaLegenda => ({
+              ),
+              Effect.mapError((causa): FalhaLegenda => ({
                 etapa: "decodificacao_legenda",
                 causa,
-              }),
-            });
+              })),
+            );
           }),
         ),
       );
@@ -334,12 +335,7 @@ export const criarIndiceTutorMock = (
                   ),
                 catch: (causa) => causa,
               }).pipe(
-                Effect.flatMap(({ webvtt }) =>
-                  Effect.try({
-                    try: () => textoWebVtt(webvtt),
-                    catch: (causa) => causa,
-                  }),
-                ),
+                Effect.flatMap(({ webvtt }) => textoWebVtt(webvtt)),
                 Effect.match({
                   onFailure: (causa) => ({ tipo: "falha" as const, causa }),
                   onSuccess: (trechos) => ({
