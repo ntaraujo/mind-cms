@@ -8,6 +8,7 @@ import { PainelTutor } from "@/componentes/tutor";
 import { Button } from "@/componentes/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -177,20 +178,40 @@ export function TutorFlutuante({
       <>
         {botao}
         <Sheet open={aberto} onOpenChange={aoMudar}>
-          <SheetContent side="right" className="w-full gap-0 p-5 sm:max-w-md">
+          <SheetContent
+            side="right"
+            fecharNoCanto={false}
+            className="w-full gap-0 p-5 sm:max-w-md"
+          >
             <ConversaDoPainel
               cliente={cliente}
               aulaId={aulaId}
               cabecalho={
-                <div className="flex flex-col gap-1">
-                  <SheetTitle>Tutor</SheetTitle>
-                  <SheetDescription className="text-xs">
+                // O mesmo topo enxuto da página do Tutor: só o nome. A
+                // explicação fica para o leitor de tela.
+                <div className="flex min-h-11 items-center">
+                  <SheetTitle className="text-lg font-black tracking-[-0.02em]">
+                    Tutor<span className="text-coral">.</span>
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
                     {descricao(aulaId)}
                   </SheetDescription>
                 </div>
               }
-              // O X do painel fica no canto; o menu da conversa abre ao lado dele.
-              acoes={<span aria-hidden className="w-11" />}
+              // O X fica na linha do cabeçalho, ao lado do menu da conversa,
+              // com o mesmo tamanho e a mesma altura.
+              acoes={
+                <SheetClose asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Fechar o Tutor"
+                    title="Fechar"
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </SheetClose>
+              }
             />
           </SheetContent>
         </Sheet>
