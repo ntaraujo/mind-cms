@@ -11,7 +11,7 @@ import {
   MessageCircleQuestion,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
+  Settings,
 } from "lucide-react";
 
 import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
@@ -261,8 +261,8 @@ export function EstruturaAluno({
 }) {
   const privacidade: AtalhoDeArea = {
     para: "/privacidade",
-    rotulo: "Perfil e privacidade",
-    Icone: ShieldCheck,
+    rotulo: "Configurações e privacidade",
+    Icone: Settings,
   };
   const atalhos: readonly AtalhoDeArea[] = papeis.includes("admin")
     ? [
@@ -340,7 +340,26 @@ export function EstruturaAluno({
             recolhida ? "flex-col items-center" : "flex-col",
           )}
         >
-          <SinoNotificacoes cliente={cliente} comRotulo={!recolhida} />
+          <SinoNotificacoes
+            cliente={cliente}
+            comRotulo={!recolhida}
+            modo="painel"
+          />
+          <Link
+            to="/privacidade"
+            aria-current={ativo(["/privacidade"]) ? "page" : undefined}
+            title={recolhida ? "Configurações" : undefined}
+            className={cn(
+              "flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              recolhida ? "w-11 justify-center" : "px-3",
+              ativo(["/privacidade"]) && "bg-card text-foreground",
+            )}
+          >
+            <Settings aria-hidden className="size-5 shrink-0" />
+            <span className={recolhida ? "sr-only" : undefined}>
+              Configurações
+            </span>
+          </Link>
           <MenuDaConta
             sessao={sessao}
             cliente={cliente}
@@ -355,7 +374,7 @@ export function EstruturaAluno({
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden">
           <Marca para="/inicio" compacta={false} />
           <div className="flex items-center gap-1">
-            <SinoNotificacoes cliente={cliente} comRotulo={false} />
+            <SinoNotificacoes cliente={cliente} comRotulo={false} modo="link" />
             <MenuDaConta
               sessao={sessao}
               cliente={cliente}
