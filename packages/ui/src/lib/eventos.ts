@@ -35,7 +35,11 @@ const dataIcs = (iso: string) =>
     .replace(/\.\d{3}/, "");
 
 const escaparIcs = (texto: string) =>
-  texto.replace(/\\/g, "\\\\").replace(/,/g, "\\,").replace(/;/g, "\\;");
+  texto
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
 
 /**
  * O convite do encontro para a agenda do aparelho: um evento por sessão,
