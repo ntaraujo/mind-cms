@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Link,
   createFileRoute,
@@ -17,7 +17,12 @@ import {
   Video,
 } from "lucide-react";
 
-import { aulaIdSchema, type BlocoAula, type Certificado } from "@mind/contrato";
+import {
+  aulaIdSchema,
+  type AulaId,
+  type BlocoAula,
+  type Certificado,
+} from "@mind/contrato";
 
 import {
   BlocoAplique,
@@ -156,45 +161,98 @@ function Etapa({
   );
 }
 
+type EstadoConclusao = {
+  concluindo: boolean;
+  erro: string | null;
+  certificados: readonly Certificado[];
+};
+
+const estadoInicial: EstadoConclusao = {
+  concluindo: false,
+  erro: null,
+  certificados: [],
+};
+
 function TelaAula() {
   const { aula } = Route.useLoaderData();
-  return <ConteudoAula key={aula.id} />;
-}
-
-function ConteudoAula() {
-  const { aula, curso, modulo, anterior, proxima, progresso, reflexoes } =
-    Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const situacaoRef = useRef<HTMLParagraphElement>(null);
-  const [concluindo, setConcluindo] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [certificados, setCertificados] = useState<readonly Certificado[]>([]);
-  const pilar = curso.jornada.pilar;
-  const concluida = progresso.situacao === "concluida";
-  // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
-  const alvo = useLocation({ select: (local) => local.hash });
+  const aulaAtual = useRef(aula.id);
+  aulaAtual.current = aula.id;
+  const [estados, setEstados] = useState(new Map<AulaId, EstadoConclusao>());
+  const salvo = estados.get(aula.id);
+  const estado = salvo === undefined ? estadoInicial : salvo;
+
+  const atualizar = (
+    id: AulaId,
+    alterar: (atual: EstadoConclusao) => EstadoConclusao,
+  ) => {
+    setEstados((anteriores) => {
+      const proximos = new Map(anteriores);
+      const anterior = anteriores.get(id);
+      proximos.set(
+        id,
+        alterar(anterior === undefined ? estadoInicial : anterior),
+      );
+      return proximos;
+    });
+  };
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
-    if (emitidos.length > 0) setCertificados(emitidos);
+    if (emitidos.length > 0)
+      atualizar(aula.id, (atual) => ({ ...atual, certificados: emitidos }));
   };
 
   const concluirTexto = async () => {
-    setConcluindo(true);
-    setErro(null);
+    atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
     const resultado = await chamar(
       cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
     );
-    setConcluindo(false);
     if (!resultado.ok) {
-      setErro(`Não conseguimos concluir a aula: ${resultado.mensagem}`);
+      atualizar(aula.id, (atual) => ({
+        ...atual,
+        concluindo: false,
+        erro: `Não conseguimos concluir a aula: ${resultado.mensagem}`,
+      }));
       return;
     }
     aoEmitir(resultado.valor.certificadosEmitidos);
     await router.invalidate();
-    // O botão some depois de concluir: o foco vai para a situação, que é anunciada.
-    situacaoRef.current?.focus();
+    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+    if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
   };
+
+  return (
+    <ConteudoAula
+      key={aula.id}
+      estado={estado}
+      situacaoRef={situacaoRef}
+      concluirTexto={concluirTexto}
+      aoEmitir={aoEmitir}
+    />
+  );
+}
+
+function ConteudoAula({
+  estado: { concluindo, erro, certificados },
+  situacaoRef,
+  concluirTexto,
+  aoEmitir,
+}: {
+  estado: EstadoConclusao;
+  situacaoRef: RefObject<HTMLParagraphElement | null>;
+  concluirTexto: () => Promise<void>;
+  aoEmitir: (emitidos: readonly Certificado[]) => void;
+}) {
+  const { aula, curso, modulo, anterior, proxima, progresso, reflexoes } =
+    Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const router = useRouter();
+  const pilar = curso.jornada.pilar;
+  const concluida = progresso.situacao === "concluida";
+  // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
+  const alvo = useLocation({ select: (local) => local.hash });
 
   const grupos = agruparPorPasso(aula.blocos);
 
