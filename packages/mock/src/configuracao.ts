@@ -8,6 +8,7 @@ import {
   empresaIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverEscalar,
   resolverMinhaConfiguracao,
   sobrescritaIdSchema,
   usuarioIdSchema,
@@ -136,22 +137,11 @@ export const criarMockConfiguracao = (
   };
 
   const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {
-    const [resultado] = resolver(
-      {
-        chave: "bemEstarLigado",
-        contexto: { empresaId, recorte: null, alunoId: null },
-      },
+    return resolverEscalar(
+      "bemEstarLigado",
+      candidatos({ empresaId, recorte: null, alunoId: null }),
       Date.now(),
     );
-    if (
-      resultado === undefined ||
-      resultado.vencedora.dado.chave !== "bemEstarLigado"
-    ) {
-      throw new Error(
-        "Resolução da configuração de bem-estar sem valor tipado",
-      );
-    }
-    return resultado.vencedora.dado;
   };
 
   const registrarAlteracao = (
