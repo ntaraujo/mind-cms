@@ -214,7 +214,7 @@ function VoltarParaEventos({
   empresa,
   nome,
 }: {
-  empresa: EmpresaId | null;
+  empresa: string | null;
   nome: string | null;
 }) {
   return (

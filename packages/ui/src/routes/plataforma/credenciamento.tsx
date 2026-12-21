@@ -16,10 +16,8 @@ import {
 
 import {
   codigoQrSchema,
-  eventoAoVivoIdSchema,
   type CodigoQr,
   type Empresa,
-  type EmpresaId,
   type EventoAoVivoId,
   type EventoAoVivoResumo,
 } from "@mind/contrato";
@@ -44,8 +42,8 @@ import { cn } from "@/lib/utils";
 
 /** Empresa e evento ficam no endereço, para a porta abrir direto no evento. */
 export interface BuscaCredenciamento {
-  empresa?: EmpresaId;
-  evento?: EventoAoVivoId;
+  empresa?: string;
+  evento?: string;
 }
 
 type Alvo =
@@ -64,10 +62,12 @@ export interface Leitura {
 
 export const Route = createFileRoute("/plataforma/credenciamento")({
   validateSearch: (search: Record<string, unknown>): BuscaCredenciamento => {
-    const evento = eventoAoVivoIdSchema.safeParse(search["evento"]);
+    // O evento fica como veio: sem par na agenda, a tela diz que ele não
+    // está lá, em vez de ignorá-lo.
+    const evento = search["evento"];
     return {
       ...lerBuscaEmpresa(search),
-      ...(evento.success ? { evento: evento.data } : {}),
+      ...(evento === undefined ? {} : { evento: String(evento) }),
     };
   },
   loaderDeps: ({ search }) => ({

@@ -1,7 +1,6 @@
 import { Blend, Building2, Video, type LucideIcon } from "lucide-react";
 
 import {
-  empresaIdSchema,
   type AulaId,
   type ClienteContrato,
   type CursoEditor,
@@ -36,16 +35,20 @@ import { cn } from "@/lib/utils";
  * a escolha de jornada, curso e aula de uma sessão.
  */
 
-/** A empresa em que a equipe atua fica no endereço (`?empresa=`). */
+/**
+ * A empresa em que a equipe atua fica no endereço (`?empresa=`). O valor
+ * fica como veio: a tela procura a empresa na lista, e um valor sem par
+ * aparece como empresa não encontrada, em vez de cair na empresa da conta.
+ */
 export interface BuscaEmpresa {
-  empresa?: EmpresaId;
+  empresa?: string;
 }
 
 export const lerBuscaEmpresa = (
   search: Record<string, unknown>,
 ): BuscaEmpresa => {
-  const empresa = empresaIdSchema.safeParse(search["empresa"]);
-  return empresa.success ? { empresa: empresa.data } : {};
+  const empresa = search["empresa"];
+  return empresa === undefined ? {} : { empresa: String(empresa) };
 };
 
 export const iconeModalidade: Readonly<Record<ModalidadeEvento, LucideIcon>> = {

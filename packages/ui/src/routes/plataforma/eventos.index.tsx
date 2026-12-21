@@ -64,7 +64,7 @@ const TAMANHO_ENCERRADOS = 6;
 
 type Alvo =
   | { readonly tipo: "sem_empresa" }
-  | { readonly tipo: "nao_encontrada"; readonly pedida: EmpresaId }
+  | { readonly tipo: "nao_encontrada"; readonly pedida: string }
   | {
       readonly tipo: "empresa";
       readonly empresa: Empresa;
