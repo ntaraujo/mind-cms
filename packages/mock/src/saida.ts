@@ -6,6 +6,8 @@ import {
   type EventoDominio,
 } from "@mind/contrato";
 
+import type { ProjecaoProgressoMock } from "./estado";
+
 /** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
 export type ConteudoEvento = EventoDaEmpresa extends infer E
   ? E extends EventoDaEmpresa
@@ -59,6 +61,22 @@ const criarProjecao = (
   }[],
 ) => ({ sequencia, eventos, pendentes });
 
+class CelulaEstadoMock {
+  #progresso: ProjecaoProgressoMock = { alunos: new Map(), sequencia: 0 };
+
+  get valor() {
+    return this.#progresso;
+  }
+
+  static trocar(celula: CelulaEstadoMock, progresso: ProjecaoProgressoMock) {
+    celula.#progresso = progresso;
+  }
+}
+
+const trocarEstadoProgresso = CelulaEstadoMock.trocar;
+
+export const criarCelulaEstadoProgresso = () => new CelulaEstadoMock();
+
 /**
  * A tabela de saída do mock: cada ação grava o fato e registra o evento na
  * mesma operação; só depois de registrado ele é entregue a quem consome.
@@ -104,7 +122,8 @@ export class SaidaEventos {
 
   registrarLote(
     fatos: readonly FatoSaidaMock[],
-    confirmarEstado: () => undefined,
+    celula: CelulaEstadoMock,
+    estado: ProjecaoProgressoMock,
   ) {
     const pendentes = fatos.map(({ empresa, agora, conteudo }, indice) =>
       prepararPendente(
@@ -117,7 +136,7 @@ export class SaidaEventos {
     );
     const projecao = this.#preparar(pendentes);
     const resultados = pendentes.map(({ resultado }) => resultado);
-    confirmarEstado();
+    trocarEstadoProgresso(celula, estado);
     this.#projecao = projecao;
     this.#despachar();
     return resultados;

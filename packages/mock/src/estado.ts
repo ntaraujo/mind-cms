@@ -21,7 +21,11 @@ import {
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import { cursosDashboardMock } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
-import type { ConteudoEvento, SaidaEventos } from "./saida";
+import {
+  criarCelulaEstadoProgresso,
+  type ConteudoEvento,
+  type SaidaEventos,
+} from "./saida";
 import {
   FRACAO_VIDEO_PARA_CONCLUIR,
   META_SEMANAL_PADRAO,
@@ -49,6 +53,11 @@ interface DadosAluno {
   readonly certificados: Certificado[];
   readonly reflexoes: Reflexao[];
   metaSemanal: number | null;
+}
+
+export interface ProjecaoProgressoMock {
+  readonly alunos: Map<UsuarioId, DadosAluno>;
+  sequencia: number;
 }
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -114,7 +123,7 @@ export const duracaoDoVideo = (aula: AulaCatalogo): number => {
  */
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
-  #estado = { alunos: new Map<UsuarioId, DadosAluno>(), sequencia: 0 };
+  readonly #celula = criarCelulaEstadoProgresso();
   readonly #saida: SaidaEventos;
 
   readonly #empresas: EmpresasMock;
@@ -132,7 +141,7 @@ export class EstadoProgresso {
     saida.ouvir((evento) => {
       if (evento.tipo !== "presenca.registrada") return;
       const { usuarioId, aulaId, cursoId, eventoId } = evento.payload;
-      const aluno = this.#estado.alunos.get(usuarioId);
+      const aluno = this.#celula.valor.alunos.get(usuarioId);
       const aula = this.#catalogo.aulas.get(aulaId);
       if (
         aluno === undefined ||
@@ -154,12 +163,14 @@ export class EstadoProgresso {
   }
 
   adicionarUsuario(usuario: PessoaMock): void {
-    if (!this.#estado.alunos.has(usuario.id)) this.#semear(usuario);
+    if (!this.#celula.valor.alunos.has(usuario.id)) this.#semear(usuario);
   }
 
   excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId): void {
-    if (this.#estado.alunos.get(usuarioId)?.usuario.empresaId === empresaId) {
-      this.#estado.alunos.delete(usuarioId);
+    if (
+      this.#celula.valor.alunos.get(usuarioId)?.usuario.empresaId === empresaId
+    ) {
+      this.#celula.valor.alunos.delete(usuarioId);
     }
   }
 
@@ -181,7 +192,7 @@ export class EstadoProgresso {
   }
 
   aluno(usuarioId: UsuarioId): DadosAluno {
-    const aluno = this.#estado.alunos.get(usuarioId);
+    const aluno = this.#celula.valor.alunos.get(usuarioId);
     if (aluno === undefined) {
       throw new Error(`Aluno ${usuarioId} não existe no mock`);
     }
@@ -189,7 +200,7 @@ export class EstadoProgresso {
   }
 
   alunos(): readonly DadosAluno[] {
-    return [...this.#estado.alunos.values()];
+    return [...this.#celula.valor.alunos.values()];
   }
 
   progressoAula(usuarioId: UsuarioId, aula: AulaCatalogo): ProgressoAula {
@@ -254,7 +265,7 @@ export class EstadoProgresso {
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
   ): ProgressoDoAluno | null {
-    const aluno = this.#estado.alunos.get(usuarioId);
+    const aluno = this.#celula.valor.alunos.get(usuarioId);
     if (
       aluno === undefined ||
       aluno.usuario.empresaId !== empresaId ||
@@ -321,9 +332,9 @@ export class EstadoProgresso {
   matricular(usuarioId: UsuarioId, curso: CursoCatalogo, agora: Date): void {
     const aluno = this.aluno(usuarioId);
     if (aluno.matriculas.has(curso.base.id)) return;
-    this.#estado.sequencia += 1;
+    this.#celula.valor.sequencia += 1;
     aluno.matriculas.set(curso.base.id, {
-      id: matriculaIdSchema.parse(`matricula-${this.#estado.sequencia}`),
+      id: matriculaIdSchema.parse(`matricula-${this.#celula.valor.sequencia}`),
       em: agora,
     });
     this.#emitir(aluno, agora, {
@@ -380,9 +391,9 @@ export class EstadoProgresso {
     if (pergunta === undefined || pergunta.tipo !== "reflita") {
       throw new Error(`Aula sem pergunta de reflexão: ${aula.resumo.id}`);
     }
-    this.#estado.sequencia += 1;
+    this.#celula.valor.sequencia += 1;
     const reflexao: Reflexao = {
-      id: reflexaoIdSchema.parse(`reflexao-${this.#estado.sequencia}`),
+      id: reflexaoIdSchema.parse(`reflexao-${this.#celula.valor.sequencia}`),
       aulaId: aula.resumo.id,
       cursoId: aula.cursoId,
       pergunta: pergunta.pergunta,
@@ -545,7 +556,7 @@ export class EstadoProgresso {
       concluidaEm: agora,
       atualizadaEm: agora,
     });
-    const alunos = new Map(this.#estado.alunos);
+    const alunos = new Map(this.#celula.valor.alunos);
     alunos.set(usuarioId, {
       ...aluno,
       aulas,
@@ -558,10 +569,8 @@ export class EstadoProgresso {
         agora,
         conteudo,
       })),
-      () => {
-        this.#estado = estado;
-        return undefined;
-      },
+      this.#celula,
+      estado,
     );
     return certificados;
   }
@@ -581,11 +590,14 @@ export class EstadoProgresso {
       );
     const curso = this.#catalogo.cursos.get(cursoId);
     if (curso === undefined || !concluido(curso)) {
-      return { certificados: [], sequencia: this.#estado.sequencia };
+      return {
+        certificados: [],
+        sequencia: this.#celula.valor.sequencia,
+      };
     }
 
     const emitidos: Certificado[] = [];
-    let sequencia = this.#estado.sequencia;
+    let sequencia = this.#celula.valor.sequencia;
     const novoCertificadoId = () => {
       sequencia += 1;
       return certificadoIdSchema.parse(`certificado-${sequencia}`);
@@ -712,7 +724,7 @@ export class EstadoProgresso {
       reflexoes: [],
       metaSemanal: usuario.metaSemanal,
     };
-    this.#estado.alunos.set(usuario.id, aluno);
+    this.#celula.valor.alunos.set(usuario.id, aluno);
     if (!usuario.papeis.includes("aluno")) return;
     const agora = Date.now();
     const quando = (diasAtras: number) => new Date(agora - diasAtras * DIA_MS);
