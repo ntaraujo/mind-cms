@@ -15,6 +15,7 @@ import {
   recorteDoEndereco,
 } from "@/lib/periodo-painel";
 import { cn } from "@/lib/utils";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/admin/bem-estar")({
   validateSearch: recorteDoEndereco,
@@ -23,13 +24,18 @@ export const Route = createFileRoute("/admin/bem-estar")({
     if (!deps.valido)
       return { ok: false, erro: new Error(deps.motivo) } as const;
     const intervalo = intervaloDoPeriodo(deps.periodo, new Date());
-    const [agregados, catalogo] = await Promise.all([
-      cliente.bemEstar.agregados({
-        ...intervalo,
-        jornadaId: deps.jornada === "todas" ? null : deps.jornada,
-      }),
-      cliente.conteudo.catalogo(),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.bemEstar.agregados({
+          ...intervalo,
+          jornadaId: deps.jornada === "todas" ? null : deps.jornada,
+        }),
+        cliente.conteudo.catalogo(),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [agregados, catalogo] = leitura.valor;
     const jornadas = catalogo.jornadas.map(({ jornada }) => jornada);
     // A jornada vem do endereço: fora do pacote, a tela mostra a falha.
     const jornadaEscolhida =

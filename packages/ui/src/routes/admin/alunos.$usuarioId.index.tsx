@@ -52,6 +52,7 @@ import {
   type NomesDeMembros,
 } from "@/lib/painel";
 import { cn } from "@/lib/utils";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/admin/alunos/$usuarioId/")({
   params: {
@@ -65,18 +66,26 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/")({
   loader: async ({ context: { cliente, acesso }, params: { usuarioId } }) => {
     // Sem acesso ao painel, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const membros = await cliente.identidade.membrosDaEmpresa();
+    const leituraMembros = await chamar(cliente.identidade.membrosDaEmpresa());
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    if (!leituraMembros.ok)
+      return { ok: false, erro: leituraMembros.erro } as const;
+    const membros = leituraMembros.valor;
     const aluno = membros.find(
       (membro) =>
         membro.usuarioId === usuarioId && membro.papeis.includes("aluno"),
     );
     if (aluno === undefined) throw notFound();
-    const [progresso, catalogo, obrigatorias, prioridades] = await Promise.all([
-      cliente.progresso.doAluno({ usuarioId }),
-      cliente.conteudo.catalogo(),
-      cliente.configuracao.cadeia({ chave: "trilhaObrigatoria", usuarioId }),
-      cliente.configuracao.cadeia({ chave: "prioridadeTrilha", usuarioId }),
-    ]);
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.progresso.doAluno({ usuarioId }),
+        cliente.conteudo.catalogo(),
+        cliente.configuracao.cadeia({ chave: "trilhaObrigatoria", usuarioId }),
+        cliente.configuracao.cadeia({ chave: "prioridadeTrilha", usuarioId }),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [progresso, catalogo, obrigatorias, prioridades] = leitura.valor;
     return {
       ok: true,
       empresaId: acesso.empresa.id,
