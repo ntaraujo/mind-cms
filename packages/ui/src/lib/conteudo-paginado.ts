@@ -46,11 +46,11 @@ export const lerTodasAsJornadas = (cliente: ClienteContrato) =>
     ),
   );
 
-export const lerTodosOsCursos = (
+export const lerTodosOsCursos = async (
   cliente: ClienteContrato,
   jornadaId: JornadaId | null = null,
-) =>
-  lerTodasAsPaginas<CursoId, CursoEditor>((cursor) =>
+): Promise<Resultado<readonly CursoEditor[]>> => {
+  const lidos = await lerTodasAsPaginas<CursoId, CursoEditor>((cursor) =>
     executar((signal) =>
       cliente.conteudoGestao.listarCursos(
         { limite: LIMITE_LEITURA_COMPLETA, cursor, jornadaId },
@@ -58,6 +58,15 @@ export const lerTodosOsCursos = (
       ),
     ),
   );
+  if (!lidos.ok) return lidos;
+  // As páginas vêm na ordem do id; quem lê a lista espera a do título.
+  return {
+    ok: true,
+    valor: lidos.valor.toSorted((a, b) =>
+      a.rascunho.titulo.localeCompare(b.rascunho.titulo, "pt-BR"),
+    ),
+  };
+};
 
 /** Uma página de cursos de uma jornada, para a lista da tela. */
 export const lerPaginaDeCursos = (
