@@ -1,5 +1,6 @@
 import {
   eventoDominioIdSchema,
+  type Empresa,
   type EmpresaId,
   type EventoConfiguracaoGlobal,
   type EventoDaEmpresa,
@@ -634,6 +635,29 @@ export class SaidaEventos {
       }
       return Effect.void;
     });
+  }
+
+  registrarEmpresa(
+    empresas: Map<EmpresaId, Empresa>,
+    empresa: Empresa,
+    tipo: "empresa.criada" | "pacote.alterado",
+  ) {
+    const fato: ConteudoEvento =
+      tipo === "empresa.criada"
+        ? { tipo, payload: empresa }
+        : { tipo, payload: { empresaId: empresa.id, pacote: empresa.pacote } };
+    const evento = structuredClone({
+      ...this.#envelopar(this.#projecao.sequencia + 1, new Date()),
+      empresa: empresa.id,
+      ...fato,
+    } satisfies EventoDominio);
+    const pendente = prepararPendente(evento);
+    const projecao = this.#preparar([pendente]);
+    empresas.set(empresa.id, empresa);
+    this.#projecao = projecao;
+    this.#resultados.set(evento.id, pendente.resultado.conclusao);
+    this.#despachar();
+    return pendente.resultado;
   }
 
   registrarPresenca(

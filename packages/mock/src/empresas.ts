@@ -9,6 +9,7 @@ import {
 import { Effect } from "effect";
 
 import type { criarDefinidores } from "./contexto";
+import type { SaidaEventos } from "./saida";
 
 const lumen: Empresa = {
   id: empresaIdSchema.parse("empresa-lumen"),
@@ -78,9 +79,26 @@ export const empresasIniciais: readonly Empresa[] = [
 
 export type EmpresasMock = Map<EmpresaId, Empresa>;
 
+const pacoteDaEmpresa = ({ jornadas, cursos }: Empresa["pacote"]) => ({
+  jornadas: [...jornadas],
+  cursos: [...cursos],
+});
+
+const retencaoDaEmpresa = ({ conversasTutorDias }: Empresa["retencao"]) => ({
+  conversasTutorDias,
+});
+
+const apresentarEmpresa = ({ id, nome, pacote, retencao }: Empresa) => ({
+  id,
+  nome,
+  pacote: pacoteDaEmpresa(pacote),
+  retencao: retencaoDaEmpresa(retencao),
+});
+
 export const criarMockEmpresas = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   empresas: EmpresasMock,
+  saida: SaidaEventos,
 ) => {
   const rotas = contrato.empresas;
 
@@ -99,9 +117,12 @@ export const criarMockEmpresas = (
         Effect.gen(function* () {
           if (!context.papeis.includes("plataforma"))
             return yield* Effect.fail(errors.SEM_PERMISSAO());
-          return [...empresas.values()].sort(
-            (a, b) => a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id),
-          );
+          return [...empresas.values()]
+            .map(apresentarEmpresa)
+            .sort(
+              (a, b) =>
+                a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id),
+            );
         }),
       ),
     ),
@@ -112,10 +133,12 @@ export const criarMockEmpresas = (
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           const empresa = {
             id: empresaIdSchema.parse(crypto.randomUUID()),
-            ...input,
+            nome: input.nome,
+            pacote: pacoteDaEmpresa(input.pacote),
+            retencao: retencaoDaEmpresa(input.retencao),
           };
-          empresas.set(empresa.id, empresa);
-          return empresa;
+          saida.registrarEmpresa(empresas, empresa, "empresa.criada");
+          return apresentarEmpresa(empresa);
         }),
       ),
     ),
@@ -128,8 +151,13 @@ export const criarMockEmpresas = (
             const empresa = empresas.get(input.empresaId);
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
-            empresas.set(input.empresaId, { ...empresa, pacote: input.pacote });
-            return input.pacote;
+            const pacote = pacoteDaEmpresa(input.pacote);
+            saida.registrarEmpresa(
+              empresas,
+              { ...empresa, pacote },
+              "pacote.alterado",
+            );
+            return pacoteDaEmpresa(pacote);
           }),
         ),
     ),
@@ -146,7 +174,7 @@ export const criarMockEmpresas = (
               ...empresa,
               retencao: input.retencao,
             });
-            return input.retencao;
+            return retencaoDaEmpresa(input.retencao);
           }),
         ),
     ),
@@ -162,7 +190,10 @@ export const criarMockEmpresas = (
             const empresa = empresas.get(context.empresaId);
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
-            return { pacote: empresa.pacote, retencao: empresa.retencao };
+            return {
+              pacote: pacoteDaEmpresa(empresa.pacote),
+              retencao: retencaoDaEmpresa(empresa.retencao),
+            };
           }),
         ),
     ),
@@ -174,12 +205,7 @@ export const criarMockEmpresas = (
           const empresa = empresas.get(context.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
-          return {
-            id: empresa.id,
-            nome: empresa.nome,
-            pacote: empresa.pacote,
-            retencao: empresa.retencao,
-          };
+          return apresentarEmpresa(empresa);
         }),
       ),
     ),
