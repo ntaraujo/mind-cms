@@ -49,6 +49,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { Input } from "@/componentes/ui/input";
 import { ToggleGroup } from "@/componentes/ui/toggle-group";
+import { lerTodasAsJornadas } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
 import { fimDoEvento, situacaoDoEvento } from "@/lib/eventos";
 import {
@@ -97,9 +98,7 @@ export const Route = createFileRoute("/plataforma/eventos/")({
         cliente.identidade.sessaoAtual(undefined, { signal }),
       ),
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
-      executar((signal) =>
-        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-      ),
+      lerTodasAsJornadas(cliente),
     ]);
     if (!sessao.ok) return sessao;
     if (!empresas.ok) return empresas;

@@ -27,3 +27,31 @@ export const paginaSchema = <T extends z.ZodType>(item: T) =>
     itens: z.array(item).readonly(),
     proximoCursor: cursorPaginaSchema.nullable(),
   });
+
+/**
+ * Onde parou uma lista paginada pela ordem do id, para listas sem instante
+ * próprio (jornadas e cursos do editor): a próxima página começa no primeiro
+ * id depois deste. O id é o da própria lista.
+ */
+export const cursorPorIdSchema = <I extends z.ZodType<string>>(id: I) =>
+  z.strictObject({ id });
+
+/** O pedido de uma página ordenada pelo id (`null` é o começo). */
+export const paginaPorIdEntradaSchema = <I extends z.ZodType<string>>(id: I) =>
+  z.strictObject({
+    limite: z.int().min(1).max(LIMITE_PAGINA_MAXIMO),
+    cursor: cursorPorIdSchema(id).nullable(),
+  });
+
+/** Uma página ordenada pelo id; `proximoCursor` é `null` quando não há mais. */
+export const paginaPorIdSchema = <
+  T extends z.ZodType,
+  I extends z.ZodType<string>,
+>(
+  item: T,
+  id: I,
+) =>
+  z.strictObject({
+    itens: z.array(item).readonly(),
+    proximoCursor: cursorPorIdSchema(id).nullable(),
+  });

@@ -165,7 +165,7 @@ export function EstruturaPlataforma({
     <div
       className={cn(
         "min-h-dvh md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)]",
-        colunasDaLateral(!telaCheia),
+        colunasDaLateral(!telaCheia, "larga"),
       )}
     >
       <a
@@ -175,7 +175,7 @@ export function EstruturaPlataforma({
         Pular para o conteúdo
       </a>
 
-      <LateralDoComputador aberta={!telaCheia}>
+      <LateralDoComputador aberta={!telaCheia} largura="larga">
         <Marca para="/plataforma" naLateral />
         <nav aria-label="Painel da plataforma" className="flex flex-col gap-5">
           {grupos.map((grupo) => (
