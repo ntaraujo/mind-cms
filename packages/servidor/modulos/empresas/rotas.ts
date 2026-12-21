@@ -51,7 +51,7 @@ export const criarRotasEmpresas = (
     plataforma: boolean,
     erros: ErrosEmpresas,
     operacao: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
-    signal?: AbortSignal,
+    signal: AbortSignal | undefined,
   ) =>
     Effect.runPromise(
       Effect.scoped(
@@ -80,39 +80,70 @@ export const criarRotasEmpresas = (
 
   const rotas = contrato.empresas;
   return {
-    existe: autenticada(rotas.existe).handler(({ context, input, errors }) => {
-      verificar(context, "plataforma", errors);
-      return executar(context, input.empresaId, false, errors, (tx) =>
-        existeEmpresa(tx, input.empresaId),
-      );
-    }),
-    listar: autenticada(rotas.listar).handler(({ context, errors }) => {
-      verificar(context, "plataforma", errors);
-      return executar(context, context.empresaId, true, errors, listarEmpresas);
-    }),
-    criar: autenticada(rotas.criar).handler(({ context, errors, input }) => {
-      verificar(context, "plataforma", errors);
-      const empresa = {
-        id: empresaIdSchema.parse(crypto.randomUUID()),
-        ...input,
-      };
-      return executar(context, empresa.id, true, errors, (tx) =>
-        criarEmpresa(tx, empresa),
-      );
-    }),
-    alterarPacote: autenticada(rotas.alterarPacote).handler(
-      ({ context, errors, input }) => {
+    existe: autenticada(rotas.existe).handler(
+      ({ context, input, errors, signal }) => {
         verificar(context, "plataforma", errors);
-        return executar(context, input.empresaId, true, errors, (tx) =>
-          alterarPacote(tx, input.empresaId, input.pacote),
+        return executar(
+          context,
+          input.empresaId,
+          false,
+          errors,
+          (tx) => existeEmpresa(tx, input.empresaId),
+          signal,
+        );
+      },
+    ),
+    listar: autenticada(rotas.listar).handler(({ context, errors, signal }) => {
+      verificar(context, "plataforma", errors);
+      return executar(
+        context,
+        context.empresaId,
+        true,
+        errors,
+        listarEmpresas,
+        signal,
+      );
+    }),
+    criar: autenticada(rotas.criar).handler(
+      ({ context, errors, input, signal }) => {
+        verificar(context, "plataforma", errors);
+        const empresa = {
+          id: empresaIdSchema.parse(crypto.randomUUID()),
+          ...input,
+        };
+        return executar(
+          context,
+          empresa.id,
+          true,
+          errors,
+          (tx) => criarEmpresa(tx, empresa),
+          signal,
+        );
+      },
+    ),
+    alterarPacote: autenticada(rotas.alterarPacote).handler(
+      ({ context, errors, input, signal }) => {
+        verificar(context, "plataforma", errors);
+        return executar(
+          context,
+          input.empresaId,
+          true,
+          errors,
+          (tx) => alterarPacote(tx, input.empresaId, input.pacote),
+          signal,
         );
       },
     ),
     alterarRetencao: autenticada(rotas.alterarRetencao).handler(
-      ({ context, errors, input }) => {
+      ({ context, errors, input, signal }) => {
         verificar(context, "plataforma", errors);
-        return executar(context, input.empresaId, true, errors, (tx) =>
-          alterarRetencao(tx, input.empresaId, input.retencao),
+        return executar(
+          context,
+          input.empresaId,
+          true,
+          errors,
+          (tx) => alterarRetencao(tx, input.empresaId, input.retencao),
+          signal,
         );
       },
     ),
@@ -134,15 +165,18 @@ export const criarRotasEmpresas = (
         );
       },
     ),
-    propria: autenticada(rotas.propria).handler(({ context, errors }) => {
-      verificar(context, "admin", errors);
-      return executar(
-        context,
-        context.empresaId,
-        false,
-        errors,
-        obterEmpresaPropria,
-      );
-    }),
+    propria: autenticada(rotas.propria).handler(
+      ({ context, errors, signal }) => {
+        verificar(context, "admin", errors);
+        return executar(
+          context,
+          context.empresaId,
+          false,
+          errors,
+          obterEmpresaPropria,
+          signal,
+        );
+      },
+    ),
   };
 };
