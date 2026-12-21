@@ -12,6 +12,7 @@ import {
 import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
 
 import {
+  colunasDaLateral,
   LateralDoComputador,
   Marca,
   MenuDaConta,
@@ -135,7 +136,12 @@ export function EstruturaAdmin({
     : [];
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[88px_minmax(0,1fr)]">
+    <div
+      className={cn(
+        "min-h-dvh md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)]",
+        colunasDaLateral(true),
+      )}
+    >
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -143,7 +149,7 @@ export function EstruturaAdmin({
         Pular para o conteúdo
       </a>
 
-      <LateralDoComputador>
+      <LateralDoComputador aberta>
         <Marca para="/admin" naLateral />
         <div
           className={cn(
