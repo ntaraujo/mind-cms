@@ -681,20 +681,22 @@ function ConteudoAula({
           </SheetContent>
         </Sheet>
       </div>
-      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
+      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @[52rem]/aula:grid-cols-[minmax(0,1fr)_15rem] @[52rem]/aula:gap-10">
         {/* Recolhido, o sumário fica no meio da altura da tela, como os
             índices em barrinhas: a coluna acompanha a aula inteira e, dentro
             dela, uma caixa da altura da tela fica presa no topo e centraliza
             a faixa. (`fixed` não serve: a área da aula é um container e
-            prende o que é fixo a ela, não à tela.) Aberto, volta ao topo. */}
-        <aside className="hidden self-stretch @2xl/aula:block">
-          <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @5xl/aula:top-6 @5xl/aula:h-auto @5xl/aula:items-start">
+            prende o que é fixo a ela, não à tela.) Com espaço, o sumário
+            fica aberto numa coluna à direita da aula, preso no topo, sem
+            cobrir o texto. */}
+        <aside className="hidden self-stretch @2xl/aula:block @[52rem]/aula:order-last">
+          <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @[52rem]/aula:top-6 @[52rem]/aula:h-auto @[52rem]/aula:items-start">
             <FaixaSumario
               curso={detalhe.curso}
               progresso={progressoCurso}
               aulaAtual={aula.id}
             />
-            <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:max-h-[calc(100dvh-3rem)] @5xl/aula:w-full @5xl/aula:translate-y-0 @5xl/aula:opacity-100 @5xl/aula:shadow-none">
+            <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @[52rem]/aula:pointer-events-auto @[52rem]/aula:static @[52rem]/aula:max-h-[calc(100dvh-3rem)] @[52rem]/aula:w-full @[52rem]/aula:translate-y-0 @[52rem]/aula:opacity-100 @[52rem]/aula:shadow-none">
               <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
               {sumario}
             </div>
