@@ -8,7 +8,7 @@ import {
 } from "@mind/contrato";
 import { Cause, Effect, Result } from "effect";
 
-import type { ServicoBanco } from "../../src/banco/servico";
+import type { criarServicoBanco, ServicoBanco } from "../../src/banco/servico";
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import {
   criarDefinidores,
@@ -28,9 +28,10 @@ import { lerMeusPedidos, lerMinhaPrivacidade } from "./minha-privacidade";
 import { listarPedidosTitular } from "./pedidos-plataforma";
 import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
 
+/** Roda a operação com o banco aberto; a falha da abertura sobe como está. */
 type ExecutarPrivacidade = <A, E>(
   operacao: Effect.Effect<A, E, ServicoBanco>,
-) => Promise<A>;
+) => Effect.Effect<A, E | Effect.Error<ReturnType<typeof criarServicoBanco>>>;
 
 export const criarRotaAuditoriaServico = (
   resolver: ResolvedorContextos,
@@ -41,13 +42,9 @@ export const criarRotaAuditoriaServico = (
     .handler(({ context, input, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          const resultado = yield* Effect.tryPromise({
-            try: () =>
-              executar(
-                registrarAuditoriaServico(context, input).pipe(Effect.result),
-              ),
-            catch: (causa) => causa,
-          });
+          const resultado = yield* executar(
+            registrarAuditoriaServico(context, input).pipe(Effect.result),
+          );
           if (Result.isFailure(resultado)) {
             const cause = resultado.failure;
             if (cause === "sem_empresa")
@@ -92,67 +89,77 @@ export const criarRotasPrivacidade = (
   return {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver, executar),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
-      executar(mascararTexto(context, input)),
+      Effect.runPromise(executar(mascararTexto(context, input))),
     ),
     registrarConsentimento: rotas.registrarConsentimento.handler(
       ({ context, input, errors }) =>
-        executar(
-          registrarConsentimento(context, input).pipe(
-            Effect.catchTag("TitularRemovido", (cause) =>
-              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+        Effect.runPromise(
+          executar(
+            registrarConsentimento(context, input).pipe(
+              Effect.catchTag("TitularRemovido", (cause) =>
+                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+              ),
             ),
           ),
         ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
       ({ context, input, errors }) =>
-        executar(
-          criarPedidoTitular(context, input, prazos).pipe(
-            Effect.catchTag("TitularRemovido", (cause) =>
-              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+        Effect.runPromise(
+          executar(
+            criarPedidoTitular(context, input, prazos).pipe(
+              Effect.catchTag("TitularRemovido", (cause) =>
+                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+              ),
             ),
           ),
         ),
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
       ({ context, input, errors }) =>
-        executar(
-          atenderPedidoTitular(context, input, removerTitular).pipe(
-            Effect.catchTags({
-              AcessoNegado: (cause) =>
-                Effect.fail(errors.SEM_PERMISSAO({ cause })),
-              PedidoNaoEncontrado: (cause) =>
-                Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-              PedidoJaAtendido: (cause) =>
-                Effect.fail(errors.CONFLITO({ cause })),
-              FalhaRemocaoTitular: (cause) =>
-                Effect.fail(errors.FALHA_REMOCAO_TITULAR({ cause })),
-            }),
+        Effect.runPromise(
+          executar(
+            atenderPedidoTitular(context, input, removerTitular).pipe(
+              Effect.catchTags({
+                AcessoNegado: (cause) =>
+                  Effect.fail(errors.SEM_PERMISSAO({ cause })),
+                PedidoNaoEncontrado: (cause) =>
+                  Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+                PedidoJaAtendido: (cause) =>
+                  Effect.fail(errors.CONFLITO({ cause })),
+                FalhaRemocaoTitular: (cause) =>
+                  Effect.fail(errors.FALHA_REMOCAO_TITULAR({ cause })),
+              }),
+            ),
           ),
         ),
     ),
     listarPedidosTitular: rotas.listarPedidosTitular.handler(
       ({ context, input, errors }) =>
-        executar(
-          listarPedidosTitular(context, input).pipe(
-            Effect.catchTag("AcessoNegado", (cause) =>
-              Effect.fail(errors.SEM_PERMISSAO({ cause })),
+        Effect.runPromise(
+          executar(
+            listarPedidosTitular(context, input).pipe(
+              Effect.catchTag("AcessoNegado", (cause) =>
+                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+              ),
             ),
           ),
         ),
     ),
     lerAuditoria: rotas.lerAuditoria.handler(({ context, input, errors }) =>
-      executar(
-        lerAuditoria(context, input.empresaId, empresaExiste).pipe(
-          Effect.mapError((cause) => {
-            if (cause instanceof AcessoNegado)
-              return errors.SEM_PERMISSAO({ cause });
-            if (cause instanceof EscopoAuditoriaNaoEncontrado)
-              return errors.NAO_ENCONTRADO({ cause });
-            if (Cause.isTimeoutError(cause))
-              return errors.AUDITORIA_PRAZO_EXCEDIDO({ cause });
-            return errors.AUDITORIA_INDISPONIVEL({ cause });
-          }),
+      Effect.runPromise(
+        executar(
+          lerAuditoria(context, input.empresaId, empresaExiste).pipe(
+            Effect.mapError((cause) => {
+              if (cause instanceof AcessoNegado)
+                return errors.SEM_PERMISSAO({ cause });
+              if (cause instanceof EscopoAuditoriaNaoEncontrado)
+                return errors.NAO_ENCONTRADO({ cause });
+              if (Cause.isTimeoutError(cause))
+                return errors.AUDITORIA_PRAZO_EXCEDIDO({ cause });
+              return errors.AUDITORIA_INDISPONIVEL({ cause });
+            }),
+          ),
         ),
       ),
     ),
@@ -160,10 +167,10 @@ export const criarRotasPrivacidade = (
       descreverOrigemVisivel(input),
     ),
     minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) =>
-      executar(lerMinhaPrivacidade(context)),
+      Effect.runPromise(executar(lerMinhaPrivacidade(context))),
     ),
     meusPedidos: rotas.meusPedidos.handler(({ context, input }) =>
-      executar(lerMeusPedidos(context, input)),
+      Effect.runPromise(executar(lerMeusPedidos(context, input))),
     ),
   };
 };
