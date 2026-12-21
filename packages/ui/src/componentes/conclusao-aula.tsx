@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import type { AulaId, Certificado } from "@mind/contrato";
+import { useSyncExternalStore } from "react";
+import type { AulaId, Certificado, TitularProgresso } from "@mind/contrato";
 
 import type { FalhaAvancoVideo } from "./video";
 import type { criarFilaProgressoVideo } from "@/lib/progresso-video";
@@ -25,43 +25,62 @@ const estadoInicial: EstadoConclusao = {
   projecoes: new Map(),
 };
 
-const ContextoConclusao = createContext<{
-  estados: ReadonlyMap<AulaId, EstadoConclusao>;
-  atualizar: (
-    id: AulaId,
-    alterar: (atual: EstadoConclusao) => EstadoConclusao,
-  ) => void;
-} | null>(null);
-
-export function ProvedorConclusaoAula({ children }: { children: ReactNode }) {
-  const [estados, setEstados] = useState(new Map<AulaId, EstadoConclusao>());
-  const atualizar = (
-    id: AulaId,
-    alterar: (atual: EstadoConclusao) => EstadoConclusao,
-  ) => {
-    setEstados((anteriores) => {
-      const proximos = new Map(anteriores);
-      const anterior = anteriores.get(id);
+/**
+ * O estado de conclusão de cada aula, por titular, guardado fora da tela
+ * para sobreviver à troca de aula. Vive no contexto do roteador, como a
+ * fila do progresso do vídeo, então toda tela que o lê o recebe pelo tipo.
+ */
+export const criarConclusoesAula = () => {
+  let estados: ReadonlyMap<string, EstadoConclusao> = new Map();
+  const ouvintes = new Set<() => void>();
+  const chaveDe = (titular: TitularProgresso, aulaId: AulaId) =>
+    JSON.stringify([titular.empresaId, titular.usuarioId, aulaId]);
+  return {
+    chaveDe,
+    estados: () => estados,
+    assinar: (ouvinte: () => void) => {
+      ouvintes.add(ouvinte);
+      return () => {
+        ouvintes.delete(ouvinte);
+      };
+    },
+    atualizar: (
+      titular: TitularProgresso,
+      aulaId: AulaId,
+      alterar: (atual: EstadoConclusao) => EstadoConclusao,
+    ) => {
+      const chave = chaveDe(titular, aulaId);
+      const anterior = estados.get(chave);
+      const proximos = new Map(estados);
       proximos.set(
-        id,
+        chave,
         alterar(anterior === undefined ? estadoInicial : anterior),
       );
-      return proximos;
-    });
+      estados = proximos;
+      ouvintes.forEach((ouvinte) => ouvinte());
+    },
   };
-  return (
-    <ContextoConclusao value={{ estados, atualizar }}>
-      {children}
-    </ContextoConclusao>
-  );
-}
+};
 
-export function useConclusaoAula(id: AulaId) {
-  const contexto = useContext(ContextoConclusao);
-  if (contexto === null) throw new Error("Provedor de conclusão ausente");
-  const salvo = contexto.estados.get(id);
+export type ConclusoesAula = ReturnType<typeof criarConclusoesAula>;
+
+/** O estado de uma aula do titular; a aula ainda não tocada começa do início. */
+export function useConclusaoAula(
+  conclusoes: ConclusoesAula,
+  titular: TitularProgresso,
+  id: AulaId,
+) {
+  const estados = useSyncExternalStore(
+    conclusoes.assinar,
+    conclusoes.estados,
+    conclusoes.estados,
+  );
+  const salvo = estados.get(conclusoes.chaveDe(titular, id));
   return {
     estado: salvo === undefined ? estadoInicial : salvo,
-    atualizar: contexto.atualizar,
+    atualizar: (
+      aulaId: AulaId,
+      alterar: (atual: EstadoConclusao) => EstadoConclusao,
+    ) => conclusoes.atualizar(titular, aulaId, alterar),
   };
 }
