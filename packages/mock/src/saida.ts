@@ -6,7 +6,7 @@ import {
   type EventoDominio,
   type FalhaConsumoEventoMock,
 } from "@mind/contrato";
-import { Effect, Exit, type Cause } from "effect";
+import { Cause, Effect, Exit } from "effect";
 
 /** Tipo e payload de um evento do catálogo, ainda sem o envelope. */
 export type ConteudoEvento = EventoDaEmpresa extends infer E
@@ -106,6 +106,7 @@ export class SaidaEventos {
   }
 
   #publicar(evento: EventoDominio): ResultadoSaidaMock {
+    evento = this.#capturar(evento);
     this.#eventos.push(evento);
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
@@ -140,14 +141,47 @@ export class SaidaEventos {
     };
   }
 
+  #capturar(evento: EventoDominio) {
+    const copia = structuredClone(evento);
+    this.#congelar(copia);
+    return copia;
+  }
+
+  #congelar(objeto: object): undefined {
+    for (const valor of Object.values(objeto)) {
+      if (typeof valor === "object" && valor !== null) {
+        this.#congelar(valor);
+      }
+    }
+    Object.freeze(objeto);
+  }
+
   async #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
     const controlador = new AbortController();
+    let prazoEsgotado = false;
+    const temporizador = setTimeout(() => {
+      prazoEsgotado = true;
+      controlador.abort();
+    }, prazoEntregaMs);
     const resultado = await Effect.runPromiseExit(
       Effect.suspend(() => ouvinte(evento, controlador.signal)).pipe(
         Effect.onInterrupt(() => Effect.sync(() => controlador.abort())),
         Effect.timeout(prazoEntregaMs),
       ),
-    );
+    ).finally(() => clearTimeout(temporizador));
+    if (prazoEsgotado) {
+      const prazo = Cause.fail(new Cause.TimeoutError());
+      return this.#registrarFalhas([
+        {
+          eventoId: evento.id,
+          tipo: evento.tipo,
+          etapa: "consumo",
+          causa: Exit.isFailure(resultado)
+            ? Cause.combine(resultado.cause, prazo)
+            : prazo,
+        },
+      ]);
+    }
     if (Exit.isFailure(resultado)) {
       return this.#registrarFalhas([
         {
