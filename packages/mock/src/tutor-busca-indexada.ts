@@ -13,37 +13,31 @@ export const criarBuscaIndexadaTutorMock =
       contexto: ContextoAutenticado,
     ) => Pick<ClienteContrato["conteudoVersoes"], "fontesAutorizadas">,
   ) =>
-  (
-    contexto: ContextoAutenticado,
-    signal: AbortSignal,
-    escopo: "aulas" | "todas",
-  ) =>
-    // Fronteira com a composição do roteador, que consome a busca como Promise.
-    Effect.runPromise(
-      Effect.tryPromise({
-        try: () =>
-          clienteDaSessao(contexto).fontesAutorizadas(undefined, { signal }),
-        // A rejeição do cliente segue intacta para quem chama.
-        catch: (causa): unknown => causa,
-      }).pipe(
-        Effect.flatMap((autorizadas) =>
-          indice
-            .buscarFontes(
-              escopo === "aulas"
-                ? { aulas: autorizadas.aulas, documentos: [] }
-                : autorizadas,
-            )
-            .pipe(
-              Effect.match({
-                onFailure: (causa) => ({ tipo: "falha" as const, causa }),
-                onSuccess: (fontes) => ({
-                  tipo: "sucesso" as const,
-                  fontes,
-                  aulasAutorizadas: autorizadas.aulas,
-                }),
+  (contexto: ContextoAutenticado, escopo: "aulas" | "todas") =>
+    // Fronteira com o cliente do contrato (oRPC, que só fala Promise); a
+    // interrupção do efeito aborta a chamada.
+    Effect.tryPromise({
+      try: (signal) =>
+        clienteDaSessao(contexto).fontesAutorizadas(undefined, { signal }),
+      // A rejeição do cliente segue intacta para quem chama.
+      catch: (causa): unknown => causa,
+    }).pipe(
+      Effect.flatMap((autorizadas) =>
+        indice
+          .buscarFontes(
+            escopo === "aulas"
+              ? { aulas: autorizadas.aulas, documentos: [] }
+              : autorizadas,
+          )
+          .pipe(
+            Effect.match({
+              onFailure: (causa) => ({ tipo: "falha" as const, causa }),
+              onSuccess: (fontes) => ({
+                tipo: "sucesso" as const,
+                fontes,
+                aulasAutorizadas: autorizadas.aulas,
               }),
-            ),
-        ),
+            }),
+          ),
       ),
-      { signal },
     );

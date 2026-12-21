@@ -119,7 +119,7 @@ export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
   saida: SaidaEventos,
-  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
+  empresaExiste: (empresaId: EmpresaId) => Effect.Effect<boolean, unknown>,
   /** Registra o consentimento dentro da transação do titular. */
   executarConsentimento: <E>(
     contexto: ContextoAutenticado,
@@ -702,10 +702,9 @@ export const criarMockPrivacidade = (
             auditar(context, "acesso_negado", recurso);
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           }
-          const existe = yield* Effect.tryPromise({
-            try: () => empresaExiste(input.empresaId),
-            catch: (cause) => errors.AUDITORIA_INDISPONIVEL({ cause }),
-          });
+          const existe = yield* empresaExiste(input.empresaId).pipe(
+            Effect.mapError((cause) => errors.AUDITORIA_INDISPONIVEL({ cause })),
+          );
           if (!existe) {
             auditar(context, "acesso_negado", recurso);
             return yield* Effect.fail(errors.NAO_ENCONTRADO());

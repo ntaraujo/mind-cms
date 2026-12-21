@@ -8,6 +8,7 @@ import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
   aplicarMascaramento,
+  AulaDoLembreteAusente,
   contrato,
   errosBase,
   eventoEncerrado,
@@ -158,13 +159,6 @@ export class OperacaoAbortadaMock extends Data.TaggedError(
 /** A presença cita uma aula que o curso publicado não tem. */
 export class AulaDaPresencaForaDoCursoMock extends Data.TaggedError(
   "AulaDaPresencaForaDoCursoMock",
-)<{
-  readonly aulaId: AulaId;
-}> {}
-
-/** O lembrete pediu uma aula que o catálogo não tem. */
-export class AulaDoLembreteAusenteMock extends Data.TaggedError(
-  "AulaDoLembreteAusenteMock",
 )<{
   readonly aulaId: AulaId;
 }> {}
@@ -420,8 +414,7 @@ export const criarMockComUpload = (
       chamar(() => cliente.configuracao()).pipe(
         Effect.map(({ pacote }) => pacote),
       );
-    const lerPacoteConteudo = () =>
-      Effect.runPromise(pacoteDe(clienteEmpresas));
+    const lerPacoteConteudo = pacoteDe(clienteEmpresas);
     const mockConteudo = criarMockConteudo(
       autenticada,
       acervo,
@@ -461,7 +454,7 @@ export const criarMockComUpload = (
         const { conteudoVersoes } = criarMockConteudo(
           definidoresDaSessao.autenticada,
           acervo,
-          () => Effect.runPromise(pacoteDe(clienteEmpresasDaSessao)),
+          pacoteDe(clienteEmpresasDaSessao),
           (empresa, em, fato) => saida.registrar(empresa, em, fato),
           (sessao) => lerPacoteDaEmpresa(sessao.empresaId),
         );
@@ -469,36 +462,25 @@ export const criarMockComUpload = (
           context: { capacidadeServico: null },
         });
       });
-      const buscarNaSessao = (
-        signal: AbortSignal,
-        escopo: Parameters<typeof buscar>[2],
-      ) =>
-        Effect.runPromise(
-          Effect.gen(function* () {
-            const fontes = yield* chamar(() =>
-              buscar(contexto, signal, escopo),
-            );
-            yield* sessaoValida;
-            return fontes;
-          }),
-        );
+      const buscarNaSessao = (escopo: Parameters<typeof buscar>[1]) =>
+        Effect.gen(function* () {
+          const fontes = yield* buscar(contexto, escopo);
+          yield* sessaoValida;
+          return fontes;
+        });
       return {
-        // A interface do Tutor pede uma verificação síncrona que lança: a
-        // fronteira roda o efeito aqui, e a falha sai como o erro do contrato.
-        verificarSessao: () => Effect.runSync(sessaoValida),
-        buscar: (signal: AbortSignal) => buscarNaSessao(signal, "todas"),
-        buscarAulas: (signal: AbortSignal) => buscarNaSessao(signal, "aulas"),
-        retencaoMs: (signal: AbortSignal) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const { retencao } = yield* chamar(() =>
-                clienteEmpresasDaSessao.configuracao(undefined, { signal }),
-              );
-              yield* exigirAtivo(signal);
-              yield* sessaoValida;
-              return retencao.conversasTutorDias * DIA_MS;
-            }),
-          ),
+        verificarSessao: sessaoValida,
+        buscar: buscarNaSessao("todas"),
+        buscarAulas: buscarNaSessao("aulas"),
+        retencaoMs: Effect.gen(function* () {
+          const { retencao } = yield* Effect.tryPromise({
+            try: (signal) =>
+              clienteEmpresasDaSessao.configuracao(undefined, { signal }),
+            catch: (causa) => causa,
+          });
+          yield* sessaoValida;
+          return retencao.conversasTutorDias * DIA_MS;
+        }),
       };
     };
     const mockConfiguracao = criarMockConfiguracao(definidores, saida, partida);
@@ -516,10 +498,8 @@ export const criarMockComUpload = (
         }).removerTitular(entrada),
       saida,
       (empresaId) =>
-        Effect.runPromise(
-          chamar(() => clienteEmpresas.listar()).pipe(
-            Effect.map((lista) => lista.some(({ id }) => id === empresaId)),
-          ),
+        chamar(() => clienteEmpresas.listar()).pipe(
+          Effect.map((lista) => lista.some(({ id }) => id === empresaId)),
         ),
       (contexto, registrar) =>
         Effect.scoped(
@@ -730,7 +710,7 @@ export const criarMockComUpload = (
     });
     const mockPrivacidade = privacidade.router;
     const empresaExiste = (empresaId: EmpresaId) =>
-      clienteEmpresas.existe({ empresaId });
+      chamar(() => clienteEmpresas.existe({ empresaId }));
     const arquivosAcervo = new Map<
       ArquivoMidiaId,
       { tipo: "video" | "transcricao"; caminho: string }
@@ -759,8 +739,10 @@ export const criarMockComUpload = (
         { context: { capacidadeServico: null } },
       );
       return createRouterClient(
-        criarLeiturasMockConteudo(autenticadaDaSessao, acervo, () =>
-          Effect.runPromise(pacoteDe(empresasDaSessao)),
+        criarLeiturasMockConteudo(
+          autenticadaDaSessao,
+          acervo,
+          pacoteDe(empresasDaSessao),
         ),
         { context: { capacidadeServico: null } },
       );
@@ -770,17 +752,15 @@ export const criarMockComUpload = (
       contexto: ContextoAutenticado,
       arquivoId: ArquivoMidiaId,
     ) =>
-      Effect.runPromise(
-        chamar(() =>
-          conteudoDaSessao(contexto).autorizarMidia({
-            arquivosIds: [arquivoId],
-          }),
-        ).pipe(
-          Effect.map((autorizados) =>
-            autorizados.includes(arquivoId)
-              ? ("aprovada" as const)
-              : ("negada" as const),
-          ),
+      chamar(() =>
+        conteudoDaSessao(contexto).autorizarMidia({
+          arquivosIds: [arquivoId],
+        }),
+      ).pipe(
+        Effect.map((autorizados) =>
+          autorizados.includes(arquivoId)
+            ? ("aprovada" as const)
+            : ("negada" as const),
         ),
       );
     const cargaLegendas = yield* carregarLegendasIniciais(lerAcervo, catalogo);
@@ -1186,15 +1166,13 @@ export const criarMockComUpload = (
         ouvir: (consumir) => saida.ouvir(consumir),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
         mascarar: (_contexto, texto) =>
-          Effect.runPromise(
-            Effect.sync(() => {
-              const { saida: mascara } = aplicarMascaramento(texto);
-              return {
-                texto: mascara.texto,
-                houveMascara: mascara.tiposMascarados.length > 0,
-              };
-            }),
-          ),
+          Effect.sync(() => {
+            const { saida: mascara } = aplicarMascaramento(texto);
+            return {
+              texto: mascara.texto,
+              houveMascara: mascara.tiposMascarados.length > 0,
+            };
+          }),
         prepararContexto: prepararContextoTutor,
         publicar: (empresa, ocorridoEm, payload, celula, historico) =>
           saida.registrarRespostaTutor(
@@ -1213,48 +1191,41 @@ export const criarMockComUpload = (
         autenticarTitular,
         consumirTitular,
         executarCheckin: (contexto, consentimentoId, confirmar) =>
-          Effect.runPromise(
-            Effect.scoped(
-              Effect.gen(function* () {
-                const capacidade = yield* iniciarTitular(
-                  contexto.usuarioId,
-                  contexto.empresaId,
-                );
-                const verificar = createRouterClient(consentimentoCheckin, {
-                  context: { capacidadeTransacao: capacidade },
-                });
-                const autorizado = yield* Effect.tryPromise((signal) =>
-                  verificar({ consentimentoId }, { signal }),
-                ).pipe(Effect.timeout("5 seconds"));
-                if (!autorizado)
-                  return { estado: "sem_consentimento" } as const;
-                return {
-                  estado: "confirmado",
-                  resultado: yield* confirmar(capacidade),
-                } as const;
-              }),
-            ),
+          Effect.scoped(
+            Effect.gen(function* () {
+              const capacidade = yield* iniciarTitular(
+                contexto.usuarioId,
+                contexto.empresaId,
+              );
+              const verificar = createRouterClient(consentimentoCheckin, {
+                context: { capacidadeTransacao: capacidade },
+              });
+              const autorizado = yield* Effect.tryPromise((signal) =>
+                verificar({ consentimentoId }, { signal }),
+              ).pipe(Effect.timeout("5 seconds"));
+              if (!autorizado) return { estado: "sem_consentimento" } as const;
+              return {
+                estado: "confirmado",
+                resultado: yield* confirmar(capacidade),
+              } as const;
+            }),
           ),
       }),
-      notificacoes: criarMockNotificacoes(
+      notificacoes: yield* criarMockNotificacoes(
         definidores,
         {
           saida,
           alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
-          // A porta das Notificações é síncrona e lança: a fronteira roda o
-          // efeito aqui, e a falha sai com o erro tipado.
           lembreteDaAula: (aulaId) =>
-            Effect.runSync(
-              Effect.suspend(() => {
-                const aula = catalogo.aulas.get(aulaId);
-                if (aula === undefined)
-                  return Effect.fail(new AulaDoLembreteAusenteMock({ aulaId }));
-                const acao = acaoDoAplique(aula);
-                return Effect.succeed(
-                  acao === null ? null : { titulo: aula.resumo.titulo, acao },
-                );
-              }),
-            ),
+            Effect.suspend(() => {
+              const aula = catalogo.aulas.get(aulaId);
+              if (aula === undefined)
+                return Effect.fail(new AulaDoLembreteAusente({ aulaId }));
+              const acao = acaoDoAplique(aula);
+              return Effect.succeed(
+                acao === null ? null : { titulo: aula.resumo.titulo, acao },
+              );
+            }),
           eventosAoVivo: clienteEventosAoVivo,
         },
         historiaEventos,

@@ -80,17 +80,12 @@ const reordenar = <I, T extends { id: I; posicao: number }>(
 const cursoNoPacote = ({ base }: CursoCatalogo, pacote: PacoteContratado) =>
   pacote.jornadas.includes(base.jornadaId) || pacote.cursos.includes(base.id);
 
-/** Fronteira com o cliente oRPC do pacote (Promise): a falha sobe com a causa. */
-const lerPacoteVigente = (lerPacote: () => Promise<PacoteContratado>) =>
-  Effect.tryPromise({ try: lerPacote, catch: (causa) => causa });
-
 export const criarLeiturasMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   acervo: AcervoMock,
-  lerPacote: () => Promise<PacoteContratado>,
+  pacoteVigente: Effect.Effect<PacoteContratado, unknown>,
 ) => {
   const { catalogo } = acervo;
-  const pacoteVigente = lerPacoteVigente(lerPacote);
   const cursosVisiveis = (contexto: ContextoAutenticado, erros: ErrosMock) =>
     Effect.gen(function* () {
       if (contexto.papeis.length === 0)
@@ -220,7 +215,7 @@ export const criarLeiturasMockConteudo = (
 export const criarMockConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   acervo: AcervoMock,
-  lerPacote: () => Promise<PacoteContratado>,
+  pacoteVigente: Effect.Effect<PacoteContratado, unknown>,
   registrar: (empresaId: EmpresaId, em: Date, fato: ConteudoEvento) => void,
   lerPacoteDaSessao: (
     contexto: ContextoAutenticado,
@@ -228,7 +223,6 @@ export const criarMockConteudo = (
 ) => {
   const { jornadas, cursos, modulos, aulas, versoes, documentos, versoesDocs } =
     acervo;
-  const pacoteVigente = lerPacoteVigente(lerPacote);
   const modulosRemovidos = new Map<ModuloId, CursoId>();
   const aulasRemovidas = new Map<AulaId, ModuloId>();
 
