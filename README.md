@@ -81,6 +81,49 @@ Este procedimento foi documentado por inspeção do código. Geração, reprodu�
 sincronia, durações e licença da fonte ainda requerem comprovação na rodada
 autorizada. A gravação fictícia da live é uma produção separada.
 
+### Composição da gravação da live
+
+A gravação usa uma tentativa própria, separada das 18 aulas. A produção e o
+uso da fonte tipográfica, das vozes e dos demais recursos exigem autorização e
+licenças verificadas conforme a [#154](https://github.com/ntaraujo/mind-cms/issues/154).
+Para uma execução autorizada, forneça:
+
+- O manifesto das 43 falas e o Markdown aprovado correspondente. O comando
+  compara o SHA-256 do Markdown com o manifesto e confere as falas e orientações
+  pelas linhas de origem.
+- O plano JSON externo `plano-gravacao-live-154.json`, com as oito orientações,
+  as dez cenas de pausa e o destaque das perguntas 38 e 39. O caminho do plano
+  é informado pelo operador.
+- A pasta externa dos WAVs `0001.wav` a `0043.wav` e `pausa-01.wav` a
+  `pausa-10.wav`: PCM linear de 16 bits, mono, 24.000 Hz. As pausas avançam
+  a cronologia sem criar cue de legenda. Suas durações previstas são metas
+  editoriais; o comando usa as amostras efetivas sem bloquear por duração.
+- Uma fonte tipográfica autorizada, nomes explícitos para o MP4 e o VTT e uma
+  pasta de saída nova, fora do repositório e separada das entradas. A pasta-pai
+  deve existir. O comando cria seu diretório temporário de tentativa nessa
+  pasta-pai, no mesmo volume do destino.
+
+Na raiz do repositório, com Bun e `ffmpeg` disponíveis, a interface é:
+
+```powershell
+bun packages/mock/scripts/gerar-gravacao.ts "<falas.json>" "<texto-aprovado.md>" "<plano-gravacao-live-154.json>" "<pasta-wav>" "<fonte.ttf>" "<nome.mp4>" "<nome.vtt>" "<pasta-saida-nova>" <prazo-ms>
+```
+
+O prazo é inteiro em milissegundos, de 1 a 2.147.483.647. O FFmpeg recebe
+sinal de interrupção quando o prazo vence; o comando aguarda seu fechamento e
+preserva o erro recebido. Antes de mover o par completo ao destino, verifica
+o prazo novamente. Após iniciar o `rename`, aguarda o resultado real mesmo
+após sinal cooperativo ou vencimento do prazo. No Windows, operações de arquivo
+e `rename` podem ultrapassar o prazo, e a verificação prévia do destino possui
+janela de concorrência. Interrupção forçada ou perda da resposta durante a
+publicação pode deixar o resultado indeterminado.
+
+O diretório temporário permanece após sucesso ou falha e contém PCM, fonte e
+arquivos de texto intermediários. Preserve-o e trate-o conforme as licenças e
+a política de retenção da produção. Uma nova tentativa exige outro destino.
+O comando foi inspecionado estaticamente; reprodução, sincronia, legibilidade,
+metadados e duração efetiva aguardam verificação autorizada.
+
 ## Por onde começar
 
 | Você é | Leia, nesta ordem |
