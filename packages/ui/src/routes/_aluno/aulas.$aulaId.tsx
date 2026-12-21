@@ -483,41 +483,43 @@ function ConteudoAula({
   // ou chegar pelo teclado; bem estreito, vira gaveta.
   return (
     <div className="@container/aula pt-4 md:pt-6">
+      <nav
+        aria-label="Você está em"
+        className="mb-6 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+      >
+        <Link
+          to="/cursos/$cursoId"
+          params={{ cursoId: curso.id }}
+          className="inline-flex min-w-0 items-center gap-2 rounded-pilula py-1 pr-1 font-bold transition-colors hover:text-foreground"
+        >
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">
+            <span className="sr-only">Voltar para </span>
+            {curso.titulo}
+          </span>
+        </Link>
+        <span aria-hidden>/</span>
+        <span className="min-w-0 truncate">
+          Módulo {modulo.posicao} · {modulo.titulo}
+        </span>
+      </nav>
       <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
-        <aside className="group/sumario sticky top-6 z-30 hidden @2xl/aula:block">
+        {/* Recolhido, o sumário fica fixo no meio da altura da tela, como os
+            índices em barrinhas (sem `left`, ele fica na coluna de onde
+            saiu); aberto, volta ao topo da coluna. */}
+        <aside className="group/sumario fixed top-1/2 z-30 hidden -translate-y-1/2 @2xl/aula:block @5xl/aula:sticky @5xl/aula:top-6 @5xl/aula:translate-y-0">
           <FaixaSumario
             curso={detalhe.curso}
             progresso={progressoCurso}
             aulaAtual={aula.id}
           />
-          <div className="pointer-events-none absolute top-0 left-0 flex max-h-[calc(100dvh-3rem)] w-72 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:w-auto @5xl/aula:opacity-100 @5xl/aula:shadow-none">
+          <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:max-h-[calc(100dvh-3rem)] @5xl/aula:w-auto @5xl/aula:translate-y-0 @5xl/aula:opacity-100 @5xl/aula:shadow-none">
             <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
             {sumario}
           </div>
         </aside>
         <article className="flex max-w-3xl min-w-0 flex-col gap-10">
           <div className="flex flex-col gap-5">
-            <nav
-              aria-label="Você está em"
-              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-            >
-              <Link
-                to="/cursos/$cursoId"
-                params={{ cursoId: curso.id }}
-                className="inline-flex min-w-0 items-center gap-2 rounded-pilula py-1 pr-1 font-bold transition-colors hover:text-foreground"
-              >
-                <ArrowLeft aria-hidden className="size-4 shrink-0" />
-                <span className="truncate">
-                  <span className="sr-only">Voltar para </span>
-                  {curso.titulo}
-                </span>
-              </Link>
-              <span aria-hidden>/</span>
-              <span className="min-w-0 truncate">
-                Módulo {modulo.posicao} · {modulo.titulo}
-              </span>
-            </nav>
-
             <header className="flex flex-col gap-4">
               <EtiquetaJornada
                 pilar={pilar}
