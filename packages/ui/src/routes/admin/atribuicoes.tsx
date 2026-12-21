@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import type { CursoId, Jornada, Sobrescrita } from "@mind/contrato";
 
@@ -125,9 +125,15 @@ function Remover({
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Remover ${titulo}`}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Remover ${titulo}`}
+          title="Remover"
+          className="text-coral-escuro hover:bg-coral/10 hover:text-coral-escuro max-sm:w-11 max-sm:px-0"
+        >
           <Trash2 aria-hidden />
-          Remover
+          <span className="sr-only sm:not-sr-only">Remover</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -150,7 +156,11 @@ function Remover({
           <Button variant="outline" onClick={() => setAberto(false)}>
             Manter
           </Button>
-          <Button onClick={() => void remover()} disabled={removendo}>
+          <Button
+            variant="destructive"
+            onClick={() => void remover()}
+            disabled={removendo}
+          >
             {removendo ? "Removendo…" : "Remover"}
           </Button>
         </DialogFooter>
@@ -266,7 +276,13 @@ function Retorno({
   return null;
 }
 
-function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
+function NovaObrigatoria({
+  contexto,
+  aoGravar,
+}: {
+  contexto: Contexto;
+  aoGravar: (mensagem: string) => void;
+}) {
   const { cliente, empresa } = Route.useRouteContext();
   const router = useRouter();
   const [cursoId, setCursoId] = useState("");
@@ -274,7 +290,6 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [feito, setFeito] = useState<string | null>(null);
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -287,7 +302,6 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
     }
     setEnviando(true);
     setErro(null);
-    setFeito(null);
     const resultado = await chamar(
       cliente.configuracao.gravarSobrescrita({
         alvo: { camada: "empresa", empresaId: empresa.id },
@@ -307,7 +321,7 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
       setErro(`Não conseguimos gravar: ${resultado.mensagem}`);
       return;
     }
-    setFeito(
+    aoGravar(
       `${escolhido.curso.titulo} é obrigatório para toda a empresa até ${formatarDataLonga(prazo)}.`,
     );
     setCursoId("");
@@ -321,9 +335,6 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
       onSubmit={(evento) => void enviar(evento)}
       className="flex flex-col gap-4"
     >
-      <h3 className="text-base font-bold">
-        Nova trilha obrigatória para toda a empresa
-      </h3>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="obrigatoria-curso">Curso</Label>
@@ -362,7 +373,7 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
           placeholder="Em branco, o curso aparece como obrigatório sem dizer por quê."
         />
       </div>
-      <Retorno erro={erro} feito={feito} />
+      <Retorno erro={erro} feito={null} />
       <Button type="submit" className="w-fit" disabled={enviando}>
         {enviando ? "Gravando…" : "Gravar obrigatória"}
       </Button>
@@ -370,7 +381,13 @@ function NovaObrigatoria({ contexto }: { contexto: Contexto }) {
   );
 }
 
-function NovaPrioridade({ contexto }: { contexto: Contexto }) {
+function NovaPrioridade({
+  contexto,
+  aoGravar,
+}: {
+  contexto: Contexto;
+  aoGravar: (mensagem: string) => void;
+}) {
   const { cliente, empresa } = Route.useRouteContext();
   const router = useRouter();
   const [objeto, setObjeto] = useState("");
@@ -379,7 +396,6 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [feito, setFeito] = useState<string | null>(null);
 
   const escolhido = (() => {
     const [tipo, id] = objeto.split(":");
@@ -417,7 +433,6 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
     }
     setEnviando(true);
     setErro(null);
-    setFeito(null);
     const resultado = await chamar(
       cliente.configuracao.gravarSobrescrita({
         alvo: { camada: "empresa", empresaId: empresa.id },
@@ -434,7 +449,7 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
       setErro(`Não conseguimos gravar: ${resultado.mensagem}`);
       return;
     }
-    setFeito(
+    aoGravar(
       `${escolhido.nome} sobe no catálogo de toda a empresa${validade.length === 0 ? "" : ` até ${formatarDataLonga(validade)}`}.`,
     );
     setObjeto("");
@@ -448,9 +463,6 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
       onSubmit={(evento) => void enviar(evento)}
       className="flex flex-col gap-4"
     >
-      <h3 className="text-base font-bold">
-        Nova prioridade para toda a empresa
-      </h3>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="flex flex-col gap-2 md:col-span-3">
           <Label htmlFor="prioridade-objeto">Curso ou jornada</Label>
@@ -510,7 +522,7 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
           placeholder="Em branco, o item sobe sem dizer por quê."
         />
       </div>
-      <Retorno erro={erro} feito={feito} />
+      <Retorno erro={erro} feito={null} />
       <Button type="submit" className="w-fit" disabled={enviando}>
         {enviando ? "Gravando…" : "Gravar prioridade"}
       </Button>
@@ -518,10 +530,63 @@ function NovaPrioridade({ contexto }: { contexto: Contexto }) {
   );
 }
 
+/** O formulário de criar fica num diálogo: a página mostra só o que existe. */
+function NovaEmDialogo({
+  rotulo,
+  titulo,
+  descricao,
+  formulario,
+  aoGravar,
+}: {
+  rotulo: string;
+  titulo: string;
+  descricao: string;
+  formulario: (aoGravar: (mensagem: string) => void) => ReactNode;
+  aoGravar: (mensagem: string) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:w-11 max-sm:px-0"
+          title={rotulo}
+        >
+          <Plus aria-hidden />
+          <span className="sr-only sm:not-sr-only">{rotulo}</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{titulo}</DialogTitle>
+          <DialogDescription>{descricao}</DialogDescription>
+        </DialogHeader>
+        {formulario((mensagem) => {
+          aoGravar(mensagem);
+          setAberto(false);
+        })}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Cabeçalho de uma seção do painel: título à esquerda, ação à direita. */
+function TopoDaSecao({ titulo, acao }: { titulo: string; acao: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-titulo-3">{titulo}</h2>
+      {acao}
+    </div>
+  );
+}
+
 function TelaAtribuicoes() {
   const { obrigatorias, prioridades, catalogo, membros } =
     Route.useLoaderData();
   const [aviso, setAviso] = useState<string | null>(null);
+  const [feito, setFeito] = useState<string | null>(null);
   const contexto: Contexto = {
     cursos: indexarCatalogo(catalogo.jornadas),
     jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
@@ -535,6 +600,15 @@ function TelaAtribuicoes() {
         descricao="O que a empresa pede com prazo e o que aparece primeiro para quem estuda."
       />
 
+      {feito === null ? null : (
+        <p
+          role="status"
+          className="rounded-quadro bg-check-16 px-4 py-3 font-bold"
+        >
+          {feito}
+        </p>
+      )}
+
       {aviso === null ? null : (
         <p
           role="status"
@@ -545,9 +619,25 @@ function TelaAtribuicoes() {
       )}
 
       <Card className="gap-4 p-6 md:p-8">
-        <h2 className="text-titulo-3">Trilhas obrigatórias</h2>
+        <TopoDaSecao
+          titulo="Trilhas obrigatórias"
+          acao={
+            <NovaEmDialogo
+              rotulo="Nova obrigatória"
+              titulo="Nova trilha obrigatória"
+              descricao="Vale para toda a empresa. Para uma pessoa só, atribua pela tela dela em Alunos."
+              aoGravar={setFeito}
+              formulario={(aoGravar) => (
+                <NovaObrigatoria contexto={contexto} aoGravar={aoGravar} />
+              )}
+            />
+          }
+        />
         {obrigatorias.length === 0 ? (
-          <p className="font-bold">Nenhuma trilha obrigatória gravada.</p>
+          <p className="text-muted-foreground">
+            Nenhuma trilha obrigatória. Use “Nova obrigatória” para pedir um
+            curso com prazo.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {obrigatorias.map((item) => (
@@ -559,15 +649,28 @@ function TelaAtribuicoes() {
             ))}
           </ul>
         )}
-        <div className="border-t border-border pt-6">
-          <NovaObrigatoria contexto={contexto} />
-        </div>
       </Card>
 
       <Card className="gap-4 p-6 md:p-8">
-        <h2 className="text-titulo-3">Prioridades</h2>
+        <TopoDaSecao
+          titulo="Prioridades"
+          acao={
+            <NovaEmDialogo
+              rotulo="Nova prioridade"
+              titulo="Nova prioridade"
+              descricao="O que aparece primeiro para quem estuda, em toda a empresa."
+              aoGravar={setFeito}
+              formulario={(aoGravar) => (
+                <NovaPrioridade contexto={contexto} aoGravar={aoGravar} />
+              )}
+            />
+          }
+        />
         {prioridades.length === 0 ? (
-          <p className="font-bold">Nenhuma prioridade gravada.</p>
+          <p className="text-muted-foreground">
+            Nenhuma prioridade. Use “Nova prioridade” para pôr um curso ou uma
+            jornada no topo.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {prioridades.map((item) => (
@@ -579,9 +682,6 @@ function TelaAtribuicoes() {
             ))}
           </ul>
         )}
-        <div className="border-t border-border pt-6">
-          <NovaPrioridade contexto={contexto} />
-        </div>
       </Card>
     </div>
   );
