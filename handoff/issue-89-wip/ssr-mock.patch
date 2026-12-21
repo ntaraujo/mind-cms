@@ -1,0 +1,21 @@
+diff --git a/packages/ui/src/routes/__root.tsx b/packages/ui/src/routes/__root.tsx
+index 7bbde8f..6cba02b 100644
+--- a/packages/ui/src/routes/__root.tsx
++++ b/packages/ui/src/routes/__root.tsx
+@@ -7,7 +7,7 @@ import {
+ } from "@tanstack/react-router";
+
+ import { CarregandoInicial } from "../componentes/esqueletos";
+-import type { criarTransporte } from "../contrato/cliente";
++import { implementacao, type criarTransporte } from "../contrato/cliente";
+ import type { criarFilaProgressoVideo } from "../lib/progresso-video";
+ import { prepararInstalacao } from "../lib/instalacao";
+ import estilos from "../styles.css?url";
+@@ -16,6 +16,7 @@ export const Route = createRootRouteWithContext<{
+   obterTransporte: () => ReturnType<typeof criarTransporte>;
+   filaProgressoVideo: ReturnType<typeof criarFilaProgressoVideo>;
+ }>()({
++  ssr: () => implementacao === "servidor",
+   beforeLoad: async ({ context }) => context.obterTransporte(),
+   head: () => ({
+     meta: [

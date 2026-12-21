@@ -1,0 +1,16 @@
+diff --git a/packages/servidor/src/worker.ts b/packages/servidor/src/worker.ts
+index ee3cb2c..f4ac73c 100644
+--- a/packages/servidor/src/worker.ts
++++ b/packages/servidor/src/worker.ts
+@@ -386,8 +386,9 @@ const lerSeloPublico = (env: WorkerEnv) =>
+   criarLerSelo({
+     lerSeloPublico: (codigoSelo) =>
+       Effect.scoped(
+-        Effect.flatMap(criarBancoWorker(env), (banco) =>
+-          banco.lerSeloPublico(codigoSelo),
++        Effect.flatMap(
++          criarBancoWorker(env, criarReceptorDesfechos().receber),
++          (banco) => banco.lerSeloPublico(codigoSelo),
+         ),
+       ).pipe(
+         Effect.mapError((causa) =>
