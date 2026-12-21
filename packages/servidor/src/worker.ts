@@ -9,6 +9,7 @@ import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-serv
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
 import { criarDefinidores } from "./rotas/contexto";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
+import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
 import { criarConsumidorRecomendacao } from "./eventos/recomendacao";
 import {
@@ -102,7 +103,7 @@ const consumirMensagem = (
     const receptor = criarReceptorDesfechos();
     const abrirBanco = criarBancoWorker(env, receptor.receber);
     const banco = yield* abrirBanco;
-    const { acordar } = criarDependenciasNotificacoes(
+    const { acordar, repositorio } = criarDependenciasNotificacoes(
       abrirBanco,
       env.NOTIFICACOES,
     );
@@ -131,6 +132,16 @@ const consumirMensagem = (
           nome: "metricas",
           consumir: (tx, evento) => projetarEvento(tx.consultas, evento),
         },
+        criarConsumidorNotificacoes(
+          repositorio,
+          {
+            autenticado: () => Effect.succeed(null),
+            chaveApi: () => Effect.succeed(null),
+            servico: () => null,
+          },
+          (operacao) =>
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+        ),
         {
           nome: "tutor",
           consumir: (transacao, evento, executarComoServico) =>

@@ -82,11 +82,14 @@ export const ehFatoNotificacao = (
 ): evento is FatoNotificacao =>
   Object.hasOwn(tiposFatoNotificacao, evento.tipo);
 
+export const ehNotificacaoIndividual = (evento: EventoDominio) =>
+  ehFatoNotificacao(evento) && evento.tipo !== "evento.agendado";
+
 export const consumirNotificacao = (
   transacao: TransacaoComContexto,
-  evento: FatoNotificacao,
+  evento: Exclude<FatoNotificacao, { tipo: "evento.agendado" }>,
   repositorio: RepositorioNotificacoes,
-  fontes: FontesNotificacoes,
+  fontes: Pick<FontesNotificacoes, "lembreteDaAula">,
 ) =>
   Effect.gen(function* () {
     switch (evento.tipo) {
@@ -102,43 +105,6 @@ export const consumirNotificacao = (
           evento,
           repositorio,
         );
-      case "evento.agendado": {
-        if (!(yield* repositorio.registrarAgenda(transacao, evento))) return;
-        const resumo = evento.payload;
-        const agora = yield* Clock.currentTimeMillis;
-        if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
-          return;
-        const usuarios = yield* fontes
-          .alunosElegiveis(evento)
-          .pipe(Effect.timeout("30 seconds"));
-        for (const usuarioId of [...new Set(usuarios)].sort()) {
-          if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-            continue;
-          const aceita = yield* repositorio.aceita(
-            transacao,
-            evento.empresa,
-            usuarioId,
-            "evento",
-          );
-          if (!aceita) continue;
-          const inscrito = yield* repositorio.inscrito(
-            transacao,
-            evento.empresa,
-            usuarioId,
-            resumo.id,
-          );
-          yield* repositorio.criar(transacao, evento, usuarioId, {
-            tipo: "evento",
-            titulo: `Novo encontro: ${resumo.titulo}`,
-            texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
-            destino: { tipo: "evento", eventoId: resumo.id },
-            acaoRapida: inscrito
-              ? null
-              : { tipo: "confirmar_presenca", eventoId: resumo.id },
-          });
-        }
-        return;
-      }
       case "aula.concluida": {
         if (
           !(yield* repositorio.registrarFato(
@@ -171,4 +137,47 @@ export const consumirNotificacao = (
     }
     const fatoNaoTratado: never = evento;
     return fatoNaoTratado;
+  });
+
+export const consumirAgenda = (
+  transacao: TransacaoComContexto,
+  evento: Extract<FatoNotificacao, { tipo: "evento.agendado" }>,
+  repositorio: RepositorioNotificacoes,
+  alunosElegiveis: FontesNotificacoes["alunosElegiveis"],
+) =>
+  Effect.gen(function* () {
+    if (!(yield* repositorio.registrarAgenda(transacao, evento))) return;
+    const resumo = evento.payload;
+    const agora = yield* Clock.currentTimeMillis;
+    if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
+      return;
+    const usuarios = yield* alunosElegiveis(evento).pipe(
+      Effect.timeout("30 seconds"),
+    );
+    for (const usuarioId of [...new Set(usuarios)].sort()) {
+      if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
+        continue;
+      const aceita = yield* repositorio.aceita(
+        transacao,
+        evento.empresa,
+        usuarioId,
+        "evento",
+      );
+      if (!aceita) continue;
+      const inscrito = yield* repositorio.inscrito(
+        transacao,
+        evento.empresa,
+        usuarioId,
+        resumo.id,
+      );
+      yield* repositorio.criar(transacao, evento, usuarioId, {
+        tipo: "evento",
+        titulo: `Novo encontro: ${resumo.titulo}`,
+        texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
+        destino: { tipo: "evento", eventoId: resumo.id },
+        acaoRapida: inscrito
+          ? null
+          : { tipo: "confirmar_presenca", eventoId: resumo.id },
+      });
+    }
   });

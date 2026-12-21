@@ -11,7 +11,7 @@ import {
 import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
-import { ehFatoNotificacao } from "../../modulos/notificacoes/consumidor";
+import { ehNotificacaoIndividual } from "../../modulos/notificacoes/consumidor";
 import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
@@ -305,7 +305,7 @@ export const registrarRecebimentos = (
               resultadosConsumidores: Effect.forEach(
                 assinantes.filter(
                   ({ nome }) =>
-                    nome !== "notificacoes" || ehFatoNotificacao(evento),
+                    nome !== "notificacoes" || ehNotificacaoIndividual(evento),
                 ),
                 ({ nome, consumir }) =>
                   Effect.gen(function* () {
