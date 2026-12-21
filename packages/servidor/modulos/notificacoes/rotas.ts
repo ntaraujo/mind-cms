@@ -3,27 +3,69 @@ import {
   type ContextoAutenticado,
   type EventoAoVivoId,
   type IngressoAoVivo,
-  type Notificacao,
-  type NotificacaoId,
 } from "@mind/contrato";
-import { implement, ORPCError } from "@orpc/server";
-import { Effect } from "effect";
-import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import { AsyncIteratorClass, implement, ORPCError } from "@orpc/server";
+import { Cause, Data, Effect, Fiber, Pull, Queue, Stream } from "effect";
+import {
+  exigirSessao,
+  type ResolvedorContextos,
+} from "../../src/rotas/contexto";
 import type { RepositorioNotificacoes } from "./portas";
+import type { criarFluxoNotificacoes } from "./tempo-real";
+
+/** Confirmação de presença falhou sem erro do contrato (prazo, cancelamento, rede). */
+export class FalhaConfirmacaoPresenca extends Data.TaggedError(
+  "FalhaConfirmacaoPresenca",
+)<{
+  readonly cause: unknown;
+}> {}
 
 export interface DependenciasNotificacoes {
   readonly repositorio: RepositorioNotificacoes;
   readonly confirmarPresenca: (
     contexto: ContextoAutenticado,
     entrada: { readonly eventoId: EventoAoVivoId },
-    signal: AbortSignal,
-  ) => Promise<IngressoAoVivo>;
-  readonly acompanhar: (
-    contexto: ContextoAutenticado,
-    cursor: NotificacaoId | null,
-    signal: AbortSignal | undefined,
-  ) => AsyncGenerator<Notificacao, void, void>;
+  ) => Effect.Effect<
+    IngressoAoVivo,
+    ORPCError<string, unknown> | FalhaConfirmacaoPresenca
+  >;
+  readonly acompanhar: ReturnType<typeof criarFluxoNotificacoes>;
 }
+
+/**
+ * Fronteira com o oRPC, que exige um iterador assíncrono para o evento: o
+ * fluxo roda numa fibra que enche uma fila de um item, e cada `next` só tira
+ * da fila. Abandonar o iterador ou abortar a requisição interrompe a fibra,
+ * que libera o que o fluxo abriu.
+ */
+const paraIteradorDeEventos = <A, E>(
+  fluxo: Stream.Stream<A, E>,
+  signal: AbortSignal | undefined,
+) => {
+  const fila = Effect.runSync(Queue.bounded<A, E | Cause.Done>(1));
+  const produtor = Effect.runFork(
+    Stream.runIntoQueue(fluxo, fila).pipe(Effect.ensuring(Queue.end(fila))),
+    signal === undefined ? undefined : { signal },
+  );
+  return new AsyncIteratorClass<A, void, void>(
+    () =>
+      Effect.runPromise(
+        Queue.take(fila).pipe(
+          Effect.map((value): IteratorResult<A, void> => ({
+            done: false,
+            value,
+          })),
+          Pull.catchDone(() =>
+            Effect.succeed<IteratorResult<A, void>>({
+              done: true,
+              value: undefined,
+            }),
+          ),
+        ),
+      ),
+    () => Effect.runPromise(Fiber.interrupt(produtor)),
+  );
+};
 
 export const criarRotasNotificacoes = (
   resolver: ResolvedorContextos,
@@ -32,119 +74,104 @@ export const criarRotasNotificacoes = (
   const base = implement(contrato.notificacoes).$context<
     Record<never, never>
   >();
-  const autenticada = base.use(async ({ next, errors }) => {
-    const contexto = await resolver.autenticado();
-    if (contexto === null) throw errors.NAO_AUTENTICADO();
-    return next({ context: contexto });
-  });
+  const autenticada = base.use(exigirSessao(resolver));
+  const rodar = <A, E>(
+    efeito: Effect.Effect<A, E>,
+    signal: AbortSignal | undefined,
+  ) => Effect.runPromise(efeito, signal === undefined ? undefined : { signal });
+  const comPrazo = <A, E>(efeito: Effect.Effect<A, E>) =>
+    efeito.pipe(Effect.timeout("30 seconds"));
+  const encontrada = <A, E, F>(
+    efeito: Effect.Effect<A | null, E>,
+    ausente: () => F,
+  ) =>
+    Effect.flatMap(efeito, (valor) =>
+      valor === null ? Effect.fail(ausente()) : Effect.succeed(valor),
+    );
   return {
     registrarAparelho: autenticada.registrarAparelho.handler(
-      async ({ context, input, signal }) => ({
-        aparelhoId: await Effect.runPromise(
-          repositorio
-            .registrarAparelho(context, input)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
+      ({ context, input, signal }) =>
+        rodar(
+          comPrazo(repositorio.registrarAparelho(context, input)).pipe(
+            Effect.map((aparelhoId) => ({ aparelhoId })),
+          ),
+          signal,
         ),
-      }),
     ),
     caixa: autenticada.caixa.handler(({ context, input, signal }) =>
-      Effect.runPromise(
-        repositorio.caixa(context, input).pipe(Effect.timeout("30 seconds")),
-        signal === undefined ? undefined : { signal },
-      ),
+      rodar(comPrazo(repositorio.caixa(context, input)), signal),
     ),
     marcarLida: autenticada.marcarLida.handler(
-      async ({ context, input, errors, signal }) => {
-        const notificacao = await Effect.runPromise(
-          repositorio
-            .marcarLida(context, input.notificacaoId, false)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
-        );
-        if (notificacao === null) throw errors.NAO_ENCONTRADO();
-        return notificacao;
-      },
+      ({ context, input, errors, signal }) =>
+        rodar(
+          encontrada(
+            comPrazo(
+              repositorio.marcarLida(context, input.notificacaoId, false),
+            ),
+            () => errors.NAO_ENCONTRADO(),
+          ),
+          signal,
+        ),
     ),
     marcarTodasLidas: autenticada.marcarTodasLidas.handler(
       ({ context, signal }) =>
-        Effect.runPromise(
-          repositorio
-            .marcarTodasLidas(context)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
-        ),
+        rodar(comPrazo(repositorio.marcarTodasLidas(context)), signal),
     ),
     preferencias: autenticada.preferencias.handler(({ context, signal }) =>
-      Effect.runPromise(
-        repositorio.preferencias(context).pipe(Effect.timeout("30 seconds")),
-        signal === undefined ? undefined : { signal },
-      ),
+      rodar(comPrazo(repositorio.preferencias(context)), signal),
     ),
     ajustarPreferencias: autenticada.ajustarPreferencias.handler(
       ({ context, input, signal }) =>
-        Effect.runPromise(
-          repositorio
-            .ajustarPreferencias(context, input)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
+        rodar(
+          comPrazo(repositorio.ajustarPreferencias(context, input)),
+          signal,
         ),
     ),
     acaoRapida: autenticada.acaoRapida.handler(
-      async ({ context, input, errors, signal }) => {
-        const notificacao = await Effect.runPromise(
-          repositorio
-            .ler(context, input.notificacaoId)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
-        );
-        if (notificacao === null) throw errors.NAO_ENCONTRADO();
-        if (notificacao.acaoOriginal === null)
-          throw errors.CONFLITO({ message: "Esta notificação não tem ação" });
-        if (!notificacao.concluida) {
-          const controle = new AbortController();
-          const cancelar = () => controle.abort(signal?.reason);
-          signal?.addEventListener("abort", cancelar, { once: true });
-          if (signal?.aborted === true) cancelar();
-          const prazo = new Error("Prazo da confirmação de presença excedido");
-          let temporizador: ReturnType<typeof setTimeout> | null = null;
-          try {
-            await Promise.race([
-              confirmarPresenca(
-                context,
-                { eventoId: notificacao.acaoOriginal.eventoId },
-                controle.signal,
+      ({ context, input, errors, signal }) =>
+        rodar(
+          Effect.gen(function* () {
+            const notificacao = yield* encontrada(
+              comPrazo(repositorio.ler(context, input.notificacaoId)),
+              () => errors.NAO_ENCONTRADO(),
+            );
+            if (notificacao.acaoOriginal === null) {
+              return yield* Effect.fail(
+                errors.CONFLITO({ message: "Esta notificação não tem ação" }),
+              );
+            }
+            if (!notificacao.concluida) {
+              const { eventoId } = notificacao.acaoOriginal;
+              // Prazo de 30 s: ao vencer, a chamada é cancelada pelo sinal e
+              // a confirmação falha por prazo.
+              yield* comPrazo(
+                confirmarPresenca(context, { eventoId }).pipe(
+                  Effect.mapError((causa) => {
+                    if (!(causa instanceof ORPCError)) return causa;
+                    if (causa.code === "NAO_ENCONTRADO")
+                      return errors.NAO_ENCONTRADO({ cause: causa });
+                    if (causa.code === "CONFLITO")
+                      return errors.CONFLITO({
+                        cause: causa,
+                        message: causa.message,
+                      });
+                    return causa;
+                  }),
+                ),
+              );
+            }
+            return yield* encontrada(
+              comPrazo(
+                repositorio.marcarLida(context, input.notificacaoId, true),
               ),
-              new Promise<never>((_, rejeitar) => {
-                temporizador = setTimeout(() => {
-                  rejeitar(prazo);
-                  controle.abort(prazo);
-                }, 30_000);
-              }),
-            ]);
-          } catch (causa) {
-            if (causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO")
-              throw errors.NAO_ENCONTRADO({ cause: causa });
-            if (causa instanceof ORPCError && causa.code === "CONFLITO")
-              throw errors.CONFLITO({ cause: causa, message: causa.message });
-            throw causa;
-          } finally {
-            signal?.removeEventListener("abort", cancelar);
-            if (temporizador !== null) clearTimeout(temporizador);
-          }
-        }
-        const lida = await Effect.runPromise(
-          repositorio
-            .marcarLida(context, input.notificacaoId, true)
-            .pipe(Effect.timeout("30 seconds")),
-          signal === undefined ? undefined : { signal },
-        );
-        if (lida === null) throw errors.NAO_ENCONTRADO();
-        return lida;
-      },
+              () => errors.NAO_ENCONTRADO(),
+            );
+          }),
+          signal,
+        ),
     ),
     acompanhar: autenticada.acompanhar.handler(({ context, input, signal }) =>
-      acompanhar(context, input.cursor, signal),
+      paraIteradorDeEventos(acompanhar(context, input.cursor), signal),
     ),
   };
 };

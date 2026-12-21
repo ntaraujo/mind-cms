@@ -1,4 +1,14 @@
+import { Data, Effect } from "effect";
+
 import { entidadesHtml } from "./entidades-html";
+
+/** O texto não é um WebVTT válido; `motivo` diz qual regra ele quebrou. */
+export class WebVttInvalido extends Data.TaggedError("WebVttInvalido")<{
+  readonly motivo: string;
+}> {}
+
+const invalido = (motivo: string) =>
+  Effect.fail(new WebVttInvalido({ motivo }));
 
 const tamanhoMaximoEntidade = Math.max(
   ...Array.from(entidadesHtml.keys(), (nome) => nome.length),
@@ -36,11 +46,13 @@ const substituicoesNumericas = new Map([
 
 const referencia = (texto: string, inicio: number) => {
   const resto = texto.slice(inicio);
-  const numerica = /^&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/.exec(resto);
+  const numerica = /^&#(?:[xX][0-9a-fA-F]+|[0-9]+);?/.exec(resto);
   if (numerica !== null) {
-    const digitos = numerica[1] === undefined ? numerica[2] : numerica[1];
-    if (digitos === undefined) throw new Error("Referência numérica inválida");
-    let codigo = Number.parseInt(digitos, numerica[1] === undefined ? 10 : 16);
+    const digitos = numerica[0].slice(2).replace(/;$/, "");
+    const hexadecimal = /^[xX]/.test(digitos);
+    let codigo = hexadecimal
+      ? Number.parseInt(digitos.slice(1), 16)
+      : Number.parseInt(digitos, 10);
     if (
       codigo === 0 ||
       codigo > 0x10ffff ||
@@ -86,24 +98,19 @@ const textoCue = (entrada: string) => {
   return resultado;
 };
 
-const timestamp = (valor: string) => {
-  const partes = /^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/.exec(valor);
-  if (partes === null) throw new Error("Timestamp WebVTT inválido");
-  const [, horas, minutos, segundos, milissegundos] = partes;
-  if (
-    minutos === undefined ||
-    segundos === undefined ||
-    milissegundos === undefined
-  ) {
-    throw new Error("Timestamp WebVTT inválido");
-  }
-  return (
-    BigInt(horas === undefined ? "0" : horas) * 3600000n +
-    BigInt(minutos) * 60000n +
-    BigInt(segundos) * 1000n +
-    BigInt(milissegundos)
-  );
-};
+/**
+ * O instante do timestamp em milissegundos. A expressão fixa as posições
+ * do fim (`mm:ss.mmm`), e o que vem antes de `mm:` são as horas.
+ */
+const timestamp = (valor: string) =>
+  /^(?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3}$/.test(valor)
+    ? Effect.succeed(
+        (valor.length > 9 ? BigInt(valor.slice(0, -10)) : 0n) * 3600000n +
+          BigInt(valor.slice(-9, -7)) * 60000n +
+          BigInt(valor.slice(-6, -4)) * 1000n +
+          BigInt(valor.slice(-3)),
+      )
+    : invalido("Timestamp WebVTT inválido");
 
 const percentual = (valor: string) => {
   const partes = /^(\d+)(?:\.(\d+))?%$/.exec(valor);
@@ -115,132 +122,144 @@ const percentual = (valor: string) => {
   );
 };
 
-const validarConfiguracoes = (configuracoes: string) => {
-  const nomes = new Set<string>();
-  for (const configuracao of configuracoes.split(/[ \t]+/)) {
-    if (configuracao === "") continue;
-    const separador = configuracao.indexOf(":");
-    if (
-      separador <= 0 ||
-      separador === configuracao.length - 1 ||
-      configuracao.includes("-->")
-    ) {
-      throw new Error("Configuração WebVTT inválida");
-    }
-    const nome = configuracao.slice(0, separador);
-    const valor = configuracao.slice(separador + 1);
-    if (
-      nome !== "vertical" &&
-      nome !== "line" &&
-      nome !== "position" &&
-      nome !== "size" &&
-      nome !== "align" &&
-      nome !== "region"
-    ) {
-      continue;
-    }
-    if (nomes.has(nome)) throw new Error("Configuração WebVTT duplicada");
-    nomes.add(nome);
-
-    let valido = false;
-    if (nome === "vertical") {
-      valido = valor === "rl" || valor === "lr";
-    } else if (nome === "align") {
-      valido = /^(?:start|center|end|left|right)$/.test(valor);
-    } else if (nome === "size") {
-      valido = percentual(valor);
-    } else if (nome === "line") {
-      const partes = /^([^,]+)(?:,(start|center|end))?$/.exec(valor);
-      const deslocamento = partes === null ? undefined : partes[1];
-      valido =
-        deslocamento !== undefined &&
-        (/^-?\d+$/.test(deslocamento) || percentual(deslocamento));
-    } else if (nome === "position") {
-      const partes = /^([^,]+)(?:,(line-left|center|line-right))?$/.exec(valor);
-      const posicao = partes === null ? undefined : partes[1];
-      valido = posicao !== undefined && percentual(posicao);
-    } else {
-      valido = true;
-    }
-    if (!valido) throw new Error("Configuração WebVTT inválida");
-  }
-};
-
-export const textoWebVtt = (webvtt: string) => {
-  const linhas = webvtt
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n?/g, "\n")
-    .split("\n");
-  const cabecalho = linhas[0];
-  if (
-    cabecalho === undefined ||
-    !/^WEBVTT(?:[ \t][^\r\n]*)?$/.test(cabecalho) ||
-    linhas[1] !== "" ||
-    linhas.length < 3
-  ) {
-    throw new Error("Cabeçalho WebVTT inválido");
-  }
-
-  const trechos: string[] = [];
-  let inicioAnterior = 0n;
-  let encontrouCue = false;
-  let indice = 2;
-  while (indice < linhas.length) {
-    const primeira = linhas[indice];
-    if (primeira === undefined) break;
-    if (primeira === "") {
-      indice++;
-      continue;
-    }
-    const bloco: string[] = [];
-    while (indice < linhas.length) {
-      const linha = linhas[indice];
-      if (linha === undefined || linha === "") break;
-      bloco.push(linha);
-      indice++;
-    }
-
-    if (/^NOTE(?:[ \t]|$)/.test(primeira)) {
+const validarConfiguracoes = (configuracoes: string) =>
+  Effect.gen(function* () {
+    const nomes = new Set<string>();
+    for (const configuracao of configuracoes.split(/[ \t]+/)) {
+      if (configuracao === "") continue;
+      const separador = configuracao.indexOf(":");
       if (
-        bloco.some((linha) => linha.includes("-->")) ||
-        indice === linhas.length
+        separador <= 0 ||
+        separador === configuracao.length - 1 ||
+        configuracao.includes("-->")
       ) {
-        throw new Error("Comentário WebVTT inválido");
+        return yield* invalido("Configuração WebVTT inválida");
       }
-      continue;
+      const nome = configuracao.slice(0, separador);
+      const valor = configuracao.slice(separador + 1);
+      if (
+        nome !== "vertical" &&
+        nome !== "line" &&
+        nome !== "position" &&
+        nome !== "size" &&
+        nome !== "align" &&
+        nome !== "region"
+      ) {
+        continue;
+      }
+      if (nomes.has(nome)) {
+        return yield* invalido("Configuração WebVTT duplicada");
+      }
+      nomes.add(nome);
+
+      let valido = false;
+      if (nome === "vertical") {
+        valido = valor === "rl" || valor === "lr";
+      } else if (nome === "align") {
+        valido = /^(?:start|center|end|left|right)$/.test(valor);
+      } else if (nome === "size") {
+        valido = percentual(valor);
+      } else if (nome === "line") {
+        const partes = /^([^,]+)(?:,(start|center|end))?$/.exec(valor);
+        const deslocamento = partes === null ? undefined : partes[1];
+        valido =
+          deslocamento !== undefined &&
+          (/^-?\d+$/.test(deslocamento) || percentual(deslocamento));
+      } else if (nome === "position") {
+        const partes = /^([^,]+)(?:,(line-left|center|line-right))?$/.exec(
+          valor,
+        );
+        const posicao = partes === null ? undefined : partes[1];
+        valido = posicao !== undefined && percentual(posicao);
+      } else {
+        valido = true;
+      }
+      if (!valido) return yield* invalido("Configuração WebVTT inválida");
     }
-    if (/^(?:STYLE|REGION)[ \t]*$/.test(primeira)) {
-      if (encontrouCue || bloco.some((linha) => linha.includes("-->"))) {
-        throw new Error("Bloco WebVTT inválido");
-      }
-      continue;
+  });
+
+/**
+ * Os textos das cues de um WebVTT, na ordem. Falha com `WebVttInvalido`
+ * quando o arquivo quebra uma regra do formato.
+ */
+export const textoWebVtt = (webvtt: string) =>
+  Effect.gen(function* () {
+    const linhas = webvtt
+      .replace(/^\uFEFF/, "")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
+    const cabecalho = linhas[0];
+    if (
+      cabecalho === undefined ||
+      !/^WEBVTT(?:[ \t][^\r\n]*)?$/.test(cabecalho) ||
+      linhas[1] !== "" ||
+      linhas.length < 3
+    ) {
+      return yield* invalido("Cabeçalho WebVTT inválido");
     }
 
-    const posicaoTempos = primeira.includes("-->") ? 0 : 1;
-    const tempos = bloco[posicaoTempos];
-    if (tempos === undefined) throw new Error("Cue WebVTT sem tempos");
-    const correspondencia = /^(\S+)[ \t]+-->[ \t]+(\S+)(?:[ \t]+(.*))?$/.exec(
-      tempos,
-    );
-    if (correspondencia === null) throw new Error("Tempos WebVTT inválidos");
-    const inicioTexto = correspondencia[1];
-    const fimTexto = correspondencia[2];
-    if (inicioTexto === undefined || fimTexto === undefined) {
-      throw new Error("Tempos WebVTT inválidos");
+    const trechos: string[] = [];
+    let inicioAnterior = 0n;
+    let encontrouCue = false;
+    let indice = 2;
+    while (indice < linhas.length) {
+      const primeira = linhas[indice];
+      if (primeira === undefined) break;
+      if (primeira === "") {
+        indice++;
+        continue;
+      }
+      const bloco: string[] = [];
+      while (indice < linhas.length) {
+        const linha = linhas[indice];
+        if (linha === undefined || linha === "") break;
+        bloco.push(linha);
+        indice++;
+      }
+
+      if (/^NOTE(?:[ \t]|$)/.test(primeira)) {
+        if (
+          bloco.some((linha) => linha.includes("-->")) ||
+          indice === linhas.length
+        ) {
+          return yield* invalido("Comentário WebVTT inválido");
+        }
+        continue;
+      }
+      if (/^(?:STYLE|REGION)[ \t]*$/.test(primeira)) {
+        if (encontrouCue || bloco.some((linha) => linha.includes("-->"))) {
+          return yield* invalido("Bloco WebVTT inválido");
+        }
+        continue;
+      }
+
+      const posicaoTempos = primeira.includes("-->") ? 0 : 1;
+      const tempos = bloco[posicaoTempos];
+      if (tempos === undefined) return yield* invalido("Cue WebVTT sem tempos");
+      if (!/^\S+[ \t]+-->[ \t]+\S+(?:[ \t]+.*)?$/.test(tempos)) {
+        return yield* invalido("Tempos WebVTT inválidos");
+      }
+      // A expressão acima fixa a forma: início, seta, fim e, depois de um
+      // espaço, as configurações.
+      const seta = tempos.indexOf("-->");
+      const inicioTexto = tempos.slice(0, seta).trimEnd();
+      const depois = tempos.slice(seta + 3).trimStart();
+      const espaco = depois.search(/[ \t]/);
+      const fimTexto = espaco === -1 ? depois : depois.slice(0, espaco);
+      if (espaco !== -1) yield* validarConfiguracoes(depois.slice(espaco));
+      const inicio = yield* timestamp(inicioTexto);
+      const fim = yield* timestamp(fimTexto);
+      if (fim <= inicio || (encontrouCue && inicio < inicioAnterior)) {
+        return yield* invalido("Intervalo WebVTT inválido");
+      }
+      const conteudo = bloco.slice(posicaoTempos + 1).join("\n");
+      if (conteudo.includes("-->")) {
+        return yield* invalido("Cue WebVTT inválida");
+      }
+      const texto = textoCue(conteudo);
+      if (texto.trim().length > 0) trechos.push(texto);
+      inicioAnterior = inicio;
+      encontrouCue = true;
     }
-    const configuracoes = correspondencia[3];
-    if (configuracoes !== undefined) validarConfiguracoes(configuracoes);
-    const inicio = timestamp(inicioTexto);
-    const fim = timestamp(fimTexto);
-    if (fim <= inicio || (encontrouCue && inicio < inicioAnterior)) {
-      throw new Error("Intervalo WebVTT inválido");
-    }
-    const conteudo = bloco.slice(posicaoTempos + 1).join("\n");
-    if (conteudo.includes("-->")) throw new Error("Cue WebVTT inválida");
-    const texto = textoCue(conteudo);
-    if (texto.trim().length > 0) trechos.push(texto);
-    inicioAnterior = inicio;
-    encontrouCue = true;
-  }
-  return trechos;
-};
+    return trechos;
+  });

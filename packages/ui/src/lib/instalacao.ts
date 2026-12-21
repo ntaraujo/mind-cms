@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 
 /**
  * O pedido de instalação que o Chrome e o Edge mandam quando o app pode ser
@@ -31,12 +32,15 @@ const avisar = () => {
  */
 export const prepararInstalacao = () => {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch((erro: unknown) => {
-      // Sem service worker o app funciona, mas não instala: a falha aparece
-      // na tela de login, com a causa.
-      falhaServiceWorker = erro instanceof Error ? erro.message : String(erro);
-      avisar();
-    });
+    void resultadoDe(() => navigator.serviceWorker.register("/sw.js")).then(
+      (registro) => {
+        if (registro.ok) return;
+        // Sem service worker o app funciona, mas não instala: a falha
+        // aparece na tela de login, com a causa.
+        falhaServiceWorker = motivoDe(registro.falha);
+        avisar();
+      },
+    );
   }
   addEventListener("beforeinstallprompt", (evento) => {
     if (!ehPedidoInstalacao(evento)) return;
@@ -69,16 +73,16 @@ export type FormaInstalacao =
 const instalar = async () => {
   if (pedido === null) return;
   const atual = pedido;
-  try {
+  const escolha = await resultadoDe(async () => {
     await atual.prompt();
-    const escolha = await atual.userChoice;
-    if (escolha.outcome === "accepted") {
-      pedido = null;
-      instalado = true;
-    }
-  } catch (erro) {
+    return atual.userChoice;
+  });
+  if (!escolha.ok) {
     pedido = null;
-    falhaPedido = erro instanceof Error ? erro.message : String(erro);
+    falhaPedido = motivoDe(escolha.falha);
+  } else if (escolha.valor.outcome === "accepted") {
+    pedido = null;
+    instalado = true;
   }
   avisar();
 };

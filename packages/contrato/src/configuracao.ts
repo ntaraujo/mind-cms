@@ -1,4 +1,6 @@
+import { Data, type Effect } from "effect";
 import { z } from "zod";
+
 import type { ContextoAutenticado } from "./contexto";
 
 import {
@@ -252,7 +254,12 @@ export const configuracaoServicoContrato = {
 };
 export type LerAtribuicoesRecomendacao = (
   contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
-) => Promise<AtribuicoesRecomendacao>;
+) => Effect.Effect<AtribuicoesRecomendacao, FalhaLeituraConfiguracao>;
+
+/** A leitura interna de Configuração falhou; `causa` é a falha original. */
+export class FalhaLeituraConfiguracao extends Data.TaggedError(
+  "FalhaLeituraConfiguracao",
+)<{ readonly causa: unknown }> {}
 
 export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
   "metaSemanalPadrao",
@@ -551,4 +558,4 @@ export type ValorBemEstarLigado = Extract<
 /** Leitura interna para os módulos; não expõe a gestão de Configuração ao aluno. */
 export type LerBemEstarLigado = (
   contexto: Pick<ContextoAutenticado, "empresaId">,
-) => Promise<ValorBemEstarLigado>;
+) => Effect.Effect<ValorBemEstarLigado, FalhaLeituraConfiguracao>;

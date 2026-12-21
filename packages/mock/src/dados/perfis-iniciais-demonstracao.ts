@@ -2,6 +2,14 @@ import {
   perfilAlunoSchema,
   type ParticipantesDemonstracao,
 } from "@mind/contrato";
+import { Data, Effect } from "effect";
+
+/** O participante de demonstração não tem o cargo de que o perfil precisa. */
+export class CargoDemonstracaoAusenteMock extends Data.TaggedError(
+  "CargoDemonstracaoAusenteMock",
+)<{
+  readonly usuarioId: ParticipantesDemonstracao[number]["membro"]["usuarioId"];
+}> {}
 
 export const perfilMarina = perfilAlunoSchema.parse({
   cargo: "Coordenadora de operações",
@@ -13,10 +21,10 @@ export const perfilMarina = perfilAlunoSchema.parse({
 export const montarPerfisIniciaisDemonstracao = (
   participantes: ParticipantesDemonstracao,
 ) =>
-  participantes.map(({ empresaId, membro }) => {
+  Effect.forEach(participantes, ({ empresaId, membro }) => {
     const { usuarioId, cargo } = membro;
     if (cargo === null)
-      throw new Error(`Cargo de demonstração ausente: ${usuarioId}`);
+      return Effect.fail(new CargoDemonstracaoAusenteMock({ usuarioId }));
 
     const lidera =
       /^(Coordenador|Coordenadora|Supervisor|Supervisora|Gerente|Líder)/.test(
@@ -37,5 +45,5 @@ export const montarPerfisIniciaisDemonstracao = (
           ? "conversas-e-conflito"
           : "foco-e-energia",
     });
-    return { empresaId, usuarioId, perfil };
+    return Effect.succeed({ empresaId, usuarioId, perfil });
   });

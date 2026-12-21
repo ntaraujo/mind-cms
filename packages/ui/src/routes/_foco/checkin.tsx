@@ -260,87 +260,87 @@ function Formulario({
     );
   }
 
-  const pergunta = perguntas[passo];
-  if (pergunta === undefined) {
-    throw new Error(`O check-in não tem a pergunta ${passo + 1}`);
-  }
-  const ultima = passo === perguntas.length - 1;
-  const respondida = respostas.has(pergunta.id);
+  // A pergunta da vez sai da própria lista, iterada; o passo só a escolhe.
+  return perguntas.flatMap((pergunta, indice) => {
+    if (indice !== passo) return [];
+    const ultima = passo === perguntas.length - 1;
+    const respondida = respostas.has(pergunta.id);
 
-  // Escolher só marca a resposta; quem avança é o botão Avançar.
-  const responder = (valor: number) => {
-    const novas = new Map(respostas);
-    novas.set(pergunta.id, valor);
-    setRespostas(novas);
-  };
+    // Escolher só marca a resposta; quem avança é o botão Avançar.
+    const responder = (valor: number) => {
+      const novas = new Map(respostas);
+      novas.set(pergunta.id, valor);
+      setRespostas(novas);
+    };
 
-  return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-bold text-muted-foreground">
-          Pergunta {passo + 1} de {perguntas.length} ·{" "}
-          {nomeDoPilar[pergunta.pilar]}
-        </p>
-        <Progress
-          value={((passo + (respondida ? 1 : 0)) / perguntas.length) * 100}
-          aria-label="Progresso do check-in"
-          className="h-1.5"
-        />
-      </div>
+    return [
+      <div key={pergunta.id} className="flex max-w-2xl flex-col gap-8">
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-bold text-muted-foreground">
+            Pergunta {passo + 1} de {perguntas.length} ·{" "}
+            {nomeDoPilar[pergunta.pilar]}
+          </p>
+          <Progress
+            value={((passo + (respondida ? 1 : 0)) / perguntas.length) * 100}
+            aria-label="Progresso do check-in"
+            className="h-1.5"
+          />
+        </div>
 
-      <section
-        key={pergunta.id}
-        className="flex animate-revelar flex-col gap-8"
-      >
-        <h1
-          ref={tituloPergunta}
-          tabIndex={-1}
-          className="text-titulo-3 outline-none md:text-titulo-2"
+        <section
+          key={pergunta.id}
+          className="flex animate-revelar flex-col gap-8"
         >
-          {pergunta.texto}
-        </h1>
-        <PerguntaEscala
-          pergunta={pergunta}
-          valor={respostas.get(pergunta.id)}
-          aoMudar={responder}
-        />
-      </section>
-
-      {erro === null ? null : (
-        <p role="alert" className="font-bold text-destructive">
-          {erro}
-        </p>
-      )}
-
-      {/* No celular, os dois botões dividem a largura; no computador, cada um num lado. */}
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-between">
-        <Button
-          variant="outline"
-          onClick={() => irPara(passo === 0 ? null : passo - 1)}
-          disabled={enviando}
-        >
-          <ArrowLeft aria-hidden />
-          Voltar
-        </Button>
-        {ultima ? (
-          <Button
-            onClick={() => void enviar()}
-            disabled={!respondida || enviando}
+          <h1
+            ref={tituloPergunta}
+            tabIndex={-1}
+            className="text-titulo-3 outline-none md:text-titulo-2"
           >
-            {enviando ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <Check aria-hidden />
-            )}
-            Enviar
-          </Button>
-        ) : (
-          <Button onClick={() => irPara(passo + 1)} disabled={!respondida}>
-            Avançar
-            <ArrowRight aria-hidden />
-          </Button>
+            {pergunta.texto}
+          </h1>
+          <PerguntaEscala
+            pergunta={pergunta}
+            valor={respostas.get(pergunta.id)}
+            aoMudar={responder}
+          />
+        </section>
+
+        {erro === null ? null : (
+          <p role="alert" className="font-bold text-destructive">
+            {erro}
+          </p>
         )}
-      </div>
-    </div>
-  );
+
+        {/* No celular, os dois botões dividem a largura; no computador, cada um num lado. */}
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-between">
+          <Button
+            variant="outline"
+            onClick={() => irPara(passo === 0 ? null : passo - 1)}
+            disabled={enviando}
+          >
+            <ArrowLeft aria-hidden />
+            Voltar
+          </Button>
+          {ultima ? (
+            <Button
+              onClick={() => void enviar()}
+              disabled={!respondida || enviando}
+            >
+              {enviando ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : (
+                <Check aria-hidden />
+              )}
+              Enviar
+            </Button>
+          ) : (
+            <Button onClick={() => irPara(passo + 1)} disabled={!respondida}>
+              Avançar
+              <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>,
+    ];
+  });
 }

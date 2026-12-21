@@ -33,6 +33,8 @@ export class SegredoWebhookInvalido extends Data.TaggedError(
 
 class FormatoChaveProtecaoInvalido extends Error {}
 
+class EnvelopeForaDoFormato extends Error {}
+
 const decodificar = (dado: string) =>
   Uint8Array.fromBase64(dado, { alphabet: "base64url" });
 const codificar = (dado: Uint8Array) =>
@@ -54,40 +56,49 @@ const dadosAdicionais = (
 export const criarProtecaoWebhook = (
   chaveAmbiente: Redacted.Redacted<string | undefined>,
 ) => {
-  const importar = Effect.tryPromise({
-    try: async () => {
-      const valor = Redacted.value(chaveAmbiente);
-      const formato = chaveWebhookSchema.safeParse(valor);
-      if (!formato.success) {
-        throw new FormatoChaveProtecaoInvalido(
-          "Chave de proteção ausente ou inválida",
-        );
-      }
-      const bytes = decodificar(formato.data);
-      try {
-        return await crypto.subtle.importKey(
-          "raw",
-          bytes,
-          { name: "AES-GCM" },
-          false,
-          ["encrypt", "decrypt"],
-        );
-      } finally {
-        bytes.fill(0);
-      }
-    },
-    catch: (cause) =>
-      new ProtecaoWebhookIndisponivel({
-        etapa:
-          cause instanceof FormatoChaveProtecaoInvalido
-            ? "validar_chave"
-            : "importar_chave",
+  const falhaImportacao = (cause: unknown) =>
+    new ProtecaoWebhookIndisponivel({
+      etapa: "importar_chave",
+      cause: Redacted.make(
+        cause instanceof Error || cause instanceof DOMException
+          ? cause
+          : new Error("Falha ao importar a chave de proteção", { cause }),
+      ),
+    });
+  const importar = Effect.gen(function* () {
+    const formato = yield* Effect.try({
+      try: () => chaveWebhookSchema.safeParse(Redacted.value(chaveAmbiente)),
+      catch: falhaImportacao,
+    });
+    if (!formato.success) {
+      return yield* new ProtecaoWebhookIndisponivel({
+        etapa: "validar_chave",
         cause: Redacted.make(
-          cause instanceof Error || cause instanceof DOMException
-            ? cause
-            : new Error("Falha ao importar a chave de proteção", { cause }),
+          new FormatoChaveProtecaoInvalido(
+            "Chave de proteção ausente ou inválida",
+          ),
         ),
+      });
+    }
+    return yield* Effect.acquireUseRelease(
+      Effect.try({
+        try: () => decodificar(formato.data),
+        catch: falhaImportacao,
       }),
+      (bytes) =>
+        Effect.tryPromise({
+          try: () =>
+            crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, [
+              "encrypt",
+              "decrypt",
+            ]),
+          catch: falhaImportacao,
+        }),
+      (bytes) =>
+        Effect.sync(() => {
+          bytes.fill(0);
+        }),
+    );
   });
 
   return {
@@ -97,57 +108,60 @@ export const criarProtecaoWebhook = (
     ) =>
       Effect.gen(function* () {
         const chave = yield* importar;
-        return yield* Effect.tryPromise({
-          try: async (): Promise<EnvelopeSegredoWebhook> => {
-            const nonce = crypto.getRandomValues(new Uint8Array(12));
-            const bytes = decodificar(Redacted.value(segredo));
-            try {
-              const cifrado = await crypto.subtle.encrypt(
-                {
-                  name: "AES-GCM",
-                  iv: nonce,
-                  tagLength: 128,
-                  additionalData: dadosAdicionais(vinculo, 1),
-                },
-                chave,
-                bytes,
-              );
-              return {
+        const falhaSelagem = (cause: unknown) =>
+          new ProtecaoWebhookIndisponivel({
+            etapa: "selar",
+            cause: Redacted.make(
+              cause instanceof Error || cause instanceof DOMException
+                ? cause
+                : new Error("Não foi possível proteger o segredo do destino", {
+                    cause,
+                  }),
+            ),
+          });
+        return yield* Effect.acquireUseRelease(
+          Effect.try({
+            try: () => ({
+              nonce: crypto.getRandomValues(new Uint8Array(12)),
+              bytes: decodificar(Redacted.value(segredo)),
+            }),
+            catch: falhaSelagem,
+          }),
+          ({ nonce, bytes }) =>
+            Effect.tryPromise({
+              try: () =>
+                crypto.subtle.encrypt(
+                  {
+                    name: "AES-GCM",
+                    iv: nonce,
+                    tagLength: 128,
+                    additionalData: dadosAdicionais(vinculo, 1),
+                  },
+                  chave,
+                  bytes,
+                ),
+              catch: falhaSelagem,
+            }).pipe(
+              Effect.map((cifrado): EnvelopeSegredoWebhook => ({
                 versao: 1,
                 nonce: codificar(nonce),
                 cifrado: codificar(new Uint8Array(cifrado)),
-              };
-            } finally {
+              })),
+            ),
+          ({ bytes }) =>
+            Effect.sync(() => {
               bytes.fill(0);
-            }
-          },
-          catch: (cause) =>
-            new ProtecaoWebhookIndisponivel({
-              etapa: "selar",
-              cause: Redacted.make(
-                cause instanceof Error || cause instanceof DOMException
-                  ? cause
-                  : new Error(
-                      "Não foi possível proteger o segredo do destino",
-                      { cause },
-                    ),
-              ),
             }),
-        });
+        );
       }),
     abrir: (vinculo: VinculoSegredoWebhook, envelope: EnvelopeSegredoWebhook) =>
       Effect.gen(function* () {
         const chave = yield* importar;
         const { nonce, cifrado } = yield* Effect.try({
-          try: () => {
-            if (envelope.versao !== 1)
-              throw new Error("Versão de proteção não reconhecida");
-            const nonce = decodificar(envelope.nonce);
-            const cifrado = decodificar(envelope.cifrado);
-            if (nonce.byteLength !== 12 || cifrado.byteLength !== 48)
-              throw new Error("Envelope fora do formato");
-            return { nonce, cifrado };
-          },
+          try: () => ({
+            nonce: decodificar(envelope.nonce),
+            cifrado: decodificar(envelope.cifrado),
+          }),
           catch: (cause) =>
             new SegredoWebhookInvalido({
               etapa: "validar_envelope",
@@ -158,9 +172,17 @@ export const criarProtecaoWebhook = (
               ),
             }),
         });
+        if (nonce.byteLength !== 12 || cifrado.byteLength !== 48) {
+          return yield* new SegredoWebhookInvalido({
+            etapa: "validar_envelope",
+            cause: Redacted.make(
+              new EnvelopeForaDoFormato("Envelope fora do formato"),
+            ),
+          });
+        }
         return yield* Effect.tryPromise({
-          try: async () => {
-            const claro = await crypto.subtle.decrypt(
+          try: () =>
+            crypto.subtle.decrypt(
               {
                 name: "AES-GCM",
                 iv: nonce,
@@ -169,9 +191,7 @@ export const criarProtecaoWebhook = (
               },
               chave,
               cifrado,
-            );
-            return Redacted.make(new Uint8Array(claro));
-          },
+            ),
           catch: (cause) =>
             new SegredoWebhookInvalido({
               etapa: "autenticar_envelope",
@@ -184,7 +204,7 @@ export const criarProtecaoWebhook = (
                     ),
               ),
             }),
-        });
+        }).pipe(Effect.map((claro) => Redacted.make(new Uint8Array(claro))));
       }),
   };
 };

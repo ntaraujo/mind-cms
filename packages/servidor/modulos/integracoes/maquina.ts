@@ -1,7 +1,7 @@
 import type { EntregaWebhook } from "@mind/contrato";
-import { createMachine, transition } from "xstate";
+import { setup, transition } from "xstate";
 
-const maquina = createMachine({
+const maquina = setup({}).createMachine({
   initial: "aguardando",
   states: {
     aguardando: {
@@ -42,15 +42,5 @@ export const transicionarEntrega = (
   const atual = maquina.resolveState({ value: situacao, context: {} });
   if (!atual.can(evento)) return null;
   const [proximo] = transition(maquina, atual, evento);
-  switch (proximo.value) {
-    case "aguardando":
-    case "tentando":
-    case "falhou":
-    case "entregue":
-    case "cancelada":
-    case "esgotada":
-      return proximo.value;
-    default:
-      throw new Error("Estado de entrega não reconhecido");
-  }
+  return proximo.value;
 };

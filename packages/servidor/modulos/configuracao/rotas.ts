@@ -89,16 +89,26 @@ export const criarRotasConfiguracao = (
       ),
     );
 
+  /** Executa com o acesso autorizado; sem acesso, falha com o erro dado. */
+  const comAcesso = <T, A, E, F>(
+    acesso: T | null,
+    semPermissao: () => F,
+    operacao: (acesso: T) => Effect.Effect<A, E, ServicoBanco>,
+  ): Effect.Effect<A, E | F, ServicoBanco> =>
+    acesso === null ? Effect.fail(semPermissao()) : operacao(acesso);
+
   return {
     minhaConfiguracao: autenticada(
       configuracaoContrato.minhaConfiguracao,
-    ).handler(async ({ context, errors }) => {
-      if (!context.papeis.includes("aluno")) {
-        await rodar(registrarNegacaoMinhaConfiguracao(context));
-        throw errors.SEM_PERMISSAO();
-      }
-      return rodar(lerMinhaConfiguracao(context));
-    }),
+    ).handler(({ context, errors }) =>
+      rodar(
+        context.papeis.includes("aluno")
+          ? lerMinhaConfiguracao(context)
+          : registrarNegacaoMinhaConfiguracao(context).pipe(
+              Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
+            ),
+      ),
+    ),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(
       ({ context, input, errors }) => {
         const { credencial } = context;
@@ -118,10 +128,13 @@ export const criarRotasConfiguracao = (
           "ler",
           leitura.contexto.empresaId,
         );
-        if (acesso === null) {
-          throw errors.SEM_PERMISSAO();
-        }
-        return rodar(lerConfiguracao(acesso.banco, leitura));
+        return rodar(
+          comAcesso(
+            acesso,
+            () => errors.SEM_PERMISSAO(),
+            (autorizado) => lerConfiguracao(autorizado.banco, leitura),
+          ),
+        );
       },
     ),
     sobrescritas: comSessaoOuChaveApi(
@@ -134,8 +147,13 @@ export const criarRotasConfiguracao = (
           : alvo.camada === "global"
             ? autorizarGlobal(credencial)
             : autorizarEmpresa(credencial, "ler", alvo.empresaId);
-      if (acesso === null) throw errors.SEM_PERMISSAO();
-      return rodar(listarSobrescritas(acesso.banco, input));
+      return rodar(
+        comAcesso(
+          acesso,
+          () => errors.SEM_PERMISSAO(),
+          (autorizado) => listarSobrescritas(autorizado.banco, input),
+        ),
+      );
     }),
     gravarSobrescrita: comSessaoOuChaveApi(
       configuracaoContrato.gravarSobrescrita,
@@ -148,10 +166,14 @@ export const criarRotasConfiguracao = (
               "alterar",
               input.alvo.empresaId,
             );
-      if (acesso === null) {
-        throw errors.SEM_PERMISSAO();
-      }
-      return rodar(gravarSobrescrita(acesso.banco, input, acesso.origem));
+      return rodar(
+        comAcesso(
+          acesso,
+          () => errors.SEM_PERMISSAO(),
+          (autorizado) =>
+            gravarSobrescrita(autorizado.banco, input, autorizado.origem),
+        ),
+      );
     }),
     removerSobrescrita: comSessaoOuChaveApi(
       configuracaoContrato.removerSobrescrita,
@@ -168,10 +190,13 @@ export const criarRotasConfiguracao = (
           : alvo.camada === "global"
             ? autorizarGlobal(credencial)
             : autorizarEmpresa(credencial, "alterar", alvo.empresaId);
-      if (acesso === null) {
-        throw errors.SEM_PERMISSAO();
-      }
-      return rodar(removerSobrescrita(acesso.banco, input));
+      return rodar(
+        comAcesso(
+          acesso,
+          () => errors.SEM_PERMISSAO(),
+          (autorizado) => removerSobrescrita(autorizado.banco, input),
+        ),
+      );
     }),
   };
 };

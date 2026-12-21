@@ -48,8 +48,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/componentes/ui/table";
-import { chamar } from "@/contrato/erros";
+import { chamar, type ResultadoChamada } from "@/contrato/erros";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
 import { cn } from "@/lib/utils";
 
@@ -59,14 +60,15 @@ export const Route = createFileRoute("/admin/integracoes")({
       cliente.identidade.chavesApi.listar(),
       cliente.integracoes.destinos.listar({}),
     ]);
-    // Integrações é dona das entregas; uma leitura por destino.
-    const entregas = await Promise.all(
+    // Integrações é dona das entregas; uma leitura por destino, que já volta
+    // junto do destino a que se refere.
+    const destinosComEntregas = await Promise.all(
       destinos.map(async (destino) => ({
-        destinoId: destino.id,
+        destino,
         entregas: await cliente.integracoes.entregas({ destinoId: destino.id }),
       })),
     );
-    return { chaves, destinos, entregas };
+    return { chaves, destinos: destinosComEntregas };
   },
   head: () => ({ meta: [{ title: "Integrações · Painel da empresa" }] }),
   component: TelaIntegracoes,
@@ -74,30 +76,30 @@ export const Route = createFileRoute("/admin/integracoes")({
 
 /**
  * O cadastro e a troca de segredo podem falhar porque a proteção dos segredos
- * está fora do ar. Esse erro é só destas duas ações e não passa por `chamar`.
+ * está fora do ar. Esse erro é só destas duas ações: `chamar` o devolve como
+ * `OUTRA_FALHA`, e aqui ele ganha o código próprio.
  */
 async function chamarComSegredo<T>(
   promessa: Promise<T>,
 ): Promise<
-  | Awaited<ReturnType<typeof chamar<T>>>
+  | ResultadoChamada<T>
   | { ok: false; codigo: "PROTECAO_WEBHOOK_INDISPONIVEL"; mensagem: string }
 > {
-  try {
-    return await chamar(promessa);
-  } catch (erro) {
-    if (
-      erro instanceof ORPCError &&
-      erro.defined &&
-      erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
-    ) {
-      return {
-        ok: false,
-        codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
-        mensagem: erro.message,
-      };
-    }
-    throw erro;
+  const resultado = await chamar(promessa);
+  if (
+    !resultado.ok &&
+    resultado.codigo === "OUTRA_FALHA" &&
+    resultado.erro instanceof ORPCError &&
+    resultado.erro.defined &&
+    resultado.erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
+  ) {
+    return {
+      ok: false,
+      codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
+      mensagem: resultado.mensagem,
+    } as const;
   }
+  return resultado;
 }
 
 const avisoProtecaoIndisponivel =
@@ -144,7 +146,10 @@ function CampoSegredo({
   valor: string;
   aoMudar: (valor: string) => void;
 }) {
-  const [copiado, setCopiado] = useState(false);
+  const [copia, setCopia] = useState<
+    | { readonly estado: "parado" | "copiado" }
+    | { readonly estado: "falhou"; readonly motivo: string }
+  >({ estado: "parado" });
   const ajuda = useId();
   return (
     <div className="flex flex-col gap-2">
@@ -158,7 +163,7 @@ function CampoSegredo({
           aria-describedby={ajuda}
           value={valor}
           onChange={(evento) => {
-            setCopiado(false);
+            setCopia({ estado: "parado" });
             aoMudar(evento.target.value);
           }}
           required
@@ -169,7 +174,7 @@ function CampoSegredo({
             type="button"
             variant="outline"
             onClick={() => {
-              setCopiado(false);
+              setCopia({ estado: "parado" });
               aoMudar(gerarSegredo());
             }}
           >
@@ -180,16 +185,26 @@ function CampoSegredo({
             variant="outline"
             disabled={valor === ""}
             onClick={() =>
-              void navigator.clipboard
-                .writeText(valor)
-                .then(() => setCopiado(true))
+              void resultadoDe(() => navigator.clipboard.writeText(valor)).then(
+                (resultado) =>
+                  setCopia(
+                    resultado.ok
+                      ? { estado: "copiado" }
+                      : { estado: "falhou", motivo: resultado.falha.message },
+                  ),
+              )
             }
           >
             <Copy aria-hidden />
-            {copiado && valor !== "" ? "Copiado" : "Copiar"}
+            {copia.estado === "copiado" && valor !== "" ? "Copiado" : "Copiar"}
           </Button>
         </div>
       </div>
+      {copia.estado === "falhou" ? (
+        <p role="alert" className="text-sm font-bold">
+          Não deu para copiar o segredo: {copia.motivo}
+        </p>
+      ) : null}
       <p id={ajuda} className="text-sm text-muted-foreground">
         Cada envio vai assinado com este segredo. Guarde-o no sistema que recebe
         os eventos: depois de salvo, ele não aparece mais aqui.
@@ -895,12 +910,9 @@ function NovoDestino() {
 }
 
 function TelaIntegracoes() {
-  const { chaves, destinos, entregas } = Route.useLoaderData();
+  const { chaves, destinos } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
-  const entregasPorDestino = new Map(
-    entregas.map((item) => [item.destinoId, item.entregas]),
-  );
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
@@ -950,13 +962,7 @@ function TelaIntegracoes() {
           <p className="text-muted-foreground">Nenhum destino cadastrado.</p>
         ) : (
           <ul className="flex flex-col gap-4">
-            {destinos.map((destino) => {
-              const lista = entregasPorDestino.get(destino.id);
-              if (lista === undefined) {
-                throw new Error(
-                  `As entregas do destino ${destino.url} não voltaram`,
-                );
-              }
+            {destinos.map(({ destino, entregas: lista }) => {
               return (
                 <li
                   key={destino.id}

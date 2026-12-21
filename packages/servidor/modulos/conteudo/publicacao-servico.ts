@@ -142,7 +142,7 @@ export const criarRotasPublicacaoServico = (
         context.servico !== "tutor" ||
         context.fato.tipo !== "aula.publicada"
       )
-        throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
       return Effect.runPromise(
         lerAulaPorFato(transacao, context.fato).pipe(
           Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
@@ -161,7 +161,7 @@ export const criarRotasPublicacaoServico = (
       context.servico !== "tutor" ||
       context.fato.tipo !== "documento_apoio.publicado"
     )
-      throw errors.SEM_PERMISSAO();
+      return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
     return Effect.runPromise(
       lerDocumentoPorFato(transacao, context.fato).pipe(
         Effect.catchTag("ConteudoNaoEncontrado", (cause) =>

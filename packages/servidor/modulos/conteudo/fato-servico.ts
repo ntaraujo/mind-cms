@@ -52,7 +52,7 @@ export const criarRotasConteudoPorFato = (
   ) => ClienteContrato["empresas"]["pacoteVigentePorFato"],
 ) => ({
   presenca: comServico(conteudoFatoServicoContrato.presenca).handler(
-    async ({ context, errors, signal }) => {
+    ({ context, errors, signal }) => {
       const transacao =
         context.capacidadeServico === null
           ? null
@@ -66,100 +66,107 @@ export const criarRotasConteudoPorFato = (
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) ===
           null
       )
-        throw errors.SEM_PERMISSAO();
-      const pacote = await criarClientePacote({
-        capacidadeServico: context.capacidadeServico,
-      })(undefined, signal === undefined ? {} : { signal });
-      if (
-        context.capacidadeServico === null ||
-        transacaoDaCapacidade(context.capacidadeServico) !== transacao
-      )
-        throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+      const lerPacote = Effect.tryPromise({
+        try: () =>
+          criarClientePacote({
+            capacidadeServico: context.capacidadeServico,
+          })(undefined, signal === undefined ? {} : { signal }),
+        catch: (causa) => causa,
+      });
       const { cursoId } = context.fato.payload;
       return Effect.runPromise(
-        transacao
-          .transacaoAninhada((tx) =>
-            Effect.gen(function* () {
-              const escopoAnterior = yield* lerEscopoAnterior(tx);
-              yield* prepararEscopoConteudo(tx, false, pacote);
-              const linhas = yield* tx.consultas
-                .select({
-                  id: aulasPublicadas.aulaId,
-                  dados: versoesAula.dados,
-                  curso: cursosPublicados.dados,
-                })
-                .from(cursosPublicados)
-                .innerJoin(
-                  modulosPublicados,
-                  eq(modulosPublicados.cursoId, cursosPublicados.id),
-                )
-                .innerJoin(
-                  aulasTopologiaPublicada,
-                  eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
-                )
-                .innerJoin(
-                  aulasPublicadas,
-                  eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
-                )
-                .innerJoin(
-                  versoesAula,
-                  and(
-                    eq(versoesAula.id, aulasPublicadas.versaoId),
-                    eq(versoesAula.aulaId, aulasPublicadas.aulaId),
-                  ),
-                )
-                .where(eq(cursosPublicados.id, cursoId))
-                .orderBy(
-                  asc(modulosPublicados.posicao),
-                  asc(aulasTopologiaPublicada.posicao),
-                );
-              const { curso } = yield* exigirLinha(linhas, "curso", cursoId);
-              const jornada = yield* leitura(tx).jornadaParaConclusao(
-                curso.jornadaId,
-              );
-              const aulas = linhas.map(({ id, dados }) => {
-                const { tipo, duracaoMinutos } = dados;
-                if (tipo !== "video") return { id, tipo, duracaoMinutos };
-                const videos = dados.blocos.filter(
-                  (bloco) => bloco.tipo === "video",
-                );
-                return {
-                  id,
-                  tipo,
-                  duracaoMinutos,
-                  duracaoSegundos:
-                    videos.length === 0
-                      ? null
-                      : videos.reduce(
-                          (total, video) => total + video.duracaoSegundos,
-                          0,
-                        ),
-                };
-              });
-              yield* restaurarEscopo(tx, escopoAnterior);
-              return {
-                curso: {
-                  id: cursoId,
-                  jornadaId: curso.jornadaId,
-                  titulo: curso.titulo,
-                  aulas,
-                },
-                jornada,
-              };
-            }),
+        Effect.gen(function* () {
+          const pacote = yield* lerPacote;
+          if (
+            context.capacidadeServico === null ||
+            transacaoDaCapacidade(context.capacidadeServico) !== transacao
           )
-          .pipe(
-            Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
-              Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-            ),
-          ),
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return yield* transacao
+            .transacaoAninhada((tx) =>
+              Effect.gen(function* () {
+                const escopoAnterior = yield* lerEscopoAnterior(tx);
+                yield* prepararEscopoConteudo(tx, false, pacote);
+                const linhas = yield* tx.consultas
+                  .select({
+                    id: aulasPublicadas.aulaId,
+                    dados: versoesAula.dados,
+                    curso: cursosPublicados.dados,
+                  })
+                  .from(cursosPublicados)
+                  .innerJoin(
+                    modulosPublicados,
+                    eq(modulosPublicados.cursoId, cursosPublicados.id),
+                  )
+                  .innerJoin(
+                    aulasTopologiaPublicada,
+                    eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+                  )
+                  .innerJoin(
+                    aulasPublicadas,
+                    eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
+                  )
+                  .innerJoin(
+                    versoesAula,
+                    and(
+                      eq(versoesAula.id, aulasPublicadas.versaoId),
+                      eq(versoesAula.aulaId, aulasPublicadas.aulaId),
+                    ),
+                  )
+                  .where(eq(cursosPublicados.id, cursoId))
+                  .orderBy(
+                    asc(modulosPublicados.posicao),
+                    asc(aulasTopologiaPublicada.posicao),
+                  );
+                const { curso } = yield* exigirLinha(linhas, "curso", cursoId);
+                const jornada = yield* leitura(tx).jornadaParaConclusao(
+                  curso.jornadaId,
+                );
+                const aulas = linhas.map(({ id, dados }) => {
+                  const { tipo, duracaoMinutos } = dados;
+                  if (tipo !== "video") return { id, tipo, duracaoMinutos };
+                  const videos = dados.blocos.filter(
+                    (bloco) => bloco.tipo === "video",
+                  );
+                  return {
+                    id,
+                    tipo,
+                    duracaoMinutos,
+                    duracaoSegundos:
+                      videos.length === 0
+                        ? null
+                        : videos.reduce(
+                            (total, video) => total + video.duracaoSegundos,
+                            0,
+                          ),
+                  };
+                });
+                yield* restaurarEscopo(tx, escopoAnterior);
+                return {
+                  curso: {
+                    id: cursoId,
+                    jornadaId: curso.jornadaId,
+                    titulo: curso.titulo,
+                    aulas,
+                  },
+                  jornada,
+                };
+              }),
+            )
+            .pipe(
+              Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
+                Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+              ),
+            );
+        }),
         { signal },
       );
     },
   ),
   lembretePorConclusao: comServico(
     conteudoFatoServicoContrato.lembretePorConclusao,
-  ).handler(async ({ context, errors, signal }) => {
+  ).handler(({ context, errors, signal }) => {
     const capacidade = context.capacidadeServico;
     const transacao =
       capacidade === null ? null : transacaoDaCapacidade(capacidade);
@@ -171,50 +178,57 @@ export const criarRotasConteudoPorFato = (
       !("empresaId" in transacao.contexto) ||
       transacao.contexto.empresaId !== context.fato.empresa
     )
-      throw errors.SEM_PERMISSAO();
-    const pacote = await criarClientePacote({ capacidadeServico: capacidade })(
-      undefined,
-      signal === undefined ? {} : { signal },
-    );
-    if (transacaoDaCapacidade(capacidade) !== transacao)
-      throw errors.SEM_PERMISSAO();
+      return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+    const lerPacote = Effect.tryPromise({
+      try: () =>
+        criarClientePacote({ capacidadeServico: capacidade })(
+          undefined,
+          signal === undefined ? {} : { signal },
+        ),
+      catch: (causa) => causa,
+    });
     const { aulaId } = context.fato.payload;
     return Effect.runPromise(
-      transacao
-        .transacaoAninhada((tx) =>
-          Effect.gen(function* () {
-            const escopoAnterior = yield* lerEscopoAnterior(tx);
-            yield* prepararEscopoConteudo(tx, false, pacote);
-            const { aula } = yield* leitura(tx).aula(aulaId);
-            const aplique = aula.blocos.find(
-              (bloco) => bloco.tipo === "aplique",
-            );
-            const paragrafo =
-              aplique === undefined
-                ? undefined
-                : aplique.conteudo.find((no) => no.tipo === "paragrafo");
-            yield* restaurarEscopo(tx, escopoAnterior);
-            if (paragrafo === undefined) return null;
-            const texto = paragrafo.trechos
-              .map((trecho) => trecho.texto)
-              .join("");
-            const frase = /^.+?[.!?](?=\s|$)/.exec(texto);
-            return {
-              titulo: aula.titulo,
-              acao: frase === null ? texto : frase[0],
-            };
-          }),
-        )
-        .pipe(
-          Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
-            Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-          ),
-        ),
+      Effect.gen(function* () {
+        const pacote = yield* lerPacote;
+        if (transacaoDaCapacidade(capacidade) !== transacao)
+          return yield* Effect.fail(errors.SEM_PERMISSAO());
+        return yield* transacao
+          .transacaoAninhada((tx) =>
+            Effect.gen(function* () {
+              const escopoAnterior = yield* lerEscopoAnterior(tx);
+              yield* prepararEscopoConteudo(tx, false, pacote);
+              const { aula } = yield* leitura(tx).aula(aulaId);
+              const aplique = aula.blocos.find(
+                (bloco) => bloco.tipo === "aplique",
+              );
+              const paragrafo =
+                aplique === undefined
+                  ? undefined
+                  : aplique.conteudo.find((no) => no.tipo === "paragrafo");
+              yield* restaurarEscopo(tx, escopoAnterior);
+              if (paragrafo === undefined) return null;
+              const texto = paragrafo.trechos
+                .map((trecho) => trecho.texto)
+                .join("");
+              const frase = /^.+?[.!?](?=\s|$)/.exec(texto);
+              return {
+                titulo: aula.titulo,
+                acao: frase === null ? texto : frase[0],
+              };
+            }),
+          )
+          .pipe(
+            Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
+              Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+            ),
+          );
+      }),
       { signal },
     );
   }),
   catalogo: comServico(conteudoFatoServicoContrato.catalogo).handler(
-    async ({ context, errors, signal }) => {
+    ({ context, errors, signal }) => {
       const transacao =
         context.capacidadeServico === null
           ? null
@@ -234,25 +248,33 @@ export const criarRotasConteudoPorFato = (
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) ===
           null
       )
-        throw errors.SEM_PERMISSAO();
-      const pacote = await criarClientePacote({
-        capacidadeServico: context.capacidadeServico,
-      })(undefined, signal === undefined ? {} : { signal });
-      if (
-        context.capacidadeServico === null ||
-        transacaoDaCapacidade(context.capacidadeServico) !== transacao
-      )
-        throw errors.SEM_PERMISSAO();
+        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+      const lerPacote = Effect.tryPromise({
+        try: () =>
+          criarClientePacote({
+            capacidadeServico: context.capacidadeServico,
+          })(undefined, signal === undefined ? {} : { signal }),
+        catch: (causa) => causa,
+      });
+
       return Effect.runPromise(
-        transacao.transacaoAninhada((tx) =>
-          Effect.gen(function* () {
-            const escopoAnterior = yield* lerEscopoAnterior(tx);
-            yield* prepararEscopoConteudo(tx, false, pacote);
-            const catalogo = yield* leitura(tx).catalogo();
-            yield* restaurarEscopo(tx, escopoAnterior);
-            return catalogo;
-          }),
-        ),
+        Effect.gen(function* () {
+          const pacote = yield* lerPacote;
+          if (
+            context.capacidadeServico === null ||
+            transacaoDaCapacidade(context.capacidadeServico) !== transacao
+          )
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return yield* transacao.transacaoAninhada((tx) =>
+            Effect.gen(function* () {
+              const escopoAnterior = yield* lerEscopoAnterior(tx);
+              yield* prepararEscopoConteudo(tx, false, pacote);
+              const catalogo = yield* leitura(tx).catalogo();
+              yield* restaurarEscopo(tx, escopoAnterior);
+              return catalogo;
+            }),
+          );
+        }),
         { signal },
       );
     },

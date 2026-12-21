@@ -4,7 +4,10 @@ import { Effect } from "effect";
 
 import type { criarServicoBanco } from "../../src/banco/servico";
 import { ServicoBanco } from "../../src/banco/servico";
-import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import {
+  exigirSessao,
+  type ResolvedorContextos,
+} from "../../src/rotas/contexto";
 import {
   auditarNegacaoBemEstar,
   auditarLeituraBemEstar,
@@ -21,26 +24,22 @@ export const criarRotasBemEstar = (
   lerBemEstarLigado: LerBemEstarLigado,
   verificarConsentimento: VerificarConsentimentoCheckin,
 ) => {
-  const rotas = implement(contrato.bemEstar).use(async ({ errors, next }) => {
-    const contexto = await resolver.autenticado();
-    if (contexto === null) throw errors.NAO_AUTENTICADO();
-    return next({ context: contexto });
-  });
+  const rotas = implement(contrato.bemEstar).use(exigirSessao(resolver));
   const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.flatMap(abrirBanco, (banco) =>
-          Effect.provideService(operacao, ServicoBanco, banco),
-        ),
-      ),
-    );
+    Effect.runPromise(emBanco(abrirBanco, operacao));
+  const ligado = (contexto: Parameters<LerBemEstarLigado>[0]) =>
+    lerLigado(lerBemEstarLigado, contexto);
   return {
-    questionarioAtivo: rotas.questionarioAtivo.handler(
-      async ({ context, errors }) => {
-        if (!(await lerBemEstarLigado(context)).valor)
-          return { estado: "desligado" };
-        return rodar(
-          lerQuestionarioAtivo(context).pipe(
+    questionarioAtivo: rotas.questionarioAtivo.handler(({ context, errors }) =>
+      rodar(
+        Effect.gen(function* () {
+          if (!(yield* ligado(context))) {
+            const desligado: { readonly estado: "desligado" } = {
+              estado: "desligado",
+            };
+            return desligado;
+          }
+          return yield* lerQuestionarioAtivo(context).pipe(
             Effect.catchTag("QuestionarioNaoConfigurado", (cause) =>
               Effect.fail(
                 errors.CONFLITO({
@@ -52,18 +51,21 @@ export const criarRotasBemEstar = (
             Effect.catchTag("FalhaBloqueioBanco", (cause) =>
               Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
             ),
-          ),
-        );
-      },
+          );
+        }),
+      ),
     ),
     responderCheckin: rotas.responderCheckin.handler(
-      async ({ context, input, errors }) => {
-        if (!(await lerBemEstarLigado(context)).valor)
-          throw errors.CONFLITO({
-            message: "O check-in está desligado na sua empresa",
-          });
-        return rodar(
-          responderCheckin(context, input, verificarConsentimento).pipe(
+      ({ context, input, errors }) =>
+        rodar(
+          exigirLigado(ligado(context), () =>
+            errors.CONFLITO({
+              message: "O check-in está desligado na sua empresa",
+            }),
+          ).pipe(
+            Effect.andThen(
+              responderCheckin(context, input, verificarConsentimento),
+            ),
             Effect.catchTags({
               ConsentimentoNaoConcedido: (cause) =>
                 auditarNegacaoBemEstar(
@@ -105,24 +107,49 @@ export const criarRotasBemEstar = (
               Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
             ),
           ),
-        );
-      },
+        ),
     ),
-    minhaEvolucao: rotas.minhaEvolucao.handler(async ({ context, errors }) => {
-      if (!(await lerBemEstarLigado(context)).valor)
-        throw errors.CONFLITO({
-          message: "O check-in está desligado na sua empresa",
-        });
-      return rodar(
-        lerMinhaEvolucao(context).pipe(
+    minhaEvolucao: rotas.minhaEvolucao.handler(({ context, errors }) =>
+      rodar(
+        exigirLigado(ligado(context), () =>
+          errors.CONFLITO({
+            message: "O check-in está desligado na sua empresa",
+          }),
+        ).pipe(
+          Effect.andThen(lerMinhaEvolucao(context)),
           Effect.catchTag("FalhaBloqueioBanco", (cause) =>
             Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
           ),
         ),
-      );
-    }),
+      ),
+    ),
   };
 };
+
+/** Abre o banco no escopo e executa a operação com ele. */
+const emBanco = <A, E>(
+  abrirBanco: ReturnType<typeof criarServicoBanco>,
+  operacao: Effect.Effect<A, E, ServicoBanco>,
+) =>
+  Effect.scoped(
+    Effect.flatMap(abrirBanco, (banco) =>
+      Effect.provideService(operacao, ServicoBanco, banco),
+    ),
+  );
+
+/** A leitura de Configuração que diz se o check-in está ligado na empresa. */
+const lerLigado = (
+  lerBemEstarLigado: LerBemEstarLigado,
+  contexto: Parameters<LerBemEstarLigado>[0],
+) => lerBemEstarLigado(contexto).pipe(Effect.map(({ valor }) => valor));
+
+const exigirLigado = <E, F>(
+  ligado: Effect.Effect<boolean, E>,
+  desligado: () => F,
+) =>
+  Effect.flatMap(ligado, (valor) =>
+    valor ? Effect.void : Effect.fail(desligado()),
+  );
 
 export const criarRotaAgregadosBemEstar = (
   resolver: ResolvedorContextos,
@@ -130,45 +157,35 @@ export const criarRotaAgregadosBemEstar = (
   lerBemEstarLigado: LerBemEstarLigado,
 ) => {
   const rota = implement(contrato.bemEstar.agregados).use(
-    async ({ errors, next }) => {
-      const contexto = await resolver.autenticado();
-      if (contexto === null) throw errors.NAO_AUTENTICADO();
-      return next({ context: contexto });
-    },
+    exigirSessao(resolver),
   );
-  const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
+  return rota.handler(({ context, input, errors }) =>
     Effect.runPromise(
-      Effect.scoped(
-        Effect.flatMap(abrirBanco, (banco) =>
-          Effect.provideService(operacao, ServicoBanco, banco),
-        ),
-      ),
-    );
-  return rota.handler(async ({ context, input, errors }) => {
-    if (!context.papeis.includes("admin")) {
-      await rodar(auditarNegacaoBemEstar(context, "bemEstar.agregados"));
-      throw errors.SEM_PERMISSAO();
-    }
-    if (Date.parse(input.inicio) > Date.parse(input.fim))
-      throw errors.ENTRADA_INVALIDA({
-        message: "O início do período não pode ser depois do fim",
-      });
-    if (!(await lerBemEstarLigado(context)).valor) {
-      await rodar(
-        auditarLeituraBemEstar(context, "bemEstar.agregados").pipe(
+      emBanco(
+        abrirBanco,
+        Effect.gen(function* () {
+          if (!context.papeis.includes("admin")) {
+            yield* auditarNegacaoBemEstar(context, "bemEstar.agregados");
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          if (Date.parse(input.inicio) > Date.parse(input.fim)) {
+            return yield* Effect.fail(
+              errors.ENTRADA_INVALIDA({
+                message: "O início do período não pode ser depois do fim",
+              }),
+            );
+          }
+          if (!(yield* lerLigado(lerBemEstarLigado, context))) {
+            yield* auditarLeituraBemEstar(context, "bemEstar.agregados");
+            return { pulso: [], temas: [] };
+          }
+          return yield* lerAgregadosBemEstar(context, input);
+        }).pipe(
           Effect.catchTag("FalhaBloqueioBanco", (cause) =>
             Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
           ),
         ),
-      );
-      return { pulso: [], temas: [] };
-    }
-    return rodar(
-      lerAgregadosBemEstar(context, input).pipe(
-        Effect.catchTag("FalhaBloqueioBanco", (cause) =>
-          Effect.fail(errors.BLOQUEIO_BEM_ESTAR_INDISPONIVEL({ cause })),
-        ),
       ),
-    );
-  });
+    ),
+  );
 };

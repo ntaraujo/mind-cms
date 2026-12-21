@@ -2,6 +2,7 @@ import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-servico";
 import {
   contrato,
+  FalhaResolucaoExclusaoTitular,
   type ClienteContrato,
   type ContextoAutenticado,
   type ContextoInicialServico,
@@ -54,7 +55,10 @@ import { FalhaProgresso } from "../../modulos/progresso/portas";
 import { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import { criarRotasRecomendacao } from "../../modulos/recomendacao/rotas";
 import { criarRotasBemEstar } from "../../modulos/bem-estar/rotas";
-import { criarRotasNotificacoes } from "../../modulos/notificacoes/rotas";
+import {
+  criarRotasNotificacoes,
+  FalhaConfirmacaoPresenca,
+} from "../../modulos/notificacoes/rotas";
 import { criarRotasTutor } from "../../modulos/tutor/rotas";
 import { FalhaFronteiraTutor } from "../../modulos/tutor/fluxo";
 import { projetarFontesTutor } from "./tutor-fontes";
@@ -63,7 +67,7 @@ import type {
   PublicadorEventos,
   ReceptorDesfecho,
 } from "../eventos/publicador";
-import { criarDefinidores } from "./contexto";
+import { criarDefinidores, type AutorizarAcesso } from "./contexto";
 import { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
 import { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
 import { criarLembreteTitular } from "./lembrete-recomendacao";
@@ -82,11 +86,7 @@ export const criarRouter = (
   redefinicaoSenha: ReturnType<typeof criarRedefinicaoSenha>,
   publicador: PublicadorEventos,
   receber: ReceptorDesfecho,
-  autorizar: (
-    contexto: ContextoAutenticado,
-    recurso: string,
-    permitido: boolean,
-  ) => Promise<void>,
+  autorizar: AutorizarAcesso,
   executar: Parameters<typeof criarRotasPrivacidade>[1],
   prazos: Parameters<typeof criarRotasPrivacidade>[2],
   midia: Omit<DependenciasMidia, "autorizarCatalogo"> & {
@@ -136,9 +136,13 @@ export const criarRouter = (
       publicador,
       receber,
       (contexto, pedidoId) =>
-        executar(verificarPedidoExclusao(contexto, pedidoId)),
+        executar(verificarPedidoExclusao(contexto, pedidoId)).pipe(
+          Effect.mapError(
+            (causa) => new FalhaResolucaoExclusaoTitular({ causa }),
+          ),
+        ),
       autorizar,
-      createRouterClient(cargos),
+      createRouterClient(cargos, { context: { capacidadeServico: null } }),
     ),
     ...rotasRedefinicaoSenha(redefinicaoSenha, borda.resolver),
     vinculoPorFato: criarRotaVinculoAuditada(
@@ -166,21 +170,21 @@ export const criarRouter = (
   >[1]["resolverPacote"] = (contexto) => {
     // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
     const { autenticada } = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: () => null,
     });
     const empresas = createRouterClient(
       criarRotasEmpresas(autenticada, midia.abrirBanco),
+      { context: { capacidadeServico: null } },
     );
     return Effect.tryPromise({
-      try: async (signal) =>
-        (await empresas.configuracao(undefined, { signal })).pacote,
+      try: (signal) => empresas.configuracao(undefined, { signal }),
       catch: (cause) =>
         cause instanceof Error
           ? cause
           : new Error("Falha na leitura do pacote de Empresas", { cause }),
-    });
+    }).pipe(Effect.map(({ pacote }) => pacote));
   };
   const auditoriaServico = criarRotaAuditoriaServico(borda.resolver, executar);
   const empresas = {
@@ -205,11 +209,11 @@ export const criarRouter = (
     });
   const definidorDaSessao = (contexto: ContextoAutenticado) =>
     criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: borda.resolver.servico,
     }).autenticada;
-  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = async (
+  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = (
     contexto,
     arquivoId,
   ) => {
@@ -219,39 +223,47 @@ export const criarRouter = (
         { ...midia, autorizarCatalogo },
         resolverEmpresa,
       ),
+      { context: { capacidadeServico: null } },
     );
-    return (
-      await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
-    ).urlLeitura;
+    // Fronteira com o cliente oRPC de Mídia: a falha sobe com a causa.
+    return Effect.tryPromise({
+      try: (signal) =>
+        cliente.pedirUrlLeitura(
+          { arquivoId, validadeSegundos: 7200 },
+          { signal },
+        ),
+      catch: (causa) => causa,
+    }).pipe(Effect.map(({ urlLeitura }) => urlLeitura));
   };
   const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
     contexto,
     arquivoId,
   ) =>
     Effect.tryPromise({
-      try: async () => {
-        const conteudo = createRouterClient(
+      try: (signal) =>
+        createRouterClient(
           criarRotasConteudo(definidorDaSessao(contexto), {
             abrirBanco: midia.abrirBanco,
             resolverPacote,
             lerMidia,
           }),
-        );
-        return (
-          await conteudo.conteudo.autorizarMidia({ arquivosIds: [arquivoId] })
-        ).includes(arquivoId)
-          ? "aprovada"
-          : "negada";
-      },
+          { context: { capacidadeServico: null } },
+        ).conteudo.autorizarMidia({ arquivosIds: [arquivoId] }, { signal }),
       catch: (cause) =>
         new Error("Falha na autorização de Conteúdo", { cause }),
-    });
+    }).pipe(
+      Effect.map((autorizados) =>
+        autorizados.includes(arquivoId) ? "aprovada" : "negada",
+      ),
+    );
   const rotasMidia = criarRotasMidia(
     autenticada,
     { ...midia, autorizarCatalogo },
     resolverEmpresa,
   );
-  const clienteMidia = createRouterClient(rotasMidia);
+  const clienteMidia = createRouterClient(rotasMidia, {
+    context: { capacidadeServico: null },
+  });
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
@@ -266,7 +278,9 @@ export const criarRouter = (
             : new Error("Falha ao confirmar gravação em Mídia", { cause }),
       }),
   });
-  const clienteEventosAoVivo = createRouterClient(eventosAoVivo);
+  const clienteEventosAoVivo = createRouterClient(eventosAoVivo, {
+    context: { capacidadeServico: null },
+  });
   const privacidade = criarRotasPrivacidade(
     borda.resolver,
     executar,
@@ -274,15 +288,14 @@ export const criarRouter = (
     clienteIdentidade.removerTitular,
     (empresaId) =>
       Effect.tryPromise({
-        try: async () =>
-          (await clienteEmpresas.listar()).some(({ id }) => id === empresaId),
+        try: (signal) => clienteEmpresas.listar(undefined, { signal }),
         catch: (cause) =>
           cause instanceof Error
             ? cause
             : new Error("Falha na consulta de empresa para auditoria", {
                 cause,
               }),
-      }),
+      }).pipe(Effect.map((lista) => lista.some(({ id }) => id === empresaId))),
   );
   const clientePrivacidade = createRouterClient(privacidade, {
     context: { capacidadeServico: null },
@@ -292,9 +305,11 @@ export const criarRouter = (
     resolverPacote,
     lerMidia,
   });
-  const clienteConteudo = createRouterClient(conteudo.conteudo);
+  const clienteConteudo = createRouterClient(conteudo.conteudo, {
+    context: { capacidadeServico: null },
+  });
   const configuracaoProgresso = criarConfiguracaoProgresso(() =>
-    createRouterClient(configuracao),
+    createRouterClient(configuracao, { context: { capacidadeServico: null } }),
   );
   const reflexaoProgresso = criarPortasReflexaoProgresso(
     clienteConteudo,
@@ -366,11 +381,10 @@ export const criarRouter = (
       midiaTutorServico: criarRotasMidiaTutorServico(
         definidores.comServico,
         null,
-        (signal) =>
-          publicacao.aulaAtual(
-            undefined,
-            signal === undefined ? {} : { signal },
-          ),
+        Effect.tryPromise({
+          try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+          catch: (causa) => causa,
+        }),
         midia.bucket,
       ),
       configuracaoServico: criarRotasConfiguracaoPorFato(
@@ -421,8 +435,15 @@ export const criarRouter = (
       },
       notificacoes: criarRotasNotificacoes(borda.resolver, {
         ...familias.notificacoes,
-        confirmarPresenca: (_contexto, entrada, signal) =>
-          clienteEventosAoVivo.inscrever(entrada, { signal }),
+        confirmarPresenca: (_contexto, entrada) =>
+          Effect.tryPromise({
+            try: (signal) =>
+              clienteEventosAoVivo.inscrever(entrada, { signal }),
+            catch: (causa) =>
+              causa instanceof ORPCError
+                ? causa
+                : new FalhaConfirmacaoPresenca({ cause: causa }),
+          }),
       }),
       qualidadeTutor: criarRotasQualidadeTutor(
         definidores,
@@ -434,8 +455,8 @@ export const criarRouter = (
           Effect.tryPromise({
             try: (signal) => {
               const { autenticada } = criarDefinidores({
-                autenticado: () => contexto,
-                chaveApi: () => null,
+                autenticado: () => Effect.succeed(contexto),
+                chaveApi: () => Effect.succeed(null),
                 servico: () => null,
               });
               const cliente = createRouterClient(
@@ -444,6 +465,7 @@ export const criarRouter = (
                   resolverPacote,
                   lerMidia,
                 }).conteudoVersoes,
+                { context: { capacidadeServico: null } },
               );
               return cliente.fontesAutorizadas(undefined, { signal });
             },

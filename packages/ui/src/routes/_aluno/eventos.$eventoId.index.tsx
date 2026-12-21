@@ -34,6 +34,7 @@ import {
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoEvento } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
   params: {
@@ -47,28 +48,29 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
       cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }),
     );
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!detalhe.ok) throw new Error(detalhe.mensagem);
+    if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
     const [ingresso, catalogo] = await Promise.all([
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
       cliente.conteudo.catalogo(),
     ]);
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
-      throw new Error(ingresso.mensagem);
+      return { ok: false, erro: ingresso.erro } as const;
     }
     return {
+      ok: true,
       evento: detalhe.valor,
       // Sem presença confirmada, o Eventos ao vivo responde que não há ingresso.
       ingresso: ingresso.ok ? ingresso.valor : null,
       jornada: catalogo.jornadas
         .map((item) => item.jornada)
         .find((jornada) => jornada.id === detalhe.valor.jornadaId),
-    };
+    } as const;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
         title:
-          loaderData === undefined
+          loaderData === undefined || !loaderData.ok
             ? "Encontro · Trilhas"
             : `${loaderData.evento.titulo} · Trilhas`,
       },
@@ -84,7 +86,16 @@ const hora = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function TelaEvento() {
-  const { evento, ingresso, jornada } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <EventoCarregado dados={dados} />;
+}
+
+function EventoCarregado({
+  dados: { evento, ingresso, jornada },
+}: {
+  dados: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+}) {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);

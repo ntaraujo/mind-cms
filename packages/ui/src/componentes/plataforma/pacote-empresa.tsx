@@ -16,7 +16,7 @@ import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Checkbox } from "@/componentes/ui/checkbox";
 import { Label } from "@/componentes/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -313,19 +313,14 @@ export function EditorPacote({
                   variant="outline"
                   size="sm"
                   spacing={1}
-                  className="flex-wrap justify-start"
-                >
-                  {modos.map((opcao) => (
-                    <ToggleGroupItem
-                      key={opcao}
-                      value={opcao}
-                      disabled={opcao === "alguns" && cursos.length === 0}
-                      className="px-4"
-                    >
-                      {rotuloModo[opcao]}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+                  className="flex-wrap justify-start [&>*]:px-4"
+                  itens={modos.map((opcao) => ({
+                    valor: opcao,
+                    conteudo: rotuloModo[opcao],
+                    // "Alguns cursos" só existe com cursos para escolher.
+                    desabilitado: opcao === "alguns" && cursos.length === 0,
+                  }))}
+                />
               </div>
 
               {cursos.length === 0 ? (

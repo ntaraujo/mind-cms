@@ -58,9 +58,11 @@ import {
 } from "@/componentes/ui/sheet";
 import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -68,12 +70,15 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
   loader: async ({
-    context: { cliente, filaProgressoVideo, sessao },
+    context: { cliente, filaProgressoVideo, acesso },
     params,
   }) => {
+    // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
+    const { sessao } = acesso;
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!aula.ok) throw new Error(aula.mensagem);
+    if (!aula.ok) return { ok: false, erro: aula.erro } as const;
     const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
       filaProgressoVideo.ler(
         cliente,
@@ -90,18 +95,20 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
       cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
     ]);
     return {
+      ok: true,
       ...aula.valor,
+      sessao,
       progresso,
       detalhe,
       progressoCurso,
       reflexoes: reflexoes.itens,
-    };
+    } as const;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
         title:
-          loaderData === undefined
+          loaderData === undefined || !loaderData.ok
             ? "Aula · Trilhas"
             : `${loaderData.aula.titulo} · Trilhas`,
       },
@@ -185,36 +192,52 @@ const TOPO_FIXO = 120;
 /** Folga para contar como fim da página mesmo com arredondamento de pixels. */
 const FOLGA_FIM = 8;
 
-interface Leitura {
-  readonly fracao: Partial<Record<Passo, number>>;
-  readonly atual: Passo | null;
+interface EtapaLida {
+  readonly passo: Passo;
+  /** Quanto da etapa já passou pela linha de leitura, de 0 a 1. */
+  readonly fracao: number;
+  /** A etapa onde a pessoa está: a primeira, enquanto nenhuma chegou à linha. */
+  readonly atual: boolean;
 }
+
+/** Antes da primeira medida: nada lido, e a primeira etapa é a atual. */
+const leituraInicial = (passos: readonly Passo[]): readonly EtapaLida[] =>
+  passos.map((passo, indice) => ({ passo, fracao: 0, atual: indice === 0 }));
 
 /**
  * Quanto de cada etapa já passou pela linha de leitura (o meio da área
  * visível abaixo do topo fixo). No fim da página, tudo conta como lido: a
  * última etapa pode ser curta e nunca chegar ao meio da tela.
  */
-const medirLeitura = (passos: readonly Passo[]): Leitura => {
+const medirLeitura = (passos: readonly Passo[]): readonly EtapaLida[] => {
   const altura = window.innerHeight;
   const linha = TOPO_FIXO + (altura - TOPO_FIXO) / 2;
   const noFim =
     window.scrollY + altura >=
     document.documentElement.scrollHeight - FOLGA_FIM;
-  const fracao: Partial<Record<Passo, number>> = {};
-  let atual: Passo | null = null;
-  for (const passo of passos) {
+  // A leitura começa na primeira etapa: ela conta como alcançada mesmo
+  // antes de chegar à linha. Uma etapa que ainda não está na página não
+  // passou pela linha.
+  const medidas = passos.map((passo, indice) => {
     const secao = document.getElementById(passo);
-    if (secao === null) continue;
+    if (secao === null) return { passo, fracao: 0, alcancada: indice === 0 };
     const { top, height } = secao.getBoundingClientRect();
-    fracao[passo] = noFim
-      ? 1
-      : height === 0
-        ? 0
-        : Math.min(1, Math.max(0, (linha - top) / height));
-    if (noFim || top <= linha) atual = passo;
-  }
-  return { fracao, atual };
+    return {
+      passo,
+      fracao: noFim
+        ? 1
+        : height === 0
+          ? 0
+          : Math.min(1, Math.max(0, (linha - top) / height)),
+      alcancada: indice === 0 || noFim || top <= linha,
+    };
+  });
+  const indiceAtual = medidas.findLastIndex((medida) => medida.alcancada);
+  return medidas.map(({ passo, fracao }, indice) => ({
+    passo,
+    fracao,
+    atual: indice === indiceAtual,
+  }));
 };
 
 /**
@@ -224,7 +247,7 @@ const medirLeitura = (passos: readonly Passo[]): Leitura => {
  * clicar leva à etapa.
  */
 function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
-  const [leitura, setLeitura] = useState<Leitura>({ fracao: {}, atual: null });
+  const [leitura, setLeitura] = useState(() => leituraInicial(passos));
   const chave = passos.join(",");
   useEffect(() => {
     let quadro: number | null = null;
@@ -246,9 +269,6 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
     // A lista muda só quando a aula muda; `chave` a representa.
   }, [chave]);
 
-  const lido = leitura.fracao;
-  const atual = leitura.atual ?? passos.at(0);
-
   return (
     <nav
       aria-label="Etapas da aula"
@@ -260,9 +280,7 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
           gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))`,
         }}
       >
-        {passos.map((passo, indice) => {
-          const fracao = lido[passo] ?? 0;
-          const ehAtual = passo === atual;
+        {leitura.map(({ passo, fracao, atual: ehAtual }, indice) => {
           return (
             <li key={passo}>
               <a
@@ -323,14 +341,26 @@ function CheckDesenhado() {
   );
 }
 
+type DadosAula = Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+
 function TelaAula() {
-  const { aula } = Route.useLoaderData();
-  const { cliente } = Route.useRouteContext();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <AulaCarregada dados={dados} />;
+}
+
+function AulaCarregada({ dados }: { dados: DadosAula }) {
+  const { aula, sessao } = dados;
+  const { cliente, conclusoesAula } = Route.useRouteContext();
   const router = useRouter();
   const situacaoRef = useRef<HTMLParagraphElement>(null);
   const aulaAtual = useRef(aula.id);
   aulaAtual.current = aula.id;
-  const { estado, atualizar } = useConclusaoAula(aula.id);
+  const { estado, atualizar } = useConclusaoAula(
+    conclusoesAula,
+    { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+    aula.id,
+  );
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
     if (emitidos.length > 0)
@@ -339,51 +369,40 @@ function TelaAula() {
 
   const concluirTexto = async () => {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
-    let resultado;
-    try {
-      resultado = await chamar(
-        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
-      );
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
+    const falhar = (erro: Error) =>
+      atualizar(aula.id, (atual) => ({ ...atual, concluindo: false, erro }));
+    const resultado = await chamar(
+      cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
+    );
+    // Fora dos códigos de negócio (a rede, o servidor), não se sabe se a
+    // conclusão foi gravada: a tela pede para conferir antes de repetir.
+    if (!resultado.ok && resultado.codigo === "OUTRA_FALHA") {
+      falhar(
+        new Error(
           "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
-          { cause: causa },
+          { cause: resultado.erro },
         ),
-      }));
+      );
       return;
     }
     if (!resultado.ok) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
-          `Não conseguimos concluir a aula: ${resultado.mensagem}`,
-          {
-            cause: resultado,
-          },
-        ),
-      }));
+      falhar(
+        new Error(`Não conseguimos concluir a aula: ${resultado.mensagem}`, {
+          cause: resultado,
+        }),
+      );
       return;
     }
-    atualizar(aula.id, (atual) => ({
-      ...atual,
-      confirmada: true,
-    }));
+    atualizar(aula.id, (atual) => ({ ...atual, confirmada: true }));
     aoEmitir(resultado.valor.certificadosEmitidos);
-    try {
-      await router.invalidate();
-    } catch (causa) {
-      atualizar(aula.id, (atual) => ({
-        ...atual,
-        concluindo: false,
-        erro: new Error(
+    const atualizacao = await resultadoDe(() => router.invalidate());
+    if (!atualizacao.ok) {
+      falhar(
+        new Error(
           "A aula foi concluída, mas não conseguimos atualizar os dados.",
-          { cause: causa },
+          { cause: atualizacao.falha },
         ),
-      }));
+      );
       return;
     }
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
@@ -393,6 +412,7 @@ function TelaAula() {
   return (
     <ConteudoAula
       key={aula.id}
+      dados={dados}
       estado={estado}
       situacaoRef={situacaoRef}
       concluirTexto={concluirTexto}
@@ -418,6 +438,7 @@ function TelaAula() {
 }
 
 function ConteudoAula({
+  dados,
   estado: {
     concluindo,
     confirmada,
@@ -432,6 +453,7 @@ function ConteudoAula({
   aoFalharAvanco,
   aoProjetar,
 }: {
+  dados: DadosAula;
   estado: EstadoConclusao;
   situacaoRef: RefObject<HTMLParagraphElement | null>;
   concluirTexto: () => Promise<void>;
@@ -451,8 +473,9 @@ function ConteudoAula({
     reflexoes,
     detalhe,
     progressoCurso,
-  } = Route.useLoaderData();
-  const { cliente, filaProgressoVideo, sessao } = Route.useRouteContext();
+    sessao,
+  } = dados;
+  const { cliente, filaProgressoVideo } = Route.useRouteContext();
   const router = useRouter();
   const projecao = projecoes.get(progressoLoader.origem);
   const progresso =
@@ -464,7 +487,7 @@ function ConteudoAula({
     trechosPreparados: Promise<readonly TrechoAssistido[]>,
   ) => {
     const { posicaoSegundos } = dados;
-    return chamar(
+    const registro = chamar(
       filaProgressoVideo.registrar(
         cliente,
         { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
@@ -472,31 +495,27 @@ function ConteudoAula({
         posicaoSegundos,
         trechosPreparados,
       ),
-    )
-      .then(async (resposta) => {
-        if (!resposta.ok) {
-          aoFalharAvanco({
-            ...dados,
-            trechos: await trechosPreparados,
-            mensagem: resposta.mensagem,
-          });
-          return false;
-        }
-        const { resultado, origem, sequencia } = resposta.valor;
-        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
-        aoEmitir(resultado.certificadosEmitidos);
-        if (resultado.progresso.situacao !== progresso.situacao)
-          void router.invalidate();
-        return true;
-      })
-      .catch(async (causa: unknown) => {
-        aoFalharAvanco({
-          ...dados,
-          trechos: await trechosPreparados,
-          mensagem: causa instanceof Error ? causa.message : String(causa),
-        });
-        return false;
-      });
+    );
+    const falhar = async (mensagem: string) => {
+      aoFalharAvanco({ ...dados, trechos: await trechosPreparados, mensagem });
+      return false;
+    };
+    const tratar = async (
+      chamada: Awaited<
+        ReturnType<typeof resultadoDe<Awaited<typeof registro>>>
+      >,
+    ) => {
+      if (!chamada.ok) return falhar(motivoDe(chamada.falha));
+      const resposta = chamada.valor;
+      if (!resposta.ok) return falhar(resposta.mensagem);
+      const { resultado, origem, sequencia } = resposta.valor;
+      aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+      aoEmitir(resultado.certificadosEmitidos);
+      if (resultado.progresso.situacao !== progresso.situacao)
+        void router.invalidate();
+      return true;
+    };
+    return resultadoDe(() => registro).then(tratar);
   };
   const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;
