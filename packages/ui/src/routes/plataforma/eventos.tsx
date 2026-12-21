@@ -21,6 +21,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { formatarDiaEHora } from "@/lib/formato";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/eventos")({
   loader: async ({ context: { cliente } }) => {
@@ -139,36 +140,39 @@ function Eventos() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
-    try {
-      const eventos = await comPrazo(
-        120_000,
-        "Prazo da agenda excedido",
-        (signal) =>
-          cliente.eventosAoVivo.agenda({ empresaId: alvo.id }, { signal }),
-      );
-      setEmpresa(alvo);
-      setAgenda(eventos);
-      setEventoSelecionado(null);
-      setTituloSessao("");
-      setInicioSessao("");
-      setFimSessao("");
-      setSala("");
-      setLink("");
-      setCurso(null);
-      setAula(null);
-      setTitulo("");
-      setInicio("");
-      setDuracao("");
-      setLocal("");
-      setJornada(null);
-      setMensagem("");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const eventos = await comPrazo(
+          120_000,
+          "Prazo da agenda excedido",
+          (signal) =>
+            cliente.eventosAoVivo.agenda({ empresaId: alvo.id }, { signal }),
+        );
+        setEmpresa(alvo);
+        setAgenda(eventos);
+        setEventoSelecionado(null);
+        setTituloSessao("");
+        setInicioSessao("");
+        setFimSessao("");
+        setSala("");
+        setLink("");
+        setCurso(null);
+        setAula(null);
+        setTitulo("");
+        setInicio("");
+        setDuracao("");
+        setLocal("");
+        setJornada(null);
+        setMensagem("");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function abrirEvento(alvo: EventoAoVivoResumo) {
@@ -178,37 +182,40 @@ function Eventos() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
-    try {
-      const [detalhe, catalogo] = await Promise.all([
-        comPrazo(120_000, "Prazo do evento excedido", (signal) =>
-          cliente.eventosAoVivo.detalhe(
-            { empresaId: empresa.id, eventoId: alvo.id },
-            { signal },
+    await executarNaTela(
+      async () => {
+        const [detalhe, catalogo] = await Promise.all([
+          comPrazo(120_000, "Prazo do evento excedido", (signal) =>
+            cliente.eventosAoVivo.detalhe(
+              { empresaId: empresa.id, eventoId: alvo.id },
+              { signal },
+            ),
           ),
-        ),
-        comPrazo(120_000, "Prazo do catálogo excedido", (signal) =>
-          cliente.conteudoGestao.listarCursos(undefined, { signal }),
-        ),
-      ]);
-      setEventoSelecionado(alvo);
-      setSessoes(detalhe.sessoes);
-      setCursos(catalogo.filter((item) => item.publicado !== null));
-      setCurso(null);
-      setAulas([]);
-      setAula(null);
-      setTituloSessao("");
-      setInicioSessao("");
-      setFimSessao("");
-      setSala("");
-      setLink("");
-      setMensagem("");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+          comPrazo(120_000, "Prazo do catálogo excedido", (signal) =>
+            cliente.conteudoGestao.listarCursos(undefined, { signal }),
+          ),
+        ]);
+        setEventoSelecionado(alvo);
+        setSessoes(detalhe.sessoes);
+        setCursos(catalogo.filter((item) => item.publicado !== null));
+        setCurso(null);
+        setAulas([]);
+        setAula(null);
+        setTituloSessao("");
+        setInicioSessao("");
+        setFimSessao("");
+        setSala("");
+        setLink("");
+        setMensagem("");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function selecionarCurso(alvo: CursoEditor) {
@@ -216,36 +223,39 @@ function Eventos() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
-    try {
-      const modulos = await comPrazo(
-        120_000,
-        "Prazo dos módulos excedido",
-        (signal) =>
-          cliente.conteudoGestao.listarModulos(
-            { cursoId: alvo.id },
-            { signal },
-          ),
-      );
-      const grupos = await Promise.all(
-        modulos.map((modulo) =>
-          comPrazo(120_000, "Prazo das aulas excedido", (signal) =>
-            cliente.conteudoGestao.listarAulas(
-              { moduloId: modulo.id },
+    await executarNaTela(
+      async () => {
+        const modulos = await comPrazo(
+          120_000,
+          "Prazo dos módulos excedido",
+          (signal) =>
+            cliente.conteudoGestao.listarModulos(
+              { cursoId: alvo.id },
               { signal },
             ),
+        );
+        const grupos = await Promise.all(
+          modulos.map((modulo) =>
+            comPrazo(120_000, "Prazo das aulas excedido", (signal) =>
+              cliente.conteudoGestao.listarAulas(
+                { moduloId: modulo.id },
+                { signal },
+              ),
+            ),
           ),
-        ),
-      );
-      setCurso(alvo);
-      setAulas(grupos.flat().filter((item) => item.publicada !== null));
-      setAula(null);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        );
+        setCurso(alvo);
+        setAulas(grupos.flat().filter((item) => item.publicada !== null));
+        setAula(null);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function criarSessao(e: FormEvent<HTMLFormElement>) {
@@ -259,48 +269,52 @@ function Eventos() {
       aula === null
     )
       return;
+    const publicado = curso.publicado;
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const dados = criarSessaoAoVivoSchema.parse({
-        empresaId: empresa.id,
-        eventoId: eventoSelecionado.id,
-        titulo: tituloSessao,
-        inicio: new Date(inicioSessao).toISOString(),
-        fim: new Date(fimSessao).toISOString(),
-        jornadaId: curso.publicado.jornadaId,
-        cursoId: curso.id,
-        aulaId: aula.id,
-        modalidade: modalidadeSessao,
-        sala: modalidadeSessao === "online" ? null : sala,
-        link: modalidadeSessao === "presencial" ? null : link,
-      });
-      const criada = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação da sessão no prazo; o resultado remoto permanece desconhecido.",
-        (signal) => cliente.eventosAoVivo.criarSessao(dados, { signal }),
-      );
-      setSessoes((atuais) => [...atuais, criada]);
-      setTituloSessao("");
-      setInicioSessao("");
-      setFimSessao("");
-      setSala("");
-      setLink("");
-      setCurso(null);
-      setAulas([]);
-      setAula(null);
-      setMensagem(
-        `Sessão ${criada.titulo} criada para ${eventoSelecionado.titulo}.`,
-      );
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const dados = criarSessaoAoVivoSchema.parse({
+          empresaId: empresa.id,
+          eventoId: eventoSelecionado.id,
+          titulo: tituloSessao,
+          inicio: new Date(inicioSessao).toISOString(),
+          fim: new Date(fimSessao).toISOString(),
+          jornadaId: publicado.jornadaId,
+          cursoId: curso.id,
+          aulaId: aula.id,
+          modalidade: modalidadeSessao,
+          sala: modalidadeSessao === "online" ? null : sala,
+          link: modalidadeSessao === "presencial" ? null : link,
+        });
+        const criada = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação da sessão no prazo; o resultado remoto permanece desconhecido.",
+          (signal) => cliente.eventosAoVivo.criarSessao(dados, { signal }),
+        );
+        setSessoes((atuais) => [...atuais, criada]);
+        setTituloSessao("");
+        setInicioSessao("");
+        setFimSessao("");
+        setSala("");
+        setLink("");
+        setCurso(null);
+        setAulas([]);
+        setAula(null);
+        setMensagem(
+          `Sessão ${criada.titulo} criada para ${eventoSelecionado.titulo}.`,
+        );
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function anexarGravacao(
@@ -321,90 +335,94 @@ function Eventos() {
       etapa = proxima;
       setEtapaUpload(`${proxima} · ${alvo}`);
     };
-    try {
-      mostrarEtapa("leitura da duração");
-      const duracao = duracaoSegundosSchema.parse(
-        await comPrazo(
-          30_000,
-          "Prazo de leitura da duração do vídeo excedido",
-          (signal) => lerDuracao(arquivo, signal),
-        ),
-      );
-      mostrarEtapa("reserva de upload");
-      const reserva = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da reserva em 2 minutos; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.midia.pedirUrlUpload(
-            {
-              nomeArquivo: arquivo.name,
-              escopo: "catalogo",
-              contentType: arquivo.type,
-            },
-            { signal },
+    await executarNaTela(
+      async () => {
+        mostrarEtapa("leitura da duração");
+        const duracao = duracaoSegundosSchema.parse(
+          await comPrazo(
+            30_000,
+            "Prazo de leitura da duração do vídeo excedido",
+            (signal) => lerDuracao(arquivo, signal),
           ),
-      );
-      resultadoConfirmado = "Reserva de mídia confirmada.";
-      mostrarEtapa("envio da gravação");
-      const resposta = await comPrazo(
-        1_800_000,
-        "O navegador não recebeu resposta do envio em 30 minutos; o resultado remoto permanece desconhecido.",
-        (signal) => enviarUpload(reserva, arquivo, signal),
-      );
-      if (!resposta.ok) {
-        throw new Error(
-          `O envio da gravação falhou com HTTP ${resposta.status}.`,
-          { cause: resposta },
         );
-      }
-      resultadoConfirmado = "Envio da gravação confirmado pelo transporte.";
-      mostrarEtapa("confirmação da gravação");
-      const confirmado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da confirmação em 2 minutos; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.midia.confirmarUpload(
-            {
-              arquivoId: reserva.arquivoId,
-              nomeArquivo: arquivo.name,
-              escopo: "catalogo",
-              tipo: "video",
-              tamanhoBytes: arquivo.size,
-              duracaoSegundos: duracao,
-            },
-            { signal },
-          ),
-      );
-      resultadoConfirmado = "Mídia confirmada; anexação ainda sem confirmação.";
-      mostrarEtapa("anexação da gravação");
-      const atualizada = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da anexação em 2 minutos; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.eventosAoVivo.anexarGravacao(
-            {
-              empresaId: alvoEmpresa.id,
-              sessaoId: alvoSessao.id,
-              arquivoId: confirmado.id,
-            },
-            { signal },
-          ),
-      );
-      setSessoes((atuais) =>
-        atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
-      );
-      setMensagem(`Gravação anexada · ${alvo}`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-      setMensagem(
-        `Espera encerrada na etapa de ${etapa} · ${alvo}. ${resultadoConfirmado}`,
-      );
-    } finally {
-      setEtapaUpload("");
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        mostrarEtapa("reserva de upload");
+        const reserva = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da reserva em 2 minutos; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.midia.pedirUrlUpload(
+              {
+                nomeArquivo: arquivo.name,
+                escopo: "catalogo",
+                contentType: arquivo.type,
+              },
+              { signal },
+            ),
+        );
+        resultadoConfirmado = "Reserva de mídia confirmada.";
+        mostrarEtapa("envio da gravação");
+        const resposta = await comPrazo(
+          1_800_000,
+          "O navegador não recebeu resposta do envio em 30 minutos; o resultado remoto permanece desconhecido.",
+          (signal) => enviarUpload(reserva, arquivo, signal),
+        );
+        if (!resposta.ok) {
+          throw new Error(
+            `O envio da gravação falhou com HTTP ${resposta.status}.`,
+            { cause: resposta },
+          );
+        }
+        resultadoConfirmado = "Envio da gravação confirmado pelo transporte.";
+        mostrarEtapa("confirmação da gravação");
+        const confirmado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da confirmação em 2 minutos; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.midia.confirmarUpload(
+              {
+                arquivoId: reserva.arquivoId,
+                nomeArquivo: arquivo.name,
+                escopo: "catalogo",
+                tipo: "video",
+                tamanhoBytes: arquivo.size,
+                duracaoSegundos: duracao,
+              },
+              { signal },
+            ),
+        );
+        resultadoConfirmado =
+          "Mídia confirmada; anexação ainda sem confirmação.";
+        mostrarEtapa("anexação da gravação");
+        const atualizada = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da anexação em 2 minutos; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.eventosAoVivo.anexarGravacao(
+              {
+                empresaId: alvoEmpresa.id,
+                sessaoId: alvoSessao.id,
+                arquivoId: confirmado.id,
+              },
+              { signal },
+            ),
+        );
+        setSessoes((atuais) =>
+          atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
+        );
+        setMensagem(`Gravação anexada · ${alvo}`);
+      },
+      (falha) => {
+        setErro(falha);
+        setMensagem(
+          `Espera encerrada na etapa de ${etapa} · ${alvo}. ${resultadoConfirmado}`,
+        );
+      },
+      () => {
+        setEtapaUpload("");
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function criar(e: FormEvent<HTMLFormElement>) {
@@ -414,38 +432,41 @@ function Eventos() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const evento = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação do evento no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.eventosAoVivo.criarEvento(
-            {
-              empresaId: empresa.id,
-              jornadaId: jornada.id,
-              titulo,
-              inicio: new Date(inicio).toISOString(),
-              duracaoMinutos: Number(duracao),
-              modalidade,
-              local,
-            },
-            { signal },
-          ),
-      );
-      setAgenda((atual) => [...atual, evento]);
-      setTitulo("");
-      setInicio("");
-      setDuracao("");
-      setLocal("");
-      setJornada(null);
-      setMensagem(`Evento ${evento.titulo} criado para ${empresa.nome}.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const evento = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação do evento no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.eventosAoVivo.criarEvento(
+              {
+                empresaId: empresa.id,
+                jornadaId: jornada.id,
+                titulo,
+                inicio: new Date(inicio).toISOString(),
+                duracaoMinutos: Number(duracao),
+                modalidade,
+                local,
+              },
+              { signal },
+            ),
+        );
+        setAgenda((atual) => [...atual, evento]);
+        setTitulo("");
+        setInicio("");
+        setDuracao("");
+        setLocal("");
+        setJornada(null);
+        setMensagem(`Evento ${evento.titulo} criado para ${empresa.nome}.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (

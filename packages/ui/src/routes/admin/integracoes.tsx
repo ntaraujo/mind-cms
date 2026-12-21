@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { ORPCError } from "@orpc/client";
+import { Effect } from "effect";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   Copy,
@@ -50,6 +51,7 @@ import {
 } from "@/componentes/ui/table";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta, formatarHora } from "@/lib/formato";
+import { daPromessa } from "@/lib/operacao-tela";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
 import { cn } from "@/lib/utils";
 
@@ -76,28 +78,27 @@ export const Route = createFileRoute("/admin/integracoes")({
  * O cadastro e a troca de segredo podem falhar porque a proteção dos segredos
  * está fora do ar. Esse erro é só destas duas ações e não passa por `chamar`.
  */
-async function chamarComSegredo<T>(
+function chamarComSegredo<T>(
   promessa: Promise<T>,
 ): Promise<
   | Awaited<ReturnType<typeof chamar<T>>>
   | { ok: false; codigo: "PROTECAO_WEBHOOK_INDISPONIVEL"; mensagem: string }
 > {
-  try {
-    return await chamar(promessa);
-  } catch (erro) {
-    if (
-      erro instanceof ORPCError &&
-      erro.defined &&
-      erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
-    ) {
-      return {
-        ok: false,
-        codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
-        mensagem: erro.message,
-      };
-    }
-    throw erro;
-  }
+  return Effect.runPromise(
+    daPromessa(() => chamar(promessa)).pipe(
+      Effect.catch((erro) =>
+        erro instanceof ORPCError &&
+        erro.defined &&
+        erro.code === "PROTECAO_WEBHOOK_INDISPONIVEL"
+          ? Effect.succeed({
+              ok: false,
+              codigo: "PROTECAO_WEBHOOK_INDISPONIVEL",
+              mensagem: erro.message,
+            } as const)
+          : Effect.fail(erro),
+      ),
+    ),
+  );
 }
 
 const avisoProtecaoIndisponivel =

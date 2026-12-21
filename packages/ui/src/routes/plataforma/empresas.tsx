@@ -8,6 +8,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/empresas")({
   loader: async ({ context: { cliente } }) => {
@@ -79,29 +80,32 @@ function Empresas() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const criada = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação da empresa no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.empresas.criar(
-            { nome, pacote, retencao: { conversasTutorDias: Number(dias) } },
-            { signal },
-          ),
-      );
-      setEmpresas((atuais) => [...atuais, criada]);
-      setEmpresa(null);
-      setNome("");
-      setDias("");
-      setPacote({ jornadas: [], cursos: [] });
-      setMensagem(`Empresa ${criada.nome} criada.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const criada = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação da empresa no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.empresas.criar(
+              { nome, pacote, retencao: { conversasTutorDias: Number(dias) } },
+              { signal },
+            ),
+        );
+        setEmpresas((atuais) => [...atuais, criada]);
+        setEmpresa(null);
+        setNome("");
+        setDias("");
+        setPacote({ jornadas: [], cursos: [] });
+        setMensagem(`Empresa ${criada.nome} criada.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function salvar(alvo: Empresa, operacao: "pacote" | "retencao") {
@@ -110,50 +114,53 @@ function Empresas() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      let atualizada: Empresa;
-      if (operacao === "pacote") {
-        const pacoteSalvo = await comPrazo(
-          120_000,
-          "O navegador não recebeu resposta da alteração do pacote no prazo; o resultado remoto permanece desconhecido.",
-          (signal) =>
-            cliente.empresas.alterarPacote(
-              { empresaId: alvo.id, pacote },
-              { signal },
-            ),
+    await executarNaTela(
+      async () => {
+        let atualizada: Empresa;
+        if (operacao === "pacote") {
+          const pacoteSalvo = await comPrazo(
+            120_000,
+            "O navegador não recebeu resposta da alteração do pacote no prazo; o resultado remoto permanece desconhecido.",
+            (signal) =>
+              cliente.empresas.alterarPacote(
+                { empresaId: alvo.id, pacote },
+                { signal },
+              ),
+          );
+          atualizada = { ...alvo, pacote: pacoteSalvo };
+          setPacote(pacoteSalvo);
+        } else {
+          const retencaoSalva = await comPrazo(
+            120_000,
+            "O navegador não recebeu resposta da alteração da retenção no prazo; o resultado remoto permanece desconhecido.",
+            (signal) =>
+              cliente.empresas.alterarRetencao(
+                {
+                  empresaId: alvo.id,
+                  retencao: { conversasTutorDias: Number(dias) },
+                },
+                { signal },
+              ),
+          );
+          atualizada = { ...alvo, retencao: retencaoSalva };
+          setDias(String(retencaoSalva.conversasTutorDias));
+        }
+        setEmpresa(atualizada);
+        setEmpresas((atuais) =>
+          atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
         );
-        atualizada = { ...alvo, pacote: pacoteSalvo };
-        setPacote(pacoteSalvo);
-      } else {
-        const retencaoSalva = await comPrazo(
-          120_000,
-          "O navegador não recebeu resposta da alteração da retenção no prazo; o resultado remoto permanece desconhecido.",
-          (signal) =>
-            cliente.empresas.alterarRetencao(
-              {
-                empresaId: alvo.id,
-                retencao: { conversasTutorDias: Number(dias) },
-              },
-              { signal },
-            ),
+        setMensagem(
+          operacao === "pacote" ? "Pacote alterado." : "Retenção alterada.",
         );
-        atualizada = { ...alvo, retencao: retencaoSalva };
-        setDias(String(retencaoSalva.conversasTutorDias));
-      }
-      setEmpresa(atualizada);
-      setEmpresas((atuais) =>
-        atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
-      );
-      setMensagem(
-        operacao === "pacote" ? "Pacote alterado." : "Retenção alterada.",
-      );
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (

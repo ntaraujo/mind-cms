@@ -10,6 +10,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/")({
   loader: async ({ context: { cliente } }) => {
@@ -61,38 +62,41 @@ function Cursos() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const curso = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.criarCurso(
-            {
-              jornadaId: jornada.id,
-              titulo,
-              subtitulo,
-              descricao,
-              objetivos: objetivos.split("\n"),
-              duracaoMinutos: Number(duracao),
-            },
-            { signal },
-          ),
-      );
-      setCursos((atuais) => [...atuais, curso]);
-      setJornada(null);
-      setTitulo("");
-      setSubtitulo("");
-      setDescricao("");
-      setObjetivos("");
-      setDuracao("");
-      setMensagem(`Curso ${curso.rascunho.titulo} criado.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      criando.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const curso = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.criarCurso(
+              {
+                jornadaId: jornada.id,
+                titulo,
+                subtitulo,
+                descricao,
+                objetivos: objetivos.split("\n"),
+                duracaoMinutos: Number(duracao),
+              },
+              { signal },
+            ),
+        );
+        setCursos((atuais) => [...atuais, curso]);
+        setJornada(null);
+        setTitulo("");
+        setSubtitulo("");
+        setDescricao("");
+        setObjetivos("");
+        setDuracao("");
+        setMensagem(`Curso ${curso.rascunho.titulo} criado.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        criando.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (

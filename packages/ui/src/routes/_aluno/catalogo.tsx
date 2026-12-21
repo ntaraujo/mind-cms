@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
+import { Data, Effect } from "effect";
 
 import { pilarSchema, type CursoId, type Pilar } from "@mind/contrato";
 import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
@@ -53,6 +54,11 @@ export const Route = createFileRoute("/_aluno/catalogo")({
   pendingComponent: EsqueletoCatalogo,
   component: TelaCatalogo,
 });
+
+/** A busca por significado não chegou ao fim; a causa é a original. */
+class BuscaNaoConcluida extends Data.TaggedError("BuscaNaoConcluida")<{
+  readonly cause: unknown;
+}> {}
 
 function TelaCatalogo() {
   const { cliente, sessao } = Route.useRouteContext();
@@ -144,22 +150,34 @@ function CatalogoDaSessao() {
     if (consulta.length === 0 || filtro.fase !== "pronto") return;
     const atual = ++tentativa.current;
     setResultado({ fase: "carregando" });
-    try {
-      const protegido = (await proteger(consulta)).texto;
-      if (tentativa.current !== atual) return;
-      setTextoBusca(protegido);
-      const resposta = await cliente.tutor.buscarCursos({
-        consulta: protegido,
-      });
-      if (tentativa.current !== atual) return;
-      setResultado({ fase: "concluida", resposta });
-    } catch (causa) {
-      if (tentativa.current !== atual) return;
-      setResultado({
-        fase: "falhou",
-        causa: causa instanceof Error ? causa.message : String(causa),
-      });
-    }
+    await Effect.runPromise(
+      Effect.tryPromise({
+        try: async () => {
+          const protegido = (await proteger(consulta)).texto;
+          if (tentativa.current !== atual) return;
+          setTextoBusca(protegido);
+          const resposta = await cliente.tutor.buscarCursos({
+            consulta: protegido,
+          });
+          if (tentativa.current !== atual) return;
+          setResultado({ fase: "concluida", resposta });
+        },
+        catch: (causa) => new BuscaNaoConcluida({ cause: causa }),
+      }).pipe(
+        Effect.catch((falha) =>
+          Effect.sync(() => {
+            if (tentativa.current !== atual) return;
+            setResultado({
+              fase: "falhou",
+              causa:
+                falha.cause instanceof Error
+                  ? falha.cause.message
+                  : String(falha.cause),
+            });
+          }),
+        ),
+      ),
+    );
   };
 
   const relevancia =

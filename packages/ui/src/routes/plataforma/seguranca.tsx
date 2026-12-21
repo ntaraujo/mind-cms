@@ -12,6 +12,7 @@ import { Card } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { formatarDiaEHora } from "@/lib/formato";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/seguranca")({
   loader: async ({ context: { cliente } }) => {
@@ -52,59 +53,68 @@ function Seguranca() {
     emOperacao.current = true;
     setOcupado(true);
     setErroAuditoria(null);
-    try {
-      const auditoria = await comPrazo(
-        120_000,
-        "Prazo de leitura da auditoria excedido",
-        (signal) =>
-          cliente.privacidade.lerAuditoria({ empresaId: alvo.id }, { signal }),
-      );
-      setEmpresa(alvo);
-      setRegistros(auditoria.registros);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErroAuditoria(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const auditoria = await comPrazo(
+          120_000,
+          "Prazo de leitura da auditoria excedido",
+          (signal) =>
+            cliente.privacidade.lerAuditoria(
+              { empresaId: alvo.id },
+              { signal },
+            ),
+        );
+        setEmpresa(alvo);
+        setRegistros(auditoria.registros);
+      },
+      (falha) => {
+        setErroAuditoria(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function atender(pedido: ResumoPedidoTitular) {
     if (emOperacao.current) return;
     emOperacao.current = true;
     setOcupado(true);
-    try {
-      const atendido = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta do atendimento no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.privacidade.atenderPedidoTitular(
-            { pedidoId: pedido.id },
-            { signal },
+    await executarNaTela(
+      async () => {
+        const atendido = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta do atendimento no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.privacidade.atenderPedidoTitular(
+              { pedidoId: pedido.id },
+              { signal },
+            ),
+        );
+        setPedidos((atuais) =>
+          atuais.map((item) =>
+            item.id === atendido.id
+              ? {
+                  ...item,
+                  estado: atendido.estado,
+                  atendidoEm: atendido.atendidoEm,
+                }
+              : item,
           ),
-      );
-      setPedidos((atuais) =>
-        atuais.map((item) =>
-          item.id === atendido.id
-            ? {
-                ...item,
-                estado: atendido.estado,
-                atendidoEm: atendido.atendidoEm,
-              }
-            : item,
-        ),
-      );
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErrosAtendimento((atuais) => [
-        ...atuais,
-        { pedidoId: pedido.id, falha },
-      ]);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        );
+      },
+      (falha) => {
+        setErrosAtendimento((atuais) => [
+          ...atuais,
+          { pedidoId: pedido.id, falha },
+        ]);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (

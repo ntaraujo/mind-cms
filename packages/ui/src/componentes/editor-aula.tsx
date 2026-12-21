@@ -30,6 +30,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
 import { comPrazo, PrazoVencido } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 class TipoArquivoNaoIdentificado extends Error {
   constructor() {
@@ -178,16 +179,19 @@ export function EditorAula({
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      aplicar(await enviarArquivo(arquivo, tipo));
-      setMensagem("Arquivo enviado e confirmado.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      operacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        aplicar(await enviarArquivo(arquivo, tipo));
+        setMensagem("Arquivo enviado e confirmado.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        operacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function adicionar() {
@@ -218,81 +222,87 @@ export function EditorAula({
         setErro(null);
         setMensagem("");
         let etapaVideo: "video" | "legenda" = "video";
-        try {
-          if (tipoBloco === "video") {
-            if (legendaNova === null) throw new Error("Selecione a legenda.");
-            const arquivoId = await enviarArquivo(arquivoNovo, "video");
-            etapaVideo = "legenda";
-            const legendaId = await enviarArquivo(legendaNova, "transcricao");
-            bloco = {
-              id,
-              tipo: "video",
-              arquivoId,
-              legendaId,
-              duracaoSegundos: 0,
-            };
-          } else if (tipoBloco === "imagem") {
-            const arquivoId = await enviarArquivo(arquivoNovo, "imagem");
-            bloco = {
-              id,
-              tipo: "imagem",
-              arquivoId,
-              descricao: "",
-              legenda: null,
-            };
-          } else {
-            const arquivoId = await enviarArquivo(arquivoNovo, "anexo");
-            bloco = { id, tipo: "material", arquivoId, titulo: "" };
-          }
-          setDados((atual) => ({ ...atual, blocos: [...atual.blocos, bloco] }));
-          setArquivoNovo(null);
-          setLegendaNova(null);
-          setSelecao((atual) => atual + 1);
-          setMensagem("Arquivo enviado e confirmado.");
-        } catch (falha) {
-          if (!(falha instanceof Error)) throw falha;
-          let motivo = "";
-          if (falha instanceof TipoArquivoNaoIdentificado) {
-            motivo = ` ${falha.message}`;
-          } else if (falha instanceof PrazoVencido) {
-            motivo =
-              " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
-          } else if (falha.cause instanceof Response) {
-            motivo = ` O envio retornou HTTP ${falha.cause.status}; informe esse código ao suporte.`;
-          } else if (falha instanceof ORPCError && falha.defined) {
-            switch (falha.code) {
-              case "NAO_AUTENTICADO":
-                motivo = " Sessão não autenticada; entre novamente.";
-                break;
-              case "SEM_PERMISSAO":
-                motivo = " Sem permissão; solicite acesso à plataforma.";
-                break;
-              case "ENTRADA_INVALIDA":
-                motivo = " Entrada inválida; confira o arquivo selecionado.";
-                break;
-              case "NAO_ENCONTRADO":
-                motivo = " Recurso não encontrado; informe o suporte.";
-                break;
-              case "CONFLITO":
-                motivo = " Conflito na operação; informe o suporte.";
-                break;
+        await executarNaTela(
+          async () => {
+            if (tipoBloco === "video") {
+              if (legendaNova === null) throw new Error("Selecione a legenda.");
+              const arquivoId = await enviarArquivo(arquivoNovo, "video");
+              etapaVideo = "legenda";
+              const legendaId = await enviarArquivo(legendaNova, "transcricao");
+              bloco = {
+                id,
+                tipo: "video",
+                arquivoId,
+                legendaId,
+                duracaoSegundos: 0,
+              };
+            } else if (tipoBloco === "imagem") {
+              const arquivoId = await enviarArquivo(arquivoNovo, "imagem");
+              bloco = {
+                id,
+                tipo: "imagem",
+                arquivoId,
+                descricao: "",
+                legenda: null,
+              };
+            } else {
+              const arquivoId = await enviarArquivo(arquivoNovo, "anexo");
+              bloco = { id, tipo: "material", arquivoId, titulo: "" };
             }
-          }
-          setErro(
-            tipoBloco === "video"
-              ? new Error(
-                  (etapaVideo === "video"
-                    ? "A etapa de envio e confirmação do vídeo não foi concluída pelo editor. O bloco não foi adicionado."
-                    : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.") +
-                    motivo,
-                  { cause: falha },
-                )
-              : falha,
-          );
-        } finally {
-          operacao.current = false;
-          setOcupado(false);
-        }
+            setDados((atual) => ({
+              ...atual,
+              blocos: [...atual.blocos, bloco],
+            }));
+            setArquivoNovo(null);
+            setLegendaNova(null);
+            setSelecao((atual) => atual + 1);
+            setMensagem("Arquivo enviado e confirmado.");
+          },
+          (falha) => {
+            let motivo = "";
+            if (falha instanceof TipoArquivoNaoIdentificado) {
+              motivo = ` ${falha.message}`;
+            } else if (falha instanceof PrazoVencido) {
+              motivo =
+                " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
+            } else if (falha.cause instanceof Response) {
+              motivo = ` O envio retornou HTTP ${falha.cause.status}; informe esse código ao suporte.`;
+            } else if (falha instanceof ORPCError && falha.defined) {
+              switch (falha.code) {
+                case "NAO_AUTENTICADO":
+                  motivo = " Sessão não autenticada; entre novamente.";
+                  break;
+                case "SEM_PERMISSAO":
+                  motivo = " Sem permissão; solicite acesso à plataforma.";
+                  break;
+                case "ENTRADA_INVALIDA":
+                  motivo = " Entrada inválida; confira o arquivo selecionado.";
+                  break;
+                case "NAO_ENCONTRADO":
+                  motivo = " Recurso não encontrado; informe o suporte.";
+                  break;
+                case "CONFLITO":
+                  motivo = " Conflito na operação; informe o suporte.";
+                  break;
+              }
+            }
+            setErro(
+              tipoBloco === "video"
+                ? new Error(
+                    (etapaVideo === "video"
+                      ? "A etapa de envio e confirmação do vídeo não foi concluída pelo editor. O bloco não foi adicionado."
+                      : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.") +
+                      motivo,
+                    { cause: falha },
+                  )
+                : falha,
+            );
+          },
+          () => {
+            operacao.current = false;
+            setOcupado(false);
+          },
+        );
         return;
       }
       case "citacao":
@@ -342,28 +352,31 @@ export function EditorAula({
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const atualizado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta do salvamento da aula no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.salvarRascunho(
-            { aulaId: aula.id, dados },
-            { signal },
-          ),
-      );
-      const { id: _idAtualizado, ...rascunho } = atualizado.rascunho;
-      setDados(rascunho);
-      setSalvos(rascunho);
-      aoSalvar(atualizado);
-      setMensagem("Rascunho salvo.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      operacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const atualizado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta do salvamento da aula no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.salvarRascunho(
+              { aulaId: aula.id, dados },
+              { signal },
+            ),
+        );
+        const { id: _idAtualizado, ...rascunho } = atualizado.rascunho;
+        setDados(rascunho);
+        setSalvos(rascunho);
+        aoSalvar(atualizado);
+        setMensagem("Rascunho salvo.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        operacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function publicar() {
@@ -378,22 +391,28 @@ export function EditorAula({
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const referencia = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da publicação da aula no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.publicarAula({ aulaId: aula.id }, { signal }),
-      );
-      aoPublicar(referencia.versaoId);
-      setMensagem(`Aula publicada. Versão: ${referencia.versaoId}.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      operacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const referencia = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da publicação da aula no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.publicarAula(
+              { aulaId: aula.id },
+              { signal },
+            ),
+        );
+        aoPublicar(referencia.versaoId);
+        setMensagem(`Aula publicada. Versão: ${referencia.versaoId}.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        operacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (

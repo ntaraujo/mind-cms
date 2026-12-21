@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { ORPCError } from "@orpc/client";
+import { Data, Effect } from "effect";
 import {
   ArrowUp,
   BookOpen,
@@ -83,6 +84,21 @@ const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
   ENTREGA_INDISPONIVEL:
     "Não conseguimos confirmar a exclusão. Confira a conversa antes de tentar novamente.",
 };
+
+/** O filtro de privacidade não cobriu a pergunta; a causa é a original. */
+class PerguntaNaoProtegida extends Data.TaggedError("PerguntaNaoProtegida")<{
+  readonly cause: unknown;
+}> {}
+
+/** A resposta parou antes do fim; a causa é a original. */
+class PerguntaInterrompida extends Data.TaggedError("PerguntaInterrompida")<{
+  readonly cause: unknown;
+}> {}
+
+/** A exclusão da conversa não foi confirmada; a causa é a original. */
+class ExclusaoNaoConfirmada extends Data.TaggedError("ExclusaoNaoConfirmada")<{
+  readonly cause: unknown;
+}> {}
 
 interface Troca {
   readonly chave: string;
@@ -441,127 +457,145 @@ export function PainelTutor({
     setLimiteEsgotado(false);
     setErro(null);
     setFase("protegendo");
-    let protegido: string;
-    try {
-      protegido = (await proteger(pergunta)).texto;
-    } catch (falha) {
-      setFase("livre");
-      console.error("Filtro de dados pessoais na pergunta ao tutor", falha);
-      setErro(
-        "Não conseguimos cobrir os dados pessoais da pergunta, então nada foi enviado. Tente de novo.",
-      );
-      return;
-    }
-    // A conversa vive na memória da tela e vai junto com a pergunta; o
-    // servidor mascara de novo antes de qualquer modelo ler.
-    const historico = trocas
-      .filter((troca) => troca.desfecho !== null && troca.trechos.length > 0)
-      .slice(-turnosHistoricoTutor)
-      .map((troca) => ({
-        pergunta: troca.pergunta,
-        resposta: troca.trechos.map(({ texto }) => texto).join("\n\n"),
-      }));
-    const chave = crypto.randomUUID();
-    setTexto("");
-    setTrocas((atuais) => [
-      ...atuais,
-      {
-        chave,
-        pergunta: protegido,
-        original: pergunta,
-        etapas: [],
-        trechos: [],
-        rascunho: "",
-        desfecho: null,
-        respostaId: null,
-        avaliacao: null,
-        falha: null,
-      },
-    ]);
-    setFase("respondendo");
-    try {
-      const mensagens = await cliente.tutor.perguntar({
-        texto: protegido,
-        aulaId,
-        conversaId,
-        historico,
-      });
-      for await (const mensagem of mensagens) {
-        switch (mensagem.tipo) {
-          case "etapa":
-            // O uso vem estruturado na mensagem `uso` e vai para o rodapé.
-            if (mensagem.fase === "limite") break;
-            atualizar(chave, (troca) => ({
-              ...troca,
-              etapas: [...troca.etapas, mensagem.mensagem],
-            }));
-            break;
-          case "uso":
-            setUso(mensagem);
-            break;
-          case "fragmento":
-            atualizar(chave, (troca) => ({
-              ...troca,
-              rascunho:
-                troca.rascunho.slice(0, mensagem.desde) + mensagem.texto,
-            }));
-            break;
-          case "trecho":
-            atualizar(chave, (troca) => ({
-              ...troca,
-              trechos: [...troca.trechos, mensagem.trecho],
-              rascunho: "",
-            }));
-            break;
-          case "notificacao_falhou":
-            atualizar(chave, (troca) => ({
-              ...troca,
-              etapas: [
-                ...troca.etapas,
-                "A resposta foi dada, mas o registro do aviso falhou.",
-              ],
-            }));
-            break;
-          case "concluida":
-            setConversaId(mensagem.conversaId);
-            setLimiteEsgotado(false);
-            atualizar(chave, (troca) => ({
-              ...troca,
-              desfecho: mensagem.desfecho,
-              respostaId: mensagem.respostaId,
-            }));
-            break;
-          case "falhou":
-            // Sem perguntas neste minuto, a pergunta volta para a caixa e o
-            // aviso fica junto dela, em vez de uma troca que não aconteceu.
-            if (mensagem.causa === "limite_de_uso") {
-              setTrocas((atuais) =>
-                atuais.filter((troca) => troca.chave !== chave),
-              );
-              setTexto(pergunta);
-              setLimiteEsgotado(true);
-              break;
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const protegido = yield* Effect.tryPromise({
+          try: async () => (await proteger(pergunta)).texto,
+          catch: (causa) => new PerguntaNaoProtegida({ cause: causa }),
+        });
+        // A conversa vive na memória da tela e vai junto com a pergunta; o
+        // servidor mascara de novo antes de qualquer modelo ler.
+        const historico = trocas
+          .filter(
+            (troca) => troca.desfecho !== null && troca.trechos.length > 0,
+          )
+          .slice(-turnosHistoricoTutor)
+          .map((troca) => ({
+            pergunta: troca.pergunta,
+            resposta: troca.trechos.map(({ texto }) => texto).join("\n\n"),
+          }));
+        const chave = crypto.randomUUID();
+        setTexto("");
+        setTrocas((atuais) => [
+          ...atuais,
+          {
+            chave,
+            pergunta: protegido,
+            original: pergunta,
+            etapas: [],
+            trechos: [],
+            rascunho: "",
+            desfecho: null,
+            respostaId: null,
+            avaliacao: null,
+            falha: null,
+          },
+        ]);
+        setFase("respondendo");
+        yield* Effect.tryPromise({
+          try: async () => {
+            const mensagens = await cliente.tutor.perguntar({
+              texto: protegido,
+              aulaId,
+              conversaId,
+              historico,
+            });
+            for await (const mensagem of mensagens) {
+              switch (mensagem.tipo) {
+                case "etapa":
+                  // O uso vem estruturado na mensagem `uso` e vai para o rodapé.
+                  if (mensagem.fase === "limite") break;
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    etapas: [...troca.etapas, mensagem.mensagem],
+                  }));
+                  break;
+                case "uso":
+                  setUso(mensagem);
+                  break;
+                case "fragmento":
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    rascunho:
+                      troca.rascunho.slice(0, mensagem.desde) + mensagem.texto,
+                  }));
+                  break;
+                case "trecho":
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    trechos: [...troca.trechos, mensagem.trecho],
+                    rascunho: "",
+                  }));
+                  break;
+                case "notificacao_falhou":
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    etapas: [
+                      ...troca.etapas,
+                      "A resposta foi dada, mas o registro do aviso falhou.",
+                    ],
+                  }));
+                  break;
+                case "concluida":
+                  setConversaId(mensagem.conversaId);
+                  setLimiteEsgotado(false);
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    desfecho: mensagem.desfecho,
+                    respostaId: mensagem.respostaId,
+                  }));
+                  break;
+                case "falhou":
+                  // Sem perguntas neste minuto, a pergunta volta para a caixa e o
+                  // aviso fica junto dela, em vez de uma troca que não aconteceu.
+                  if (mensagem.causa === "limite_de_uso") {
+                    setTrocas((atuais) =>
+                      atuais.filter((troca) => troca.chave !== chave),
+                    );
+                    setTexto(pergunta);
+                    setLimiteEsgotado(true);
+                    break;
+                  }
+                  if (mensagem.causa === "conversa_nao_encontrada") {
+                    setConversaId(null);
+                  }
+                  atualizar(chave, (troca) => ({
+                    ...troca,
+                    rascunho: "",
+                    falha: mensagemDaFalha[mensagem.causa],
+                  }));
+                  break;
+              }
             }
-            if (mensagem.causa === "conversa_nao_encontrada") {
-              setConversaId(null);
-            }
-            atualizar(chave, (troca) => ({
-              ...troca,
-              rascunho: "",
-              falha: mensagemDaFalha[mensagem.causa],
-            }));
-            break;
-        }
-      }
-    } catch (falha) {
-      atualizar(chave, (troca) => ({
-        ...troca,
-        rascunho: "",
-        falha: `A pergunta não chegou ao fim: ${falha instanceof Error ? falha.message : String(falha)}`,
-      }));
-    } finally {
-      setFase("livre");
-    }
+          },
+          catch: (causa) => new PerguntaInterrompida({ cause: causa }),
+        }).pipe(
+          Effect.catch((falha) =>
+            Effect.sync(() => {
+              atualizar(chave, (troca) => ({
+                ...troca,
+                rascunho: "",
+                falha: `A pergunta não chegou ao fim: ${falha.cause instanceof Error ? falha.cause.message : String(falha.cause)}`,
+              }));
+            }),
+          ),
+          Effect.ensuring(Effect.sync(() => setFase("livre"))),
+        );
+      }).pipe(
+        Effect.catchTag("PerguntaNaoProtegida", (falha) =>
+          Effect.sync(() => {
+            setFase("livre");
+            console.error(
+              "Filtro de dados pessoais na pergunta ao tutor",
+              falha.cause,
+            );
+            setErro(
+              "Não conseguimos cobrir os dados pessoais da pergunta, então nada foi enviado. Tente de novo.",
+            );
+          }),
+        ),
+      ),
+    );
   };
 
   const avaliar = async (
@@ -587,40 +621,48 @@ export function PainelTutor({
     setApagamentoEmAndamento(true);
     setErro(null);
     setFalhaApagamento(null);
-    try {
-      const resultado = await cliente.tutor.apagarConversa({ conversaId });
-      setApagando(false);
-      if (resultado.agenda === "falhou") {
-        setErro(
-          "A conversa foi apagada, mas o cancelamento da retenção falhou.",
-        );
-      }
-      setConversaId(null);
-      setTrocas([]);
-    } catch (causa) {
-      setApagando(false);
-      if (causa instanceof ORPCError && causa.defined) {
-        const codigo: string = causa.code;
-        switch (codigo) {
-          case "NAO_AUTENTICADO":
-          case "SEM_PERMISSAO":
-          case "NAO_ENCONTRADO":
-          case "ENTRADA_INVALIDA":
-          case "CONFLITO":
-            setFalhaApagamento(
-              new Error(mensagemErroApagamento[codigo], { cause: causa }),
+    await Effect.runPromise(
+      Effect.tryPromise({
+        try: async () => {
+          const resultado = await cliente.tutor.apagarConversa({ conversaId });
+          setApagando(false);
+          if (resultado.agenda === "falhou") {
+            setErro(
+              "A conversa foi apagada, mas o cancelamento da retenção falhou.",
             );
-            return;
-        }
-      }
-      setFalhaApagamento(
-        new Error("Não foi possível confirmar a exclusão da conversa.", {
-          cause: causa,
-        }),
-      );
-    } finally {
-      setApagamentoEmAndamento(false);
-    }
+          }
+          setConversaId(null);
+          setTrocas([]);
+        },
+        catch: (causa) => new ExclusaoNaoConfirmada({ cause: causa }),
+      }).pipe(
+        Effect.catch(({ cause: causa }) =>
+          Effect.sync(() => {
+            setApagando(false);
+            if (causa instanceof ORPCError && causa.defined) {
+              const codigo: string = causa.code;
+              switch (codigo) {
+                case "NAO_AUTENTICADO":
+                case "SEM_PERMISSAO":
+                case "NAO_ENCONTRADO":
+                case "ENTRADA_INVALIDA":
+                case "CONFLITO":
+                  setFalhaApagamento(
+                    new Error(mensagemErroApagamento[codigo], { cause: causa }),
+                  );
+                  return;
+              }
+            }
+            setFalhaApagamento(
+              new Error("Não foi possível confirmar a exclusão da conversa.", {
+                cause: causa,
+              }),
+            );
+          }),
+        ),
+        Effect.ensuring(Effect.sync(() => setApagamentoEmAndamento(false))),
+      ),
+    );
   };
 
   const ocupado = fase !== "livre" || apagamentoEmAndamento;
