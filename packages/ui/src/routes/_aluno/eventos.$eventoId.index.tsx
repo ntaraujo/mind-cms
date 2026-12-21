@@ -6,6 +6,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   CalendarCheck,
   CalendarDays,
   CalendarPlus,
@@ -31,6 +32,7 @@ import {
   situacaoDoEvento,
 } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
   params: {
@@ -88,6 +90,13 @@ function TelaEvento() {
   const [erro, setErro] = useState<string | null>(null);
   const agora = new Date();
   const situacao = situacaoDoEvento(evento, agora);
+  // A nota do fim fala só do que vale para as sessões deste encontro.
+  const temOnline = evento.sessoes.some(
+    (sessao) => sessao.modalidade !== "presencial",
+  );
+  const temPresencial = evento.sessoes.some(
+    (sessao) => sessao.modalidade !== "online",
+  );
 
   const confirmar = async () => {
     setConfirmando(true);
@@ -133,9 +142,13 @@ function TelaEvento() {
       <header className="flex flex-col gap-3">
         <Link
           to="/eventos"
-          className="w-fit text-sm font-bold underline-offset-4 hover:underline"
+          className="inline-flex w-fit items-center gap-2 rounded-pilula py-2 pr-3 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
         >
-          Encontros
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          <span>
+            <span className="sr-only">Voltar para </span>
+            Encontros
+          </span>
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           {jornada === undefined ? null : (
@@ -227,15 +240,26 @@ function TelaEvento() {
           {evento.sessoes.map((sessao) => {
             const temSala = sessao.modalidade !== "presencial";
             const terminou = Date.parse(sessao.fim) <= agora.getTime();
+            const atual = sessaoAcontecendo(sessao, agora);
             return (
               <li key={sessao.id}>
-                <Card className="gap-3 md:flex-row md:items-center md:justify-between">
+                <Card
+                  aria-current={atual ? "time" : undefined}
+                  className={cn(
+                    "gap-3 md:flex-row md:items-center md:justify-between",
+                    atual && "outline-2 outline-dark",
+                  )}
+                >
                   <div className="flex flex-col gap-1">
+                    {atual ? (
+                      <Badge variant="aviso" className="mb-1">
+                        Agora
+                      </Badge>
+                    ) : null}
                     <p className="text-sm font-bold text-muted-foreground">
                       {hora.format(new Date(sessao.inicio))} às{" "}
                       {hora.format(new Date(sessao.fim))} ·{" "}
                       {rotuloModalidade[sessao.modalidade]}
-                      {sessaoAcontecendo(sessao, agora) ? " · agora" : ""}
                     </p>
                     <h3 className="text-lg font-black">{sessao.titulo}</h3>
                     <p className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -273,9 +297,15 @@ function TelaEvento() {
           })}
         </ol>
         <p className="text-sm text-muted-foreground">
-          A sala online abre 15 minutos antes; ao entrar por aqui, a presença
-          conta sozinha. Nas sessões presenciais, a presença é registrada pelo
-          QR da sala, na tela do ingresso.
+          {temOnline
+            ? "A sala online abre 15 minutos antes; ao entrar por aqui, a presença conta sozinha."
+            : null}
+          {temOnline && temPresencial ? " " : null}
+          {temPresencial
+            ? temOnline
+              ? "Presencialmente, a presença é registrada pelo QR da sala, na tela do ingresso."
+              : "A presença é registrada pelo QR da sala, na tela do ingresso."
+            : null}
         </p>
       </section>
     </div>
