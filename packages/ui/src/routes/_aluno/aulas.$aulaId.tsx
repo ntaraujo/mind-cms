@@ -185,36 +185,52 @@ const TOPO_FIXO = 120;
 /** Folga para contar como fim da página mesmo com arredondamento de pixels. */
 const FOLGA_FIM = 8;
 
-interface Leitura {
-  readonly fracao: Partial<Record<Passo, number>>;
-  readonly atual: Passo | null;
+interface EtapaLida {
+  readonly passo: Passo;
+  /** Quanto da etapa já passou pela linha de leitura, de 0 a 1. */
+  readonly fracao: number;
+  /** A etapa onde a pessoa está: a primeira, enquanto nenhuma chegou à linha. */
+  readonly atual: boolean;
 }
+
+/** Antes da primeira medida: nada lido, e a primeira etapa é a atual. */
+const leituraInicial = (passos: readonly Passo[]): readonly EtapaLida[] =>
+  passos.map((passo, indice) => ({ passo, fracao: 0, atual: indice === 0 }));
 
 /**
  * Quanto de cada etapa já passou pela linha de leitura (o meio da área
  * visível abaixo do topo fixo). No fim da página, tudo conta como lido: a
  * última etapa pode ser curta e nunca chegar ao meio da tela.
  */
-const medirLeitura = (passos: readonly Passo[]): Leitura => {
+const medirLeitura = (passos: readonly Passo[]): readonly EtapaLida[] => {
   const altura = window.innerHeight;
   const linha = TOPO_FIXO + (altura - TOPO_FIXO) / 2;
   const noFim =
     window.scrollY + altura >=
     document.documentElement.scrollHeight - FOLGA_FIM;
-  const fracao: Partial<Record<Passo, number>> = {};
-  let atual: Passo | null = null;
-  for (const passo of passos) {
+  // A leitura começa na primeira etapa: ela conta como alcançada mesmo
+  // antes de chegar à linha. Uma etapa que ainda não está na página não
+  // passou pela linha.
+  const medidas = passos.map((passo, indice) => {
     const secao = document.getElementById(passo);
-    if (secao === null) continue;
+    if (secao === null) return { passo, fracao: 0, alcancada: indice === 0 };
     const { top, height } = secao.getBoundingClientRect();
-    fracao[passo] = noFim
-      ? 1
-      : height === 0
-        ? 0
-        : Math.min(1, Math.max(0, (linha - top) / height));
-    if (noFim || top <= linha) atual = passo;
-  }
-  return { fracao, atual };
+    return {
+      passo,
+      fracao: noFim
+        ? 1
+        : height === 0
+          ? 0
+          : Math.min(1, Math.max(0, (linha - top) / height)),
+      alcancada: indice === 0 || noFim || top <= linha,
+    };
+  });
+  const indiceAtual = medidas.findLastIndex((medida) => medida.alcancada);
+  return medidas.map(({ passo, fracao }, indice) => ({
+    passo,
+    fracao,
+    atual: indice === indiceAtual,
+  }));
 };
 
 /**
@@ -224,7 +240,7 @@ const medirLeitura = (passos: readonly Passo[]): Leitura => {
  * clicar leva à etapa.
  */
 function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
-  const [leitura, setLeitura] = useState<Leitura>({ fracao: {}, atual: null });
+  const [leitura, setLeitura] = useState(() => leituraInicial(passos));
   const chave = passos.join(",");
   useEffect(() => {
     let quadro: number | null = null;
@@ -246,9 +262,6 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
     // A lista muda só quando a aula muda; `chave` a representa.
   }, [chave]);
 
-  const lido = leitura.fracao;
-  const atual = leitura.atual ?? passos.at(0);
-
   return (
     <nav
       aria-label="Etapas da aula"
@@ -260,9 +273,7 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
           gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))`,
         }}
       >
-        {passos.map((passo, indice) => {
-          const fracao = lido[passo] ?? 0;
-          const ehAtual = passo === atual;
+        {leitura.map(({ passo, fracao, atual: ehAtual }, indice) => {
           return (
             <li key={passo}>
               <a
