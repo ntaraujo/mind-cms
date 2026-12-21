@@ -136,10 +136,11 @@ export const criarRouter = (
       publicador,
       receber,
       (contexto, pedidoId) =>
-        Effect.tryPromise({
-          try: () => executar(verificarPedidoExclusao(contexto, pedidoId)),
-          catch: (causa) => new FalhaResolucaoExclusaoTitular({ causa }),
-        }),
+        executar(verificarPedidoExclusao(contexto, pedidoId)).pipe(
+          Effect.mapError(
+            (causa) => new FalhaResolucaoExclusaoTitular({ causa }),
+          ),
+        ),
       autorizar,
       createRouterClient(cargos, { context: { capacidadeServico: null } }),
     ),

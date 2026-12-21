@@ -121,9 +121,7 @@ const consumirMensagem = (
             servico: () => null,
           },
           (operacao) =>
-            Effect.runPromise(
-              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-            ),
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
         ),
         {
           nome: "metricas",
@@ -328,11 +326,9 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
               ),
             ),
       (operacao) =>
-        Effect.runPromise(
-          Effect.scoped(
-            Effect.flatMap(abrirBanco, (banco) =>
-              operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-            ),
+        Effect.scoped(
+          Effect.flatMap(abrirBanco, (banco) =>
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
           ),
         ),
       env.PRAZOS_TITULAR,
