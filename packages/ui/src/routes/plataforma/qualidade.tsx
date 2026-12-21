@@ -1,19 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { EsqueletoPainel } from "@/componentes/esqueletos";
+import { FalhaDaTela } from "@/componentes/plataforma/estados";
 import { QualidadeTutor } from "@/componentes/qualidade-tutor";
-import { comPrazo } from "@/lib/prazo";
+import { executar } from "@/lib/chamada";
 
 export const Route = createFileRoute("/plataforma/qualidade")({
   loader: ({ context: { cliente } }) =>
-    comPrazo(120_000, "Prazo de leitura do relatório excedido", (signal) =>
+    executar((signal) =>
       cliente.qualidadeTutor.ultimoRelatorio({}, { signal }),
     ),
+  pendingComponent: EsqueletoPainel,
   head: () => ({
-    meta: [{ title: "Qualidade do tutor · Plataforma · Trilhas" }],
+    meta: [{ title: "Qualidade do tutor · Plataforma" }],
   }),
   component: TelaQualidade,
 });
 
 function TelaQualidade() {
-  return <QualidadeTutor leitura={Route.useLoaderData()} />;
+  const leitura = Route.useLoaderData();
+  if (!leitura.ok)
+    return (
+      <FalhaDaTela titulo="o relatório de qualidade do tutor" falha={leitura} />
+    );
+  return <QualidadeTutor leitura={leitura.valor} />;
 }
