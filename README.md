@@ -14,11 +14,72 @@ bun run --cwd packages/ui dev   # app do aluno em http://localhost:3000, contra 
 
 No modo mock (`VITE_CONTRATO=mock` em `packages/ui/.env.development`), o contrato é atendido dentro da aba, com o conteúdo de `packages/seed/conteudo`: recarregar a página volta ao estado inicial. As contas de acesso não ficam no repositório.
 
-Os vídeos das aulas em vídeo não ficam no repositório. Para gerá-los (precisa de `ffmpeg` e de um arquivo de fonte, que também não é versionado):
+### Geração das aulas em vídeo
 
-```sh
-bun packages/mock/scripts/gerar-videos.ts <fonte.ttf ou .otf> packages/ui/public/midia
+A produção depende de autorização para fontes, ferramentas e execução, conforme
+a [#154](https://github.com/ntaraujo/mind-cms/issues/154). Os vídeos e a fonte
+tipográfica ficam separados do repositório. Use uma fonte com licença e
+autorização de uso e distribuição verificadas; Arial Regular local é uma
+candidata cuja autorização ainda precisa de comprovação.
+
+Com Bun, as dependências do workspace e `ffmpeg` disponível no PATH, prepare:
+
+- Um roteiro JSON externo com as 18 aulas do catálogo e seus 95 slides previstos
+  para esta produção. Cada entrada contém `slug` e `slides`; cada slide tem
+  `indice` inteiro sequencial começando em 1, `titulo`, `visual` e `narracao`
+  preenchidos. O gerador valida os 18 slugs e os slides, mas não exige o total
+  de 95. O campo `visual` é validado; a composição atual usa o título no slide.
+- Um WAV por slide em `<pasta-wav>/<slug>/<indice-com-quatro-dígitos>.wav`,
+  por exemplo `0001.wav`. Cada arquivo deve conter PCM linear de 16 bits,
+  mono, 24.000 Hz, com amostras não vazias. A narração do JSON fornece o texto
+  da legenda; áudio e texto devem corresponder.
+- Um diretório temporário do sistema fora do repositório e no mesmo volume do
+  destino; a pasta-pai do destino deve existir e o destino deve ser novo.
+  Uma tentativa usa diretório temporário próprio e preserva seus arquivos.
+
+Formato de uma entrada do roteiro, a repetir para cada aula e slide:
+
+```json
+[
+  {
+    "slug": "<slug-da-aula>",
+    "slides": [
+      {
+        "indice": 1,
+        "titulo": "<título>",
+        "visual": "<descrição visual>",
+        "narracao": "<fala correspondente ao WAV>"
+      }
+    ]
+  }
+]
 ```
+
+Execute a partir da raiz do repositório, substituindo os argumentos pelos
+caminhos autorizados e pelo prazo inteiro do lote em milissegundos, de 1 a
+2.147.483.647:
+
+```powershell
+bun packages/mock/scripts/gerar-videos.ts "<fonte.ttf>" "<pasta-wav>" "<roteiro.json>" "<pasta-saida-nova>" <prazo-lote-ms>
+```
+
+O processo prepara os pares `<slug>.mp4` e `<slug>.vtt` numa pasta de lote;
+fonte e arquivos de trabalho ficam em pasta separada dentro do temporário.
+Ao fim, move o lote completo para o destino. A preparação dos metadados públicos é uma operação separada.
+
+O prazo é verificado antes de publicar. Após o início do `rename`, o comando
+aguarda o resultado real, inclusive após sinal cooperativo ou vencimento do
+prazo. No Windows, operações de arquivo podem bloquear além do prazo; o
+cancelamento de I/O é limitado e o `rename` não oferece prazo ou cancelamento
+documentado no Bun. A verificação de destino existente tem uma janela de
+concorrência antes do `rename`; não há garantia demonstrada de exclusividade
+atômica. Interrupção forçada ou perda da resposta após a publicação pode deixar
+o resultado indeterminado. Preserve diretórios existentes e resíduos de falha;
+use destino novo para outra tentativa.
+
+Este procedimento foi documentado por inspeção do código. Geração, reprodução,
+sincronia, durações e licença da fonte ainda requerem comprovação na rodada
+autorizada. A gravação fictícia da live é uma produção separada.
 
 ## Por onde começar
 
