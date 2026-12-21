@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { ORPCError } from "@orpc/client";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Copy, KeyRound, RefreshCw, Trash2, Webhook } from "lucide-react";
@@ -804,15 +805,10 @@ function TelaIntegracoes() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">Sistemas da empresa</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Integrações</h1>
-        <p className="leitura text-muted-foreground">
-          Chaves de API para os sistemas da empresa chamarem a plataforma, e
-          destinos que recebem os eventos de aprendizagem. Reflexões saem só
-          como “enviada”, nunca com o texto.
-        </p>
-      </header>
+      <CabecalhoPainel
+        titulo="Integrações"
+        descricao="Chaves de API e destinos que recebem os eventos de aprendizagem."
+      />
 
       <Card className="gap-4 p-6 md:p-8">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">

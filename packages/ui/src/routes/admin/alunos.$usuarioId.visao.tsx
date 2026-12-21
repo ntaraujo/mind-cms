@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -18,7 +19,6 @@ import {
 } from "@mind/contrato";
 
 import { corDoPilar } from "@/componentes/pilar";
-import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { indexarCatalogo, type CursoComJornada } from "@/lib/catalogo";
 import { formatarDiaEHora, formatarPrazo } from "@/lib/formato";
@@ -163,26 +163,20 @@ function TelaVisao() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <div>
-        <Button variant="ghost" asChild className="-ml-3">
+      <CabecalhoPainel
+        acima={
           <Link
             to="/admin/alunos/$usuarioId"
             params={{ usuarioId: aluno.usuarioId }}
+            className="-ml-1 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft aria-hidden />
+            <ArrowLeft aria-hidden className="size-4" />
             {aluno.nome}
           </Link>
-        </Button>
-      </div>
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">Ver como aluno</p>
-        <h1 className="text-titulo-2">O Início de {aluno.nome}</h1>
-        <p className="leitura text-muted-foreground">
-          É o que a pessoa vê agora, na mesma ordem. A faixa amarela é só sua:
-          mostra de onde cada item veio e o que ela lê sobre ele. Nada aqui muda
-          a conta dela.
-        </p>
-      </header>
+        }
+        titulo={`O Início de ${aluno.nome}`}
+        descricao="O que a pessoa vê agora, na mesma ordem. A faixa amarela mostra de onde cada item veio, e só você a vê."
+      />
 
       {vazio ? (
         <Card className="p-6 md:p-8">
