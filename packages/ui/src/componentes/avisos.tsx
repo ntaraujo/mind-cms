@@ -18,8 +18,8 @@ import type {
 import { Button } from "@/componentes/ui/button";
 import {
   primeiraPaginaAvisos,
-  useProjecaoNotificacoes,
   type OperacaoAviso,
+  type ProjecaoNotificacoes,
 } from "@/componentes/projecao-notificacoes";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
@@ -50,7 +50,10 @@ const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
 };
 
 /** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
-export const useAvisos = (cliente: ClienteContrato) => {
+export const useAvisos = (
+  cliente: ClienteContrato,
+  projecaoNotificacoes: ProjecaoNotificacoes,
+) => {
   const {
     projecao,
     receber,
@@ -59,7 +62,7 @@ export const useAvisos = (cliente: ClienteContrato) => {
     iniciarOperacao,
     finalizarOperacao,
     estaPendente,
-  } = useProjecaoNotificacoes();
+  } = projecaoNotificacoes;
   const itens = projecao.itens;
 
   const marcarLida = async (notificacao: Notificacao) => {

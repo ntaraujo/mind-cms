@@ -18,15 +18,22 @@ import { Card } from "@/componentes/ui/card";
 import { CabecalhoPainel, Definicao } from "@/componentes/cabecalho-painel";
 import { GraficoSerie } from "@/componentes/grafico-serie";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { TelaErro } from "@/componentes/estados";
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import { formatarDataCurta, plural, porcentagem } from "../../lib/formato";
-import { intervaloDoPeriodo, lerRecorte } from "../../lib/periodo-painel";
+import {
+  intervaloDoPeriodo,
+  lerRecorte,
+  recorteDoEndereco,
+} from "../../lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/dashboard")({
-  validateSearch: lerRecorte,
-  loaderDeps: ({ search }) => search,
+  validateSearch: recorteDoEndereco,
+  loaderDeps: ({ search }) => lerRecorte(search),
   loader: async ({ context: { cliente }, deps }) => {
+    if (!deps.valido)
+      return { ok: false, erro: new Error(deps.motivo) } as const;
     const intervalo = intervaloDoPeriodo(deps.periodo, new Date());
     const jornadaId = deps.jornada === "todas" ? null : deps.jornada;
     // O mesmo tamanho de período, logo antes, para os números terem com o
@@ -79,14 +86,31 @@ export const Route = createFileRoute("/admin/dashboard")({
               ),
             ),
           };
+    const jornadas = catalogo.jornadas.map(({ jornada }) => jornada);
+    // A jornada vem do endereço: fora do pacote, a tela mostra a falha.
+    const jornadaEscolhida =
+      deps.jornada === "todas"
+        ? null
+        : jornadas.find((item) => item.id === deps.jornada);
+    if (jornadaEscolhida === undefined) {
+      return {
+        ok: false,
+        erro: new Error(
+          `A jornada ${deps.jornada} não faz parte do pacote da empresa`,
+        ),
+      } as const;
+    }
     return {
+      ok: true,
+      recorte: { periodo: deps.periodo, jornada: deps.jornada },
+      jornadaEscolhida,
       intervalo,
       dashboard,
       dashboardAnterior,
-      jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
+      jornadas,
       nomesDasAulas,
       eventos,
-    };
+    } as const;
   },
   head: () => ({ meta: [{ title: "Dashboard · Painel da empresa" }] }),
   component: TelaDashboard,
@@ -463,21 +487,19 @@ function InscritosEPresentes({
 }
 
 function TelaDashboard() {
+  const dados = Route.useLoaderData();
+  const navegar = Route.useNavigate();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
   const {
+    recorte,
+    jornadaEscolhida,
     intervalo,
     dashboard,
     dashboardAnterior,
     jornadas,
     nomesDasAulas,
     eventos,
-  } = Route.useLoaderData();
-  const { periodo, jornada } = Route.useSearch();
-  const navegar = Route.useNavigate();
-  const jornadaEscolhida =
-    jornada === "todas" ? null : jornadas.find((item) => item.id === jornada);
-  if (jornadaEscolhida === undefined) {
-    throw new Error(`A jornada ${jornada} não faz parte do pacote da empresa`);
-  }
+  } = dados;
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
@@ -491,7 +513,7 @@ function TelaDashboard() {
       />
 
       <FiltrosDoPainel
-        recorte={{ periodo, jornada }}
+        recorte={recorte}
         jornadas={jornadas}
         aoMudar={(recorte) => void navegar({ search: recorte })}
       />

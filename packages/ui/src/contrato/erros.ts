@@ -9,22 +9,35 @@ export type CodigoErroBase =
   | "CONFLITO";
 
 /**
- * Chama o contrato e separa os erros de negócio que a tela trata. Qualquer
- * outro erro sobe sem alteração para a tela de erro da rota. A falha traz o
- * erro original, para a tela que não trata o código repassá-lo com código e
- * causa em vez de trocá-lo por um erro genérico.
+ * A falha de uma chamada ao contrato, como valor. Os códigos de negócio vêm
+ * separados, para a tela decidir por eles; qualquer outra falha (um erro que
+ * a rota define só para si, um erro do servidor fora do contrato, a rede)
+ * vem como `OUTRA_FALHA`, com o erro original, para a tela mostrar a causa.
  */
-export const chamar = async <T>(
-  promessa: Promise<T>,
-): Promise<
-  | { ok: true; valor: T }
+export type FalhaChamada =
   | {
       ok: false;
       codigo: CodigoErroBase;
       mensagem: string;
       erro: ORPCError<string, unknown>;
     }
-> => {
+  | {
+      ok: false;
+      codigo: "OUTRA_FALHA";
+      mensagem: string;
+      erro: Error;
+    };
+
+export type ResultadoChamada<T> = { ok: true; valor: T } | FalhaChamada;
+
+/**
+ * Chama o contrato e devolve o resultado como valor: nada é lançado adiante.
+ * A falha traz o erro original, para a tela que não trata o código mostrá-lo
+ * com a causa em vez de trocá-lo por um erro genérico.
+ */
+export const chamar = async <T>(
+  promessa: Promise<T>,
+): Promise<ResultadoChamada<T>> => {
   const [erro, valor] = await safe(promessa);
   if (erro === null) return { ok: true, valor };
   if (erro instanceof ORPCError && erro.defined) {
@@ -40,5 +53,5 @@ export const chamar = async <T>(
       return { ok: false, codigo, mensagem: erro.message, erro };
     }
   }
-  throw erro;
+  return { ok: false, codigo: "OUTRA_FALHA", mensagem: erro.message, erro };
 };

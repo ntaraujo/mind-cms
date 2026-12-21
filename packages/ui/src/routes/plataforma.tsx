@@ -8,6 +8,9 @@ import {
 import { useState } from "react";
 import { GraduationCap } from "lucide-react";
 
+import type { Perfil, SessaoAtual } from "@mind/contrato";
+
+import { TelaErro } from "@/componentes/estados";
 import { MenuDaConta, type AtalhoDeArea } from "@/componentes/estrutura";
 import { chamar } from "@/contrato/erros";
 import { destinoDaConta } from "@/lib/papeis";
@@ -24,18 +27,30 @@ export const Route = createFileRoute("/plataforma")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw sessao.erro;
+    if (!sessao.ok)
+      return { acesso: { ok: false, erro: sessao.erro } } as const;
     if (!sessao.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
-    const perfil = await context.cliente.identidade.perfil();
-    return { sessao: sessao.valor, perfil };
+    const perfil = await chamar(context.cliente.identidade.perfil());
+    if (!perfil.ok)
+      return { acesso: { ok: false, erro: perfil.erro } } as const;
+    return {
+      acesso: { ok: true, sessao: sessao.valor, perfil: perfil.valor },
+    } as const;
   },
   component: PainelPlataforma,
 });
 
+/** A falha da sessão aparece no lugar do painel, com a causa. */
 function PainelPlataforma() {
-  const { sessao, perfil, cliente } = Route.useRouteContext();
+  const { acesso } = Route.useRouteContext();
+  if (!acesso.ok) return <TelaErro error={acesso.erro} />;
+  return <Painel sessao={acesso.sessao} perfil={acesso.perfil} />;
+}
+
+function Painel({ sessao, perfil }: { sessao: SessaoAtual; perfil: Perfil }) {
+  const { cliente } = Route.useRouteContext();
   const [erro, setErro] = useState<string | null>(null);
   // Quem também estuda chega ao app do aluno pelo menu da conta, e todos
   // saem por ele, como no painel da empresa.

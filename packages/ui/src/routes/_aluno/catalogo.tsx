@@ -6,12 +6,12 @@ import { pilarSchema, type CursoId, type Pilar } from "@mind/contrato";
 import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 
 import { CartaoCurso } from "../../componentes/curso";
-import { EstadoVazio } from "../../componentes/estados";
+import { EstadoVazio, TelaErro } from "../../componentes/estados";
 import { corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
-import { avancoDoCurso } from "../../lib/catalogo";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
+import { avancoDoCurso, juntarAoCatalogo } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import { EsqueletoCatalogo } from "@/componentes/esqueletos";
 import { useFiltroPrivacidade } from "@/privacidade/filtro";
@@ -32,7 +32,9 @@ export const Route = createFileRoute("/_aluno/catalogo")({
       ...(pilar.success ? { pilar: pilar.data } : {}),
     };
   },
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const [catalogo, progresso, ordem, encontros] = await Promise.all([
       cliente.conteudo.catalogo(),
       cliente.progresso.meu(),
@@ -40,6 +42,8 @@ export const Route = createFileRoute("/_aluno/catalogo")({
       lerEncontrosDosCursos(cliente),
     ]);
     return {
+      ok: true,
+      sessao: acesso.sessao,
       catalogo: {
         jornadas: catalogo.jornadas.map((item) =>
           jornadaComEncontros(item, encontros),
@@ -47,7 +51,7 @@ export const Route = createFileRoute("/_aluno/catalogo")({
       },
       progresso,
       ordem,
-    };
+    } as const;
   },
   // A busca e o filtro mudam só a URL; os dados só recarregam quando invalidados.
   staleTime: Number.POSITIVE_INFINITY,
@@ -56,9 +60,21 @@ export const Route = createFileRoute("/_aluno/catalogo")({
   component: TelaCatalogo,
 });
 
-/** A busca por significado não chegou ao fim; a causa é a original. */
+type DadosCatalogo = Extract<
+  (typeof Route)["types"]["loaderData"],
+  { ok: true }
+>;
+
 function TelaCatalogo() {
-  const { cliente, sessao } = Route.useRouteContext();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <CatalogoCarregado dados={dados} />;
+}
+
+/** A busca por significado não chegou ao fim; a causa é a original. */
+function CatalogoCarregado({ dados }: { dados: DadosCatalogo }) {
+  const { cliente } = Route.useRouteContext();
+  const { sessao } = dados;
   const navigate = useNavigate({ from: Route.fullPath });
   const [identidade, setIdentidade] = useState({
     cliente,
@@ -85,12 +101,12 @@ function TelaCatalogo() {
     };
   }, [mudou, cliente, sessao.empresaId, sessao.usuarioId, navigate]);
   if (mudou) return null;
-  return <CatalogoDaSessao />;
+  return <CatalogoDaSessao dados={dados} />;
 }
 
-function CatalogoDaSessao() {
-  const { catalogo, progresso, ordem } = Route.useLoaderData();
-  const { cliente, sessao } = Route.useRouteContext();
+function CatalogoDaSessao({ dados }: { dados: DadosCatalogo }) {
+  const { catalogo, progresso, ordem, sessao } = dados;
+  const { cliente } = Route.useRouteContext();
   const { estado: filtro, proteger, tentarDeNovo } = useFiltroPrivacidade();
   const tentativa = useRef(0);
   const [resultado, setResultado] = useState<
@@ -107,22 +123,6 @@ function CatalogoDaSessao() {
       tentativa.current += 1;
     };
   }, [sessao.empresaId, sessao.usuarioId, cliente]);
-  // A ordem vem da Recomendação: obrigatórios e prioridades primeiro.
-  const posicao = new Map(
-    ordem.faixas.flat().map((cursoId, indice) => [cursoId, indice]),
-  );
-  const faixas = new Map(
-    ordem.faixas.flatMap((cursos, indice) =>
-      cursos.map((cursoId) => [cursoId, indice] as const),
-    ),
-  );
-  const posicaoDe = (cursoId: CursoId) => {
-    const valor = posicao.get(cursoId);
-    if (valor === undefined) {
-      throw new Error(`O curso ${cursoId} não veio na ordem do catálogo`);
-    }
-    return valor;
-  };
   const { busca, pilar } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [textoBusca, setTextoBusca] = useState(
@@ -173,43 +173,22 @@ function CatalogoDaSessao() {
     setResultado({ fase: "concluida", resposta: busca.valor });
   };
 
-  const relevancia =
+  // A ordem vem da Recomendação: obrigatórios e prioridades primeiro. Com a
+  // busca, cada faixa mostra os cursos que a busca achou, na relevância dela.
+  const ordemDosCursos: readonly CursoId[] =
     resultado.fase === "concluida"
-      ? new Map(
-          resultado.resposta.cursoIds.map((cursoId, indice) => [
-            cursoId,
-            indice,
-          ]),
+      ? ordem.faixas.flatMap((faixa) =>
+          resultado.resposta.cursoIds.filter((cursoId) =>
+            faixa.includes(cursoId),
+          ),
         )
-      : null;
-  const comparar = (a: CursoId, b: CursoId) => {
-    if (relevancia === null) return posicaoDe(a) - posicaoDe(b);
-    const faixaA = faixas.get(a);
-    const faixaB = faixas.get(b);
-    const relevanciaA = relevancia.get(a);
-    const relevanciaB = relevancia.get(b);
-    if (
-      faixaA === undefined ||
-      faixaB === undefined ||
-      relevanciaA === undefined ||
-      relevanciaB === undefined
-    )
-      throw new Error("Curso ausente da ordem do catálogo ou da busca");
-    return faixaA - faixaB || relevanciaA - relevanciaB;
-  };
-
-  const cursosOrdenados = catalogo.jornadas
-    .filter(({ jornada }) => pilar === undefined || jornada.pilar === pilar)
-    .flatMap(({ jornada, cursos }) =>
-      cursos
-        .filter(
-          (curso) =>
-            resultado.fase !== "concluida" ||
-            resultado.resposta.cursoIds.includes(curso.id),
-        )
-        .map((curso) => ({ jornada, curso })),
-    )
-    .sort((a, b) => comparar(a.curso.id, b.curso.id));
+      : ordem.faixas.flat();
+  const cursosOrdenados = juntarAoCatalogo(
+    ordemDosCursos.map((cursoId) => ({ cursoId })),
+    catalogo.jornadas.filter(
+      ({ jornada }) => pilar === undefined || jornada.pilar === pilar,
+    ),
+  );
   const trechos = cursosOrdenados.reduce<
     {
       chave: CursoId;
@@ -292,26 +271,28 @@ function CatalogoDaSessao() {
           size="default"
           spacing={2}
           className="flex-wrap"
-        >
-          {[
+          itens={[
             { valor: "todas", rotulo: "Todas", cor: null },
             ...catalogo.jornadas.map(({ jornada }) => ({
               valor: jornada.pilar,
               rotulo: jornada.nome,
               cor: corDoPilar[jornada.pilar].preenchimento,
             })),
-          ].map((opcao) => (
-            <ToggleGroupItem key={opcao.valor} value={opcao.valor}>
-              {opcao.cor === null ? null : (
-                <span
-                  aria-hidden
-                  className={cn("size-2 rounded-redondo", opcao.cor)}
-                />
-              )}
-              {opcao.rotulo}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ].map((opcao) => ({
+            valor: opcao.valor,
+            conteudo: (
+              <>
+                {opcao.cor === null ? null : (
+                  <span
+                    aria-hidden
+                    className={cn("size-2 rounded-redondo", opcao.cor)}
+                  />
+                )}
+                {opcao.rotulo}
+              </>
+            ),
+          }))}
+        />
       </div>
 
       {busca !== undefined &&

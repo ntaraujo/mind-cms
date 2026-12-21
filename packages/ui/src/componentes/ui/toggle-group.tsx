@@ -26,16 +26,26 @@ interface EstiloDoGrupo {
   readonly spacing: number;
 }
 
-const ToggleGroupContext = React.createContext<EstiloDoGrupo | null>(null);
+/** Um item do grupo: o valor que ele escolhe e o que mostra. */
+export interface ItemDoGrupo {
+  readonly valor: string;
+  readonly conteudo: React.ReactNode;
+}
 
+/**
+ * O grupo desenha os próprios itens a partir de `itens`: o item só existe
+ * dentro do grupo e recebe dele o estilo, sem contexto que possa faltar.
+ */
 function ToggleGroup({
   className,
   variant,
   size,
   spacing,
-  children,
+  itens,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> & EstiloDoGrupo) {
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
+  EstiloDoGrupo & { readonly itens: readonly ItemDoGrupo[] }) {
+  const estilo = { variant, size, spacing };
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
@@ -49,23 +59,23 @@ function ToggleGroup({
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
-        {children}
-      </ToggleGroupContext.Provider>
+      {itens.map((item) => (
+        <ToggleGroupItem key={item.valor} estilo={estilo} value={item.valor}>
+          {item.conteudo}
+        </ToggleGroupItem>
+      ))}
     </ToggleGroupPrimitive.Root>
   );
 }
 
 function ToggleGroupItem({
+  estilo,
   className,
   children,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
-  const estilo = React.useContext(ToggleGroupContext);
-  if (estilo === null) {
-    throw new Error("ToggleGroupItem só existe dentro de um ToggleGroup");
-  }
-
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & {
+  readonly estilo: EstiloDoGrupo;
+}) {
   return (
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-item"
@@ -85,4 +95,4 @@ function ToggleGroupItem({
   );
 }
 
-export { ToggleGroup, ToggleGroupItem };
+export { ToggleGroup };

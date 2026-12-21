@@ -26,19 +26,23 @@ export const Route = createFileRoute("/admin/alunos/")({
     const alunos = membros
       .filter((membro) => membro.papeis.includes("aluno"))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    // Progresso é dono do avanço de cada pessoa; uma leitura por aluno.
-    const progressos = await Promise.all(
-      alunos.map((aluno) =>
-        cliente.progresso.doAluno({ usuarioId: aluno.usuarioId }),
-      ),
+    // Progresso é dono do avanço de cada pessoa; uma leitura por aluno, que
+    // já volta junto da pessoa a que se refere.
+    const alunosComResumo = await Promise.all(
+      alunos.map(async (aluno) => ({
+        aluno,
+        resumo: resumir(
+          await cliente.progresso.doAluno({ usuarioId: aluno.usuarioId }),
+        ),
+      })),
     );
-    return { alunos, progressos };
+    return { alunos: alunosComResumo };
   },
   head: () => ({ meta: [{ title: "Alunos · Painel da empresa" }] }),
   component: TelaAlunos,
 });
 
-interface Resumo {
+export interface Resumo {
   readonly cursos: number;
   readonly aulasConcluidas: number;
   readonly totalAulas: number;
@@ -173,39 +177,29 @@ function LinhaAluno({
 }
 
 function TelaAlunos() {
-  const { alunos, progressos } = Route.useLoaderData();
+  const { alunos } = Route.useLoaderData();
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("nome");
   const [situacao, setSituacao] = useState<Situacao>("todos");
   const [quantos, setQuantos] = useState(POR_PAGINA);
-  const resumos = new Map(
-    progressos.map((progresso) => [progresso.usuarioId, resumir(progresso)]),
-  );
-  const resumoDe = (aluno: MembroDaEmpresa) => {
-    const resumo = resumos.get(aluno.usuarioId);
-    if (resumo === undefined) {
-      throw new Error(`O progresso de ${aluno.nome} não voltou`);
-    }
-    return resumo;
-  };
   const agora = Date.now();
   const termo = semAcento(busca.trim());
   const filtrados = alunos
     .filter(
-      (aluno) =>
+      ({ aluno, resumo }) =>
         (termo.length === 0 ||
           semAcento(`${aluno.nome} ${aluno.email}`).includes(termo)) &&
-        naSituacao(resumoDe(aluno), situacao, agora),
+        naSituacao(resumo, situacao, agora),
     )
     .sort((a, b) => {
       switch (ordem) {
         case "nome":
-          return a.nome.localeCompare(b.nome, "pt-BR");
+          return a.aluno.nome.localeCompare(b.aluno.nome, "pt-BR");
         case "progresso":
-          return fracao(resumoDe(a)) - fracao(resumoDe(b));
+          return fracao(a.resumo) - fracao(b.resumo);
         case "atividade": {
-          const quando = (aluno: MembroDaEmpresa) => {
-            const ultima = resumoDe(aluno).ultimaAtividadeEm;
+          const quando = ({ resumo }: { resumo: Resumo }) => {
+            const ultima = resumo.ultimaAtividadeEm;
             return ultima === null ? 0 : Date.parse(ultima);
           };
           return quando(a) - quando(b);
@@ -310,12 +304,8 @@ function TelaAlunos() {
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {visiveis.map((aluno) => (
-              <LinhaAluno
-                key={aluno.usuarioId}
-                aluno={aluno}
-                resumo={resumoDe(aluno)}
-              />
+            {visiveis.map(({ aluno, resumo }) => (
+              <LinhaAluno key={aluno.usuarioId} aluno={aluno} resumo={resumo} />
             ))}
           </ul>
         )}
