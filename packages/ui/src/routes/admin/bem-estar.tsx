@@ -9,12 +9,16 @@ import { BarraProgresso, corDoPilar } from "@/componentes/pilar";
 import { Card } from "@/componentes/ui/card";
 import { formatarDataCurta, plural } from "@/lib/formato";
 import { rotuloDoPilar } from "@/lib/painel";
-import { intervaloDoPeriodo, lerRecorte } from "@/lib/periodo-painel";
+import {
+  intervaloDoPeriodo,
+  lerRecorte,
+  recorteDoEndereco,
+} from "@/lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/bem-estar")({
-  validateSearch: lerRecorte,
-  loaderDeps: ({ search }) => search,
+  validateSearch: recorteDoEndereco,
+  loaderDeps: ({ search }) => lerRecorte(search),
   loader: async ({ context: { cliente }, deps }) => {
     if (!deps.valido)
       return { ok: false, erro: new Error(deps.motivo) } as const;
