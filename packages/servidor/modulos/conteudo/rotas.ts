@@ -2,6 +2,7 @@ import {
   contrato,
   type ArquivoMidiaId,
   type ContextoAutenticado,
+  type FalhaEmissaoMidia,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -30,7 +31,7 @@ export interface DependenciasConteudo {
   readonly lerMidia: (
     contexto: ContextoAutenticado,
     arquivoId: ArquivoMidiaId,
-  ) => Effect.Effect<string, unknown>;
+  ) => Effect.Effect<string, FalhaEmissaoMidia>;
 }
 
 interface ErrosConteudo {

@@ -2,6 +2,7 @@ import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-servico";
 import {
   contrato,
+  FalhaEmissaoMidia,
   FalhaResolucaoExclusaoTitular,
   type ClienteContrato,
   type ContextoAutenticado,
@@ -232,7 +233,7 @@ export const criarRouter = (
           { arquivoId, validadeSegundos: 7200 },
           { signal },
         ),
-      catch: (causa) => causa,
+      catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
     }).pipe(Effect.map(({ urlLeitura }) => urlLeitura));
   };
   const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (

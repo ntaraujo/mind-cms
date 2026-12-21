@@ -1,3 +1,4 @@
+import { Data } from "effect";
 import { z } from "zod";
 
 import { empresaIdSchema } from "./ids";
@@ -13,6 +14,11 @@ export type TipoMidia = z.infer<typeof tipoMidiaSchema>;
 
 export const arquivoMidiaIdSchema = z.string().min(1).brand<"ArquivoMidiaId">();
 export type ArquivoMidiaId = z.infer<typeof arquivoMidiaIdSchema>;
+
+export class FalhaEmissaoMidia extends Data.TaggedError("FalhaEmissaoMidia")<{
+  readonly arquivoId: ArquivoMidiaId;
+  readonly causa: unknown;
+}> {}
 
 export const nomeArquivoSchema = z.string().min(1);
 export type NomeArquivo = z.infer<typeof nomeArquivoSchema>;
