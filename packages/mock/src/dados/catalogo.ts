@@ -17,7 +17,7 @@ import {
   type Pilar,
   type PublicacaoAtualAulaParaIndice,
 } from "@mind/contrato";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import {
   exigir,
@@ -189,89 +189,126 @@ export type LeituraAcervoMock = (
   signal: AbortSignal,
 ) => Promise<Response>;
 
-export const lerAcervoComPrazo = async (
+/** A leitura de um arquivo do acervo falhou, foi abortada ou estourou o prazo. */
+export class FalhaLeituraAcervoMock extends Data.TaggedError(
+  "FalhaLeituraAcervoMock",
+)<{
+  readonly caminho: string;
+  readonly cause: unknown;
+}> {}
+
+/** O acervo respondeu sem o arquivo da legenda. */
+export class LegendaAcervoIndisponivelMock extends Data.TaggedError(
+  "LegendaAcervoIndisponivelMock",
+)<{
+  readonly caminho: string;
+  readonly status: number;
+}> {}
+
+export const lerAcervoComPrazo = (
   lerAcervo: LeituraAcervoMock,
   caminho: string,
   signal: AbortSignal | undefined,
-) => {
-  const prazo = AbortSignal.timeout(10_000);
-  const tentativa =
-    signal === undefined ? prazo : AbortSignal.any([prazo, signal]);
-  tentativa.throwIfAborted();
-  let interromper = () => {};
-  const interrupcao = new Promise<never>((_, rejeitar) => {
-    interromper = () => rejeitar(tentativa.reason);
-    tentativa.addEventListener("abort", interromper, { once: true });
+) =>
+  Effect.suspend(() => {
+    const prazo = AbortSignal.timeout(10_000);
+    const tentativa =
+      signal === undefined ? prazo : AbortSignal.any([prazo, signal]);
+    const falha = (cause: unknown) =>
+      new FalhaLeituraAcervoMock({ caminho, cause });
+    const abortada = Effect.suspend(() =>
+      tentativa.aborted ? Effect.fail(falha(tentativa.reason)) : Effect.void,
+    );
+    // O prazo ou o sinal de quem pediu encerram a leitura na hora, mesmo que
+    // a fonte do acervo não respeite o sinal.
+    const interrupcao = Effect.callback<never, FalhaLeituraAcervoMock>(
+      (retomar) => {
+        const aoAbortar = () => retomar(Effect.fail(falha(tentativa.reason)));
+        tentativa.addEventListener("abort", aoAbortar, { once: true });
+        return Effect.sync(() =>
+          tentativa.removeEventListener("abort", aoAbortar),
+        );
+      },
+    );
+    const leitura = Effect.gen(function* () {
+      const resposta = yield* Effect.tryPromise({
+        try: () => lerAcervo(caminho, tentativa),
+        catch: falha,
+      });
+      const corpo = resposta.body;
+      if (tentativa.aborted) {
+        if (corpo !== null)
+          yield* Effect.tryPromise({
+            try: () => corpo.cancel(tentativa.reason),
+            catch: falha,
+          });
+        return yield* Effect.fail(falha(tentativa.reason));
+      }
+      if (!resposta.ok) return { status: resposta.status, conteudo: null };
+      const partes: Uint8Array<ArrayBuffer>[] = [];
+      if (corpo !== null) {
+        yield* Effect.tryPromise({
+          try: () =>
+            corpo.pipeTo(
+              new WritableStream({
+                write(parte: Uint8Array<ArrayBuffer>) {
+                  partes.push(parte);
+                },
+              }),
+              { signal: tentativa },
+            ),
+          catch: falha,
+        });
+      }
+      yield* abortada;
+      const tipo = resposta.headers.get("content-type");
+      const conteudo =
+        tipo === null ? new Blob(partes) : new Blob(partes, { type: tipo });
+      return { status: resposta.status, conteudo };
+    });
+    return abortada.pipe(
+      Effect.andThen(leitura),
+      Effect.raceFirst(interrupcao),
+    );
   });
-  const leitura = async () => {
-    const resposta = await lerAcervo(caminho, tentativa);
-    if (tentativa.aborted) {
-      if (resposta.body !== null) await resposta.body.cancel(tentativa.reason);
-      tentativa.throwIfAborted();
-    }
-    if (!resposta.ok) return { status: resposta.status, conteudo: null };
-    const partes: Uint8Array<ArrayBuffer>[] = [];
-    if (resposta.body !== null) {
-      await resposta.body.pipeTo(
-        new WritableStream({
-          write(parte: Uint8Array<ArrayBuffer>) {
-            partes.push(parte);
-          },
-        }),
-        { signal: tentativa },
-      );
-    }
-    tentativa.throwIfAborted();
-    const tipo = resposta.headers.get("content-type");
-    const conteudo =
-      tipo === null ? new Blob(partes) : new Blob(partes, { type: tipo });
-    return { status: resposta.status, conteudo };
-  };
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: () => Promise.race([leitura(), interrupcao]),
-      // A rejeição segue intacta para quem chamou, como antes.
-      catch: (causa): unknown => causa,
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => tentativa.removeEventListener("abort", interromper)),
-      ),
-    ),
-  );
-};
 
-export const carregarLegendasIniciais = async (
+export const carregarLegendasIniciais = (
   lerAcervo: LeituraAcervoMock,
   catalogo: Catalogo,
-) => {
-  const legendas = new Map<ArquivoMidiaId, string | Error>();
-  const referencias = new Map<ArquivoMidiaId, Blob | Error>();
-  await Promise.all(
-    Array.from(catalogo.aulas.values(), async (aula) => {
-      const videos = aula.publicada.blocos.filter(
-        (bloco) => bloco.tipo === "video",
-      );
-      if (videos.length === 0) return;
-      await Effect.runPromise(
-        Effect.gen(function* () {
-          const resposta = yield* Effect.tryPromise({
-            try: () =>
-              lerAcervoComPrazo(
-                lerAcervo,
-                caminhoLegendas(aula.slug),
-                undefined,
-              ),
-            catch: (causa): unknown => causa,
-          });
+) =>
+  Effect.gen(function* () {
+    const legendas = new Map<ArquivoMidiaId, string | Error>();
+    const referencias = new Map<ArquivoMidiaId, Blob | Error>();
+    yield* Effect.forEach(
+      catalogo.aulas.values(),
+      (aula) => {
+        const videos = aula.publicada.blocos.filter(
+          (bloco) => bloco.tipo === "video",
+        );
+        if (videos.length === 0) return Effect.void;
+        const caminho = caminhoLegendas(aula.slug);
+        return Effect.gen(function* () {
+          const resposta = yield* lerAcervoComPrazo(
+            lerAcervo,
+            caminho,
+            undefined,
+          );
           if (resposta.conteudo === null)
-            return yield* Effect.fail(new Error(`HTTP ${resposta.status}`));
+            return yield* Effect.fail(
+              new LegendaAcervoIndisponivelMock({
+                caminho,
+                status: resposta.status,
+              }),
+            );
           const objeto = resposta.conteudo;
           const webvtt = yield* Effect.tryPromise({
             try: () => objeto.text(),
-            catch: (causa): unknown => causa,
+            catch: (cause) => new FalhaLeituraAcervoMock({ caminho, cause }),
           });
           return { objeto, webvtt };
         }).pipe(
+          // A falha de uma legenda fica registrada na própria legenda; as
+          // outras seguem.
           Effect.match({
             onSuccess: ({ objeto, webvtt }) => {
               for (const bloco of videos) {
@@ -289,12 +326,12 @@ export const carregarLegendasIniciais = async (
               }
             },
           }),
-        ),
-      );
-    }),
-  );
-  return { legendas, referencias };
-};
+        );
+      },
+      { concurrency: "unbounded", discard: true },
+    );
+    return { legendas, referencias };
+  });
 
 const montarCurso = (
   arquivos: ArquivosConteudo,
