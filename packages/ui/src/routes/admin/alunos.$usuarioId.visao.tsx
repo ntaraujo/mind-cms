@@ -22,6 +22,9 @@ import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDiaEHora, formatarPrazo } from "@/lib/formato";
 import { rotuloDaCamada } from "@/lib/painel";
 import { cn } from "@/lib/utils";
+import { chamar } from "@/contrato/erros";
+import { resultadoDe } from "@/lib/operacao-tela";
+import { TelaErro } from "@/componentes/estados";
 
 /**
  * Ver como aluno: o Início e a ordem do catálogo que a pessoa vê, lidos por
@@ -38,22 +41,29 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/visao")({
     stringify: ({ usuarioId }) => ({ usuarioId }),
   },
   loader: async ({ context: { cliente }, params: { usuarioId } }) => {
-    const membros = await cliente.identidade.membrosDaEmpresa();
-    const aluno = membros.find(
+    const leituraMembros = await chamar(cliente.identidade.membrosDaEmpresa());
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    if (!leituraMembros.ok)
+      return { ok: false, erro: leituraMembros.erro } as const;
+    const aluno = leituraMembros.valor.find(
       (membro) =>
         membro.usuarioId === usuarioId && membro.papeis.includes("aluno"),
     );
     if (aluno === undefined) throw notFound();
-    const [inicio, ordem, catalogo] = await Promise.all([
-      cliente.recomendacao.inicioDoAluno({ usuarioId }),
-      cliente.recomendacao.ordemCatalogoDoAluno({ usuarioId }),
-      cliente.conteudo.catalogo(),
-    ]);
-    const continuar =
-      inicio.continuar === null
-        ? null
-        : await cliente.conteudo.curso({ cursoId: inicio.continuar.cursoId });
-    return { aluno, inicio, ordem, catalogo, continuar };
+    const leitura = await resultadoDe(async () => {
+      const [inicio, ordem, catalogo] = await Promise.all([
+        cliente.recomendacao.inicioDoAluno({ usuarioId }),
+        cliente.recomendacao.ordemCatalogoDoAluno({ usuarioId }),
+        cliente.conteudo.catalogo(),
+      ]);
+      const continuar =
+        inicio.continuar === null
+          ? null
+          : await cliente.conteudo.curso({ cursoId: inicio.continuar.cursoId });
+      return { inicio, ordem, catalogo, continuar };
+    });
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    return { ok: true, aluno, ...leitura.valor } as const;
   },
   head: () => ({ meta: [{ title: "Ver como aluno · Painel da empresa" }] }),
   component: TelaVisao,
@@ -121,7 +131,18 @@ function Item({
 }
 
 function TelaVisao() {
-  const { aluno, inicio, ordem, catalogo, continuar } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Visao {...dados} />;
+}
+
+function Visao({
+  aluno,
+  inicio,
+  ordem,
+  catalogo,
+  continuar,
+}: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>) {
   // A Recomendação e o Conteúdo citam cursos, aulas e jornadas pelo id; a
   // tela junta o que veio, sem conferir se os módulos concordam (§2.3).
   const obrigatorios = juntarAoCatalogo(inicio.obrigatorios, catalogo.jornadas);

@@ -27,6 +27,7 @@ import {
   recorteDoEndereco,
 } from "../../lib/periodo-painel";
 import { cn } from "@/lib/utils";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/admin/dashboard")({
   validateSearch: recorteDoEndereco,
@@ -43,8 +44,9 @@ export const Route = createFileRoute("/admin/dashboard")({
       inicio: new Date(Date.parse(intervalo.inicio) - duracao).toISOString(),
       fim: intervalo.inicio,
     };
-    const [dashboard, dashboardAnterior, catalogo, eventos] = await Promise.all(
-      [
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
         // O admin lê só a própria empresa; o servidor decide qual é.
         cliente.metricas.dashboard({
           ...intervalo,
@@ -55,8 +57,10 @@ export const Route = createFileRoute("/admin/dashboard")({
         cliente.conteudo.catalogo(),
         // Eventos ao Vivo é dono do nome; Métricas só conta por id.
         cliente.eventosAoVivo.daEmpresa({}),
-      ],
+      ]),
     );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [dashboard, dashboardAnterior, catalogo, eventos] = leitura.valor;
     // Métricas devolve ids; os nomes são do Conteúdo, um curso por vez.
     const cursosComAbandono = [
       ...new Set(dashboard.aulasMaisAbandono.map((aula) => aula.cursoId)),
