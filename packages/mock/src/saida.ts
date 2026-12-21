@@ -996,11 +996,16 @@ export class SaidaEventos {
       Effect.suspend(() => ouvinte(fato, controlador.signal)),
       { signal: controlador.signal },
     );
-    const resultado = await Promise.race([execucao, prazo.promise]).finally(
-      () => {
-        clearTimeout(temporizador);
-        this.#tentativas.delete(fato);
-      },
+    // Nenhuma das duas rejeita: a execução devolve o Exit e o prazo só resolve.
+    const resultado = await Effect.runPromise(
+      Effect.promise(() => Promise.race([execucao, prazo.promise])).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            clearTimeout(temporizador);
+            this.#tentativas.delete(fato);
+          }),
+        ),
+      ),
     );
     if (resultado === "expirou") {
       return this.#registrarFalhas([
