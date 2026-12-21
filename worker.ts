@@ -15,7 +15,7 @@ export {
 } from "./packages/servidor/src/worker";
 
 export default {
-  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
+  fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
     const caminho = new URL(request.url).pathname;
     // O selo público ganha a prévia (tags e imagem) feita no servidor, porque
     // quem lê o link para mostrar a prévia não roda o JavaScript da página.
@@ -25,11 +25,8 @@ export default {
         ? atenderImagemSelo(request, env, selo.codigoSelo, (tarefa) =>
             ctx.waitUntil(tarefa),
           )
-        : atenderPreviaSelo(
-            request,
-            env,
-            selo.codigoSelo,
-            await interfaceSSR.fetch(request),
+        : atenderPreviaSelo(request, env, selo.codigoSelo, () =>
+            interfaceSSR.fetch(request),
           );
     }
     if (
