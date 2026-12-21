@@ -334,7 +334,9 @@ export const criarMidiaMock = (
             if (!context.papeis.includes("plataforma"))
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             const existe = yield* empresaExiste(input.empresaId).pipe(
-              Effect.mapError((causa) => new FalhaLeituraEmpresaMidia({ causa })),
+              Effect.mapError(
+                (causa) => new FalhaLeituraEmpresaMidia({ causa }),
+              ),
             );
             if (!existe) return yield* Effect.fail(errors.NAO_ENCONTRADO());
             const registro = buscarRegistro(input.arquivoId);
