@@ -150,11 +150,14 @@ export function SinoNotificacoes({
         ? "Avisos"
         : `Avisos, ${naoLidas} ${naoLidas === 1 ? "novo" : "novos"}`;
 
+  // Na própria página de avisos o sino fica marcado, como os itens do menu.
+  const naPaginaDeAvisos = caminho.startsWith("/notificacoes");
   const classe = cn(
     "relative h-11",
     naLateral
       ? itemDaLateral
       : "flex w-11 items-center justify-center rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+    naPaginaDeAvisos && "bg-card text-foreground",
   );
   const nome = naLateral ? (
     <span aria-hidden className={rotuloDaLateral}>
@@ -168,6 +171,7 @@ export function SinoNotificacoes({
     return (
       <Link
         to="/notificacoes"
+        aria-current={naPaginaDeAvisos ? "page" : undefined}
         aria-label={rotulo}
         title={rotulo}
         className={classe}
@@ -201,7 +205,12 @@ export function SinoNotificacoes({
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <PopoverTrigger aria-label={rotulo} title={rotulo} className={classe}>
+      <PopoverTrigger
+        aria-current={naPaginaDeAvisos ? "page" : undefined}
+        aria-label={rotulo}
+        title={rotulo}
+        className={classe}
+      >
         <Bell aria-hidden className="size-5 shrink-0" />
         {nome}
         {falha !== null ? (
