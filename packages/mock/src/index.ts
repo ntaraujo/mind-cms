@@ -24,6 +24,7 @@ export { MarkdownInvalidoMock } from "./dados/markdown";
 export { lerAcervoInicial } from "./acervo-inicial";
 export { carregarParticipantesDemonstracaoMock } from "./dados/participantes-demonstracao";
 export {
+  CargoDemonstracaoAusenteMock,
   montarPerfisIniciaisDemonstracao,
   perfilMarina,
 } from "./dados/perfis-iniciais-demonstracao";

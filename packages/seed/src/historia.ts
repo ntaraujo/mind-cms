@@ -89,7 +89,7 @@ export const montarHistoriaDemonstracao = (
       marcosPublicacao,
       empresas: empresasDemonstracao,
       participantes: participantesDemonstracao,
-      perfisIniciais: montarPerfisDaCarga(
+      perfisIniciais: yield* montarPerfisDaCarga(
         participantesDemonstracao,
         referencia,
       ),
