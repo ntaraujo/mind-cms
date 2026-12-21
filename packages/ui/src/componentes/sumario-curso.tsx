@@ -76,3 +76,48 @@ export function SumarioCurso({
     </nav>
   );
 }
+
+/**
+ * O sumário recolhido: uma barrinha por aula, agrupadas por módulo, com a
+ * aula aberta em destaque e as concluídas marcadas. É só o desenho; os nomes
+ * e os links ficam no sumário que abre por cima dela.
+ */
+export function FaixaSumario({
+  curso,
+  progresso,
+  aulaAtual,
+}: {
+  curso: CursoDetalhe;
+  progresso: ProgressoCurso;
+  aulaAtual: AulaId;
+}) {
+  const concluidas = new Set(
+    progresso.aulas
+      .filter((aula) => aula.situacao === "concluida")
+      .map((aula) => aula.aulaId),
+  );
+  return (
+    <div
+      aria-hidden
+      className="flex w-11 flex-col items-center gap-3 rounded-cartao bg-card py-4 @5xl/aula:hidden"
+    >
+      {curso.modulos.map((modulo) => (
+        <div key={modulo.id} className="flex flex-col items-center gap-1.5">
+          {modulo.aulas.map((aula) => (
+            <span
+              key={aula.id}
+              className={cn(
+                "h-1.5 rounded-pilula",
+                aula.id === aulaAtual
+                  ? "w-6 bg-coral"
+                  : concluidas.has(aula.id)
+                    ? "w-4 bg-check"
+                    : "w-4 bg-cinza-100",
+              )}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
