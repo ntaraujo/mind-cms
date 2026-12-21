@@ -2,7 +2,7 @@
 
 Este documento acompanha `roteiros-aulas.json`. Cada seção usa o slug da aula e preserva a duração estimada e as referências do roteiro editorial correspondente.
 
-As aulas de Flow, Focus e Mastery incorporam ampliações aprovadas nas propostas editoriais `issue-154-flow-ampliado.json`, `issue-154-focus-ampliado.json` e `issue-154-mastery-ampliado.json`. Os acréscimos incluem exemplos e orientações de aplicação; as referências de cada seção são as registradas nos roteiros originais. A aula Produtividade 01 apresenta quatro opções no visual do slide 5.
+O arquivo versionado `roteiros-aulas.json` é a fonte canônica das aulas de Flow, Focus e Mastery. As ampliações de Flow e Focus foram registradas na revisão [a0cace8](https://github.com/ntaraujo/mind-cms/commit/a0cace85831b4e59e0ad6bc5787e15bf0c4b954d), e as de Mastery na revisão [c106a1c](https://github.com/ntaraujo/mind-cms/commit/c106a1cb273d3c50eb79e8e1fb1e32722c31608f). O estado consolidado com os ajustes editoriais está em [1ff1f75](https://github.com/ntaraujo/mind-cms/commit/1ff1f7522e52d01aa6d6b66a2a6d2d37169530d8). Os acréscimos incluem exemplos e orientações de aplicação; as referências de cada seção são as registradas nos roteiros originais. A aula Produtividade 01 apresenta quatro opções no visual do slide 5.
 
 As durações abaixo são metas editoriais dos roteiros originais, anteriores aos acréscimos, incluindo as pausas neles descritas. A duração efetiva dos áudios, slides e arquivos finais depende da medição dos artefatos produzidos. As metas não representam a duração medida das versões ampliadas.
 
