@@ -15,6 +15,8 @@ import {
   type ResultadoPorPilarBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
+import type { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import {
   agregarBemEstarMock,
@@ -48,7 +50,9 @@ export const criarMockBemEstar = (
     readonly executarCheckin: (
       contexto: ContextoAutenticado,
       consentimentoId: ConsentimentoId,
-      confirmar: (capacidade: object) => CheckinRegistrado,
+      confirmar: (
+        capacidade: object,
+      ) => Effect.Effect<CheckinRegistrado, ORPCError<string, unknown>>,
     ) => Promise<
       | { readonly estado: "sem_consentimento" }
       | { readonly estado: "confirmado"; readonly resultado: CheckinRegistrado }
@@ -215,97 +219,108 @@ export const criarMockBemEstar = (
         const resultado = await executarCheckin(
           context,
           input.consentimentoId,
-          (capacidade) => {
-            if (input.questionarioId !== questionario.id) {
-              throw errors.CONFLITO({
-                message: "Este questionário não está ativo",
-              });
-            }
-            const pendente = momentoPendente(context);
-            if (pendente === null) {
-              throw errors.CONFLITO({
-                message: "Não há check-in para responder agora",
-              });
-            }
-            const respostas = new Map<PerguntaBemEstarId, number>();
-            const totais: Record<Pilar, { soma: number; quantidade: number }> =
-              {
+          (capacidade) =>
+            Effect.gen(function* () {
+              if (input.questionarioId !== questionario.id) {
+                return yield* Effect.fail(
+                  errors.CONFLITO({
+                    message: "Este questionário não está ativo",
+                  }),
+                );
+              }
+              const pendente = momentoPendente(context);
+              if (pendente === null) {
+                return yield* Effect.fail(
+                  errors.CONFLITO({
+                    message: "Não há check-in para responder agora",
+                  }),
+                );
+              }
+              const respostas = new Map<PerguntaBemEstarId, number>();
+              const totais: Record<
+                Pilar,
+                { soma: number; quantidade: number }
+              > = {
                 flow: { soma: 0, quantidade: 0 },
                 focus: { soma: 0, quantidade: 0 },
                 mastery: { soma: 0, quantidade: 0 },
               };
-            for (const resposta of input.respostas) {
-              const pergunta = questionario.perguntas.find(
-                (item) => item.id === resposta.perguntaId,
-              );
-              if (
-                pergunta === undefined ||
-                respostas.has(resposta.perguntaId) ||
-                resposta.valor < pergunta.escala.minimo ||
-                resposta.valor > pergunta.escala.maximo
-              ) {
-                throw errors.ENTRADA_INVALIDA({
-                  message: "Resposta fora do questionário ou da escala",
-                });
+              for (const resposta of input.respostas) {
+                const pergunta = questionario.perguntas.find(
+                  (item) => item.id === resposta.perguntaId,
+                );
+                if (
+                  pergunta === undefined ||
+                  respostas.has(resposta.perguntaId) ||
+                  resposta.valor < pergunta.escala.minimo ||
+                  resposta.valor > pergunta.escala.maximo
+                ) {
+                  return yield* Effect.fail(
+                    errors.ENTRADA_INVALIDA({
+                      message: "Resposta fora do questionário ou da escala",
+                    }),
+                  );
+                }
+                respostas.set(resposta.perguntaId, resposta.valor);
+                const pilar = totais[pergunta.pilar];
+                pilar.soma += resposta.valor;
+                pilar.quantidade += 1;
               }
-              respostas.set(resposta.perguntaId, resposta.valor);
-              const pilar = totais[pergunta.pilar];
-              pilar.soma += resposta.valor;
-              pilar.quantidade += 1;
-            }
-            if (respostas.size !== questionario.perguntas.length) {
-              throw errors.ENTRADA_INVALIDA({
-                message: "Responda todas as perguntas do check-in",
+              if (respostas.size !== questionario.perguntas.length) {
+                return yield* Effect.fail(
+                  errors.ENTRADA_INVALIDA({
+                    message: "Responda todas as perguntas do check-in",
+                  }),
+                );
+              }
+              const { empresaId, usuarioId } = context;
+              const { momento, jornadaId } = pendente;
+              const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
+                soma / quantidade;
+              const agora = new Date();
+              const registro: CheckinRegistrado = {
+                id: checkinIdSchema.parse(crypto.randomUUID()),
+                momento,
+                respondidoEm: agora.toISOString(),
+              };
+              const observacao = {
+                empresaId,
+                usuarioId,
+                jornadaId,
+                em: registro.respondidoEm,
+                resultadoPorPilar: {
+                  flow: media(totais.flow),
+                  focus: media(totais.focus),
+                  mastery: media(totais.mastery),
+                },
+              };
+              const checkin = {
+                empresaId: context.empresaId,
+                usuarioId: context.usuarioId,
+                registro,
+                respostas,
+                resultados: {
+                  flow: media(totais.flow),
+                  focus: media(totais.focus),
+                  mastery: media(totais.mastery),
+                },
+              };
+              const titular = autenticarTitular(capacidade);
+              if (
+                titular === null ||
+                titular.empresaId !== empresaId ||
+                titular.usuarioId !== usuarioId ||
+                !consumirTitular(capacidade)
+              )
+                return yield* Effect.fail(errors.NAO_AUTENTICADO());
+              saida.registrarCheckin(celula, checkin, observacao, agora, {
+                checkinId: registro.id,
+                usuarioId: context.usuarioId,
+                questionarioId: questionario.id,
+                momento,
               });
-            }
-            const { empresaId, usuarioId } = context;
-            const { momento, jornadaId } = pendente;
-            const media = ({ soma, quantidade }: (typeof totais)[Pilar]) =>
-              soma / quantidade;
-            const agora = new Date();
-            const registro: CheckinRegistrado = {
-              id: checkinIdSchema.parse(crypto.randomUUID()),
-              momento,
-              respondidoEm: agora.toISOString(),
-            };
-            const observacao = {
-              empresaId,
-              usuarioId,
-              jornadaId,
-              em: registro.respondidoEm,
-              resultadoPorPilar: {
-                flow: media(totais.flow),
-                focus: media(totais.focus),
-                mastery: media(totais.mastery),
-              },
-            };
-            const checkin = {
-              empresaId: context.empresaId,
-              usuarioId: context.usuarioId,
-              registro,
-              respostas,
-              resultados: {
-                flow: media(totais.flow),
-                focus: media(totais.focus),
-                mastery: media(totais.mastery),
-              },
-            };
-            const titular = autenticarTitular(capacidade);
-            if (
-              titular === null ||
-              titular.empresaId !== empresaId ||
-              titular.usuarioId !== usuarioId ||
-              !consumirTitular(capacidade)
-            )
-              throw errors.NAO_AUTENTICADO();
-            saida.registrarCheckin(celula, checkin, observacao, agora, {
-              checkinId: registro.id,
-              usuarioId: context.usuarioId,
-              questionarioId: questionario.id,
-              momento,
-            });
-            return registro;
-          },
+              return registro;
+            }),
         );
         if (resultado.estado === "sem_consentimento")
           throw errors.SEM_PERMISSAO({
