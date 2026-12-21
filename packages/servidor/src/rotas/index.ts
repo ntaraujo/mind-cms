@@ -138,7 +138,7 @@ export const criarRouter = (
       (contexto, pedidoId) =>
         executar(verificarPedidoExclusao(contexto, pedidoId)),
       autorizar,
-      createRouterClient(cargos),
+      createRouterClient(cargos, { context: { capacidadeServico: null } }),
     ),
     ...rotasRedefinicaoSenha(redefinicaoSenha, borda.resolver),
     vinculoPorFato: criarRotaVinculoAuditada(
@@ -172,6 +172,7 @@ export const criarRouter = (
     });
     const empresas = createRouterClient(
       criarRotasEmpresas(autenticada, midia.abrirBanco),
+      { context: { capacidadeServico: null } },
     );
     return Effect.tryPromise({
       try: async (signal) =>
@@ -219,6 +220,7 @@ export const criarRouter = (
         { ...midia, autorizarCatalogo },
         resolverEmpresa,
       ),
+      { context: { capacidadeServico: null } },
     );
     return (
       await cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 })
@@ -236,6 +238,7 @@ export const criarRouter = (
             resolverPacote,
             lerMidia,
           }),
+          { context: { capacidadeServico: null } },
         );
         return (
           await conteudo.conteudo.autorizarMidia({ arquivosIds: [arquivoId] })
@@ -251,7 +254,9 @@ export const criarRouter = (
     { ...midia, autorizarCatalogo },
     resolverEmpresa,
   );
-  const clienteMidia = createRouterClient(rotasMidia);
+  const clienteMidia = createRouterClient(rotasMidia, {
+    context: { capacidadeServico: null },
+  });
   const eventosAoVivo = criarRotasAoVivo(definidores, {
     banco: midia.abrirBanco,
     qr,
@@ -266,7 +271,9 @@ export const criarRouter = (
             : new Error("Falha ao confirmar gravação em Mídia", { cause }),
       }),
   });
-  const clienteEventosAoVivo = createRouterClient(eventosAoVivo);
+  const clienteEventosAoVivo = createRouterClient(eventosAoVivo, {
+    context: { capacidadeServico: null },
+  });
   const privacidade = criarRotasPrivacidade(
     borda.resolver,
     executar,
@@ -292,9 +299,11 @@ export const criarRouter = (
     resolverPacote,
     lerMidia,
   });
-  const clienteConteudo = createRouterClient(conteudo.conteudo);
+  const clienteConteudo = createRouterClient(conteudo.conteudo, {
+    context: { capacidadeServico: null },
+  });
   const configuracaoProgresso = criarConfiguracaoProgresso(() =>
-    createRouterClient(configuracao),
+    createRouterClient(configuracao, { context: { capacidadeServico: null } }),
   );
   const reflexaoProgresso = criarPortasReflexaoProgresso(
     clienteConteudo,
@@ -444,6 +453,7 @@ export const criarRouter = (
                   resolverPacote,
                   lerMidia,
                 }).conteudoVersoes,
+                { context: { capacidadeServico: null } },
               );
               return cliente.fontesAutorizadas(undefined, { signal });
             },

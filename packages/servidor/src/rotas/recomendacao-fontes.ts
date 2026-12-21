@@ -33,9 +33,15 @@ export const criarLeiturasRecomendacao = (
   lerAtribuicoes: LerAtribuicoesRecomendacao,
   empresas: Pick<ClienteContrato["empresas"], "configuracao">,
 ) => {
-  const conteudo = createRouterClient(rotas.conteudo);
-  const eventos = createRouterClient(rotas.eventos);
-  const identidade = createRouterClient(rotas.identidade);
+  const conteudo = createRouterClient(rotas.conteudo, {
+    context: { capacidadeServico: null },
+  });
+  const eventos = createRouterClient(rotas.eventos, {
+    context: { capacidadeServico: null },
+  });
+  const identidade = createRouterClient(rotas.identidade, {
+    context: { capacidadeServico: null },
+  });
 
   const ler = (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
     Effect.gen(function* () {
