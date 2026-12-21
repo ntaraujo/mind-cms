@@ -29,12 +29,18 @@ export function PorQueEstouVendo({
   itemId,
   origem,
   assunto,
+  forma,
 }: {
   cliente: ClienteContrato;
   itemId: string;
   origem: Origem;
   /** Do que se trata, para o título do diálogo e o leitor de tela. */
   assunto: string;
+  /**
+   * `botao` escreve a pergunta; `icone` mostra só o ícone, para telas com
+   * vários itens, onde a pergunta repetida em cada um vira ruído.
+   */
+  forma: "botao" | "icone";
 }) {
   const [explicacao, setExplicacao] = useState<Explicacao>({
     fase: "fechada",
@@ -67,11 +73,27 @@ export function PorQueEstouVendo({
     >
       <DialogTrigger asChild>
         {/* Acima do link que cobre o cartão de curso, para o clique abrir o diálogo. */}
-        <Button variant="ghost" size="sm" className="relative z-10 w-fit px-3">
-          <CircleHelp aria-hidden />
-          Por que estou vendo isso?
-          <span className="sr-only"> ({assunto})</span>
-        </Button>
+        {forma === "botao" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="relative z-10 w-fit px-3"
+          >
+            <CircleHelp aria-hidden />
+            Por que estou vendo isso?
+            <span className="sr-only"> ({assunto})</span>
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Por que estou vendo isso?"
+            aria-label={`Por que estou vendo isso? (${assunto})`}
+            className="relative z-10 shrink-0 text-current opacity-70 hover:bg-current/10 hover:opacity-100"
+          >
+            <CircleHelp aria-hidden />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
