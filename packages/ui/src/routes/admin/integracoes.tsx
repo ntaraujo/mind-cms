@@ -145,7 +145,10 @@ function CampoSegredo({
   valor: string;
   aoMudar: (valor: string) => void;
 }) {
-  const [copiado, setCopiado] = useState(false);
+  const [copia, setCopia] = useState<
+    | { readonly estado: "parado" | "copiado" }
+    | { readonly estado: "falhou"; readonly motivo: string }
+  >({ estado: "parado" });
   const ajuda = useId();
   return (
     <div className="flex flex-col gap-2">
@@ -159,7 +162,7 @@ function CampoSegredo({
           aria-describedby={ajuda}
           value={valor}
           onChange={(evento) => {
-            setCopiado(false);
+            setCopia({ estado: "parado" });
             aoMudar(evento.target.value);
           }}
           required
@@ -170,7 +173,7 @@ function CampoSegredo({
             type="button"
             variant="outline"
             onClick={() => {
-              setCopiado(false);
+              setCopia({ estado: "parado" });
               aoMudar(gerarSegredo());
             }}
           >
@@ -181,16 +184,27 @@ function CampoSegredo({
             variant="outline"
             disabled={valor === ""}
             onClick={() =>
-              void navigator.clipboard
-                .writeText(valor)
-                .then(() => setCopiado(true))
+              void Effect.runPromise(
+                daPromessa(() => navigator.clipboard.writeText(valor)).pipe(
+                  Effect.match({
+                    onFailure: (falha) =>
+                      setCopia({ estado: "falhou", motivo: falha.message }),
+                    onSuccess: () => setCopia({ estado: "copiado" }),
+                  }),
+                ),
+              )
             }
           >
             <Copy aria-hidden />
-            {copiado && valor !== "" ? "Copiado" : "Copiar"}
+            {copia.estado === "copiado" && valor !== "" ? "Copiado" : "Copiar"}
           </Button>
         </div>
       </div>
+      {copia.estado === "falhou" ? (
+        <p role="alert" className="text-sm font-bold">
+          Não deu para copiar o segredo: {copia.motivo}
+        </p>
+      ) : null}
       <p id={ajuda} className="text-sm text-muted-foreground">
         Cada envio vai assinado com este segredo. Guarde-o no sistema que recebe
         os eventos: depois de salvo, ele não aparece mais aqui.
