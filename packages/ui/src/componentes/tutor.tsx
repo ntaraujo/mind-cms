@@ -293,6 +293,7 @@ export function PainelTutor({
   const [uso, setUso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [apagando, setApagando] = useState(false);
+  const [apagamentoEmAndamento, setApagamentoEmAndamento] = useState(false);
   const fimRef = useRef<HTMLDivElement>(null);
   const idCampo = useId();
 
@@ -415,28 +416,33 @@ export function PainelTutor({
   };
 
   const apagar = async () => {
-    if (conversaId === null) return;
-    const resultado = await chamar(
-      cliente.tutor.apagarConversa({ conversaId }),
-    );
-    setApagando(false);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos apagar a conversa: ${resultado.mensagem}`);
-      return;
-    }
-    // A conversa só sai da tela quando o apagamento ficou agendado.
-    if (resultado.valor.agenda === "falhou") {
-      setErro(
-        "Não conseguimos agendar o apagamento da conversa. Ela continua guardada; tente apagar de novo.",
+    if (conversaId === null || apagamentoEmAndamento) return;
+    setApagamentoEmAndamento(true);
+    try {
+      const resultado = await chamar(
+        cliente.tutor.apagarConversa({ conversaId }),
       );
-      return;
+      setApagando(false);
+      if (!resultado.ok) {
+        setErro(`Não conseguimos apagar a conversa: ${resultado.mensagem}`);
+        return;
+      }
+      // A conversa só sai da tela quando o apagamento ficou agendado.
+      if (resultado.valor.agenda === "falhou") {
+        setErro(
+          "Não conseguimos agendar o apagamento da conversa. Ela continua guardada; tente apagar de novo.",
+        );
+        return;
+      }
+      setConversaId(null);
+      setTrocas([]);
+      setUso(null);
+    } finally {
+      setApagamentoEmAndamento(false);
     }
-    setConversaId(null);
-    setTrocas([]);
-    setUso(null);
   };
 
-  const ocupado = fase !== "livre";
+  const ocupado = fase !== "livre" || apagamentoEmAndamento;
   const podeEnviar = estado.fase === "pronto" && !ocupado;
 
   return (
@@ -574,7 +580,11 @@ export function PainelTutor({
             <DialogClose asChild>
               <Button variant="outline">Manter</Button>
             </DialogClose>
-            <Button variant="destructive" onClick={() => void apagar()}>
+            <Button
+              variant="destructive"
+              disabled={apagamentoEmAndamento}
+              onClick={() => void apagar()}
+            >
               Apagar conversa
             </Button>
           </DialogFooter>
