@@ -150,6 +150,54 @@ const textoDoPrazo = (dias: number): string => {
   return `${dias} dias`;
 };
 
+/**
+ * Uma frase sobre o dia da pessoa, do mais urgente ao mais leve: prazo de
+ * obrigatório, encontro hoje, aula em andamento. Sem nada disso, não há frase.
+ */
+const fraseDoDia = ({
+  prazos,
+  inicioEncontro,
+  continuar,
+}: {
+  prazos: readonly string[];
+  inicioEncontro: string | null;
+  continuar: {
+    titulo: string;
+    duracaoMinutos: number;
+    progresso: ProgressoAula;
+  } | null;
+}): string | null => {
+  if (prazos.length > 0) {
+    const dias = Math.min(...prazos.map(diasAte));
+    const cursos =
+      prazos.length === 1
+        ? "1 curso obrigatório"
+        : `${prazos.length} cursos obrigatórios`;
+    const quando =
+      dias < 0
+        ? "com prazo vencido"
+        : dias === 0
+          ? "com prazo hoje"
+          : dias === 1
+            ? "com prazo amanhã"
+            : `com prazo em ${dias} dias`;
+    return `Você tem ${cursos} ${quando}.`;
+  }
+  if (inicioEncontro !== null && ehHoje(inicioEncontro)) {
+    return `Hoje tem encontro às ${formatarHora(inicioEncontro)}.`;
+  }
+  if (continuar === null) return null;
+  if (continuar.progresso.tipo === "video") {
+    const minutos = Math.ceil(
+      continuar.duracaoMinutos * (1 - continuar.progresso.fracaoAssistida),
+    );
+    if (minutos > 0) {
+      return `Faltam ${formatarDuracao(minutos)} para terminar “${continuar.titulo}”.`;
+    }
+  }
+  return `Você parou em “${continuar.titulo}”.`;
+};
+
 const textoAndamento = (progresso: ProgressoAula): string => {
   switch (progresso.tipo) {
     case "texto":
@@ -216,6 +264,28 @@ function TelaInicio() {
     .filter(({ total }) => total > 0);
   const nadaEmAndamento =
     inicio.obrigatorios.length === 0 && continuar === null;
+  const frase = fraseDoDia({
+    prazos: inicio.obrigatorios.map((obrigatorio) => obrigatorio.prazo),
+    inicioEncontro:
+      inicio.proximoEvento === null ? null : inicio.proximoEvento.evento.inicio,
+    continuar:
+      continuar === null
+        ? null
+        : {
+            titulo: continuar.aula.aula.titulo,
+            duracaoMinutos: continuar.aula.aula.duracaoMinutos,
+            progresso: continuar.progressoAula,
+          },
+  });
+
+  const subtitulo =
+    frase !== null
+      ? frase
+      : nadaEmAndamento
+        ? inicio.recomendados.length > 0
+          ? "Comece por uma das trilhas sugeridas abaixo. Uma aula por vez já conta."
+          : "Escolha um curso no catálogo para começar. Uma aula por vez já conta."
+        : null;
 
   return (
     <div className="flex flex-col gap-12 pt-4 md:pt-6">
@@ -224,13 +294,11 @@ function TelaInicio() {
           {saudacao(new Date())}, {primeiroNome}
           <span className="text-coral">.</span>
         </h1>
-        <p className="leitura text-corpo text-muted-foreground">
-          {!nadaEmAndamento
-            ? "Aqui está o que vem a seguir, na ordem em que faz mais sentido."
-            : inicio.recomendados.length > 0
-              ? "Comece por uma das trilhas sugeridas abaixo. Uma aula por vez já conta."
-              : "Escolha um curso no catálogo para começar. Uma aula por vez já conta."}
-        </p>
+        {subtitulo === null ? null : (
+          <p className="leitura text-corpo text-muted-foreground">
+            {subtitulo}
+          </p>
+        )}
       </header>
 
       {perfilInicial.estado === "pendente" ? (
@@ -263,25 +331,23 @@ function TelaInicio() {
               titulo="De onde você parou"
               tamanho="principal"
             >
-              <article className="superficie-escura relative flex flex-col gap-6 overflow-hidden rounded-cartao bg-dark p-6 text-light md:flex-row md:items-end md:justify-between md:p-8">
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <EtiquetaJornada
-                      pilar={continuar.aula.curso.jornada.pilar}
-                      nome={continuar.aula.curso.jornada.nome}
-                      tema={continuar.aula.curso.jornada.tema}
-                      className="bg-card"
-                    />
-                    <div className="-mt-2 -mr-2">
-                      <PorQueEstouVendo
-                        forma="icone"
-                        cliente={cliente}
-                        itemId={`continuar:${continuar.aula.aula.id}`}
-                        origem={continuar.origem}
-                        assunto={`a aula ${continuar.aula.aula.titulo} para continuar`}
-                      />
-                    </div>
-                  </div>
+              <article className="superficie-escura relative flex flex-col gap-3 overflow-hidden rounded-cartao bg-dark p-6 text-light md:p-8">
+                <div className="absolute top-3 right-3 md:top-5 md:right-5">
+                  <PorQueEstouVendo
+                    forma="icone"
+                    cliente={cliente}
+                    itemId={`continuar:${continuar.aula.aula.id}`}
+                    origem={continuar.origem}
+                    assunto={`a aula ${continuar.aula.aula.titulo} para continuar`}
+                  />
+                </div>
+                <div className="flex flex-col gap-3 pr-10">
+                  <EtiquetaJornada
+                    pilar={continuar.aula.curso.jornada.pilar}
+                    nome={continuar.aula.curso.jornada.nome}
+                    tema={continuar.aula.curso.jornada.tema}
+                    className="w-fit bg-card"
+                  />
                   <p className="text-sm text-cinza-100">
                     {continuar.aula.curso.titulo} · Módulo{" "}
                     {continuar.aula.modulo.posicao}
@@ -298,23 +364,28 @@ function TelaInicio() {
                     {formatarDuracao(continuar.aula.aula.duracaoMinutos)} ·{" "}
                     {textoAndamento(continuar.progressoAula)}
                   </p>
+                </div>
+                <div className="flex flex-col gap-4 pt-2 md:flex-row md:items-center md:gap-6">
                   {continuar.progressoAula.tipo === "video" ? (
                     <BarraProgresso
                       fracao={continuar.progressoAula.fracaoAssistida}
                       pilar={continuar.aula.curso.jornada.pilar}
                       rotulo="Quanto do vídeo você já assistiu"
-                      className="max-w-sm bg-cinza-300 outline-cinza-200 *:data-[slot=progress-indicator]:border-cinza-300 *:data-[slot=progress-indicator]:bg-light"
+                      className="flex-1 bg-cinza-300 outline-cinza-200 *:data-[slot=progress-indicator]:border-cinza-300 *:data-[slot=progress-indicator]:bg-light"
                     />
                   ) : null}
+                  <Link
+                    to="/aulas/$aulaId"
+                    params={{ aulaId: continuar.aula.aula.id }}
+                    className={cn(
+                      buttonVariants({ variant: "secondary" }),
+                      "w-full md:ml-auto md:w-auto",
+                    )}
+                  >
+                    <PlayCircle aria-hidden />
+                    Continuar aula
+                  </Link>
                 </div>
-                <Link
-                  to="/aulas/$aulaId"
-                  params={{ aulaId: continuar.aula.aula.id }}
-                  className={buttonVariants({ variant: "secondary" })}
-                >
-                  <PlayCircle aria-hidden />
-                  Continuar aula
-                </Link>
               </article>
             </Secao>
           )}
