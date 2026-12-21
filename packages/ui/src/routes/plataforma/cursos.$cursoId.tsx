@@ -460,16 +460,15 @@ function Curso() {
     );
   }
 
+  /** `aulasDoModulo` é a lista que a tela mostra, já na ordem. */
   async function moverAula(
     modulo: ModuloEditor,
+    aulasDoModulo: readonly AulaEditor[],
     aula: AulaEditor,
     direcao: -1 | 1,
   ) {
     if (emOperacao.current) return;
-    const grupo = aulas.find((item) => item.moduloId === modulo.id);
-    if (grupo === undefined)
-      throw new Error("Aulas do módulo não foram carregadas");
-    const ordenadas = [...grupo.itens].sort((a, b) => a.posicao - b.posicao);
+    const ordenadas = [...aulasDoModulo];
     const origem = ordenadas.findIndex((item) => item.id === aula.id);
     const destino = origem + direcao;
     const vizinha = ordenadas[destino];
@@ -531,8 +530,12 @@ function Curso() {
               { signal },
             ),
         );
+        // A aula pode ter sido excluída desde a última leitura.
         const atual = atuais.find((item) => item.id === aula.id);
-        if (atual === undefined) throw new Error("Aula não encontrada.");
+        if (atual === undefined) {
+          setErro(new Error("Aula não encontrada."));
+          return;
+        }
         setAulas((grupos) =>
           grupos.map((grupo) =>
             grupo.moduloId === modulo.id ? { ...grupo, itens: atuais } : grupo,
@@ -807,7 +810,9 @@ function Curso() {
                             variant="outline"
                             aria-label={`Subir aula ${indiceAula + 1}: ${aula.rascunho.titulo}, módulo ${indice + 1}: ${modulo.titulo}`}
                             disabled={ocupado || indiceAula === 0}
-                            onClick={() => void moverAula(modulo, aula, -1)}
+                            onClick={() =>
+                              void moverAula(modulo, ordenadas, aula, -1)
+                            }
                           >
                             Subir aula
                           </Button>
@@ -817,7 +822,9 @@ function Curso() {
                             disabled={
                               ocupado || indiceAula === ordenadas.length - 1
                             }
-                            onClick={() => void moverAula(modulo, aula, 1)}
+                            onClick={() =>
+                              void moverAula(modulo, ordenadas, aula, 1)
+                            }
                           >
                             Descer aula
                           </Button>
