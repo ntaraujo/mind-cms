@@ -5,7 +5,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Data, Effect } from "effect";
 import {
   Link,
   createFileRoute,
@@ -59,7 +58,7 @@ import {
 } from "@/componentes/ui/sheet";
 import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
-import { daPromessa } from "@/lib/operacao-tela";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
@@ -186,11 +185,6 @@ function Etapa({
 const TOPO_FIXO = 120;
 /** Folga para contar como fim da página mesmo com arredondamento de pixels. */
 const FOLGA_FIM = 8;
-
-/** O avanço do vídeo não foi registrado; a causa é a original. */
-class AvancoNaoRegistrado extends Data.TaggedError("AvancoNaoRegistrado")<{
-  readonly cause: unknown;
-}> {}
 
 interface EtapaLida {
   readonly passo: Passo;
@@ -357,54 +351,43 @@ function TelaAula() {
 
   const concluirTexto = async () => {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        const resultado = yield* Effect.tryPromise({
-          try: () =>
-            chamar(cliente.progresso.concluirAulaTexto({ aulaId: aula.id })),
-          catch: (causa) =>
-            new Error(
-              "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
-              { cause: causa },
-            ),
-        });
-        if (!resultado.ok) {
-          return yield* Effect.fail(
-            new Error(
-              `Não conseguimos concluir a aula: ${resultado.mensagem}`,
-              {
-                cause: resultado,
-              },
-            ),
-          );
-        }
-        atualizar(aula.id, (atual) => ({
-          ...atual,
-          confirmada: true,
-        }));
-        aoEmitir(resultado.valor.certificadosEmitidos);
-        yield* Effect.tryPromise({
-          try: () => router.invalidate(),
-          catch: (causa) =>
-            new Error(
-              "A aula foi concluída, mas não conseguimos atualizar os dados.",
-              { cause: causa },
-            ),
-        });
-        atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
-        if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
-      }).pipe(
-        Effect.catch((erro) =>
-          Effect.sync(() => {
-            atualizar(aula.id, (atual) => ({
-              ...atual,
-              concluindo: false,
-              erro,
-            }));
-          }),
-        ),
-      ),
+    const falhar = (erro: Error) =>
+      atualizar(aula.id, (atual) => ({ ...atual, concluindo: false, erro }));
+    const chamada = await resultadoDe(() =>
+      chamar(cliente.progresso.concluirAulaTexto({ aulaId: aula.id })),
     );
+    if (!chamada.ok) {
+      falhar(
+        new Error(
+          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+          { cause: chamada.falha },
+        ),
+      );
+      return;
+    }
+    const resultado = chamada.valor;
+    if (!resultado.ok) {
+      falhar(
+        new Error(`Não conseguimos concluir a aula: ${resultado.mensagem}`, {
+          cause: resultado,
+        }),
+      );
+      return;
+    }
+    atualizar(aula.id, (atual) => ({ ...atual, confirmada: true }));
+    aoEmitir(resultado.valor.certificadosEmitidos);
+    const atualizacao = await resultadoDe(() => router.invalidate());
+    if (!atualizacao.ok) {
+      falhar(
+        new Error(
+          "A aula foi concluída, mas não conseguimos atualizar os dados.",
+          { cause: atualizacao.falha },
+        ),
+      );
+      return;
+    }
+    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+    if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
   };
 
   return (
@@ -490,42 +473,26 @@ function ConteudoAula({
         trechosPreparados,
       ),
     );
-    return Effect.runPromise(
-      Effect.tryPromise({
-        try: async () => {
-          const resposta = await registro;
-          if (!resposta.ok) {
-            aoFalharAvanco({
-              ...dados,
-              trechos: await trechosPreparados,
-              mensagem: resposta.mensagem,
-            });
-            return false;
-          }
-          const { resultado, origem, sequencia } = resposta.valor;
-          aoProjetar({ progresso: resultado.progresso, origem, sequencia });
-          aoEmitir(resultado.certificadosEmitidos);
-          if (resultado.progresso.situacao !== progresso.situacao)
-            void router.invalidate();
-          return true;
-        },
-        catch: (causa) => new AvancoNaoRegistrado({ cause: causa }),
-      }).pipe(
-        Effect.catch((falha) =>
-          daPromessa(async () => {
-            aoFalharAvanco({
-              ...dados,
-              trechos: await trechosPreparados,
-              mensagem:
-                falha.cause instanceof Error
-                  ? falha.cause.message
-                  : String(falha.cause),
-            });
-            return false;
-          }),
-        ),
-      ),
-    );
+    const falhar = async (mensagem: string) => {
+      aoFalharAvanco({ ...dados, trechos: await trechosPreparados, mensagem });
+      return false;
+    };
+    const tratar = async (
+      chamada: Awaited<
+        ReturnType<typeof resultadoDe<Awaited<typeof registro>>>
+      >,
+    ) => {
+      if (!chamada.ok) return falhar(motivoDe(chamada.falha));
+      const resposta = chamada.valor;
+      if (!resposta.ok) return falhar(resposta.mensagem);
+      const { resultado, origem, sequencia } = resposta.valor;
+      aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+      aoEmitir(resultado.certificadosEmitidos);
+      if (resultado.progresso.situacao !== progresso.situacao)
+        void router.invalidate();
+      return true;
+    };
+    return resultadoDe(() => registro).then(tratar);
   };
   const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Search } from "lucide-react";
-import { Data, Effect } from "effect";
 
 import { pilarSchema, type CursoId, type Pilar } from "@mind/contrato";
 import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
@@ -16,6 +15,8 @@ import { avancoDoCurso } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import { EsqueletoCatalogo } from "@/componentes/esqueletos";
 import { useFiltroPrivacidade } from "@/privacidade/filtro";
+import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
+import { comPrazo } from "@/lib/prazo";
 
 export interface BuscaCatalogo {
   busca?: string;
@@ -56,10 +57,6 @@ export const Route = createFileRoute("/_aluno/catalogo")({
 });
 
 /** A busca por significado não chegou ao fim; a causa é a original. */
-class BuscaNaoConcluida extends Data.TaggedError("BuscaNaoConcluida")<{
-  readonly cause: unknown;
-}> {}
-
 function TelaCatalogo() {
   const { cliente, sessao } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -150,34 +147,30 @@ function CatalogoDaSessao() {
     if (consulta.length === 0 || filtro.fase !== "pronto") return;
     const atual = ++tentativa.current;
     setResultado({ fase: "carregando" });
-    await Effect.runPromise(
-      Effect.tryPromise({
-        try: async () => {
-          const protegido = (await proteger(consulta)).texto;
-          if (tentativa.current !== atual) return;
-          setTextoBusca(protegido);
-          const resposta = await cliente.tutor.buscarCursos({
-            consulta: protegido,
-          });
-          if (tentativa.current !== atual) return;
-          setResultado({ fase: "concluida", resposta });
-        },
-        catch: (causa) => new BuscaNaoConcluida({ cause: causa }),
-      }).pipe(
-        Effect.catch((falha) =>
-          Effect.sync(() => {
-            if (tentativa.current !== atual) return;
-            setResultado({
-              fase: "falhou",
-              causa:
-                falha.cause instanceof Error
-                  ? falha.cause.message
-                  : String(falha.cause),
-            });
-          }),
-        ),
+    const falhou = (falha: Error) => {
+      if (tentativa.current !== atual) return;
+      setResultado({ fase: "falhou", causa: motivoDe(falha) });
+    };
+    const protecao = await proteger(consulta);
+    if (!protecao.ok) {
+      falhou(protecao.falha);
+      return;
+    }
+    if (tentativa.current !== atual) return;
+    const protegido = protecao.valor.texto;
+    setTextoBusca(protegido);
+    // A busca tem prazo: ao vencer, termina em "falhou" (§2.5).
+    const busca = await resultadoDe(() =>
+      comPrazo(20_000, "Prazo da busca de cursos excedido", (signal) =>
+        cliente.tutor.buscarCursos({ consulta: protegido }, { signal }),
       ),
     );
+    if (!busca.ok) {
+      falhou(busca.falha);
+      return;
+    }
+    if (tentativa.current !== atual) return;
+    setResultado({ fase: "concluida", resposta: busca.valor });
   };
 
   const relevancia =

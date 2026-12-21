@@ -3,7 +3,6 @@ import { useMatch, useRouterState } from "@tanstack/react-router";
 import { LoaderCircle, MessageCircleQuestion, X } from "lucide-react";
 
 import type { AulaId, ClienteContrato, ConversaTutor } from "@mind/contrato";
-import { Cause, Effect, Fiber } from "effect";
 
 import { PainelTutor } from "@/componentes/tutor";
 import { Button } from "@/componentes/ui/button";
@@ -14,7 +13,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/componentes/ui/sheet";
-import { daPromessa } from "@/lib/operacao-tela";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { comPrazo } from "@/lib/prazo";
 import { useNoComputador } from "@/lib/tela";
 import { cn } from "@/lib/utils";
@@ -43,30 +42,26 @@ function ConversaDoPainel({
   useEffect(() => {
     // Só a conversa mais recente: é a que continua no painel. Toda falha,
     // inclusive o prazo, termina em "falhou" com a causa.
-    const leitura = Effect.runFork(
-      daPromessa(() =>
-        comPrazo(20_000, "Prazo esgotado ao abrir a conversa", (signal) =>
-          cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
-        ),
-      ).pipe(
-        Effect.matchCause({
-          onFailure: (causa) => {
-            const falha = Cause.squash(causa);
-            setHistorico({
-              fase: "falhou",
-              motivo: falha instanceof Error ? falha.message : String(falha),
-            });
-          },
-          onSuccess: ({ itens: [ultima] }) =>
-            setHistorico({
-              fase: "pronto",
-              conversa: ultima === undefined ? null : ultima,
-            }),
-        }),
+    let montado = true;
+    void resultadoDe(() =>
+      comPrazo(20_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+        cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
       ),
-    );
+    ).then((resultado) => {
+      // Desmontado, o painel não mostra mais nada desta leitura.
+      if (!montado) return;
+      if (!resultado.ok) {
+        setHistorico({ fase: "falhou", motivo: resultado.falha.message });
+        return;
+      }
+      const [ultima] = resultado.valor.itens;
+      setHistorico({
+        fase: "pronto",
+        conversa: ultima === undefined ? null : ultima,
+      });
+    });
     return () => {
-      Effect.runFork(Fiber.interrupt(leitura));
+      montado = false;
     };
   }, [cliente]);
 
