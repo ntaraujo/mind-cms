@@ -1,7 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LinkDoSelo } from "@/componentes/certificado";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Award, BookOpenCheck, Check, Clock, Lock, Target } from "lucide-react";
+import {
+  Award,
+  BookOpenCheck,
+  Check,
+  Clock,
+  Lock,
+  Minus,
+  Plus,
+  Target,
+} from "lucide-react";
 
 import { META_SEMANAL_MAXIMA, META_SEMANAL_MINIMA } from "@mind/contrato";
 import type { MetaSemanal } from "@mind/contrato";
@@ -21,7 +30,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/componentes/ui/dialog";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
 import { chamar } from "../../contrato/erros";
 import { indexarCatalogo } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
@@ -48,16 +56,161 @@ export const Route = createFileRoute("/_aluno/progresso")({
 });
 
 const diasDaSemana = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+/** As setas, Home e End mudam a meta, como num campo numérico. */
+const teclaDaMeta = (tecla: string, atual: number): number | null => {
+  if (tecla === "ArrowUp" || tecla === "ArrowRight") return atual + 1;
+  if (tecla === "ArrowDown" || tecla === "ArrowLeft") return atual - 1;
+  if (tecla === "Home") return META_SEMANAL_MINIMA;
+  if (tecla === "End") return META_SEMANAL_MAXIMA;
+  return null;
+};
+
 const opcoesMeta = Array.from(
   { length: META_SEMANAL_MAXIMA - META_SEMANAL_MINIMA + 1 },
   (_, indice) => META_SEMANAL_MINIMA + indice,
 );
 
+/** Altura de cada número da roda, em px: a rolagem para em múltiplos dela. */
+const ALTURA_ITEM_RODA = 48;
+
+/**
+ * No celular, uma roda de rolagem como a do alarme; no computador, o número
+ * com menos e mais. Os dois ficam nos limites do contrato.
+ */
+function SeletorMeta({
+  valor,
+  mudar,
+}: {
+  valor: number;
+  mudar: (valor: number) => void;
+}) {
+  const roda = useRef<HTMLDivElement>(null);
+  const rotulo = plural(valor, "aula por semana", "aulas por semana");
+  const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
+    const novo = teclaDaMeta(evento.key, valor);
+    if (novo === null) return;
+    evento.preventDefault();
+    mudar(novo);
+  };
+
+  // Quando o valor muda por tecla ou toque num número, a roda vai até ele.
+  useEffect(() => {
+    const elemento = roda.current;
+    if (elemento === null) return;
+    const alvo = (valor - META_SEMANAL_MINIMA) * ALTURA_ITEM_RODA;
+    if (Math.abs(elemento.scrollTop - alvo) >= ALTURA_ITEM_RODA / 2) {
+      elemento.scrollTo({ top: alvo });
+    }
+  }, [valor]);
+
+  return (
+    <>
+      <div className="mx-auto flex w-full max-w-56 flex-col items-center gap-2 md:hidden">
+        <div className="relative w-full">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-1/2 h-12 -translate-y-1/2 rounded-quadro bg-muted"
+          />
+          <div
+            ref={roda}
+            role="spinbutton"
+            tabIndex={0}
+            aria-label="Aulas por semana"
+            aria-valuemin={META_SEMANAL_MINIMA}
+            aria-valuemax={META_SEMANAL_MAXIMA}
+            aria-valuenow={valor}
+            aria-valuetext={rotulo}
+            onKeyDown={aoTeclar}
+            onScroll={(evento) => {
+              const indice = Math.round(
+                evento.currentTarget.scrollTop / ALTURA_ITEM_RODA,
+              );
+              const novo = META_SEMANAL_MINIMA + indice;
+              if (novo !== valor) mudar(novo);
+            }}
+            className="relative h-60 w-full snap-y snap-mandatory overflow-y-auto overscroll-contain py-24 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {opcoesMeta.map((opcao) => {
+              const distancia = Math.abs(opcao - valor);
+              return (
+                <button
+                  key={opcao}
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden
+                  onClick={() => mudar(opcao)}
+                  className={cn(
+                    "flex h-12 w-full snap-center items-center justify-center font-black tabular-nums transition-[opacity,font-size] duration-150",
+                    distancia === 0
+                      ? "text-titulo-3"
+                      : distancia === 1
+                        ? "text-lg opacity-50"
+                        : "text-base opacity-20",
+                  )}
+                >
+                  {opcao}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <span className="text-sm font-bold text-muted-foreground">
+          {valor === 1 ? "aula por semana" : "aulas por semana"}
+        </span>
+      </div>
+
+      <div className="hidden items-center justify-center gap-6 py-2 md:flex">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => mudar(valor - 1)}
+          disabled={valor <= META_SEMANAL_MINIMA}
+          aria-label="Uma aula a menos"
+        >
+          <Minus aria-hidden />
+        </Button>
+        <div
+          role="spinbutton"
+          tabIndex={0}
+          aria-label="Aulas por semana"
+          aria-valuemin={META_SEMANAL_MINIMA}
+          aria-valuemax={META_SEMANAL_MAXIMA}
+          aria-valuenow={valor}
+          aria-valuetext={rotulo}
+          onKeyDown={aoTeclar}
+          className="flex min-w-32 flex-col items-center rounded-quadro px-2"
+        >
+          <span className="text-titulo-1 leading-none font-black tabular-nums">
+            {valor}
+          </span>
+          <span className="text-sm font-bold text-muted-foreground">
+            {valor === 1 ? "aula por semana" : "aulas por semana"}
+          </span>
+        </div>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => mudar(valor + 1)}
+          disabled={valor >= META_SEMANAL_MAXIMA}
+          aria-label="Uma aula a mais"
+        >
+          <Plus aria-hidden />
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function AjustarMeta({ meta }: { meta: MetaSemanal }) {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const [escolha, setEscolha] = useState(String(meta.aulasPorSemana));
+  const [escolha, setEscolha] = useState(meta.aulasPorSemana);
+  const mudar = (valor: number) =>
+    setEscolha(
+      Math.min(META_SEMANAL_MAXIMA, Math.max(META_SEMANAL_MINIMA, valor)),
+    );
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -65,7 +218,7 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
     setSalvando(true);
     setErro(null);
     const resultado = await chamar(
-      cliente.progresso.definirMetaSemanal({ aulasPorSemana: Number(escolha) }),
+      cliente.progresso.definirMetaSemanal({ aulasPorSemana: escolha }),
     );
     setSalvando(false);
     if (!resultado.ok) {
@@ -81,7 +234,7 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
       open={aberto}
       onOpenChange={(valor) => {
         setAberto(valor);
-        if (valor) setEscolha(String(meta.aulasPorSemana));
+        if (valor) setEscolha(meta.aulasPorSemana);
       }}
     >
       <DialogTrigger asChild>
@@ -97,25 +250,7 @@ function AjustarMeta({ meta }: { meta: MetaSemanal }) {
             segunda e faltar um dia não zera nada.
           </DialogDescription>
         </DialogHeader>
-        <ToggleGroup
-          type="single"
-          aria-label="Aulas por semana"
-          value={escolha}
-          onValueChange={(valor) => {
-            if (valor.length > 0) setEscolha(valor);
-          }}
-          variant="outline"
-          size="lg"
-          spacing={2}
-          className="grid w-full grid-cols-4 sm:grid-cols-5"
-        >
-          {opcoesMeta.map((opcao) => (
-            <ToggleGroupItem key={opcao} value={String(opcao)}>
-              <span className="text-lg leading-none font-black">{opcao}</span>
-              <span className="text-xs">{opcao === 1 ? "aula" : "aulas"}</span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <SeletorMeta valor={escolha} mudar={mudar} />
         {erro === null ? null : (
           <p role="alert" className="text-sm font-bold text-destructive">
             {erro}

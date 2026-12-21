@@ -16,7 +16,9 @@ const matricula = setup<Record<never, never>, EventoMatricula>(
 });
 
 type EventoAula =
-  { type: "AVANCAR"; fracao: number; limite: number } | { type: "CONCLUIR" };
+  | { type: "AVANCAR"; fracao: number; limite: number }
+  | { type: "INICIAR" }
+  | { type: "CONCLUIR" };
 
 const aula = setup<
   Record<never, never>,
@@ -35,6 +37,7 @@ const aula = setup<
   states: {
     nao_iniciada: {
       on: {
+        INICIAR: "em_andamento",
         AVANCAR: [
           { target: "concluida", guard: "atingiuLimite" },
           { target: "em_andamento" },

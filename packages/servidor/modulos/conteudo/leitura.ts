@@ -1,7 +1,7 @@
 import type {
-  AulaComContexto,
   AulaId,
-  AulaPublicada,
+  AulaPersistida,
+  ArquivoMidiaId,
   ContextoAutenticado,
   CursoDetalhe,
   CursoId,
@@ -18,7 +18,8 @@ import { Data, Effect } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { exigirLinha } from "./gestao";
 import {
-  aulasConteudo,
+  aulasPublicadas,
+  aulasTopologiaPublicada,
   cursosPublicados,
   jornadasConteudo,
   modulosPublicados,
@@ -73,10 +74,10 @@ export const leitura = (tx: TransacaoComContexto) => {
                   .select({ cursoId: modulosPublicados.cursoId })
                   .from(modulosPublicados)
                   .innerJoin(
-                    aulasConteudo,
-                    eq(aulasConteudo.moduloId, modulosPublicados.id),
+                    aulasTopologiaPublicada,
+                    eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
                   )
-                  .where(eq(aulasConteudo.id, filtro.aulaId)),
+                  .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
               );
 
     return db
@@ -84,7 +85,7 @@ export const leitura = (tx: TransacaoComContexto) => {
         jornada: jornadasConteudo,
         curso: cursosPublicados,
         modulo: modulosPublicados,
-        aulaId: aulasConteudo.id,
+        aulaId: aulasTopologiaPublicada.aulaId,
         dadosAula: versoesAula.dados,
       })
       .from(cursosPublicados)
@@ -97,20 +98,21 @@ export const leitura = (tx: TransacaoComContexto) => {
         eq(modulosPublicados.cursoId, cursosPublicados.id),
       )
       .innerJoin(
-        aulasConteudo,
-        eq(aulasConteudo.moduloId, modulosPublicados.id),
+        aulasTopologiaPublicada,
+        eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
       )
       .innerJoin(
-        versoesAula,
-        eq(versoesAula.id, aulasConteudo.versaoPublicadaId),
+        aulasPublicadas,
+        eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
       )
+      .innerJoin(versoesAula, eq(versoesAula.id, aulasPublicadas.versaoId))
       .where(condicao)
       .orderBy(
         asc(jornadasConteudo.id),
         asc(sql`${cursosPublicados.dados}->>'titulo'`),
         asc(cursosPublicados.id),
         asc(modulosPublicados.posicao),
-        asc(aulasConteudo.posicaoPublicada),
+        asc(aulasTopologiaPublicada.posicao),
       );
   };
 
@@ -125,7 +127,7 @@ export const leitura = (tx: TransacaoComContexto) => {
         jornada: Jornada;
         modulos: Map<
           ModuloId,
-          { modulo: Linha["modulo"]; aulas: AulaPublicada[] }
+          { modulo: Linha["modulo"]; aulas: AulaPersistida[] }
         >;
       }
     >();
@@ -212,6 +214,45 @@ export const leitura = (tx: TransacaoComContexto) => {
 
   return {
     catalogo,
+    autorizarMidia: (arquivosIds: readonly ArquivoMidiaId[]) =>
+      db
+        .select({ dadosAula: versoesAula.dados })
+        .from(cursosPublicados)
+        .innerJoin(
+          modulosPublicados,
+          eq(modulosPublicados.cursoId, cursosPublicados.id),
+        )
+        .innerJoin(
+          aulasTopologiaPublicada,
+          eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+        )
+        .innerJoin(
+          aulasPublicadas,
+          eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
+        )
+        .innerJoin(versoesAula, eq(versoesAula.id, aulasPublicadas.versaoId))
+        .pipe(
+          Effect.map((linhas) => {
+            const referencias = new Set<ArquivoMidiaId>();
+            for (const { dadosAula } of linhas) {
+              for (const bloco of dadosAula.blocos) {
+                switch (bloco.tipo) {
+                  case "video":
+                    referencias.add(bloco.arquivoId);
+                    referencias.add(bloco.legendaId);
+                    break;
+                  case "imagem":
+                  case "material":
+                    referencias.add(bloco.arquivoId);
+                    break;
+                }
+              }
+            }
+            return arquivosIds.filter((arquivoId) =>
+              referencias.has(arquivoId),
+            );
+          }),
+        ),
     jornada: (jornadaId: JornadaId) =>
       Effect.gen(function* () {
         const cursos = montar(yield* linhasDoCatalogo({ jornadaId }));
@@ -220,6 +261,27 @@ export const leitura = (tx: TransacaoComContexto) => {
           jornada,
           cursos: cursos.map(({ curso }) => resumir(curso)),
         } satisfies JornadaComCursos;
+      }),
+    jornadaParaConclusao: (jornadaId: JornadaId) =>
+      Effect.gen(function* () {
+        const cursos = yield* db
+          .select({
+            cursoId: cursosPublicados.id,
+            jornada: jornadasConteudo.dados,
+          })
+          .from(cursosPublicados)
+          .innerJoin(
+            jornadasConteudo,
+            eq(jornadasConteudo.id, cursosPublicados.jornadaId),
+          )
+          .where(eq(cursosPublicados.jornadaId, jornadaId))
+          .orderBy(asc(cursosPublicados.id));
+        const { jornada } = yield* exigirLinha(cursos, "jornada", jornadaId);
+        return {
+          id: jornadaId,
+          titulo: `Jornada ${jornada.nome}`,
+          cursos: cursos.map(({ cursoId }) => cursoId),
+        };
       }),
     curso: (cursoId: CursoId) =>
       Effect.gen(function* () {
@@ -257,7 +319,7 @@ export const leitura = (tx: TransacaoComContexto) => {
           modulo,
           anterior: resumo(anterior),
           proxima: resumo(proxima),
-        } satisfies AulaComContexto;
+        };
       }),
     aulaVersao: (aulaId: AulaId, versaoId: VersaoConteudoId) =>
       Effect.gen(function* () {

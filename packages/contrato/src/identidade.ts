@@ -8,12 +8,16 @@ import {
   type ContextoAutenticado,
 } from "./contexto";
 import {
+  aulaIdSchema,
+  cursoIdSchema,
   empresaIdSchema,
   eventoDominioIdSchema,
+  jornadaIdSchema,
   pedidoTitularIdSchema,
   usuarioIdSchema,
 } from "./ids";
 import { rotaAutenticada, rotaPublica } from "./rota";
+import { vinculoPorFatoContrato } from "./vinculo-servico";
 
 export const senhaMinima = 8;
 export const senhaMaxima = 128;
@@ -102,6 +106,39 @@ export const membroDaEmpresaSchema = perfilSchema.extend({
   cargo: z.string().min(1).nullable(),
 });
 export type MembroDaEmpresa = z.infer<typeof membroDaEmpresaSchema>;
+export const participantesDemonstracaoSchema = z
+  .array(
+    z.strictObject({
+      empresaId: empresaIdSchema,
+      membro: membroDaEmpresaSchema,
+    }),
+  )
+  .readonly();
+export type ParticipantesDemonstracao = z.infer<
+  typeof participantesDemonstracaoSchema
+>;
+
+export const fatosProgressoDemonstracaoSchema = z.array(
+  z.strictObject({
+    empresaId: empresaIdSchema,
+    alunoId: usuarioIdSchema,
+    cursoId: cursoIdSchema,
+    jornadaId: jornadaIdSchema,
+    matriculadoEm: z.iso.datetime(),
+    concluidaEm: z.iso.datetime().nullable(),
+    aulas: z.array(
+      z.strictObject({
+        aulaId: aulaIdSchema,
+        ordemAula: z.number(),
+        iniciadaEm: z.iso.datetime().nullable(),
+        concluidaEm: z.iso.datetime().nullable(),
+      }),
+    ),
+  }),
+);
+export type FatosProgressoDemonstracao = z.infer<
+  typeof fatosProgressoDemonstracaoSchema
+>;
 
 export const nomeChaveApiMaximo = 100;
 export const chaveApiIdSchema = z.string().min(1).brand<"ChaveApiId">();
@@ -128,6 +165,7 @@ export const chaveApiCriadaSchema = chaveApiSchema.extend({
 export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 
 export const identidadeContrato = {
+  vinculoPorFato: vinculoPorFatoContrato,
   alunoPertenceAMinhaEmpresa: alunoPertenceAMinhaEmpresaContrato,
   nomeParaSelo: rotaAutenticada((base) => base.output(z.string().min(1))),
   cadastrarAluno: rotaAutenticada((base) =>
@@ -165,6 +203,30 @@ export const identidadeContrato = {
   perfil: rotaAutenticada((base) => base.output(perfilSchema)),
   /** A resposta não revela se a conta existe. */
   pedirRedefinicaoSenha: rotaPublica((base) =>
-    base.input(z.strictObject({ email: z.email() })).output(z.null()),
+    base
+      .errors({
+        ENTREGA_INDISPONIVEL: {
+          status: 503,
+          message: "A entrega de links de redefinição está indisponível",
+        },
+      })
+      .input(z.strictObject({ email: z.email() }))
+      .output(z.null()),
+  ),
+  redefinirSenha: rotaPublica((base) =>
+    base
+      .errors({
+        ENTREGA_INDISPONIVEL: {
+          status: 503,
+          message: "A entrega de links de redefinição está indisponível",
+        },
+      })
+      .input(
+        z.strictObject({
+          token: z.string().min(1),
+          novaSenha: trocaSenhaSchema.shape.novaSenha,
+        }),
+      )
+      .output(z.null()),
   ),
 };

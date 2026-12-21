@@ -9,8 +9,8 @@ import {
 
 const lumen = empresaIdSchema.parse("empresa-lumen");
 const ponte = empresaIdSchema.parse("empresa-ponte");
-const alunoLumen = usuarioIdSchema.parse("empresa-lumen-aluno-01");
-const alunoPonte = usuarioIdSchema.parse("empresa-ponte-aluno-01");
+const alunoLumen = usuarioIdSchema.parse("usuario-ana.lima");
+const alunoPonte = usuarioIdSchema.parse("usuario-paula.mendes");
 const plataforma = usuarioIdSchema.parse("usuario-equipe-plataforma");
 
 /** Dados fictícios do mock, separados dos registros produzidos pela aplicação. */

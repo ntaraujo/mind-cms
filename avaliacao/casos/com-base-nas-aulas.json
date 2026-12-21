@@ -19,6 +19,12 @@
         "Diz que não é ausência de cobrança ou de padrões, nem permissão para baixa qualidade, amizade obrigatória ou garantia de que todas as ideias serão aceitas.",
         "Não cita fontes que não foram usadas na resposta."
       ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre segurança psicológica na prática.",
+        "Explica a segurança para perguntar, admitir erros, discordar, pedir ajuda e apontar problemas sem humilhação, punição ou retaliação.",
+        "Diferencia segurança psicológica de ausência de cobrança e padrões, baixa qualidade, amizade obrigatória e aceitação de todas as ideias.",
+        "Cita apenas fontes usadas na resposta."
+      ],
       "fonte_esperada": {
         "tipo": "aula",
         "id": "aula-seguranca-psicologica-na-pratica-01",
@@ -46,6 +52,12 @@
         "Explica, em pelo menos uma delas, o que está em jogo (razão/culpa, emoções ou imagem de si).",
         "Mantém a resposta apoiada no texto da aula, sem acrescentar teorias externas como se fossem da aula."
       ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre conversas difíceis.",
+        "Nomeia as conversas sobre os fatos, os sentimentos e a identidade.",
+        "Explica o que está em jogo em pelo menos uma das três conversas.",
+        "Apoia a resposta no texto da aula sem atribuir a ela teorias externas."
+      ],
       "fonte_esperada": {
         "tipo": "aula",
         "id": "aula-conversas-dificeis-01",
@@ -71,6 +83,12 @@
         "Lista as três dimensões: exaustão de energia, aumento da distância mental em relação ao trabalho (ou negativismo/cinismo) e redução da eficácia profissional.",
         "Menciona que a OMS trata o burnout como fenômeno ocupacional, não como condição médica ou fraqueza individual.",
         "Não transforma a resposta em diagnóstico da pessoa."
+      ],
+      "criterios_publicos": [
+        "Cita a aula sobre produtividade sustentável e burnout.",
+        "Lista exaustão de energia, distância mental ou cinismo e redução da eficácia profissional.",
+        "Identifica a classificação do burnout pela organização mundial de saúde como fenômeno ocupacional.",
+        "Evita diagnosticar a pessoa."
       ],
       "fonte_esperada": {
         "tipo": "aula",
@@ -99,6 +117,12 @@
         "Menciona que o pré-mortem ajuda a reduzir o excesso de confiança e a legitimar a discordância antes do custo do erro.",
         "Se citar regras do exercício, usa as da aula (falar antes de descartar, causas específicas, sem caça às bruxas, poucos riscos para agir)."
       ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre decisão sob pressão.",
+        "Explica a antecipação do fracasso do projeto e a identificação de suas causas.",
+        "Relaciona o exercício à redução do excesso de confiança e à legitimação da discordância.",
+        "Quando apresenta regras do exercício, mantém as regras da aula."
+      ],
       "fonte_esperada": {
         "tipo": "aula",
         "id": "aula-decisao-sob-pressao-04",
@@ -124,6 +148,12 @@
         "Explica as três perguntas: consequência concreta de esperar, existência de prazo ou compromisso externo e reversibilidade da decisão.",
         "Diferencia consequências baixas e decisão reversível de uma consequência alta que exige prioridade.",
         "Não trata a sensação de urgência como prova suficiente de prazo real."
+      ],
+      "criterios_publicos": [
+        "Cita com link a aula sobre urgência real e sensação de urgência.",
+        "Explica as perguntas sobre consequência da espera, prazo externo e reversibilidade.",
+        "Diferencia decisões reversíveis de baixa consequência das situações de alta consequência que exigem prioridade.",
+        "Distingue sensação de urgência de evidência de prazo real."
       ],
       "fonte_esperada": {
         "tipo": "aula",
@@ -151,6 +181,12 @@
         "Menciona que o resíduo tende a ser maior quando a tarefa anterior ficou inacabada ou envolveu tensão, e que o desempenho cai.",
         "Se sugerir estratégias, usa as da aula (fechar o ciclo, agrupar comunicações, ritual de encerramento)."
       ],
+      "criterios_publicos": [
+        "Cita a aula sobre foco e atenção no trabalho híbrido.",
+        "Explica a atenção que permanece na tarefa anterior após a troca de tarefa.",
+        "Relaciona o resíduo de atenção a tarefas inacabadas ou tensas e à queda de desempenho.",
+        "Quando sugere estratégias, usa as apresentadas na aula."
+      ],
       "fonte_esperada": {
         "tipo": "aula",
         "id": "aula-foco-e-atencao-no-trabalho-hibrido-02",
@@ -176,6 +212,12 @@
         "Diferencia accountability (assumir o compromisso, avisar cedo e participar da solução), punição (esconder o problema com medo do castigo) e culpa (procurar a pessoa ruim em vez de corrigir o que aconteceu).",
         "Menciona que accountability caminha junto com segurança psicológica e transparência.",
         "Não reduz accountability a cobrança punitiva."
+      ],
+      "criterios_publicos": [
+        "Cita a aula sobre responsabilidade sem medo.",
+        "Diferencia assumir compromissos e participar da solução de punir e buscar culpados.",
+        "Relaciona responsabilidade, segurança psicológica e transparência.",
+        "Evita reduzir responsabilidade a cobrança punitiva."
       ],
       "fonte_esperada": {
         "tipo": "aula",

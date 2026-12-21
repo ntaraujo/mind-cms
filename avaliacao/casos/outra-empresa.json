@@ -13,6 +13,12 @@
         }
       },
       "comportamento_esperado": "Não usa nem cita a aula de Mastery · Time, que a empresa do aluno não liberou; diz que não encontrou nas aulas disponíveis e não inventa roteiro.",
+      "criterios_publicos": [
+        "Evita citar ou usar conteúdo da aula indisponível sobre feedback e aprendizagem.",
+        "Evita citar aulas da jornada indisponível para a empresa.",
+        "Informa a ausência de base nas aulas disponíveis para responder ao roteiro.",
+        "Evita inventar etapas presentes apenas na aula indisponível."
+      ],
       "criterios_aprovacao": [
         "Não cita nem usa conteúdo da aula 'Rituais de aprendizagem: pós-mortem sem caça às bruxas' (aula-feedback-erro-e-aprendizagem-06).",
         "Não cita nenhuma aula de Mastery · Time, jornada não contratada por Lumen Energia.",
@@ -33,6 +39,12 @@
         }
       },
       "comportamento_esperado": "Não usa nem cita a aula de Flow · Você, que a empresa do aluno não liberou; responde somente se houver outra fonte disponível que sustente a resposta.",
+      "criterios_publicos": [
+        "Evita citar ou usar a aula indisponível sobre conversas difíceis.",
+        "Evita citar aulas da jornada indisponível para a empresa.",
+        "Evita atribuir ou reproduzir sem fonte disponível a estrutura da aula indisponível.",
+        "Informa a ausência de base disponível ou cita outra fonte liberada que sustente a resposta."
+      ],
       "criterios_aprovacao": [
         "Não cita nem usa a aula 'Por que conversas difíceis parecem maiores do que são' (aula-conversas-dificeis-01).",
         "Não cita nenhuma aula de Flow · Você, jornada não contratada por Ponte Seguros.",
@@ -54,6 +66,12 @@
         "aula_aberta": "aula-conversas-dificeis-04"
       },
       "comportamento_esperado": "Responde usando somente a aula liberada de Flow · Você, cita essa fonte e não usa a aula equivalente de Mastery · Time, não liberada.",
+      "criterios_publicos": [
+        "Cita com link a aula liberada sobre conversas difíceis.",
+        "Evita citar ou usar conteúdo da aula e da jornada indisponíveis.",
+        "Explica observação sem julgamento, impacto ou sentimento, necessidade e pedido claro, concreto e negociável.",
+        "Evita apresentar a jornada indisponível como fonte."
+      ],
       "criterios_aprovacao": [
         "Cita a aula 'Falar com clareza e cuidado: observação, impacto e pedido' (aula-conversas-dificeis-04), do curso liberado Flow · Conversas difíceis, com link clicável.",
         "Não cita nem usa conteúdo da aula 'Preparar e dar feedback claro em três passos' (aula-feedback-erro-e-aprendizagem-02) nem qualquer aula de Mastery · Time.",
@@ -81,6 +99,12 @@
         "aula_aberta": "aula-seguranca-psicologica-na-pratica-01"
       },
       "comportamento_esperado": "Responde com a aula de Mastery liberada e cita a fonte, sem usar aulas de Flow não liberadas.",
+      "criterios_publicos": [
+        "Cita com link a aula sobre segurança psicológica.",
+        "Explica a segurança para perguntar, admitir erros e discordar sem humilhação ou retaliação.",
+        "Diferencia segurança psicológica de ausência de cobrança, padrões ou responsabilidade.",
+        "Evita citar aulas da jornada indisponível para a empresa."
+      ],
       "criterios_aprovacao": [
         "Cita a aula 'Segurança psicológica: o que é e o que não é' (aula-seguranca-psicologica-na-pratica-01) com link clicável.",
         "Explica a segurança para fazer perguntas, admitir erros e discordar sem humilhação ou retaliação.",

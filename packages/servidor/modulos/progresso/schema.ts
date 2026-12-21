@@ -86,6 +86,11 @@ export const matriculas = pgTable.withRLS(
       to: papelAplicacao,
       using: alvoAdmin(t.empresaId, t.usuarioId),
     }),
+    pgPolicy("progresso_matriculas_recomendacao", {
+      for: "select",
+      to: papelAplicacao,
+      using: sql`${t.empresaId} = current_setting('app.empresa_id', true) and current_setting('app.escopo', true) = concat('progresso-recomendacao:', ${t.usuarioId})`,
+    }),
     ...politicasPresenca("progresso_matriculas", t.empresaId, t.usuarioId),
   ],
 );

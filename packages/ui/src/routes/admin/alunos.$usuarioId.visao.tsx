@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   CalendarDays,
   Eye,
-  NotebookPen,
   PlayCircle,
   Sparkles,
   TriangleAlert,
@@ -158,7 +157,6 @@ function TelaVisao() {
     inicio.obrigatorios.length === 0 &&
     inicio.continuar === null &&
     inicio.proximoEvento === null &&
-    inicio.lembreteReflexao === null &&
     inicio.recomendados.length === 0;
 
   return (
@@ -178,9 +176,9 @@ function TelaVisao() {
         <p className="rotulo">Ver como aluno</p>
         <h1 className="text-titulo-2">O Início de {aluno.nome}</h1>
         <p className="leitura text-muted-foreground">
-          É o que a pessoa vê agora, na mesma ordem. A faixa amarela é só sua:
-          mostra de onde cada item veio e o que ela lê sobre ele. Nada aqui muda
-          a conta dela.
+          Mostra os itens disponíveis para administração, na mesma ordem. A
+          faixa amarela é só sua: mostra de onde cada item veio e o que a pessoa
+          lê sobre ele. Nada aqui muda a conta dela.
         </p>
       </header>
 
@@ -227,21 +225,6 @@ function TelaVisao() {
               origem={inicio.proximoEvento.origem}
             />
           )}
-          {inicio.lembreteReflexao === null ? null : (
-            <Item
-              Icone={NotebookPen}
-              rotulo="Conseguiu aplicar?"
-              titulo={inicio.lembreteReflexao.acao}
-              detalhe={
-                cursoDe(porCurso, inicio.lembreteReflexao.cursoId).curso.titulo
-              }
-              pilar={
-                cursoDe(porCurso, inicio.lembreteReflexao.cursoId).jornada.pilar
-              }
-              itemId={`lembrete:${inicio.lembreteReflexao.aulaId}`}
-              origem={inicio.lembreteReflexao.origem}
-            />
-          )}
           {inicio.recomendados.map((item) => {
             const { curso, jornada } = cursoDe(porCurso, item.cursoId);
             return (
@@ -269,8 +252,13 @@ function TelaVisao() {
           </p>
         </div>
         <ol className="divide-y divide-border">
-          {ordem.cursos.map((item, indice) => {
-            const { curso, jornada } = cursoDe(porCurso, item.cursoId);
+          {ordem.faixas.flat().map((cursoId, indice) => {
+            const { curso, jornada } = cursoDe(porCurso, cursoId);
+            const item = ordem.origens.find(
+              (origem) => origem.cursoId === cursoId,
+            );
+            if (item === undefined)
+              throw new Error(`Origem ausente para ${cursoId}`);
             return (
               <li
                 key={item.cursoId}

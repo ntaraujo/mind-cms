@@ -92,6 +92,11 @@ export const cursosPublicados = pgTable.withRLS(
       "conteudo_cursos_publicados",
       cursoNoPacote(sql`${t.id}`, sql`${t.jornadaId}`),
     ),
+    pgPolicy("conteudo_cursos_publicados_fato_tutor", {
+      for: "select",
+      to: aplicacao,
+      using: sql`${autenticado} and ${t.id} = nullif(current_setting('app.conteudo_fato_curso', true), '')`,
+    }),
   ],
 );
 
@@ -143,18 +148,10 @@ export const aulasConteudo = pgTable.withRLS(
       .references(() => modulosConteudo.id, { onDelete: "cascade" }),
     posicao: integer("posicao").notNull(),
     rascunhoAtivo: boolean("rascunho_ativo").notNull().default(true),
-    posicaoPublicada: integer("posicao_publicada"),
-    versaoPublicadaId: text("versao_publicada_id").$type<VersaoConteudoId>(),
   },
   (t) => [
     index().on(t.moduloId, t.posicao),
-    ...politicas(
-      "conteudo_aulas",
-      sql`
-      ${t.versaoPublicadaId} is not null and ${t.posicaoPublicada} is not null and
-      exists (select 1 from conteudo_modulos_publicados m where m.id = ${t.moduloId})
-    `,
-    ),
+    ...politicas("conteudo_aulas", sql`false`),
   ],
 );
 
@@ -174,8 +171,67 @@ export const versoesAula = pgTable.withRLS(
     ...politicas(
       "conteudo_versoes_aula",
       sql`
-      ${t.publicada} and exists (select 1 from conteudo_aulas a where a.id = ${t.aulaId})
+      nullif(current_setting('app.conteudo_fato_aula', true), '') is null and
+      ${t.publicada} and exists (select 1 from conteudo_aulas_publicadas a
+        inner join conteudo_aulas_topologia_publicada p on p.aula_id = a.aula_id
+        where a.aula_id = ${t.aulaId} and a.versao_id = ${t.id})
     `,
+    ),
+    pgPolicy("conteudo_versoes_aula_fato_tutor", {
+      for: "select",
+      to: aplicacao,
+      using: sql`${autenticado} and ${t.publicada} and ${t.aulaId} = nullif(current_setting('app.conteudo_fato_aula', true), '') and exists (select 1 from conteudo_aulas_publicadas a where a.aula_id = ${t.aulaId} and a.versao_id = ${t.id})`,
+    }),
+  ],
+);
+
+export const aulasPublicadas = pgTable.withRLS(
+  "conteudo_aulas_publicadas",
+  {
+    aulaId: text("aula_id")
+      .$type<AulaId>()
+      .primaryKey()
+      .references(() => aulasConteudo.id, { onDelete: "cascade" }),
+    versaoId: text("versao_id")
+      .$type<VersaoConteudoId>()
+      .notNull()
+      .references(() => versoesAula.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    ...politicas(
+      "conteudo_aulas_publicadas",
+      sql`exists (
+      select 1 from conteudo_aulas_topologia_publicada p where p.aula_id = ${t.aulaId}
+    )`,
+    ),
+    pgPolicy("conteudo_aulas_publicadas_fato_tutor", {
+      for: "select",
+      to: aplicacao,
+      using: sql`${autenticado} and ${t.aulaId} = nullif(current_setting('app.conteudo_fato_aula', true), '')`,
+    }),
+  ],
+);
+
+export const aulasTopologiaPublicada = pgTable.withRLS(
+  "conteudo_aulas_topologia_publicada",
+  {
+    aulaId: text("aula_id")
+      .$type<AulaId>()
+      .primaryKey()
+      .references(() => aulasConteudo.id, { onDelete: "cascade" }),
+    moduloId: text("modulo_id")
+      .$type<ModuloId>()
+      .notNull()
+      .references(() => modulosPublicados.id, { onDelete: "cascade" }),
+    posicao: integer("posicao").notNull(),
+  },
+  (t) => [
+    index().on(t.moduloId, t.posicao),
+    ...politicas(
+      "conteudo_aulas_topologia_publicada",
+      sql`exists (
+      select 1 from conteudo_modulos_publicados m where m.id = ${t.moduloId}
+    )`,
     ),
   ],
 );
@@ -185,7 +241,6 @@ export const documentosConteudo = pgTable.withRLS(
   {
     id: text("id").$type<DocumentoApoioId>().primaryKey(),
     dados: jsonb("dados").$type<DadosDocumentoApoio>().notNull(),
-    versaoPublicadaId: text("versao_publicada_id").$type<VersaoConteudoId>(),
   },
   () => politicas("conteudo_documentos", sql`false`),
 );
@@ -203,5 +258,37 @@ export const versoesDocumento = pgTable.withRLS(
   (t) => [
     index().on(t.documentoId),
     ...politicas("conteudo_versoes_documento", sql`false`),
+    pgPolicy("conteudo_versoes_documento_fato_tutor", {
+      for: "select",
+      to: aplicacao,
+      using: sql`${autenticado} and ${t.documentoId} = nullif(current_setting('app.conteudo_fato_documento', true), '') and exists (select 1 from conteudo_documentos_publicados d where d.documento_id = ${t.documentoId} and d.versao_id = ${t.id})`,
+    }),
+  ],
+);
+
+export const documentosPublicados = pgTable.withRLS(
+  "conteudo_documentos_publicados",
+  {
+    documentoId: text("documento_id")
+      .$type<DocumentoApoioId>()
+      .primaryKey()
+      .references(() => documentosConteudo.id, { onDelete: "cascade" }),
+    versaoId: text("versao_id")
+      .$type<VersaoConteudoId>()
+      .notNull()
+      .references(() => versoesDocumento.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    ...politicas(
+      "conteudo_documentos_publicados",
+      sql`current_setting('app.escopo', true) = 'empresa'
+        and nullif(current_setting('app.usuario_id', true), '') is not null
+        and nullif(current_setting('app.conteudo_papeis_sessao', true), '')::jsonb ? 'aluno'`,
+    ),
+    pgPolicy("conteudo_documentos_publicados_fato_tutor", {
+      for: "select",
+      to: aplicacao,
+      using: sql`${autenticado} and ${t.documentoId} = nullif(current_setting('app.conteudo_fato_documento', true), '')`,
+    }),
   ],
 );

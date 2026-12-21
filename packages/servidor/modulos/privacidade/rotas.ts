@@ -1,14 +1,20 @@
 import {
   contrato,
   descreverOrigemVisivel,
+  type ContextoInicialServico,
+  type EntradaAuditoriaServico,
   type PrazosTitular,
   type RemoverTitularCliente,
 } from "@mind/contrato";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Result } from "effect";
 
 import type { ServicoBanco } from "../../src/banco/servico";
-import { implement } from "@orpc/server";
-import type { ResolvedorContextos } from "../../src/rotas/contexto";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
+import {
+  criarDefinidores,
+  type ResolvedorContextos,
+} from "../../src/rotas/contexto";
+import { registrarAuditoriaServico } from "./auditoria-servico";
 import {
   AcessoNegado,
   EscopoAuditoriaNaoEncontrado,
@@ -25,6 +31,43 @@ type ExecutarPrivacidade = <A, E>(
   operacao: Effect.Effect<A, E, ServicoBanco>,
 ) => Promise<A>;
 
+export const criarRotaAuditoriaServico = (
+  resolver: ResolvedorContextos,
+  executar: ExecutarPrivacidade,
+) =>
+  criarDefinidores(resolver)
+    .comServico(contrato.privacidade.registrarAuditoriaServico)
+    .handler(async ({ context, input, errors }) => {
+      const resultado = await executar(
+        registrarAuditoriaServico(context, input).pipe(Effect.result),
+      );
+      if (Result.isFailure(resultado)) {
+        const cause = resultado.failure;
+        if (cause === "sem_empresa")
+          throw errors.AUDITORIA_SERVICO_SEM_EMPRESA({ cause });
+        throw errors.AUDITORIA_SERVICO_INDISPONIVEL({ cause });
+      }
+    });
+
+export const criarClienteAuditoriaServico = (
+  resolver: ResolvedorContextos,
+  executar: ExecutarPrivacidade,
+  contexto: ContextoInicialServico,
+) => {
+  const cliente = createRouterClient(
+    criarRotaAuditoriaServico(resolver, executar),
+    { context: contexto },
+  );
+  return (entrada: EntradaAuditoriaServico) =>
+    Effect.tryPromise({
+      try: () => cliente(entrada),
+      catch: (cause) =>
+        cause instanceof ORPCError
+          ? cause
+          : new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+    });
+};
+
 export const criarRotasPrivacidade = (
   resolver: ResolvedorContextos,
   executar: ExecutarPrivacidade,
@@ -40,6 +83,7 @@ export const criarRotasPrivacidade = (
     },
   );
   return {
+    registrarAuditoriaServico: criarRotaAuditoriaServico(resolver, executar),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
       executar(mascararTexto(context, input)),
     ),

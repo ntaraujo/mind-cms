@@ -10,16 +10,22 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { Effect } from "effect";
 import { DatabaseError } from "pg";
 
+import type { CargosAdministrativosCliente } from "@mind/contrato";
 import {
   publicarEventosPosCommit,
   type PublicadorEventos,
+  type ReceptorDesfecho,
 } from "../../src/eventos/publicador";
 
 import {
   criarDefinidores,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
-import { type criarOperacoesIdentidade, type ErroIdentidade } from "./auth";
+import {
+  type criarOperacoesIdentidade,
+  type criarRedefinicaoSenha,
+  type ErroIdentidade,
+} from "./auth";
 
 export const executarIdentidade = <A>(
   efeito: Effect.Effect<A, ErroIdentidade>,
@@ -86,6 +92,32 @@ type SessaoResolvida = Awaited<
 >;
 type Operacoes = ReturnType<typeof criarOperacoesIdentidade>;
 
+export const rotasRedefinicaoSenha = (
+  operacoes: ReturnType<typeof criarRedefinicaoSenha>,
+  resolver: ResolvedorContextos,
+) => {
+  const { publica } = criarDefinidores(resolver);
+  return {
+    pedirRedefinicaoSenha: publica(
+      contrato.identidade.pedirRedefinicaoSenha,
+    ).handler(async ({ input, errors }) => {
+      await executarIdentidade(
+        operacoes.pedirRedefinicaoSenha(input.email).pipe(
+          Effect.catchTag("EntregaRedefinicaoIndisponivel", () =>
+            Effect.sync(() => {
+              throw errors.ENTREGA_INDISPONIVEL();
+            }),
+          ),
+        ),
+      );
+      return null;
+    }),
+    redefinirSenha: publica(contrato.identidade.redefinirSenha).handler(
+      ({ input }) => executarIdentidade(operacoes.redefinirSenha(input)),
+    ),
+  };
+};
+
 export const criarBordaIdentidade = (
   operacoes: Operacoes,
   cabecalhos: Headers,
@@ -121,12 +153,14 @@ export const criarBordaIdentidade = (
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
   publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
   resolverExclusao: ResolverExclusaoTitular,
   autorizar: (
     contexto: ContextoAutenticado,
     recurso: string,
     permitido: boolean,
   ) => Promise<void>,
+  cargosAdministrativos: CargosAdministrativosCliente,
 ) => {
   const { sessao, operacoes, resolver, cookies } = borda;
   const { publica, autenticada } = criarDefinidores(resolver);
@@ -165,10 +199,20 @@ export const rotasIdentidade = (
         const listagem = await executarIdentidade(
           operacoes.listarMembros(context),
         );
-        await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [listagem.evento]),
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [listagem.fato]),
         );
-        return listagem.membros;
+        for (const publicacao of publicacoes) receber(publicacao);
+        const cargos = await cargosAdministrativos({
+          usuarios: listagem.membros.map((membro) => membro.usuarioId),
+        });
+        const cargosPorUsuario = new Map(
+          cargos.map(({ usuarioId, cargo }) => [usuarioId, cargo]),
+        );
+        return listagem.membros.map((membro) => {
+          const cargo = cargosPorUsuario.get(membro.usuarioId);
+          return { ...membro, cargo: cargo === undefined ? null : cargo };
+        });
       },
     ),
     chavesApi: {
@@ -198,9 +242,10 @@ export const rotasIdentidade = (
         const cadastro = await executarIdentidade(
           operacoes.cadastrarAluno(context, input),
         );
-        await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [cadastro.evento]),
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, [cadastro.fato]),
         );
+        for (const publicacao of publicacoes) receber(publicacao);
         return { usuarioId: cadastro.usuarioId };
       },
     ),
@@ -224,7 +269,10 @@ export const rotasIdentidade = (
         const eventos = await executarIdentidade(
           operacoes.removerTitular(context, decisao.usuarioId),
         );
-        await Effect.runPromise(publicarEventosPosCommit(publicador, eventos));
+        const publicacoes = await Effect.runPromise(
+          publicarEventosPosCommit(publicador, eventos),
+        );
+        for (const publicacao of publicacoes) receber(publicacao);
         return null;
       },
     ),

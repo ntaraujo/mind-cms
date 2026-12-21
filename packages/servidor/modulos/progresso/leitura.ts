@@ -38,9 +38,12 @@ export const projetarAula = (
       situacao,
       posicaoSegundos: registro === undefined ? 0 : registro.posicaoSegundos,
       fracaoAssistida:
-        registro === undefined
+        registro === undefined || aula.duracaoSegundos === null
           ? 0
-          : segundosAssistidos(registro.trechos) / aula.duracaoSegundos,
+          : Math.min(
+              1,
+              segundosAssistidos(registro.trechos) / aula.duracaoSegundos,
+            ),
       fracaoParaConcluir: limite,
     };
   }
