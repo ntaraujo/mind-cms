@@ -285,7 +285,20 @@ export const criarServicoAoVivo = (
       const visibilidade: Visibilidade =
         papel === "leitura" && c.papeis.includes("plataforma")
           ? { tipo: "plataforma" }
-          : { tipo: "pacote", pacote: yield* resolverPacote(c) };
+          : {
+              tipo: "pacote",
+              pacote: yield* operacao === "inscrever"
+                ? resolverPacote(c).pipe(
+                    Effect.timeoutOrElse({
+                      duration: "5 seconds",
+                      orElse: () =>
+                        Effect.fail(
+                          new AoVivoPrazo({ operacao: "pacote_inscricao" }),
+                        ),
+                    }),
+                  )
+                : resolverPacote(c),
+            };
       return yield* banco.executar(c, (tx) =>
         corpo(repositorioAoVivo(tx, c), visibilidade),
       );
@@ -395,21 +408,13 @@ export const criarServicoAoVivo = (
           const { jornadaId } = evento;
           const confirmadoEm = yield* agora;
           const { empresaId, usuarioId } = c;
-          if (eventoEncerrado(resumo(evento), confirmadoEm.getTime())) {
-            return yield* repo
-              .ingresso({ eventoId, usuarioId })
-              .pipe(
-                Effect.catchTag("AoVivoNaoEncontrado", () =>
-                  Effect.fail(
-                    new AoVivoConflito({ motivo: "evento_encerrado" }),
-                  ),
-                ),
-              );
-          }
           const inscricao = { empresaId, eventoId, usuarioId, confirmadoEm };
           const [inserida] = yield* repo.inscrever(inscricao);
           if (inserida === undefined)
             return yield* repo.ingresso({ eventoId, usuarioId });
+          if (eventoEncerrado(resumo(evento), confirmadoEm.getTime())) {
+            return yield* new AoVivoConflito({ motivo: "evento_encerrado" });
+          }
           const codigoQr = codigoQrSchema.parse(crypto.randomUUID());
           yield* repo.emitirIngresso({
             empresaId,

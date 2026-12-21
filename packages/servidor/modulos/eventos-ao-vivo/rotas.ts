@@ -73,9 +73,10 @@ export const criarRotasAoVivo = (
 ) => {
   const executarServico = <A, E extends Error>(
     corpo: (servico: Servico) => Effect.Effect<A, E>,
+    abertura: Effect.Effect<Effect.Success<typeof banco>, AoVivoPrazo>,
   ) =>
     Effect.scoped(
-      banco.pipe(
+      abertura.pipe(
         Effect.flatMap((db) =>
           corpo(
             criarServicoAoVivo(
@@ -94,7 +95,7 @@ export const criarRotasAoVivo = (
     corpo: (servico: Servico) => Effect.Effect<A, E>,
   ) =>
     Effect.runPromise(
-      executarServico(corpo).pipe(
+      executarServico(corpo, banco).pipe(
         Effect.mapError((causa) => traduzir(errors, causa)),
       ),
     );
@@ -103,7 +104,7 @@ export const criarRotasAoVivo = (
     corpo: (servico: Servico) => Effect.Effect<A, E>,
   ) =>
     Effect.runPromise(
-      executarServico(corpo).pipe(
+      executarServico(corpo, banco).pipe(
         Effect.mapError((causa) => {
           if (causa instanceof AoVivoPrazo)
             return new ORPCError("QR_PRAZO_EXCEDIDO", {
@@ -149,8 +150,21 @@ export const criarRotasAoVivo = (
       ({ context, errors, input }) =>
         executar(errors, (s) => s.criarSessao(context, input)),
     ),
-    inscrever: autenticada(a.inscrever).handler(({ context, errors, input }) =>
-      executar(errors, (s) => s.inscrever(context, input.eventoId)),
+    inscrever: autenticada(a.inscrever).handler(
+      ({ context, errors, input, signal }) =>
+        Effect.runPromise(
+          executarServico(
+            (s) => s.inscrever(context, input.eventoId),
+            banco.pipe(
+              Effect.timeoutOrElse({
+                duration: "5 seconds",
+                orElse: () =>
+                  Effect.fail(new AoVivoPrazo({ operacao: "abrir_banco" })),
+              }),
+            ),
+          ).pipe(Effect.mapError((causa) => traduzir(errors, causa))),
+          { signal },
+        ),
     ),
     ingresso: autenticada(a.ingresso).handler(({ context, errors, input }) =>
       executar(errors, (s) => s.ingresso(context, input.eventoId)),

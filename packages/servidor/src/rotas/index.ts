@@ -77,7 +77,8 @@ export const criarRouter = (
       criarRotasEmpresas(autenticada, midia.abrirBanco),
     );
     return Effect.tryPromise({
-      try: async () => (await empresas.configuracao()).pacote,
+      try: async (signal) =>
+        (await empresas.configuracao(undefined, { signal })).pacote,
       catch: (cause) =>
         cause instanceof Error
           ? cause
