@@ -1,10 +1,15 @@
 import type { PontoSerie, Serie } from "@mind/contrato";
+import { Bar, BarChart, XAxis, YAxis } from "recharts";
 
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/componentes/ui/chart";
 import { formatarDataCurta } from "@/lib/formato";
-import { cn } from "@/lib/utils";
 
 const UMA_SEMANA = 7 * 86_400_000;
-const ALTURA = 72;
 
 const semanasDo = (ponto: PontoSerie) =>
   Math.max(
@@ -12,17 +17,21 @@ const semanasDo = (ponto: PontoSerie) =>
     Math.round((Date.parse(ponto.fim) - Date.parse(ponto.inicio)) / UMA_SEMANA),
   );
 
+const config = {
+  valor: { label: "Por semana", color: "var(--color-foreground)" },
+} satisfies ChartConfig;
+
 /**
- * Barras de um número ao longo do período. Cada barra ocupa o tempo do seu
- * trecho; um trecho de várias semanas (juntado para chegar ao mínimo de
- * pessoas) mostra a média por semana na altura, e o total no texto.
+ * Barras de um número ao longo do período, uma por trecho. Um trecho de várias
+ * semanas (juntado para chegar ao mínimo de pessoas) mostra a média por
+ * semana na altura; a dica dá o total e as datas do trecho.
  */
 export function GraficoSerie({
   serie,
   descrever,
 }: {
   serie: Serie;
-  /** Frase de um trecho, para leitor de tela e para a dica do cursor. */
+  /** Frase de um trecho, para a dica e para leitor de tela. */
   descrever: (ponto: PontoSerie) => string;
 }) {
   if (serie === null) {
@@ -37,58 +46,57 @@ export function GraficoSerie({
   if (primeiro === undefined || ultimo === undefined) {
     throw new Error("Série do dashboard veio sem trechos");
   }
-  const comeco = Date.parse(primeiro.inicio);
-  const largura = Date.parse(ultimo.fim) - comeco;
-  const maior = Math.max(
-    1,
-    ...serie.map((ponto) => ponto.valor / semanasDo(ponto)),
-  );
+  const dados = serie.map((ponto) => ({
+    inicio: ponto.inicio,
+    valor: ponto.valor / semanasDo(ponto),
+  }));
+  const trechoDe = (rotulo: unknown) =>
+    serie.find((ponto) => ponto.inicio === rotulo);
 
   return (
     <figure className="flex flex-col gap-1">
-      <svg
-        role="img"
-        aria-label={serie.map(descrever).join("; ")}
-        viewBox={`0 0 1000 ${ALTURA}`}
-        preserveAspectRatio="none"
-        className="h-[72px] w-full overflow-visible"
-      >
-        {serie.map((ponto) => {
-          const x = ((Date.parse(ponto.inicio) - comeco) / largura) * 1000;
-          const w =
-            ((Date.parse(ponto.fim) - Date.parse(ponto.inicio)) / largura) *
-            1000;
-          const altura =
-            ponto.valor === 0
-              ? 2
-              : Math.max(4, (ponto.valor / semanasDo(ponto) / maior) * ALTURA);
-          return (
-            <rect
-              key={ponto.inicio}
-              x={x + 2}
-              width={Math.max(1, w - 4)}
-              y={ALTURA - altura}
-              height={altura}
-              rx={2}
-              className={cn(
-                "transition-colors duration-300 ease-mind",
-                ponto.valor === 0
-                  ? "fill-cinza-100"
-                  : "fill-foreground/80 hover:fill-coral",
-              )}
-            >
-              <title>{descrever(ponto)}</title>
-            </rect>
-          );
-        })}
-      </svg>
-      <figcaption
+      <figcaption className="sr-only">
+        {serie.map(descrever).join("; ")}
+      </figcaption>
+      <ChartContainer config={config} className="aspect-auto h-[72px] w-full">
+        <BarChart
+          data={dados}
+          margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+          barCategoryGap={2}
+          accessibilityLayer
+        >
+          <XAxis dataKey="inicio" hide />
+          <YAxis hide />
+          <ChartTooltip
+            cursor
+            content={({ active, label }) => {
+              const trecho = trechoDe(label);
+              if (!active || trecho === undefined) return null;
+              return (
+                <ChartTooltipContent
+                  titulo={`${formatarDataCurta(trecho.inicio)} a ${formatarDataCurta(trecho.fim)}`}
+                >
+                  {descrever(trecho)}
+                </ChartTooltipContent>
+              );
+            }}
+          />
+          <Bar
+            dataKey="valor"
+            fill="var(--color-valor)"
+            radius={3}
+            isAnimationActive={false}
+            activeBar={{ fill: "var(--color-coral)" }}
+          />
+        </BarChart>
+      </ChartContainer>
+      <p
         aria-hidden
         className="flex justify-between text-xs text-muted-foreground"
       >
         <span>{formatarDataCurta(primeiro.inicio)}</span>
         <span>{formatarDataCurta(ultimo.fim)}</span>
-      </figcaption>
+      </p>
     </figure>
   );
 }
