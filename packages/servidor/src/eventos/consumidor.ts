@@ -24,6 +24,7 @@ import {
   type TransacaoComContexto,
 } from "../banco/servico";
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
+import { ehFatoIndividualRecomendacao } from "./recomendacao";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -277,6 +278,10 @@ export const registrarRecebimentos = (
                   new FalhaRecebimento({ eventoId: envelope.id, causa }),
               ),
             );
+          const assinantes = consumidores.filter(
+            ({ nome }) =>
+              nome !== "recomendacao" || ehFatoIndividualRecomendacao(evento),
+          );
           const { resultadosConsumidores, aviso } = yield* Effect.all(
             {
               aviso: Effect.suspend(() =>
@@ -298,7 +303,7 @@ export const registrarRecebimentos = (
                 ),
               ),
               resultadosConsumidores: Effect.forEach(
-                consumidores.filter(
+                assinantes.filter(
                   ({ nome }) =>
                     nome !== "notificacoes" || ehFatoNotificacao(evento),
                 ),

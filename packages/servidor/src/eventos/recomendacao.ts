@@ -34,6 +34,13 @@ const ehFatoConsumido = (
 ): evento is FatoConsumidoRecomendacao =>
   Object.hasOwn(tiposConsumidos, evento.tipo);
 
+export const ehFatoIndividualRecomendacao = (evento: EventoDominio) =>
+  ehFatoConsumido(evento) &&
+  evento.tipo !== "evento.agendado" &&
+  evento.tipo !== "configuracao.alterada" &&
+  evento.tipo !== "usuario.removido" &&
+  evento.tipo !== "privacidade.exclusao_solicitada";
+
 export const criarConsumidorRecomendacao = (
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],

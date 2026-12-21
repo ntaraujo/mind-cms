@@ -10,6 +10,7 @@ import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
 import { criarDefinidores } from "./rotas/contexto";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorProgresso } from "./eventos/progresso";
+import { criarConsumidorRecomendacao } from "./eventos/recomendacao";
 import {
   criarOperacoesIdentidade,
   criarRedefinicaoSenha,
@@ -114,14 +115,17 @@ const consumirMensagem = (
       fila: env.FILA_EVENTOS,
       consumidores: [
         { nome: "privacidade", consumir: consumirEventoPrivacidade },
-        criarConsumidorProgresso(
-          {
-            autenticado: () => Effect.succeed(null),
-            chaveApi: () => Effect.succeed(null),
-            servico: () => null,
-          },
-          (operacao) =>
-            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+        ...[criarConsumidorProgresso, criarConsumidorRecomendacao].map(
+          (criar) =>
+            criar(
+              {
+                autenticado: () => Effect.succeed(null),
+                chaveApi: () => Effect.succeed(null),
+                servico: () => null,
+              },
+              (operacao) =>
+                operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            ),
         ),
         {
           nome: "metricas",
