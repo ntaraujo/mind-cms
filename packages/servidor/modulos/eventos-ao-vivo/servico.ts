@@ -12,6 +12,7 @@ import {
   type VerificarGravacao,
   type CodigoQr,
   type ContextoAutenticado,
+  type PaginaEntrada,
   type ContextoChaveApi,
   type CriarEventoAoVivo,
   type CriarSessaoAoVivo,
@@ -35,7 +36,7 @@ import {
   repositorioAoVivo,
   resumo,
 } from "./repositorio";
-import type { presencasAoVivo, sessoesAoVivo } from "./schema";
+import type { eventosAoVivo, presencasAoVivo, sessoesAoVivo } from "./schema";
 
 export class AoVivoSemPermissao extends Data.TaggedError("AoVivoSemPermissao")<{
   readonly operacao: string;
@@ -316,39 +317,90 @@ export const criarServicoAoVivo = (
       })),
     );
 
+  /** Só os encontros do pacote de quem lê; a plataforma vê todos. */
+  const visiveis = (
+    repo: Repo,
+    visibilidade: Visibilidade,
+    eventos: readonly (typeof eventosAoVivo.$inferSelect)[],
+  ) =>
+    Effect.gen(function* () {
+      if (visibilidade.tipo === "plataforma") return eventos.map(resumo);
+      if (eventos.length === 0) return [];
+      const referencias = yield* repo.referenciasDe(
+        eventos.map((evento) => evento.id),
+      );
+      const porEvento = new Map<
+        EventoAoVivoId,
+        (typeof referencias)[number][]
+      >();
+      for (const referencia of referencias) {
+        const anteriores = porEvento.get(referencia.eventoId);
+        if (anteriores === undefined)
+          porEvento.set(referencia.eventoId, [referencia]);
+        else anteriores.push(referencia);
+      }
+      const { pacote } = visibilidade;
+      return eventos
+        .filter((evento) => {
+          const sessoes = porEvento.get(evento.id);
+          return sessoes === undefined
+            ? pacote.jornadas.includes(evento.jornadaId)
+            : eventoNoPacote(pacote, evento, sessoes);
+        })
+        .map(resumo);
+    });
+
   return {
     agenda: (c: ContextoAutenticado, empresaAlvo: EmpresaId | null) =>
-      empresaAlvo !== null
-        ? emEmpresaPlataforma(c, "agenda", empresaAlvo, (repo) =>
-            repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),
-          )
-        : emVisibilidade(c, "agenda", "leitura", (repo, visibilidade) =>
+      Effect.gen(function* () {
+        const momento = yield* agora;
+        return yield* empresaAlvo !== null
+          ? emEmpresaPlataforma(c, "agenda", empresaAlvo, (repo) =>
+              repo
+                .naoEncerrados(momento)
+                .pipe(Effect.map((eventos) => eventos.map(resumo))),
+            )
+          : emVisibilidade(c, "agenda", "leitura", (repo, visibilidade) =>
+              repo
+                .naoEncerrados(momento)
+                .pipe(
+                  Effect.flatMap((eventos) =>
+                    visiveis(repo, visibilidade, eventos),
+                  ),
+                ),
+            );
+      }),
+    /**
+     * Uma página dos encontros encerrados. O pacote filtra depois de ler, então
+     * uma página pode vir com menos itens que o limite; o cursor segue a
+     * última linha lida, e a próxima página continua dali.
+     */
+    encerrados: (c: ContextoAutenticado, { limite, cursor }: PaginaEntrada) =>
+      Effect.gen(function* () {
+        const momento = yield* agora;
+        return yield* emVisibilidade(
+          c,
+          "encerrados",
+          "leitura",
+          (repo, visibilidade) =>
             Effect.gen(function* () {
-              const eventos = yield* repo.agenda();
-              if (visibilidade.tipo === "plataforma")
-                return eventos.map(resumo);
-              const referencias = yield* repo.referenciasSessoes();
-              const porEvento = new Map<
-                EventoAoVivoId,
-                (typeof referencias)[number][]
-              >();
-              for (const referencia of referencias) {
-                const anteriores = porEvento.get(referencia.eventoId);
-                if (anteriores === undefined)
-                  porEvento.set(referencia.eventoId, [referencia]);
-                else anteriores.push(referencia);
-              }
-              const { pacote } = visibilidade;
-              return eventos
-                .filter((evento) => {
-                  const sessoes = porEvento.get(evento.id);
-                  return sessoes === undefined
-                    ? pacote.jornadas.includes(evento.jornadaId)
-                    : eventoNoPacote(pacote, evento, sessoes);
-                })
-                .map(resumo);
+              const linhas = yield* repo.encerrados(
+                momento,
+                cursor,
+                limite + 1,
+              );
+              const lidas = linhas.slice(0, limite);
+              const ultima = lidas.at(-1);
+              return {
+                itens: yield* visiveis(repo, visibilidade, lidas),
+                proximoCursor:
+                  linhas.length > limite && ultima !== undefined
+                    ? { instante: ultima.inicio.toISOString(), id: ultima.id }
+                    : null,
+              };
             }),
-          ),
+        );
+      }),
     daEmpresa: (c: ContextoAutenticado) =>
       em(c, "daEmpresa", "admin", (repo) =>
         repo.agenda().pipe(Effect.map((eventos) => eventos.map(resumo))),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { paginaEntradaSchema, paginaSchema } from "./paginacao";
 import {
   aulaIdSchema,
   certificadoIdSchema,
@@ -224,7 +225,6 @@ export const meuProgressoSchema = z.strictObject({
   metaSemanal: metaSemanalSchema,
   cursos: z.array(progressoCursoSchema).readonly(),
   certificados: z.array(certificadoSchema).readonly(),
-  reflexoes: z.array(reflexaoSchema).readonly(),
 });
 export type MeuProgresso = z.infer<typeof meuProgressoSchema>;
 
@@ -256,6 +256,15 @@ export const progressoContrato = {
       .output(progressoCursoSchema),
   ),
   meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  /**
+   * O diário do próprio aluno, da reflexão mais nova para a mais antiga; com
+   * `aulaId`, só as daquela aula.
+   */
+  minhasReflexoes: rotaAutenticada((base) =>
+    base
+      .input(paginaEntradaSchema.extend({ aulaId: aulaIdSchema.nullable() }))
+      .output(paginaSchema(reflexaoSchema)),
+  ),
   paraRecomendacao: rotaAutenticada((base) =>
     base.output(progressoRecomendacaoSchema),
   ),

@@ -25,19 +25,24 @@ import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
 import { indexarCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
+import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 import { EsqueletoConfiguracoes } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/privacidade")({
   loader: async ({ context: { cliente } }) => {
-    const [dados, perfilInicial, preferencias, inicio, catalogo] =
+    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
       await Promise.all([
         cliente.privacidade.minhaPrivacidade(),
+        cliente.privacidade.meusPedidos({
+          limite: TAMANHO_PAGINA,
+          cursor: null,
+        }),
         cliente.recomendacao.perfilInicial(),
         cliente.notificacoes.preferencias(),
         cliente.recomendacao.inicio(),
         cliente.conteudo.catalogo(),
       ]);
-    return { dados, perfilInicial, preferencias, inicio, catalogo };
+    return { dados, pedidos, perfilInicial, preferencias, inicio, catalogo };
   },
   head: () => ({
     meta: [{ title: "Configurações e privacidade · Trilhas" }],
@@ -126,9 +131,12 @@ function LinhaInterruptor({
 }
 
 function TelaPrivacidade() {
-  const { dados, perfilInicial, preferencias, inicio, catalogo } =
+  const { dados, pedidos, perfilInicial, preferencias, inicio, catalogo } =
     Route.useLoaderData();
   const { cliente, perfil } = Route.useRouteContext();
+  const listaPedidos = usePaginas(pedidos, (cursor) =>
+    cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }),
+  );
   const router = useRouter();
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -451,12 +459,12 @@ function TelaPrivacidade() {
             Pedir exclusão dos dados
           </Button>
         </div>
-        {dados.pedidos.length === 0 ? null : (
+        {listaPedidos.itens.length === 0 ? null : (
           <>
             <h3 className="pt-2 font-black">Seus pedidos</h3>
             <Card asChild className="gap-0 divide-y divide-border py-2">
               <ul>
-                {dados.pedidos.map((pedido) => (
+                {listaPedidos.itens.map((pedido) => (
                   <li
                     key={pedido.id}
                     className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -479,6 +487,7 @@ function TelaPrivacidade() {
                 ))}
               </ul>
             </Card>
+            <CarregarMais {...listaPedidos} />
           </>
         )}
       </Secao>

@@ -17,7 +17,7 @@ import {
 } from "./auditoria";
 import { registrarConsentimento } from "./consentimentos";
 import { mascararTexto } from "./mascaramento";
-import { lerMinhaPrivacidade } from "./minha-privacidade";
+import { lerMeusPedidos, lerMinhaPrivacidade } from "./minha-privacidade";
 import { listarPedidosTitular } from "./pedidos-plataforma";
 import { atenderPedidoTitular, criarPedidoTitular } from "./pedidos";
 
@@ -110,6 +110,9 @@ export const criarRotasPrivacidade = (
     ),
     minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) =>
       executar(lerMinhaPrivacidade(context)),
+    ),
+    meusPedidos: rotas.meusPedidos.handler(({ context, input }) =>
+      executar(lerMeusPedidos(context, input)),
     ),
   };
 };

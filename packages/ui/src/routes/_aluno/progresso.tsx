@@ -32,6 +32,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { chamar } from "../../contrato/erros";
 import { indexarCatalogo } from "../../lib/catalogo";
+import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "../../lib/paginacao";
 import { cn } from "@/lib/utils";
 import {
   formatarDataCurta,
@@ -44,11 +45,16 @@ import { EsqueletoProgresso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/progresso")({
   loader: async ({ context: { cliente } }) => {
-    const [progresso, catalogo] = await Promise.all([
+    const [progresso, catalogo, reflexoes] = await Promise.all([
       cliente.progresso.meu(),
       cliente.conteudo.catalogo(),
+      cliente.progresso.minhasReflexoes({
+        aulaId: null,
+        limite: TAMANHO_PAGINA,
+        cursor: null,
+      }),
     ]);
-    return { progresso, catalogo };
+    return { progresso, catalogo, reflexoes };
   },
   head: () => ({ meta: [{ title: "Meu progresso · Trilhas" }] }),
   pendingComponent: EsqueletoProgresso,
@@ -291,7 +297,15 @@ function Numero({
 }
 
 function TelaProgresso() {
-  const { progresso, catalogo } = Route.useLoaderData();
+  const { progresso, catalogo, reflexoes } = Route.useLoaderData();
+  const { cliente } = Route.useRouteContext();
+  const diario = usePaginas(reflexoes, (cursor) =>
+    cliente.progresso.minhasReflexoes({
+      aulaId: null,
+      limite: TAMANHO_PAGINA,
+      cursor,
+    }),
+  );
   const cursos = indexarCatalogo(catalogo.jornadas);
   const jornadas = new Map(
     catalogo.jornadas.map(({ jornada }) => [jornada.id, jornada]),
@@ -590,14 +604,14 @@ function TelaProgresso() {
             Privado. A sua empresa nunca lê o que você escreve aqui.
           </p>
         </div>
-        {progresso.reflexoes.length === 0 ? (
+        {diario.itens.length === 0 ? (
           <EstadoVazio titulo="Seu diário ainda está em branco">
             Cada aula termina com uma pergunta para refletir. As suas respostas
             ficam guardadas aqui, só para você.
           </EstadoVazio>
         ) : (
           <ol className="flex flex-col gap-3">
-            {progresso.reflexoes.map((reflexao) => {
+            {diario.itens.map((reflexao) => {
               const { curso, jornada } = tituloCurso(reflexao.cursoId);
               return (
                 <Card asChild key={reflexao.id} className="gap-3 p-5 md:p-6">
@@ -625,6 +639,7 @@ function TelaProgresso() {
             })}
           </ol>
         )}
+        <CarregarMais {...diario} />
       </section>
     </div>
   );

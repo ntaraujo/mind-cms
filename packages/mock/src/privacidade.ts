@@ -24,6 +24,7 @@ import {
   type ResolverExclusaoTitular,
 } from "@mind/contrato";
 
+import { paginar } from "./paginacao";
 import { implement } from "@orpc/server";
 import type { ResolvedorContextos } from "./contexto";
 import type { SaidaEventos } from "./saida";
@@ -421,7 +422,7 @@ export const criarMockPrivacidade = (
     ),
     minhaPrivacidade: rotas.minhaPrivacidade.handler(({ context }) => {
       auditar(context, "leitura_sensivel", "privacidade.minhaPrivacidade");
-      const doTitular = (item: Consentimento | PedidoTitular) =>
+      const doTitular = (item: Consentimento) =>
         item.usuarioId === context.usuarioId &&
         item.empresaId === context.empresaId;
       const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
@@ -435,15 +436,19 @@ export const criarMockPrivacidade = (
         if (ultimas.has(decisao.finalidade)) continue;
         ultimas.set(decisao.finalidade, decisao);
       }
-      return {
-        consentimentos: [...ultimas.values()],
-        pedidos: [...pedidos.values()]
-          .filter(doTitular)
-          .sort(
-            (a, b) =>
-              b.criadoEm.localeCompare(a.criadoEm) || b.id.localeCompare(a.id),
-          ),
-      };
+      return { consentimentos: [...ultimas.values()] };
+    }),
+    meusPedidos: rotas.meusPedidos.handler(({ context, input }) => {
+      auditar(context, "leitura_sensivel", "privacidade.meusPedidos");
+      return paginar(
+        [...pedidos.values()].filter(
+          (item) =>
+            item.usuarioId === context.usuarioId &&
+            item.empresaId === context.empresaId,
+        ),
+        (pedido) => ({ instante: pedido.criadoEm, id: pedido.id }),
+        input,
+      );
     }),
   };
   return { router, resolverExclusao };
