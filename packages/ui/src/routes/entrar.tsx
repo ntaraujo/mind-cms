@@ -35,6 +35,8 @@ export const Route = createFileRoute("/entrar")({
     if (resultado.ok) {
       throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
     }
+    // Sem sessão, a tela de entrada aparece; qualquer outra falha é erro.
+    if (resultado.codigo !== "NAO_AUTENTICADO") throw resultado.erro;
   },
   head: ({ match }) => ({
     meta: [
