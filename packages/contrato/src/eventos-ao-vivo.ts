@@ -267,6 +267,12 @@ export const eventosAoVivoContrato = {
       .input(criarSessaoAoVivoSchema)
       .output(sessaoAoVivoSchema),
   ),
+  /**
+   * A inscrição é única por empresa, evento e titular. A repetição devolve o
+   * ingresso existente, inclusive após o encerramento, com credenciamento
+   * atual. Papel de aluno e visibilidade pelo pacote vigente continuam
+   * necessários; uma inscrição nova após o encerramento retorna conflito.
+   */
   inscrever: rotaAutenticada((r) =>
     r
       .route({ method: "POST", path: "/eventos/inscricoes" })
