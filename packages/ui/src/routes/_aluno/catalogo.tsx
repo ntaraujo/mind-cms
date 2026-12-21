@@ -10,7 +10,7 @@ import { EstadoVazio, TelaErro } from "../../componentes/estados";
 import { corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { avancoDoCurso, juntarAoCatalogo } from "../../lib/catalogo";
 import { cn } from "@/lib/utils";
 import { EsqueletoCatalogo } from "@/componentes/esqueletos";
@@ -271,26 +271,28 @@ function CatalogoDaSessao({ dados }: { dados: DadosCatalogo }) {
           size="default"
           spacing={2}
           className="flex-wrap"
-        >
-          {[
+          itens={[
             { valor: "todas", rotulo: "Todas", cor: null },
             ...catalogo.jornadas.map(({ jornada }) => ({
               valor: jornada.pilar,
               rotulo: jornada.nome,
               cor: corDoPilar[jornada.pilar].preenchimento,
             })),
-          ].map((opcao) => (
-            <ToggleGroupItem key={opcao.valor} value={opcao.valor}>
-              {opcao.cor === null ? null : (
-                <span
-                  aria-hidden
-                  className={cn("size-2 rounded-redondo", opcao.cor)}
-                />
-              )}
-              {opcao.rotulo}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ].map((opcao) => ({
+            valor: opcao.valor,
+            conteudo: (
+              <>
+                {opcao.cor === null ? null : (
+                  <span
+                    aria-hidden
+                    className={cn("size-2 rounded-redondo", opcao.cor)}
+                  />
+                )}
+                {opcao.rotulo}
+              </>
+            ),
+          }))}
+        />
       </div>
 
       {busca !== undefined &&
