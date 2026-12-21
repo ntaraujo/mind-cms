@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { I18nProvider } from "@videojs/react/i18n";
+import { NeutralVideoSkin, Video, VideoPlayer } from "@videojs/react/video";
+import "@videojs/react/video/neutral-skin.css";
 
 import type {
   AulaId,
@@ -12,8 +15,7 @@ import type {
 
 import { chamar } from "@/contrato/erros";
 import { porcentagem } from "@/lib/formato";
-
-import { BarraProgresso } from "./pilar";
+import { cn } from "@/lib/utils";
 
 type ProgressoVideo = Extract<ProgressoAula, { tipo: "video" }>;
 type BlocoVideo = Extract<BlocoAula, { tipo: "video" }>;
@@ -22,6 +24,15 @@ type BlocoVideo = Extract<BlocoAula, { tipo: "video" }>;
 const SEGUNDOS_POR_ENVIO = 10;
 /** Salto maior que isto entre dois `timeupdate` é busca, não reprodução. */
 const SALTO_MAXIMO = 2;
+
+/** O player na cor da jornada, com os tokens do design. */
+const temaDoPlayer: Readonly<Record<Pilar, string>> = {
+  flow: "[--media-accent-color:var(--color-coral)] [--media-accent-text-color:var(--color-dark)]",
+  focus:
+    "[--media-accent-color:var(--color-roxo)] [--media-accent-text-color:var(--color-light)]",
+  mastery:
+    "[--media-accent-color:var(--color-verde)] [--media-accent-text-color:var(--color-dark)]",
+};
 
 /**
  * Player da aula de vídeo. O avanço vai para o contrato a partir dos eventos
@@ -46,7 +57,8 @@ export function PlayerAula({
   progresso: ProgressoVideo;
   aoRegistrar: (resultado: ResultadoAcaoProgresso) => void;
 }) {
-  const elemento = useRef<HTMLVideoElement>(null);
+  // O elemento chega quando o Video.js o monta; os ouvintes dependem dele.
+  const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
   const [atual, setAtual] = useState(progresso);
   const [erro, setErro] = useState<string | null>(null);
   const aoRegistrarRef = useRef(aoRegistrar);
@@ -55,7 +67,6 @@ export function PlayerAula({
   useEffect(() => setAtual(progresso), [progresso]);
 
   useEffect(() => {
-    const player = elemento.current;
     if (player === null) return;
     let inicio: number | null = null;
     let ultimo = 0;
@@ -149,10 +160,9 @@ export function PlayerAula({
       document.removeEventListener("visibilitychange", aoEsconder);
       window.removeEventListener("pagehide", enviar);
     };
-  }, [cliente, aulaId]);
+  }, [player, cliente, aulaId]);
 
   const retomar = () => {
-    const player = elemento.current;
     if (player === null || atual.situacao === "concluida") return;
     if (
       atual.posicaoSegundos > 1 &&
@@ -164,42 +174,39 @@ export function PlayerAula({
 
   const meta = Math.round(atual.fracaoParaConcluir * 100);
   return (
-    <figure className="flex flex-col gap-3">
-      <video
-        ref={elemento}
-        controls
-        preload="metadata"
-        playsInline
-        onLoadedMetadata={retomar}
-        aria-label={`Vídeo da aula: ${titulo}`}
-        className="aspect-video w-full rounded-cartao bg-dark"
-        src={video.url}
-      >
-        <track
-          kind="captions"
-          srcLang="pt-BR"
-          label="Português"
-          src={video.legendasUrl}
-        />
-      </video>
-      <figcaption className="flex flex-col gap-2">
-        <div className="relative">
-          <BarraProgresso
-            fracao={atual.fracaoAssistida}
-            pilar={pilar}
-            rotulo="Quanto do vídeo você já assistiu"
-          />
-          <span
-            aria-hidden
-            title={`Meta: ${meta}%`}
-            className="absolute -top-1 h-4 w-1 -translate-x-1/2 rounded-pilula bg-primary"
-            style={{ left: `${meta}%` }}
-          />
-        </div>
+    <figure className="flex flex-col gap-2">
+      <I18nProvider locale="pt-BR">
+        <VideoPlayer>
+          <NeutralVideoSkin
+            className={cn(
+              "aspect-video w-full [--media-border-radius:var(--radius-cartao)] [--media-focus-ring-color:var(--color-dark)] [--media-font-family:var(--font-sans)]",
+              temaDoPlayer[pilar],
+            )}
+          >
+            <Video
+              ref={setPlayer}
+              preload="metadata"
+              playsInline
+              onLoadedMetadata={retomar}
+              aria-label={`Vídeo da aula: ${titulo}`}
+              src={video.url}
+              fallback={null}
+            >
+              <track
+                kind="captions"
+                srcLang="pt-BR"
+                label="Português"
+                src={video.legendasUrl}
+              />
+            </Video>
+          </NeutralVideoSkin>
+        </VideoPlayer>
+      </I18nProvider>
+      <figcaption className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">
           {atual.situacao === "concluida"
-            ? "Você pode rever o vídeo quando quiser."
-            : `Você assistiu ${porcentagem(atual.fracaoAssistida)}. A aula é concluída automaticamente a partir de ${meta}% assistidos; trechos pulados não contam.`}
+            ? "Aula concluída. Você pode rever o vídeo quando quiser."
+            : `Você assistiu ${porcentagem(atual.fracaoAssistida)}. A aula é concluída a partir de ${meta}% assistidos, sem contar trechos pulados.`}
         </p>
         <p role="status" className="sr-only">
           {atual.situacao === "concluida" ? "Aula concluída." : ""}
