@@ -60,9 +60,7 @@ export const carregarHistoriaDemonstracao = (
   ) => Effect.Effect<string, Error>,
 ) =>
   Effect.gen(function* () {
-    const historia = yield* Effect.tryPromise(() =>
-      montarHistoriaDemonstracao(referencia, meios),
-    );
+    const historia = yield* montarHistoriaDemonstracao(referencia, meios);
     const { agenda, publicacao, questionario } = historia;
     const arquivos = yield* Effect.try(() =>
       montarMidiasDemonstracao(

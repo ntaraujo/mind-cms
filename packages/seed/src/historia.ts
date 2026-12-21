@@ -12,78 +12,116 @@ import {
 import { questionarioDemonstracao } from "./questionario";
 import { montarRegrasRecomendacao } from "./recomendacao";
 import { historicoIndividualDemonstracaoSchema } from "@mind/contrato";
+import { Data, Effect } from "effect";
 import type { montarAulaGravacaoDemonstracao } from "./aula-gravacao";
 import { montarMarcosPublicacaoDemonstracao } from "./plano-progresso";
 
-export const montarHistoriaDemonstracao = async (
+/** Falha ao ler ou decodificar o histórico individual da demonstração. */
+export class FalhaLeituraHistoricoIndividual extends Data.TaggedError(
+  "FalhaLeituraHistoricoIndividual",
+)<{
+  readonly etapa: "leitura" | "decodificacao";
+  readonly causa: unknown;
+}> {}
+
+const lerHistoricoIndividual = () =>
+  Effect.tryPromise({
+    try: () =>
+      Bun.file(
+        new URL(
+          "../conteudo/demonstracao/historico-individual.json",
+          import.meta.url,
+        ),
+      ).text(),
+    catch: (causa) =>
+      new FalhaLeituraHistoricoIndividual({ etapa: "leitura", causa }),
+  }).pipe(
+    Effect.flatMap((texto) =>
+      Effect.try({
+        try: () =>
+          historicoIndividualDemonstracaoSchema.parse(JSON.parse(texto)),
+        catch: (causa) =>
+          new FalhaLeituraHistoricoIndividual({
+            etapa: "decodificacao",
+            causa,
+          }),
+      }),
+    ),
+  );
+
+export const montarHistoriaDemonstracao = (
   referencia: Date,
   meios: {
     gravacao: Parameters<typeof montarAulaGravacaoDemonstracao>[1];
     linkPassado: string;
     linkFuturo: string;
   },
-) => {
-  const acervo = await carregarAcervoDemonstracao();
-  const participantesDemonstracao = await carregarParticipantesDemonstracao();
-  const turmaDemonstracao = selecionarTurmaDemonstracao(
-    participantesDemonstracao,
-  );
-  const agenda = montarAgendaLumen(
-    referencia,
-    {
-      gravacaoId: meios.gravacao.arquivoId,
-      linkPassado: meios.linkPassado,
-      linkFuturo: meios.linkFuturo,
-    },
-    turmaDemonstracao,
-  );
-  const publicacao = mapearAcervoParaPublicacao(acervo, agenda, meios.gravacao);
-  const marcosPublicacao = montarMarcosPublicacaoDemonstracao(
-    referencia,
-    agenda,
-  );
-  const historicoIndividual = historicoIndividualDemonstracaoSchema.parse(
-    JSON.parse(
-      await Bun.file(
-        new URL(
-          "../conteudo/demonstracao/historico-individual.json",
-          import.meta.url,
-        ),
-      ).text(),
-    ),
-  );
-  return {
-    acervo,
-    publicacao,
-    marcosPublicacao,
-    empresas: empresasDemonstracao,
-    participantes: participantesDemonstracao,
-    perfisIniciais: montarPerfisDaCarga(participantesDemonstracao, referencia),
-    progresso: montarProgressoDemonstracao(
-      referencia,
-      publicacao,
-      agenda,
+) =>
+  Effect.gen(function* () {
+    const acervo = yield* carregarAcervoDemonstracao();
+    const participantesDemonstracao =
+      yield* carregarParticipantesDemonstracao();
+    const turmaDemonstracao = selecionarTurmaDemonstracao(
       participantesDemonstracao,
+    );
+    const agenda = montarAgendaLumen(
+      referencia,
+      {
+        gravacaoId: meios.gravacao.arquivoId,
+        linkPassado: meios.linkPassado,
+        linkFuturo: meios.linkFuturo,
+      },
       turmaDemonstracao,
-      historicoIndividual,
+    );
+    const publicacao = mapearAcervoParaPublicacao(
+      acervo,
+      agenda,
+      meios.gravacao,
+    );
+    const marcosPublicacao = montarMarcosPublicacaoDemonstracao(
+      referencia,
+      agenda,
+    );
+    const historicoIndividual = yield* lerHistoricoIndividual();
+    return {
+      acervo,
+      publicacao,
       marcosPublicacao,
-    ),
-    reflexoesIndividuais: {
-      empresaId: historicoIndividual.empresaId,
-      usuarioId: historicoIndividual.usuarioId,
-      itens: montarReflexoesIndividuais(
+      empresas: empresasDemonstracao,
+      participantes: participantesDemonstracao,
+      perfisIniciais: montarPerfisDaCarga(
+        participantesDemonstracao,
+        referencia,
+      ),
+      progresso: montarProgressoDemonstracao(
         referencia,
         publicacao,
+        agenda,
+        participantesDemonstracao,
+        turmaDemonstracao,
         historicoIndividual,
+        marcosPublicacao,
       ),
-    },
-    questionario: questionarioDemonstracao,
-    bemEstar: montarBemEstarDemonstracao(
-      referencia,
-      questionarioDemonstracao,
-      turmaDemonstracao,
-    ),
-    agenda,
-    regras: await montarRegrasRecomendacao(),
-  };
-};
+      reflexoesIndividuais: {
+        empresaId: historicoIndividual.empresaId,
+        usuarioId: historicoIndividual.usuarioId,
+        itens: montarReflexoesIndividuais(
+          referencia,
+          publicacao,
+          historicoIndividual,
+        ),
+      },
+      questionario: questionarioDemonstracao,
+      bemEstar: montarBemEstarDemonstracao(
+        referencia,
+        questionarioDemonstracao,
+        turmaDemonstracao,
+      ),
+      agenda,
+      regras: yield* montarRegrasRecomendacao(),
+    };
+  });
+
+export type HistoriaDemonstracao = Effect.Success<
+  ReturnType<typeof montarHistoriaDemonstracao>
+>;
