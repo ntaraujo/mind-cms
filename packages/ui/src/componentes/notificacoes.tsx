@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell } from "lucide-react";
+import { Bell, LoaderCircle } from "lucide-react";
 
 import type { ClienteContrato, Notificacao } from "@mind/contrato";
 
+import { ItemAviso, useAvisos } from "@/componentes/avisos";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/componentes/ui/popover";
 import { cn } from "@/lib/utils";
 
 const motivoDe = (erro: unknown) =>
@@ -77,12 +83,19 @@ type Contagem =
 export function SinoNotificacoes({
   cliente,
   comRotulo,
+  modo,
 }: {
   cliente: ClienteContrato;
   /** Na lateral aberta, o sino ganha o nome "Avisos" ao lado. */
   comRotulo: boolean;
+  /**
+   * `link` leva à página de avisos (celular); `painel` abre os avisos
+   * recentes ao lado do menu, com o link para ver todos (computador).
+   */
+  modo: "link" | "painel";
 }) {
   const [contagem, setContagem] = useState<Contagem>({ estado: "lendo" });
+  const [aberto, setAberto] = useState(false);
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
@@ -101,7 +114,8 @@ export function SinoNotificacoes({
     return () => {
       ativo = false;
     };
-  }, [cliente, caminho]);
+    // Fechar o painel também relê: lá dentro a pessoa pode ter lido avisos.
+  }, [cliente, caminho, aberto]);
 
   const conexao = useNotificacoesNovas(cliente, () =>
     setContagem((atual) =>
@@ -135,33 +149,174 @@ export function SinoNotificacoes({
         ? "Avisos"
         : `Avisos, ${naoLidas} ${naoLidas === 1 ? "novo" : "novos"}`;
 
+  const classe = cn(
+    "relative flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+    comRotulo ? "px-3" : "w-11 justify-center",
+  );
+
+  if (modo === "link") {
+    return (
+      <Link
+        to="/notificacoes"
+        aria-label={rotulo}
+        title={rotulo}
+        className={classe}
+      >
+        <Bell aria-hidden className="size-5 shrink-0" />
+        {comRotulo ? <span aria-hidden>Avisos</span> : null}
+        {falha !== null ? (
+          <span
+            aria-hidden
+            className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+          >
+            !
+          </span>
+        ) : naoLidas === 0 ? null : (
+          <span
+            aria-hidden
+            className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+          >
+            {naoLidas > 9 ? "9+" : naoLidas}
+          </span>
+        )}
+      </Link>
+    );
+  }
+
   return (
-    <Link
-      to="/notificacoes"
-      aria-label={rotulo}
-      title={rotulo}
-      className={cn(
-        "relative flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        comRotulo ? "px-3" : "w-11 justify-center",
-      )}
-    >
-      <Bell aria-hidden className="size-5 shrink-0" />
-      {comRotulo ? <span aria-hidden>Avisos</span> : null}
-      {falha !== null ? (
-        <span
-          aria-hidden
-          className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+    <Popover open={aberto} onOpenChange={setAberto}>
+      <PopoverTrigger
+        aria-label={rotulo}
+        title={rotulo}
+        className={cn(classe, comRotulo && "w-full")}
+      >
+        <Bell aria-hidden className="size-5 shrink-0" />
+        {comRotulo ? <span aria-hidden>Avisos</span> : null}
+        {falha !== null ? (
+          <span
+            aria-hidden
+            className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+          >
+            !
+          </span>
+        ) : naoLidas === 0 ? null : (
+          <span
+            aria-hidden
+            className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+          >
+            {naoLidas > 9 ? "9+" : naoLidas}
+          </span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent side="right" align="end" className="p-2">
+        <PainelAvisos cliente={cliente} aoSair={() => setAberto(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Os avisos mais recentes, no painel do sino. */
+function PainelAvisos({
+  cliente,
+  aoSair,
+}: {
+  cliente: ClienteContrato;
+  aoSair: () => void;
+}) {
+  const [caixa, setCaixa] = useState<
+    | { readonly estado: "lendo" }
+    | { readonly estado: "lida"; readonly itens: readonly Notificacao[] }
+    | { readonly estado: "falhou" }
+  >({ estado: "lendo" });
+  useEffect(() => {
+    let ativo = true;
+    cliente.notificacoes.caixa().then(
+      (lida) => {
+        if (ativo) setCaixa({ estado: "lida", itens: lida.itens });
+      },
+      (erro: unknown) => {
+        console.error(`Avisos do painel: ${motivoDe(erro)}`);
+        if (ativo) setCaixa({ estado: "falhou" });
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [cliente]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 px-2 pt-1">
+        <p className="font-black tracking-[-0.02em]">Avisos</p>
+        <Link
+          to="/notificacoes"
+          onClick={aoSair}
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-bold underline underline-offset-4"
         >
-          !
-        </span>
-      ) : naoLidas === 0 ? null : (
-        <span
-          aria-hidden
-          className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+          Ver todos
+        </Link>
+      </div>
+      {caixa.estado === "lendo" ? (
+        <p
+          role="status"
+          className="inline-flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground"
         >
-          {naoLidas > 9 ? "9+" : naoLidas}
-        </span>
+          <LoaderCircle aria-hidden className="size-4 animate-spin" />
+          Carregando os avisos.
+        </p>
+      ) : null}
+      {caixa.estado === "falhou" ? (
+        <p role="alert" className="px-2 py-3 text-sm font-bold">
+          Não conseguimos carregar os avisos agora.
+        </p>
+      ) : null}
+      {caixa.estado === "lida" ? (
+        <ListaDoPainel cliente={cliente} itens={caixa.itens} aoSair={aoSair} />
+      ) : null}
+    </div>
+  );
+}
+
+function ListaDoPainel({
+  cliente,
+  itens,
+  aoSair,
+}: {
+  cliente: ClienteContrato;
+  itens: readonly Notificacao[];
+  aoSair: () => void;
+}) {
+  const avisos = useAvisos(cliente, itens);
+  if (avisos.itens.length === 0) {
+    return (
+      <p className="px-2 py-3 text-sm text-muted-foreground">
+        Nenhum aviso por enquanto.
+      </p>
+    );
+  }
+  return (
+    <>
+      {avisos.erro === null ? null : (
+        <p role="alert" className="px-2 text-sm font-bold">
+          {avisos.erro}
+        </p>
       )}
-    </Link>
+      <ul className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
+        {avisos.itens.slice(0, 6).map((notificacao) => (
+          <li key={notificacao.id}>
+            <ItemAviso
+              notificacao={notificacao}
+              ocupado={avisos.ocupado === notificacao.id}
+              aoAbrir={() => {
+                void avisos.marcarLida(notificacao);
+                aoSair();
+              }}
+              aoMarcarLida={() => void avisos.marcarLida(notificacao)}
+              aoAcaoRapida={() => void avisos.acaoRapida(notificacao)}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
