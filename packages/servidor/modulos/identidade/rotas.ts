@@ -19,6 +19,7 @@ import {
 
 import {
   criarDefinidores,
+  type AutorizarAcesso,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
 import {
@@ -70,25 +71,28 @@ const erroDoContrato = (erro: ErroIdentidade) => {
 };
 
 /**
- * Executa um efeito de Identidade na borda do handler. Falha de Identidade
+ * Leva um efeito de Identidade ao erro do contrato: a falha de Identidade
  * vira o erro do contrato com a causa original; um erro do contrato já
  * decidido dentro do efeito passa como está.
  */
-export const executarIdentidade = <
+export const noContrato = <
   A,
   E extends ErroIdentidade | ORPCError<string, unknown>,
 >(
   efeito: Effect.Effect<A, E>,
 ) =>
-  Effect.runPromise(
-    Effect.mapError(efeito, (erro) =>
-      erro instanceof ORPCError ? erro : erroDoContrato(erro),
-    ),
+  Effect.mapError(efeito, (erro) =>
+    erro instanceof ORPCError ? erro : erroDoContrato(erro),
   );
 
-type SessaoResolvida = Awaited<
-  ReturnType<ReturnType<typeof criarBordaIdentidade>["sessao"]>
->;
+/** Executa um efeito de Identidade na borda do handler oRPC. */
+export const executarIdentidade = <
+  A,
+  E extends ErroIdentidade | ORPCError<string, unknown>,
+>(
+  efeito: Effect.Effect<A, E>,
+) => Effect.runPromise(noContrato(efeito));
+
 type Operacoes = ReturnType<typeof criarOperacoesIdentidade>;
 
 export const rotasRedefinicaoSenha = (
@@ -99,18 +103,16 @@ export const rotasRedefinicaoSenha = (
   return {
     pedirRedefinicaoSenha: publica(
       contrato.identidade.pedirRedefinicaoSenha,
-    ).handler(async ({ input, errors }) => {
-      await executarIdentidade(
-        operacoes
-          .pedirRedefinicaoSenha(input.email)
-          .pipe(
-            Effect.catchTag("EntregaRedefinicaoIndisponivel", (causa) =>
-              Effect.fail(errors.ENTREGA_INDISPONIVEL({ cause: causa })),
-            ),
+    ).handler(({ input, errors }) =>
+      executarIdentidade(
+        operacoes.pedirRedefinicaoSenha(input.email).pipe(
+          Effect.catchTag("EntregaRedefinicaoIndisponivel", (causa) =>
+            Effect.fail(errors.ENTREGA_INDISPONIVEL({ cause: causa })),
           ),
-      );
-      return null;
-    }),
+          Effect.as(null),
+        ),
+      ),
+    ),
     redefinirSenha: publica(contrato.identidade.redefinirSenha).handler(
       ({ input }) => executarIdentidade(operacoes.redefinirSenha(input)),
     ),
@@ -122,29 +124,22 @@ export const criarBordaIdentidade = (
   cabecalhos: Headers,
   cookies: string[],
 ) => {
-  let sessaoPendente:
-    | ReturnType<
-        typeof executarIdentidade<
-          Effect.Success<ReturnType<Operacoes["sessaoAtual"]>>,
-          ErroIdentidade
-        >
-      >
-    | undefined;
-  const sessao = () => {
-    sessaoPendente ??= executarIdentidade(operacoes.sessaoAtual());
-    return sessaoPendente;
-  };
+  // A sessão é lida uma vez por requisição; as leituras seguintes reusam o
+  // mesmo resultado, inclusive a falha.
+  const sessao = Effect.runSync(
+    Effect.cached(noContrato(operacoes.sessaoAtual())),
+  );
   const resolver: ResolvedorContextos = {
     servico: () => null,
-    autenticado: async () => {
-      const atual = await sessao();
-      return atual === null ? null : atual.contexto;
-    },
+    autenticado: () =>
+      sessao.pipe(
+        Effect.map((atual) => (atual === null ? null : atual.contexto)),
+      ),
     chaveApi: () => {
       const chave = cabecalhos.get("x-api-key");
       return chave === null
-        ? null
-        : executarIdentidade(operacoes.verificarChave(chave));
+        ? Effect.succeed(null)
+        : noContrato(operacoes.verificarChave(chave));
     },
   };
   return { sessao, resolver, operacoes, cookies };
@@ -155,138 +150,187 @@ export const rotasIdentidade = (
   publicador: PublicadorEventos,
   receber: ReceptorDesfecho,
   resolverExclusao: ResolverExclusaoTitular,
-  autorizar: (
-    contexto: ContextoAutenticado,
-    recurso: string,
-    permitido: boolean,
-  ) => Promise<void>,
+  autorizar: AutorizarAcesso,
   cargosAdministrativos: CargosAdministrativosCliente,
 ) => {
   const { sessao, operacoes, resolver, cookies } = borda;
   const { publica, autenticada } = criarDefinidores(resolver);
   const procedimento = contrato.identidade;
-  const exigirSessao = async (): Promise<NonNullable<SessaoResolvida>> => {
-    const atual = await sessao();
-    if (atual === null) {
-      throw new ORPCError("NAO_AUTENTICADO", { status: 401 });
-    }
-    return atual;
-  };
+  const exigirSessao = sessao.pipe(
+    Effect.flatMap((atual) =>
+      atual === null
+        ? Effect.fail(
+            new ORPCError("NAO_AUTENTICADO", errosBase.NAO_AUTENTICADO),
+          )
+        : Effect.succeed(atual),
+    ),
+  );
   const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
     autorizar(contexto, recurso, contexto.papeis.includes("admin"));
+  const publicar = (fatos: Parameters<typeof publicarEventosPosCommit>[1]) =>
+    publicarEventosPosCommit(publicador, fatos).pipe(
+      Effect.map((publicacoes) => {
+        for (const publicacao of publicacoes) receber(publicacao);
+      }),
+    );
   return {
     nomeParaSelo: autenticada(procedimento.nomeParaSelo).handler(
-      async ({ context }) => {
-        await autorizar(
-          context,
-          "identidade.nomeParaSelo",
-          context.papeis.includes("aluno"),
-        );
-        return (await exigirSessao()).perfil.nome;
-      },
+      ({ context }) =>
+        Effect.runPromise(
+          autorizar(
+            context,
+            "identidade.nomeParaSelo",
+            context.papeis.includes("aluno"),
+          ).pipe(
+            Effect.andThen(exigirSessao),
+            Effect.map((atual) => atual.perfil.nome),
+          ),
+        ),
     ),
     alunoPertenceAMinhaEmpresa: autenticada(
       procedimento.alunoPertenceAMinhaEmpresa,
-    ).handler(async ({ context, input }) => {
-      await papelAdmin(context, "identidade.alunoPertenceAMinhaEmpresa");
-      return executarIdentidade(
-        operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
-      );
-    }),
+    ).handler(({ context, input }) =>
+      Effect.runPromise(
+        papelAdmin(context, "identidade.alunoPertenceAMinhaEmpresa").pipe(
+          Effect.andThen(
+            noContrato(
+              operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
+            ),
+          ),
+        ),
+      ),
+    ),
     membrosDaEmpresa: autenticada(procedimento.membrosDaEmpresa).handler(
-      async ({ context }) => {
-        await papelAdmin(context, "identidade.membrosDaEmpresa");
-        const listagem = await executarIdentidade(
-          operacoes.listarMembros(context),
-        );
-        const publicacoes = await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [listagem.fato]),
-        );
-        for (const publicacao of publicacoes) receber(publicacao);
-        const cargos = await cargosAdministrativos({
-          usuarios: listagem.membros.map((membro) => membro.usuarioId),
-        });
-        const cargosPorUsuario = new Map(
-          cargos.map(({ usuarioId, cargo }) => [usuarioId, cargo]),
-        );
-        return listagem.membros.map((membro) => {
-          const cargo = cargosPorUsuario.get(membro.usuarioId);
-          return { ...membro, cargo: cargo === undefined ? null : cargo };
-        });
-      },
+      ({ context, signal }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            yield* papelAdmin(context, "identidade.membrosDaEmpresa");
+            const listagem = yield* noContrato(
+              operacoes.listarMembros(context),
+            );
+            yield* publicar([listagem.fato]);
+            const cargos = yield* Effect.tryPromise({
+              try: (sinal) =>
+                cargosAdministrativos(
+                  {
+                    usuarios: listagem.membros.map(
+                      (membro) => membro.usuarioId,
+                    ),
+                  },
+                  { signal: sinal },
+                ),
+              catch: (causa) => causa,
+            });
+            const cargosPorUsuario = new Map(
+              cargos.map(({ usuarioId, cargo }) => [usuarioId, cargo]),
+            );
+            return listagem.membros.map((membro) => {
+              const cargo = cargosPorUsuario.get(membro.usuarioId);
+              return {
+                usuarioId: membro.usuarioId,
+                nome: membro.nome,
+                email: membro.email,
+                papeis: membro.papeis,
+                cargo: cargo === undefined ? null : cargo,
+              };
+            });
+          }),
+          { signal },
+        ),
     ),
     chavesApi: {
       listar: autenticada(procedimento.chavesApi.listar).handler(
-        async ({ context }) => {
-          await papelAdmin(context, "identidade.chavesApi.listar");
-          return executarIdentidade(operacoes.listarChaves(context));
-        },
+        ({ context }) =>
+          Effect.runPromise(
+            papelAdmin(context, "identidade.chavesApi.listar").pipe(
+              Effect.andThen(noContrato(operacoes.listarChaves(context))),
+            ),
+          ),
       ),
       criar: autenticada(procedimento.chavesApi.criar).handler(
-        async ({ context, input }) => {
-          await papelAdmin(context, "identidade.chavesApi.criar");
-          return executarIdentidade(operacoes.criarChave(context, input));
-        },
+        ({ context, input }) =>
+          Effect.runPromise(
+            papelAdmin(context, "identidade.chavesApi.criar").pipe(
+              Effect.andThen(noContrato(operacoes.criarChave(context, input))),
+            ),
+          ),
       ),
       revogar: autenticada(procedimento.chavesApi.revogar).handler(
-        async ({ context, input }) => {
-          await papelAdmin(context, "identidade.chavesApi.revogar");
-          await executarIdentidade(operacoes.revogarChave(context, input.id));
-          return null;
-        },
+        ({ context, input }) =>
+          Effect.runPromise(
+            papelAdmin(context, "identidade.chavesApi.revogar").pipe(
+              Effect.andThen(
+                noContrato(operacoes.revogarChave(context, input.id)),
+              ),
+              Effect.as(null),
+            ),
+          ),
       ),
     },
     cadastrarAluno: autenticada(procedimento.cadastrarAluno).handler(
-      async ({ context, input }) => {
-        await papelAdmin(context, "identidade.cadastrarAluno");
-        const cadastro = await executarIdentidade(
-          operacoes.cadastrarAluno(context, input),
-        );
-        const publicacoes = await Effect.runPromise(
-          publicarEventosPosCommit(publicador, [cadastro.fato]),
-        );
-        for (const publicacao of publicacoes) receber(publicacao);
-        return { usuarioId: cadastro.usuarioId };
-      },
+      ({ context, input }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            yield* papelAdmin(context, "identidade.cadastrarAluno");
+            const cadastro = yield* noContrato(
+              operacoes.cadastrarAluno(context, input),
+            );
+            yield* publicar([cadastro.fato]);
+            return { usuarioId: cadastro.usuarioId };
+          }),
+        ),
     ),
     removerTitular: autenticada(procedimento.removerTitular).handler(
-      async ({ context, input }) => {
-        await autorizar(
-          context,
-          "identidade.removerTitular",
-          context.papeis.includes("plataforma"),
-        );
-        const decisao = await resolverExclusao(context, input.pedidoId);
-        if (decisao.estado === "ja_confirmado") return null;
-        if (decisao.estado === "invalido") {
-          await autorizar(
-            context,
-            "identidade.removerTitular.pedidoInvalido",
-            false,
-          );
-          throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
-        }
-        const eventos = await executarIdentidade(
-          operacoes.removerTitular(context, decisao.usuarioId),
-        );
-        const publicacoes = await Effect.runPromise(
-          publicarEventosPosCommit(publicador, eventos),
-        );
-        for (const publicacao of publicacoes) receber(publicacao);
-        return null;
-      },
+      ({ context, input }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            yield* autorizar(
+              context,
+              "identidade.removerTitular",
+              context.papeis.includes("plataforma"),
+            );
+            const decisao = yield* Effect.tryPromise({
+              try: () => resolverExclusao(context, input.pedidoId),
+              catch: (causa) => causa,
+            });
+            if (decisao.estado === "ja_confirmado") return null;
+            if (decisao.estado === "invalido") {
+              return yield* autorizar(
+                context,
+                "identidade.removerTitular.pedidoInvalido",
+                false,
+              ).pipe(Effect.as(null));
+            }
+            const eventos = yield* noContrato(
+              operacoes.removerTitular(context, decisao.usuarioId),
+            );
+            yield* publicar(eventos);
+            return null;
+          }),
+        ),
     ),
-    entrar: publica(procedimento.entrar).handler(async ({ input }) => {
-      const login = await executarIdentidade(
-        operacoes.entrar({ email: input.email, password: input.senha }),
-      );
-      cookies.push(...login.cookies);
-      return login.sessao;
-    }),
-    sair: autenticada(procedimento.sair).handler(async () => {
-      cookies.push(...(await executarIdentidade(operacoes.sair())));
-      return null;
-    }),
+    entrar: publica(procedimento.entrar).handler(({ input }) =>
+      Effect.runPromise(
+        noContrato(
+          operacoes.entrar({ email: input.email, password: input.senha }),
+        ).pipe(
+          Effect.map((login) => {
+            cookies.push(...login.cookies);
+            return login.sessao;
+          }),
+        ),
+      ),
+    ),
+    sair: autenticada(procedimento.sair).handler(() =>
+      Effect.runPromise(
+        noContrato(operacoes.sair()).pipe(
+          Effect.map((novos) => {
+            cookies.push(...novos);
+            return null;
+          }),
+        ),
+      ),
+    ),
     sessaoAtual: autenticada(procedimento.sessaoAtual).handler(
       // Só a sessão: o contexto da chamada traz campos que não são dela.
       ({ context: { usuarioId, empresaId, papeis } }) => ({
@@ -295,38 +339,47 @@ export const rotasIdentidade = (
         papeis,
       }),
     ),
-    perfil: autenticada(procedimento.perfil).handler(
-      async () => (await exigirSessao()).perfil,
+    perfil: autenticada(procedimento.perfil).handler(() =>
+      Effect.runPromise(exigirSessao.pipe(Effect.map((atual) => atual.perfil))),
     ),
-    trocarSenha: autenticada(procedimento.trocarSenha).handler(
-      async ({ input }) => {
-        cookies.push(
-          ...(await executarIdentidade(
-            operacoes.trocarSenha({
-              currentPassword: input.senhaAtual,
-              newPassword: input.novaSenha,
-            }),
-          )),
-        );
-        return null;
-      },
+    trocarSenha: autenticada(procedimento.trocarSenha).handler(({ input }) =>
+      Effect.runPromise(
+        noContrato(
+          operacoes.trocarSenha({
+            currentPassword: input.senhaAtual,
+            newPassword: input.novaSenha,
+          }),
+        ).pipe(
+          Effect.map((novos) => {
+            cookies.push(...novos);
+            return null;
+          }),
+        ),
+      ),
     ),
-    modoAlunoAtual: autenticada(procedimento.modoAlunoAtual).handler(
-      async () => ({ ativo: (await exigirSessao()).verComoAluno }),
+    modoAlunoAtual: autenticada(procedimento.modoAlunoAtual).handler(() =>
+      Effect.runPromise(
+        exigirSessao.pipe(
+          Effect.map((atual) => ({ ativo: atual.verComoAluno })),
+        ),
+      ),
     ),
     verComoAluno: autenticada(procedimento.verComoAluno).handler(
-      async ({ context, input }) => {
-        const atual = await exigirSessao();
-        await autorizar(
-          context,
-          "identidade.verComoAluno",
-          atual.podeVerComoAluno,
-        );
-        await executarIdentidade(
-          operacoes.marcarModoAluno(atual.sessaoId, input.ativo),
-        );
-        return input;
-      },
+      ({ context, input }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const atual = yield* exigirSessao;
+            yield* autorizar(
+              context,
+              "identidade.verComoAluno",
+              atual.podeVerComoAluno,
+            );
+            yield* noContrato(
+              operacoes.marcarModoAluno(atual.sessaoId, input.ativo),
+            );
+            return input;
+          }),
+        ),
     ),
   };
 };

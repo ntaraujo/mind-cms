@@ -1,4 +1,5 @@
 import { createRouterClient } from "@orpc/server";
+import { Effect } from "effect";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
@@ -12,8 +13,8 @@ export const criarConfirmarPresencaNotificacoes =
   ): DependenciasNotificacoes["confirmarPresenca"] =>
   (contexto, entrada, signal) => {
     const definidores = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: () => null,
     });
     const eventos = createRouterClient(
