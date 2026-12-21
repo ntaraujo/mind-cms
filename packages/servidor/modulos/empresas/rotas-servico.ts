@@ -23,28 +23,29 @@ export const criarRotaPacoteVigentePorFato = (
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
 ) =>
   comServico(contrato.empresas.pacoteVigentePorFato).handler(
-    async ({ context, errors, signal }) => {
+    ({ context, errors, signal }) => {
       const auditar = criarClienteAuditoria({
         capacidadeServico: context.capacidadeServico,
       });
+      // Fronteira com os clientes oRPC (Promise): a falha sobe com a causa.
+      const chamar = <A>(chamada: () => Promise<A>) =>
+        Effect.tryPromise({ try: chamada, catch: (causa) => causa });
       const negar = () => {
         const negacao = errors.SEM_PERMISSAO();
-        return Effect.runPromise(
-          Effect.tryPromise({
-            try: () =>
-              auditar({
-                acao: "acesso_negado",
-                recurso: "empresas.pacoteVigentePorFato",
-              }),
-            catch: (causa) =>
-              new ORPCError("INTERNAL_SERVER_ERROR", {
-                cause: new FalhaNegacaoAuditada(
-                  negacao,
-                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-                ),
-              }),
-          }).pipe(Effect.andThen(Effect.fail(negacao))),
-        );
+        return Effect.tryPromise({
+          try: () =>
+            auditar({
+              acao: "acesso_negado",
+              recurso: "empresas.pacoteVigentePorFato",
+            }),
+          catch: (causa) =>
+            new ORPCError("INTERNAL_SERVER_ERROR", {
+              cause: new FalhaNegacaoAuditada(
+                negacao,
+                new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+              ),
+            }),
+        }).pipe(Effect.andThen(Effect.fail(negacao)));
       };
       const permitido =
         (context.servico === "progresso" &&
@@ -57,32 +58,34 @@ export const criarRotaPacoteVigentePorFato = (
             context.fato.tipo === "curso.concluido" ||
             context.fato.tipo === "trilha.concluida" ||
             context.fato.tipo === "sinal.recebido"));
-      if (!permitido || context.capacidadeServico === null) return negar();
-
-      const vinculo = await criarClienteVinculo({
-        capacidadeServico: context.capacidadeServico,
-      })();
-      if (vinculo.situacao === "ausente") return negar();
-
-      await auditar({
-        acao: "leitura_sensivel",
-        recurso: "empresas.pacoteVigentePorFato",
-      });
-
-      const tx = transacaoDaCapacidade(context.capacidadeServico);
-      if (
-        tx === null ||
-        "escopo" in tx.contexto ||
-        tx.contexto.empresaId !== vinculo.empresaId
-      )
-        return negar();
+      const capacidade = context.capacidadeServico;
       return Effect.runPromise(
-        obterPacoteVigente(tx, vinculo.empresaId).pipe(
-          Effect.catchIf(
-            (erro) => erro instanceof EmpresaNaoEncontrada,
-            (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
-          ),
-        ),
+        Effect.gen(function* () {
+          if (!permitido || capacidade === null) return yield* negar();
+          const vinculo = yield* chamar(() =>
+            criarClienteVinculo({ capacidadeServico: capacidade })(),
+          );
+          if (vinculo.situacao === "ausente") return yield* negar();
+          yield* chamar(() =>
+            auditar({
+              acao: "leitura_sensivel",
+              recurso: "empresas.pacoteVigentePorFato",
+            }),
+          );
+          const tx = transacaoDaCapacidade(capacidade);
+          if (
+            tx === null ||
+            "escopo" in tx.contexto ||
+            tx.contexto.empresaId !== vinculo.empresaId
+          )
+            return yield* negar();
+          return yield* obterPacoteVigente(tx, vinculo.empresaId).pipe(
+            Effect.catchIf(
+              (erro) => erro instanceof EmpresaNaoEncontrada,
+              (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
+            ),
+          );
+        }),
         { signal },
       );
     },
