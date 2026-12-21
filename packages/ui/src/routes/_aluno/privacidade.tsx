@@ -414,7 +414,7 @@ function TelaPrivacidade() {
         titulo="Seus direitos"
         descricao="Pela LGPD, você pode pedir uma cópia, uma correção, uma explicação ou a exclusão dos seus dados. Cada pedido tem prazo, e você acompanha aqui."
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => pedir("copia")}

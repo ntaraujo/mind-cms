@@ -197,7 +197,7 @@ function TelaEvento() {
             </p>
           )}
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {ingresso !== null ? (
             <Link
               to="/eventos/$eventoId/ingresso"
@@ -220,6 +220,8 @@ function TelaEvento() {
           {situacao === "encerrado" ? null : (
             <Button
               variant="outline"
+              title="Adicionar à agenda"
+              className="max-sm:w-12 max-sm:px-0"
               onClick={() =>
                 baixarConvite(
                   evento.id,
@@ -228,7 +230,7 @@ function TelaEvento() {
               }
             >
               <CalendarPlus aria-hidden />
-              Adicionar à agenda
+              <span className="sr-only sm:not-sr-only">Adicionar à agenda</span>
             </Button>
           )}
         </div>
@@ -282,6 +284,7 @@ function TelaEvento() {
                   {temSala && !terminou ? (
                     <Button
                       variant="outline"
+                      className="max-md:self-start"
                       onClick={() => void entrarNaSala(sessao)}
                       disabled={entrando !== null}
                     >

@@ -376,7 +376,7 @@ function TelaInicio() {
             to="/perfil-inicial"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "shrink-0",
+              "shrink-0 max-md:self-start",
             )}
           >
             Responder o perfil
@@ -401,7 +401,7 @@ function TelaInicio() {
             to="/checkin"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "shrink-0",
+              "shrink-0 max-md:self-start",
             )}
           >
             Responder
