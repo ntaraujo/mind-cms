@@ -1,7 +1,7 @@
 import { presign } from "@distilled.cloud/aws4signer";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted } from "effect";
 
-import { credenciaisR2 } from "./r2";
+import { decodificarCredenciaisR2 } from "./r2";
 import {
   FalhaR2,
   LegendaAlterada,
@@ -17,8 +17,16 @@ const requisitar = (
   headers: Record<string, string>,
 ) =>
   Effect.gen(function* () {
-    const s3 =
-      yield* Schema.decodeUnknownEffect(credenciaisR2)(credenciaisUpload);
+    const operacao = method === "HEAD" ? "inspecionar" : "lerLegenda";
+    const s3 = yield* decodificarCredenciaisR2(credenciaisUpload).pipe(
+      Effect.mapError(
+        (causa) =>
+          new FalhaR2({
+            operacao,
+            detalhe: { origem: "configuracao", causa: Redacted.make(causa) },
+          }),
+      ),
+    );
     const endereco = new URL(s3.endpoint);
     const segmentos = [s3.bucketName, ...chaveR2.split("/")].map(
       encodeURIComponent,
@@ -39,13 +47,25 @@ const requisitar = (
       headers,
       allHeaders: true,
       expiresIn: 60,
-    });
-    return yield* Effect.tryPromise((signal) =>
-      fetch(url, { method, headers, signal, redirect: "error" }),
+    }).pipe(
+      Effect.mapError(
+        (causa) =>
+          new FalhaR2({
+            operacao,
+            detalhe: { origem: "assinatura", causa: Redacted.make(causa) },
+          }),
+      ),
     );
-  }).pipe(
-    Effect.mapError((causa) => new FalhaR2({ causa: Redacted.make(causa) })),
-  );
+    return yield* Effect.tryPromise({
+      try: (signal) =>
+        fetch(url, { method, headers, signal, redirect: "error" }),
+      catch: (causa) =>
+        new FalhaR2({
+          operacao,
+          detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
+        }),
+    });
+  });
 
 export const criarArmazenamentoR2Carga = (
   credenciaisUpload: string,
@@ -61,7 +81,11 @@ export const criarArmazenamentoR2Carga = (
       if (resposta.status === 404) return null;
       if (!resposta.ok)
         return yield* new FalhaR2({
-          causa: new Error(`R2 HEAD: ${resposta.status}`),
+          operacao: "inspecionar",
+          detalhe: {
+            origem: "resposta",
+            causa: Redacted.make(new Error(`R2 HEAD: ${resposta.status}`)),
+          },
         });
       const tamanho = resposta.headers.get("content-length");
       const etag = resposta.headers.get("etag");
@@ -74,7 +98,11 @@ export const criarArmazenamentoR2Carga = (
         !/^"[^"]+"$/.test(etag)
       )
         return yield* new FalhaR2({
-          causa: new Error("Metadados R2 inválidos"),
+          operacao: "inspecionar",
+          detalhe: {
+            origem: "metadados",
+            causa: Redacted.make(new Error("Metadados R2 inválidos")),
+          },
         });
       return {
         tamanho: Number(tamanho),
@@ -84,7 +112,12 @@ export const criarArmazenamentoR2Carga = (
     }).pipe(
       Effect.timeout("10 seconds"),
       Effect.mapError((causa) =>
-        causa instanceof FalhaR2 ? causa : new FalhaR2({ causa }),
+        causa instanceof FalhaR2
+          ? causa
+          : new FalhaR2({
+              operacao: "inspecionar",
+              detalhe: { origem: "prazo", causa: Redacted.make(causa) },
+            }),
       ),
     ),
   lerLegenda: (arquivo) =>
@@ -99,7 +132,11 @@ export const criarArmazenamentoR2Carga = (
       if (resposta.status === 412) return yield* new LegendaAlterada();
       if (!resposta.ok)
         return yield* new FalhaR2({
-          causa: new Error(`R2 GET: ${resposta.status}`),
+          operacao: "lerLegenda",
+          detalhe: {
+            origem: "resposta",
+            causa: Redacted.make(new Error(`R2 GET: ${resposta.status}`)),
+          },
         });
       if (
         resposta.headers
@@ -111,7 +148,11 @@ export const criarArmazenamentoR2Carga = (
         return yield* new LegendaInvalida();
       return yield* Effect.tryPromise({
         try: () => resposta.text(),
-        catch: (causa) => new FalhaR2({ causa: Redacted.make(causa) }),
+        catch: (causa) =>
+          new FalhaR2({
+            operacao: "lerLegenda",
+            detalhe: { origem: "corpo", causa: Redacted.make(causa) },
+          }),
       });
     }).pipe(Effect.timeout("10 seconds")),
 });

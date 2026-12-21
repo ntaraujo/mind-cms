@@ -1,5 +1,5 @@
 import { presign } from "@distilled.cloud/aws4signer";
-import { Effect, Redacted, Schema } from "effect";
+import { Cause, Effect, Redacted, Schema } from "effect";
 
 import {
   FalhaLinkMidia,
@@ -18,6 +18,8 @@ export const credenciaisR2 = Schema.fromJsonString(
     secretAccessKey: Schema.String,
   }),
 );
+export const decodificarCredenciaisR2 =
+  Schema.decodeUnknownEffect(credenciaisR2);
 
 export const criarArmazenamentoR2 = (
   bucket: R2Bucket,
@@ -29,7 +31,17 @@ export const criarArmazenamentoR2 = (
   inspecionar: (chaveR2) =>
     Effect.tryPromise(() => bucket.head(chaveR2)).pipe(
       Effect.timeout("10 seconds"),
-      Effect.mapError((causa) => new FalhaR2({ causa })),
+      Effect.mapError((causa) =>
+        Cause.isTimeoutError(causa)
+          ? new FalhaR2({
+              operacao: "inspecionar",
+              detalhe: { origem: "prazo", causa: Redacted.make(causa) },
+            })
+          : new FalhaR2({
+              operacao: "inspecionar",
+              detalhe: { origem: "armazenamento", causa: Redacted.make(causa) },
+            }),
+      ),
       Effect.map((objeto) =>
         objeto === null
           ? null
