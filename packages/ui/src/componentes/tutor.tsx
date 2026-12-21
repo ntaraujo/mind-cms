@@ -248,13 +248,11 @@ function SituacaoFiltro({
       return (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="font-bold">
-            O filtro de dados pessoais não carregou neste aparelho, então o
-            tutor não recebe perguntas por enquanto.
+            Não conseguimos preparar o filtro de privacidade. Tente de novo.
           </p>
-          <p className="text-muted-foreground">Motivo: {estado.motivo}</p>
           <div>
             <Button variant="outline" size="sm" onClick={tentarDeNovo}>
-              Tentar carregar de novo
+              Tentar de novo
             </Button>
           </div>
         </div>
@@ -321,8 +319,9 @@ export function PainelTutor({
       protegido = (await proteger(pergunta)).texto;
     } catch (falha) {
       setFase("livre");
+      console.error("Filtro de dados pessoais na pergunta ao tutor", falha);
       setErro(
-        `O filtro de dados pessoais falhou e nada foi enviado: ${falha instanceof Error ? falha.message : String(falha)}`,
+        "Não conseguimos cobrir os dados pessoais da pergunta, então nada foi enviado. Tente de novo.",
       );
       return;
     }
