@@ -288,7 +288,12 @@ export const rotasIdentidade = (
       return null;
     }),
     sessaoAtual: autenticada(procedimento.sessaoAtual).handler(
-      ({ context }) => context,
+      // Só a sessão: o contexto da chamada traz campos que não são dela.
+      ({ context: { usuarioId, empresaId, papeis } }) => ({
+        usuarioId,
+        empresaId,
+        papeis,
+      }),
     ),
     perfil: autenticada(procedimento.perfil).handler(
       async () => (await exigirSessao()).perfil,
