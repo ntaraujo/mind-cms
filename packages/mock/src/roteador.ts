@@ -1,5 +1,5 @@
 import { ORPCError, createRouterClient, implement } from "@orpc/server";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { criarAcervoMock } from "./conteudo-dados";
 import { criarLeiturasMockConteudo, criarMockConteudo } from "./conteudo";
 import { criarRotasPublicacaoServicoMock } from "./conteudo-publicacao-servico";
@@ -481,42 +481,55 @@ export const criarMockComUpload = async (
         ),
         { context: contexto },
       );
-      try {
-        const lerMarcador = createRouterClient(
-          privacidade.criarRotaMarcadorRecomendacao(autenticar),
-          { context: contexto },
-        );
-        const marcador = await lerMarcador(undefined, { signal });
-        if (marcador.situacao === "marcado") return;
-        const catalogo = await conteudo.catalogo(undefined, { signal });
-        const atribuicoes = await configuracao.atribuicoesRecomendacao(
-          undefined,
-          {
-            signal,
+      return Effect.runPromise(
+        Effect.tryPromise({
+          try: async () => {
+            const lerMarcador = createRouterClient(
+              privacidade.criarRotaMarcadorRecomendacao(autenticar),
+              { context: contexto },
+            );
+            const marcador = await lerMarcador(undefined, { signal });
+            if (marcador.situacao === "marcado") return;
+            const catalogo = await conteudo.catalogo(undefined, { signal });
+            const atribuicoes = await configuracao.atribuicoesRecomendacao(
+              undefined,
+              {
+                signal,
+              },
+            );
+            const matriculas = await progresso.matriculasRecomendacao(
+              undefined,
+              {
+                signal,
+              },
+            );
+            signal.throwIfAborted();
+            const atual = autenticar(capacidadeServico);
+            if (
+              atual === null ||
+              atual.servico !== "recomendacao" ||
+              atual.fato !== evento
+            )
+              throw new Error("Capacidade de recomendação revogada");
+            confirmar(
+              projetarFontesRecomendacao(
+                catalogo.jornadas,
+                atribuicoes,
+                matriculas,
+              ),
+            );
           },
-        );
-        const matriculas = await progresso.matriculasRecomendacao(undefined, {
-          signal,
-        });
-        signal.throwIfAborted();
-        const atual = autenticar(capacidadeServico);
-        if (
-          atual === null ||
-          atual.servico !== "recomendacao" ||
-          atual.fato !== evento
-        )
-          throw new Error("Capacidade de recomendação revogada");
-        confirmar(
-          projetarFontesRecomendacao(
-            catalogo.jornadas,
-            atribuicoes,
-            matriculas,
+          // A rejeição segue intacta para o consumo da recomendação.
+          catch: (causa): unknown => causa,
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              signal.removeEventListener("abort", revogar);
+              revogar();
+            }),
           ),
-        );
-      } finally {
-        signal.removeEventListener("abort", revogar);
-        revogar();
-      }
+        ),
+      );
     },
     (usuarioId) => {
       const perfil = perfis.ler(usuarioId);
@@ -541,8 +554,12 @@ export const criarMockComUpload = async (
   });
   saida.ouvirAssincrono((evento, signal) => {
     if (evento.tipo !== "presenca.registrada") return Effect.void;
-    return Effect.tryPromise({
-      try: async () => {
+    const falhaPresenca = (causa: unknown): FalhaConsumoEventoMock => ({
+      _tag: "FalhaPresencaProgressoMock",
+      causa,
+    });
+    return Effect.try({
+      try: () => {
         signal.throwIfAborted();
         const capacidadeServico = {};
         let ativa = true;
@@ -585,25 +602,33 @@ export const criarMockComUpload = async (
           ),
           { context: contexto },
         );
-        try {
-          const publicacao = await conteudo.presenca(undefined, { signal });
-          const aula = publicacao.curso.aulas.find(
-            (item) => item.id === evento.payload.aulaId,
-          );
-          if (aula === undefined)
-            throw new Error("Aula da presença fora do curso publicado");
-          signal.throwIfAborted();
-          estado.aplicarPresenca(evento);
-        } finally {
-          signal.removeEventListener("abort", revogar);
-          revogar();
-        }
+        return { conteudo, revogar };
       },
-      catch: (causa): FalhaConsumoEventoMock => ({
-        _tag: "FalhaPresencaProgressoMock",
-        causa,
-      }),
-    });
+      catch: falhaPresenca,
+    }).pipe(
+      Effect.flatMap(({ conteudo, revogar }) =>
+        Effect.tryPromise({
+          try: async () => {
+            const publicacao = await conteudo.presenca(undefined, { signal });
+            const aula = publicacao.curso.aulas.find(
+              (item) => item.id === evento.payload.aulaId,
+            );
+            if (aula === undefined)
+              throw new Error("Aula da presença fora do curso publicado");
+            signal.throwIfAborted();
+            estado.aplicarPresenca(evento);
+          },
+          catch: falhaPresenca,
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              signal.removeEventListener("abort", revogar);
+              revogar();
+            }),
+          ),
+        ),
+      ),
+    );
   });
   const mockPrivacidade = privacidade.router;
   const empresaExiste = (empresaId: EmpresaId) =>
@@ -1484,13 +1509,20 @@ export const criarMockHttp = async (
       .find((item) => item.startsWith(`${nome}=`));
     let token: string | null = null;
     if (campo !== undefined) {
-      try {
-        token = decodeURIComponent(campo.slice(nome.length + 1));
-      } catch (causa) {
-        if (causa instanceof URIError)
+      const decodificacao = Effect.runSync(
+        Effect.result(
+          Effect.try({
+            try: () => decodeURIComponent(campo.slice(nome.length + 1)),
+            catch: (causa): unknown => causa,
+          }),
+        ),
+      );
+      if (Result.isFailure(decodificacao)) {
+        if (decodificacao.failure instanceof URIError)
           return new Response(null, { status: 400 });
-        throw causa;
+        throw decodificacao.failure;
       }
+      token = decodificacao.success;
     }
     return requisicoes.run(
       { token, chave: pedido.headers.get("x-api-key"), cookie: null },
