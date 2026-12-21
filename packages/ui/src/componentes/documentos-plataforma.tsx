@@ -14,6 +14,7 @@ import { Card } from "@/componentes/ui/card";
 import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export function DocumentosPlataforma({
   cliente,
@@ -87,29 +88,32 @@ export function DocumentosPlataforma({
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const atualizado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta do salvamento do documento no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.editarDocumento(
-            { documentoId: documento.id, dados },
-            { signal },
-          ),
-      );
-      setDocumentos((atuais) =>
-        atuais.map((item) => (item.id === atualizado.id ? atualizado : item)),
-      );
-      setDocumento(atualizado);
-      setDados(atualizado.rascunho);
-      setMensagem("Rascunho salvo.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      operacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const atualizado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta do salvamento do documento no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.editarDocumento(
+              { documentoId: documento.id, dados },
+              { signal },
+            ),
+        );
+        setDocumentos((atuais) =>
+          atuais.map((item) => (item.id === atualizado.id ? atualizado : item)),
+        );
+        setDocumento(atualizado);
+        setDados(atualizado.rascunho);
+        setMensagem("Rascunho salvo.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        operacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function publicar() {
@@ -124,32 +128,35 @@ export function DocumentosPlataforma({
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const referencia = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da publicação do documento no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.publicarDocumento(
-            { documentoId: documento.id },
-            { signal },
-          ),
-      );
-      setPublicacoes((atuais) => [
-        ...atuais,
-        {
-          documentoId: documento.id,
-          rascunho: documento.rascunho,
-          versaoId: referencia.versaoId,
-        },
-      ]);
-      setMensagem(`Documento publicado. Versão: ${referencia.versaoId}.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      operacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const referencia = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da publicação do documento no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.publicarDocumento(
+              { documentoId: documento.id },
+              { signal },
+            ),
+        );
+        setPublicacoes((atuais) => [
+          ...atuais,
+          {
+            documentoId: documento.id,
+            rascunho: documento.rascunho,
+            versaoId: referencia.versaoId,
+          },
+        ]);
+        setMensagem(`Documento publicado. Versão: ${referencia.versaoId}.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        operacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   return (
