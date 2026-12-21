@@ -32,8 +32,9 @@ interface CheckinMock {
 }
 
 /**
- * Bem-estar em memória. O check-in inicial vem no perfil; o final fica
- * pendente quando a pessoa conclui uma trilha depois dele, o que o módulo
+ * Bem-estar em memória. O check-in inicial fica pendente até a pessoa
+ * responder; o final fica pendente quando ela conclui uma trilha depois
+ * dele, o que o módulo
  * sabe pelo evento `trilha.concluida`. O consentimento é lido pela rota
  * pública da Privacidade: sem ele concedido para a finalidade, o check-in
  * é recusado.
