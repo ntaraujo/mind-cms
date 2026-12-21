@@ -1154,8 +1154,13 @@ export const criarMockComUpload = async (
           const anterior = curso.aulas[aula.posicaoNoCurso - 1];
           const proxima = curso.aulas[aula.posicaoNoCurso + 1];
           return {
-            aula: await apresentarAula(aula.publicada, (id) =>
-              lerMidia(context, id),
+            aula: await Effect.runPromise(
+              apresentarAula(aula.publicada, (id) =>
+                Effect.tryPromise({
+                  try: () => lerMidia(context, id),
+                  catch: (causa) => causa,
+                }),
+              ),
             ),
             curso: {
               id: curso.base.id,
