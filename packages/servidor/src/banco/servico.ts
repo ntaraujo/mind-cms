@@ -1,6 +1,6 @@
 import type { EmpresaId, EventoDominio, UsuarioId } from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Data, Effect, Ref } from "effect";
+import { Context, Data, Effect, Option, Ref } from "effect";
 import {
   isSqlError,
   type LockTimeoutError,
@@ -25,6 +25,10 @@ export class FalhaBloqueioBanco extends Data.TaggedError("FalhaBloqueioBanco")<{
 }> {}
 
 export type ErroBanco = ErroBancoOriginal | FalhaBloqueioBanco;
+
+export class FalhaTransacaoAmbiente extends Data.TaggedError(
+  "FalhaTransacaoAmbiente",
+)<{}> {}
 
 const classificarErroBanco = <E>(erro: E) => {
   if (erro instanceof EffectDrizzleQueryError) {
@@ -107,11 +111,30 @@ class TransacaoContextualizada {
 
 export type TransacaoComContexto = TransacaoContextualizada;
 
+class BancoSerializable {
+  readonly #executar: BancoComContexto["executar"];
+
+  constructor(executar: BancoComContexto["executar"]) {
+    this.#executar = executar;
+    Object.freeze(this);
+  }
+
+  readonly executar = <A, E, R>(
+    contexto: ContextoExecucaoBanco,
+    corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+  ) => this.#executar(contexto, corpo);
+}
+
 export interface BancoComContexto {
   readonly executar: <A, E, R>(
     contexto: ContextoExecucaoBanco,
     corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
-  ) => Effect.Effect<A, E | ErroBanco | FalhaPublicacaoEventos, R>;
+  ) => Effect.Effect<
+    A,
+    E | ErroBanco | FalhaPublicacaoEventos | FalhaTransacaoAmbiente,
+    R
+  >;
+  readonly serializable: BancoSerializable;
 }
 
 export class ServicoBanco extends Context.Service<
@@ -192,25 +215,40 @@ export const criarServicoBanco = (url: string, publicador: PublicadorEventos) =>
         return { valor, eventos: coletados };
       });
 
-    const executar = <A, E, R>(
-      contexto: ContextoExecucaoBanco,
-      corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
-    ) =>
-      Effect.gen(function* () {
-        const contextoTransacao = Object.freeze({ ...contexto });
-        const resultado = yield* db
-          .transaction((tx) =>
-            Effect.gen(function* () {
-              yield* tx.execute(
-                sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`,
-              );
-              return yield* executarNivel(tx, contextoTransacao, corpo);
-            }),
-          )
-          .pipe(Effect.mapError(classificarErroBanco));
-        yield* publicarEventosPosCommit(publicador, resultado.eventos);
-        return resultado.valor;
-      });
+    const criarExecutor =
+      (isolamento: "padrao" | "serializable") =>
+      <A, E, R>(
+        contexto: ContextoExecucaoBanco,
+        corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
+      ) =>
+        Effect.gen(function* () {
+          const ambiente = yield* Effect.serviceOption(
+            db.$client.transactionService,
+          );
+          if (Option.isSome(ambiente)) {
+            return yield* new FalhaTransacaoAmbiente();
+          }
+          const contextoTransacao = Object.freeze({ ...contexto });
+          const resultado = yield* db
+            .transaction(
+              (tx) =>
+                Effect.gen(function* () {
+                  yield* tx.execute(
+                    sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`,
+                  );
+                  return yield* executarNivel(tx, contextoTransacao, corpo);
+                }),
+              isolamento === "serializable"
+                ? { isolationLevel: "serializable" }
+                : undefined,
+            )
+            .pipe(Effect.mapError(classificarErroBanco));
+          yield* publicarEventosPosCommit(publicador, resultado.eventos);
+          return resultado.valor;
+        });
 
-    return { executar } satisfies BancoComContexto;
+    return {
+      executar: criarExecutor("padrao"),
+      serializable: new BancoSerializable(criarExecutor("serializable")),
+    } satisfies BancoComContexto;
   });

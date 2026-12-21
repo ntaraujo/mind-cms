@@ -17,7 +17,7 @@ import { FalhaProgresso } from "./portas";
 
 export interface DependenciasAcoesProgresso {
   readonly abrirBanco: Effect.Effect<{
-    readonly executarSerializable: BancoComContexto["executar"];
+    readonly serializable: BancoComContexto["serializable"];
   }>;
   readonly origemAula: (
     contexto: ContextoAutenticado,
@@ -60,7 +60,7 @@ export const criarAcoesProgresso = ({
           Effect.timeout("5 seconds"),
         );
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
-        return yield* banco.executarSerializable(contexto, (tx) =>
+        return yield* banco.serializable.executar(contexto, (tx) =>
           persistirAcaoAula(
             tx,
             contexto,
