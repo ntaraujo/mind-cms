@@ -279,9 +279,7 @@ export const carregarDemonstracao = (
               ? `; Workers AI HTTP ${falha.causa.status}`
               : "";
           const referenciaMidia =
-            "cause" in falha && falha.cause instanceof ReferenciaMidiaInvalida
-              ? falha.cause
-              : null;
+            falha instanceof ReferenciaMidiaInvalida ? falha : null;
           const detalheMidia =
             referenciaMidia === null
               ? ""

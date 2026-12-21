@@ -62,13 +62,11 @@ export const carregarHistoriaDemonstracao = (
   Effect.gen(function* () {
     const historia = yield* montarHistoriaDemonstracao(referencia, meios);
     const { agenda, publicacao, questionario } = historia;
-    const arquivos = yield* Effect.try(() =>
-      montarMidiasDemonstracao(
-        publicacao,
-        referencia,
-        nomesArquivos,
-        gravacaoDemonstracao,
-      ),
+    const arquivos = yield* montarMidiasDemonstracao(
+      publicacao,
+      referencia,
+      nomesArquivos,
+      gravacaoDemonstracao,
     );
     const legendas = yield* carregarMidia(arquivos);
     const plataforma = contexto.usuarioId;
