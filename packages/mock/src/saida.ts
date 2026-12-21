@@ -77,15 +77,7 @@ export class SaidaEventos {
     agora: Date,
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
-    return this.registrarParaEntrega(empresa, agora, conteudo)();
-  }
-
-  registrarParaEntrega(
-    empresa: EmpresaId,
-    agora: Date,
-    conteudo: ConteudoEvento,
-  ) {
-    return this.#registrarParaEntrega({
+    return this.#publicar({
       ...this.#envelopar(agora),
       empresa,
       ...conteudo,
@@ -96,12 +88,12 @@ export class SaidaEventos {
     agora: Date,
     payload: EventoConfiguracaoGlobal["payload"],
   ): ResultadoSaidaMock {
-    return this.#registrarParaEntrega({
+    return this.#publicar({
       ...this.#envelopar(agora),
       tipo: "configuracao.alterada",
       empresa: null,
       payload,
-    })();
+    });
   }
 
   #envelopar(agora: Date) {
@@ -113,17 +105,8 @@ export class SaidaEventos {
     };
   }
 
-  #registrarParaEntrega(evento: EventoDominio) {
-    this.#eventos.push(evento);
-    let entregue = false;
-    return () => {
-      if (entregue) throw new Error("Evento já entregue");
-      entregue = true;
-      return this.#publicar(evento);
-    };
-  }
-
   #publicar(evento: EventoDominio): ResultadoSaidaMock {
+    this.#eventos.push(evento);
     const falhas: FalhaEntregaMock[] = [];
     for (const ouvinte of this.#ouvintes) {
       try {
