@@ -34,6 +34,7 @@ import {
   type MensagemTutor,
   type RespostaTutorId,
   type TrechoRespostaTutor,
+  turnosHistoricoTutor,
 } from "@mind/contrato";
 
 import { TextoComTarjas, TextoRedigido } from "@/componentes/tarja";
@@ -63,7 +64,7 @@ type UsoTutor = Extract<MensagemTutor, { tipo: "uso" }>;
 
 const mensagemDaFalha: Readonly<Record<FalhaTutor, string>> = {
   limite_de_uso:
-    "Você usou todas as perguntas desta hora. O limite volta a liberar perguntas ao longo da próxima hora.",
+    "Você usou todas as perguntas deste minuto. Espere um minuto para perguntar de novo.",
   privacidade_indisponivel:
     "O filtro de dados pessoais do servidor não respondeu, então a pergunta não foi enviada ao tutor.",
   conversa_nao_encontrada:
@@ -94,6 +95,8 @@ interface Troca {
   readonly original: string | null;
   readonly etapas: readonly string[];
   readonly trechos: readonly TrechoRespostaTutor[];
+  /** O parágrafo que ainda está chegando, token a token. */
+  readonly rascunho: string;
   readonly desfecho: DesfechoTutor | null;
   readonly respostaId: RespostaTutorId | null;
   readonly avaliacao: AvaliacaoTutor | null;
@@ -107,6 +110,7 @@ const trocasDaConversa = (conversa: ConversaTutor): Troca[] =>
     original: null,
     etapas: [],
     trechos: resposta.trechos,
+    rascunho: "",
     desfecho: resposta.desfecho,
     respostaId: resposta.id,
     avaliacao: resposta.avaliacao,
@@ -186,12 +190,15 @@ function Resposta({
       ) : null}
       {troca.trechos.map((trecho, indice) => (
         <div key={indice} className="flex flex-col gap-2">
-          <p className="leading-relaxed">{trecho.texto}</p>
+          <p className="leading-relaxed whitespace-pre-line">{trecho.texto}</p>
           {trecho.fontes.map((fonte, posicao) => (
             <Fonte key={posicao} fonte={fonte} />
           ))}
         </div>
       ))}
+      {troca.rascunho === "" ? null : (
+        <p className="leading-relaxed whitespace-pre-line">{troca.rascunho}</p>
+      )}
       {desfecho === "crise" ? (
         <div className="flex flex-wrap gap-3">
           <Button asChild>
@@ -294,7 +301,7 @@ function MedidorUso({ uso }: { uso: UsoTutor }) {
   }
   const fracao = Math.min(1, uso.medicao.usadas / uso.medicao.limite);
   const nivel = fracao >= 1 ? "fim" : fracao >= 0.8 ? "perto" : "folga";
-  const descricao = `${uso.medicao.usadas} de ${uso.medicao.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.medicao.renovaEm)}.`;
+  const descricao = `${uso.medicao.usadas} de ${uso.medicao.limite} perguntas no último minuto. A próxima vaga abre às ${formatarHora(uso.medicao.renovaEm)}.`;
   return (
     <span
       title={descricao}
@@ -445,6 +452,15 @@ export function PainelTutor({
       );
       return;
     }
+    // A conversa vive na memória da tela e vai junto com a pergunta; o
+    // servidor mascara de novo antes de qualquer modelo ler.
+    const historico = trocas
+      .filter((troca) => troca.desfecho !== null && troca.trechos.length > 0)
+      .slice(-turnosHistoricoTutor)
+      .map((troca) => ({
+        pergunta: troca.pergunta,
+        resposta: troca.trechos.map(({ texto }) => texto).join("\n\n"),
+      }));
     const chave = crypto.randomUUID();
     setTexto("");
     setTrocas((atuais) => [
@@ -455,6 +471,7 @@ export function PainelTutor({
         original: pergunta,
         etapas: [],
         trechos: [],
+        rascunho: "",
         desfecho: null,
         respostaId: null,
         avaliacao: null,
@@ -467,6 +484,7 @@ export function PainelTutor({
         texto: protegido,
         aulaId,
         conversaId,
+        historico,
       });
       for await (const mensagem of mensagens) {
         switch (mensagem.tipo) {
@@ -481,10 +499,18 @@ export function PainelTutor({
           case "uso":
             setUso(mensagem);
             break;
+          case "fragmento":
+            atualizar(chave, (troca) => ({
+              ...troca,
+              rascunho:
+                troca.rascunho.slice(0, mensagem.desde) + mensagem.texto,
+            }));
+            break;
           case "trecho":
             atualizar(chave, (troca) => ({
               ...troca,
               trechos: [...troca.trechos, mensagem.trecho],
+              rascunho: "",
             }));
             break;
           case "notificacao_falhou":
@@ -506,7 +532,7 @@ export function PainelTutor({
             }));
             break;
           case "falhou":
-            // Sem perguntas nesta hora, a pergunta volta para a caixa e o
+            // Sem perguntas neste minuto, a pergunta volta para a caixa e o
             // aviso fica junto dela, em vez de uma troca que não aconteceu.
             if (mensagem.causa === "limite_de_uso") {
               setTrocas((atuais) =>
@@ -521,6 +547,7 @@ export function PainelTutor({
             }
             atualizar(chave, (troca) => ({
               ...troca,
+              rascunho: "",
               falha: mensagemDaFalha[mensagem.causa],
             }));
             break;
@@ -529,6 +556,7 @@ export function PainelTutor({
     } catch (falha) {
       atualizar(chave, (troca) => ({
         ...troca,
+        rascunho: "",
         falha: `A pergunta não chegou ao fim: ${falha instanceof Error ? falha.message : String(falha)}`,
       }));
     } finally {
@@ -699,7 +727,7 @@ export function PainelTutor({
                     {troca.falha}
                   </p>
                 )}
-                {troca.trechos.length === 0 ? null : (
+                {troca.trechos.length === 0 && troca.rascunho === "" ? null : (
                   <Resposta
                     troca={troca}
                     aoAvaliar={(id, valor) => void avaliar(id, valor)}
@@ -718,10 +746,10 @@ export function PainelTutor({
             className="rounded-quadro bg-amarelo px-4 py-3 text-sm"
           >
             <span className="font-bold">
-              Você usou as perguntas desta hora.
+              Você usou as perguntas deste minuto.
             </span>{" "}
             {uso === null
-              ? "Elas voltam a liberar ao longo da próxima hora."
+              ? "Elas voltam a liberar em até um minuto."
               : uso.medicao.situacao === "indisponivel"
                 ? "A medição de uso está indisponível."
                 : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}{" "}
