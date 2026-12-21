@@ -45,41 +45,51 @@ export const criarRotaVinculoMock = (
 ) =>
   definidores
     .comServico(contrato.identidade.vinculoPorFato)
-    .handler(async ({ context, errors }) => {
-      const fato = alvoVinculo(context);
-      const auditar = criarClienteAuditoria({
-        capacidadeServico: context.capacidadeServico,
-      });
-      if (fato === null) {
-        const negacao = errors.SEM_PERMISSAO();
-        await Effect.runPromise(
-          Effect.tryPromise({
+    .handler(({ context, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const fato = alvoVinculo(context);
+          const auditar = criarClienteAuditoria({
+            capacidadeServico: context.capacidadeServico,
+          });
+          if (fato === null) {
+            const negacao = errors.SEM_PERMISSAO();
+            yield* Effect.tryPromise({
+              try: () =>
+                auditar({
+                  acao: "acesso_negado",
+                  recurso: "identidade.vinculoPorFato",
+                }),
+              catch: (causa) =>
+                new ORPCError("INTERNAL_SERVER_ERROR", {
+                  cause: new FalhaNegacaoAuditada(
+                    negacao,
+                    new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                  ),
+                }),
+            });
+            return yield* Effect.fail(negacao);
+          }
+          // A falha do registro de auditoria (erro do contrato) sobe como está.
+          yield* Effect.tryPromise({
             try: () =>
               auditar({
-                acao: "acesso_negado",
+                acao: "leitura_sensivel",
                 recurso: "identidade.vinculoPorFato",
               }),
-            catch: (causa) =>
-              new ORPCError("INTERNAL_SERVER_ERROR", {
-                cause: new FalhaNegacaoAuditada(
-                  negacao,
-                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-                ),
-              }),
-          }),
-        );
-        throw negacao;
-      }
-      await auditar({
-        acao: "leitura_sensivel",
-        recurso: "identidade.vinculoPorFato",
-      });
-      if (!alunoAtivo(fato.empresa, fato.payload.usuarioId)) {
-        return { situacao: "ausente" };
-      }
-      return {
-        situacao: "ativo",
-        empresaId: fato.empresa,
-        usuarioId: fato.payload.usuarioId,
-      };
-    });
+            catch: (causa) => causa,
+          });
+          if (!alunoAtivo(fato.empresa, fato.payload.usuarioId)) {
+            const ausente: { readonly situacao: "ausente" } = {
+              situacao: "ausente",
+            };
+            return ausente;
+          }
+          return {
+            situacao: "ativo",
+            empresaId: fato.empresa,
+            usuarioId: fato.payload.usuarioId,
+          } as const;
+        }),
+      ),
+    );
