@@ -1,0 +1,49 @@
+# Publica na Cloudflare tudo o que entra na main. Decisão do coordenador
+# (Nathan, 2026-12-21); passo a passo e segredos em docs/deploy.md, seção "CI".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Um deploy por vez, na ordem dos pushes: o estado do Alchemy é um só.
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run typecheck
+
+      - name: Deploy com Alchemy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALCHEMY_STAGE: ${{ secrets.ALCHEMY_STAGE }}
+          MIND_APP_ORIGEM: ${{ secrets.MIND_APP_ORIGEM }}
+          DATABASE_URL_APP: ${{ secrets.DATABASE_URL_APP }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          INTEGRACOES_CHAVE_PROTECAO: ${{ secrets.INTEGRACOES_CHAVE_PROTECAO }}
+          MIDIA_CHAVE_LEITURA: ${{ secrets.MIDIA_CHAVE_LEITURA }}
+          MIND_PRAZO_TITULAR_DIAS: ${{ secrets.MIND_PRAZO_TITULAR_DIAS }}
+        run: |
+          # Sem o stage, o Alchemy criaria uma pilha nova (live_runner).
+          : "${ALCHEMY_STAGE:?cadastre o segredo ALCHEMY_STAGE}"
+          # Opcional: segredo ausente chega vazio e não seria um número válido.
+          if [ -z "$MIND_PRAZO_TITULAR_DIAS" ]; then unset MIND_PRAZO_TITULAR_DIAS; fi
+          bun run alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input

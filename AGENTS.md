@@ -121,7 +121,7 @@ Nenhuma delas tem exceção. Quebrar qualquer uma é reprovação automática na
 
 ## 3. Verificação
 
-- **Não há CI.** Não crie GitHub Actions nem qualquer automação de verificação; o CI é a última coisa do projeto e será decidido pelo coordenador.
+- **O único CI é o deploy da `main`** (`.github/workflows/deploy.yml`, decidido pelo coordenador): typecheck e publicação na Cloudflare. Não crie outro workflow nem acrescente verificação a ele.
 - **Antes de cada push, `bun run typecheck` passa fechado no repositório inteiro**, e a formatação do Bun está aplicada. Push com typecheck quebrado é proibido. Informe no PR o comando e o resultado.
 - **Única verificação automática de código: typecheck integral** (e formatação do Bun). Não crie testes unitários, de integração ou de ponta a ponta, nem focados, nem fixtures.
 - **Comportamento se prova manualmente pelo fluxo real**: entre pela tela inicial do produto, com os perfis de demonstração (aluno, admin, plataforma), percorra o caminho completo e capture cada tela. Teste também as ordens fora do comum: refazer, voltar, executar algo depois do seu sucessor.

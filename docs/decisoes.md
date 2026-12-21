@@ -63,7 +63,7 @@ Formato: decisão · por quê · alternativas descartadas.
 
 ## Processo
 
-- **Sem CI até o fim**: cada agente roda o typecheck integral fechado antes de cada push; o CI é a última coisa a entrar.
+- **CI só para publicar a `main`** (coordenador, 2026-12-21): cada push na `main` roda o typecheck e o deploy com Alchemy no mesmo stage do deploy manual, com os segredos do GitHub; migrations e cargas continuam manuais. Cada agente segue rodando o typecheck integral fechado antes de cada push. Descartado: rodar migrations no CI (o passo 3 do deploy pede confirmação do banco); verificações além do typecheck.
 - **Só typecheck como verificação automática de código**; sem testes unitários ou de ponta a ponta. Teste é manual, pelo fluxo real.
 - **Estado final antes das fases**.
 - **Revisão independente obrigatória** em todo PR.

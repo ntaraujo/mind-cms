@@ -57,7 +57,7 @@ Toda a infraestrutura Cloudflare é declarada em TypeScript com **Alchemy**: um 
 | Item | Uso | Por quê |
 |---|---|---|
 | Modal (crédito gratuito mensal) | Gerar narração dos vídeos de demonstração com modelo de voz aberto | Só na produção do conteúdo do seed, nunca no caminho do aluno |
-| Sem CI por enquanto | Typecheck integral local antes de cada push; avaliação do tutor por comando local | CI é a última coisa do projeto, decidida pelo coordenador |
+| CI só de deploy | Push na `main` roda typecheck e `alchemy deploy` (GitHub Actions); typecheck integral local antes de cada push; avaliação do tutor por comando local | Decidido pelo coordenador em 2026-12-21; ver `docs/deploy.md`, seção 8 |
 
 ## Limites gratuitos que afetam o desenho
 
