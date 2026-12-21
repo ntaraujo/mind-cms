@@ -2,35 +2,48 @@ import { contrato } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import { exigir, type criarDefinidores } from "../../src/rotas/contexto";
 import type { FalhaProgresso, OperacoesProgresso } from "./portas";
 
 export const criarRotasProgresso = (
   { autenticada, publica }: ReturnType<typeof criarDefinidores>,
   operacoes: OperacoesProgresso,
 ) => {
+  const noContrato = <A>(operacao: Effect.Effect<A, FalhaProgresso>) =>
+    operacao.pipe(
+      Effect.mapError((erro) => {
+        switch (erro.tipo) {
+          case "nao_encontrado":
+            return new ORPCError("NAO_ENCONTRADO", {
+              status: 404,
+              cause: erro,
+            });
+          case "sem_permissao":
+            return new ORPCError("SEM_PERMISSAO", {
+              status: 403,
+              cause: erro,
+            });
+          case "conflito":
+            return new ORPCError("CONFLITO", { status: 409, cause: erro });
+          case "interno":
+            return new ORPCError("INTERNAL_SERVER_ERROR", { cause: erro });
+        }
+      }),
+    );
   const executar = <A>(operacao: Effect.Effect<A, FalhaProgresso>) =>
+    Effect.runPromise(noContrato(operacao));
+  /** A operação só vale para o próprio titular da sessão. */
+  const doTitular = <A>(
+    context: { readonly usuarioId: string; readonly empresaId: string },
+    titular: { readonly usuarioId: string; readonly empresaId: string },
+    operacao: Effect.Effect<A, FalhaProgresso>,
+  ) =>
     Effect.runPromise(
-      operacao.pipe(
-        Effect.mapError((erro) => {
-          switch (erro.tipo) {
-            case "nao_encontrado":
-              return new ORPCError("NAO_ENCONTRADO", {
-                status: 404,
-                cause: erro,
-              });
-            case "sem_permissao":
-              return new ORPCError("SEM_PERMISSAO", {
-                status: 403,
-                cause: erro,
-              });
-            case "conflito":
-              return new ORPCError("CONFLITO", { status: 409, cause: erro });
-            case "interno":
-              return new ORPCError("INTERNAL_SERVER_ERROR", { cause: erro });
-          }
-        }),
-      ),
+      exigir(
+        titular.usuarioId === context.usuarioId &&
+          titular.empresaId === context.empresaId,
+        () => new ORPCError("SEM_PERMISSAO", { status: 403 }),
+      ).pipe(Effect.andThen(noContrato(operacao))),
     );
   const p = contrato.progresso;
   return {
@@ -53,34 +66,29 @@ export const criarRotasProgresso = (
     doCurso: autenticada(p.doCurso).handler(({ context, input }) =>
       executar(operacoes.doCurso(context, input.cursoId)),
     ),
-    daAula: autenticada(p.daAula).handler(({ context, input }) => {
-      if (
-        input.titular.usuarioId !== context.usuarioId ||
-        input.titular.empresaId !== context.empresaId
-      )
-        throw new ORPCError("SEM_PERMISSAO", { status: 403 });
-      return executar(operacoes.daAula(context, input.aulaId));
-    }),
+    daAula: autenticada(p.daAula).handler(({ context, input }) =>
+      doTitular(
+        context,
+        input.titular,
+        operacoes.daAula(context, input.aulaId),
+      ),
+    ),
     concluirAulaTexto: autenticada(p.concluirAulaTexto).handler(
       ({ context, input }) =>
         executar(operacoes.concluirAulaTexto(context, input.aulaId)),
     ),
     registrarAvancoVideo: autenticada(p.registrarAvancoVideo).handler(
-      ({ context, input }) => {
-        if (
-          input.titular.usuarioId !== context.usuarioId ||
-          input.titular.empresaId !== context.empresaId
-        )
-          throw new ORPCError("SEM_PERMISSAO", { status: 403 });
-        return executar(
+      ({ context, input }) =>
+        doTitular(
+          context,
+          input.titular,
           operacoes.registrarAvancoVideo(
             context,
             input.aulaId,
             input.posicaoSegundos,
             input.trechos,
           ),
-        );
-      },
+        ),
     ),
     enviarReflexao: autenticada(p.enviarReflexao).handler(
       ({ context, input }) =>
