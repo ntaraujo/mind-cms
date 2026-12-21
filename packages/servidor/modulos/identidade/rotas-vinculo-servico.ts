@@ -1,4 +1,5 @@
 import {
+  errosBase,
   vinculoPorFatoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -22,7 +23,7 @@ export const criarRotaVinculoPorFato = (
     capacidade: object,
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
-  ) => Effect.Effect<boolean, ErroIdentidade>,
+  ) => Effect.Effect<boolean, ErroIdentidade | ORPCError<string, unknown>>,
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
@@ -90,7 +91,9 @@ export const criarRotaVinculoReal = (
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) !==
           transacao
       ) {
-        throw new ORPCError("FORBIDDEN");
+        return Effect.fail(
+          new ORPCError("SEM_PERMISSAO", { ...errosBase.SEM_PERMISSAO }),
+        );
       }
       return criarLeituraVinculoAtivo(transacao)(empresaId, usuarioId);
     },
