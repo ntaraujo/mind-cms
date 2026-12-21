@@ -14,6 +14,12 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
   : never;
 
 type Ouvinte = (evento: EventoDominio) => void;
+type OuvinteAssincrono = (
+  evento: EventoDominio,
+  signal: AbortSignal,
+) => Promise<void>;
+
+const prazoEntregaMs = 8_000;
 
 export interface FalhaEntregaMock {
   readonly eventoId: EventoDominio["id"];
@@ -23,11 +29,16 @@ export interface FalhaEntregaMock {
 }
 
 export type ResultadoSaidaMock =
-  | { readonly estado: "entregue"; readonly evento: EventoDominio }
+  | {
+      readonly estado: "entregue";
+      readonly evento: EventoDominio;
+      readonly conclusao: Promise<readonly FalhaEntregaMock[]>;
+    }
   | {
       readonly estado: "falha_de_consumidor";
       readonly evento: EventoDominio;
       readonly falhas: readonly FalhaEntregaMock[];
+      readonly conclusao: Promise<readonly FalhaEntregaMock[]>;
     };
 
 /**
@@ -40,6 +51,7 @@ export class SaidaEventos {
   readonly #eventos: EventoDominio[] = [];
   readonly #falhas: FalhaEntregaMock[] = [];
   readonly #ouvintes = new Set<Ouvinte>();
+  readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
   #sequencia = 0;
   readonly #reportar: (falha: FalhaEntregaMock) => void;
 
@@ -104,7 +116,54 @@ export class SaidaEventos {
         });
       }
     }
-    if (falhas.length === 0) return { estado: "entregue", evento };
+    const recebidas = this.#registrarFalhas(falhas);
+    const entregas = [...this.#ouvintesAssincronos].map((ouvinte) =>
+      this.#entregarAssincrono(ouvinte, evento),
+    );
+    const conclusao = Promise.all(entregas).then((resultados) =>
+      resultados.flat(),
+    );
+    if (recebidas.length === 0)
+      return { estado: "entregue", evento, conclusao };
+    return {
+      estado: "falha_de_consumidor",
+      evento,
+      falhas: recebidas,
+      conclusao,
+    };
+  }
+
+  async #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
+    const controlador = new AbortController();
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    const prazo = new Promise<never>((_, rejeitar) => {
+      temporizador = setTimeout(() => {
+        const causa = new Error("Prazo da entrega do evento esgotado");
+        rejeitar(causa);
+        controlador.abort(causa);
+      }, prazoEntregaMs);
+    });
+    try {
+      await Promise.race([ouvinte(evento, controlador.signal), prazo]);
+      return [];
+    } catch (falha) {
+      return this.#registrarFalhas([
+        {
+          eventoId: evento.id,
+          tipo: evento.tipo,
+          etapa: "consumo",
+          causa:
+            falha instanceof Error
+              ? falha
+              : new Error("Valor lançado não é Error", { cause: falha }),
+        },
+      ]);
+    } finally {
+      clearTimeout(temporizador);
+    }
+  }
+
+  #registrarFalhas(falhas: readonly FalhaEntregaMock[]) {
     const falhasDeRegistro: FalhaEntregaMock[] = [];
     for (const falha of falhas) {
       try {
@@ -122,7 +181,7 @@ export class SaidaEventos {
     }
     const recebidas = [...falhas, ...falhasDeRegistro];
     this.#falhas.push(...recebidas);
-    return { estado: "falha_de_consumidor", evento, falhas: recebidas };
+    return recebidas;
   }
 
   /**
@@ -133,6 +192,13 @@ export class SaidaEventos {
     this.#ouvintes.add(ouvinte);
     return () => {
       this.#ouvintes.delete(ouvinte);
+    };
+  }
+
+  ouvirAssincrono(ouvinte: OuvinteAssincrono): () => void {
+    this.#ouvintesAssincronos.add(ouvinte);
+    return () => {
+      this.#ouvintesAssincronos.delete(ouvinte);
     };
   }
 }
