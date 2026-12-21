@@ -160,3 +160,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: com o #77, Conteúdo deixa de responder o encontro do curso; a UI passa a compô-lo.
 - **Prompt do orquestrador (resumo fiel)**: em branch de UI próprio, isolado do #57, compor as rotas públicas de Conteúdo e Eventos só nas telas que exibem o encontro, conforme a decisão registrada no #34; usar o contrato existente e o #77 como referência; manter o comportamento do aluno; não alterar backend, mock ou registradores.
 - **Saída**: `lib/encontros.ts` lê `eventosAoVivo.agenda` e o `detalhe` dos eventos abertos e aplica `encontrosDosCursos`; catálogo, início, jornada e curso do aluno usam esse encontro.
+
+## 2026-12-21 · Refazer a área da equipe da plataforma
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com três subagentes para Eventos, Empresas e Segurança/Qualidade.
+- **Prompt (Nathan, por voz, resumo fiel)**: a aba da plataforma "não faz nenhum sentido"; era para ter o editor Tiptap e coisas complexas e bem feitas; refazer o front da plataforma por completo.
+- **Mudança de rumo**: o front sai do Effect (AGENTS 2.1 de hoje); a área parte da main, usa o PR #57 como referência e ganha rota própria para o editor de aula; o mock ganha dados fictícios para cada tela.
+- **Saída**: PR contra a main com a área refeita, a rota de contagens de mascaramento e os prints em 1280 e 375.
