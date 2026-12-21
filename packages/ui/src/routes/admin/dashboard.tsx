@@ -15,13 +15,10 @@ import {
 import { BarraProgresso, corDoPilar } from "../../componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
+import { CabecalhoPainel, Definicao } from "@/componentes/cabecalho-painel";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
-import {
-  formatarDataCurta,
-  formatarDataLonga,
-  plural,
-  porcentagem,
-} from "../../lib/formato";
+import { formatarDataCurta, plural, porcentagem } from "../../lib/formato";
 import { intervaloDoPeriodo, lerRecorte } from "../../lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
@@ -30,17 +27,28 @@ export const Route = createFileRoute("/admin/dashboard")({
   loaderDeps: ({ search }) => search,
   loader: async ({ context: { cliente }, deps }) => {
     const intervalo = intervaloDoPeriodo(deps.periodo, new Date());
-    const [dashboard, catalogo, eventos] = await Promise.all([
-      cliente.metricas.dashboard({
-        ...intervalo,
-        jornadaId: deps.jornada === "todas" ? null : deps.jornada,
+    const jornadaId = deps.jornada === "todas" ? null : deps.jornada;
+    // O mesmo tamanho de período, logo antes, para os números terem com o
+    // que comparar.
+    const duracao = Date.parse(intervalo.fim) - Date.parse(intervalo.inicio);
+    const anterior = {
+      inicio: new Date(Date.parse(intervalo.inicio) - duracao).toISOString(),
+      fim: intervalo.inicio,
+    };
+    const [dashboard, dashboardAnterior, catalogo, eventos] = await Promise.all(
+      [
         // O admin lê só a própria empresa; o servidor decide qual é.
-        empresaId: null,
-      }),
-      cliente.conteudo.catalogo(),
-      // Eventos ao Vivo é dono do nome; Métricas só conta por id.
-      cliente.eventosAoVivo.daEmpresa({}),
-    ]);
+        cliente.metricas.dashboard({
+          ...intervalo,
+          jornadaId,
+          empresaId: null,
+        }),
+        cliente.metricas.dashboard({ ...anterior, jornadaId, empresaId: null }),
+        cliente.conteudo.catalogo(),
+        // Eventos ao Vivo é dono do nome; Métricas só conta por id.
+        cliente.eventosAoVivo.daEmpresa({}),
+      ],
+    );
     // Métricas devolve ids; os nomes são do Conteúdo, um curso por vez.
     const cursosComAbandono = [
       ...new Set(dashboard.aulasMaisAbandono.map((aula) => aula.cursoId)),
@@ -73,6 +81,7 @@ export const Route = createFileRoute("/admin/dashboard")({
     return {
       intervalo,
       dashboard,
+      dashboardAnterior,
       jornadas: catalogo.jornadas.map(({ jornada }) => jornada),
       nomesDasAulas,
       eventos,
@@ -111,34 +120,90 @@ const indexarAulas = (
     ),
   );
 
+/** Diferença com o período anterior, ou nada quando não há com o que comparar. */
+function Comparacao({ texto, sinal }: { texto: string; sinal: number }) {
+  return (
+    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+      {sinal > 0 ? (
+        <TrendingUp aria-hidden className="size-4 text-foreground" />
+      ) : sinal < 0 ? (
+        <TrendingDown aria-hidden className="size-4 text-coral-escuro" />
+      ) : (
+        <Minus aria-hidden className="size-4" />
+      )}
+      {texto}
+    </p>
+  );
+}
+
 function Indicador({
   titulo,
   valor,
   definicao,
+  comparacao,
 }: {
   titulo: string;
   valor: string | null;
   definicao: string;
+  comparacao: { texto: string; sinal: number } | null;
 }) {
   return (
-    <Card className="gap-4 p-6 md:p-8">
-      <h2 className="text-base font-bold">{titulo}</h2>
+    <Card className="gap-3 p-6">
+      <div className="flex items-center gap-1">
+        <h2 className="text-base font-bold">{titulo}</h2>
+        <Definicao sobre={titulo}>{definicao}</Definicao>
+      </div>
       {valor === null ? (
-        <p className="text-titulo-3">Oculto neste recorte</p>
+        <>
+          <p className="text-titulo-3">Oculto neste recorte</p>
+          <p className="text-sm text-muted-foreground">
+            Menos de {minimoPessoasNoDashboardDaEmpresa} pessoas. O número
+            aparece com um grupo maior, para ninguém ser identificado.
+          </p>
+        </>
       ) : (
-        <p className="text-numero font-black">{valor}</p>
+        <>
+          <p className="text-numero font-black">{valor}</p>
+          {comparacao === null ? (
+            <p className="text-sm text-muted-foreground">
+              Sem período anterior para comparar.
+            </p>
+          ) : (
+            <Comparacao {...comparacao} />
+          )}
+        </>
       )}
-      <p className="text-sm text-muted-foreground">
-        {valor === null
-          ? `Menos de ${minimoPessoasNoDashboardDaEmpresa} pessoas no recorte. O número aparece quando o grupo for maior, para ninguém ser identificado.`
-          : definicao}
-      </p>
-      {valor === null ? (
-        <p className="text-sm text-muted-foreground">{definicao}</p>
-      ) : null}
     </Card>
   );
 }
+
+const ROTULO_ANTERIOR = "que no período anterior";
+
+const compararMatriculas = (
+  atual: number | null,
+  anterior: number | null,
+): { texto: string; sinal: number } | null => {
+  if (atual === null || anterior === null) return null;
+  const diferenca = atual - anterior;
+  if (diferenca === 0) return { texto: `Igual ao período anterior`, sinal: 0 };
+  return {
+    texto: `${numero.format(Math.abs(diferenca))} ${diferenca > 0 ? "a mais" : "a menos"} ${ROTULO_ANTERIOR}`,
+    sinal: diferenca,
+  };
+};
+
+const compararTaxa = (
+  atual: number | null,
+  anterior: number | null,
+): { texto: string; sinal: number } | null => {
+  if (atual === null || anterior === null) return null;
+  const pontos = Math.round(atual * 100) - Math.round(anterior * 100);
+  if (pontos === 0) return { texto: `Igual ao período anterior`, sinal: 0 };
+  return {
+    texto: `${Math.abs(pontos)} ${Math.abs(pontos) === 1 ? "ponto" : "pontos"} ${pontos > 0 ? "acima" : "abaixo"} do período anterior`,
+    sinal: pontos,
+  };
+};
 
 function LinhaAbandono({
   aula,
@@ -148,7 +213,7 @@ function LinhaAbandono({
   nome: AulaNomeada;
 }) {
   return (
-    <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center md:gap-6">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-4 md:grid-cols-[minmax(0,1fr)_12rem_7rem] md:gap-6">
       <div className="min-w-0">
         <p className="font-bold">{nome.titulo}</p>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -166,11 +231,14 @@ function LinhaAbandono({
         fracao={aula.taxaAbandono}
         pilar={nome.pilar}
         rotulo={`${porcentagem(aula.taxaAbandono)} pararam em ${nome.titulo}`}
+        className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto"
       />
-      <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
-        <span className="text-titulo-3">{porcentagem(aula.taxaAbandono)}</span>
-        <span className="text-sm text-muted-foreground">
-          {aula.abandonaram} de {plural(aula.iniciaram, "pessoa", "pessoas")}
+      <p className="flex flex-col items-end text-right">
+        <span className="text-titulo-3 tabular-nums">
+          {porcentagem(aula.taxaAbandono)}
+        </span>
+        <span className="text-sm whitespace-nowrap text-muted-foreground">
+          {aula.abandonaram} de {aula.iniciaram}
         </span>
       </p>
     </li>
@@ -178,13 +246,15 @@ function LinhaAbandono({
 }
 
 function AulasComMaisAbandono({
-  aulas,
+  aulas: todasAsAulas,
   nomesDasAulas,
 }: {
   aulas: readonly AulaAbandono[];
   nomesDasAulas: NomesDasAulas;
 }) {
   const [todas, setTodas] = useState(false);
+  // Uma aula em que ninguém parou não diz nada sobre onde as pessoas param.
+  const aulas = todasAsAulas.filter((aula) => aula.abandonaram > 0);
   const visiveis = todas ? aulas : aulas.slice(0, AULAS_VISIVEIS);
   const linhas = nomesDasAulas.ok
     ? aulas.map((aula) => ({
@@ -202,12 +272,17 @@ function AulasComMaisAbandono({
 
   return (
     <Card className="gap-2 p-6 md:p-8">
-      <h2 className="text-titulo-3">Aulas com mais abandono</h2>
-      <p className="leitura text-sm text-muted-foreground">
-        Para cada aula: pessoas que a iniciaram e não a concluíram nem iniciaram
-        uma aula seguinte do mesmo curso, divididas pelas pessoas que a
-        iniciaram. Só entram aulas iniciadas por{" "}
-        {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais.
+      <div className="flex items-center gap-1">
+        <h2 className="text-titulo-3">Aulas com mais abandono</h2>
+        <Definicao sobre="aulas com mais abandono">
+          Para cada aula: pessoas que a iniciaram e não a concluíram nem
+          iniciaram uma aula seguinte do mesmo curso, divididas pelas pessoas
+          que a iniciaram. Só entram aulas iniciadas por{" "}
+          {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais.
+        </Definicao>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Onde as pessoas param no meio do caminho.
       </p>
       {falha !== null ? (
         <p
@@ -217,9 +292,10 @@ function AulasComMaisAbandono({
           {falha}
         </p>
       ) : aulas.length === 0 ? (
-        <p className="pt-4 font-bold">
-          Nenhuma aula foi iniciada por {minimoPessoasNoDashboardDaEmpresa}{" "}
-          pessoas ou mais neste recorte.
+        <p className="pt-4 text-muted-foreground">
+          {todasAsAulas.length === 0
+            ? `Nenhuma aula foi iniciada por ${minimoPessoasNoDashboardDaEmpresa} pessoas ou mais neste recorte.`
+            : "Ninguém parou no meio de uma aula neste recorte."}
         </p>
       ) : (
         <>
@@ -237,7 +313,12 @@ function AulasComMaisAbandono({
           </ol>
           {aulas.length > AULAS_VISIVEIS ? (
             <div className="pt-2">
-              <Button variant="outline" onClick={() => setTodas(!todas)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-3"
+                onClick={() => setTodas(!todas)}
+              >
                 {todas
                   ? `Mostrar só as ${AULAS_VISIVEIS} primeiras`
                   : `Mostrar as ${aulas.length} aulas`}
@@ -261,8 +342,8 @@ function LinhaEvento({
 }) {
   const aconteceu = Date.parse(evento.inicio) <= Date.now();
   return (
-    <li className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center md:gap-6">
-      <div className="min-w-0">
+    <li className="grid grid-cols-2 gap-x-4 gap-y-2 py-4 md:grid-cols-[minmax(0,1fr)_9rem_9rem] md:items-center md:gap-6">
+      <div className="col-span-2 min-w-0 md:col-span-1">
         <p className="font-bold">{evento.titulo}</p>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <span
@@ -273,29 +354,34 @@ function LinhaEvento({
             )}
           />
           {formatarDataCurta(evento.inicio)} · {jornada.nome}
-          {aconteceu ? null : " · ainda vai acontecer"}
         </p>
       </div>
-      <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
-        <span className="text-titulo-3">
+      <p className="flex flex-col md:items-end md:text-right">
+        <span className="text-titulo-3 tabular-nums">
           {numero.format(presenca.inscritos)}
         </span>
         <span className="text-sm text-muted-foreground">
-          {presenca.inscritos === 1
-            ? "inscrição confirmada"
-            : "inscrições confirmadas"}
+          {presenca.inscritos === 1 ? "inscrito" : "inscritos"}
         </span>
       </p>
-      <p className="flex items-baseline gap-2 md:flex-col md:items-end md:gap-0">
-        <span className="text-titulo-3">
-          {numero.format(presenca.presentes)}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {presenca.presentes === 1
-            ? "presença registrada"
-            : "presenças registradas"}
-        </span>
-      </p>
+      {/* Presença só existe depois do encontro. */}
+      {aconteceu ? (
+        <p className="flex flex-col md:items-end md:text-right">
+          <span className="text-titulo-3 tabular-nums">
+            {numero.format(presenca.presentes)}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {presenca.presentes === 1 ? "presente" : "presentes"}
+          </span>
+        </p>
+      ) : (
+        <p className="flex flex-col md:items-end md:text-right">
+          <span className="text-titulo-3 text-muted-foreground">Em breve</span>
+          <span className="text-sm text-muted-foreground">
+            ainda vai acontecer
+          </span>
+        </p>
+      )}
     </li>
   );
 }
@@ -325,12 +411,17 @@ function InscritosEPresentes({
 
   return (
     <Card className="gap-2 p-6 md:p-8">
-      <h2 className="text-titulo-3">Inscritos e presentes por evento</h2>
-      <p className="leitura text-sm text-muted-foreground">
-        Pessoas da empresa com inscrição confirmada no período e pessoas com
-        presença registrada no período, contadas separadamente para cada evento.
-        Só entram eventos com {minimoPessoasNoDashboardDaEmpresa} pessoas ou
-        mais.
+      <div className="flex items-center gap-1">
+        <h2 className="text-titulo-3">Encontros ao vivo</h2>
+        <Definicao sobre="inscritos e presentes">
+          Pessoas da empresa com inscrição confirmada no período e pessoas com
+          presença registrada no período, contadas separadamente para cada
+          evento. Só entram eventos com {minimoPessoasNoDashboardDaEmpresa}{" "}
+          pessoas ou mais.
+        </Definicao>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Inscritos e presentes em cada encontro.
       </p>
       {faltando.length > 0 ? (
         <p
@@ -345,7 +436,7 @@ function InscritosEPresentes({
           jornada no pacote.
         </p>
       ) : presencas.length === 0 ? (
-        <p className="pt-4 font-bold">
+        <p className="pt-4 text-muted-foreground">
           Nenhum evento com {minimoPessoasNoDashboardDaEmpresa} pessoas ou mais
           neste recorte.
         </p>
@@ -368,10 +459,15 @@ function InscritosEPresentes({
 }
 
 function TelaDashboard() {
-  const { intervalo, dashboard, jornadas, nomesDasAulas, eventos } =
-    Route.useLoaderData();
+  const {
+    intervalo,
+    dashboard,
+    dashboardAnterior,
+    jornadas,
+    nomesDasAulas,
+    eventos,
+  } = Route.useLoaderData();
   const { periodo, jornada } = Route.useSearch();
-  const { empresa } = Route.useRouteContext();
   const navegar = Route.useNavigate();
   const jornadaEscolhida =
     jornada === "todas" ? null : jornadas.find((item) => item.id === jornada);
@@ -381,17 +477,14 @@ function TelaDashboard() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">{empresa.nome}</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Dashboard</h1>
-        <p className="text-muted-foreground">
-          De {formatarDataLonga(intervalo.inicio)} a{" "}
-          {formatarDataLonga(intervalo.fim)} ·{" "}
-          {jornadaEscolhida === null
-            ? "todas as jornadas do pacote"
-            : `jornada ${jornadaEscolhida.nome}`}
-        </p>
-      </header>
+      <CabecalhoPainel
+        titulo="Dashboard"
+        descricao={`${formatarDataCurta(intervalo.inicio)} a ${formatarDataCurta(intervalo.fim)} · ${
+          jornadaEscolhida === null
+            ? "todas as jornadas"
+            : `jornada ${jornadaEscolhida.nome}`
+        }`}
+      />
 
       <FiltrosDoPainel
         recorte={{ periodo, jornada }}
@@ -411,6 +504,10 @@ function TelaDashboard() {
               : numero.format(dashboard.matriculas)
           }
           definicao="Matrículas em cursos criadas no período."
+          comparacao={compararMatriculas(
+            dashboard.matriculas,
+            dashboardAnterior.matriculas,
+          )}
         />
         <Indicador
           titulo="Taxa de conclusão"
@@ -420,6 +517,10 @@ function TelaDashboard() {
               : porcentagem(dashboard.taxaConclusao)
           }
           definicao="Pessoas matriculadas no período que concluíram ao menos um curso, divididas pelas pessoas matriculadas no período."
+          comparacao={compararTaxa(
+            dashboard.taxaConclusao,
+            dashboardAnterior.taxaConclusao,
+          )}
         />
       </section>
 

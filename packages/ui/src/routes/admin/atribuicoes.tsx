@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 
@@ -529,15 +530,10 @@ function TelaAtribuicoes() {
   };
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">Configuração</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Atribuições</h1>
-        <p className="leitura text-muted-foreground">
-          Trilhas que a empresa pede com prazo e o que deve aparecer primeiro
-          para quem estuda. Cada item guarda quem o definiu e o que o aluno lê
-          sobre ele. Para uma pessoa só, atribua pela tela dela em Alunos.
-        </p>
-      </header>
+      <CabecalhoPainel
+        titulo="Atribuições"
+        descricao="O que a empresa pede com prazo e o que aparece primeiro para quem estuda."
+      />
 
       {aviso === null ? null : (
         <p
