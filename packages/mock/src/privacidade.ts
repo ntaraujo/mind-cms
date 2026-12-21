@@ -207,6 +207,10 @@ export const criarMockPrivacidade = (
     return { estado: "autorizado", usuarioId: pedido.usuarioId };
   };
 
+  /**
+   * O pedido e a aprovação que a sessão de plataforma pode confirmar agora,
+   * ou `null`. O preparo só aceita o que esta autorização devolveu.
+   */
   const autorizarConfirmacaoExclusao = (
     contexto: ContextoAutenticado,
     pedidoId: PedidoTitular["id"],
@@ -215,8 +219,7 @@ export const criarMockPrivacidade = (
     const titular = autenticarTitular(capacidade);
     const pedido = pedidos().get(pedidoId);
     const aprovacao = aprovacoes().get(pedidoId);
-    return (
-      contexto.papeis.includes("plataforma") &&
+    return contexto.papeis.includes("plataforma") &&
       titular !== null &&
       pedido !== undefined &&
       pedido.tipo === "exclusao" &&
@@ -229,22 +232,19 @@ export const criarMockPrivacidade = (
       aprovacao.titular === titular.usuarioId &&
       !aprovacao.confirmada &&
       aprovacao.venceEm > Date.now()
-    );
+      ? { pedido, aprovacao }
+      : null;
   };
 
   const prepararConfirmacaoExclusao = (
-    contexto: ContextoAutenticado,
-    pedidoId: PedidoTitular["id"],
-    capacidade: object,
+    {
+      pedido,
+      aprovacao,
+    }: NonNullable<ReturnType<typeof autorizarConfirmacaoExclusao>>,
     agora: Date,
   ) => {
-    if (!autorizarConfirmacaoExclusao(contexto, pedidoId, capacidade))
-      throw new Error("Aprovação de exclusão inválida");
     const anterior = celulaExclusao.valor.privacidade;
-    const pedido = anterior.pedidos.get(pedidoId);
-    const aprovacao = anterior.aprovacoes.get(pedidoId);
-    if (pedido === undefined || aprovacao === undefined)
-      throw new Error("Pedido ou aprovação de exclusão inexistente");
+    const pedidoId = pedido.id;
     const pedidosAtualizados = new Map(anterior.pedidos);
     const atendido = {
       ...pedido,

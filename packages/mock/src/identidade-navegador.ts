@@ -168,11 +168,9 @@ export const criarIdentidadeNavegador = (
   const criarRotas = (
     resolverExclusao: ResolverExclusaoTitular,
     criarClienteAuditoria: Parameters<typeof criarRotaVinculoMock>[2],
-    autorizarConfirmacaoExclusao: (
-      contexto: ContextoAutenticado,
-      pedidoId: Parameters<ResolverExclusaoTitular>[1],
-      capacidade: object,
-    ) => boolean,
+    autorizarConfirmacaoExclusao: ReturnType<
+      typeof import("./privacidade").criarMockPrivacidade
+    >["autorizarConfirmacaoExclusao"],
     prepararConfirmacaoExclusao: ReturnType<
       typeof import("./privacidade").criarMockPrivacidade
     >["prepararConfirmacaoExclusao"],
@@ -334,24 +332,18 @@ export const criarIdentidadeNavegador = (
                     vinculosDaPessoa(conta).map((vinculo) => vinculo.empresaId),
                   ),
                 ].map((empresa) => ({ empresa, agora }));
-                const preparo = prepararConfirmacaoExclusao(
+                const autorizada = autorizarConfirmacaoExclusao(
                   atual,
                   input.pedidoId,
                   capacidade,
-                  agora,
                 );
+                if (autorizada === null)
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                const preparo = prepararConfirmacaoExclusao(autorizada, agora);
                 const valor = {
                   identidade: { contas: contasNovas, sessoes: sessoesNovas },
                   privacidade: preparo.projecao,
                 };
-                if (
-                  !autorizarConfirmacaoExclusao(
-                    atual,
-                    input.pedidoId,
-                    capacidade,
-                  )
-                )
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 const resultado = saida.confirmarExclusao(
                   celula,
                   capacidade,
