@@ -21,6 +21,7 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
 import { comPrazo } from "@/lib/prazo";
+import { executarNaTela } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/plataforma/cursos/$cursoId")({
   loader: async ({ context: { cliente }, params }) => {
@@ -131,29 +132,32 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const entrada = { ...dados, objetivos: objetivos.split("\n") };
-      const atualizado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta do salvamento do curso no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.editarCurso(
-            { cursoId: curso.id, dados: entrada },
-            { signal },
-          ),
-      );
-      setDados(atualizado.rascunho);
-      setCurso(atualizado);
-      setObjetivos(atualizado.rascunho.objetivos.join("\n"));
-      setSalvos(atualizado.rascunho);
-      setMensagem("Rascunho salvo.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const entrada = { ...dados, objetivos: objetivos.split("\n") };
+        const atualizado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta do salvamento do curso no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.editarCurso(
+              { cursoId: curso.id, dados: entrada },
+              { signal },
+            ),
+        );
+        setDados(atualizado.rascunho);
+        setCurso(atualizado);
+        setObjetivos(atualizado.rascunho.objetivos.join("\n"));
+        setSalvos(atualizado.rascunho);
+        setMensagem("Rascunho salvo.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function publicar() {
@@ -162,25 +166,28 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const publicado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da publicação do curso no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.publicarCurso(
-            { cursoId: curso.id },
-            { signal },
-          ),
-      );
-      setCurso(publicado);
-      setMensagem("Curso publicado.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const publicado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da publicação do curso no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.publicarCurso(
+              { cursoId: curso.id },
+              { signal },
+            ),
+        );
+        setCurso(publicado);
+        setMensagem("Curso publicado.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function criarModulo(e: FormEvent<HTMLFormElement>) {
@@ -190,27 +197,30 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const criado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação do módulo no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.criarModulo(
-            { cursoId: curso.id, dados: { titulo: nomeModulo } },
-            { signal },
-          ),
-      );
-      setModulos((atuais) => [...atuais, criado]);
-      setAulas((atuais) => [...atuais, { moduloId: criado.id, itens: [] }]);
-      setNomeModulo("");
-      setMensagem(`Módulo ${criado.titulo} criado.`);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const criado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação do módulo no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.criarModulo(
+              { cursoId: curso.id, dados: { titulo: nomeModulo } },
+              { signal },
+            ),
+        );
+        setModulos((atuais) => [...atuais, criado]);
+        setAulas((atuais) => [...atuais, { moduloId: criado.id, itens: [] }]);
+        setNomeModulo("");
+        setMensagem(`Módulo ${criado.titulo} criado.`);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function salvarModulo(e: FormEvent<HTMLFormElement>) {
@@ -220,31 +230,34 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const atualizado = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da edição do módulo no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.editarModulo(
-            {
-              moduloId: moduloEditado.id,
-              dados: { titulo: tituloModulo },
-            },
-            { signal },
-          ),
-      );
-      setModulos((atuais) =>
-        atuais.map((item) => (item.id === atualizado.id ? atualizado : item)),
-      );
-      setModuloEditado(null);
-      setMensagem("Módulo atualizado.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        const atualizado = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da edição do módulo no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.editarModulo(
+              {
+                moduloId: moduloEditado.id,
+                dados: { titulo: tituloModulo },
+              },
+              { signal },
+            ),
+        );
+        setModulos((atuais) =>
+          atuais.map((item) => (item.id === atualizado.id ? atualizado : item)),
+        );
+        setModuloEditado(null);
+        setMensagem("Módulo atualizado.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function excluirModulo(modulo: ModuloEditor) {
@@ -257,46 +270,52 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da exclusão do módulo no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.excluirModulo(
-            { moduloId: modulo.id },
-            { signal },
-          ),
-      );
-      setModulos((atuais) => atuais.filter((item) => item.id !== modulo.id));
-      setAulas((atuais) =>
-        atuais.filter((item) => item.moduloId !== modulo.id),
-      );
-      setMensagem("Módulo excluído.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da exclusão do módulo no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.excluirModulo(
+              { moduloId: modulo.id },
+              { signal },
+            ),
+        );
+        setModulos((atuais) => atuais.filter((item) => item.id !== modulo.id));
+        setAulas((atuais) =>
+          atuais.filter((item) => item.moduloId !== modulo.id),
+        );
+        setMensagem("Módulo excluído.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function carregarAgenda() {
     setCarregandoAgenda(true);
     setErroAgenda(null);
-    try {
-      const eventos = await comPrazo(
-        120_000,
-        "Prazo da agenda excedido",
-        (signal) => cliente.eventosAoVivo.agenda({}, { signal }),
-      );
-      setAgenda(eventos);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErroAgenda(falha);
-    } finally {
-      setCarregandoAgenda(false);
-    }
+    await executarNaTela(
+      async () => {
+        const eventos = await comPrazo(
+          120_000,
+          "Prazo da agenda excedido",
+          (signal) => cliente.eventosAoVivo.agenda({}, { signal }),
+        );
+        setAgenda(eventos);
+      },
+      (falha) => {
+        setErroAgenda(falha);
+      },
+      () => {
+        setCarregandoAgenda(false);
+      },
+    );
   }
 
   async function criarAula(e: FormEvent<HTMLFormElement>) {
@@ -307,55 +326,60 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      const dados = dadosAulaSchema.parse({
-        tipo: tipoAula,
-        titulo: tituloAula,
-        duracaoMinutos: Number(duracaoAula),
-        blocos: [
-          {
-            id: blocoIdSchema.parse(crypto.randomUUID()),
-            tipo: "texto",
-            conteudo: [
-              {
-                tipo: "paragrafo",
-                trechos: [{ texto: textoAula, negrito: false, italico: false }],
-              },
-            ],
-          },
-        ],
-        ...(tipoAula === "ao_vivo" ? { encontro } : {}),
-      });
-      const criada = await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da criação da aula no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.criarAula(
-            { moduloId: moduloDaAula.id, dados },
-            { signal },
+    await executarNaTela(
+      async () => {
+        const dados = dadosAulaSchema.parse({
+          tipo: tipoAula,
+          titulo: tituloAula,
+          duracaoMinutos: Number(duracaoAula),
+          blocos: [
+            {
+              id: blocoIdSchema.parse(crypto.randomUUID()),
+              tipo: "texto",
+              conteudo: [
+                {
+                  tipo: "paragrafo",
+                  trechos: [
+                    { texto: textoAula, negrito: false, italico: false },
+                  ],
+                },
+              ],
+            },
+          ],
+          ...(tipoAula === "ao_vivo" ? { encontro } : {}),
+        });
+        const criada = await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da criação da aula no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.criarAula(
+              { moduloId: moduloDaAula.id, dados },
+              { signal },
+            ),
+        );
+        setAulas((atuais) =>
+          atuais.map((item) =>
+            item.moduloId === criada.moduloId
+              ? { ...item, itens: [...item.itens, criada] }
+              : item,
           ),
-      );
-      setAulas((atuais) =>
-        atuais.map((item) =>
-          item.moduloId === criada.moduloId
-            ? { ...item, itens: [...item.itens, criada] }
-            : item,
-        ),
-      );
-      setModuloDaAula(null);
-      setTituloAula("");
-      setDuracaoAula("");
-      setTextoAula("");
-      setEncontro(null);
-      setTipoAula("texto");
-      setMensagem("Aula criada em rascunho.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        );
+        setModuloDaAula(null);
+        setTituloAula("");
+        setDuracaoAula("");
+        setTextoAula("");
+        setEncontro(null);
+        setTipoAula("texto");
+        setMensagem("Aula criada em rascunho.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function excluirAula(aula: AulaEditor) {
@@ -368,31 +392,34 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da exclusão da aula no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.excluirAula({ aulaId: aula.id }, { signal }),
-      );
-      setAulas((atuais) =>
-        atuais.map((item) =>
-          item.moduloId === aula.moduloId
-            ? {
-                ...item,
-                itens: item.itens.filter((atual) => atual.id !== aula.id),
-              }
-            : item,
-        ),
-      );
-      setMensagem("Aula excluída.");
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da exclusão da aula no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.excluirAula({ aulaId: aula.id }, { signal }),
+        );
+        setAulas((atuais) =>
+          atuais.map((item) =>
+            item.moduloId === aula.moduloId
+              ? {
+                  ...item,
+                  itens: item.itens.filter((atual) => atual.id !== aula.id),
+                }
+              : item,
+          ),
+        );
+        setMensagem("Aula excluída.");
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function mover(modulo: ModuloEditor, direcao: -1 | 1) {
@@ -408,26 +435,29 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da reordenação dos módulos no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.reordenarModulos(
-            { cursoId: curso.id, ids: ordenados.map((item) => item.id) },
-            { signal },
-          ),
-      );
-      setModulos(
-        ordenados.map((item, indice) => ({ ...item, posicao: indice + 1 })),
-      );
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+    await executarNaTela(
+      async () => {
+        await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da reordenação dos módulos no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.reordenarModulos(
+              { cursoId: curso.id, ids: ordenados.map((item) => item.id) },
+              { signal },
+            ),
+        );
+        setModulos(
+          ordenados.map((item, indice) => ({ ...item, posicao: indice + 1 })),
+        );
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function moverAula(
@@ -450,36 +480,39 @@ function Curso() {
     setOcupado(true);
     setErro(null);
     setMensagem("");
-    try {
-      await comPrazo(
-        120_000,
-        "O navegador não recebeu resposta da reordenação das aulas no prazo; o resultado remoto permanece desconhecido.",
-        (signal) =>
-          cliente.conteudoGestao.reordenarAulas(
-            { moduloId: modulo.id, ids: ordenadas.map((item) => item.id) },
-            { signal },
+    await executarNaTela(
+      async () => {
+        await comPrazo(
+          120_000,
+          "O navegador não recebeu resposta da reordenação das aulas no prazo; o resultado remoto permanece desconhecido.",
+          (signal) =>
+            cliente.conteudoGestao.reordenarAulas(
+              { moduloId: modulo.id, ids: ordenadas.map((item) => item.id) },
+              { signal },
+            ),
+        );
+        setAulas((atuais) =>
+          atuais.map((item) =>
+            item.moduloId === modulo.id
+              ? {
+                  ...item,
+                  itens: ordenadas.map((atual, indice) => ({
+                    ...atual,
+                    posicao: indice + 1,
+                  })),
+                }
+              : item,
           ),
-      );
-      setAulas((atuais) =>
-        atuais.map((item) =>
-          item.moduloId === modulo.id
-            ? {
-                ...item,
-                itens: ordenadas.map((atual, indice) => ({
-                  ...atual,
-                  posicao: indice + 1,
-                })),
-              }
-            : item,
-        ),
-      );
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        );
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   async function abrirAula(modulo: ModuloEditor, aula: AulaEditor) {
@@ -487,31 +520,34 @@ function Curso() {
     emOperacao.current = true;
     setOcupado(true);
     setErro(null);
-    try {
-      const atuais = await comPrazo(
-        120_000,
-        "Prazo de leitura da aula excedido",
-        (signal) =>
-          cliente.conteudoGestao.listarAulas(
-            { moduloId: modulo.id },
-            { signal },
+    await executarNaTela(
+      async () => {
+        const atuais = await comPrazo(
+          120_000,
+          "Prazo de leitura da aula excedido",
+          (signal) =>
+            cliente.conteudoGestao.listarAulas(
+              { moduloId: modulo.id },
+              { signal },
+            ),
+        );
+        const atual = atuais.find((item) => item.id === aula.id);
+        if (atual === undefined) throw new Error("Aula não encontrada.");
+        setAulas((grupos) =>
+          grupos.map((grupo) =>
+            grupo.moduloId === modulo.id ? { ...grupo, itens: atuais } : grupo,
           ),
-      );
-      const atual = atuais.find((item) => item.id === aula.id);
-      if (atual === undefined) throw new Error("Aula não encontrada.");
-      setAulas((grupos) =>
-        grupos.map((grupo) =>
-          grupo.moduloId === modulo.id ? { ...grupo, itens: atuais } : grupo,
-        ),
-      );
-      setAulaEditando(atual);
-    } catch (falha) {
-      if (!(falha instanceof Error)) throw falha;
-      setErro(falha);
-    } finally {
-      emOperacao.current = false;
-      setOcupado(false);
-    }
+        );
+        setAulaEditando(atual);
+      },
+      (falha) => {
+        setErro(falha);
+      },
+      () => {
+        emOperacao.current = false;
+        setOcupado(false);
+      },
+    );
   }
 
   if (aulaEditando !== null) {
