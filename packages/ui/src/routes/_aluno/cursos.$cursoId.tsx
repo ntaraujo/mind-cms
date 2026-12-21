@@ -60,7 +60,7 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
       cliente.conteudo.curso({ cursoId: params.cursoId }),
     );
     if (!curso.ok && curso.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!curso.ok) throw new Error(curso.mensagem);
+    if (!curso.ok) throw curso.erro;
     const [progresso, meu, encontros] = await Promise.all([
       cliente.progresso.doCurso({ cursoId: params.cursoId }),
       cliente.progresso.meu(),

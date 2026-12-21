@@ -94,7 +94,7 @@ export const Route = createFileRoute("/_aluno/inicio")({
             if (resultado.ok) return resultado.valor;
             // Sem presença confirmada, o Eventos ao vivo responde que não há ingresso.
             if (resultado.codigo === "NAO_ENCONTRADO") return null;
-            throw new Error(resultado.mensagem);
+            throw resultado.erro;
           });
     const pedidoContinuar = inicio.continuar;
     const continuar =

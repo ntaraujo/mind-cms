@@ -17,7 +17,7 @@ export const Route = createFileRoute("/sem-acesso")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar" });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
+    if (!sessao.ok) throw sessao.erro;
     const destino = destinoDaConta(sessao.valor.papeis);
     if (destino !== "/sem-acesso") throw redirect({ to: destino });
   },

@@ -30,12 +30,12 @@ export const Route = createFileRoute("/admin")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
+    if (!sessao.ok) throw sessao.erro;
     const empresa = await chamar(context.cliente.empresas.propria());
     if (!empresa.ok && empresa.codigo === "SEM_PERMISSAO") {
       throw new SemAcessoAoPainel(empresa.mensagem);
     }
-    if (!empresa.ok) throw new Error(empresa.mensagem);
+    if (!empresa.ok) throw empresa.erro;
     const perfil = await context.cliente.identidade.perfil();
     return { sessao: sessao.valor, perfil, empresa: empresa.valor };
   },

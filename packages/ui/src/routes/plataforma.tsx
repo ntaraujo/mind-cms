@@ -24,7 +24,7 @@ export const Route = createFileRoute("/plataforma")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw new Error(sessao.mensagem);
+    if (!sessao.ok) throw sessao.erro;
     if (!sessao.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
