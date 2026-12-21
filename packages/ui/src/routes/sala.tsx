@@ -4,7 +4,7 @@ import { LogOut, RefreshCw } from "lucide-react";
 
 import type { QrSala, SessaoAoVivo } from "@mind/contrato";
 
-import { EstadoVazio } from "@/componentes/estados";
+import { EstadoVazio, TelaErro } from "@/componentes/estados";
 import { QrDesenhado } from "@/componentes/qr";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
@@ -24,25 +24,32 @@ export const Route = createFileRoute("/sala")({
     if (!sessao.ok && sessao.codigo === "NAO_AUTENTICADO") {
       throw redirect({ to: "/entrar", search: { voltarPara: location.href } });
     }
-    if (!sessao.ok) throw sessao.erro;
+    if (!sessao.ok)
+      return { acesso: { ok: false, erro: sessao.erro } } as const;
     // Só a plataforma usa a sala; as outras contas vão ao destino delas, que
     // sem o papel da plataforma nunca é esta tela.
     if (!sessao.valor.papeis.includes("plataforma")) {
       throw redirect({ to: destinoDaConta(sessao.valor.papeis) });
     }
+    return { acesso: { ok: true } } as const;
   },
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // A falha da sessão chega à tela como valor, no lugar das sessões.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const agenda = await cliente.eventosAoVivo.agenda({});
     const detalhes = await Promise.all(
       agenda.map((evento) =>
         cliente.eventosAoVivo.detalhe({ eventoId: evento.id }),
       ),
     );
-    return detalhes.flatMap((evento) =>
-      evento.sessoes
-        .filter((sessao) => sessao.sala !== null)
-        .map((sessao) => ({ evento: evento.titulo, sessao })),
-    );
+    return {
+      ok: true,
+      sessoes: detalhes.flatMap((evento) =>
+        evento.sessoes
+          .filter((sessao) => sessao.sala !== null)
+          .map((sessao) => ({ evento: evento.titulo, sessao })),
+      ),
+    } as const;
   },
   head: () => ({ meta: [{ title: "QR da sala · Trilhas" }] }),
   component: TelaSala,
@@ -128,7 +135,19 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
 }
 
 function TelaSala() {
-  const sessoes = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <SalaCarregada sessoes={dados.sessoes} />;
+}
+
+function SalaCarregada({
+  sessoes,
+}: {
+  sessoes: Extract<
+    (typeof Route)["types"]["loaderData"],
+    { ok: true }
+  >["sessoes"];
+}) {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
