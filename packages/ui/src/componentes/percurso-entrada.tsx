@@ -125,25 +125,25 @@ const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
  */
 const inclinavel = cn(
   "transition-[transform,background-color] duration-300 ease-mind",
-  "motion-safe:[transform:perspective(800px)_translate3d(var(--puxar-x,0px),var(--puxar-y,0px),var(--erguer,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
+  "motion-safe:[transform:perspective(800px)_translate3d(var(--puxar-x,0px),var(--puxar-y,0px),var(--afundar,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
 );
 
 /**
- * O mouse é um ponto de pressão num tecido que passa por baixo dos cartões e
- * puxa o tecido para ele: cada cartão escorrega na direção do mouse e o lado
- * mais perto dele vem para a frente, mesmo com o mouse fora do cartão, e menos
- * quanto mais longe. Entre dois cartões, as bordas dos dois se aproximam.
- * Com o lado de perto indo para dentro da tela, a perspectiva encolhia esse
- * lado e as bordas se afastavam do mouse, que era o contrário do pedido.
+ * O mouse é um dedo afundando um tecido que passa por baixo dos cartões: o
+ * lado de cada cartão mais perto do mouse afunda e o tecido puxa o cartão na
+ * direção do dedo, mesmo com o mouse fora do cartão, e menos quanto mais
+ * longe. Entre dois cartões, os dois afundam e as bordas se aproximam.
+ * Afundar encolhe o lado de perto na perspectiva, então o puxão tem de ser
+ * maior que esse encolhimento para as bordas ainda chegarem mais perto.
  */
 /** Até onde, em pixels, a pressão alcança um cartão. */
 const ALCANCE = 150;
-/** Quanto vem para a frente, em pixels, o ponto do cartão mais perto do mouse. */
+/** Quanto afunda, em pixels, o ponto do cartão mais perto do mouse. */
 const PROFUNDIDADE = 14;
 /** Parte disso que é do cartão inteiro; o resto vira inclinação. */
-const ERGUE_INTEIRO = 0.3;
+const AFUNDA_INTEIRO = 0.3;
 /** Quanto o cartão escorrega na direção do mouse, em pixels, com o mouse na borda. */
-const PUXAO = 5;
+const PUXAO = 8;
 /** Inclinação máxima, para os cartões baixos não virarem demais. */
 const INCLINACAO_MAXIMA = 9;
 
@@ -156,7 +156,7 @@ const limitarGraus = (valor: number) =>
 const forcaNaDistancia = (distancia: number) =>
   (1 + Math.cos(Math.PI * Math.min(1, distancia / ALCANCE))) / 2;
 
-/** Puxa o cartão para o mouse, a partir do ponto dele mais perto do mouse. */
+/** Afunda o cartão no ponto dele mais perto do mouse e o puxa para lá. */
 const apertar = (alvo: HTMLElement, px: number, py: number) => {
   // Cartão escondido (telas pequenas) não tem tamanho e não tem o que inclinar.
   if (alvo.offsetWidth === 0 || alvo.offsetHeight === 0) return;
@@ -173,8 +173,8 @@ const apertar = (alvo: HTMLElement, px: number, py: number) => {
   const forca = forcaNaDistancia(
     Math.hypot(px - centroX - dx, py - centroY - dy),
   );
-  const altura = PROFUNDIDADE * forca;
-  const inclinado = altura * (1 - ERGUE_INTEIRO);
+  const fundo = PROFUNDIDADE * forca;
+  const inclinado = fundo * (1 - AFUNDA_INTEIRO);
   alvo.style.setProperty(
     "--puxar-x",
     `${((PUXAO * forca * dx) / metadeLargura).toFixed(2)}px`,
@@ -184,18 +184,19 @@ const apertar = (alvo: HTMLElement, px: number, py: number) => {
     `${((PUXAO * forca * dy) / metadeAltura).toFixed(2)}px`,
   );
   alvo.style.setProperty(
-    "--erguer",
-    `${(altura * ERGUE_INTEIRO).toFixed(2)}px`,
+    "--afundar",
+    `${(-fundo * AFUNDA_INTEIRO).toFixed(2)}px`,
   );
-  // Gira para que o lado mais perto do mouse venha para a frente e, com a
-  // perspectiva, se estique na direção dele.
+  // Gira para que o lado mais perto do mouse vá para dentro da tela:
+  // rotateX positivo leva a base para a frente, rotateY positivo leva a
+  // direita para trás.
   alvo.style.setProperty(
     "--girar-x",
-    `${limitarGraus(graus(Math.atan((inclinado * dy) / metadeAltura ** 2))).toFixed(2)}deg`,
+    `${limitarGraus(-graus(Math.atan((inclinado * dy) / metadeAltura ** 2))).toFixed(2)}deg`,
   );
   alvo.style.setProperty(
     "--girar-y",
-    `${limitarGraus(-graus(Math.atan((inclinado * dx) / metadeLargura ** 2))).toFixed(2)}deg`,
+    `${limitarGraus(graus(Math.atan((inclinado * dx) / metadeLargura ** 2))).toFixed(2)}deg`,
   );
   if (forca > 0) posicionarLuz(alvo, centroX + dx, centroY + dy);
 };
@@ -203,7 +204,7 @@ const apertar = (alvo: HTMLElement, px: number, py: number) => {
 const soltar = (alvo: HTMLElement) => {
   alvo.style.setProperty("--puxar-x", "0px");
   alvo.style.setProperty("--puxar-y", "0px");
-  alvo.style.setProperty("--erguer", "0px");
+  alvo.style.setProperty("--afundar", "0px");
   alvo.style.setProperty("--girar-x", "0deg");
   alvo.style.setProperty("--girar-y", "0deg");
 };
