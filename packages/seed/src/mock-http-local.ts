@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { criarMockHttp } from "@mind/mock";
+import { Data, Effect } from "effect";
 import { carregarAcervoDemonstracao } from "./acervo";
 import { montarAgendaMetricas, selecionarTurmaDemonstracao } from "./agenda";
 import { montarAulasAoVivo } from "./aulas-ao-vivo";
@@ -8,6 +9,19 @@ import {
   projetarFatosProgressoDemonstracao,
   projetarFatosProgressoIndividual,
 } from "./plano-progresso";
+
+/** O arquivo pedido não existe no acervo local: o mock responde 404. */
+class MidiaLocalAusente extends Data.TaggedError("MidiaLocalAusente")<{
+  readonly nome: string;
+}> {}
+
+/** Leitura do arquivo do acervo local falhou por outro motivo. */
+class FalhaLeituraMidiaLocal extends Data.TaggedError(
+  "FalhaLeituraMidiaLocal",
+)<{
+  readonly nome: string;
+  readonly cause: unknown;
+}> {}
 
 const raizConteudo = new URL("../conteudo/", import.meta.url);
 const arquivos = await carregarAcervoDemonstracao();
@@ -36,23 +50,33 @@ const mock = await criarMockHttp(
   arquivos,
   demonstracao,
   origem,
-  async (caminho, signal) => {
-    const nome = /^\/midia\/([a-z0-9-]+\.(?:vtt|mp4))$/.exec(caminho)?.[1];
-    if (nome === undefined)
-      throw new Error(`Caminho de acervo inválido: ${caminho}`);
-    try {
-      const bytes = await readFile(new URL(nome, raizMidia), { signal });
-      return new Response(bytes, {
-        headers: {
-          "content-type": nome.endsWith(".vtt") ? "text/vtt" : "video/mp4",
-        },
-      });
-    } catch (causa) {
-      if (causa instanceof Error && "code" in causa && causa.code === "ENOENT")
-        return new Response(null, { status: 404 });
-      throw causa;
-    }
-  },
+  (caminho, signal) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const nome = /^\/midia\/([a-z0-9-]+\.(?:vtt|mp4))$/.exec(caminho)?.[1];
+        if (nome === undefined)
+          return yield* Effect.fail(
+            new Error(`Caminho de acervo inválido: ${caminho}`),
+          );
+        const bytes = yield* Effect.tryPromise({
+          try: () => readFile(new URL(nome, raizMidia), { signal }),
+          catch: (causa) =>
+            causa instanceof Error && "code" in causa && causa.code === "ENOENT"
+              ? new MidiaLocalAusente({ nome })
+              : new FalhaLeituraMidiaLocal({ nome, cause: causa }),
+        });
+        return new Response(bytes, {
+          headers: {
+            "content-type": nome.endsWith(".vtt") ? "text/vtt" : "video/mp4",
+          },
+        });
+      }).pipe(
+        Effect.catchIf(
+          (falha) => falha instanceof MidiaLocalAusente,
+          () => Effect.succeed(new Response(null, { status: 404 })),
+        ),
+      ),
+    ),
 );
 
 Bun.serve({
