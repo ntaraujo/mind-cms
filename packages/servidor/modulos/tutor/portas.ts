@@ -6,6 +6,7 @@ import type {
   ConversaTutorId,
   CursoId,
   DesfechoTutor,
+  EventoDominioId,
   FonteTutor,
   RespostaTutorId,
   TrechoRespostaTutor,
@@ -108,6 +109,10 @@ export interface ArmazenamentoTutorPorta {
           readonly agendar: (
             registro: AgendamentoRetencaoTutor,
           ) => Effect.Effect<void, FalhaFronteiraTutor>;
+          readonly relatarFalha: (
+            eventoId: EventoDominioId,
+            causa: FalhaFronteiraTutor,
+          ) => void;
         },
   ) => Effect.Effect<
     {
@@ -118,7 +123,7 @@ export interface ArmazenamentoTutorPorta {
         | { readonly situacao: "agendada" }
         | {
             readonly situacao: "falhou";
-            readonly registro: AgendamentoRetencaoTutor;
+            readonly eventoId: EventoDominioId;
             readonly causa: FalhaFronteiraTutor;
           };
     },
