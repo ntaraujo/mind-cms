@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/componentes/ui/dialog";
 import { Skeleton } from "@/componentes/ui/skeleton";
+import { lerTodasAsJornadas, lerTodosOsCursos } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha } from "@/lib/chamada";
 import { formatarHora, plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -45,12 +46,8 @@ export const Route = createFileRoute("/plataforma/empresas/$empresaId")({
   loader: async ({ context: { cliente }, params }) => {
     const [empresas, jornadas, cursos] = await Promise.all([
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
-      executar((signal) =>
-        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-      ),
-      executar((signal) =>
-        cliente.conteudoGestao.listarCursos(undefined, { signal }),
-      ),
+      lerTodasAsJornadas(cliente),
+      lerTodosOsCursos(cliente),
     ]);
     if (!empresas.ok) return empresas;
     if (!jornadas.ok) return jornadas;
