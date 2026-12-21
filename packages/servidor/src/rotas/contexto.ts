@@ -13,7 +13,6 @@ import type {
 import {
   implement,
   type MiddlewareNextFn,
-  type MiddlewareResult,
   type ORPCError,
 } from "@orpc/server";
 import { Effect } from "effect";
@@ -84,7 +83,7 @@ export const exigirSessao =
   }: {
     readonly errors: { readonly NAO_AUTENTICADO: () => F };
     readonly next: MiddlewareNextFn<O>;
-  }): Promise<Awaited<MiddlewareResult<ContextoAutenticado, O>>> =>
+  }) =>
     Effect.runPromise(
       exigirContexto(resolver.autenticado(), () =>
         errors.NAO_AUTENTICADO(),
