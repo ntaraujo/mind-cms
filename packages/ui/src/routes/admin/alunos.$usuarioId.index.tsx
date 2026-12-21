@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import {
   Link,
   createFileRoute,
@@ -314,32 +315,38 @@ function TelaAluno() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <div>
-        <Button variant="ghost" asChild className="-ml-3">
-          <Link to="/admin/alunos">
-            <ArrowLeft aria-hidden />
+      <CabecalhoPainel
+        acima={
+          <Link
+            to="/admin/alunos"
+            className="-ml-1 inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
             Alunos
           </Link>
-        </Button>
-      </div>
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-2">
-          <p className="rotulo">
-            {aluno.cargo === null ? "Aluno" : aluno.cargo}
-          </p>
-          <h1 className="text-titulo-2">{aluno.nome}</h1>
-          <p className="text-muted-foreground">{aluno.email}</p>
-        </div>
-        <Button asChild className="w-fit">
-          <Link
-            to="/admin/alunos/$usuarioId/visao"
-            params={{ usuarioId: aluno.usuarioId }}
+        }
+        titulo={aluno.nome}
+        descricao={
+          aluno.cargo === null ? aluno.email : `${aluno.cargo} · ${aluno.email}`
+        }
+        acoes={
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="max-sm:w-11 max-sm:px-0"
           >
-            <Eye aria-hidden />
-            Ver como aluno
-          </Link>
-        </Button>
-      </header>
+            <Link
+              to="/admin/alunos/$usuarioId/visao"
+              params={{ usuarioId: aluno.usuarioId }}
+              title="Ver como aluno"
+            >
+              <Eye aria-hidden />
+              <span className="sr-only sm:not-sr-only">Ver como aluno</span>
+            </Link>
+          </Button>
+        }
+      />
 
       <Card className="gap-2 p-6 md:p-8">
         <h2 className="text-titulo-3">Progresso</h2>

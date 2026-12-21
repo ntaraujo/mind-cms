@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { minimoRespondentesBemEstar } from "@mind/contrato";
 
 import { FiltrosDoPainel } from "@/componentes/filtros-painel";
 import { corDoPilar } from "@/componentes/pilar";
 import { Card } from "@/componentes/ui/card";
-import { formatarDataLonga, plural } from "@/lib/formato";
+import { formatarDataCurta, plural } from "@/lib/formato";
 import { rotuloDoPilar } from "@/lib/painel";
 import { intervaloDoPeriodo, lerRecorte } from "@/lib/periodo-painel";
 import { cn } from "@/lib/utils";
@@ -49,20 +50,14 @@ function TelaBemEstar() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">Equipe</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Bem-estar</h1>
-        <p className="leitura text-muted-foreground">
-          O pulso das turmas, sempre em grupo: nenhuma resposta individual
-          aparece aqui, e um grupo com menos de {minimoRespondentesBemEstar}{" "}
-          pessoas fica oculto. De {formatarDataLonga(intervalo.inicio)} a{" "}
-          {formatarDataLonga(intervalo.fim)} ·{" "}
-          {jornadaEscolhida === null
-            ? "todas as jornadas do pacote"
-            : `jornada ${jornadaEscolhida.nome}`}
-          .
-        </p>
-      </header>
+      <CabecalhoPainel
+        titulo="Bem-estar"
+        descricao={`${formatarDataCurta(intervalo.inicio)} a ${formatarDataCurta(intervalo.fim)} · ${
+          jornadaEscolhida === null
+            ? "todas as jornadas"
+            : `jornada ${jornadaEscolhida.nome}`
+        } · sempre em grupo, nunca por pessoa`}
+      />
 
       <FiltrosDoPainel
         recorte={{ periodo, jornada }}

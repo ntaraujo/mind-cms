@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronRight, Search } from "lucide-react";
 
@@ -114,15 +115,10 @@ function TelaAlunos() {
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3">
-        <p className="rotulo">Equipe</p>
-        <h1 className="text-titulo-2 md:text-titulo-1">Alunos</h1>
-        <p className="leitura text-muted-foreground">
-          {plural(alunos.length, "pessoa estuda", "pessoas estudam")} pela
-          empresa. Abra uma pessoa para ver o progresso em cada curso, atribuir
-          uma trilha obrigatória ou ver o app como ela vê.
-        </p>
-      </header>
+      <CabecalhoPainel
+        titulo="Alunos"
+        descricao={`${plural(alunos.length, "pessoa estuda", "pessoas estudam")} pela empresa.`}
+      />
 
       <div className="flex max-w-md flex-col gap-2">
         <Label htmlFor="busca-aluno">Buscar por nome ou e-mail</Label>
