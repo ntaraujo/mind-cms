@@ -11,10 +11,13 @@ import { ArrowLeft, Eye } from "lucide-react";
 import {
   usuarioIdSchema,
   type ConfiguracaoResolvida,
-  type CursoId,
+  type CursoResumo,
+  type EmpresaId,
+  type Jornada,
   type PassoConfiguracao,
 } from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { BarraProgresso, corDoPilar } from "@/componentes/pilar";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
@@ -29,7 +32,11 @@ import {
 } from "@/componentes/ui/select";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
-import { indexarCatalogo, type CursoComJornada } from "@/lib/catalogo";
+import {
+  indexarCatalogo,
+  juntarAoCatalogo,
+  type CursoComJornada,
+} from "@/lib/catalogo";
 import {
   formatarDataCurta,
   formatarDataLonga,
@@ -50,7 +57,9 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/")({
     parse: ({ usuarioId }) => ({ usuarioId: usuarioIdSchema.parse(usuarioId) }),
     stringify: ({ usuarioId }) => ({ usuarioId }),
   },
-  loader: async ({ context: { cliente }, params: { usuarioId } }) => {
+  loader: async ({ context: { cliente, acesso }, params: { usuarioId } }) => {
+    // Sem acesso ao painel, o layout mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const membros = await cliente.identidade.membrosDaEmpresa();
     const aluno = membros.find(
       (membro) =>
@@ -63,49 +72,54 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/")({
       cliente.configuracao.cadeia({ chave: "trilhaObrigatoria", usuarioId }),
       cliente.configuracao.cadeia({ chave: "prioridadeTrilha", usuarioId }),
     ]);
-    return { aluno, membros, progresso, catalogo, obrigatorias, prioridades };
+    return {
+      ok: true,
+      empresaId: acesso.empresa.id,
+      aluno,
+      membros,
+      progresso,
+      catalogo,
+      obrigatorias,
+      prioridades,
+    } as const;
   },
   head: () => ({ meta: [{ title: "Aluno · Painel da empresa" }] }),
   component: TelaAluno,
 });
 
-const cursoDoCatalogo = (
-  catalogo: ReadonlyMap<CursoId, CursoComJornada>,
-  cursoId: CursoId,
-): CursoComJornada => {
-  const item = catalogo.get(cursoId);
-  if (item === undefined) {
-    throw new Error(`O curso ${cursoId} não está no pacote da empresa`);
-  }
-  return item;
-};
+type JornadasDoCatalogo = readonly {
+  readonly jornada: Jornada;
+  readonly cursos: readonly CursoResumo[];
+}[];
 
-/** O que um passo de obrigatória ou prioridade pede, em palavras. */
+/**
+ * O que um passo de obrigatória ou prioridade pede, em palavras, junto do
+ * catálogo do pacote. A tela não confere se a Configuração citou o que o
+ * Conteúdo devolveu (§2.3): descreve o que os dois têm em comum. A cadeia
+ * veio pedida pela chave da lista, então só as duas chaves dela são lidas.
+ */
 const descreverDado = (
   passo: PassoConfiguracao,
-  catalogo: ReadonlyMap<CursoId, CursoComJornada>,
-  jornadas: ReadonlyMap<string, string>,
-): string => {
+  jornadas: JornadasDoCatalogo,
+): readonly string[] => {
   const { dado } = passo;
-  switch (dado.chave) {
-    case "trilhaObrigatoria":
-      return `${cursoDoCatalogo(catalogo, dado.valor.objeto.cursoId).curso.titulo}, ${formatarPrazo(dado.valor.prazoEm)}`;
-    case "prioridadeTrilha": {
-      const { objeto } = dado.valor;
-      if (objeto.tipo === "curso") {
-        return `${cursoDoCatalogo(catalogo, objeto.cursoId).curso.titulo} primeiro (peso ${dado.valor.prioridade})`;
-      }
-      const nome = jornadas.get(objeto.jornadaId);
-      if (nome === undefined) {
-        throw new Error(`A jornada ${objeto.jornadaId} não está no pacote`);
-      }
-      return `Jornada ${nome} primeiro (peso ${dado.valor.prioridade})`;
-    }
-    default:
-      throw new Error(
-        `A cadeia pedida para obrigatórias e prioridades trouxe a chave ${dado.chave}`,
-      );
+  if (dado.chave === "trilhaObrigatoria") {
+    return juntarAoCatalogo([dado.valor.objeto], jornadas).map(
+      ({ curso }) => `${curso.titulo}, ${formatarPrazo(dado.valor.prazoEm)}`,
+    );
   }
+  if (dado.chave !== "prioridadeTrilha") return [];
+  const { objeto, prioridade } = dado.valor;
+  if (objeto.tipo === "curso") {
+    return juntarAoCatalogo([objeto], jornadas).map(
+      ({ curso }) => `${curso.titulo} primeiro (peso ${prioridade})`,
+    );
+  }
+  return jornadas
+    .filter(({ jornada }) => jornada.id === objeto.jornadaId)
+    .map(
+      ({ jornada }) => `Jornada ${jornada.nome} primeiro (peso ${prioridade})`,
+    );
 };
 
 /** Chave estável de um passo: a sobrescrita tem id; o padrão do produto, não. */
@@ -116,32 +130,35 @@ function CadeiaEfetiva({
   titulo,
   vazio,
   cadeias,
-  catalogo,
   jornadas,
   membros,
 }: {
   titulo: string;
   vazio: string;
   cadeias: readonly ConfiguracaoResolvida[];
-  catalogo: ReadonlyMap<CursoId, CursoComJornada>;
-  jornadas: ReadonlyMap<string, string>;
+  jornadas: JornadasDoCatalogo;
   membros: NomesDeMembros;
 }) {
+  const descritas = cadeias.flatMap(({ vencedora, cadeia }) =>
+    descreverDado(vencedora, jornadas).map((descricao) => ({
+      vencedora,
+      cadeia,
+      descricao,
+    })),
+  );
   return (
     <section className="flex flex-col gap-3">
       <h3 className="text-base font-bold">{titulo}</h3>
-      {cadeias.length === 0 ? (
+      {descritas.length === 0 ? (
         <p className="text-sm text-muted-foreground">{vazio}</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {cadeias.map(({ vencedora, cadeia }, indiceCadeia) => (
+          {descritas.map(({ vencedora, cadeia, descricao }, indiceCadeia) => (
             <li
               key={chaveDoPasso(vencedora, indiceCadeia)}
               className="flex flex-col gap-2 rounded-quadro bg-background p-4"
             >
-              <p className="font-bold">
-                {descreverDado(vencedora, catalogo, jornadas)}
-              </p>
+              <p className="font-bold">{descricao}</p>
               <p className="text-sm text-muted-foreground">
                 {vencedora.textoVisivel === null
                   ? "O aluno vê o item sem o motivo."
@@ -176,13 +193,15 @@ function CadeiaEfetiva({
 }
 
 function AtribuirObrigatoria({
+  empresaId,
   nomeAluno,
   cursos,
 }: {
+  empresaId: EmpresaId;
   nomeAluno: string;
   cursos: readonly CursoComJornada[];
 }) {
-  const { cliente, empresa } = Route.useRouteContext();
+  const { cliente } = Route.useRouteContext();
   const { usuarioId } = Route.useParams();
   const router = useRouter();
   const [cursoId, setCursoId] = useState("");
@@ -204,7 +223,7 @@ function AtribuirObrigatoria({
     setFeito(null);
     const resultado = await chamar(
       cliente.configuracao.gravarSobrescrita({
-        alvo: { camada: "aluno", empresaId: empresa.id, alunoId: usuarioId },
+        alvo: { camada: "aluno", empresaId, alunoId: usuarioId },
         dado: {
           chave: "trilhaObrigatoria",
           valor: {
@@ -305,12 +324,26 @@ function AtribuirObrigatoria({
 }
 
 function TelaAluno() {
-  const { aluno, membros, progresso, catalogo, obrigatorias, prioridades } =
-    Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <AlunoCarregado dados={dados} />;
+}
+
+function AlunoCarregado({
+  dados: {
+    empresaId,
+    aluno,
+    membros,
+    progresso,
+    catalogo,
+    obrigatorias,
+    prioridades,
+  },
+}: {
+  dados: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+}) {
   const porCurso = indexarCatalogo(catalogo.jornadas);
-  const jornadas = new Map<string, string>(
-    catalogo.jornadas.map(({ jornada }) => [jornada.id, jornada.nome]),
-  );
+  const matriculas = juntarAoCatalogo(progresso.cursos, catalogo.jornadas);
   const nomes = indexarMembros(membros);
 
   return (
@@ -350,17 +383,13 @@ function TelaAluno() {
 
       <Card className="gap-2 p-6 md:p-8">
         <h2 className="text-titulo-3">Progresso</h2>
-        {progresso.cursos.length === 0 ? (
+        {matriculas.length === 0 ? (
           <p className="pt-2 font-bold">
             {aluno.nome} ainda não se matriculou em nenhum curso.
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {progresso.cursos.map((item) => {
-              const { curso, jornada } = cursoDoCatalogo(
-                porCurso,
-                item.cursoId,
-              );
+            {matriculas.map(({ item, curso, jornada }) => {
               return (
                 <li
                   key={item.cursoId}
@@ -412,19 +441,18 @@ function TelaAluno() {
           titulo="Trilhas obrigatórias"
           vazio="Nenhuma trilha obrigatória."
           cadeias={obrigatorias}
-          catalogo={porCurso}
-          jornadas={jornadas}
+          jornadas={catalogo.jornadas}
           membros={nomes}
         />
         <CadeiaEfetiva
           titulo="Prioridades"
           vazio="Nenhuma prioridade valendo."
           cadeias={prioridades}
-          catalogo={porCurso}
-          jornadas={jornadas}
+          jornadas={catalogo.jornadas}
           membros={nomes}
         />
         <AtribuirObrigatoria
+          empresaId={empresaId}
           nomeAluno={aluno.nome}
           cursos={[...porCurso.values()]}
         />
