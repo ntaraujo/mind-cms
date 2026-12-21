@@ -20,8 +20,6 @@ import {
   FileText,
   ListTree,
   LoaderCircle,
-  PanelLeftClose,
-  PanelLeftOpen,
   Video,
 } from "lucide-react";
 
@@ -43,7 +41,7 @@ import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
-import { SumarioCurso } from "@/componentes/sumario-curso";
+import { FaixaSumario, SumarioCurso } from "@/componentes/sumario-curso";
 import {
   Sheet,
   SheetContent,
@@ -318,7 +316,6 @@ function ConteudoAula({
     detalhe,
     progressoCurso,
   } = Route.useLoaderData();
-  const [sumarioAberto, setSumarioAberto] = useState(true);
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const pilar = curso.jornada.pilar;
@@ -385,9 +382,10 @@ function ConteudoAula({
     />
   );
 
-  // O sumário vira coluna quando a área da aula tem largura para ele (e não
-  // quando a tela tem): com o Tutor aberto ao lado, a página encolhe e o
-  // sumário volta a abrir em gaveta.
+  // O sumário segue a largura da área da aula (e não a da tela), como o menu
+  // lateral: aberto quando cabe; mais estreito (Tutor aberto ao lado, tela
+  // menor), vira uma faixa de barrinhas que abre por cima ao passar o mouse
+  // ou chegar pelo teclado; bem estreito, vira gaveta.
   return (
     <div className="@container/aula flex flex-col gap-6 pt-4 md:pt-6">
       <nav aria-label="Você está em" className="flex flex-col gap-1">
@@ -436,7 +434,7 @@ function ConteudoAula({
           ) : null}
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" size="sm" className="@4xl/aula:hidden">
+              <Button variant="outline" size="sm" className="@2xl/aula:hidden">
                 <ListTree aria-hidden />
                 Sumário do curso
               </Button>
@@ -454,47 +452,17 @@ function ConteudoAula({
         </div>
       </header>
 
-      <div
-        className={cn(
-          "@4xl/aula:grid @4xl/aula:items-start @4xl/aula:gap-10",
-          sumarioAberto
-            ? "@4xl/aula:grid-cols-[16rem_minmax(0,1fr)]"
-            : "@4xl/aula:grid-cols-[2.75rem_minmax(0,1fr)]",
-        )}
-      >
-        <aside
-          aria-label="Sumário do curso"
-          className="sticky top-6 hidden @4xl/aula:block"
-        >
-          {sumarioAberto ? (
-            <div className="flex max-h-[calc(100dvh-3rem)] flex-col gap-3 rounded-cartao bg-card p-3">
-              <div className="flex items-center justify-between gap-2 pl-2">
-                <h2 className="font-bold">Sumário do curso</h2>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-expanded
-                  aria-label="Recolher o sumário"
-                  title="Recolher o sumário"
-                  onClick={() => setSumarioAberto(false)}
-                >
-                  <PanelLeftClose aria-hidden />
-                </Button>
-              </div>
-              <div className="min-h-0 overflow-y-auto">{sumario}</div>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              size="icon"
-              aria-expanded={false}
-              aria-label="Mostrar o sumário do curso"
-              title="Mostrar o sumário do curso"
-              onClick={() => setSumarioAberto(true)}
-            >
-              <PanelLeftOpen aria-hidden />
-            </Button>
-          )}
+      <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
+        <aside className="group/sumario sticky top-6 z-30 hidden @2xl/aula:block">
+          <FaixaSumario
+            curso={detalhe.curso}
+            progresso={progressoCurso}
+            aulaAtual={aula.id}
+          />
+          <div className="pointer-events-none absolute top-0 left-0 flex max-h-[calc(100dvh-3rem)] w-72 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:w-auto @5xl/aula:opacity-100 @5xl/aula:shadow-none">
+            <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
+            {sumario}
+          </div>
         </aside>
         <article className="flex max-w-3xl min-w-0 flex-col gap-10">
           <IndiceEtapas passos={grupos.map((grupo) => grupo.passo)} />
