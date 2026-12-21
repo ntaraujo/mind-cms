@@ -30,7 +30,11 @@ import { Input } from "@/componentes/ui/input";
 import { Label } from "@/componentes/ui/label";
 import { Textarea } from "@/componentes/ui/textarea";
 import { comPrazo, PrazoVencido } from "@/lib/prazo";
-import { executarNaTela } from "@/lib/operacao-tela";
+import {
+  executarNaTela,
+  resultadoDe,
+  type Resultado,
+} from "@/lib/operacao-tela";
 
 class TipoArquivoNaoIdentificado extends Error {
   constructor() {
@@ -134,39 +138,59 @@ export function EditorAula({
     );
   }
 
-  async function enviarArquivo(arquivo: File, tipo: TipoMidia) {
+  /**
+   * Reserva, envia e confirma um arquivo. Toda falha volta como valor, com a
+   * causa original: o tipo que o navegador não identificou, o HTTP do envio,
+   * o prazo ou o erro do contrato.
+   */
+  async function enviarArquivo(
+    arquivo: File,
+    tipo: TipoMidia,
+  ): Promise<Resultado<ArquivoMidiaId>> {
     const nomeArquivo = nomeArquivoSchema.parse(arquivo.name);
     const tipoIdentificado =
       tipo === "transcricao" && eLegenda(arquivo) ? "text/vtt" : arquivo.type;
-    if (tipoIdentificado === "") throw new TipoArquivoNaoIdentificado();
+    if (tipoIdentificado === "") {
+      return { ok: false, falha: new TipoArquivoNaoIdentificado() };
+    }
     const contentType = contentTypeSchema.parse(tipoIdentificado);
-    return comPrazo(
-      120_000,
-      "Prazo de envio de mídia excedido",
-      async (signal) => {
-        const pedido = await cliente.midia.pedirUrlUpload(
-          { nomeArquivo, contentType, escopo: "catalogo" },
-          { signal },
-        );
-        const resposta = await enviarUpload(pedido, arquivo, signal);
-        if (!resposta.ok)
-          throw new Error(`Falha no envio de mídia: HTTP ${resposta.status}`, {
-            cause: resposta,
-          });
-        const registro = await cliente.midia.confirmarUpload(
-          {
-            arquivoId: pedido.arquivoId,
-            nomeArquivo,
-            escopo: "catalogo",
-            tipo,
-            tamanhoBytes: arquivo.size,
-            duracaoSegundos: null,
-          },
-          { signal },
-        );
-        return registro.id;
-      },
+    const envio = await resultadoDe(() =>
+      comPrazo(
+        120_000,
+        "Prazo de envio de mídia excedido",
+        async (signal): Promise<Resultado<ArquivoMidiaId>> => {
+          const pedido = await cliente.midia.pedirUrlUpload(
+            { nomeArquivo, contentType, escopo: "catalogo" },
+            { signal },
+          );
+          const resposta = await enviarUpload(pedido, arquivo, signal);
+          if (!resposta.ok) {
+            return {
+              ok: false,
+              falha: new Error(
+                `Falha no envio de mídia: HTTP ${resposta.status}`,
+                {
+                  cause: resposta,
+                },
+              ),
+            };
+          }
+          const registro = await cliente.midia.confirmarUpload(
+            {
+              arquivoId: pedido.arquivoId,
+              nomeArquivo,
+              escopo: "catalogo",
+              tipo,
+              tamanhoBytes: arquivo.size,
+              duracaoSegundos: null,
+            },
+            { signal },
+          );
+          return { ok: true, valor: registro.id };
+        },
+      ),
     );
+    return envio.ok ? envio.valor : envio;
   }
 
   async function anexar(
@@ -181,7 +205,12 @@ export function EditorAula({
     setMensagem("");
     await executarNaTela(
       async () => {
-        aplicar(await enviarArquivo(arquivo, tipo));
+        const envio = await enviarArquivo(arquivo, tipo);
+        if (!envio.ok) {
+          setErro(envio.falha);
+          return;
+        }
+        aplicar(envio.valor);
         setMensagem("Arquivo enviado e confirmado.");
       },
       (falha) => {
@@ -222,32 +251,96 @@ export function EditorAula({
         setErro(null);
         setMensagem("");
         let etapaVideo: "video" | "legenda" = "video";
+        const falhar = (falha: Error) => {
+          let motivo = "";
+          if (falha instanceof TipoArquivoNaoIdentificado) {
+            motivo = ` ${falha.message}`;
+          } else if (falha instanceof PrazoVencido) {
+            motivo =
+              " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
+          } else if (falha.cause instanceof Response) {
+            motivo = ` O envio retornou HTTP ${falha.cause.status}; informe esse código ao suporte.`;
+          } else if (falha instanceof ORPCError && falha.defined) {
+            switch (falha.code) {
+              case "NAO_AUTENTICADO":
+                motivo = " Sessão não autenticada; entre novamente.";
+                break;
+              case "SEM_PERMISSAO":
+                motivo = " Sem permissão; solicite acesso à plataforma.";
+                break;
+              case "ENTRADA_INVALIDA":
+                motivo = " Entrada inválida; confira o arquivo selecionado.";
+                break;
+              case "NAO_ENCONTRADO":
+                motivo = " Recurso não encontrado; informe o suporte.";
+                break;
+              case "CONFLITO":
+                motivo = " Conflito na operação; informe o suporte.";
+                break;
+            }
+          }
+          setErro(
+            tipoBloco === "video"
+              ? new Error(
+                  (etapaVideo === "video"
+                    ? "A etapa de envio e confirmação do vídeo não foi concluída pelo editor. O bloco não foi adicionado."
+                    : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.") +
+                    motivo,
+                  { cause: falha },
+                )
+              : falha,
+          );
+        };
         await executarNaTela(
           async () => {
             if (tipoBloco === "video") {
-              if (legendaNova === null) throw new Error("Selecione a legenda.");
-              const arquivoId = await enviarArquivo(arquivoNovo, "video");
+              if (legendaNova === null) {
+                falhar(new Error("Selecione a legenda."));
+                return;
+              }
+              const video = await enviarArquivo(arquivoNovo, "video");
+              if (!video.ok) {
+                falhar(video.falha);
+                return;
+              }
               etapaVideo = "legenda";
-              const legendaId = await enviarArquivo(legendaNova, "transcricao");
+              const legenda = await enviarArquivo(legendaNova, "transcricao");
+              if (!legenda.ok) {
+                falhar(legenda.falha);
+                return;
+              }
               bloco = {
                 id,
                 tipo: "video",
-                arquivoId,
-                legendaId,
+                arquivoId: video.valor,
+                legendaId: legenda.valor,
                 duracaoSegundos: 0,
               };
             } else if (tipoBloco === "imagem") {
-              const arquivoId = await enviarArquivo(arquivoNovo, "imagem");
+              const imagem = await enviarArquivo(arquivoNovo, "imagem");
+              if (!imagem.ok) {
+                falhar(imagem.falha);
+                return;
+              }
               bloco = {
                 id,
                 tipo: "imagem",
-                arquivoId,
+                arquivoId: imagem.valor,
                 descricao: "",
                 legenda: null,
               };
             } else {
-              const arquivoId = await enviarArquivo(arquivoNovo, "anexo");
-              bloco = { id, tipo: "material", arquivoId, titulo: "" };
+              const material = await enviarArquivo(arquivoNovo, "anexo");
+              if (!material.ok) {
+                falhar(material.falha);
+                return;
+              }
+              bloco = {
+                id,
+                tipo: "material",
+                arquivoId: material.valor,
+                titulo: "",
+              };
             }
             setDados((atual) => ({
               ...atual,
@@ -258,46 +351,7 @@ export function EditorAula({
             setSelecao((atual) => atual + 1);
             setMensagem("Arquivo enviado e confirmado.");
           },
-          (falha) => {
-            let motivo = "";
-            if (falha instanceof TipoArquivoNaoIdentificado) {
-              motivo = ` ${falha.message}`;
-            } else if (falha instanceof PrazoVencido) {
-              motivo =
-                " O prazo de espera do navegador terminou; o resultado remoto pode ainda estar em andamento.";
-            } else if (falha.cause instanceof Response) {
-              motivo = ` O envio retornou HTTP ${falha.cause.status}; informe esse código ao suporte.`;
-            } else if (falha instanceof ORPCError && falha.defined) {
-              switch (falha.code) {
-                case "NAO_AUTENTICADO":
-                  motivo = " Sessão não autenticada; entre novamente.";
-                  break;
-                case "SEM_PERMISSAO":
-                  motivo = " Sem permissão; solicite acesso à plataforma.";
-                  break;
-                case "ENTRADA_INVALIDA":
-                  motivo = " Entrada inválida; confira o arquivo selecionado.";
-                  break;
-                case "NAO_ENCONTRADO":
-                  motivo = " Recurso não encontrado; informe o suporte.";
-                  break;
-                case "CONFLITO":
-                  motivo = " Conflito na operação; informe o suporte.";
-                  break;
-              }
-            }
-            setErro(
-              tipoBloco === "video"
-                ? new Error(
-                    (etapaVideo === "video"
-                      ? "A etapa de envio e confirmação do vídeo não foi concluída pelo editor. O bloco não foi adicionado."
-                      : "O vídeo foi confirmado. A etapa de envio e confirmação da legenda não foi concluída pelo editor. O bloco não foi adicionado.") +
-                      motivo,
-                    { cause: falha },
-                  )
-                : falha,
-            );
-          },
+          falhar,
           () => {
             operacao.current = false;
             setOcupado(false);
