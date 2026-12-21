@@ -135,44 +135,47 @@ export const criarFluxoNotificacoes = (
       },
       10 * 60 * 1000,
     );
-    try {
-      socket.accept();
-      while (!terminou) {
-        if (!houveMudanca) {
-          await new Promise<void>((retomar) => {
-            resolver = retomar;
-          });
-          resolver = null;
-          continue;
-        }
-        houveMudanca = false;
-        const itens = await consultar((tx) =>
-          tx.consultas
-            .select({ sequencia: notificacoesEnviadas.sequencia, ...campos })
-            .from(notificacoesEnviadas)
-            .where(
-              and(doDono(contexto), gt(notificacoesEnviadas.sequencia, cursor)),
-            )
-            .orderBy(asc(notificacoesEnviadas.sequencia)),
-        );
-        for (const linha of itens) {
-          if (terminou) break;
-          const item = montar(linha);
-          yield withEventMeta(item, { id: item.id });
-          cursor = linha.sequencia;
-          if (socket.readyState === WebSocket.OPEN) socket.send(String(cursor));
-        }
+    // Liberação garantida quando o fluxo termina, falha ou o consumidor
+    // abandona a iteração (`return` do gerador), na mesma ordem de antes.
+    using _liberacao = {
+      [Symbol.dispose]: () => {
+        clearTimeout(temporizador);
+        signal?.removeEventListener("abort", terminar);
+        socket.removeEventListener("message", acordar);
+        socket.removeEventListener("close", fechado);
+        socket.removeEventListener("error", erro);
+        if (socket.readyState === WebSocket.OPEN)
+          socket.close(1000, "Fluxo encerrado");
+      },
+    };
+    socket.accept();
+    while (!terminou) {
+      if (!houveMudanca) {
+        await new Promise<void>((retomar) => {
+          resolver = retomar;
+        });
+        resolver = null;
+        continue;
       }
-      if (falha !== null) throw falha;
-      if (prazoVencido)
-        throw new Error("Prazo da conexão de Notificações excedido");
-    } finally {
-      clearTimeout(temporizador);
-      signal?.removeEventListener("abort", terminar);
-      socket.removeEventListener("message", acordar);
-      socket.removeEventListener("close", fechado);
-      socket.removeEventListener("error", erro);
-      if (socket.readyState === WebSocket.OPEN)
-        socket.close(1000, "Fluxo encerrado");
+      houveMudanca = false;
+      const itens = await consultar((tx) =>
+        tx.consultas
+          .select({ sequencia: notificacoesEnviadas.sequencia, ...campos })
+          .from(notificacoesEnviadas)
+          .where(
+            and(doDono(contexto), gt(notificacoesEnviadas.sequencia, cursor)),
+          )
+          .orderBy(asc(notificacoesEnviadas.sequencia)),
+      );
+      for (const linha of itens) {
+        if (terminou) break;
+        const item = montar(linha);
+        yield withEventMeta(item, { id: item.id });
+        cursor = linha.sequencia;
+        if (socket.readyState === WebSocket.OPEN) socket.send(String(cursor));
+      }
     }
+    if (falha !== null) throw falha;
+    if (prazoVencido)
+      throw new Error("Prazo da conexão de Notificações excedido");
   };
