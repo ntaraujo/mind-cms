@@ -478,14 +478,46 @@ function LinhaChave({ chave }: { chave: ChaveApi }) {
 }
 
 const corDaSituacao: Record<EntregaWebhook["situacao"], string> = {
+  aguardando: "bg-muted",
   entregue: "bg-check-16",
   falhou: "bg-amarelo",
   tentando: "bg-muted",
+  cancelada: "bg-muted",
+  esgotada: "bg-amarelo",
 };
 const rotuloDaSituacao: Record<EntregaWebhook["situacao"], string> = {
+  aguardando: "Aguardando",
   entregue: "Entregue",
   falhou: "Falhou",
   tentando: "Tentando",
+  cancelada: "Cancelada",
+  esgotada: "Tentativas esgotadas",
+};
+const rotuloDoResultado: Record<
+  NonNullable<EntregaWebhook["historicoTentativas"][number]["resultado"]>,
+  string
+> = {
+  entregue: "Entregue",
+  entregue_falha_liberacao: "Entregue; falha ao liberar resposta",
+  http: "Resposta HTTP de falha",
+  http_falha_liberacao: "Resposta HTTP de falha; falha ao liberar resposta",
+  transporte: "Falha de transporte",
+  assinatura_importar_chave: "Falha ao importar chave de assinatura",
+  assinatura_assinar: "Falha ao assinar",
+  assinatura_preparar_requisicao: "Falha ao preparar requisição",
+  transporte_abortado: "Transporte interrompido",
+  transporte_rede: "Falha de rede",
+  transporte_type_error: "Transporte (TypeError)",
+  prazo: "Prazo esgotado",
+  protecao_validar_chave: "Chave de proteção inválida",
+  protecao_importar_chave: "Falha ao importar chave de proteção",
+  protecao_selar: "Falha ao proteger segredo",
+  segredo_validar_envelope: "Formato do segredo protegido inválido",
+  segredo_autenticar_envelope: "Falha ao autenticar segredo protegido",
+  cancelada: "Cancelada",
+  encerrada_por_nova_tentativa: "Encerrada por nova tentativa",
+  encerrada_por_entrega: "Encerrada por entrega confirmada",
+  esgotada: "Tentativas esgotadas",
 };
 
 function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
@@ -504,7 +536,8 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
           <TableHead>Situação</TableHead>
           <TableHead>Tentativas</TableHead>
           <TableHead>Última tentativa</TableHead>
-          <TableHead>Resposta</TableHead>
+          <TableHead>Resposta da entrega</TableHead>
+          <TableHead>Histórico das tentativas</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -522,11 +555,30 @@ function Entregas({ entregas }: { entregas: readonly EntregaWebhook[] }) {
               </Badge>
             </TableCell>
             <TableCell>{entrega.tentativas}</TableCell>
-            <TableCell>{formatarDiaEHora(entrega.ultimaTentativaEm)}</TableCell>
+            <TableCell>
+              {entrega.ultimaTentativaEm === null
+                ? "Ainda não iniciada"
+                : formatarDiaEHora(entrega.ultimaTentativaEm)}
+            </TableCell>
             <TableCell>
               {entrega.codigoResposta === null
                 ? "Sem resposta"
                 : `HTTP ${entrega.codigoResposta}`}
+            </TableCell>
+            <TableCell>
+              <ul>
+                {entrega.historicoTentativas.map((tentativa) => (
+                  <li key={tentativa.numero}>
+                    {tentativa.numero}:{" "}
+                    {tentativa.resultado === null
+                      ? "Em andamento"
+                      : rotuloDoResultado[tentativa.resultado]}
+                    {tentativa.codigoResposta === null
+                      ? ""
+                      : ` (HTTP ${tentativa.codigoResposta})`}
+                  </li>
+                ))}
+              </ul>
             </TableCell>
           </TableRow>
         ))}

@@ -1,25 +1,62 @@
-import type { TarefaWebhook } from "@mind/contrato";
-import { and, eq, lt, ne } from "drizzle-orm";
-import { Clock, Effect, Result } from "effect";
+import { entregaWebhookSchema, type TarefaWebhook } from "@mind/contrato";
+import { and, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { Cause, Clock, Effect, Exit, Ref, Result } from "effect";
 import type {
   BancoComContexto,
+  ErroBanco,
   TransacaoComContexto,
 } from "../../src/banco/servico";
+import type { FalhaPublicacaoEventos } from "../../src/eventos/publicador";
 import { destinosWebhook, entregasWebhook, tentativasWebhook } from "./schema";
+import { transicionarEntrega } from "./maquina";
+import type {
+  ProtecaoWebhookIndisponivel,
+  SegredoWebhookInvalido,
+} from "./segredo";
 import type { EnvelopeSegredoWebhook, VinculoSegredoWebhook } from "./segredo";
+import type {
+  FalhaAssinaturaWebhook,
+  FalhaLiberacaoRespostaWebhook,
+  FalhaTransporteWebhook,
+} from "./transporte";
 
 export type RequisicaoWebhook = VinculoSegredoWebhook & {
   readonly segredoProtegido: EnvelopeSegredoWebhook;
   readonly corpo: string;
   readonly eventoId: typeof entregasWebhook.$inferSelect.eventoId;
 };
-export type EnviarWebhook = (
-  entrada: RequisicaoWebhook,
-) => Effect.Effect<number, Error>;
+export type EnviarWebhook = (entrada: RequisicaoWebhook) => Effect.Effect<
+  {
+    readonly codigoResposta: number;
+    readonly liberar: Effect.Effect<void, FalhaLiberacaoRespostaWebhook>;
+  },
+  | ProtecaoWebhookIndisponivel
+  | SegredoWebhookInvalido
+  | FalhaAssinaturaWebhook
+  | FalhaTransporteWebhook
+>;
 type ResultadoTentativa = Exclude<
   typeof tentativasWebhook.$inferInsert.resultado,
   null | undefined
 >;
+const estadosAceitamEntrega =
+  entregaWebhookSchema.shape.situacao.options.filter(
+    (situacao) =>
+      transicionarEntrega(situacao, { type: "entregar" }) === "entregue",
+  );
+
+export class TentativaWebhookRepetida extends Error {
+  constructor(
+    readonly numero: number,
+    readonly numeroAtual: number,
+    readonly situacao: typeof entregasWebhook.$inferSelect.situacao,
+    readonly motivo:
+      "sem_registro" | "em_andamento" | "encerrada" | "concluida",
+    readonly resultado: ResultadoTentativa | null,
+  ) {
+    super("Tentativa de webhook já registrada");
+  }
+}
 
 const iniciarTentativa = (
   tx: TransacaoComContexto,
@@ -29,10 +66,57 @@ const iniciarTentativa = (
   Effect.gen(function* () {
     const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
+    const [atual] = yield* consultas
+      .select({
+        situacao: entregasWebhook.situacao,
+        tentativas: entregasWebhook.tentativas,
+      })
+      .from(entregasWebhook)
+      .where(eq(entregasWebhook.id, tarefa.entregaId));
+    if (atual === undefined)
+      return yield* Effect.fail(new Error("Entrega de webhook não encontrada"));
+    const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
+    if (situacao === null) return null;
+    if (numero <= atual.tentativas) {
+      const [tentativa] = yield* consultas
+        .select({ resultado: tentativasWebhook.resultado })
+        .from(tentativasWebhook)
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            eq(tentativasWebhook.numero, numero),
+          ),
+        );
+      if (tentativa === undefined)
+        return yield* Effect.fail(
+          new TentativaWebhookRepetida(
+            numero,
+            atual.tentativas,
+            atual.situacao,
+            "sem_registro",
+            null,
+          ),
+        );
+      return yield* Effect.fail(
+        new TentativaWebhookRepetida(
+          numero,
+          atual.tentativas,
+          atual.situacao,
+          tentativa.resultado === null
+            ? "em_andamento"
+            : tentativa.resultado === "encerrada_por_nova_tentativa" ||
+                tentativa.resultado === "encerrada_por_entrega" ||
+                tentativa.resultado === "esgotada"
+              ? "encerrada"
+              : "concluida",
+          tentativa.resultado,
+        ),
+      );
+    }
     const [gravada] = yield* consultas
       .update(entregasWebhook)
       .set({
-        situacao: "tentando",
+        situacao,
         tentativas: numero,
         ultimaTentativaEm: agora,
         codigoResposta: null,
@@ -41,7 +125,7 @@ const iniciarTentativa = (
         and(
           eq(entregasWebhook.id, tarefa.entregaId),
           lt(entregasWebhook.tentativas, numero),
-          ne(entregasWebhook.situacao, "entregue"),
+          eq(entregasWebhook.situacao, atual.situacao),
         ),
       )
       .returning({
@@ -50,7 +134,20 @@ const iniciarTentativa = (
         eventoId: entregasWebhook.eventoId,
         destinoId: entregasWebhook.destinoId,
       });
-    if (gravada === undefined) return null;
+    if (gravada === undefined)
+      return yield* Effect.fail(
+        new Error("A tentativa de webhook concorreu com outra execução"),
+      );
+    yield* consultas
+      .update(tentativasWebhook)
+      .set({ resultado: "encerrada_por_nova_tentativa", finalizadaEm: agora })
+      .where(
+        and(
+          eq(tentativasWebhook.entregaId, tarefa.entregaId),
+          lt(tentativasWebhook.numero, numero),
+          isNull(tentativasWebhook.finalizadaEm),
+        ),
+      );
     const [destino] = yield* consultas
       .select({
         url: destinosWebhook.url,
@@ -89,6 +186,38 @@ const fecharTentativa = (
   Effect.gen(function* () {
     const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
     const { consultas } = tx;
+    const entregaConfirmada =
+      resultado === "entregue" || resultado === "entregue_falha_liberacao";
+    const situacao = entregaConfirmada
+      ? transicionarEntrega("tentando", { type: "entregar" })
+      : resultado === "cancelada"
+        ? transicionarEntrega("tentando", { type: "cancelar" })
+        : transicionarEntrega("tentando", { type: "falhar" });
+    if (situacao === null) return;
+    yield* consultas
+      .update(entregasWebhook)
+      .set({
+        situacao,
+        codigoResposta,
+      })
+      .where(
+        and(
+          eq(entregasWebhook.id, tarefa.entregaId),
+          eq(entregasWebhook.tentativas, numero),
+          eq(entregasWebhook.situacao, "tentando"),
+        ),
+      );
+    if (entregaConfirmada) {
+      yield* consultas
+        .update(entregasWebhook)
+        .set({ situacao, codigoResposta })
+        .where(
+          and(
+            eq(entregasWebhook.id, tarefa.entregaId),
+            inArray(entregasWebhook.situacao, estadosAceitamEntrega),
+          ),
+        );
+    }
     yield* consultas
       .update(tentativasWebhook)
       .set({
@@ -100,25 +229,144 @@ const fecharTentativa = (
         and(
           eq(tentativasWebhook.entregaId, tarefa.entregaId),
           eq(tentativasWebhook.numero, numero),
+          or(
+            isNull(tentativasWebhook.finalizadaEm),
+            inArray(tentativasWebhook.resultado, [
+              "encerrada_por_nova_tentativa",
+              "encerrada_por_entrega",
+              "esgotada",
+            ]),
+          ),
         ),
       );
-    yield* consultas
-      .update(entregasWebhook)
-      .set({
-        situacao: resultado === "entregue" ? "entregue" : "falhou",
-        codigoResposta,
-      })
-      .where(
-        and(
-          eq(entregasWebhook.id, tarefa.entregaId),
-          eq(entregasWebhook.tentativas, numero),
-        ),
-      );
+    if (entregaConfirmada) {
+      yield* consultas
+        .update(tentativasWebhook)
+        .set({ resultado: "encerrada_por_entrega", finalizadaEm: agora })
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            ne(tentativasWebhook.numero, numero),
+            isNull(tentativasWebhook.finalizadaEm),
+          ),
+        );
+    }
   });
 
+export const esgotarEntregaWebhook = (
+  banco: BancoComContexto,
+  tarefa: TarefaWebhook,
+) =>
+  banco.executar({ empresaId: tarefa.empresaId, usuarioId: null }, (tx) =>
+    Effect.gen(function* () {
+      const agora = new Date(yield* Clock.currentTimeMillis).toISOString();
+      const { consultas } = tx;
+      const [atual] = yield* consultas
+        .select({
+          situacao: entregasWebhook.situacao,
+          tentativas: entregasWebhook.tentativas,
+        })
+        .from(entregasWebhook)
+        .where(eq(entregasWebhook.id, tarefa.entregaId));
+      if (atual === undefined)
+        return yield* Effect.fail(
+          new Error("Entrega de webhook não encontrada"),
+        );
+      const situacao = transicionarEntrega(atual.situacao, { type: "esgotar" });
+      if (situacao !== null) {
+        const [gravada] = yield* consultas
+          .update(entregasWebhook)
+          .set({ situacao })
+          .where(
+            and(
+              eq(entregasWebhook.id, tarefa.entregaId),
+              eq(entregasWebhook.situacao, atual.situacao),
+              eq(entregasWebhook.tentativas, atual.tentativas),
+            ),
+          )
+          .returning({ id: entregasWebhook.id });
+        if (gravada === undefined)
+          return yield* Effect.fail(
+            new Error("O esgotamento concorreu com outra execução da entrega"),
+          );
+      }
+      yield* consultas
+        .update(tentativasWebhook)
+        .set({
+          resultado:
+            atual.situacao === "entregue"
+              ? "encerrada_por_entrega"
+              : "esgotada",
+          finalizadaEm: agora,
+        })
+        .where(
+          and(
+            eq(tentativasWebhook.entregaId, tarefa.entregaId),
+            isNull(tentativasWebhook.finalizadaEm),
+          ),
+        );
+    }),
+  );
+
 export class WebhookRecusado extends Error {
-  constructor(readonly codigoResposta: number) {
+  constructor(
+    readonly codigoResposta: number,
+    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null,
+    readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null,
+  ) {
     super("Destino recusou o webhook");
+  }
+}
+
+export class FalhaRegistroTentativaWebhook extends Error {
+  readonly _tag = "FalhaRegistroTentativaWebhook";
+  constructor(
+    readonly causaOriginal:
+      | Effect.Error<ReturnType<EnviarWebhook>>
+      | Cause.TimeoutError
+      | WebhookRecusado,
+    readonly falhaRegistro: ErroBanco | FalhaPublicacaoEventos,
+  ) {
+    super("Falha ao registrar resultado da tentativa de webhook", {
+      cause: causaOriginal,
+    });
+  }
+}
+
+export class FalhaConclusaoRespostaWebhook extends Error {
+  readonly _tag = "FalhaConclusaoRespostaWebhook";
+  constructor(
+    readonly codigoResposta: number,
+    readonly falhaConclusao: ErroBanco | FalhaPublicacaoEventos,
+    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook | null,
+    readonly falhaRegistroLiberacao: FalhaRegistroLiberacaoWebhook | null,
+  ) {
+    super("Falha ao concluir o registro da resposta de webhook", {
+      cause: falhaConclusao,
+    });
+  }
+}
+
+export class ResultadoHttpNaoRegistrado extends Error {
+  readonly _tag = "ResultadoHttpNaoRegistrado";
+  constructor() {
+    super("Resultado HTTP da tentativa não está registrado");
+  }
+}
+
+export class FalhaRegistroLiberacaoWebhook extends Error {
+  readonly _tag = "FalhaRegistroLiberacaoWebhook";
+  constructor(
+    readonly falhaLiberacao: FalhaLiberacaoRespostaWebhook,
+    readonly falhaRegistro:
+      | ErroBanco
+      | FalhaPublicacaoEventos
+      | Cause.TimeoutError
+      | ResultadoHttpNaoRegistrado,
+  ) {
+    super("Falha ao registrar a liberação da resposta de webhook", {
+      cause: falhaRegistro,
+    });
   }
 }
 
@@ -142,21 +390,206 @@ export const executarTentativaWebhook = (
       yield* concluir("cancelada", null);
       return;
     }
-    const resultado = yield* enviar({
-      empresaId: tarefa.empresaId,
-      ...entrega.destino,
-      corpo: entrega.corpo,
-      eventoId: entrega.eventoId,
-    }).pipe(Effect.result);
+    const liberacaoRef = yield* Ref.make<Result.Result<
+      void,
+      FalhaLiberacaoRespostaWebhook | FalhaRegistroLiberacaoWebhook
+    > | null>(null);
+    const resultado = yield* Effect.acquireUseRelease(
+      enviar({
+        empresaId: tarefa.empresaId,
+        ...entrega.destino,
+        corpo: entrega.corpo,
+        eventoId: entrega.eventoId,
+      }).pipe(Effect.timeout("15 seconds")),
+      (resposta) =>
+        Effect.gen(function* () {
+          const codigo = resposta.codigoResposta;
+          const fechamento = yield* concluir(
+            codigo >= 200 && codigo < 300 ? "entregue" : "http",
+            codigo,
+          ).pipe(Effect.result);
+          return { codigo, fechamento };
+        }),
+      (resposta, saida) =>
+        Effect.gen(function* () {
+          const liberacao = yield* resposta.liberar.pipe(Effect.result);
+          if (Result.isSuccess(liberacao)) {
+            yield* Ref.set(liberacaoRef, liberacao);
+            return;
+          }
+          const falhaLiberacao = liberacao.failure;
+          const codigo = resposta.codigoResposta;
+          const registro = yield* banco
+            .executar(contexto, (tx) =>
+              Effect.gen(function* () {
+                const [atualizada] = yield* tx.consultas
+                  .update(tentativasWebhook)
+                  .set({
+                    resultado:
+                      codigo >= 200 && codigo < 300
+                        ? "entregue_falha_liberacao"
+                        : "http_falha_liberacao",
+                  })
+                  .where(
+                    and(
+                      eq(tentativasWebhook.entregaId, tarefa.entregaId),
+                      eq(tentativasWebhook.numero, numero),
+                      eq(
+                        tentativasWebhook.resultado,
+                        codigo >= 200 && codigo < 300 ? "entregue" : "http",
+                      ),
+                    ),
+                  )
+                  .returning({ numero: tentativasWebhook.numero });
+                if (atualizada === undefined) {
+                  return yield* Effect.fail(new ResultadoHttpNaoRegistrado());
+                }
+              }),
+            )
+            .pipe(
+              Effect.timeout("5 seconds"),
+              Effect.mapError(
+                (falhaRegistro) =>
+                  new FalhaRegistroLiberacaoWebhook(
+                    falhaLiberacao,
+                    falhaRegistro,
+                  ),
+              ),
+              Effect.result,
+            );
+          const desfecho = Result.isFailure(registro) ? registro : liberacao;
+          if (Exit.hasInterrupts(saida)) {
+            return yield* Effect.fail(desfecho.failure);
+          }
+          yield* Ref.set(liberacaoRef, desfecho);
+        }),
+    ).pipe(Effect.result);
     if (Result.isFailure(resultado)) {
-      yield* concluir("transporte", null);
+      const causa = resultado.failure;
+      if (
+        causa._tag === "FalhaLiberacaoRespostaWebhook" ||
+        causa._tag === "FalhaRegistroLiberacaoWebhook"
+      ) {
+        return yield* Effect.fail(causa);
+      }
+      let resultadoTentativa: ResultadoTentativa;
+      switch (causa._tag) {
+        case "TimeoutError":
+          resultadoTentativa = "prazo";
+          break;
+        case "ProtecaoWebhookIndisponivel":
+          switch (causa.etapa) {
+            case "validar_chave":
+              resultadoTentativa = "protecao_validar_chave";
+              break;
+            case "importar_chave":
+              resultadoTentativa = "protecao_importar_chave";
+              break;
+            case "selar":
+              resultadoTentativa = "protecao_selar";
+              break;
+          }
+          break;
+        case "SegredoWebhookInvalido":
+          switch (causa.etapa) {
+            case "validar_envelope":
+              resultadoTentativa = "segredo_validar_envelope";
+              break;
+            case "autenticar_envelope":
+              resultadoTentativa = "segredo_autenticar_envelope";
+              break;
+          }
+          break;
+        case "FalhaAssinaturaWebhook":
+          switch (causa.etapa) {
+            case "importar_chave":
+              resultadoTentativa = "assinatura_importar_chave";
+              break;
+            case "assinar":
+              resultadoTentativa = "assinatura_assinar";
+              break;
+            case "preparar_requisicao":
+              resultadoTentativa = "assinatura_preparar_requisicao";
+              break;
+          }
+          break;
+        case "FalhaTransporteWebhook":
+          if (causa.cause instanceof DOMException) {
+            switch (causa.cause.name) {
+              case "TimeoutError":
+                resultadoTentativa = "prazo";
+                break;
+              case "AbortError":
+                resultadoTentativa = "transporte_abortado";
+                break;
+              case "NetworkError":
+                resultadoTentativa = "transporte_rede";
+                break;
+              default:
+                resultadoTentativa = "transporte";
+            }
+          } else if (causa.cause instanceof TypeError) {
+            resultadoTentativa = "transporte_type_error";
+          } else {
+            resultadoTentativa = "transporte";
+          }
+          break;
+        default: {
+          const impossivel: never = causa;
+          return impossivel;
+        }
+      }
+      yield* concluir(resultadoTentativa, null).pipe(
+        Effect.mapError(
+          (falhaRegistro) =>
+            new FalhaRegistroTentativaWebhook(causa, falhaRegistro),
+        ),
+      );
       return yield* Effect.fail(resultado.failure);
     }
-    const codigo = resultado.success;
+    const { codigo, fechamento } = resultado.success;
+    const liberacao = yield* Ref.get(liberacaoRef);
+    const falhaSecundaria =
+      liberacao !== null && Result.isFailure(liberacao)
+        ? liberacao.failure
+        : null;
+    const falhaLiberacao =
+      falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook
+        ? falhaSecundaria.falhaLiberacao
+        : falhaSecundaria;
+    const falhaRegistroLiberacao =
+      falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook
+        ? falhaSecundaria
+        : null;
     if (codigo >= 200 && codigo < 300) {
-      yield* concluir("entregue", codigo);
+      if (Result.isFailure(fechamento)) {
+        return yield* Effect.fail(
+          new FalhaConclusaoRespostaWebhook(
+            codigo,
+            fechamento.failure,
+            falhaLiberacao,
+            falhaRegistroLiberacao,
+          ),
+        );
+      }
+      if (falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook) {
+        return yield* Effect.fail(falhaSecundaria);
+      }
+      if (falhaLiberacao !== null) return yield* Effect.fail(falhaLiberacao);
       return;
     }
-    yield* concluir("http", codigo);
-    return yield* Effect.fail(new WebhookRecusado(codigo));
+    const recusado = new WebhookRecusado(
+      codigo,
+      falhaLiberacao,
+      falhaRegistroLiberacao,
+    );
+    if (Result.isFailure(fechamento)) {
+      return yield* Effect.fail(
+        new FalhaRegistroTentativaWebhook(recusado, fechamento.failure),
+      );
+    }
+    if (falhaSecundaria instanceof FalhaRegistroLiberacaoWebhook) {
+      return yield* Effect.fail(falhaSecundaria);
+    }
+    return yield* Effect.fail(recusado);
   });
