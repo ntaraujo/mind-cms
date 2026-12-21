@@ -279,6 +279,23 @@ export const lerAuditoriaSaidaSchema = z.strictObject({
 });
 export type LerAuditoriaSaida = z.infer<typeof lerAuditoriaSaidaSchema>;
 
+/**
+ * Quantas vezes cada tipo de dado pessoal foi mascarado numa empresa. Só a
+ * contagem: o dado original nunca é guardado. Vem uma linha por categoria,
+ * com zero onde nada foi mascarado.
+ */
+export const contagemMascaramentoSchema = z.strictObject({
+  categoria: categoriaDadoPessoalSchema,
+  quantidade: z.int().nonnegative(),
+});
+export type ContagemMascaramento = z.infer<typeof contagemMascaramentoSchema>;
+export const contagensMascaramentoSaidaSchema = z.strictObject({
+  contagens: z.array(contagemMascaramentoSchema).readonly(),
+});
+export type ContagensMascaramentoSaida = z.infer<
+  typeof contagensMascaramentoSaidaSchema
+>;
+
 export const explicarItemEntradaSchema = origemSchema
   .pick({ camada: true, textoVisivel: true })
   .extend({ itemId: z.string().min(1) });
@@ -349,6 +366,18 @@ export const privacidadeContrato = {
         AUDITORIA_PRAZO_EXCEDIDO: {
           status: 504,
           message: "Prazo da auditoria excedido",
+        },
+      }),
+  ),
+  /** Mascaramentos por tipo de dado numa empresa (papel plataforma). */
+  contagensMascaramento: rotaAutenticada((base) =>
+    base
+      .input(escopoAuditoriaSchema)
+      .output(contagensMascaramentoSaidaSchema)
+      .errors({
+        MASCARAMENTOS_INDISPONIVEIS: {
+          status: 503,
+          message: "Contagens de mascaramento indisponíveis",
         },
       }),
   ),
