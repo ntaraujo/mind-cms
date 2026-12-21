@@ -14,7 +14,7 @@ Sob pressão, o julgamento encurta caminhos que nem sempre levam aonde você que
 ## Objetivos
 
 - Distinguir urgência real de sensação de urgência
-- Usar perguntas e o premortem para decidir com mais clareza
+- Usar perguntas e o pré-mortem para decidir com mais clareza
 - Registrar e revisar decisões sem julgar pelo resultado
 
 ## Módulos

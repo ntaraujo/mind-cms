@@ -36,7 +36,7 @@ Conjunto de hábitos e combinados que tornam o retorno algo frequente, específi
 
 ## Decisão sob pressão
 
-Processo de escolher quando há tempo curto, informação incompleta e custo emocional ou organizacional. Sob pressão, atalhos mentais e emoções ficam mais salientes; métodos simples, como critérios claros, pausa breve, premortem e registro da decisão, ajudam a reduzir o efeito da urgência. Aparece em **Flow · Decisão sob pressão**. Referências: Kahneman (2011); Klein (2007); Duke (2018).
+Processo de escolher quando há tempo curto, informação incompleta e custo emocional ou organizacional. Sob pressão, atalhos mentais e emoções ficam mais salientes; métodos simples, como critérios claros, pausa breve, pré-mortem e registro da decisão, ajudam a reduzir o efeito da urgência. Aparece em **Flow · Decisão sob pressão**. Referências: Kahneman (2011); Klein (2007); Duke (2018).
 
 ## Demanda e controle (modelo)
 
