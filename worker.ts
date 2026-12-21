@@ -5,6 +5,7 @@ import servidor, {
   atenderPreviaSelo,
 } from "./packages/servidor/src/worker";
 import type { WorkerEnv } from "./alchemy.run";
+import { Effect } from "effect";
 import interfaceSSR from "./packages/ui/src/entrada-ssr";
 
 export {
@@ -23,7 +24,7 @@ export default {
     if (selo !== null) {
       return selo.tipo === "imagem"
         ? atenderImagemSelo(request, env, selo.codigoSelo, (tarefa) =>
-            ctx.waitUntil(tarefa),
+            ctx.waitUntil(Effect.runPromise(tarefa)),
           )
         : atenderPreviaSelo(request, env, selo.codigoSelo, () =>
             interfaceSSR.fetch(request),
