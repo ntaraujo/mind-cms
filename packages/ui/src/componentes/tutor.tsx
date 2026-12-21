@@ -479,14 +479,13 @@ export function PainelTutor({
       },
     ]);
     setFase("respondendo");
-    const resposta = await resultadoDe(async () => {
-      const mensagens = await cliente.tutor.perguntar({
-        texto: protegido,
-        aulaId,
-        conversaId,
-        historico,
-      });
+    const consumir = async (signal: AbortSignal) => {
+      const mensagens = await cliente.tutor.perguntar(
+        { texto: protegido, aulaId, conversaId, historico },
+        { signal },
+      );
       for await (const mensagem of mensagens) {
+        if (signal.aborted) return Promise.reject(signal.reason);
         switch (mensagem.tipo) {
           case "etapa":
             // O uso vem estruturado na mensagem `uso` e vai para o rodapé.
@@ -523,45 +522,52 @@ export function PainelTutor({
             }));
             break;
           case "concluida":
-            setConversaId(mensagem.conversaId);
-            setLimiteEsgotado(false);
-            atualizar(chave, (troca) => ({
-              ...troca,
-              desfecho: mensagem.desfecho,
-              respostaId: mensagem.respostaId,
-            }));
-            break;
           case "falhou":
-            // Sem perguntas neste minuto, a pergunta volta para a caixa e o
-            // aviso fica junto dela, em vez de uma troca que não aconteceu.
-            if (mensagem.causa === "limite_de_uso") {
-              setTrocas((atuais) =>
-                atuais.filter((troca) => troca.chave !== chave),
-              );
-              setTexto(pergunta);
-              setLimiteEsgotado(true);
-              break;
-            }
-            if (mensagem.causa === "conversa_nao_encontrada") {
-              setConversaId(null);
-            }
-            atualizar(chave, (troca) => ({
-              ...troca,
-              rascunho: "",
-              falha: mensagemDaFalha[mensagem.causa],
-            }));
-            break;
+            return mensagem;
         }
       }
-    });
+      return Promise.reject(
+        new Error("O fluxo do tutor terminou sem confirmar o resultado."),
+      );
+    };
+    const resposta = await resultadoDe(() =>
+      comPrazo(110_000, mensagemDaFalha.prazo, consumir),
+    );
+    setFase("livre");
     if (!resposta.ok) {
       atualizar(chave, (troca) => ({
         ...troca,
         rascunho: "",
         falha: `A pergunta não chegou ao fim: ${motivoDe(resposta.falha)}`,
       }));
+      return;
     }
-    setFase("livre");
+    const mensagem = resposta.valor;
+    if (mensagem.tipo === "concluida") {
+      setConversaId(mensagem.conversaId);
+      setLimiteEsgotado(false);
+      atualizar(chave, (troca) => ({
+        ...troca,
+        desfecho: mensagem.desfecho,
+        respostaId: mensagem.respostaId,
+      }));
+      return;
+    }
+    if (mensagem.causa === "limite_de_uso") {
+      setTrocas((atuais) => atuais.filter((troca) => troca.chave !== chave));
+      setTexto(pergunta);
+      setLimiteEsgotado(true);
+      return;
+    }
+    if (mensagem.causa === "conversa_nao_encontrada") {
+      setConversaId(null);
+      setTrocas((atuais) => atuais.filter((troca) => troca.chave === chave));
+    }
+    atualizar(chave, (troca) => ({
+      ...troca,
+      rascunho: "",
+      falha: mensagemDaFalha[mensagem.causa],
+    }));
   };
 
   const avaliar = async (
@@ -608,6 +614,10 @@ export function PainelTutor({
     const causa = exclusao.falha;
     if (causa instanceof ORPCError && causa.defined) {
       const codigo: string = causa.code;
+      if (codigo === "NAO_ENCONTRADO") {
+        setConversaId(null);
+        setTrocas([]);
+      }
       switch (codigo) {
         case "NAO_AUTENTICADO":
         case "SEM_PERMISSAO":
