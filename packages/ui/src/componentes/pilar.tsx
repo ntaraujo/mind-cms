@@ -71,9 +71,9 @@ export function EtiquetaJornada({
 }
 
 /**
- * Barra de progresso na cor da jornada. O contorno e a ponta do preenchimento
- * em `dark` dão o contraste de 3:1 que coral e verde não têm sobre claro:
- * dá para ler o tamanho da barra e até onde ela foi sem depender da cor.
+ * Barra de progresso na cor da jornada, no mesmo desenho das outras barras
+ * do app: trilho claro e preenchimento arredondado, sem contorno. O número
+ * ao lado (como "3 de 8 aulas") diz o avanço sem depender da cor.
  */
 export function BarraProgresso({
   fracao,
@@ -91,7 +91,7 @@ export function BarraProgresso({
       value={Math.round(Math.min(1, Math.max(0, fracao)) * 100)}
       aria-label={rotulo}
       className={cn(
-        "bg-cinza-100 outline-1 outline-dark outline-solid *:data-[slot=progress-indicator]:border-r-2 *:data-[slot=progress-indicator]:border-dark",
+        "bg-cinza-100 *:data-[slot=progress-indicator]:rounded-pilula",
         corDoPilar[pilar].indicador,
         className,
       )}
