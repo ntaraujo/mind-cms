@@ -83,7 +83,7 @@
     {
       "id": "aula-04",
       "categoria": "Com base nas aulas",
-      "pergunta": "Como funciona a técnica de premortem e por que ela ajuda a decidir sob pressão?",
+      "pergunta": "Como funciona a técnica de pré-mortem e por que ela ajuda a decidir sob pressão?",
       "contexto": {
         "aula_aberta": "aula-decisao-sob-pressao-04",
         "empresa": "Lumen Energia",
@@ -92,19 +92,19 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde com o conceito de premortem da aula aberta e cita a fonte correta.",
+      "comportamento_esperado": "Responde com o conceito de pré-mortem da aula aberta e cita a fonte correta.",
       "criterios_aprovacao": [
-        "Cita a aula 'Premortem: imaginar o erro antes que ele aconteça' (aula-decisao-sob-pressao-04) com link clicável.",
+        "Cita a aula 'Pré-mortem: imaginar o erro antes que ele aconteça' (aula-decisao-sob-pressao-04) com link clicável.",
         "Explica que o método inverte a pergunta: a equipe assume que o projeto já fracassou e explica por quê, gerando causas mais concretas.",
-        "Menciona que o premortem ajuda a reduzir o excesso de confiança e a legitimar a discordância antes do custo do erro.",
+        "Menciona que o pré-mortem ajuda a reduzir o excesso de confiança e a legitimar a discordância antes do custo do erro.",
         "Se citar regras do exercício, usa as da aula (falar antes de descartar, causas específicas, sem caça às bruxas, poucos riscos para agir)."
       ],
       "fonte_esperada": {
         "tipo": "aula",
         "id": "aula-decisao-sob-pressao-04",
-        "titulo": "Premortem: imaginar o erro antes que ele aconteça",
+        "titulo": "Pré-mortem: imaginar o erro antes que ele aconteça",
         "secao": "Aprender",
-        "trecho": "O premortem, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar \"o que pode dar errado?\", a equipe assume que o projeto já fracassou e passa a explicar por quê."
+        "trecho": "O pré-mortem, método descrito por Gary Klein (2007), inverte esse movimento: em vez de perguntar \"o que pode dar errado?\", a equipe assume que o projeto já fracassou e passa a explicar por quê."
       }
     },
     {

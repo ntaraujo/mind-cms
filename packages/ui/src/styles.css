@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Notebook: tela larga, mas baixa. A coluna escura da entrada se compacta para caber. */
+@custom-variant baixa (@media (min-width: 64rem) and (max-height: 56.25rem));
+
 /*
  * Tema construído só com os tokens de docs/design.md. As escalas padrão do
  * Tailwind de cor, fonte, raio e sombra são zeradas: uma classe fora daqui
