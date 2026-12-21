@@ -97,21 +97,23 @@ export class SaidaEventos {
     conteudo: ConteudoEvento,
   ): ResultadoSaidaMock {
     const saidaAtual = this.#lerSaida();
-    const evento = {
+    const evento = this.#capturar({
       ...this.#envelopar(saidaAtual.sequencia + 1, agora),
       empresa,
       ...conteudo,
-    };
+    });
     this.#trocarSaida(this.#projetar(saidaAtual, [evento]));
     return this.#publicar(evento);
   }
 
   prepararLote(saidaAtual: ProjecaoSaidaMock, fatos: readonly FatoSaidaMock[]) {
-    const eventos = fatos.map(({ empresa, agora, conteudo }, indice) => ({
-      ...this.#envelopar(saidaAtual.sequencia + indice + 1, agora),
-      empresa,
-      ...conteudo,
-    }));
+    const eventos = fatos.map(({ empresa, agora, conteudo }, indice) =>
+      this.#capturar({
+        ...this.#envelopar(saidaAtual.sequencia + indice + 1, agora),
+        empresa,
+        ...conteudo,
+      }),
+    );
     return this.#prepararEntrega(saidaAtual, eventos);
   }
 
@@ -120,12 +122,12 @@ export class SaidaEventos {
     payload: EventoConfiguracaoGlobal["payload"],
   ): ResultadoSaidaMock {
     const saidaAtual = this.#lerSaida();
-    const evento = {
+    const evento = this.#capturar({
       ...this.#envelopar(saidaAtual.sequencia + 1, agora),
       tipo: "configuracao.alterada",
       empresa: null,
       payload,
-    } satisfies EventoConfiguracaoGlobal;
+    } satisfies EventoConfiguracaoGlobal);
     this.#trocarSaida(this.#projetar(saidaAtual, [evento]));
     return this.#publicar(evento);
   }
@@ -136,6 +138,21 @@ export class SaidaEventos {
       versao: 1,
       ocorridoEm: agora.toISOString(),
     };
+  }
+
+  #capturar(evento: EventoDominio) {
+    const copia = structuredClone(evento);
+    this.#congelar(copia);
+    return copia;
+  }
+
+  #congelar(objeto: object): undefined {
+    for (const valor of Object.values(objeto)) {
+      if (typeof valor === "object" && valor !== null) {
+        this.#congelar(valor);
+      }
+    }
+    Object.freeze(objeto);
   }
 
   #projetar(saidaAtual: ProjecaoSaidaMock, eventos: readonly EventoDominio[]) {
