@@ -166,48 +166,72 @@ function Etapa({
 
 /** Altura do que fica fixo acima da linha (cabeçalho do celular e a própria linha). */
 const TOPO_FIXO = 120;
-const LIMIARES = Array.from({ length: 21 }, (_, indice) => indice / 20);
+/** Folga para contar como fim da página mesmo com arredondamento de pixels. */
+const FOLGA_FIM = 8;
+
+interface Leitura {
+  readonly fracao: Partial<Record<Passo, number>>;
+  readonly atual: Passo | null;
+}
+
+/**
+ * Quanto de cada etapa já passou pela linha de leitura (o meio da área
+ * visível abaixo do topo fixo). No fim da página, tudo conta como lido: a
+ * última etapa pode ser curta e nunca chegar ao meio da tela.
+ */
+const medirLeitura = (passos: readonly Passo[]): Leitura => {
+  const altura = window.innerHeight;
+  const linha = TOPO_FIXO + (altura - TOPO_FIXO) / 2;
+  const noFim =
+    window.scrollY + altura >=
+    document.documentElement.scrollHeight - FOLGA_FIM;
+  const fracao: Partial<Record<Passo, number>> = {};
+  let atual: Passo | null = null;
+  for (const passo of passos) {
+    const secao = document.getElementById(passo);
+    if (secao === null) continue;
+    const { top, height } = secao.getBoundingClientRect();
+    fracao[passo] = noFim
+      ? 1
+      : height === 0
+        ? 0
+        : Math.min(1, Math.max(0, (linha - top) / height));
+    if (noFim || top <= linha) atual = passo;
+  }
+  return { fracao, atual };
+};
 
 /**
  * A linha de progresso das etapas, fixa no topo enquanto a aula rola: cada
  * etapa enche conforme a pessoa passa por ela, e a atual fica em destaque.
- * Quem avisa é o navegador, ao cruzar cada pedaço da seção, sem ouvir a
- * rolagem; clicar leva à etapa.
+ * A medida acompanha a rolagem e o tamanho da janela, uma vez por quadro;
+ * clicar leva à etapa.
  */
 function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
-  const [lido, setLido] = useState<Partial<Record<Passo, number>>>({});
+  const [leitura, setLeitura] = useState<Leitura>({ fracao: {}, atual: null });
   const chave = passos.join(",");
   useEffect(() => {
-    setLido({});
-    const observador = new IntersectionObserver(
-      (entradas) => {
-        setLido((atual) => {
-          const proximo = { ...atual };
-          for (const entrada of entradas) {
-            const passo = passos.find((item) => item === entrada.target.id);
-            if (passo === undefined) continue;
-            const { top, height } = entrada.boundingClientRect;
-            proximo[passo] =
-              height === 0
-                ? 0
-                : Math.min(1, Math.max(0, (TOPO_FIXO - top) / height));
-          }
-          return proximo;
-        });
-      },
-      { rootMargin: `-${TOPO_FIXO}px 0px 0px 0px`, threshold: LIMIARES },
-    );
-    for (const passo of passos) {
-      const secao = document.getElementById(passo);
-      if (secao !== null) observador.observe(secao);
-    }
-    return () => observador.disconnect();
+    let quadro: number | null = null;
+    const agendar = () => {
+      if (quadro !== null) return;
+      quadro = requestAnimationFrame(() => {
+        quadro = null;
+        setLeitura(medirLeitura(passos));
+      });
+    };
+    agendar();
+    window.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
+    return () => {
+      window.removeEventListener("scroll", agendar);
+      window.removeEventListener("resize", agendar);
+      if (quadro !== null) cancelAnimationFrame(quadro);
+    };
     // A lista muda só quando a aula muda; `chave` a representa.
   }, [chave]);
 
-  // A etapa atual é a última em que a pessoa já entrou.
-  const atual =
-    passos.findLast((passo) => (lido[passo] ?? 0) > 0) ?? passos.at(0);
+  const lido = leitura.fracao;
+  const atual = leitura.atual ?? passos.at(0);
 
   return (
     <nav
@@ -258,6 +282,28 @@ function LinhaEtapas({ passos }: { passos: readonly Passo[] }) {
         })}
       </ol>
     </nav>
+  );
+}
+
+/** A conclusão que acabou de acontecer: o círculo surge e o visto se desenha. */
+function CheckDesenhado() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 32 32"
+      className="size-8 shrink-0 animate-surgir"
+    >
+      <circle cx="16" cy="16" r="16" className="fill-dark" />
+      <path
+        d="M9.5 16.5l4.5 4.5 8.5-9"
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={1}
+        className="animate-desenhar-check stroke-light [stroke-dasharray:1]"
+      />
+    </svg>
   );
 }
 
@@ -365,6 +411,10 @@ function ConteudoAula({
   const router = useRouter();
   const pilar = curso.jornada.pilar;
   const concluida = progresso.situacao === "concluida" || confirmada;
+  // A tela é montada de novo a cada aula: guardar como ela abriu diz se a
+  // conclusão aconteceu agora, para a comemoração aparecer uma vez só.
+  const concluidaAoAbrir = useRef(concluida);
+  const recemConcluida = concluida && !concluidaAoAbrir.current;
   // A fonte citada pelo tutor chega como âncora do bloco; o bloco fica marcado.
   const alvo = useLocation({ select: (local) => local.hash });
 
@@ -566,7 +616,10 @@ function ConteudoAula({
 
           <Card
             asChild
-            className="md:flex-row md:items-center md:justify-between"
+            className={cn(
+              "transition-colors duration-500 md:flex-row md:items-center md:justify-between",
+              recemConcluida && "bg-check-16",
+            )}
           >
             <footer aria-busy={concluindo}>
               <div className="flex flex-col gap-1">
@@ -576,7 +629,11 @@ function ConteudoAula({
                   role="status"
                   className="inline-flex items-center gap-2 font-bold"
                 >
-                  {concluida ? <Check aria-hidden className="size-5" /> : null}
+                  {recemConcluida ? (
+                    <CheckDesenhado />
+                  ) : concluida ? (
+                    <Check aria-hidden className="size-5" />
+                  ) : null}
                   {situacao}
                 </p>
                 {erro === null ? null : (
