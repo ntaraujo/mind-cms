@@ -14,7 +14,7 @@ bun run --cwd packages/ui dev   # app do aluno em http://localhost:3000, contra 
 
 No modo mock (`VITE_CONTRATO=mock` em `packages/ui/.env.development`), o contrato é atendido dentro da aba, com o conteúdo de `packages/seed/conteudo`: recarregar a página volta ao estado inicial. As contas de acesso não ficam no repositório.
 
-Os vídeos das aulas em vídeo não ficam no repositório. Para gerá-los (precisa de `ffmpeg` e de um arquivo de fonte, que também não é versionado):
+Os vídeos das aulas em vídeo do modo mock ficam em `packages/ui/public/midia`, gerados com a fonte DejaVu Sans Bold (licença livre), com a mesma duração que o mock informa. Para refazê-los (precisa de `ffmpeg` e de um arquivo de fonte):
 
 ```sh
 bun packages/mock/scripts/gerar-videos.ts <fonte.ttf ou .otf> packages/ui/public/midia
