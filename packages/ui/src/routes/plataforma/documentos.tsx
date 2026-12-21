@@ -76,6 +76,8 @@ const buscaDocumentos = z.object({ doc: z.string().optional() });
 
 export const Route = createFileRoute("/plataforma/documentos")({
   validateSearch: buscaDocumentos,
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: ({ context: { cliente } }) =>
     executar((signal) =>
       cliente.conteudoGestao.listarDocumentos(undefined, { signal }),

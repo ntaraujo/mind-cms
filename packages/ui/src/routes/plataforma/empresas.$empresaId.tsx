@@ -43,6 +43,8 @@ import { formatarHora, plural } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/empresas/$empresaId")({
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: async ({ context: { cliente }, params }) => {
     const [empresas, jornadas, cursos] = await Promise.all([
       executar((signal) => cliente.empresas.listar(undefined, { signal })),

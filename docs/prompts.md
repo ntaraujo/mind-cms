@@ -180,3 +180,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz, resumo fiel)**: o fundo do item "Documentos de apoio" no menu termina colado no texto e deveria ser maior; e, perguntado se a paginação de cursos e jornadas entrava agora, "sim, eu quero que você coloque agora".
 - **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
 - **Saída**: PR único contra a main com a lista de ajustes.
+
+## 2026-12-21 · Revisão da tela de cursos e jornadas
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
+- **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
