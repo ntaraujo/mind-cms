@@ -77,68 +77,81 @@ const falhaLeitura =
         : new Error(mensagem, { cause: causa }),
   });
 
-export const lerCorpoUpload = async (
+export const lerCorpoUpload = (
   pedido: Request,
   restanteMs: number,
-): Promise<CorpoUpload> => {
-  if (pedido.body === null) return { tipo: "sem-corpo" };
-  if (pedido.bodyUsed || pedido.body.locked) {
-    return {
-      tipo: "falhou",
-      causa: new Error("O corpo da requisição já foi aberto"),
-    };
-  }
-  const corpo = pedido.body;
-  const abertura = Effect.runSync(
-    Effect.result(
+): Effect.Effect<CorpoUpload> =>
+  Effect.gen(function* () {
+    if (pedido.body === null) return { tipo: "sem-corpo" };
+    if (pedido.bodyUsed || pedido.body.locked) {
+      return {
+        tipo: "falhou",
+        causa: new Error("O corpo da requisição já foi aberto"),
+      };
+    }
+    const corpo = pedido.body;
+    const abertura = yield* Effect.result(
       Effect.try({
         try: () => corpo.getReader(),
         catch: falhaLeitura("Falha ao abrir o corpo do upload"),
       }),
-    ),
-  );
-  if (Result.isFailure(abertura)) return abertura.failure;
-  const leitor = abertura.success;
-  const partes: BlobPart[] = [];
-  const prazo = AbortSignal.any([
-    pedido.signal,
-    AbortSignal.timeout(restanteMs),
-  ]);
-  let erroCancelamento: Error | null = null;
-  const cancelar = () => {
-    void leitor.cancel(prazo.reason).catch((causa) => {
-      erroCancelamento = new Error("Falha ao cancelar leitura do upload", {
-        cause: causa,
-      });
+    );
+    if (Result.isFailure(abertura)) return abertura.failure;
+    const leitor = abertura.success;
+    const partes: BlobPart[] = [];
+    // O prazo é o fim da validade da URL ou o fim da própria requisição.
+    const prazo = AbortSignal.any([
+      pedido.signal,
+      AbortSignal.timeout(restanteMs),
+    ]);
+    let erroCancelamento: Error | null = null;
+    const cancelar = () => {
+      Effect.runFork(
+        Effect.tryPromise({
+          try: () => leitor.cancel(prazo.reason),
+          catch: (causa) =>
+            new Error("Falha ao cancelar leitura do upload", { cause: causa }),
+        }).pipe(
+          Effect.catch((falha) =>
+            Effect.sync(() => {
+              erroCancelamento = falha;
+            }),
+          ),
+        ),
+      );
+    };
+
+    const ler = Effect.gen(function* () {
+      if (prazo.aborted) return { tipo: "vencido" } satisfies CorpoUpload;
+      for (;;) {
+        const { done, value } = yield* Effect.tryPromise({
+          try: () => leitor.read(),
+          catch: falhaLeitura("Falha ao ler upload"),
+        });
+        if (erroCancelamento !== null)
+          return {
+            tipo: "falhou",
+            causa: erroCancelamento,
+          } satisfies CorpoUpload;
+        if (prazo.aborted) return { tipo: "vencido" } satisfies CorpoUpload;
+        if (done)
+          return {
+            tipo: "recebido",
+            bytes: new Blob(partes),
+          } satisfies CorpoUpload;
+        partes.push(value.slice());
+      }
     });
-  };
 
-  const ler = async (): Promise<CorpoUpload> => {
-    if (prazo.aborted) return { tipo: "vencido" };
-    for (;;) {
-      const { done, value } = await leitor.read();
-      if (erroCancelamento !== null)
-        return { tipo: "falhou", causa: erroCancelamento };
-      if (prazo.aborted) return { tipo: "vencido" };
-      if (done) return { tipo: "recebido", bytes: new Blob(partes) };
-      partes.push(value.slice());
-    }
-  };
-
-  prazo.addEventListener("abort", cancelar, { once: true });
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: ler,
-      catch: falhaLeitura("Falha ao ler upload"),
-    }).pipe(
+    prazo.addEventListener("abort", cancelar, { once: true });
+    return yield* ler.pipe(
       Effect.result,
-      Effect.map(Result.merge),
+      Effect.map((resultado): CorpoUpload => Result.merge(resultado)),
       Effect.ensuring(
         Effect.sync(() => {
           prazo.removeEventListener("abort", cancelar);
           leitor.releaseLock();
         }),
       ),
-    ),
-  );
-};
+    );
+  });
