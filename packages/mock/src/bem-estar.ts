@@ -145,12 +145,19 @@ export const criarMockBemEstar = (
         }
         const { valor } = await lerBemEstarLigado(context);
         if (!valor)
-          return agregarBemEstarMock(context.empresaId, input, [], []);
+          return agregarBemEstarMock(
+            context.empresaId,
+            input,
+            [],
+            [],
+            questionario,
+          );
         return agregarBemEstarMock(
           context.empresaId,
           input,
           observacoes,
           temas,
+          questionario,
         );
       },
     ),

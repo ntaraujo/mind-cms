@@ -9,6 +9,7 @@ import {
   type FiltroAgregadosBemEstar,
   type JornadaId,
   type Pilar,
+  type QuestionarioBemEstar,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -69,7 +70,20 @@ export const agregarBemEstarMock = (
   { inicio, fim, jornadaId }: FiltroAgregadosBemEstar,
   observacoes: readonly ObservacaoBemEstarMock[],
   temas: readonly ObservacaoTemaMock[],
+  questionario: QuestionarioBemEstar,
 ): AgregadosBemEstar => {
+  const escalaDo = (pilar: Pilar) => {
+    const perguntas = questionario.perguntas.filter(
+      (pergunta) => pergunta.pilar === pilar,
+    );
+    if (perguntas.length === 0) {
+      throw new Error(`O questionário não tem pergunta do pilar ${pilar}`);
+    }
+    return {
+      minimo: Math.min(...perguntas.map((pergunta) => pergunta.escala.minimo)),
+      maximo: Math.max(...perguntas.map((pergunta) => pergunta.escala.maximo)),
+    };
+  };
   const desde = Date.parse(inicio);
   const ate = Date.parse(fim);
   const noRecorte = (item: {
@@ -109,6 +123,7 @@ export const agregarBemEstarMock = (
             0,
           ) / respondentes,
     respondentes,
+    escala: escalaDo(pilar),
   }));
 
   const pessoasPorTema = new Map<string, Set<UsuarioId>>();

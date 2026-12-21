@@ -127,6 +127,8 @@ export const agregadosBemEstarSchema = z.strictObject({
         pilar: pilarSchema,
         media: z.number().nullable(),
         respondentes: z.int().nonnegative(),
+        /** A escala das perguntas do pilar, para a média ter referência. */
+        escala: z.strictObject({ minimo: z.int(), maximo: z.int() }),
       }),
     )
     .readonly(),
