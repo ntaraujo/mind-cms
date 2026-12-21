@@ -14,7 +14,7 @@ export const apresentarAula = async (
     Effect.runPromise(
       Effect.tryPromise({
         try: () => lerMidia(arquivoId),
-        catch: (causa) =>
+        catch: (causa): string =>
           causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO",
       }).pipe(
         Effect.match({
