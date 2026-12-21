@@ -66,6 +66,17 @@ export const historiaEventosAoVivo = (
   agora: Date,
   agenda: AgendaDemonstracao,
 ) => {
+  type DadosSessao = {
+    id: string;
+    titulo: string;
+    curso: string;
+    aula: string;
+    inicio: Date;
+    minutos: number;
+    modalidade: SessaoAoVivo["modalidade"];
+    sala: string | null;
+    link: string | null;
+  };
   type Dados = {
     empresaId: EmpresaId;
     id: string;
@@ -74,17 +85,8 @@ export const historiaEventosAoVivo = (
     inicio: Date;
     duracaoMinutos: number;
     local: string;
-    sessoes: {
-      id: string;
-      titulo: string;
-      curso: string;
-      aula: string;
-      inicio: Date;
-      minutos: number;
-      modalidade: SessaoAoVivo["modalidade"];
-      sala: string | null;
-      link: string | null;
-    }[];
+    /** Todo evento tem ao menos uma sessão; a primeira dá a modalidade. */
+    sessoes: readonly [DadosSessao, ...DadosSessao[]];
   };
   const passada = new Date(agora.getTime() - 9 * DIA_MS);
   passada.setUTCHours(21, 30, 0, 0);
@@ -167,9 +169,6 @@ export const historiaEventosAoVivo = (
     })),
     ...dados.map((item) => {
       const [primeira] = item.sessoes;
-      if (primeira === undefined) {
-        throw new Error(`Evento ${item.id} sem sessão na história do mock`);
-      }
       return {
         empresaId: item.empresaId,
         resumo: {

@@ -13,32 +13,37 @@ export const criarBuscaIndexadaTutorMock =
       contexto: ContextoAutenticado,
     ) => Pick<ClienteContrato["conteudoVersoes"], "fontesAutorizadas">,
   ) =>
-  async (
+  (
     contexto: ContextoAutenticado,
     signal: AbortSignal,
     escopo: "aulas" | "todas",
-  ) => {
-    const autorizadas = await clienteDaSessao(contexto).fontesAutorizadas(
-      undefined,
+  ) =>
+    // Fronteira com a composição do roteador, que consome a busca como Promise.
+    Effect.runPromise(
+      Effect.tryPromise({
+        try: () =>
+          clienteDaSessao(contexto).fontesAutorizadas(undefined, { signal }),
+        // A rejeição do cliente segue intacta para quem chama.
+        catch: (causa): unknown => causa,
+      }).pipe(
+        Effect.flatMap((autorizadas) =>
+          indice
+            .buscarFontes(
+              escopo === "aulas"
+                ? { aulas: autorizadas.aulas, documentos: [] }
+                : autorizadas,
+            )
+            .pipe(
+              Effect.match({
+                onFailure: (causa) => ({ tipo: "falha" as const, causa }),
+                onSuccess: (fontes) => ({
+                  tipo: "sucesso" as const,
+                  fontes,
+                  aulasAutorizadas: autorizadas.aulas,
+                }),
+              }),
+            ),
+        ),
+      ),
       { signal },
     );
-    signal.throwIfAborted();
-    return Effect.runPromise(
-      indice
-        .buscarFontes(
-          escopo === "aulas"
-            ? { aulas: autorizadas.aulas, documentos: [] }
-            : autorizadas,
-        )
-        .pipe(
-          Effect.match({
-            onFailure: (causa) => ({ tipo: "falha" as const, causa }),
-            onSuccess: (fontes) => ({
-              tipo: "sucesso" as const,
-              fontes,
-              aulasAutorizadas: autorizadas.aulas,
-            }),
-          }),
-        ),
-    );
-  };

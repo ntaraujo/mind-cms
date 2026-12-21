@@ -13,7 +13,8 @@ import {
   type TrechoRespostaTutor,
   type EventoDominio,
 } from "@mind/contrato";
-import { Effect, Result } from "effect";
+import { streamToEventIterator } from "@orpc/server";
+import { Data, Effect, Queue, Result, Stream } from "effect";
 
 import { paginar } from "./paginacao";
 import type { criarDefinidores } from "./contexto";
@@ -21,7 +22,6 @@ import type { criarIndiceTutorMock } from "./indice-tutor";
 import type { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
 import { mascararFonteTutorMock } from "./tutor-fontes";
 
-type Desfecho = RespostaHistoricoTutor["desfecho"];
 type EventoRespondido = Extract<EventoDominio, { tipo: "tutor.respondido" }>;
 type Fase = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
 
@@ -65,30 +65,41 @@ const limitePorMinuto = 10;
 const janelaMs = 60 * 1_000;
 const maximoTemporizadorMs = 2_147_483_647;
 
-class PrazoMockTutor extends Error {}
+/** A fronteira do Tutor não respondeu dentro do prazo do mock. */
+class PrazoMockTutor extends Data.TaggedError("PrazoMockTutor")<{
+  readonly prazo: string;
+}> {}
 
-const executarAteOPrazo = async <A>(
-  executar: (signal: AbortSignal) => Promise<A>,
-): Promise<A> => {
-  const signal = AbortSignal.timeout(8_000);
-  let aoExpirar = () => {};
-  const prazo = new Promise<never>((_, rejeitar) => {
-    aoExpirar = () =>
-      rejeitar(new PrazoMockTutor("Prazo do mock do Tutor esgotado"));
-    signal.addEventListener("abort", aoExpirar, { once: true });
-  });
-  return Effect.runPromise(
-    Effect.tryPromise({
-      try: () => Promise.race([executar(signal), prazo]),
-      // A rejeição segue intacta: quem chama distingue PrazoMockTutor.
-      catch: (causa): unknown => causa,
-    }).pipe(
-      Effect.ensuring(
-        Effect.sync(() => signal.removeEventListener("abort", aoExpirar)),
-      ),
-    ),
+/** A publicação da resposta na saída de eventos falhou. */
+class FalhaPublicacaoRespostaTutor extends Data.TaggedError(
+  "FalhaPublicacaoRespostaTutor",
+)<{ readonly causa: unknown }> {}
+
+const prazoFronteira = "8 seconds";
+
+/**
+ * Executa uma fronteira com prazo. Ao vencer, a espera é interrompida (o
+ * `signal` da fronteira é abortado) e a falha é `PrazoMockTutor`; qualquer
+ * outra rejeição segue intacta, para quem chama distinguir.
+ */
+const executarAteOPrazo = <A>(executar: (signal: AbortSignal) => Promise<A>) =>
+  Effect.tryPromise({
+    try: (signal) => executar(signal),
+    catch: (causa): unknown => causa,
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: prazoFronteira,
+      orElse: () => Effect.fail(new PrazoMockTutor({ prazo: prazoFronteira })),
+    }),
   );
-};
+
+/** A verificação da sessão é síncrona e lança a falha da própria sessão. */
+const verificar = (sessao: { readonly verificarSessao: () => void }) =>
+  Effect.try({
+    try: () => sessao.verificarSessao(),
+    // A falha da sessão segue intacta, com o código que o cliente espera.
+    catch: (causa): unknown => causa,
+  });
 
 const normalizar = (texto: string) =>
   texto
@@ -196,13 +207,14 @@ const decidir = (pergunta: string, candidatos: ReturnType<typeof buscar>) =>
     ? undefined
     : candidatos.find(({ temBase }) => temBase)?.fonte;
 
-const tema = (
-  desfecho: Desfecho,
-  fonte: FonteTutor | undefined,
-): EventoRespondido["payload"]["tema"] => {
-  if (desfecho !== "resposta") return desfecho;
-  if (fonte === undefined) throw new Error("Resposta do Tutor sem fonte");
-  return fonte.tipo === "aula" ? "aulas" : "documentos_de_apoio";
+/** O que o fluxo decidiu: só a resposta tem fonte. */
+type Decisao =
+  | { readonly desfecho: "crise" | "sem_base" }
+  | { readonly desfecho: "resposta"; readonly fonte: FonteTutor };
+
+const tema = (decisao: Decisao): EventoRespondido["payload"]["tema"] => {
+  if (decisao.desfecho !== "resposta") return decisao.desfecho;
+  return decisao.fonte.tipo === "aula" ? "aulas" : "documentos_de_apoio";
 };
 
 const chaveDoTitular = (contexto: ContextoAutenticado) =>
@@ -273,387 +285,451 @@ export const criarRotasTutorMock = (
     return existentes;
   };
 
-  async function* passosDoFluxo(
+  const passosDoFluxo = (
     contexto: ContextoAutenticado,
     entrada: PerguntarTutor,
     sessao: ReturnType<FronteirasTutorMock["prepararContexto"]>,
     estado: { fase: Fase },
-  ): AsyncGenerator<MensagemTutor> {
-    const inicio = Date.now();
-    sessao.verificarSessao();
-    const conversas = conversasDe(contexto);
-    const conversaId = entrada.conversaId;
-    if (conversaId !== null && !conversas.has(conversaId)) {
-      yield {
-        tipo: "falhou",
-        fase: estado.fase,
-        causa: "conversa_nao_encontrada",
-      };
-      return;
-    }
-
-    estado.fase = "mascara";
-    const mascara = await executarAteOPrazo((signal) =>
-      fronteiras.mascarar(contexto, entrada.texto, signal),
-    );
-    sessao.verificarSessao();
-    yield {
-      tipo: "etapa",
-      fase: estado.fase,
-      mensagem: mascara.houveMascara
-        ? "Protegi dados pessoais antes de seguir."
-        : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
-    };
-
-    estado.fase = "crise";
-    let desfecho: Desfecho;
-    let fonte: FonteTutor | undefined;
-    if (sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))) {
-      sessao.verificarSessao();
-      yield {
-        tipo: "etapa",
-        fase: estado.fase,
-        mensagem: "Não vou buscar nas aulas: primeiro vêm as opções de ajuda.",
-      };
-      desfecho = "crise";
-    } else {
-      sessao.verificarSessao();
-      estado.fase = "limite";
-      const chave = chaveDoTitular(contexto);
-      const agora = Date.now();
-      const registradas = perguntasPorTitular.get(chave);
-      const naJanela =
-        registradas === undefined
-          ? []
-          : registradas.filter((quando) => agora - quando < janelaMs);
-      const renovaEm = (contadas: readonly number[]) =>
-        new Date(Math.min(...contadas) + janelaMs).toISOString();
-      if (naJanela.length >= limitePorMinuto) {
-        yield {
-          tipo: "uso",
-          medicao: {
-            situacao: "disponivel",
-            usadas: naJanela.length,
-            limite: limitePorMinuto,
-            renovaEm: renovaEm(naJanela),
-          },
-        };
-        yield { tipo: "falhou", fase: estado.fase, causa: "limite_de_uso" };
-        return;
-      }
-      const contadas = [...naJanela, agora];
-      perguntasPorTitular.set(chave, contadas);
-      sessao.verificarSessao();
-      yield {
-        tipo: "etapa",
-        fase: estado.fase,
-        mensagem: `Pergunta ${contadas.length} de ${limitePorMinuto} no último minuto.`,
-      };
-      yield {
-        tipo: "uso",
-        medicao: {
-          situacao: "disponivel",
-          usadas: contadas.length,
-          limite: limitePorMinuto,
-          renovaEm: renovaEm(contadas),
-        },
-      };
-      estado.fase = "busca";
-      const resultadoBusca = await executarAteOPrazo((signal) =>
-        sessao.buscar(signal),
-      );
-      if (resultadoBusca.tipo === "falha") {
-        yield {
+    emitir: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
+  ) =>
+    Effect.gen(function* () {
+      const inicio = Date.now();
+      yield* verificar(sessao);
+      const conversas = conversasDe(contexto);
+      const conversaId = entrada.conversaId;
+      if (conversaId !== null && !conversas.has(conversaId)) {
+        yield* emitir({
           tipo: "falhou",
           fase: estado.fase,
-          causa: "servico_indisponivel",
-        };
+          causa: "conversa_nao_encontrada",
+        });
         return;
       }
-      const candidatas = buscar(
-        mascara.texto,
-        resultadoBusca.fontes.map(mascararFonteTutorMock),
+
+      estado.fase = "mascara";
+      const mascara = yield* executarAteOPrazo((signal) =>
+        fronteiras.mascarar(contexto, entrada.texto, signal),
       );
-      sessao.verificarSessao();
-      yield {
+      yield* verificar(sessao);
+      yield* emitir({
         tipo: "etapa",
         fase: estado.fase,
-        mensagem:
-          candidatas.length === 0
-            ? "Não encontrei trechos relacionados nas fontes liberadas."
-            : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
-      };
-      if (candidatas.length > 0) {
-        estado.fase = "reranqueamento";
-        const ordenadas = reordenar(candidatas, entrada.aulaId);
-        sessao.verificarSessao();
-        yield {
-          tipo: "etapa",
-          fase: estado.fase,
-          mensagem: "Ordenei os trechos relacionados.",
-        };
-        estado.fase = "decisao";
-        fonte = decidir(mascara.texto, ordenadas);
-        sessao.verificarSessao();
-        yield {
+        mensagem: mascara.houveMascara
+          ? "Protegi dados pessoais antes de seguir."
+          : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
+      });
+
+      estado.fase = "crise";
+      let decisao: Decisao;
+      if (
+        sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))
+      ) {
+        yield* verificar(sessao);
+        yield* emitir({
           tipo: "etapa",
           fase: estado.fase,
           mensagem:
-            fonte === undefined
-              ? "Nenhum trecho sustenta uma resposta dentro do escopo."
-              : `A fonte selecionada foi: ${fonte.titulo}.`,
-        };
+            "Não vou buscar nas aulas: primeiro vêm as opções de ajuda.",
+        });
+        decisao = { desfecho: "crise" };
+      } else {
+        yield* verificar(sessao);
+        estado.fase = "limite";
+        const chave = chaveDoTitular(contexto);
+        const agora = Date.now();
+        const registradas = perguntasPorTitular.get(chave);
+        const naJanela =
+          registradas === undefined
+            ? []
+            : registradas.filter((quando) => agora - quando < janelaMs);
+        const renovaEm = (contadas: readonly number[]) =>
+          new Date(Math.min(...contadas) + janelaMs).toISOString();
+        if (naJanela.length >= limitePorMinuto) {
+          yield* emitir({
+            tipo: "uso",
+            medicao: {
+              situacao: "disponivel",
+              usadas: naJanela.length,
+              limite: limitePorMinuto,
+              renovaEm: renovaEm(naJanela),
+            },
+          });
+          yield* emitir({
+            tipo: "falhou",
+            fase: estado.fase,
+            causa: "limite_de_uso",
+          });
+          return;
+        }
+        const contadas = [...naJanela, agora];
+        perguntasPorTitular.set(chave, contadas);
+        yield* verificar(sessao);
+        yield* emitir({
+          tipo: "etapa",
+          fase: estado.fase,
+          mensagem: `Pergunta ${contadas.length} de ${limitePorMinuto} no último minuto.`,
+        });
+        yield* emitir({
+          tipo: "uso",
+          medicao: {
+            situacao: "disponivel",
+            usadas: contadas.length,
+            limite: limitePorMinuto,
+            renovaEm: renovaEm(contadas),
+          },
+        });
+        estado.fase = "busca";
+        const resultadoBusca = yield* executarAteOPrazo((signal) =>
+          sessao.buscar(signal),
+        );
+        if (resultadoBusca.tipo === "falha") {
+          yield* emitir({
+            tipo: "falhou",
+            fase: estado.fase,
+            causa: "servico_indisponivel",
+          });
+          return;
+        }
+        const candidatas = buscar(
+          mascara.texto,
+          resultadoBusca.fontes.map(mascararFonteTutorMock),
+        );
+        yield* verificar(sessao);
+        yield* emitir({
+          tipo: "etapa",
+          fase: estado.fase,
+          mensagem:
+            candidatas.length === 0
+              ? "Não encontrei trechos relacionados nas fontes liberadas."
+              : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
+        });
+        let fonte: FonteTutor | undefined;
+        if (candidatas.length > 0) {
+          estado.fase = "reranqueamento";
+          const ordenadas = reordenar(candidatas, entrada.aulaId);
+          yield* verificar(sessao);
+          yield* emitir({
+            tipo: "etapa",
+            fase: estado.fase,
+            mensagem: "Ordenei os trechos relacionados.",
+          });
+          estado.fase = "decisao";
+          fonte = decidir(mascara.texto, ordenadas);
+          yield* verificar(sessao);
+          yield* emitir({
+            tipo: "etapa",
+            fase: estado.fase,
+            mensagem:
+              fonte === undefined
+                ? "Nenhum trecho sustenta uma resposta dentro do escopo."
+                : `A fonte selecionada foi: ${fonte.titulo}.`,
+          });
+        }
+        decisao =
+          fonte === undefined
+            ? { desfecho: "sem_base" }
+            : { desfecho: "resposta", fonte };
       }
-      desfecho = fonte === undefined ? "sem_base" : "resposta";
-    }
-    if (fonte !== undefined) {
-      estado.fase = "resposta";
-      sessao.verificarSessao();
-      yield {
+      if (decisao.desfecho === "resposta") {
+        estado.fase = "resposta";
+        yield* verificar(sessao);
+        yield* emitir({
+          tipo: "etapa",
+          fase: estado.fase,
+          mensagem: "Separei o trecho da fonte selecionada.",
+        });
+        // Como no servidor, o texto chega token a token antes do parágrafo.
+        let rascunho = "";
+        for (const palavra of decisao.fonte.trecho.split(/(?<=\s)/)) {
+          yield* verificar(sessao);
+          yield* emitir({
+            tipo: "fragmento",
+            desde: rascunho.length,
+            texto: palavra,
+          });
+          rascunho += palavra;
+        }
+      }
+      const { desfecho } = decisao;
+      const trecho: TrechoRespostaTutor =
+        decisao.desfecho === "resposta"
+          ? { texto: decisao.fonte.trecho, fontes: [decisao.fonte] }
+          : {
+              texto:
+                decisao.desfecho === "crise" ? textoDeCrise : textoTutorSemBase,
+              fontes: [],
+            };
+      yield* verificar(sessao);
+      yield* emitir({ tipo: "trecho", trecho });
+      estado.fase = "gravacao";
+      yield* verificar(sessao);
+      yield* emitir({
         tipo: "etapa",
         fase: estado.fase,
-        mensagem: "Separei o trecho da fonte selecionada.",
-      };
-    }
-    if (fonte !== undefined) {
-      // Como no servidor, o texto chega token a token antes do parágrafo.
-      let rascunho = "";
-      for (const palavra of fonte.trecho.split(/(?<=\s)/)) {
-        sessao.verificarSessao();
-        yield { tipo: "fragmento", desde: rascunho.length, texto: palavra };
-        rascunho += palavra;
-      }
-    }
-    const trecho: TrechoRespostaTutor =
-      fonte === undefined
-        ? {
-            texto: desfecho === "crise" ? textoDeCrise : textoTutorSemBase,
-            fontes: [],
-          }
-        : { texto: fonte.trecho, fontes: [fonte] };
-    sessao.verificarSessao();
-    yield { tipo: "trecho", trecho };
-    estado.fase = "gravacao";
-    sessao.verificarSessao();
-    yield {
-      tipo: "etapa",
-      fase: estado.fase,
-      mensagem: "Gravando a resposta no seu histórico.",
-    };
+        mensagem: "Gravando a resposta no seu histórico.",
+      });
 
-    const gravadaEm = new Date();
-    const conversa =
-      conversaId === null
-        ? {
-            id: conversaTutorIdSchema.parse(crypto.randomUUID()),
-            expiraEm:
-              gravadaEm.getTime() +
-              (await executarAteOPrazo((signal) => sessao.retencaoMs(signal))),
-            respostas: [],
-          }
-        : conversasDe(contexto).get(conversaId);
-    if (conversa === undefined) {
-      yield {
-        tipo: "falhou",
-        fase: estado.fase,
-        causa: "conversa_nao_encontrada",
+      const gravadaEm = new Date();
+      const conversa =
+        conversaId === null
+          ? {
+              id: conversaTutorIdSchema.parse(crypto.randomUUID()),
+              expiraEm:
+                gravadaEm.getTime() +
+                (yield* executarAteOPrazo((signal) =>
+                  sessao.retencaoMs(signal),
+                )),
+              respostas: [],
+            }
+          : conversasDe(contexto).get(conversaId);
+      if (conversa === undefined) {
+        yield* emitir({
+          tipo: "falhou",
+          fase: estado.fase,
+          causa: "conversa_nao_encontrada",
+        });
+        return;
+      }
+      const id = respostaTutorIdSchema.parse(crypto.randomUUID());
+      const temaRespondido = tema(decisao);
+      yield* verificar(sessao);
+      const resposta: RespostaHistoricoTutor = {
+        id,
+        pergunta: mascara.texto,
+        desfecho,
+        trechos: [trecho],
+        respondidaEm: gravadaEm.toISOString(),
+        avaliacao: null,
       };
-      return;
-    }
-    const id = respostaTutorIdSchema.parse(crypto.randomUUID());
-    const temaRespondido = tema(desfecho, fonte);
-    sessao.verificarSessao();
-    const resposta: RespostaHistoricoTutor = {
-      id,
-      pergunta: mascara.texto,
-      desfecho,
-      trechos: [trecho],
-      respondidaEm: gravadaEm.toISOString(),
-      avaliacao: null,
-    };
-    const chave = chaveDoTitular(contexto);
-    const conversasAtuais = conversasDe(contexto);
-    const novasConversas = new Map(conversasAtuais);
-    novasConversas.set(conversa.id, {
-      ...conversa,
-      respostas: [...conversa.respostas, resposta],
+      const chave = chaveDoTitular(contexto);
+      const conversasAtuais = conversasDe(contexto);
+      const novasConversas = new Map(conversasAtuais);
+      novasConversas.set(conversa.id, {
+        ...conversa,
+        respostas: [...conversa.respostas, resposta],
+      });
+      const proximoHistorico = new Map(fronteiras.historico.valor);
+      proximoHistorico.set(chave, novasConversas);
+      const publicacao = yield* Effect.try({
+        try: () =>
+          fronteiras.publicar(
+            contexto.empresaId,
+            gravadaEm,
+            {
+              tema: temaRespondido,
+              teveFonte: decisao.desfecho === "resposta",
+              latenciaMs: gravadaEm.getTime() - inicio,
+            },
+            fronteiras.historico,
+            proximoHistorico,
+          ),
+        catch: (causa) => new FalhaPublicacaoRespostaTutor({ causa }),
+      });
+      const conversasConfirmadas = fronteiras.historico.valor.get(chave);
+      if (
+        conversaId === null &&
+        conversasConfirmadas !== undefined &&
+        conversasConfirmadas.has(conversa.id)
+      )
+        agendarExpiracao(chave, conversa.id, conversa.expiraEm);
+      // A falha da notificação é do consumidor: vira aviso no fluxo.
+      const entrega = yield* Effect.result(publicacao.conclusao);
+      if (
+        Result.isFailure(entrega) ||
+        entrega.success.estado === "falha_de_consumidor"
+      )
+        yield* emitir({ tipo: "notificacao_falhou" });
+      yield* verificar(sessao);
+      yield* emitir({
+        tipo: "concluida",
+        conversaId: conversa.id,
+        respostaId: id,
+        desfecho,
+      });
     });
-    const proximoHistorico = new Map(fronteiras.historico.valor);
-    proximoHistorico.set(chave, novasConversas);
-    const publicacao = fronteiras.publicar(
-      contexto.empresaId,
-      gravadaEm,
-      {
-        tema: temaRespondido,
-        teveFonte: fonte !== undefined,
-        latenciaMs: gravadaEm.getTime() - inicio,
-      },
-      fronteiras.historico,
-      proximoHistorico,
-    );
-    const conversasConfirmadas = fronteiras.historico.valor.get(chave);
-    if (
-      conversaId === null &&
-      conversasConfirmadas !== undefined &&
-      conversasConfirmadas.has(conversa.id)
-    )
-      agendarExpiracao(chave, conversa.id, conversa.expiraEm);
-    const entrega = await Effect.runPromise(
-      Effect.result(publicacao.conclusao),
-    );
-    if (
-      Result.isFailure(entrega) ||
-      entrega.success.estado === "falha_de_consumidor"
-    )
-      yield { tipo: "notificacao_falhou" };
-    sessao.verificarSessao();
-    yield {
-      tipo: "concluida",
-      conversaId: conversa.id,
-      respostaId: id,
-      desfecho,
-    };
-  }
 
   // Qualquer falha de um passo encerra o fluxo com a mensagem "falhou" da
-  // fase em que ele estava.
-  async function* fluxo(
+  // fase em que ele estava. Cada mensagem espera o consumidor pedir a
+  // seguinte; o fim da conexão interrompe o fluxo.
+  const fluxo = (
     contexto: ContextoAutenticado,
     entrada: PerguntarTutor,
     sessao: ReturnType<FronteirasTutorMock["prepararContexto"]>,
-  ): AsyncGenerator<MensagemTutor> {
-    const estado: { fase: Fase } = { fase: "gravacao" };
-    const passos = passosDoFluxo(contexto, entrada, sessao, estado);
-    for (;;) {
-      const passo = await Effect.runPromise(
-        Effect.result(
-          Effect.tryPromise({
-            try: () => passos.next(),
-            catch: (causa) =>
-              causa instanceof PrazoMockTutor
-                ? "prazo"
-                : estado.fase === "mascara"
-                  ? "privacidade_indisponivel"
-                  : "servico_indisponivel",
-          }),
-        ),
-      );
-      if (Result.isFailure(passo)) {
-        yield { tipo: "falhou", fase: estado.fase, causa: passo.failure };
-        return;
-      }
-      if (passo.success.done === true) return;
-      yield passo.success.value;
-    }
-  }
+  ) =>
+    Stream.callback<MensagemTutor>(
+      (fila) => {
+        const estado: { fase: Fase } = { fase: "gravacao" };
+        const emitir = (mensagem: MensagemTutor) => Queue.offer(fila, mensagem);
+        return passosDoFluxo(contexto, entrada, sessao, estado, emitir).pipe(
+          Effect.catch((causa) =>
+            emitir({
+              tipo: "falhou",
+              fase: estado.fase,
+              causa:
+                causa instanceof PrazoMockTutor
+                  ? "prazo"
+                  : estado.fase === "mascara"
+                    ? "privacidade_indisponivel"
+                    : "servico_indisponivel",
+            }),
+          ),
+          Effect.andThen(Queue.end(fila)),
+        );
+      },
+      { bufferSize: 1, strategy: "suspend" },
+    );
 
   return {
     buscarCursos: autenticada(contrato.tutor.buscarCursos).handler(
-      async ({ input, context, errors }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const sessao = fronteiras.prepararContexto(context);
-        sessao.verificarSessao();
-        const mascara = await executarAteOPrazo((signal) =>
-          fronteiras.mascarar(context, input.consulta, signal),
-        );
-        sessao.verificarSessao();
-        const resultado = await executarAteOPrazo((signal) =>
-          sessao.buscarAulas(signal),
-        );
-        if (resultado.tipo === "falha") throw resultado.causa;
-        const cursosPorAula = new Map(
-          resultado.aulasAutorizadas.map(({ aulaId, cursoId }) => [
-            aulaId,
-            cursoId,
-          ]),
-        );
-        const aulasComTrechosVisiveis = new Set(
-          resultado.fontes.flatMap((fonte) =>
-            fonte.tipo === "aula" ? [fonte.aulaId] : [],
-          ),
-        );
-        const candidatas = reordenar(
-          buscar(
-            mascara.texto,
-            resultado.fontes
-              .filter((fonte) => fonte.tipo === "aula")
-              .map(mascararFonteTutorMock),
-          ),
-          null,
-        );
-        const cursoIds = new Set(
-          candidatas.flatMap(({ fonte }) => {
-            if (fonte.tipo !== "aula") return [];
-            const cursoId = cursosPorAula.get(fonte.aulaId);
-            if (cursoId === undefined)
-              throw new Error("Aula indexada sem autorização de curso");
-            return [cursoId];
+      ({ input, context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("aluno"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const sessao = fronteiras.prepararContexto(context);
+            yield* verificar(sessao);
+            const mascara = yield* executarAteOPrazo((signal) =>
+              fronteiras.mascarar(context, input.consulta, signal),
+            );
+            yield* verificar(sessao);
+            const resultado = yield* executarAteOPrazo((signal) =>
+              sessao.buscarAulas(signal),
+            );
+            if (resultado.tipo === "falha")
+              return yield* Effect.fail(resultado.causa);
+            const aulasComTrechosVisiveis = new Set(
+              resultado.fontes.flatMap((fonte) =>
+                fonte.tipo === "aula" ? [fonte.aulaId] : [],
+              ),
+            );
+            const candidatas = reordenar(
+              buscar(
+                mascara.texto,
+                resultado.fontes
+                  .filter((fonte) => fonte.tipo === "aula")
+                  .map(mascararFonteTutorMock),
+              ),
+              null,
+            );
+            // A posição de cada aula na ordem dos trechos candidatos.
+            const posicoes = new Map<string, number>();
+            candidatas.forEach(({ fonte }, posicao) => {
+              if (fonte.tipo === "aula" && !posicoes.has(fonte.aulaId))
+                posicoes.set(fonte.aulaId, posicao);
+            });
+            // Os cursos saem das aulas autorizadas, na ordem dos trechos.
+            const cursoIds = new Set(
+              resultado.aulasAutorizadas
+                .flatMap(({ aulaId, cursoId }) => {
+                  const posicao = posicoes.get(aulaId);
+                  return posicao === undefined ? [] : [{ posicao, cursoId }];
+                })
+                .sort((a, b) => a.posicao - b.posicao)
+                .map(({ cursoId }) => cursoId),
+            );
+            yield* verificar(sessao);
+            return {
+              cursoIds: [...cursoIds],
+              cobertura: {
+                aulasAutorizadas: new Set(
+                  resultado.aulasAutorizadas.map(({ aulaId }) => aulaId),
+                ).size,
+                aulasComTrechosVisiveis: aulasComTrechosVisiveis.size,
+              },
+            };
           }),
-        );
-        sessao.verificarSessao();
-        return {
-          cursoIds: [...cursoIds],
-          cobertura: {
-            aulasAutorizadas: cursosPorAula.size,
-            aulasComTrechosVisiveis: aulasComTrechosVisiveis.size,
-          },
-        };
-      },
+        ),
     ),
     situacaoIndexacaoAula: autenticada(
       contrato.tutor.situacaoIndexacaoAula,
-    ).handler(({ input, context, errors }) => {
-      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
-      return fronteiras.situacaoIndexacaoAula(input);
-    }),
+    ).handler(({ input, context, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          if (!context.papeis.includes("plataforma"))
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return fronteiras.situacaoIndexacaoAula(input);
+        }),
+      ),
+    ),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
-      ({ input, context, errors }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return fluxo(context, input, fronteiras.prepararContexto(context));
-      },
+      ({ input, context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("aluno"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return streamToEventIterator(
+              Stream.toReadableStream(
+                fluxo(context, input, fronteiras.prepararContexto(context)),
+              ),
+            );
+          }),
+        ),
     ),
     avaliarResposta: autenticada(contrato.tutor.avaliarResposta).handler(
-      ({ input, context, errors }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        for (const { respostas } of conversasDe(context).values()) {
-          const posicao = respostas.findIndex(
-            (item) => item.id === input.respostaId,
-          );
-          const resposta = respostas[posicao];
-          if (resposta !== undefined) {
-            respostas[posicao] = { ...resposta, avaliacao: input.avaliacao };
-            return;
-          }
-        }
-        throw errors.NAO_ENCONTRADO();
-      },
+      ({ input, context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("aluno"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            for (const { respostas } of conversasDe(context).values()) {
+              const posicao = respostas.findIndex(
+                (item) => item.id === input.respostaId,
+              );
+              const resposta = respostas[posicao];
+              if (resposta !== undefined) {
+                respostas[posicao] = {
+                  ...resposta,
+                  avaliacao: input.avaliacao,
+                };
+                return;
+              }
+            }
+            return yield* Effect.fail(errors.NAO_ENCONTRADO());
+          }),
+        ),
     ),
     apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
-      ({ input, context, errors }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        if (!removerConversa(chaveDoTitular(context), input.conversaId))
-          throw errors.NAO_ENCONTRADO();
-        return { agenda: "cancelada" };
-      },
+      ({ input, context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("aluno"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            if (!removerConversa(chaveDoTitular(context), input.conversaId))
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            return { agenda: "cancelada" as const };
+          }),
+        ),
     ),
     historico: autenticada(contrato.tutor.historico).handler(
-      ({ context, errors, input }) => {
-        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return paginar(
-          Array.from(conversasDe(context).values(), ({ id, respostas }) => ({
-            id,
-            respostas: [...respostas],
-          })),
-          // A conversa vale pela última resposta; só é guardada com uma.
-          ({ id, respostas }) => {
-            const ultima = respostas.at(-1);
-            if (ultima === undefined)
-              throw new Error(`A conversa ${id} foi guardada sem resposta`);
-            return { instante: ultima.respondidaEm, id };
-          },
-          input,
-        );
-      },
+      ({ context, errors, input }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.papeis.includes("aluno"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            // A conversa vale pela última resposta; só é guardada com uma.
+            const pagina = paginar(
+              Array.from(conversasDe(context).values()).flatMap(
+                ({ id, respostas }) => {
+                  const ultima = respostas.at(-1);
+                  return ultima === undefined
+                    ? []
+                    : [
+                        {
+                          conversa: { id, respostas: [...respostas] },
+                          instante: ultima.respondidaEm,
+                        },
+                      ];
+                },
+              ),
+              ({ conversa, instante }) => ({ instante, id: conversa.id }),
+              input,
+            );
+            return {
+              itens: pagina.itens.map(({ conversa }) => conversa),
+              proximoCursor: pagina.proximoCursor,
+            };
+          }),
+        ),
     ),
   };
 };
