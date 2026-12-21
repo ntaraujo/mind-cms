@@ -12,12 +12,12 @@ import {
 import type { ClienteContrato, Papel, Perfil } from "@mind/contrato";
 
 import {
-  BotaoRecolherLateral,
+  LateralDoComputador,
   Marca,
   MenuDaConta,
-  useLateralRecolhida,
   type AtalhoDeArea,
 } from "@/componentes/estrutura";
+import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import { recortePadrao } from "@/lib/periodo-painel";
 import { cn } from "@/lib/utils";
 
@@ -134,17 +134,8 @@ export function EstruturaAdmin({
     ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
     : [];
 
-  const { recolhida, alternar } = useLateralRecolhida();
-
   return (
-    <div
-      className={cn(
-        "min-h-dvh md:grid",
-        recolhida
-          ? "md:grid-cols-[88px_minmax(0,1fr)]"
-          : "md:grid-cols-[248px_minmax(0,1fr)]",
-      )}
-    >
+    <div className="min-h-dvh md:grid md:grid-cols-[88px_minmax(0,1fr)]">
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -152,44 +143,32 @@ export function EstruturaAdmin({
         Pular para o conteúdo
       </a>
 
-      <aside
-        className={cn(
-          "sticky top-0 hidden h-dvh flex-col gap-8 py-4 md:flex",
-          recolhida ? "items-center px-3" : "px-5",
-        )}
-      >
+      <LateralDoComputador>
+        <Marca para="/admin" naLateral />
         <div
           className={cn(
-            "flex items-center gap-2",
-            recolhida ? "flex-col" : "h-[72px] justify-between",
+            rotuloDaLateral,
+            "flex w-[216px] flex-col gap-1 px-[18px]",
           )}
         >
-          <Marca para="/admin" compacta={recolhida} />
-          <BotaoRecolherLateral recolhida={recolhida} alternar={alternar} />
+          <p className="rotulo">Painel da empresa</p>
+          <p className="truncate font-bold">{nomeEmpresa}</p>
         </div>
-        {recolhida ? null : (
-          <div className="flex flex-col gap-1 px-4">
-            <p className="rotulo">Painel da empresa</p>
-            <p className="font-bold">{nomeEmpresa}</p>
-          </div>
-        )}
         <nav aria-label="Painel">
           <ul className="flex flex-col gap-1">
             {itens.map(({ destino, rotulo, Icone, prefixos }) => (
-              <li key={destino} title={recolhida ? rotulo : undefined}>
+              <li key={destino}>
                 <LinkDoDestino
                   destino={destino}
                   ativo={ativo(prefixos)}
                   className={cn(
-                    "flex h-12 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                    recolhida ? "w-12 justify-center" : "px-4",
+                    itemDaLateral,
+                    "h-12",
                     ativo(prefixos) && "bg-card text-foreground",
                   )}
                 >
                   <Icone aria-hidden className="size-5 shrink-0" />
-                  <span className={recolhida ? "sr-only" : undefined}>
-                    {rotulo}
-                  </span>
+                  <span className={rotuloDaLateral}>{rotulo}</span>
                 </LinkDoDestino>
               </li>
             ))}
@@ -201,16 +180,16 @@ export function EstruturaAdmin({
             cliente={cliente}
             atalhos={atalhos}
             aoFalhar={setErro}
-            posicao={recolhida ? "lateral-recolhida" : "lateral-aberta"}
+            posicao="lateral"
           />
         </div>
-      </aside>
+      </LateralDoComputador>
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 bg-background md:hidden">
           <div className="flex h-[72px] items-center justify-between gap-4 px-5">
             <div className="flex min-w-0 items-center gap-3">
-              <Marca para="/admin" compacta={false} />
+              <Marca para="/admin" naLateral={false} />
             </div>
             <MenuDaConta
               sessao={perfil}

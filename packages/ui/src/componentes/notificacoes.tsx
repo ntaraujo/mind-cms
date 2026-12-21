@@ -5,6 +5,7 @@ import { Bell, LoaderCircle } from "lucide-react";
 import type { ClienteContrato, Notificacao } from "@mind/contrato";
 
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
+import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import {
   Popover,
   PopoverContent,
@@ -82,12 +83,12 @@ type Contagem =
  */
 export function SinoNotificacoes({
   cliente,
-  comRotulo,
+  naLateral,
   modo,
 }: {
   cliente: ClienteContrato;
-  /** Na lateral aberta, o sino ganha o nome "Avisos" ao lado. */
-  comRotulo: boolean;
+  /** Na lateral, o sino ganha o nome "Avisos", visível com ela aberta. */
+  naLateral: boolean;
   /**
    * `link` leva à página de avisos (celular); `painel` abre os avisos
    * recentes ao lado do menu, com o link para ver todos (computador).
@@ -150,9 +151,18 @@ export function SinoNotificacoes({
         : `Avisos, ${naoLidas} ${naoLidas === 1 ? "novo" : "novos"}`;
 
   const classe = cn(
-    "relative flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-    comRotulo ? "px-3" : "w-11 justify-center",
+    "relative h-11",
+    naLateral
+      ? itemDaLateral
+      : "flex w-11 items-center justify-center rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
   );
+  const nome = naLateral ? (
+    <span aria-hidden className={rotuloDaLateral}>
+      Avisos
+    </span>
+  ) : null;
+  // O selo fica no canto de cima do sino, onde quer que o sino esteja.
+  const canto = naLateral ? "left-[30px]" : "left-6";
 
   if (modo === "link") {
     return (
@@ -163,18 +173,24 @@ export function SinoNotificacoes({
         className={classe}
       >
         <Bell aria-hidden className="size-5 shrink-0" />
-        {comRotulo ? <span aria-hidden>Avisos</span> : null}
+        {nome}
         {falha !== null ? (
           <span
             aria-hidden
-            className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+            className={cn(
+              "absolute top-1 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro",
+              canto,
+            )}
           >
             !
           </span>
         ) : naoLidas === 0 ? null : (
           <span
             aria-hidden
-            className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+            className={cn(
+              "absolute top-1 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light",
+              canto,
+            )}
           >
             {naoLidas > 9 ? "9+" : naoLidas}
           </span>
@@ -185,24 +201,26 @@ export function SinoNotificacoes({
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <PopoverTrigger
-        aria-label={rotulo}
-        title={rotulo}
-        className={cn(classe, comRotulo && "w-full")}
-      >
+      <PopoverTrigger aria-label={rotulo} title={rotulo} className={classe}>
         <Bell aria-hidden className="size-5 shrink-0" />
-        {comRotulo ? <span aria-hidden>Avisos</span> : null}
+        {nome}
         {falha !== null ? (
           <span
             aria-hidden
-            className="absolute top-1 left-6 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro"
+            className={cn(
+              "absolute top-1 grid size-5 place-items-center rounded-redondo border-2 border-coral-escuro bg-light text-xs font-black text-coral-escuro",
+              canto,
+            )}
           >
             !
           </span>
         ) : naoLidas === 0 ? null : (
           <span
             aria-hidden
-            className="absolute top-1 left-6 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light"
+            className={cn(
+              "absolute top-1 grid h-5 min-w-5 place-items-center rounded-pilula bg-coral-escuro px-1 text-xs font-bold text-light",
+              canto,
+            )}
           >
             {naoLidas > 9 ? "9+" : naoLidas}
           </span>
