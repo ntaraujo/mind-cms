@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Building2,
@@ -9,8 +9,6 @@ import {
   LogOut,
   type LucideIcon,
   MessageCircleQuestion,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
 } from "lucide-react";
 
@@ -28,6 +26,7 @@ import {
 import { SinoNotificacoes } from "@/componentes/notificacoes";
 import { TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
+import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import { cn } from "@/lib/utils";
 
 /**
@@ -73,19 +72,37 @@ const itens = [
   },
 ] as const;
 
+/**
+ * A lateral do computador fica recolhida, só com os ícones, e abre por cima
+ * do conteúdo sem empurrá-lo. Os ícones não mudam de lugar ao abrir: cada
+ * um fica centrado na faixa de 88px.
+ */
+export function LateralDoComputador({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative hidden md:block">
+      <aside className="group/lateral fixed inset-y-0 left-0 z-40 flex w-[88px] flex-col gap-8 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 transition-[width,box-shadow] duration-200 ease-mind hover:w-[248px] hover:shadow-flutuante has-[:focus-visible]:w-[248px] has-[:focus-visible]:shadow-flutuante has-[[data-state=open]]:w-[248px] has-[[data-state=open]]:shadow-flutuante">
+        {children}
+      </aside>
+    </div>
+  );
+}
+
 /** A marca leva ao começo da área em que a pessoa está. */
 export function Marca({
   para,
-  compacta,
+  naLateral,
 }: {
   para: "/inicio" | "/admin";
-  /** Na lateral recolhida, só o símbolo; o nome fica para o leitor de tela. */
-  compacta: boolean;
+  /** Na lateral, o nome aparece só com ela aberta. */
+  naLateral: boolean;
 }) {
   return (
     <Link
       to={para}
-      className="flex h-11 items-center gap-3 rounded-pilula pr-3 text-lg font-black tracking-[-0.03em]"
+      className={cn(
+        "flex h-11 items-center gap-3 rounded-pilula text-lg font-black tracking-[-0.03em]",
+        naLateral ? "pl-[10px]" : "pr-3",
+      )}
     >
       <span
         aria-hidden
@@ -93,67 +110,8 @@ export function Marca({
       >
         <span className="size-3 rounded-redondo bg-coral" />
       </span>
-      <span className={compacta ? "sr-only" : undefined}>Trilhas</span>
+      <span className={naLateral ? rotuloDaLateral : undefined}>Trilhas</span>
     </Link>
-  );
-}
-
-const CHAVE_LATERAL = "trilhas:lateral-recolhida";
-
-/**
- * A lateral do computador recolhe para só os ícones. A escolha fica guardada
- * no aparelho; na aula, a lateral começa recolhida para dar lugar ao sumário
- * do curso, e abrir ali vale só para aquela visita.
- */
-export const useLateralRecolhida = () => {
-  const naAula = useRouterState({
-    select: (estado) => estado.location.pathname.startsWith("/aulas/"),
-  });
-  const [preferencia, setPreferencia] = useState(false);
-  const [abertaNaAula, setAbertaNaAula] = useState(false);
-  useEffect(() => {
-    setPreferencia(window.localStorage.getItem(CHAVE_LATERAL) === "sim");
-  }, []);
-  useEffect(() => {
-    if (!naAula) setAbertaNaAula(false);
-  }, [naAula]);
-  const recolhida = naAula ? !abertaNaAula : preferencia;
-  const alternar = () => {
-    if (naAula) {
-      setAbertaNaAula((aberta) => !aberta);
-      return;
-    }
-    const proxima = !preferencia;
-    setPreferencia(proxima);
-    window.localStorage.setItem(CHAVE_LATERAL, proxima ? "sim" : "nao");
-  };
-  return { recolhida, alternar };
-};
-
-export function BotaoRecolherLateral({
-  recolhida,
-  alternar,
-}: {
-  recolhida: boolean;
-  alternar: () => void;
-}) {
-  const rotulo = recolhida ? "Expandir o menu" : "Recolher o menu";
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={alternar}
-      aria-label={rotulo}
-      aria-expanded={!recolhida}
-      title={rotulo}
-      className="shrink-0 text-muted-foreground"
-    >
-      {recolhida ? (
-        <PanelLeftOpen aria-hidden />
-      ) : (
-        <PanelLeftClose aria-hidden />
-      )}
-    </Button>
   );
 }
 
@@ -185,9 +143,9 @@ export function MenuDaConta({
   aoFalhar: (mensagem: string) => void;
   /**
    * `topo` é o cabeçalho do celular; na lateral do computador o menu abre
-   * para cima, e recolhida mostra só o avatar.
+   * para cima e o nome aparece com a lateral aberta.
    */
-  posicao: "topo" | "lateral-aberta" | "lateral-recolhida";
+  posicao: "topo" | "lateral";
 }) {
   const router = useRouter();
   const sair = async () => {
@@ -204,17 +162,23 @@ export function MenuDaConta({
         <Button
           variant="ghost"
           className={cn(
-            "h-11 gap-3 px-1",
-            posicao === "lateral-aberta" && "w-full justify-start pr-4",
+            "h-11 gap-3",
+            posicao === "lateral"
+              ? "w-full justify-start pr-3 pl-[10px]"
+              : "px-1",
           )}
           aria-label={`Conta de ${sessao.nome}`}
-          title={posicao === "lateral-recolhida" ? sessao.nome : undefined}
         >
           <Avatar>
             <AvatarFallback>{iniciais(sessao.nome)}</AvatarFallback>
           </Avatar>
-          {posicao === "lateral-aberta" ? (
-            <span className="min-w-0 truncate text-left text-sm font-bold">
+          {posicao === "lateral" ? (
+            <span
+              className={cn(
+                rotuloDaLateral,
+                "min-w-0 truncate text-left text-sm font-bold",
+              )}
+            >
               {sessao.nome}
             </span>
           ) : null}
@@ -259,34 +223,24 @@ export function EstruturaAluno({
   cliente: ClienteContrato;
   children: ReactNode;
 }) {
-  const privacidade: AtalhoDeArea = {
-    para: "/privacidade",
-    rotulo: "Configurações e privacidade",
-    Icone: Settings,
-  };
-  const atalhos: readonly AtalhoDeArea[] = papeis.includes("admin")
-    ? [
-        privacidade,
-        { para: "/admin", rotulo: "Painel da empresa", Icone: Building2 },
-      ]
-    : [privacidade];
+  // No computador, Configurações fica à vista no pé da lateral; no
+  // celular, o menu da conta é o único caminho até ela.
+  const painel: readonly AtalhoDeArea[] = papeis.includes("admin")
+    ? [{ para: "/admin", rotulo: "Painel da empresa", Icone: Building2 }]
+    : [];
+  const atalhosDoCelular: readonly AtalhoDeArea[] = [
+    { para: "/privacidade", rotulo: "Configurações", Icone: Settings },
+    ...painel,
+  ];
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
   const [erro, setErro] = useState<string | null>(null);
-  const { recolhida, alternar } = useLateralRecolhida();
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
 
   return (
-    <div
-      className={cn(
-        "min-h-dvh md:grid",
-        recolhida
-          ? "md:grid-cols-[88px_minmax(0,1fr)]"
-          : "md:grid-cols-[248px_minmax(0,1fr)]",
-      )}
-    >
+    <div className="min-h-dvh md:grid md:grid-cols-[88px_minmax(0,1fr)]">
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -294,21 +248,8 @@ export function EstruturaAluno({
         Pular para o conteúdo
       </a>
 
-      <aside
-        className={cn(
-          "sticky top-0 hidden h-dvh flex-col gap-8 py-4 md:flex",
-          recolhida ? "items-center px-3" : "px-5",
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-2",
-            recolhida ? "flex-col" : "h-[72px] justify-between",
-          )}
-        >
-          <Marca para="/inicio" compacta={recolhida} />
-          <BotaoRecolherLateral recolhida={recolhida} alternar={alternar} />
-        </div>
+      <LateralDoComputador>
+        <Marca para="/inicio" naLateral />
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
             {itens
@@ -318,67 +259,52 @@ export function EstruturaAluno({
                   <Link
                     to={para}
                     aria-current={ativo(prefixos) ? "page" : undefined}
-                    title={recolhida ? rotulo : undefined}
                     className={cn(
-                      "flex h-12 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      recolhida ? "w-12 justify-center" : "px-4",
+                      itemDaLateral,
+                      "h-12",
                       ativo(prefixos) && "bg-card text-foreground",
                     )}
                   >
                     <Icone aria-hidden className="size-5 shrink-0" />
-                    <span className={recolhida ? "sr-only" : undefined}>
-                      {rotulo}
-                    </span>
+                    <span className={rotuloDaLateral}>{rotulo}</span>
                   </Link>
                 </li>
               ))}
           </ul>
         </nav>
-        <div
-          className={cn(
-            "mt-auto flex gap-1",
-            recolhida ? "flex-col items-center" : "flex-col",
-          )}
-        >
-          <SinoNotificacoes
-            cliente={cliente}
-            comRotulo={!recolhida}
-            modo="painel"
-          />
+        <div className="mt-auto flex flex-col gap-1">
+          <SinoNotificacoes cliente={cliente} naLateral modo="painel" />
           <Link
             to="/privacidade"
             aria-current={ativo(["/privacidade"]) ? "page" : undefined}
-            title={recolhida ? "Configurações" : undefined}
             className={cn(
-              "flex h-11 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-              recolhida ? "w-11 justify-center" : "px-3",
+              itemDaLateral,
+              "h-11",
               ativo(["/privacidade"]) && "bg-card text-foreground",
             )}
           >
             <Settings aria-hidden className="size-5 shrink-0" />
-            <span className={recolhida ? "sr-only" : undefined}>
-              Configurações
-            </span>
+            <span className={rotuloDaLateral}>Configurações</span>
           </Link>
           <MenuDaConta
             sessao={sessao}
             cliente={cliente}
-            atalhos={atalhos}
+            atalhos={painel}
             aoFalhar={setErro}
-            posicao={recolhida ? "lateral-recolhida" : "lateral-aberta"}
+            posicao="lateral"
           />
         </div>
-      </aside>
+      </LateralDoComputador>
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden">
-          <Marca para="/inicio" compacta={false} />
+          <Marca para="/inicio" naLateral={false} />
           <div className="flex items-center gap-1">
-            <SinoNotificacoes cliente={cliente} comRotulo={false} modo="link" />
+            <SinoNotificacoes cliente={cliente} naLateral={false} modo="link" />
             <MenuDaConta
               sessao={sessao}
               cliente={cliente}
-              atalhos={atalhos}
+              atalhos={atalhosDoCelular}
               aoFalhar={setErro}
               posicao="topo"
             />
