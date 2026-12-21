@@ -23,13 +23,16 @@ import {
 } from "@/componentes/ui/dialog";
 import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
-import { indexarCatalogo } from "@/lib/catalogo";
+import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 import { EsqueletoConfiguracoes } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/privacidade")({
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, acesso } }) => {
+    // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
       await Promise.all([
         cliente.privacidade.minhaPrivacidade(),
@@ -42,7 +45,16 @@ export const Route = createFileRoute("/_aluno/privacidade")({
         cliente.recomendacao.inicio(),
         cliente.conteudo.catalogo(),
       ]);
-    return { dados, pedidos, perfilInicial, preferencias, inicio, catalogo };
+    return {
+      ok: true,
+      perfil: acesso.perfil,
+      dados,
+      pedidos,
+      perfilInicial,
+      preferencias,
+      inicio,
+      catalogo,
+    } as const;
   },
   head: () => ({
     meta: [{ title: "Configurações e privacidade · Trilhas" }],
@@ -135,9 +147,26 @@ function LinhaInterruptor({
 }
 
 function TelaPrivacidade() {
-  const { dados, pedidos, perfilInicial, preferencias, inicio, catalogo } =
-    Route.useLoaderData();
-  const { cliente, perfil } = Route.useRouteContext();
+  const carga = Route.useLoaderData();
+  if (!carga.ok) return <TelaErro error={carga.erro} />;
+  return <PrivacidadeCarregada carga={carga} />;
+}
+
+function PrivacidadeCarregada({
+  carga,
+}: {
+  carga: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+}) {
+  const {
+    perfil,
+    dados,
+    pedidos,
+    perfilInicial,
+    preferencias,
+    inicio,
+    catalogo,
+  } = carga;
+  const { cliente } = Route.useRouteContext();
   const listaPedidos = usePaginas(pedidos, (cursor) =>
     cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }),
   );
@@ -146,7 +175,6 @@ function TelaPrivacidade() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
-  const cursos = indexarCatalogo(catalogo.jornadas);
 
   const executar = async (
     chave: string,
@@ -228,35 +256,38 @@ function TelaPrivacidade() {
       `Pedido aberto: ${rotuloPedido[tipo]}. O prazo aparece na lista abaixo.`,
     );
 
+  // Cada item do Início junto do curso que ele cita, como a tela o mostra.
   const itensExplicaveis = [
-    ...inicio.obrigatorios.map((item) => ({
-      chave: `obrigatorio:${item.cursoId}`,
-      titulo: `Obrigatório: ${cursoTitulo(cursos, item.cursoId)}`,
+    ...juntarAoCatalogo(inicio.obrigatorios, catalogo.jornadas).map(
+      ({ item, curso }) => ({
+        chave: `obrigatorio:${item.cursoId}`,
+        titulo: `Obrigatório: ${curso.titulo}`,
+        origem: item.origem,
+      }),
+    ),
+    ...juntarAoCatalogo(
+      inicio.continuar === null ? [] : [inicio.continuar],
+      catalogo.jornadas,
+    ).map(({ item, curso }) => ({
+      chave: `continuar:${item.aulaId}`,
+      titulo: `Continuar: ${curso.titulo}`,
       origem: item.origem,
     })),
-    ...(inicio.continuar === null
-      ? []
-      : [
-          {
-            chave: `continuar:${inicio.continuar.aulaId}`,
-            titulo: `Continuar: ${cursoTitulo(cursos, inicio.continuar.cursoId)}`,
-            origem: inicio.continuar.origem,
-          },
-        ]),
-    ...(inicio.lembreteReflexao === null
-      ? []
-      : [
-          {
-            chave: `lembrete:${inicio.lembreteReflexao.aulaId}`,
-            titulo: `Lembrete de reflexão: ${cursoTitulo(cursos, inicio.lembreteReflexao.cursoId)}`,
-            origem: inicio.lembreteReflexao.origem,
-          },
-        ]),
-    ...inicio.recomendados.map((item) => ({
-      chave: `recomendado:${item.cursoId}`,
-      titulo: `Recomendado: ${cursoTitulo(cursos, item.cursoId)}`,
+    ...juntarAoCatalogo(
+      inicio.lembreteReflexao === null ? [] : [inicio.lembreteReflexao],
+      catalogo.jornadas,
+    ).map(({ item, curso }) => ({
+      chave: `lembrete:${item.aulaId}`,
+      titulo: `Lembrete de reflexão: ${curso.titulo}`,
       origem: item.origem,
     })),
+    ...juntarAoCatalogo(inicio.recomendados, catalogo.jornadas).map(
+      ({ item, curso }) => ({
+        chave: `recomendado:${item.cursoId}`,
+        titulo: `Recomendado: ${curso.titulo}`,
+        origem: item.origem,
+      }),
+    ),
     ...(inicio.proximoEvento === null
       ? []
       : [
@@ -527,14 +558,3 @@ function TelaPrivacidade() {
     </div>
   );
 }
-
-const cursoTitulo = (
-  cursos: ReturnType<typeof indexarCatalogo>,
-  cursoId: Parameters<ReturnType<typeof indexarCatalogo>["get"]>[0],
-) => {
-  const item = cursos.get(cursoId);
-  if (item === undefined) {
-    throw new Error(`O início citou o curso ${cursoId}, fora do catálogo`);
-  }
-  return item.curso.titulo;
-};

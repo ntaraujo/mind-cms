@@ -62,6 +62,7 @@ import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
@@ -69,12 +70,15 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
   loader: async ({
-    context: { cliente, filaProgressoVideo, sessao },
+    context: { cliente, filaProgressoVideo, acesso },
     params,
   }) => {
+    // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
+    if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
+    const { sessao } = acesso;
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
-    if (!aula.ok) throw aula.erro;
+    if (!aula.ok) return { ok: false, erro: aula.erro } as const;
     const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
       filaProgressoVideo.ler(
         cliente,
@@ -91,18 +95,20 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
       cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
     ]);
     return {
+      ok: true,
       ...aula.valor,
+      sessao,
       progresso,
       detalhe,
       progressoCurso,
       reflexoes: reflexoes.itens,
-    };
+    } as const;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
         title:
-          loaderData === undefined
+          loaderData === undefined || !loaderData.ok
             ? "Aula · Trilhas"
             : `${loaderData.aula.titulo} · Trilhas`,
       },
@@ -335,8 +341,16 @@ function CheckDesenhado() {
   );
 }
 
+type DadosAula = Extract<(typeof Route)["types"]["loaderData"], { ok: true }>;
+
 function TelaAula() {
-  const { aula } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <AulaCarregada dados={dados} />;
+}
+
+function AulaCarregada({ dados }: { dados: DadosAula }) {
+  const { aula } = dados;
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
   const situacaoRef = useRef<HTMLParagraphElement>(null);
@@ -394,6 +408,7 @@ function TelaAula() {
   return (
     <ConteudoAula
       key={aula.id}
+      dados={dados}
       estado={estado}
       situacaoRef={situacaoRef}
       concluirTexto={concluirTexto}
@@ -419,6 +434,7 @@ function TelaAula() {
 }
 
 function ConteudoAula({
+  dados,
   estado: {
     concluindo,
     confirmada,
@@ -433,6 +449,7 @@ function ConteudoAula({
   aoFalharAvanco,
   aoProjetar,
 }: {
+  dados: DadosAula;
   estado: EstadoConclusao;
   situacaoRef: RefObject<HTMLParagraphElement | null>;
   concluirTexto: () => Promise<void>;
@@ -452,8 +469,9 @@ function ConteudoAula({
     reflexoes,
     detalhe,
     progressoCurso,
-  } = Route.useLoaderData();
-  const { cliente, filaProgressoVideo, sessao } = Route.useRouteContext();
+    sessao,
+  } = dados;
+  const { cliente, filaProgressoVideo } = Route.useRouteContext();
   const router = useRouter();
   const projecao = projecoes.get(progressoLoader.origem);
   const progresso =
