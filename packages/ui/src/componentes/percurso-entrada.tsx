@@ -34,8 +34,8 @@ const jornadas: Readonly<Record<Pilar, JornadaVitrine>> = {
     curso: "Decisão sob pressão",
     aula: "Perguntas que destravam",
     etapas: {
-      aprender: "Leitura curta sobre o premortem",
-      aplicar: "Faça o premortem da próxima decisão",
+      aprender: "Leitura curta sobre o pré-mortem",
+      aplicar: "Faça o pré-mortem da próxima decisão",
       refletir: "O que mudou na sua escolha?",
     },
   },
@@ -132,7 +132,7 @@ export function PercursoEntrada() {
   };
 
   return (
-    <div className="flex max-w-md flex-col gap-5">
+    <div className="flex max-w-md flex-col gap-5 baixa:gap-4">
       <figure
         aria-label="Como é uma aula: aprender, aplicar e refletir, nas três jornadas"
         className="[perspective:900px]"
@@ -147,7 +147,7 @@ export function PercursoEntrada() {
           ref={cartao}
           aria-hidden
           className={cn(
-            "relative overflow-hidden rounded-cartao bg-cinza-300 p-5 shadow-flutuante",
+            "relative overflow-hidden rounded-cartao bg-cinza-300 p-5 shadow-flutuante baixa:p-4",
             "transition-transform duration-300 ease-mind",
             "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
           )}
@@ -159,7 +159,7 @@ export function PercursoEntrada() {
               fixada && "opacity-100",
             )}
           />
-          <div key={pilar} className="relative flex flex-col gap-4">
+          <div key={pilar} className="relative flex flex-col gap-4 baixa:gap-3">
             <div className="flex items-center justify-between gap-3 animate-revelar">
               <span
                 className={cn(
@@ -197,7 +197,7 @@ export function PercursoEntrada() {
                 <li
                   key={nome}
                   className={cn(
-                    "flex items-center gap-3 rounded-quadro bg-dark/60 p-3 animate-percurso-etapa motion-reduce:animate-none",
+                    "flex items-center gap-3 rounded-quadro bg-dark/60 p-3 animate-percurso-etapa motion-reduce:animate-none baixa:py-2",
                     atraso,
                     pausa,
                   )}
@@ -236,7 +236,7 @@ export function PercursoEntrada() {
         </div>
       </figure>
 
-      <ul className="hidden flex-col gap-3 sm:flex">
+      <ul className="hidden flex-col gap-3 sm:flex baixa:grid baixa:grid-cols-3">
         {ordem.map((chave) => {
           const item = jornadas[chave];
           const ativa = chave === pilar;
@@ -249,7 +249,7 @@ export function PercursoEntrada() {
               }}
               onPointerLeave={() => setFixada(false)}
               className={cn(
-                "group flex items-center gap-4 rounded-quadro p-4 transition-[background-color,transform] duration-300 ease-mind",
+                "group flex items-center gap-4 rounded-quadro p-4 transition-[background-color,transform] duration-300 ease-mind baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
                 "motion-safe:hover:-translate-y-0.5",
                 ativa ? "bg-cinza-300" : "bg-cinza-300/50",
               )}
@@ -260,18 +260,20 @@ export function PercursoEntrada() {
                   "h-10 w-1.5 rounded-pilula transition-[height,width] duration-300 ease-mind",
                   "group-hover:h-12 group-hover:w-2",
                   ativa && "h-12 w-2",
+                  "baixa:h-1.5! baixa:w-8! baixa:group-hover:w-12!",
+                  ativa && "baixa:w-12!",
                   corDoPilar[item.pilar].preenchimento,
                 )}
               />
               <span className="flex-1">
-                <span className="block font-bold">
+                <span className="block font-bold baixa:text-sm">
                   {item.nome} · {item.tema}
                 </span>
-                <span className="block text-sm text-cinza-100">
+                <span className="block text-sm text-cinza-100 baixa:text-xs">
                   {item.frase}
                 </span>
               </span>
-              <span aria-hidden className="flex items-end gap-1">
+              <span aria-hidden className="flex items-end gap-1 baixa:hidden">
                 {[0, 1, 2].map((passo) => (
                   <span
                     key={passo}
