@@ -54,10 +54,12 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { chamar, type CodigoErroBase } from "@/contrato/erros";
+import { formatarHora } from "@/lib/formato";
 import { useFiltroPrivacidade, type EstadoFiltro } from "@/privacidade/filtro";
 import { cn } from "@/lib/utils";
 
 type FalhaTutor = Extract<MensagemTutor, { tipo: "falhou" }>["causa"];
+type UsoTutor = Extract<MensagemTutor, { tipo: "uso" }>;
 
 const mensagemDaFalha: Readonly<Record<FalhaTutor, string>> = {
   limite_de_uso:
@@ -269,6 +271,45 @@ function SituacaoFiltro({
   );
 }
 
+/**
+ * O uso da janela de perguntas como progresso: discreto no começo, em
+ * destaque a partir de 80% e em alerta quando acaba.
+ */
+function MedidorUso({ uso }: { uso: UsoTutor }) {
+  const fracao = Math.min(1, uso.usadas / uso.limite);
+  const nivel = fracao >= 1 ? "fim" : fracao >= 0.8 ? "perto" : "folga";
+  const descricao = `${uso.usadas} de ${uso.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.renovaEm)}.`;
+  return (
+    <span
+      title={descricao}
+      className={cn(
+        "inline-flex items-center gap-2 text-xs",
+        nivel === "folga" ? "text-muted-foreground" : "font-bold",
+        nivel === "fim" && "text-destructive",
+      )}
+    >
+      <span className="sr-only">{descricao}</span>
+      <span
+        aria-hidden
+        className="h-1.5 w-12 overflow-hidden rounded-pilula bg-muted"
+      >
+        <span
+          style={{ width: `${fracao * 100}%` }}
+          className={cn(
+            "block h-full rounded-pilula transition-[width] duration-300 ease-mind",
+            nivel === "folga" && "bg-cinza-300",
+            nivel === "perto" && "bg-coral",
+            nivel === "fim" && "bg-destructive",
+          )}
+        />
+      </span>
+      <span aria-hidden>
+        {uso.usadas} de {uso.limite}
+      </span>
+    </span>
+  );
+}
+
 /** As etapas reais do tutor: uma linha viva enquanto responde, recolhidas depois. */
 function Etapas({
   troca,
@@ -343,7 +384,7 @@ export function PainelTutor({
   const [fase, setFase] = useState<"livre" | "protegendo" | "respondendo">(
     "livre",
   );
-  const [uso, setUso] = useState<string | null>(null);
+  const [uso, setUso] = useState<UsoTutor | null>(null);
   const [limiteEsgotado, setLimiteEsgotado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [falhaApagamento, setFalhaApagamento] = useState<Error | null>(null);
@@ -411,15 +452,15 @@ export function PainelTutor({
       for await (const mensagem of mensagens) {
         switch (mensagem.tipo) {
           case "etapa":
-            // O uso vai para o rodapé da caixa, não para a lista de etapas.
-            if (mensagem.fase === "limite") {
-              setUso(mensagem.mensagem);
-              break;
-            }
+            // O uso vem estruturado na mensagem `uso` e vai para o rodapé.
+            if (mensagem.fase === "limite") break;
             atualizar(chave, (troca) => ({
               ...troca,
               etapas: [...troca.etapas, mensagem.mensagem],
             }));
+            break;
+          case "uso":
+            setUso(mensagem);
             break;
           case "trecho":
             atualizar(chave, (troca) => ({
@@ -652,8 +693,10 @@ export function PainelTutor({
             <span className="font-bold">
               Você usou as perguntas desta hora.
             </span>{" "}
-            Elas voltam a liberar ao longo da próxima hora; sua pergunta ficou
-            na caixa.
+            {uso === null
+              ? "Elas voltam a liberar ao longo da próxima hora."
+              : `A próxima libera às ${formatarHora(uso.renovaEm)}.`}{" "}
+            Sua pergunta ficou na caixa.
           </p>
         ) : null}
         {estado.fase === "falhou" ? (
@@ -711,9 +754,7 @@ export function PainelTutor({
               protegendo={fase === "protegendo"}
             />
             <div className="flex shrink-0 items-center gap-2">
-              {uso === null ? null : (
-                <span className="text-xs text-muted-foreground">{uso}</span>
-              )}
+              {uso === null ? null : <MedidorUso uso={uso} />}
               <Button
                 type="submit"
                 size="icon"
