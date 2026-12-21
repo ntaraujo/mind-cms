@@ -619,9 +619,10 @@ export function PainelTutor({
       }
     }
     setFalhaApagamento(
-      new Error("Não foi possível confirmar a exclusão da conversa.", {
-        cause: causa,
-      }),
+      new Error(
+        `Não foi possível confirmar a exclusão da conversa: ${motivoDe(causa)}`,
+        { cause: causa },
+      ),
     );
   };
 
