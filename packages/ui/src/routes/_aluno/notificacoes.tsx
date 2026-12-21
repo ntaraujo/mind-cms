@@ -97,7 +97,13 @@ function TelaNotificacoes() {
       setErro(`Não conseguimos marcar como lida: ${resultado.mensagem}`);
       return;
     }
-    trocar(resultado.valor);
+    setItens((atuais) =>
+      atuais.map((item) =>
+        item.id === resultado.valor.id
+          ? { ...item, lidaEm: resultado.valor.lidaEm }
+          : item,
+      ),
+    );
   };
 
   const acaoRapida = async (notificacao: Notificacao) => {
