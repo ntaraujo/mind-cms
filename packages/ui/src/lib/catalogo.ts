@@ -2,6 +2,7 @@ import type {
   CursoId,
   CursoResumo,
   Jornada,
+  JornadaComCursos,
   MeuProgresso,
 } from "@mind/contrato";
 
@@ -14,10 +15,7 @@ export interface CursoComJornada {
 
 /** Junta, na tela, o que dois módulos donos devolvem: Conteúdo e Progresso. */
 export const indexarCatalogo = (
-  jornadas: readonly {
-    readonly jornada: Jornada;
-    readonly cursos: readonly CursoResumo[];
-  }[],
+  jornadas: readonly JornadaComCursos[],
 ): ReadonlyMap<CursoId, CursoComJornada> =>
   new Map(
     jornadas.flatMap(({ jornada, cursos }) =>
