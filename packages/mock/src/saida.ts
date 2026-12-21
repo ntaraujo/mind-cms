@@ -436,36 +436,6 @@ export class SaidaEventos {
     return resultado;
   }
 
-  reentregar(eventoId: EventoDominio["id"]) {
-    const entrega = this.#entregas.get(eventoId);
-    if (entrega === undefined) throw new Error("Evento sem entrega iniciada");
-    const anterior = this.conclusao(eventoId);
-    if (entrega.pendente) return anterior;
-    const sincronas = [...entrega.sincronas]
-      .filter(([, estado]) => estado === "falhou")
-      .map(([ouvinte]) => ouvinte);
-    const assincronas = [...entrega.assincronas]
-      .filter(([, estado]) => estado === "falhou")
-      .map(([ouvinte]) => ouvinte);
-    if (sincronas.length === 0 && assincronas.length === 0) return anterior;
-    const { promise, resolve } = Promise.withResolvers<ResultadoEntregaMock>();
-    entrega.pendente = true;
-    this.#resultados.set(eventoId, promise);
-    Effect.runSync(
-      Effect.try({
-        try: () => resolve(this.#entregar(entrega, sincronas, assincronas)),
-        catch: (causa): unknown => causa,
-      }).pipe(
-        Effect.catch((causa) =>
-          Effect.sync(() =>
-            resolve(this.#falhaDespacho(entrega.evento, causa)),
-          ),
-        ),
-      ),
-    );
-    return promise;
-  }
-
   criarHistoricoTutor() {
     return new CelulaHistoricoTutorMock(this);
   }
