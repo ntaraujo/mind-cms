@@ -16,15 +16,15 @@ import type {
   versoesDocumento,
 } from "../../servidor/modulos/conteudo/schema";
 import type { montarAgendaLumen } from "./agenda";
-import { montarAulaGravacaoDemonstracao } from "./aula-gravacao";
+import { montarAulasGravacaoDemonstracao } from "./aula-gravacao";
 import { montarAulasAoVivo } from "./aulas-ao-vivo";
 
 export const mapearAcervoParaPublicacao = (
   arquivos: ArquivosConteudo,
   agenda: ReturnType<typeof montarAgendaLumen>,
-  gravacao: Parameters<typeof montarAulaGravacaoDemonstracao>[1],
+  gravacao: Parameters<typeof montarAulasGravacaoDemonstracao>[1],
 ) => {
-  const publicacaoGravacao = montarAulaGravacaoDemonstracao(agenda, gravacao);
+  const publicacoesGravacao = montarAulasGravacaoDemonstracao(agenda, gravacao);
   const {
     jornadas,
     cursos,
@@ -35,16 +35,15 @@ export const mapearAcervoParaPublicacao = (
     publicacoesDocumento,
   } = lerAcervoInicial(arquivos, [
     ...montarAulasAoVivo(agenda),
-    publicacaoGravacao,
+    ...publicacoesGravacao,
   ]);
-  const sessaoConversas = agenda.sessoes.find(
-    ({ cursoId }) => cursoId === "curso-conversas-dificeis",
-  );
-  if (sessaoConversas === undefined)
-    throw new Error("Sessão de Conversas Difíceis ausente");
   return {
-    aulaPublicadaPosteriormenteId: sessaoConversas.aulaId,
-    aulaGravacaoPublicadaPosteriormenteId: publicacaoGravacao.aula.id,
+    aulasPublicadasPosteriormente: agenda.sessoes
+      .filter(({ cursoId }) => cursoId === "curso-conversas-dificeis")
+      .map(({ aulaId }) => aulaId),
+    aulasGravacaoPublicadasPosteriormente: publicacoesGravacao.map(
+      ({ aula }) => aula.id,
+    ),
     jornadas: jornadas.map(
       ({ id, ...dados }) =>
         ({ id, dados }) satisfies typeof jornadasConteudo.$inferInsert,

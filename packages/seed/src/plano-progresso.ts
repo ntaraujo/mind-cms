@@ -52,26 +52,24 @@ const instanteProgresso = (referencia: Date, dias: number) =>
 export const montarMarcosPublicacaoDemonstracao = (
   referencia: Date,
   agenda: AgendaDemonstracao,
-) => {
-  const decisao = agenda.sessoes.find(
-    (sessao) => sessao.id === "sessao-decidir-incompleto",
+) =>
+  agenda.sessoes.flatMap((sessao) =>
+    sessao.id === "sessao-decidir-incompleto"
+      ? [
+          {
+            aulaId: aulaIdSchema.parse(`${sessao.aulaId}-gravacao`),
+            publicadaEm: instanteProgresso(referencia, -23),
+          },
+        ]
+      : sessao.id === "sessao-conversas-ao-vivo"
+        ? [
+            {
+              aulaId: sessao.aulaId,
+              publicadaEm: instanteProgresso(referencia, -22),
+            },
+          ]
+        : [],
   );
-  const conversas = agenda.sessoes.find(
-    (sessao) => sessao.id === "sessao-conversas-ao-vivo",
-  );
-  if (decisao === undefined || conversas === undefined)
-    throw new Error("Sessões demonstrativas ausentes");
-  return [
-    {
-      aulaId: aulaIdSchema.parse(`${decisao.aulaId}-gravacao`),
-      publicadaEm: instanteProgresso(referencia, -23),
-    },
-    {
-      aulaId: conversas.aulaId,
-      publicadaEm: instanteProgresso(referencia, -22),
-    },
-  ];
-};
 
 export const projetarFatosProgressoIndividual = (
   referencia: Date,
@@ -90,70 +88,74 @@ export const projetarFatosProgressoIndividual = (
     ...historia.matriculas.map((item) => item.cursoSlug),
     ...historia.atividades.map((item) => item.cursoSlug),
   ]);
-  return [...slugs].map((slug) => {
+  return [...slugs].flatMap((slug) => {
     const cursoId = cursoIdSchema.parse(`curso-${slug}`);
-    const curso = cursos.find((item) => item.cursoId === cursoId);
-    if (curso === undefined)
-      throw new Error(`Curso publicado ausente: ${cursoId}`);
-    const datasMatricula = [
-      ...historia.matriculas.filter((item) => item.cursoSlug === slug),
-      ...historia.atividades.filter((item) => item.cursoSlug === slug),
-    ].map((item) => item.diasAtras);
-    const matriculadoEm = instanteProgresso(
-      referencia,
-      -Math.max(...datasMatricula),
-    );
-    const aulas = curso.aulas.map((aula, indice) => {
-      const atividades = historia.atividades
-        .filter((item) => item.cursoSlug === slug && item.aula === indice)
-        .toSorted((a, b) => b.diasAtras - a.diasAtras);
-      const primeira = atividades[0];
-      const conclusao =
-        aula.tipo === "ao_vivo"
-          ? undefined
-          : atividades.find(
-              (atividade) =>
-                aula.tipo === "texto" ||
-                atividade.fracaoVideo === null ||
-                atividade.fracaoVideo >= 0.8,
-            );
-      return {
-        aulaId: aula.aulaId,
-        ordemAula: indice + 1,
-        iniciadaEm:
-          primeira === undefined || aula.tipo === "ao_vivo"
-            ? null
-            : instanteProgresso(referencia, -primeira.diasAtras),
-        concluidaEm:
-          conclusao === undefined
-            ? null
-            : instanteProgresso(referencia, -conclusao.diasAtras),
-      };
-    });
-    const instantes = aulas
-      .flatMap((aula) => (aula.concluidaEm === null ? [] : [aula.concluidaEm]))
-      .sort();
-    const concluidaEm = instantes.find((instante) => {
-      const vigentes = aulas.filter((aula) => {
-        const marco = marcos.find((item) => item.aulaId === aula.aulaId);
-        return marco === undefined || marco.publicadaEm <= instante;
+    return cursos
+      .filter((item) => item.cursoId === cursoId)
+      .map((curso) => {
+        const datasMatricula = [
+          ...historia.matriculas.filter((item) => item.cursoSlug === slug),
+          ...historia.atividades.filter((item) => item.cursoSlug === slug),
+        ].map((item) => item.diasAtras);
+        const matriculadoEm = instanteProgresso(
+          referencia,
+          -Math.max(...datasMatricula),
+        );
+        const aulas = curso.aulas.map((aula, indice) => {
+          const atividades = historia.atividades
+            .filter((item) => item.cursoSlug === slug && item.aula === indice)
+            .toSorted((a, b) => b.diasAtras - a.diasAtras);
+          const primeira = atividades[0];
+          const conclusao =
+            aula.tipo === "ao_vivo"
+              ? undefined
+              : atividades.find(
+                  (atividade) =>
+                    aula.tipo === "texto" ||
+                    atividade.fracaoVideo === null ||
+                    atividade.fracaoVideo >= 0.8,
+                );
+          return {
+            aulaId: aula.aulaId,
+            ordemAula: indice + 1,
+            iniciadaEm:
+              primeira === undefined || aula.tipo === "ao_vivo"
+                ? null
+                : instanteProgresso(referencia, -primeira.diasAtras),
+            concluidaEm:
+              conclusao === undefined
+                ? null
+                : instanteProgresso(referencia, -conclusao.diasAtras),
+          };
+        });
+        const instantes = aulas
+          .flatMap((aula) =>
+            aula.concluidaEm === null ? [] : [aula.concluidaEm],
+          )
+          .sort();
+        const concluidaEm = instantes.find((instante) => {
+          const vigentes = aulas.filter((aula) => {
+            const marco = marcos.find((item) => item.aulaId === aula.aulaId);
+            return marco === undefined || marco.publicadaEm <= instante;
+          });
+          return (
+            vigentes.length > 0 &&
+            vigentes.every(
+              (aula) =>
+                aula.concluidaEm !== null && aula.concluidaEm <= instante,
+            )
+          );
+        });
+        return {
+          empresaId: historia.empresaId,
+          alunoId: historia.usuarioId,
+          cursoId,
+          jornadaId: curso.jornadaId,
+          matriculadoEm,
+          concluidaEm: concluidaEm === undefined ? null : concluidaEm,
+          aulas,
+        };
       });
-      return (
-        vigentes.length > 0 &&
-        vigentes.every(
-          (aula) => aula.concluidaEm !== null && aula.concluidaEm <= instante,
-        )
-      );
-    });
-    return {
-      empresaId: historia.empresaId,
-      alunoId: historia.usuarioId,
-      cursoId,
-      jornadaId: curso.jornadaId,
-      matriculadoEm,
-      concluidaEm: concluidaEm === undefined ? null : concluidaEm,
-      aulas,
-    };
   }) satisfies FatosProgressoDemonstracao;
 };
 
