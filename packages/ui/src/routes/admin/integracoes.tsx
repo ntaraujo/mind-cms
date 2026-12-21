@@ -60,14 +60,15 @@ export const Route = createFileRoute("/admin/integracoes")({
       cliente.identidade.chavesApi.listar(),
       cliente.integracoes.destinos.listar({}),
     ]);
-    // Integrações é dona das entregas; uma leitura por destino.
-    const entregas = await Promise.all(
+    // Integrações é dona das entregas; uma leitura por destino, que já volta
+    // junto do destino a que se refere.
+    const destinosComEntregas = await Promise.all(
       destinos.map(async (destino) => ({
-        destinoId: destino.id,
+        destino,
         entregas: await cliente.integracoes.entregas({ destinoId: destino.id }),
       })),
     );
-    return { chaves, destinos, entregas };
+    return { chaves, destinos: destinosComEntregas };
   },
   head: () => ({ meta: [{ title: "Integrações · Painel da empresa" }] }),
   component: TelaIntegracoes,
@@ -909,12 +910,9 @@ function NovoDestino() {
 }
 
 function TelaIntegracoes() {
-  const { chaves, destinos, entregas } = Route.useLoaderData();
+  const { chaves, destinos } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
-  const entregasPorDestino = new Map(
-    entregas.map((item) => [item.destinoId, item.entregas]),
-  );
 
   return (
     <div className="flex flex-col gap-8 pt-4 md:pt-6">
@@ -964,13 +962,7 @@ function TelaIntegracoes() {
           <p className="text-muted-foreground">Nenhum destino cadastrado.</p>
         ) : (
           <ul className="flex flex-col gap-4">
-            {destinos.map((destino) => {
-              const lista = entregasPorDestino.get(destino.id);
-              if (lista === undefined) {
-                throw new Error(
-                  `As entregas do destino ${destino.url} não voltaram`,
-                );
-              }
+            {destinos.map(({ destino, entregas: lista }) => {
               return (
                 <li
                   key={destino.id}
