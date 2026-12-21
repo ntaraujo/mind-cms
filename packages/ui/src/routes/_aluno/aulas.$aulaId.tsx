@@ -353,19 +353,20 @@ function TelaAula() {
     atualizar(aula.id, (atual) => ({ ...atual, concluindo: true, erro: null }));
     const falhar = (erro: Error) =>
       atualizar(aula.id, (atual) => ({ ...atual, concluindo: false, erro }));
-    const chamada = await resultadoDe(() =>
-      chamar(cliente.progresso.concluirAulaTexto({ aulaId: aula.id })),
+    const resultado = await chamar(
+      cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
     );
-    if (!chamada.ok) {
+    // Fora dos códigos de negócio (a rede, o servidor), não se sabe se a
+    // conclusão foi gravada: a tela pede para conferir antes de repetir.
+    if (!resultado.ok && resultado.codigo === "OUTRA_FALHA") {
       falhar(
         new Error(
           "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
-          { cause: chamada.falha },
+          { cause: resultado.erro },
         ),
       );
       return;
     }
-    const resultado = chamada.valor;
     if (!resultado.ok) {
       falhar(
         new Error(`Não conseguimos concluir a aula: ${resultado.mensagem}`, {

@@ -114,19 +114,12 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
     }
     // Toda falha do registro termina a leitura em "falhou" com a causa, em
     // vez de deixar a tela em "lendo" (§2.5).
-    const registro = await resultadoDe(() =>
-      chamar(
-        cliente.eventosAoVivo.registrarPresencaQr({
-          sessaoId: sessao.id,
-          codigoQr: codigo.data,
-        }),
-      ),
+    const resultado = await chamar(
+      cliente.eventosAoVivo.registrarPresencaQr({
+        sessaoId: sessao.id,
+        codigoQr: codigo.data,
+      }),
     );
-    if (!registro.ok) {
-      setLeitura({ fase: "falhou", motivo: motivoDe(registro.falha) });
-      return;
-    }
-    const resultado = registro.valor;
     setLeitura(
       resultado.ok
         ? { fase: "registrada", presenca: resultado.valor }
