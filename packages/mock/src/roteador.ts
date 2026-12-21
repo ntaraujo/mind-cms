@@ -12,6 +12,7 @@ import {
   sessaoNoPacote,
   type ContextoAutenticado,
   type AulaId,
+  type AtribuicoesRecomendacao,
   type ClienteContrato,
   type CursoId,
   type EventoAoVivoResumo,
@@ -20,7 +21,6 @@ import {
   type Jornada,
   type Origem,
   type PerfilAluno,
-  type Sobrescrita,
   type UsuarioId,
 } from "@mind/contrato";
 
@@ -153,17 +153,21 @@ export const criarMockComUpload = (
     contasIniciais.map(pessoaMock),
     saida,
   );
-  const origemConfigurada = (reg: Sobrescrita): Origem => ({
-    camada: reg.alvo.camada,
+  const origemConfigurada = ({
+    origem,
+    textoVisivel,
+  }: Pick<
+    AtribuicoesRecomendacao["prioridades"][number],
+    "origem" | "textoVisivel"
+  >): Origem => ({
+    camada: origem.camada,
     definidaPor:
-      reg.origem.tipo === "usuario"
-        ? estado.aluno(reg.origem.usuarioId).usuario.nome
-        : reg.origem.tipo === "chaveApi"
-          ? "Integração da empresa"
-          : reg.alvo.camada === "global"
-            ? "Configuração da plataforma"
-            : estado.nomeDaEmpresa(reg.alvo.empresaId),
-    textoVisivel: reg.textoVisivel,
+      origem.tipo === "chaveApi"
+        ? "Integração da empresa"
+        : origem.camada === "global"
+          ? "Configuração da plataforma"
+          : "Configuração da empresa",
+    textoVisivel,
   });
   const perfis = criarMockPerfilInicial(
     catalogo,
@@ -321,24 +325,15 @@ export const criarMockComUpload = (
 
   const priorizados = (
     candidatos: readonly CursoCatalogo[],
-    atribuicoes: readonly Sobrescrita[],
+    atribuicoes: AtribuicoesRecomendacao,
   ) => {
     const lista: { cursoId: CursoId; motivo: string | null; origem: Origem }[] =
       [];
-    const prioridades = atribuicoes
-      .flatMap((reg) =>
-        reg.dado.chave === "prioridadeTrilha"
-          ? [
-              {
-                reg,
-                objeto: reg.dado.valor.objeto,
-                prioridade: reg.dado.valor.prioridade,
-              },
-            ]
-          : [],
-      )
-      .sort((a, b) => b.prioridade - a.prioridade);
-    for (const { reg, objeto } of prioridades) {
+    const prioridades = [...atribuicoes.prioridades].sort(
+      (a, b) => b.prioridade - a.prioridade,
+    );
+    for (const atribuicao of prioridades) {
+      const { objeto } = atribuicao;
       for (const curso of candidatos) {
         const corresponde =
           objeto.tipo === "curso"
@@ -351,8 +346,8 @@ export const criarMockComUpload = (
           continue;
         lista.push({
           cursoId: curso.base.id,
-          motivo: reg.textoVisivel,
-          origem: origemConfigurada(reg),
+          motivo: atribuicao.textoVisivel,
+          origem: origemConfigurada(atribuicao),
         });
       }
     }
@@ -362,7 +357,7 @@ export const criarMockComUpload = (
   const recomendados = (
     usuario: PessoaMock,
     excluir: ReadonlySet<CursoId>,
-    atribuicoes: readonly Sobrescrita[],
+    atribuicoes: AtribuicoesRecomendacao,
   ) => {
     const registros = estado.registros(usuario.id);
     const naoIniciado = (curso: CursoCatalogo) =>
@@ -424,22 +419,21 @@ export const criarMockComUpload = (
     usuario: PessoaMock,
     agora: Date,
     agenda: AgendaFutura,
-    atribuicoes: readonly Sobrescrita[],
+    atribuicoes: AtribuicoesRecomendacao,
   ): InicioAluno => {
     const visiveis = cursosVisiveis(usuario);
     const registros = estado.registros(usuario.id);
 
-    const obrigatorios = atribuicoes.flatMap(
-      (reg): InicioAluno["obrigatorios"][number][] => {
-        if (reg.dado.chave !== "trilhaObrigatoria") return [];
-        const { objeto, prazoEm } = reg.dado.valor;
+    const obrigatorios = atribuicoes.obrigatorios.flatMap(
+      (atribuicao): InicioAluno["obrigatorios"][number][] => {
+        const { objeto, prazoEm } = atribuicao;
         const curso = visiveis.find((item) => item.base.id === objeto.cursoId);
         if (curso === undefined || concluido(usuario, curso)) return [];
         return [
           {
             cursoId: objeto.cursoId,
             prazo: prazoEm,
-            origem: origemConfigurada(reg),
+            origem: origemConfigurada(atribuicao),
           },
         ];
       },
@@ -543,6 +537,7 @@ export const criarMockComUpload = (
     const atribuicoes = mockConfiguracao.efetivas(
       usuario.empresaId,
       usuario.id,
+      null,
       agora,
     );
     const dados = inicio(usuario, agora, agenda, atribuicoes);
@@ -557,7 +552,10 @@ export const criarMockComUpload = (
     for (const item of priorizados(cursosVisiveis(usuario), atribuicoes)) {
       incluir(item.cursoId, item.origem);
     }
-    for (const item of recomendados(usuario, vistos, [])) {
+    for (const item of recomendados(usuario, vistos, {
+      obrigatorios: [],
+      prioridades: [],
+    })) {
       incluir(item.cursoId, item.origem);
     }
     for (const curso of cursosVisiveis(usuario)) {
@@ -576,7 +574,7 @@ export const criarMockComUpload = (
       usuario,
       agora,
       await agendaFuturaDoAluno(usuario.empresaId, agora),
-      mockConfiguracao.efetivas(usuario.empresaId, usuario.id, agora),
+      mockConfiguracao.efetivas(usuario.empresaId, usuario.id, null, agora),
     );
   const projetarOrdem = async (usuario: PessoaMock, agora: Date) =>
     ordemCatalogo(

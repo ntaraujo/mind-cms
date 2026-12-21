@@ -7,6 +7,7 @@ import {
   cursoIdSchema,
   empresaIdSchema,
   objetoDaSobrescrita,
+  resolverAtribuicoesRecomendacao,
   resolverCadeiasConfiguracao,
   resolverEscalar,
   resolverMinhaConfiguracao,
@@ -128,12 +129,17 @@ export const criarMockConfiguracao = (
     );
   };
 
-  const efetivas = (empresaId: EmpresaId, alunoId: UsuarioId, agora: Date) => {
-    const contexto = { empresaId, recorte: null, alunoId };
-    return [
-      ...resolver({ chave: "prioridadeTrilha", contexto }, agora.getTime()),
-      ...resolver({ chave: "trilhaObrigatoria", contexto }, agora.getTime()),
-    ].flatMap(({ vencedora }) => ("id" in vencedora ? [vencedora] : []));
+  const efetivas = (
+    empresaId: EmpresaId,
+    alunoId: UsuarioId,
+    recorte: ContextoConfiguracao["recorte"],
+    agora: Date,
+  ) => {
+    const contexto = { empresaId, recorte, alunoId };
+    return resolverAtribuicoesRecomendacao(
+      candidatos(contexto),
+      agora.getTime(),
+    );
   };
 
   const lerBemEstarLigado: LerBemEstarLigado = async ({ empresaId }) => {

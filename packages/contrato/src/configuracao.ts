@@ -214,6 +214,42 @@ const minhaConfiguracaoSchema = z.strictObject({
 });
 export type MinhaConfiguracao = z.infer<typeof minhaConfiguracaoSchema>;
 
+const origemAtribuicaoSchema = z.strictObject({
+  camada: z.union([
+    alvoGlobalConfiguracaoSchema.shape.camada,
+    ...alvoDaEmpresaConfiguracaoSchema.options.map((alvo) => alvo.shape.camada),
+  ]),
+  tipo: z.union(
+    origemSobrescritaSchema.options.map((origem) => origem.shape.tipo),
+  ),
+});
+
+export const atribuicoesRecomendacaoSchema = z.strictObject({
+  obrigatorios: z
+    .array(
+      valorObrigatoriaSchema.shape.valor.extend({
+        origem: origemAtribuicaoSchema,
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+  prioridades: z
+    .array(
+      valorPrioridadeSchema.shape.valor.extend({
+        origem: origemAtribuicaoSchema,
+        textoVisivel: textoConfiguracaoVisivel,
+      }),
+    )
+    .readonly(),
+});
+export type AtribuicoesRecomendacao = z.infer<
+  typeof atribuicoesRecomendacaoSchema
+>;
+export type LerAtribuicoesRecomendacao = (
+  contexto: ContextoAutenticado,
+  recorte: ContextoConfiguracao["recorte"],
+) => Promise<AtribuicoesRecomendacao>;
+
 export const chavesMinhaConfiguracao: readonly ChaveConfiguracao[] = [
   "metaSemanalPadrao",
   "limiteConclusaoVideo",
@@ -422,6 +458,50 @@ export const resolverMinhaConfiguracao = (
         dado.chave === "prioridadeTrilha"
           ? [{ ...dado.valor, textoVisivel }]
           : [],
+    ),
+  };
+};
+
+export const resolverAtribuicoesRecomendacao = (
+  registros: readonly SobrescritaConfiguracao[],
+  agora: number,
+): AtribuicoesRecomendacao => {
+  const vencedoras = (chave: "trilhaObrigatoria" | "prioridadeTrilha") =>
+    resolverCadeiasConfiguracao(
+      chave,
+      registros.filter((registro) => registro.dado.chave === chave),
+      agora,
+    ).map(({ vencedora }) => vencedora);
+  return {
+    obrigatorios: vencedoras("trilhaObrigatoria").flatMap((vencedora) =>
+      vencedora.dado.chave === "trilhaObrigatoria" &&
+      vencedora.alvo.camada !== "padrao"
+        ? [
+            {
+              ...vencedora.dado.valor,
+              origem: {
+                camada: vencedora.alvo.camada,
+                tipo: vencedora.origem.tipo,
+              },
+              textoVisivel: vencedora.textoVisivel,
+            },
+          ]
+        : [],
+    ),
+    prioridades: vencedoras("prioridadeTrilha").flatMap((vencedora) =>
+      vencedora.dado.chave === "prioridadeTrilha" &&
+      vencedora.alvo.camada !== "padrao"
+        ? [
+            {
+              ...vencedora.dado.valor,
+              origem: {
+                camada: vencedora.alvo.camada,
+                tipo: vencedora.origem.tipo,
+              },
+              textoVisivel: vencedora.textoVisivel,
+            },
+          ]
+        : [],
     ),
   };
 };

@@ -6,11 +6,13 @@ import {
   eventoDominioIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverAtribuicoesRecomendacao,
   resolverEscalar,
   resolverMinhaConfiguracao,
   sobrescritaIdSchema,
   type AlvoConfiguracao,
   type ContextoAutenticado,
+  type ContextoConfiguracao,
   type FiltroSobrescritas,
   type GravarSobrescrita,
   type RemoverSobrescrita,
@@ -134,6 +136,37 @@ export const lerMinhaConfiguracao = (
             ),
           );
         return resolverMinhaConfiguracao(
+          linhas.map(({ id, registro }) => ({ id, ...registro })),
+          agora,
+        );
+      }),
+    );
+  });
+
+export const lerAtribuicoesRecomendacao = (
+  credencial: ContextoAutenticado,
+  recorte: ContextoConfiguracao["recorte"],
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(credencial, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        const alvos = alvosDaConfiguracao({
+          empresaId: credencial.empresaId,
+          alunoId: credencial.usuarioId,
+          recorte,
+        });
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              inArray(tabela.chave, ["trilhaObrigatoria", "prioridadeTrilha"]),
+              or(...alvos.map(mesmoAlvo)),
+            ),
+          );
+        return resolverAtribuicoesRecomendacao(
           linhas.map(({ id, registro }) => ({ id, ...registro })),
           agora,
         );
