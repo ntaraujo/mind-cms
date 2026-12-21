@@ -23,9 +23,11 @@ import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   params: {
-    parse: (params) => ({
-      eventoId: eventoAoVivoIdSchema.parse(params.eventoId),
-    }),
+    parse: (params) => {
+      const eventoId = eventoAoVivoIdSchema.safeParse(params.eventoId);
+      if (!eventoId.success) throw notFound();
+      return { eventoId: eventoId.data };
+    },
     stringify: (params) => ({ eventoId: params.eventoId }),
   },
   loader: async ({ context: { cliente }, params }) => {
