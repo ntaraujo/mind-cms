@@ -12,6 +12,7 @@ import {
   type EventoDaEmpresa,
   type UsuarioId,
 } from "@mind/contrato";
+import { Effect } from "effect";
 
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
@@ -157,157 +158,190 @@ export const criarMockIntegracoes = (
   const rotas = integracoesContrato;
   return {
     receberSinal: comChaveApi(rotas.receberSinal).handler(
-      ({ context, input, errors }) => {
-        if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
-          registrarNegacao(context.empresaId, null, "integracoes.receberSinal");
-          throw errors.SEM_PERMISSAO();
-        }
-        const payload: Extract<
-          EventoDaEmpresa,
-          { tipo: "sinal.recebido" }
-        >["payload"] = {
-          ...input,
-          origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
-        };
-        sinais.push({ empresaId: context.empresaId, payload });
-        const recebido = saida.registrar(context.empresaId, new Date(), {
-          tipo: "sinal.recebido",
-          payload,
-        });
-        return { eventoId: recebido.evento.id };
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
+              registrarNegacao(
+                context.empresaId,
+                null,
+                "integracoes.receberSinal",
+              );
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            const payload: Extract<
+              EventoDaEmpresa,
+              { tipo: "sinal.recebido" }
+            >["payload"] = {
+              ...input,
+              origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
+            };
+            sinais.push({ empresaId: context.empresaId, payload });
+            const recebido = saida.registrar(context.empresaId, new Date(), {
+              tipo: "sinal.recebido",
+              payload,
+            });
+            return { eventoId: recebido.evento.id };
+          }),
+        ),
     ),
 
     destinos: {
       listar: comSessaoOuChaveApi(rotas.destinos.listar).handler(
-        ({ context: { credencial }, errors }) => {
-          if (!autorizar(credencial, "ler", "integracoes.destinos.listar")) {
-            throw errors.SEM_PERMISSAO();
-          }
-          return [...destinos.values()]
-            .filter(
-              ({ empresaId }) => empresaId === credencial.contexto.empresaId,
-            )
-            .map(({ destino }) => destino)
-            .sort(
-              (a, b) =>
-                b.criadoEm.localeCompare(a.criadoEm) ||
-                a.id.localeCompare(b.id),
-            );
-        },
+        ({ context: { credencial }, errors }) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              if (
+                !autorizar(credencial, "ler", "integracoes.destinos.listar")
+              ) {
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
+              return [...destinos.values()]
+                .filter(
+                  ({ empresaId }) =>
+                    empresaId === credencial.contexto.empresaId,
+                )
+                .map(({ destino }) => destino)
+                .sort(
+                  (a, b) =>
+                    b.criadoEm.localeCompare(a.criadoEm) ||
+                    a.id.localeCompare(b.id),
+                );
+            }),
+          ),
       ),
       cadastrar: autenticada(rotas.destinos.cadastrar).handler(
-        ({ context, input, errors }) => {
-          if (!context.papeis.includes("admin")) {
-            registrarNegacao(
-              context.empresaId,
-              context.usuarioId,
-              "integracoes.destinos.cadastrar",
-            );
-            throw errors.SEM_PERMISSAO();
-          }
-          const destino: DestinoWebhook = {
-            id: destinoWebhookIdSchema.parse(crypto.randomUUID()),
-            url: input.url,
-            eventos: [
-              ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
-            ],
-            criadoEm: new Date().toISOString(),
-          };
-          // O mock valida a entrada, mas nunca retém a chave: não entrega webhooks.
-          destinos.set(destino.id, {
-            empresaId: context.empresaId,
-            destino,
-            entregas: [],
-          });
-          return destino;
-        },
+        ({ context, input, errors }) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              if (!context.papeis.includes("admin")) {
+                registrarNegacao(
+                  context.empresaId,
+                  context.usuarioId,
+                  "integracoes.destinos.cadastrar",
+                );
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
+              const destino: DestinoWebhook = {
+                id: destinoWebhookIdSchema.parse(crypto.randomUUID()),
+                url: input.url,
+                eventos: [
+                  ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
+                ],
+                criadoEm: new Date().toISOString(),
+              };
+              // O mock valida a entrada, mas nunca retém a chave: não entrega webhooks.
+              destinos.set(destino.id, {
+                empresaId: context.empresaId,
+                destino,
+                entregas: [],
+              });
+              return destino;
+            }),
+          ),
       ),
       rotacionarSegredo: autenticada(rotas.destinos.rotacionarSegredo).handler(
-        ({ context, input, errors }) => {
-          const recurso = "integracoes.destinos.rotacionarSegredo";
-          if (!context.papeis.includes("admin")) {
-            registrarNegacao(context.empresaId, context.usuarioId, recurso);
-            throw errors.SEM_PERMISSAO();
-          }
-          const registro = proprio(context.empresaId, input.destinoId);
-          if (registro === undefined) {
-            registrarNegacao(context.empresaId, context.usuarioId, recurso);
-            throw errors.NAO_ENCONTRADO();
-          }
-          return registro.destino;
-        },
+        ({ context, input, errors }) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              const recurso = "integracoes.destinos.rotacionarSegredo";
+              if (!context.papeis.includes("admin")) {
+                registrarNegacao(context.empresaId, context.usuarioId, recurso);
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
+              const registro = proprio(context.empresaId, input.destinoId);
+              if (registro === undefined) {
+                registrarNegacao(context.empresaId, context.usuarioId, recurso);
+                return yield* Effect.fail(errors.NAO_ENCONTRADO());
+              }
+              return registro.destino;
+            }),
+          ),
       ),
       alterarEventos: comSessaoOuChaveApi(
         rotas.destinos.alterarEventos,
-      ).handler(({ context: { credencial }, input, errors }) => {
-        if (
-          !autorizar(
-            credencial,
-            "gerenciar",
-            "integracoes.destinos.alterarEventos",
-          )
-        ) {
-          throw errors.SEM_PERMISSAO();
-        }
-        const registro = proprio(
-          credencial.contexto.empresaId,
-          input.destinoId,
-        );
-        if (registro === undefined) {
-          registrarDestinoInexistente(
-            credencial,
-            "integracoes.destinos.alterarEventos",
-          );
-          throw errors.NAO_ENCONTRADO();
-        }
-        const destino = {
-          ...registro.destino,
-          eventos: [
-            ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
-          ],
-        };
-        destinos.set(destino.id, { ...registro, destino });
-        return destino;
-      }),
-      remover: comSessaoOuChaveApi(rotas.destinos.remover).handler(
-        ({ context: { credencial }, input, errors }) => {
-          if (
-            !autorizar(credencial, "gerenciar", "integracoes.destinos.remover")
-          ) {
-            throw errors.SEM_PERMISSAO();
-          }
-          const registro = proprio(
-            credencial.contexto.empresaId,
-            input.destinoId,
-          );
-          if (registro === undefined) {
-            registrarDestinoInexistente(
-              credencial,
-              "integracoes.destinos.remover",
+      ).handler(({ context: { credencial }, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (
+              !autorizar(
+                credencial,
+                "gerenciar",
+                "integracoes.destinos.alterarEventos",
+              )
+            ) {
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            const registro = proprio(
+              credencial.contexto.empresaId,
+              input.destinoId,
             );
-            throw errors.NAO_ENCONTRADO();
-          }
-          destinos.delete(input.destinoId);
-          return registro.destino;
-        },
+            if (registro === undefined) {
+              registrarDestinoInexistente(
+                credencial,
+                "integracoes.destinos.alterarEventos",
+              );
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            }
+            const destino = {
+              ...registro.destino,
+              eventos: [
+                ...new Set<DestinoWebhook["eventos"][number]>(input.eventos),
+              ],
+            };
+            destinos.set(destino.id, { ...registro, destino });
+            return destino;
+          }),
+        ),
+      ),
+      remover: comSessaoOuChaveApi(rotas.destinos.remover).handler(
+        ({ context: { credencial }, input, errors }) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              if (
+                !autorizar(
+                  credencial,
+                  "gerenciar",
+                  "integracoes.destinos.remover",
+                )
+              ) {
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
+              const registro = proprio(
+                credencial.contexto.empresaId,
+                input.destinoId,
+              );
+              if (registro === undefined) {
+                registrarDestinoInexistente(
+                  credencial,
+                  "integracoes.destinos.remover",
+                );
+                return yield* Effect.fail(errors.NAO_ENCONTRADO());
+              }
+              destinos.delete(input.destinoId);
+              return registro.destino;
+            }),
+          ),
       ),
     },
     entregas: comSessaoOuChaveApi(rotas.entregas).handler(
-      ({ context: { credencial }, input, errors }) => {
-        if (!autorizar(credencial, "ler", "integracoes.entregas")) {
-          throw errors.SEM_PERMISSAO();
-        }
-        const registro = proprio(
-          credencial.contexto.empresaId,
-          input.destinoId,
-        );
-        if (registro === undefined) {
-          registrarDestinoInexistente(credencial, "integracoes.entregas");
-          throw errors.NAO_ENCONTRADO();
-        }
-        return registro.entregas;
-      },
+      ({ context: { credencial }, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!autorizar(credencial, "ler", "integracoes.entregas")) {
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            const registro = proprio(
+              credencial.contexto.empresaId,
+              input.destinoId,
+            );
+            if (registro === undefined) {
+              registrarDestinoInexistente(credencial, "integracoes.entregas");
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            }
+            return registro.entregas;
+          }),
+        ),
     ),
   };
 };

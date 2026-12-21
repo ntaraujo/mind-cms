@@ -73,7 +73,7 @@ export const montarHistoriaDemonstracao = (
       },
       turmaDemonstracao,
     );
-    const publicacao = mapearAcervoParaPublicacao(
+    const publicacao = yield* mapearAcervoParaPublicacao(
       acervo,
       agenda,
       meios.gravacao,

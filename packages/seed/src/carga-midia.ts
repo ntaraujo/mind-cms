@@ -25,7 +25,7 @@ export class ReferenciaMidiaInvalida extends Data.TaggedError(
 }> {}
 
 export const montarMidiasDemonstracao = (
-  publicacao: ReturnType<typeof mapearAcervoParaPublicacao>,
+  publicacao: Effect.Success<ReturnType<typeof mapearAcervoParaPublicacao>>,
   referencia: Date,
   nomesArquivos: ReadonlyMap<ArquivoMidiaId, string>,
   gravacao: GravacaoDemonstracao,
