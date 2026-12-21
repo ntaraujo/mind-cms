@@ -2,10 +2,18 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 
 export default defineConfig({
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    // O onnxruntime-web, por padrão, embute no pacote o runtime asyncify
+    // (26 MB, só para WebGPU), que passa do limite de 25 MiB por arquivo dos
+    // assets da Cloudflare. Com esta condição ele usa a versão que busca o
+    // runtime só pelos caminhos de env.backends.onnx.wasm.wasmPaths, que o
+    // filtro.worker.ts aponta para a variante simples (14 MB).
+    conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions],
+  },
   server: { port: 3000 },
   plugins: [
     tailwindcss(),
