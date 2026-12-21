@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Effect } from "effect";
+import { Console, Data, Effect } from "effect";
 import { Client, Pool } from "pg";
 
 import {
@@ -9,7 +9,6 @@ import {
   portaPostgresLocal,
 } from "./config-local";
 
-const database = nomeBancoDaIssue(process.env["MIND_ISSUE"]);
 const conexaoAdmin = {
   host: hostPostgresLocal,
   port: portaPostgresLocal,
@@ -19,42 +18,45 @@ const conexaoAdmin = {
 };
 
 /** Falha de uma etapa da recriação do banco local, com a causa original. */
-class FalhaResetLocal extends Error {
-  readonly _tag = "FalhaResetLocal";
-  constructor(
-    readonly etapa:
-      | "conectar_admin"
-      | "recriar_banco"
-      | "encerrar_admin"
-      | "aplicar_migrations"
-      | "encerrar_pool",
-    cause: unknown,
-  ) {
-    super(`Falha ao recriar o banco local: ${etapa}`, { cause });
-  }
-}
+class FalhaResetLocal extends Data.TaggedError("FalhaResetLocal")<{
+  readonly etapa:
+    | "conectar_admin"
+    | "apagar_banco"
+    | "criar_banco"
+    | "encerrar_admin"
+    | "aplicar_migrations"
+    | "encerrar_pool";
+  readonly causa: unknown;
+}> {}
 
-const naEtapa = (etapa: FalhaResetLocal["etapa"]) => (cause: unknown) =>
-  new FalhaResetLocal(etapa, cause);
+const naEtapa = (etapa: FalhaResetLocal["etapa"]) => (causa: unknown) =>
+  new FalhaResetLocal({ etapa, causa });
 
 const admin = new Client({ ...conexaoAdmin, database: "postgres" });
 
+// A recriação da carga de demonstração importa este arquivo e espera o fim da
+// avaliação do módulo: por isso o efeito roda aqui no nível do módulo.
 await Effect.runPromise(
   Effect.gen(function* () {
+    const database = yield* nomeBancoDaIssue(process.env["MIND_ISSUE"]);
     yield* Effect.acquireUseRelease(
       Effect.tryPromise({
         try: () => admin.connect(),
         catch: naEtapa("conectar_admin"),
       }),
+      // O nome tem alfabeto fixo (prefixo + número) e nunca designa o banco integrado.
       () =>
         Effect.tryPromise({
-          try: async () => {
-            // O nome tem alfabeto fixo (prefixo + número) e nunca designa o banco integrado.
-            await admin.query(`DROP DATABASE IF EXISTS "${database}"`);
-            await admin.query(`CREATE DATABASE "${database}"`);
-          },
-          catch: naEtapa("recriar_banco"),
-        }),
+          try: () => admin.query(`DROP DATABASE IF EXISTS "${database}"`),
+          catch: naEtapa("apagar_banco"),
+        }).pipe(
+          Effect.andThen(
+            Effect.tryPromise({
+              try: () => admin.query(`CREATE DATABASE "${database}"`),
+              catch: naEtapa("criar_banco"),
+            }),
+          ),
+        ),
       () =>
         Effect.tryPromise({
           try: () => admin.end(),
@@ -84,7 +86,8 @@ await Effect.runPromise(
           catch: naEtapa("encerrar_pool"),
         }),
     );
+    yield* Console.log(
+      `Banco local ${database} recriado e migrations aplicadas.`,
+    );
   }),
 );
-
-console.log(`Banco local ${database} recriado e migrations aplicadas.`);

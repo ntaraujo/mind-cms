@@ -77,7 +77,7 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
-        const origem = origemPostgresLocal(nomeBancoDaIssue(issue));
+        const origem = origemPostgresLocal(yield* nomeBancoDaIssue(issue));
         return yield* Cloudflare.Hyperdrive.Connection("ConexaoBanco", {
           origin: origem,
           dev: origem,
