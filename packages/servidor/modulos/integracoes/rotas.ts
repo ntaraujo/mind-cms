@@ -55,102 +55,154 @@ export const criarRotasIntegracoes = (
 
   const auditar = (credencial: CredencialGestao, recurso: string) => {
     const { empresaId, usuarioId } = contextoDaCredencial(credencial);
-    return Effect.runPromise(
-      executar({ empresaId, usuarioId }, (transacao) =>
-        Effect.gen(function* () {
-          const agora = yield* Clock.currentTimeMillis;
-          yield* transacao.registrarEvento({
-            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-            tipo: "auditoria.registro_solicitado",
-            empresa: empresaId,
-            versao: 1,
-            ocorridoEm: new Date(agora).toISOString(),
-            payload: { usuarioId, acao: "acesso_negado", recurso },
-          });
-        }),
-      ),
+    return executar({ empresaId, usuarioId }, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        yield* transacao.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "auditoria.registro_solicitado",
+          empresa: empresaId,
+          versao: 1,
+          ocorridoEm: new Date(agora).toISOString(),
+          payload: { usuarioId, acao: "acesso_negado", recurso },
+        });
+      }),
     );
   };
+
+  /** Registra a negação na auditoria e falha com o erro dado. */
+  const negar = <F>(
+    credencial: CredencialGestao,
+    recurso: string,
+    falha: () => F,
+  ) => auditar(credencial, recurso).pipe(Effect.andThen(Effect.fail(falha())));
+
+  const exigirPermissao = <F>(
+    credencial: CredencialGestao,
+    escopo: "ler" | "gerenciar",
+    recurso: string,
+    semPermissao: () => F,
+  ) =>
+    permitida(credencial, escopo)
+      ? Effect.void
+      : negar(credencial, recurso, semPermissao);
+
+  /** O destino encontrado, ou a negação auditada com `NAO_ENCONTRADO`. */
+  const encontrado = <A, F>(
+    credencial: CredencialGestao,
+    recurso: string,
+    valor: A | null | undefined,
+    naoEncontrado: () => F,
+  ) =>
+    valor === null || valor === undefined
+      ? negar(credencial, recurso, naoEncontrado)
+      : Effect.succeed(valor);
 
   const operar = <A, E>(
     credencial: CredencialGestao,
     corpo: (tx: TransacaoComContexto) => Effect.Effect<A, E>,
-  ) => Effect.runPromise(executar(contextoDaCredencial(credencial), corpo));
+  ) => executar(contextoDaCredencial(credencial), corpo);
+
+  const protecaoIndisponivel = () =>
+    Effect.fail(
+      new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
+        ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
+        defined: true,
+      }),
+    );
 
   const r = integracoesContrato;
   return {
     receberSinal: comChaveApi(r.receberSinal).handler(
-      async ({ context, input, errors }) => {
+      ({ context, input, errors }) => {
         const credencial: CredencialGestao = {
           tipo: "chave-api",
           contexto: context,
         };
-        if (!context.escopos.includes(integracoesEscoposApi.sinais)) {
-          await auditar(credencial, "integracoes.receberSinal");
-          throw errors.SEM_PERMISSAO();
-        }
-        return operar(credencial, (tx) =>
-          Effect.gen(function* () {
-            const id = eventoDominioIdSchema.parse(crypto.randomUUID());
-            const recebidoEm = new Date(
-              yield* Clock.currentTimeMillis,
-            ).toISOString();
-            const payload = {
-              ...input,
-              origem: { tipo: "integracao", chaveApiId: context.chaveApiId },
-            } satisfies Extract<
-              Extract<EventoDaEmpresa, { tipo: "sinal.recebido" }>["payload"],
-              { origem: { tipo: "integracao" } }
-            >;
-            yield* tx.consultas.insert(sinaisIntegracao).values({
-              empresaId: context.empresaId,
-              eventoId: id,
-              recebidoEm,
-              validadeAte: input.validoAte,
-              payload,
-            });
-            yield* tx.registrarEvento({
-              id,
-              tipo: "sinal.recebido",
-              versao: 1,
-              empresa: context.empresaId,
-              ocorridoEm: recebidoEm,
-              payload,
-            });
-            return { eventoId: id };
-          }),
+        return Effect.runPromise(
+          (context.escopos.includes(integracoesEscoposApi.sinais)
+            ? Effect.void
+            : negar(credencial, "integracoes.receberSinal", () =>
+                errors.SEM_PERMISSAO(),
+              )
+          ).pipe(
+            Effect.andThen(
+              operar(credencial, (tx) =>
+                Effect.gen(function* () {
+                  const id = eventoDominioIdSchema.parse(crypto.randomUUID());
+                  const recebidoEm = new Date(
+                    yield* Clock.currentTimeMillis,
+                  ).toISOString();
+                  const payload = {
+                    ...input,
+                    origem: {
+                      tipo: "integracao",
+                      chaveApiId: context.chaveApiId,
+                    },
+                  } satisfies Extract<
+                    Extract<
+                      EventoDaEmpresa,
+                      { tipo: "sinal.recebido" }
+                    >["payload"],
+                    { origem: { tipo: "integracao" } }
+                  >;
+                  yield* tx.consultas.insert(sinaisIntegracao).values({
+                    empresaId: context.empresaId,
+                    eventoId: id,
+                    recebidoEm,
+                    validadeAte: input.validoAte,
+                    payload,
+                  });
+                  yield* tx.registrarEvento({
+                    id,
+                    tipo: "sinal.recebido",
+                    versao: 1,
+                    empresa: context.empresaId,
+                    ocorridoEm: recebidoEm,
+                    payload,
+                  });
+                  return { eventoId: id };
+                }),
+              ),
+            ),
+          ),
         );
       },
     ),
 
     destinos: {
       listar: comSessaoOuChaveApi(r.destinos.listar).handler(
-        async ({ context: { credencial }, errors }) => {
-          if (!permitida(credencial, "ler")) {
-            await auditar(credencial, "integracoes.destinos.listar");
-            throw errors.SEM_PERMISSAO();
-          }
-          return operar(credencial, listarDestinos);
-        },
+        ({ context: { credencial }, errors }) =>
+          Effect.runPromise(
+            exigirPermissao(
+              credencial,
+              "ler",
+              "integracoes.destinos.listar",
+              () => errors.SEM_PERMISSAO(),
+            ).pipe(Effect.andThen(operar(credencial, listarDestinos))),
+          ),
       ),
       cadastrar: autenticada(r.destinos.cadastrar).handler(
-        async ({ context, input, errors }) => {
+        ({ context, input, errors }) => {
           const credencial: CredencialGestao = {
             tipo: "sessao",
             contexto: context,
           };
-          if (!permitida(credencial, "gerenciar")) {
-            await auditar(credencial, "integracoes.destinos.cadastrar");
-            throw errors.SEM_PERMISSAO();
-          }
-          return operar(credencial, (tx) =>
-            cadastrarDestino(tx, context.empresaId, input, protecao).pipe(
-              Effect.catchTag("ProtecaoWebhookIndisponivel", () =>
-                Effect.fail(
-                  new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
-                    ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
-                    defined: true,
-                  }),
+          return Effect.runPromise(
+            exigirPermissao(
+              credencial,
+              "gerenciar",
+              "integracoes.destinos.cadastrar",
+              () => errors.SEM_PERMISSAO(),
+            ).pipe(
+              Effect.andThen(
+                operar(credencial, (tx) =>
+                  cadastrarDestino(tx, context.empresaId, input, protecao).pipe(
+                    Effect.catchTag(
+                      "ProtecaoWebhookIndisponivel",
+                      protecaoIndisponivel,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -158,91 +210,91 @@ export const criarRotasIntegracoes = (
         },
       ),
       rotacionarSegredo: autenticada(r.destinos.rotacionarSegredo).handler(
-        async ({ context, input, errors }) => {
+        ({ context, input, errors }) => {
           const credencial: CredencialGestao = {
             tipo: "sessao",
             contexto: context,
           };
           const recurso = "integracoes.destinos.rotacionarSegredo";
-          if (!permitida(credencial, "gerenciar")) {
-            await auditar(credencial, recurso);
-            throw errors.SEM_PERMISSAO();
-          }
-          const [destino] = await operar(credencial, (tx) =>
-            rotacionarSegredoDestino(
-              tx,
-              context.empresaId,
-              input.destinoId,
-              input.segredo,
-              protecao,
-            ).pipe(
-              Effect.catchTag("ProtecaoWebhookIndisponivel", () =>
-                Effect.fail(
-                  new ORPCError("PROTECAO_WEBHOOK_INDISPONIVEL", {
-                    ...errosSegredoWebhook.PROTECAO_WEBHOOK_INDISPONIVEL,
-                    defined: true,
-                  }),
+          return Effect.runPromise(
+            Effect.gen(function* () {
+              yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
+                errors.SEM_PERMISSAO(),
+              );
+              const [destino] = yield* operar(credencial, (tx) =>
+                rotacionarSegredoDestino(
+                  tx,
+                  context.empresaId,
+                  input.destinoId,
+                  input.segredo,
+                  protecao,
+                ).pipe(
+                  Effect.catchTag(
+                    "ProtecaoWebhookIndisponivel",
+                    protecaoIndisponivel,
+                  ),
                 ),
-              ),
-            ),
+              );
+              return yield* encontrado(credencial, recurso, destino, () =>
+                errors.NAO_ENCONTRADO(),
+              );
+            }),
           );
-          if (destino === undefined) {
-            await auditar(credencial, recurso);
-            throw errors.NAO_ENCONTRADO();
-          }
-          return destino;
         },
       ),
       alterarEventos: comSessaoOuChaveApi(r.destinos.alterarEventos).handler(
-        async ({ context: { credencial }, input, errors }) => {
+        ({ context: { credencial }, input, errors }) => {
           const recurso = "integracoes.destinos.alterarEventos";
-          if (!permitida(credencial, "gerenciar")) {
-            await auditar(credencial, recurso);
-            throw errors.SEM_PERMISSAO();
-          }
-          const [destino] = await operar(credencial, (tx) =>
-            alterarEventosDestino(tx, input.destinoId, input.eventos),
+          return Effect.runPromise(
+            Effect.gen(function* () {
+              yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
+                errors.SEM_PERMISSAO(),
+              );
+              const [destino] = yield* operar(credencial, (tx) =>
+                alterarEventosDestino(tx, input.destinoId, input.eventos),
+              );
+              return yield* encontrado(credencial, recurso, destino, () =>
+                errors.NAO_ENCONTRADO(),
+              );
+            }),
           );
-          if (destino === undefined) {
-            await auditar(credencial, recurso);
-            throw errors.NAO_ENCONTRADO();
-          }
-          return destino;
         },
       ),
       remover: comSessaoOuChaveApi(r.destinos.remover).handler(
-        async ({ context: { credencial }, input, errors }) => {
+        ({ context: { credencial }, input, errors }) => {
           const recurso = "integracoes.destinos.remover";
-          if (!permitida(credencial, "gerenciar")) {
-            await auditar(credencial, recurso);
-            throw errors.SEM_PERMISSAO();
-          }
-          const [destino] = await operar(credencial, (tx) =>
-            removerDestino(tx, input.destinoId),
+          return Effect.runPromise(
+            Effect.gen(function* () {
+              yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
+                errors.SEM_PERMISSAO(),
+              );
+              const [destino] = yield* operar(credencial, (tx) =>
+                removerDestino(tx, input.destinoId),
+              );
+              return yield* encontrado(credencial, recurso, destino, () =>
+                errors.NAO_ENCONTRADO(),
+              );
+            }),
           );
-          if (destino === undefined) {
-            await auditar(credencial, recurso);
-            throw errors.NAO_ENCONTRADO();
-          }
-          return destino;
         },
       ),
     },
     entregas: comSessaoOuChaveApi(r.entregas).handler(
-      async ({ context: { credencial }, input, errors }) => {
+      ({ context: { credencial }, input, errors }) => {
         const recurso = "integracoes.entregas";
-        if (!permitida(credencial, "ler")) {
-          await auditar(credencial, recurso);
-          throw errors.SEM_PERMISSAO();
-        }
-        const entregas = await operar(credencial, (tx) =>
-          historicoDestino(tx, input.destinoId),
+        return Effect.runPromise(
+          Effect.gen(function* () {
+            yield* exigirPermissao(credencial, "ler", recurso, () =>
+              errors.SEM_PERMISSAO(),
+            );
+            const entregas = yield* operar(credencial, (tx) =>
+              historicoDestino(tx, input.destinoId),
+            );
+            return yield* encontrado(credencial, recurso, entregas, () =>
+              errors.NAO_ENCONTRADO(),
+            );
+          }),
         );
-        if (entregas === null) {
-          await auditar(credencial, recurso);
-          throw errors.NAO_ENCONTRADO();
-        }
-        return entregas;
       },
     ),
   };
