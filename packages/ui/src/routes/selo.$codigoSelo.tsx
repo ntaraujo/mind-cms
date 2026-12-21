@@ -1,10 +1,19 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
-import { Award, BadgeCheck } from "lucide-react";
+import { useState } from "react";
+import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { ArrowRight, BadgeCheck, Check, Copy, Share2 } from "lucide-react";
+
+import type { SeloPublico } from "@mind/contrato";
 
 import { PaginaAvulsa } from "@/componentes/pagina-avulsa";
-import { Card } from "@/componentes/ui/card";
+import { Button, buttonVariants } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
 import { formatarDataLonga } from "@/lib/formato";
+
+const tipoDoSelo = (selo: SeloPublico) =>
+  selo.tipo === "curso" ? "Certificado de curso" : "Certificado de jornada";
+
+const descricaoDoSelo = (selo: SeloPublico) =>
+  `${selo.pessoa} concluiu ${selo.tipo === "curso" ? "o curso" : "a jornada"} “${selo.titulo}” em ${formatarDataLonga(selo.emitidoEm)}. Certificado verificado pela Trilhas, selo ${selo.codigoSelo}.`;
 
 /** Página pública do selo: confirma o certificado para quem não tem conta. */
 export const Route = createFileRoute("/selo/$codigoSelo")({
@@ -16,16 +25,25 @@ export const Route = createFileRoute("/selo/$codigoSelo")({
     if (!selo.ok) throw new Error(selo.mensagem);
     return selo.valor;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title:
-          loaderData === undefined
-            ? "Selo · Trilhas"
-            : `${loaderData.titulo}: certificado de ${loaderData.pessoa} · Trilhas`,
-      },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    if (loaderData === undefined)
+      return { meta: [{ title: "Selo · Trilhas" }] };
+    const titulo = `${loaderData.pessoa} · ${loaderData.titulo}`;
+    const descricao = descricaoDoSelo(loaderData);
+    return {
+      meta: [
+        { title: `${titulo} · Trilhas` },
+        { name: "description", content: descricao },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "Trilhas" },
+        {
+          property: "og:title",
+          content: `${tipoDoSelo(loaderData)}: ${titulo}`,
+        },
+        { property: "og:description", content: descricao },
+      ],
+    };
+  },
   notFoundComponent: () => (
     <PaginaAvulsa>
       <h1 className="text-titulo-2">Selo não encontrado</h1>
@@ -37,32 +55,141 @@ export const Route = createFileRoute("/selo/$codigoSelo")({
   component: TelaSelo,
 });
 
-function TelaSelo() {
-  const selo = Route.useLoaderData();
+/** O certificado em si: pensado para caber inteiro numa captura de tela. */
+function Certificado({ selo }: { selo: SeloPublico }) {
   return (
-    <PaginaAvulsa>
-      <Card className="items-center gap-5 p-8 text-center md:p-10">
+    <article
+      aria-label={tipoDoSelo(selo)}
+      className="superficie-escura relative isolate flex flex-col gap-10 overflow-hidden rounded-cartao bg-dark p-7 text-light md:gap-14 md:p-12"
+    >
+      <span
+        aria-hidden
+        className="absolute -top-24 -right-24 -z-10 size-64 rounded-redondo bg-coral opacity-90 md:-top-28 md:-right-28 md:size-80"
+      />
+      <span
+        aria-hidden
+        className="absolute -bottom-16 -left-10 -z-10 size-40 rounded-redondo border-[18px] border-cinza-300"
+      />
+
+      <div className="flex items-center gap-3 text-lg font-black tracking-[-0.03em]">
         <span
           aria-hidden
-          className="grid size-16 place-items-center rounded-redondo bg-dark"
+          className="grid size-9 shrink-0 place-items-center rounded-quadro bg-light"
         >
-          <Award className="size-8 text-light" />
+          <span className="size-3 rounded-redondo bg-coral" />
         </span>
-        <p className="rotulo">
-          {selo.tipo === "curso"
-            ? "Certificado de curso"
-            : "Certificado de jornada"}
+        Trilhas
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <p className="text-sm font-bold tracking-[0.04em] text-cinza-100 uppercase">
+          {tipoDoSelo(selo)}
         </p>
-        <h1 className="text-titulo-2">{selo.titulo}</h1>
-        <p className="text-corpo">
-          Concluído por <strong>{selo.pessoa}</strong> em{" "}
-          {formatarDataLonga(selo.emitidoEm)}.
+        <p className="text-cinza-100">Certificamos que</p>
+        <h1 className="text-titulo-2 break-words md:text-titulo-1">
+          {selo.pessoa}
+        </h1>
+        <p className="text-cinza-100">
+          concluiu {selo.tipo === "curso" ? "o curso" : "a jornada"}
         </p>
-        <p className="inline-flex items-center gap-2 rounded-pilula bg-cinza-50 px-4 py-2 text-sm font-bold">
-          <BadgeCheck aria-hidden className="size-4" />
-          Selo {selo.codigoSelo}
+        <p className="text-titulo-3 md:text-titulo-2">
+          {selo.titulo}
+          <span className="text-coral">.</span>
         </p>
-      </Card>
-    </PaginaAvulsa>
+      </div>
+
+      <dl className="grid gap-5 border-t border-cinza-300 pt-6 text-sm sm:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <dt className="text-cinza-100">Emitido em</dt>
+          <dd className="font-bold">{formatarDataLonga(selo.emitidoEm)}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-cinza-100">Código do selo</dt>
+          <dd className="font-bold break-all">{selo.codigoSelo}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-cinza-100">Situação</dt>
+          <dd className="inline-flex items-center gap-1.5 font-bold text-verde">
+            <BadgeCheck aria-hidden className="size-4 shrink-0" />
+            Verificado
+          </dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+
+function TelaSelo() {
+  const selo = Route.useLoaderData();
+  const [copiado, setCopiado] = useState<"sim" | "falhou" | null>(null);
+  const endereco = new URL(
+    `/selo/${encodeURIComponent(selo.codigoSelo)}`,
+    window.location.origin,
+  ).toString();
+  const compartilharLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(endereco)}`;
+
+  const copiar = async () => {
+    const [erro] = await navigator.clipboard.writeText(endereco).then(
+      () => [null],
+      (causa: unknown) => [causa],
+    );
+    setCopiado(erro === null ? "sim" : "falhou");
+  };
+
+  return (
+    <main className="flex min-h-dvh flex-col items-center px-5 py-8 md:py-14">
+      <div className="flex w-full max-w-3xl flex-col gap-6">
+        <Certificado selo={selo} />
+
+        <section
+          aria-label="Verificação"
+          className="flex items-start gap-3 rounded-quadro bg-card p-5"
+        >
+          <BadgeCheck
+            aria-hidden
+            className="mt-0.5 size-5 shrink-0 text-check"
+          />
+          <div className="flex flex-col gap-1">
+            <p className="font-bold">Certificado verificado pela Trilhas</p>
+            <p className="text-sm text-muted-foreground">
+              Esta página é emitida pela Trilhas e confirma que {selo.pessoa}{" "}
+              concluiu {selo.tipo === "curso" ? "o curso" : "a jornada"} em{" "}
+              {formatarDataLonga(selo.emitidoEm)}. Código {selo.codigoSelo}.
+            </p>
+          </div>
+        </section>
+
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={compartilharLinkedIn}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "default" })}
+            >
+              <Share2 aria-hidden />
+              Compartilhar no LinkedIn
+            </a>
+            <Button variant="outline" onClick={() => void copiar()}>
+              {copiado === "sim" ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copiado === "sim" ? "Link copiado" : "Copiar link"}
+            </Button>
+          </div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {copiado === "falhou"
+              ? "O navegador não deixou copiar. Copie o endereço da barra do navegador."
+              : null}
+          </p>
+        </div>
+
+        <Link
+          to="/"
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Conhecer a Trilhas
+          <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      </div>
+    </main>
   );
 }
