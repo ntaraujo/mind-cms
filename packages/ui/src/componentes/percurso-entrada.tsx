@@ -125,15 +125,35 @@ const inclinavel = cn(
   "motion-safe:[transform:rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
 );
 
-/** Inclina o elemento na direção do mouse e leva a luz junto. */
-const inclinarPara = (alvo: HTMLElement, evento: PointerEvent<HTMLElement>) => {
-  if (evento.pointerType !== "mouse") return;
+/** Até onde, em pixels, um cartão vizinho sente o mouse. */
+const ALCANCE = 160;
+/** Quanto o vizinho cede, no máximo, comparado ao cartão sob o mouse. */
+const VIZINHO = 0.5;
+
+const limitar = (valor: number) => Math.min(0.5, Math.max(-0.5, valor));
+
+/** Distância do mouse até a borda do cartão; zero em cima dele. */
+const distanciaAte = (alvo: HTMLElement, px: number, py: number) => {
   const caixa = alvo.getBoundingClientRect();
-  const x = (evento.clientX - caixa.left) / caixa.width - 0.5;
-  const y = (evento.clientY - caixa.top) / caixa.height - 0.5;
-  alvo.style.setProperty("--girar-x", `${(-y * 6).toFixed(2)}deg`);
-  alvo.style.setProperty("--girar-y", `${(x * 8).toFixed(2)}deg`);
-  posicionarLuz(alvo, evento.clientX, evento.clientY);
+  return Math.hypot(
+    Math.max(caixa.left - px, 0, px - caixa.right),
+    Math.max(caixa.top - py, 0, py - caixa.bottom),
+  );
+};
+
+/** Inclina o cartão na direção do mouse, com a força dada (0 a 1). */
+const inclinarPara = (
+  alvo: HTMLElement,
+  px: number,
+  py: number,
+  forca: number,
+) => {
+  const caixa = alvo.getBoundingClientRect();
+  const x = limitar((px - caixa.left) / caixa.width - 0.5);
+  const y = limitar((py - caixa.top) / caixa.height - 0.5);
+  alvo.style.setProperty("--girar-x", `${(-y * 6 * forca).toFixed(2)}deg`);
+  alvo.style.setProperty("--girar-y", `${(x * 8 * forca).toFixed(2)}deg`);
+  if (forca === 1) posicionarLuz(alvo, px, py);
 };
 
 const endireitar = (alvo: HTMLElement) => {
@@ -145,22 +165,59 @@ export function PercursoEntrada() {
   const [pilar, setPilar] = useState<Pilar>("flow");
   const [fixada, setFixada] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
+  const pequenos = useRef(new Map<Pilar, HTMLLIElement>());
+  const quadro = useRef<number | null>(null);
+
+  // Um só ouvinte para a área toda, aplicado uma vez por quadro de animação.
+  const aoMoverNaArea = (evento: PointerEvent<HTMLDivElement>) => {
+    if (evento.pointerType !== "mouse") return;
+    const { clientX, clientY } = evento;
+    if (quadro.current !== null) cancelAnimationFrame(quadro.current);
+    quadro.current = requestAnimationFrame(() => {
+      quadro.current = null;
+      const todos = [cartao.current, ...pequenos.current.values()].flatMap(
+        (alvo) => (alvo === null ? [] : [alvo]),
+      );
+      // Só os cartões reagem: com o mouse no fundo escuro, todos voltam.
+      const emCima = todos.find(
+        (alvo) => distanciaAte(alvo, clientX, clientY) === 0,
+      );
+      for (const alvo of todos) {
+        if (emCima === undefined) {
+          endireitar(alvo);
+          continue;
+        }
+        // O cartão sob o mouse inclina inteiro; os vizinhos cedem um pouco,
+        // menos quanto mais longe, como se estivessem ligados.
+        const distancia = distanciaAte(alvo, clientX, clientY);
+        const forca =
+          alvo === emCima ? 1 : VIZINHO * Math.max(0, 1 - distancia / ALCANCE);
+        inclinarPara(alvo, clientX, clientY, forca);
+      }
+    });
+  };
+  const aoSairDaArea = () => {
+    if (quadro.current !== null) cancelAnimationFrame(quadro.current);
+    quadro.current = null;
+    const todos = [cartao.current, ...pequenos.current.values()];
+    for (const alvo of todos) {
+      if (alvo !== null) endireitar(alvo);
+    }
+  };
   const jornada = jornadas[pilar];
   const pausa = fixada ? "[animation-play-state:paused]" : "";
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-5 baixa:gap-4">
+    <div
+      className="flex w-full max-w-md flex-col gap-5 baixa:gap-4"
+      onPointerMove={aoMoverNaArea}
+      onPointerLeave={aoSairDaArea}
+    >
       <figure
         aria-label="Como é uma aula: aprender, aplicar e refletir, nas três jornadas"
         className="[perspective:900px]"
         onPointerEnter={() => setFixada(true)}
-        onPointerLeave={() => {
-          setFixada(false);
-          if (cartao.current !== null) endireitar(cartao.current);
-        }}
-        onPointerMove={(evento) => {
-          if (cartao.current !== null) inclinarPara(cartao.current, evento);
-        }}
+        onPointerLeave={() => setFixada(false)}
       >
         <div
           ref={cartao}
@@ -205,13 +262,11 @@ export function PercursoEntrada() {
                 setPilar(chave);
                 setFixada(true);
               }}
-              onPointerLeave={(evento) => {
-                setFixada(false);
-                endireitar(evento.currentTarget);
+              ref={(no) => {
+                if (no === null) pequenos.current.delete(chave);
+                else pequenos.current.set(chave, no);
               }}
-              onPointerMove={(evento) =>
-                inclinarPara(evento.currentTarget, evento)
-              }
+              onPointerLeave={() => setFixada(false)}
               className={cn(
                 "group relative flex items-center gap-4 overflow-hidden rounded-quadro p-4 baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
                 inclinavel,
