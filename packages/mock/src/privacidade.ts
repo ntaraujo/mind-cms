@@ -28,6 +28,7 @@ import {
   type RemoverTitularCliente,
   type ResolverExclusaoTitular,
 } from "@mind/contrato";
+import { Effect } from "effect";
 
 import { paginar } from "./paginacao";
 import { createRouterClient, implement } from "@orpc/server";
@@ -475,67 +476,94 @@ export const criarMockPrivacidade = (
           let temporizador: ReturnType<typeof setTimeout> | undefined;
           let confirmacaoObservada = false;
           const prazo = new Error("Prazo da remoção vencido");
-          try {
-            await Promise.race([
-              removerTitular({ pedidoId: pedido.id }).catch((erro) => {
-                if (!confirmacaoObservada && !confirmada()) throw erro;
-                falhasSecundarias.push({
-                  pedidoId: pedido.id,
-                  causa:
-                    erro instanceof Error
-                      ? erro
-                      : new Error("Falha de Identidade", { cause: erro }),
-                });
-                try {
+          const reportarFalhaPrivacidade = () =>
+            Effect.runSync(
+              Effect.try({
+                try: () =>
                   reportarExclusao({
                     etapa: "privacidade",
                     desfecho: "falhou",
-                  });
-                } catch (erroRelator) {
-                  falhasSecundarias.push({
-                    pedidoId: pedido.id,
-                    causa:
-                      erroRelator instanceof Error
-                        ? erroRelator
-                        : new Error("Falha do relator", { cause: erroRelator }),
-                  });
-                }
-                auditar(context, "falha_remocao", "privacidade.remocao.falha");
-              }),
-              new Promise<void>((resolverPrazo, rejeitar) => {
-                temporizador = setTimeout(() => {
-                  if (confirmada()) {
-                    resolverPrazo();
-                    return;
-                  }
-                  if (aprovacoes().get(pedido.id) === aprovacao)
-                    aprovacoes().delete(pedido.id);
-                  rejeitar(prazo);
-                }, limiteRemocaoTitularMs);
-              }),
-            ]);
-            if (!confirmada())
-              throw new Error("Remoção sem confirmação conjunta");
-            confirmacaoObservada = true;
-          } catch (erro) {
-            const causa: Error =
-              erro instanceof Error
-                ? erro
-                : new Error("Falha de Identidade", { cause: erro });
-            auditar(
-              context,
-              "falha_remocao",
-              causa === prazo
-                ? "privacidade.remocao.prazo"
-                : "privacidade.remocao.falha",
+                  }),
+                catch: (erroRelator) =>
+                  erroRelator instanceof Error
+                    ? erroRelator
+                    : new Error("Falha do relator", { cause: erroRelator }),
+              }).pipe(
+                Effect.catch((causa) =>
+                  Effect.sync(() => {
+                    falhasSecundarias.push({ pedidoId: pedido.id, causa });
+                  }),
+                ),
+              ),
             );
-            throw errors.FALHA_REMOCAO_TITULAR({ cause: causa });
-          } finally {
-            if (temporizador !== undefined) clearTimeout(temporizador);
-            const atual = aprovacoes().get(pedido.id);
-            if (atual === aprovacao || confirmada())
-              aprovacoes().delete(pedido.id);
-          }
+          await Effect.runPromise(
+            Effect.gen(function* () {
+              yield* Effect.tryPromise({
+                try: () =>
+                  Promise.race([
+                    removerTitular({ pedidoId: pedido.id }).catch((erro) => {
+                      if (!confirmacaoObservada && !confirmada()) throw erro;
+                      falhasSecundarias.push({
+                        pedidoId: pedido.id,
+                        causa:
+                          erro instanceof Error
+                            ? erro
+                            : new Error("Falha de Identidade", { cause: erro }),
+                      });
+                      reportarFalhaPrivacidade();
+                      auditar(
+                        context,
+                        "falha_remocao",
+                        "privacidade.remocao.falha",
+                      );
+                    }),
+                    new Promise<void>((resolverPrazo, rejeitar) => {
+                      temporizador = setTimeout(() => {
+                        if (confirmada()) {
+                          resolverPrazo();
+                          return;
+                        }
+                        if (aprovacoes().get(pedido.id) === aprovacao)
+                          aprovacoes().delete(pedido.id);
+                        rejeitar(prazo);
+                      }, limiteRemocaoTitularMs);
+                    }),
+                  ]),
+                catch: (erro): Error =>
+                  erro instanceof Error
+                    ? erro
+                    : new Error("Falha de Identidade", { cause: erro }),
+              });
+              if (!confirmada())
+                return yield* Effect.fail(
+                  new Error("Remoção sem confirmação conjunta"),
+                );
+              confirmacaoObservada = true;
+            }).pipe(
+              Effect.tapError((causa) =>
+                Effect.sync(() =>
+                  auditar(
+                    context,
+                    "falha_remocao",
+                    causa === prazo
+                      ? "privacidade.remocao.prazo"
+                      : "privacidade.remocao.falha",
+                  ),
+                ),
+              ),
+              Effect.mapError((causa) =>
+                errors.FALHA_REMOCAO_TITULAR({ cause: causa }),
+              ),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  if (temporizador !== undefined) clearTimeout(temporizador);
+                  const atual = aprovacoes().get(pedido.id);
+                  if (atual === aprovacao || confirmada())
+                    aprovacoes().delete(pedido.id);
+                }),
+              ),
+            ),
+          );
           const confirmado = pedidos().get(pedido.id);
           if (
             confirmado === undefined ||
@@ -618,12 +646,12 @@ export const criarMockPrivacidade = (
           auditar(context, "acesso_negado", recurso);
           throw errors.SEM_PERMISSAO();
         }
-        let existe: boolean;
-        try {
-          existe = await empresaExiste(input.empresaId);
-        } catch (cause) {
-          throw errors.AUDITORIA_INDISPONIVEL({ cause });
-        }
+        const existe = await Effect.runPromise(
+          Effect.tryPromise({
+            try: () => empresaExiste(input.empresaId),
+            catch: (cause) => errors.AUDITORIA_INDISPONIVEL({ cause }),
+          }),
+        );
         if (!existe) {
           auditar(context, "acesso_negado", recurso);
           throw errors.NAO_ENCONTRADO();

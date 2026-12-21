@@ -17,6 +17,7 @@ import {
   type Pilar,
   type PublicacaoAtualAulaParaIndice,
 } from "@mind/contrato";
+import { Effect } from "effect";
 
 import {
   exigir,
@@ -226,11 +227,17 @@ export const lerAcervoComPrazo = async (
       tipo === null ? new Blob(partes) : new Blob(partes, { type: tipo });
     return { status: resposta.status, conteudo };
   };
-  try {
-    return await Promise.race([leitura(), interrupcao]);
-  } finally {
-    tentativa.removeEventListener("abort", interromper);
-  }
+  return Effect.runPromise(
+    Effect.tryPromise({
+      try: () => Promise.race([leitura(), interrupcao]),
+      // A rejeição segue intacta para quem chamou, como antes.
+      catch: (causa): unknown => causa,
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => tentativa.removeEventListener("abort", interromper)),
+      ),
+    ),
+  );
 };
 
 export const carregarLegendasIniciais = async (
@@ -245,29 +252,45 @@ export const carregarLegendasIniciais = async (
         (bloco) => bloco.tipo === "video",
       );
       if (videos.length === 0) return;
-      try {
-        const resposta = await lerAcervoComPrazo(
-          lerAcervo,
-          caminhoLegendas(aula.slug),
-          undefined,
-        );
-        if (resposta.conteudo === null)
-          throw new Error(`HTTP ${resposta.status}`);
-        const objeto = resposta.conteudo;
-        const webvtt = await objeto.text();
-        for (const bloco of videos) {
-          legendas.set(bloco.legendaId, webvtt);
-          referencias.set(bloco.legendaId, objeto);
-        }
-      } catch (cause) {
-        const erro = new Error(`Falha ao ler legenda de ${aula.slug}`, {
-          cause,
-        });
-        for (const bloco of videos) {
-          legendas.set(bloco.legendaId, erro);
-          referencias.set(bloco.legendaId, erro);
-        }
-      }
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const resposta = yield* Effect.tryPromise({
+            try: () =>
+              lerAcervoComPrazo(
+                lerAcervo,
+                caminhoLegendas(aula.slug),
+                undefined,
+              ),
+            catch: (causa): unknown => causa,
+          });
+          if (resposta.conteudo === null)
+            return yield* Effect.fail(new Error(`HTTP ${resposta.status}`));
+          const objeto = resposta.conteudo;
+          const webvtt = yield* Effect.tryPromise({
+            try: () => objeto.text(),
+            catch: (causa): unknown => causa,
+          });
+          return { objeto, webvtt };
+        }).pipe(
+          Effect.match({
+            onSuccess: ({ objeto, webvtt }) => {
+              for (const bloco of videos) {
+                legendas.set(bloco.legendaId, webvtt);
+                referencias.set(bloco.legendaId, objeto);
+              }
+            },
+            onFailure: (cause) => {
+              const erro = new Error(`Falha ao ler legenda de ${aula.slug}`, {
+                cause,
+              });
+              for (const bloco of videos) {
+                legendas.set(bloco.legendaId, erro);
+                referencias.set(bloco.legendaId, erro);
+              }
+            },
+          }),
+        ),
+      );
     }),
   );
   return { legendas, referencias };

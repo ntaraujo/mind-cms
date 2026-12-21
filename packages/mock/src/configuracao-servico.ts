@@ -7,6 +7,7 @@ import {
   type VinculoPorFatoCliente,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { criarMockConfiguracao } from "./configuracao";
 import type { Definidores } from "./contexto";
@@ -28,16 +29,19 @@ export const criarRotasConfiguracaoPorFatoMock = (
     const contexto = { capacidadeServico: context.capacidadeServico };
     const negar = async () => {
       const negacao = errors.SEM_PERMISSAO();
-      try {
-        await criarClienteAuditoria(contexto)({
-          acao: "acesso_negado",
-          recurso: "configuracao.atribuicoesRecomendacao",
-        });
-      } catch (causa) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          cause: new AggregateError([negacao, causa]),
-        });
-      }
+      await Effect.runPromise(
+        Effect.tryPromise({
+          try: () =>
+            criarClienteAuditoria(contexto)({
+              acao: "acesso_negado",
+              recurso: "configuracao.atribuicoesRecomendacao",
+            }),
+          catch: (causa) =>
+            new ORPCError("INTERNAL_SERVER_ERROR", {
+              cause: new AggregateError([negacao, causa]),
+            }),
+        }),
+      );
       throw negacao;
     };
     if (

@@ -6,6 +6,7 @@ import {
   type VinculoPorFatoCliente,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
 import type { criarDefinidores } from "./contexto";
 import type { EmpresasMock } from "./empresas";
@@ -27,19 +28,22 @@ export const criarMockPacoteVigentePorFato = (
       });
       const negar = async () => {
         const negacao = errors.SEM_PERMISSAO();
-        try {
-          await auditar({
-            acao: "acesso_negado",
-            recurso: "empresas.pacoteVigentePorFato",
-          });
-        } catch (causa) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new FalhaNegacaoAuditada(
-              negacao,
-              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
-            ),
-          });
-        }
+        await Effect.runPromise(
+          Effect.tryPromise({
+            try: () =>
+              auditar({
+                acao: "acesso_negado",
+                recurso: "empresas.pacoteVigentePorFato",
+              }),
+            catch: (causa) =>
+              new ORPCError("INTERNAL_SERVER_ERROR", {
+                cause: new FalhaNegacaoAuditada(
+                  negacao,
+                  new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+                ),
+              }),
+          }),
+        );
         throw negacao;
       };
       const permitido =
