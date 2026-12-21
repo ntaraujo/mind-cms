@@ -2,7 +2,9 @@
 
 Este documento acompanha `roteiros-aulas.json`. Cada seção usa o slug da aula e preserva a duração estimada e as referências do roteiro editorial correspondente.
 
-As durações abaixo são metas editoriais anteriores à produção, incluindo as pausas descritas em cada roteiro. A duração efetiva dos áudios, slides e arquivos finais depende da medição dos artefatos produzidos. As metas não representam essa medição.
+As 12 aulas de Flow e Focus incorporam acréscimos às falas dos roteiros originais, aprovados nas propostas editoriais `issue-154-flow-ampliado.json` e `issue-154-focus-ampliado.json`. Os acréscimos incluem exemplos e orientações de aplicação; as referências de cada seção são as registradas nos roteiros originais. A aula Produtividade 01 apresenta quatro opções no visual do slide 5. As seis aulas de Mastery preservam seus roteiros anteriores.
+
+As durações abaixo são metas editoriais dos roteiros originais, anteriores aos acréscimos, incluindo as pausas neles descritas. A duração efetiva dos áudios, slides e arquivos finais depende da medição dos artefatos produzidos. As metas não representam a duração medida das versões ampliadas.
 
 Os roteiros Flow indicam a finalidade das pausas, sem duração individual. Os roteiros Focus incluem pausas nas estimativas, sem especificar sua duração ou posição. Os roteiros Mastery informam o total de pausas distribuídas entre os slides, sem especificar a duração de cada pausa. A distribuição exata permanece por definir.
 
