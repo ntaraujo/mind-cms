@@ -10,14 +10,18 @@ export const montarPerfisDaCarga = (
   participantes: ParticipantesDemonstracao,
   respondidoEm: Date,
 ) =>
-  [
-    ...Effect.runSync(montarPerfisIniciaisDemonstracao(participantes)),
-    ...empresasDemonstracao.map(({ id }) => ({
-      empresaId: id,
-      usuarioId: usuarioIdSchema.parse("usuario-marina"),
-      perfil: perfilMarina,
-    })),
-  ].map((dados) => ({
-    ...dados,
-    respondidoEm: respondidoEm.toISOString(),
-  }));
+  montarPerfisIniciaisDemonstracao(participantes).pipe(
+    Effect.map((perfis) =>
+      [
+        ...perfis,
+        ...empresasDemonstracao.map(({ id }) => ({
+          empresaId: id,
+          usuarioId: usuarioIdSchema.parse("usuario-marina"),
+          perfil: perfilMarina,
+        })),
+      ].map((dados) => ({
+        ...dados,
+        respondidoEm: respondidoEm.toISOString(),
+      })),
+    ),
+  );
