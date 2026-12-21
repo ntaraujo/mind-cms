@@ -10,6 +10,7 @@ import { Card } from "@/componentes/ui/card";
 import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { EsqueletoEventos } from "@/componentes/esqueletos";
+import { executar } from "@/lib/chamada";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
@@ -85,7 +86,12 @@ function TelaAgenda() {
   const { cliente } = Route.useRouteContext();
   // A agenda traz o que ainda não terminou; os que já passaram vêm em páginas.
   const passados = usePaginas(encerrados, (cursor) =>
-    cliente.eventosAoVivo.encerrados({ limite: TAMANHO_PAGINA, cursor }),
+    executar((signal) =>
+      cliente.eventosAoVivo.encerrados(
+        { limite: TAMANHO_PAGINA, cursor },
+        { signal },
+      ),
+    ),
   );
   const agora = new Date();
   const jornadaDe = (evento: EventoAoVivoResumo) =>

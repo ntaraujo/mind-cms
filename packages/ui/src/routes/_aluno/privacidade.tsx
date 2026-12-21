@@ -25,6 +25,7 @@ import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
+import { executar as executarChamada } from "@/lib/chamada";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 import { EsqueletoConfiguracoes } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
@@ -168,7 +169,12 @@ function PrivacidadeCarregada({
   } = carga;
   const { cliente } = Route.useRouteContext();
   const listaPedidos = usePaginas(pedidos, (cursor) =>
-    cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }),
+    executarChamada((signal) =>
+      cliente.privacidade.meusPedidos(
+        { limite: TAMANHO_PAGINA, cursor },
+        { signal },
+      ),
+    ),
   );
   const router = useRouter();
   const [ocupado, setOcupado] = useState<string | null>(null);

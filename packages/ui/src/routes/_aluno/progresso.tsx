@@ -32,6 +32,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { chamar } from "../../contrato/erros";
 import { juntarAoCatalogo } from "../../lib/catalogo";
+import { executar } from "../../lib/chamada";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "../../lib/paginacao";
 import { cn } from "@/lib/utils";
 import {
@@ -300,11 +301,12 @@ function TelaProgresso() {
   const { progresso, catalogo, reflexoes } = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
   const diario = usePaginas(reflexoes, (cursor) =>
-    cliente.progresso.minhasReflexoes({
-      aulaId: null,
-      limite: TAMANHO_PAGINA,
-      cursor,
-    }),
+    executar((signal) =>
+      cliente.progresso.minhasReflexoes(
+        { aulaId: null, limite: TAMANHO_PAGINA, cursor },
+        { signal },
+      ),
+    ),
   );
   const meta = progresso.metaSemanal;
   const hoje = new Date();
