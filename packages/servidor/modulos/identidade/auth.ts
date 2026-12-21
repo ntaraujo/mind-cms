@@ -448,7 +448,7 @@ const inserirFatoIdentidade = (
         ).pipe(
           Effect.mapError((causa) => new FalhaPreparacaoPublicacao({ causa })),
         ),
-      registrarDesfecho: (desfecho) =>
+      registrarDesfecho: ({ etapa, desfecho }) =>
         transacaoIdentidadeSemContexto(url, (registroTx) =>
           Effect.gen(function* () {
             yield* aplicarEmpresaEvento(registroTx, empresa);
@@ -465,7 +465,9 @@ const inserirFatoIdentidade = (
                       tentativaPublicacaoId,
                     ),
                     isNull(eventosSaida.desfechoPublicacao),
-                    isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                    etapa === "preparacao"
+                      ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
+                      : isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
                   ),
                 )
                 .returning({ id: eventosSaida.id }),

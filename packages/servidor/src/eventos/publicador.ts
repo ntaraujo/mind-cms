@@ -29,7 +29,9 @@ export interface PortaDesfechoPublicacao {
     expiraEm: string,
   ) => Effect.Effect<"preparada" | "aceita", FalhaPreparacaoPublicacao>;
   readonly registrarDesfecho: (
-    desfecho: DesfechoPublicacao,
+    resultado:
+      | { etapa: "preparacao"; desfecho: Exclude<DesfechoPublicacao, "aceita"> }
+      | { etapa: "envio"; desfecho: DesfechoPublicacao },
   ) => Effect.Effect<void, FalhaRegistroDesfecho>;
 }
 
@@ -74,7 +76,18 @@ export class FatoParaPublicacao {
   }
 
   registrarDesfecho(desfecho: DesfechoPublicacao) {
-    return this.#porta.registrarDesfecho(desfecho);
+    return this.#porta.registrarDesfecho({ etapa: "envio", desfecho });
+  }
+
+  registrarFalhaPreparacao(causa: FalhaPreparacaoPublicacao) {
+    return this.#porta.registrarDesfecho({
+      etapa: "preparacao",
+      desfecho:
+        causa.causa instanceof PrazoPreparacaoPublicacao ||
+        Cause.isTimeoutError(causa.causa)
+          ? "prazo"
+          : "falhou",
+    });
   }
 
   preparar(expiraEm: string) {
@@ -108,9 +121,7 @@ export const criarReceptorDesfechos = () => {
       const referencia = { eventoId: item.eventoId };
       if (item.estado === "preparacao_falhou") {
         console.error("FalhaPreparacaoPublicacao", referencia);
-        continue;
-      }
-      if (item.estado === "prazo_topico") {
+      } else if (item.estado === "prazo_topico") {
         console.error("PrazoPublicacao", referencia);
       } else if (Result.isFailure(item.publicacao)) {
         console.error(
@@ -195,19 +206,30 @@ export const publicarEventosPosCommit = (
                 ]
               : [],
           );
-          const falhas = preparacoes.flatMap(({ fato, resultado }) =>
-            Result.isFailure(resultado)
-              ? [
-                  {
-                    estado: "preparacao_falhou" as const,
-                    eventoId: fato.evento.id,
-                    tentativaPublicacaoId: fato.tentativaPublicacaoId,
-                    tipo,
-                    expiraEmProposto: expiraEm,
-                    causa: resultado.failure,
-                  },
-                ]
-              : [],
+          const falhas = yield* Effect.forEach(
+            preparacoes.flatMap(({ fato, resultado }) =>
+              Result.isFailure(resultado)
+                ? [{ fato, causa: resultado.failure }]
+                : [],
+            ),
+            ({ fato, causa }) =>
+              fato.registrarFalhaPreparacao(causa).pipe(
+                Effect.timeout("10 seconds"),
+                Effect.catchTag("TimeoutError", (erro) =>
+                  Effect.fail(new FalhaRegistroDesfecho({ causa: erro })),
+                ),
+                Effect.result,
+                Effect.map((registro) => ({
+                  estado: "preparacao_falhou" as const,
+                  eventoId: fato.evento.id,
+                  tentativaPublicacaoId: fato.tentativaPublicacaoId,
+                  tipo,
+                  expiraEmProposto: expiraEm,
+                  causa,
+                  registro,
+                })),
+              ),
+            { concurrency: "unbounded" },
           );
           if (prontos.length === 0) return [...aceitos, ...falhas];
           const restante = prazo - Date.now();

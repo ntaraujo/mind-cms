@@ -372,7 +372,7 @@ export const criarServicoBanco = (
                     (causa) => new FalhaPreparacaoPublicacao({ causa }),
                   ),
                 ),
-            registrarDesfecho: (desfecho) =>
+            registrarDesfecho: ({ etapa, desfecho }) =>
               db
                 .transaction((registroTx) =>
                   Effect.gen(function* () {
@@ -392,7 +392,9 @@ export const criarServicoBanco = (
                             tentativaPublicacaoId,
                           ),
                           isNull(eventosSaida.desfechoPublicacao),
-                          isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                          etapa === "preparacao"
+                            ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
+                            : isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
                         ),
                       )
                       .returning({ id: eventosSaida.id });
