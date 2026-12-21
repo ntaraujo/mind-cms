@@ -229,7 +229,12 @@ export const criarIdentidadeNavegador = (
         return null;
       }),
       sessaoAtual: autenticada(rotas.sessaoAtual).handler(
-        ({ context }) => context,
+        // Só a sessão: o contexto da chamada traz campos que não são dela.
+        ({ context: { usuarioId, empresaId, papeis } }) => ({
+          usuarioId,
+          empresaId,
+          papeis,
+        }),
       ),
       perfil: autenticada(rotas.perfil).handler(({ context, errors }) => {
         const conta = contas().get(context.usuarioId);
