@@ -79,6 +79,8 @@ const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
   NAO_ENCONTRADO: "Esta conversa não foi encontrada.",
   ENTRADA_INVALIDA: "O pedido de exclusão é inválido.",
   CONFLITO: "Ocorreu um conflito ao apagar a conversa.",
+  ENTREGA_INDISPONIVEL:
+    "Não conseguimos confirmar a exclusão. Confira a conversa antes de tentar novamente.",
 };
 
 interface Troca {
@@ -276,9 +278,16 @@ function SituacaoFiltro({
  * destaque a partir de 80% e em alerta quando acaba.
  */
 function MedidorUso({ uso }: { uso: UsoTutor }) {
-  const fracao = Math.min(1, uso.usadas / uso.limite);
+  if (uso.medicao.situacao === "indisponivel") {
+    return (
+      <span className="text-xs text-muted-foreground">
+        Medição de uso indisponível.
+      </span>
+    );
+  }
+  const fracao = Math.min(1, uso.medicao.usadas / uso.medicao.limite);
   const nivel = fracao >= 1 ? "fim" : fracao >= 0.8 ? "perto" : "folga";
-  const descricao = `${uso.usadas} de ${uso.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.renovaEm)}.`;
+  const descricao = `${uso.medicao.usadas} de ${uso.medicao.limite} perguntas na última hora. A próxima vaga abre às ${formatarHora(uso.medicao.renovaEm)}.`;
   return (
     <span
       title={descricao}
@@ -304,7 +313,7 @@ function MedidorUso({ uso }: { uso: UsoTutor }) {
         />
       </span>
       <span aria-hidden>
-        {uso.usadas} de {uso.limite}
+        {uso.medicao.usadas} de {uso.medicao.limite}
       </span>
     </span>
   );
@@ -414,6 +423,8 @@ export function PainelTutor({
       estado.fase === "falhou"
     )
       return;
+    setUso(null);
+    setLimiteEsgotado(false);
     setErro(null);
     setFase("protegendo");
     let protegido: string;
@@ -695,7 +706,9 @@ export function PainelTutor({
             </span>{" "}
             {uso === null
               ? "Elas voltam a liberar ao longo da próxima hora."
-              : `A próxima libera às ${formatarHora(uso.renovaEm)}.`}{" "}
+              : uso.medicao.situacao === "indisponivel"
+                ? "A medição de uso está indisponível."
+                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}{" "}
             Sua pergunta ficou na caixa.
           </p>
         ) : null}

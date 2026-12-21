@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { SinoNotificacoes } from "@/componentes/notificacoes";
+import { ProvedorNotificacoes } from "@/componentes/projecao-notificacoes";
 import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
@@ -252,154 +253,156 @@ export function EstruturaAluno({
   });
   const [erro, setErro] = useState<string | null>(null);
   const [tutorAberto, setTutorAberto] = useState(false);
-  // No celular o Tutor é tela cheia: sem o topo nem a barra de baixo, para
-  // a conversa ter a altura toda. A própria tela traz o jeito de voltar.
   const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
 
   return (
-    <div
-      className={cn(
-        "min-h-dvh transition-[grid-template-columns] duration-300 ease-mind md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)_var(--tutor)]",
-        colunasDaLateral(!tutorAberto),
-        colunasDoTutor(tutorAberto),
-      )}
-    >
-      <a
-        href="#conteudo"
-        className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+    <ProvedorNotificacoes cliente={cliente}>
+      <div
+        className={cn(
+          "min-h-dvh transition-[grid-template-columns] duration-300 ease-mind md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)_var(--tutor)]",
+          colunasDaLateral(!tutorAberto),
+          colunasDoTutor(tutorAberto),
+        )}
       >
-        Pular para o conteúdo
-      </a>
-
-      <LateralDoComputador aberta={!tutorAberto}>
-        <Marca para="/inicio" naLateral />
-        <nav aria-label="Principal">
-          <ul className="flex flex-col gap-1">
-            {itens
-              .filter(({ noComputador }) => noComputador)
-              .map(({ para, rotulo, Icone, prefixos }) => (
-                <li key={para}>
-                  <Link
-                    to={para}
-                    aria-current={ativo(prefixos) ? "page" : undefined}
-                    className={cn(
-                      itemDaLateral,
-                      "h-12",
-                      ativo(prefixos) && "bg-card text-foreground",
-                    )}
-                  >
-                    <Icone aria-hidden className="size-5 shrink-0" />
-                    <span className={rotuloDaLateral}>{rotulo}</span>
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </nav>
-        <div className="mt-auto flex flex-col gap-1">
-          <SinoNotificacoes cliente={cliente} naLateral modo="painel" />
-          <Link
-            to="/privacidade"
-            aria-current={ativo(["/privacidade"]) ? "page" : undefined}
-            className={cn(
-              itemDaLateral,
-              "h-11",
-              ativo(["/privacidade"]) && "bg-card text-foreground",
-            )}
-          >
-            <Settings aria-hidden className="size-5 shrink-0" />
-            <span className={rotuloDaLateral}>Configurações</span>
-          </Link>
-          <MenuDaConta
-            sessao={sessao}
-            cliente={cliente}
-            atalhos={painel}
-            aoFalhar={setErro}
-            posicao="lateral"
-          />
-        </div>
-      </LateralDoComputador>
-
-      <div className="flex min-w-0 flex-col">
-        <header
-          className={cn(
-            "sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden",
-            telaCheiaNoCelular && "hidden",
-          )}
+        <a
+          href="#conteudo"
+          className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
-          <Marca para="/inicio" naLateral={false} />
-          <div className="flex items-center gap-1">
-            <SinoNotificacoes cliente={cliente} naLateral={false} modo="link" />
+          Pular para o conteúdo
+        </a>
+
+        <LateralDoComputador aberta={!tutorAberto}>
+          <Marca para="/inicio" naLateral />
+          <nav aria-label="Principal">
+            <ul className="flex flex-col gap-1">
+              {itens
+                .filter(({ noComputador }) => noComputador)
+                .map(({ para, rotulo, Icone, prefixos }) => (
+                  <li key={para}>
+                    <Link
+                      to={para}
+                      aria-current={ativo(prefixos) ? "page" : undefined}
+                      className={cn(
+                        itemDaLateral,
+                        "h-12",
+                        ativo(prefixos) && "bg-card text-foreground",
+                      )}
+                    >
+                      <Icone aria-hidden className="size-5 shrink-0" />
+                      <span className={rotuloDaLateral}>{rotulo}</span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </nav>
+          <div className="mt-auto flex flex-col gap-1">
+            <SinoNotificacoes cliente={cliente} naLateral modo="painel" />
+            <Link
+              to="/privacidade"
+              aria-current={ativo(["/privacidade"]) ? "page" : undefined}
+              className={cn(
+                itemDaLateral,
+                "h-11",
+                ativo(["/privacidade"]) && "bg-card text-foreground",
+              )}
+            >
+              <Settings aria-hidden className="size-5 shrink-0" />
+              <span className={rotuloDaLateral}>Configurações</span>
+            </Link>
             <MenuDaConta
               sessao={sessao}
               cliente={cliente}
-              atalhos={atalhosDoCelular}
+              atalhos={painel}
               aoFalhar={setErro}
-              posicao="topo"
+              posicao="lateral"
             />
           </div>
-        </header>
-        {erro === null ? null : (
-          <p
-            role="alert"
-            className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
+        </LateralDoComputador>
+
+        <div className="flex min-w-0 flex-col">
+          <header
+            className={cn(
+              "sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden",
+              telaCheiaNoCelular && "hidden",
+            )}
           >
-            {erro}
-          </p>
-        )}
-        <main
-          id="conteudo"
+            <Marca para="/inicio" naLateral={false} />
+            <div className="flex items-center gap-1">
+              <SinoNotificacoes
+                cliente={cliente}
+                naLateral={false}
+                modo="link"
+              />
+              <MenuDaConta
+                sessao={sessao}
+                cliente={cliente}
+                atalhos={atalhosDoCelular}
+                aoFalhar={setErro}
+                posicao="topo"
+              />
+            </div>
+          </header>
+          {erro === null ? null : (
+            <p
+              role="alert"
+              className="mx-5 rounded-quadro bg-amarelo px-4 py-3 text-sm font-bold md:mx-10"
+            >
+              {erro}
+            </p>
+          )}
+          <main
+            id="conteudo"
+            className={cn(
+              "mx-auto w-full max-w-[1120px] flex-1 md:pt-8 md:pb-16 md:pl-10",
+              telaCheiaNoCelular ? "max-md:p-0" : "px-5 pt-2 pb-40",
+              tutorAberto ? "md:pr-10" : "md:pr-24",
+            )}
+          >
+            {children}
+          </main>
+        </div>
+
+        <TutorFlutuante
+          cliente={cliente}
+          aberto={tutorAberto}
+          aoMudar={setTutorAberto}
+        />
+
+        <nav
+          aria-label="Principal"
           className={cn(
-            "mx-auto w-full max-w-[1120px] flex-1 md:pt-8 md:pb-16 md:pl-10",
-            telaCheiaNoCelular ? "max-md:p-0" : "px-5 pt-2 pb-40",
-            // O botão do Tutor fica na faixa da direita: o conteúdo não passa
-            // por baixo dele. Com o Tutor aberto ao lado, o botão some.
-            tutorAberto ? "md:pr-10" : "md:pr-24",
+            "fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden",
+            telaCheiaNoCelular && "hidden",
           )}
         >
-          {children}
-        </main>
-      </div>
-
-      <TutorFlutuante
-        cliente={cliente}
-        aberto={tutorAberto}
-        aoMudar={setTutorAberto}
-      />
-
-      <nav
-        aria-label="Principal"
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-30 bg-card pb-[env(safe-area-inset-bottom)] shadow-flutuante md:hidden",
-          telaCheiaNoCelular && "hidden",
-        )}
-      >
-        <ul className="grid grid-cols-5">
-          {itens.map(({ para, rotulo, Icone, prefixos }) => (
-            <li key={para}>
-              <Link
-                to={para}
-                aria-current={ativo(prefixos) ? "page" : undefined}
-                className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-muted-foreground",
-                  ativo(prefixos) && "text-foreground",
-                )}
-              >
-                <span
+          <ul className="grid grid-cols-5">
+            {itens.map(({ para, rotulo, Icone, prefixos }) => (
+              <li key={para}>
+                <Link
+                  to={para}
+                  aria-current={ativo(prefixos) ? "page" : undefined}
                   className={cn(
-                    "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
-                    ativo(prefixos) && "bg-coral-16",
+                    "flex h-16 flex-col items-center justify-center gap-1 text-xs font-bold text-muted-foreground",
+                    ativo(prefixos) && "text-foreground",
                   )}
                 >
-                  <Icone aria-hidden className="size-5" />
-                </span>
-                {rotulo}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
+                  <span
+                    className={cn(
+                      "grid h-8 w-12 place-items-center rounded-pilula transition-colors",
+                      ativo(prefixos) && "bg-coral-16",
+                    )}
+                  >
+                    <Icone aria-hidden className="size-5" />
+                  </span>
+                  {rotulo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </ProvedorNotificacoes>
   );
 }

@@ -4,7 +4,7 @@ import {
   type EventoDominio,
   type TarefaWebhook,
 } from "@mind/contrato";
-import { Effect, Result } from "effect";
+import { Effect, Exit, Redacted, Result } from "effect";
 
 import {
   executarTentativaWebhook,
@@ -12,12 +12,17 @@ import {
 } from "../../modulos/integracoes/entrega";
 import { gravarEntregasDoEvento } from "../../modulos/integracoes/consumidor";
 import { publicarEntregas } from "../../modulos/integracoes/fila";
+import { ServicoBanco, type BancoComContexto } from "../banco/servico";
 import {
-  ServicoBanco,
-  type BancoComContexto,
-  type TransacaoComContexto,
-} from "../banco/servico";
-import { registrarRecebimentos, type ExecutarComoServico } from "./consumidor";
+  FalhaLoteRecebimentos,
+  FalhaPublicacoesRecebimento,
+  primeiraReentrega,
+  prazoDaPublicacaoFalha,
+  registrarRecebimentos,
+  type ConsumidorEvento,
+  type ResultadoSecundarioConfirmado,
+} from "./consumidor";
+import type { criarReceptorDesfechos } from "./publicador";
 
 export type CorpoFilaCompartilhada = EventoDominio | TarefaWebhook;
 export type MensagemFilaCompartilhada = Pick<
@@ -28,18 +33,14 @@ export type MensagemFilaCompartilhada = Pick<
 export interface DependenciasFilaCompartilhada {
   readonly banco: BancoComContexto;
   readonly fila: Pick<Queue<CorpoFilaCompartilhada>, "send">;
-  readonly processarEvento: (
-    transacao: TransacaoComContexto,
-    evento: EventoDominio,
-    executarComoServico: ExecutarComoServico,
-  ) => Effect.Effect<void, Error>;
-  readonly aposCommit: (evento: EventoDominio) => Effect.Effect<void, Error>;
+  readonly consumidores: readonly ConsumidorEvento[];
+  readonly aposCommit: Parameters<typeof registrarRecebimentos>[2];
+  readonly despertar: Parameters<typeof registrarRecebimentos>[3];
   readonly enviarWebhook: EnviarWebhook;
+  readonly falhasPublicacao: ReturnType<
+    typeof criarReceptorDesfechos
+  >["falhas"];
 }
-
-type ResultadoMensagem =
-  | { readonly estado: "confirmada" }
-  | { readonly estado: "nova_tentativa"; readonly causa: Error };
 
 const ehTarefaWebhook = (corpo: CorpoFilaCompartilhada) =>
   typeof corpo === "object" &&
@@ -53,9 +54,11 @@ const ehTarefaWebhook = (corpo: CorpoFilaCompartilhada) =>
 export const criarConsumidorFilaCompartilhada = ({
   banco,
   fila,
-  processarEvento,
+  consumidores,
   aposCommit,
+  despertar,
   enviarWebhook,
+  falhasPublicacao,
 }: DependenciasFilaCompartilhada) => {
   const webhook = (mensagem: MensagemFilaCompartilhada) =>
     Effect.gen(function* () {
@@ -76,18 +79,27 @@ export const criarConsumidorFilaCompartilhada = ({
   const dominio = (mensagem: MensagemFilaCompartilhada) =>
     registrarRecebimentos(
       [mensagem.body],
-      (tx, evento, executarComoServico) =>
-        processarEvento(tx, evento, executarComoServico).pipe(
-          Effect.andThen(gravarEntregasDoEvento(tx, evento)),
-        ),
-      (evento) =>
+      [
+        { nome: "integracoes", consumir: gravarEntregasDoEvento },
+        ...consumidores,
+      ],
+      (evento, concluidos) =>
         Effect.gen(function* () {
-          const efeitos = yield* Effect.all([
-            aposCommit(evento).pipe(Effect.result),
-            publicarEntregas(banco, fila, evento).pipe(Effect.result),
-          ]);
+          const efeitos = yield* Effect.all(
+            [
+              Effect.exit(Effect.suspend(() => aposCommit(evento, concluidos))),
+              Effect.exit(
+                Effect.suspend(() =>
+                  concluidos.includes("integracoes")
+                    ? publicarEntregas(banco, fila, evento)
+                    : Effect.void,
+                ),
+              ),
+            ],
+            { concurrency: "unbounded" },
+          );
           const falhas = efeitos.flatMap((resultado) =>
-            Result.isFailure(resultado) ? [resultado.failure] : [],
+            Exit.isFailure(resultado) ? [resultado.cause] : [],
           );
           if (falhas.length > 0) {
             const agregado = new AggregateError(
@@ -97,21 +109,60 @@ export const criarConsumidorFilaCompartilhada = ({
             return yield* Effect.fail(agregado);
           }
         }),
+      despertar,
     ).pipe(Effect.provideService(ServicoBanco, banco));
 
-  return (
-    mensagem: MensagemFilaCompartilhada,
-  ): Effect.Effect<ResultadoMensagem> =>
+  return (mensagem: MensagemFilaCompartilhada) =>
     Effect.gen(function* () {
       const operacao = ehTarefaWebhook(mensagem.body)
-        ? webhook(mensagem)
+        ? webhook(mensagem).pipe(
+            Effect.result,
+            Effect.map((resultado) => ({
+              resultado,
+              secundarios: Array<ResultadoSecundarioConfirmado>(),
+            })),
+          )
         : dominio(mensagem);
-      const resultado = yield* operacao.pipe(Effect.result);
-      if (Result.isFailure(resultado)) {
-        mensagem.retry();
-        return { estado: "nova_tentativa", causa: resultado.failure };
+      const { resultado, secundarios } = yield* operacao;
+      const publicacoes = falhasPublicacao();
+      const falhas = Result.isFailure(resultado) ? [resultado.failure] : [];
+      if (falhas.length > 0 || publicacoes.length > 0) {
+        const adiarAte = primeiraReentrega([
+          ...falhas.map((falha) =>
+            falha instanceof FalhaLoteRecebimentos
+              ? falha.adiarAte
+              : { origem: "sem_prazo" as const, expiraEm: null },
+          ),
+          ...publicacoes.map(prazoDaPublicacaoFalha),
+        ]);
+        const causa = new FalhaLoteRecebimentos({
+          falhas: [
+            ...falhas,
+            ...(publicacoes.length > 0
+              ? [new FalhaPublicacoesRecebimento({ publicacoes })]
+              : []),
+          ],
+          adiarAte,
+        });
+        const agora = Date.now();
+        if (
+          adiarAte.origem !== "sem_prazo" &&
+          new Date(adiarAte.expiraEm).getTime() > agora
+        ) {
+          const delaySeconds = Math.ceil(
+            (new Date(adiarAte.expiraEm).getTime() - agora) / 1000,
+          );
+          mensagem.retry({ delaySeconds });
+        } else {
+          mensagem.retry();
+        }
+        return {
+          estado: "nova_tentativa" as const,
+          causa: Redacted.make(causa),
+          secundarios,
+        };
       }
       mensagem.ack();
-      return { estado: "confirmada" };
+      return { estado: "confirmada" as const, secundarios };
     });
 };

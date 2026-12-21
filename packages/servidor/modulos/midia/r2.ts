@@ -1,10 +1,15 @@
 import { presign } from "@distilled.cloud/aws4signer";
 import { Effect, Redacted, Schema } from "effect";
 
-import { FalhaLinkMidia, FalhaR2, type ArmazenamentoMidia } from "./servico";
+import {
+  FalhaLinkMidia,
+  FalhaR2,
+  lerLegendaR2,
+  type ArmazenamentoMidia,
+} from "./servico";
 import { assinarLinkLeitura } from "./leitura";
 
-const credenciaisR2 = Schema.fromJsonString(
+export const credenciaisR2 = Schema.fromJsonString(
   Schema.Struct({
     endpoint: Schema.URLFromString,
     bucketName: Schema.String,
@@ -20,6 +25,7 @@ export const criarArmazenamentoR2 = (
   origemLeitura: string,
   segredoLeitura: Redacted.Redacted<string>,
 ): ArmazenamentoMidia => ({
+  lerLegenda: (arquivo) => lerLegendaR2(bucket, arquivo),
   inspecionar: (chaveR2) =>
     Effect.tryPromise(() => bucket.head(chaveR2)).pipe(
       Effect.timeout("10 seconds"),

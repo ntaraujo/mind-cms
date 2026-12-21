@@ -1,15 +1,33 @@
-/**
- * Transporta somente os PUTs de upload reservados na instância do mock.
- * O endereço é uma referência para este adaptador, não para DNS/R2.
- */
 const origemUploadMock = "mind-midia-mock://navegador";
 const caminhoUpload = "/upload/";
 
-export const urlUploadMock = (id: string) =>
-  new URL(caminhoUpload + encodeURIComponent(id), origemUploadMock).toString();
+export const urlUploadMock = (
+  id: string,
+  origem: string,
+  transporte: "navegador" | "http",
+) =>
+  transporte === "navegador"
+    ? new URL(
+        caminhoUpload + encodeURIComponent(id),
+        origemUploadMock,
+      ).toString()
+    : new URL(
+        `/midia/mock/upload/${encodeURIComponent(id)}`,
+        origem,
+      ).toString();
 
-export const pertenceAoUploadMock = (pedido: Request) => {
+export const pertenceAoUploadMock = (
+  pedido: Request,
+  origem: string,
+  transporte: "navegador" | "http",
+) => {
   const url = new URL(pedido.url);
+  if (transporte === "http") {
+    return (
+      url.origin === new URL(origem).origin &&
+      url.pathname.startsWith("/midia/mock/upload/")
+    );
+  }
   return (
     url.protocol === "mind-midia-mock:" &&
     url.host === "navegador" &&

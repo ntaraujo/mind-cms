@@ -3,6 +3,7 @@ import {
   contrato,
   conversaTutorIdSchema,
   respostaTutorIdSchema,
+  textoTutorSemBase,
   type ContextoAutenticado,
   type ConversaTutorId,
   type FonteTutor,
@@ -15,6 +16,9 @@ import {
 
 import { paginar } from "./paginacao";
 import type { criarDefinidores } from "./contexto";
+import type { criarIndiceTutorMock } from "./indice-tutor";
+import type { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
+import { mascararFonteTutorMock } from "./tutor-fontes";
 
 type Desfecho = RespostaHistoricoTutor["desfecho"];
 type EventoRespondido = Extract<EventoDominio, { tipo: "tutor.respondido" }>;
@@ -27,28 +31,37 @@ export interface FronteirasTutorMock {
     texto: string,
     signal: AbortSignal,
   ) => Promise<{ readonly texto: string; readonly houveMascara: boolean }>;
-  readonly fontesDisponiveis: (
-    contexto: ContextoAutenticado,
-    signal: AbortSignal,
-  ) => Promise<readonly FonteTutor[]>;
-  readonly retencaoMs: (
-    contexto: ContextoAutenticado,
-  ) => number | Promise<number>;
-  readonly publicar: (
-    empresaId: ContextoAutenticado["empresaId"],
-    ocorridoEm: Date,
-    payload: EventoRespondido["payload"],
-  ) => void;
+  readonly prepararContexto: (contexto: ContextoAutenticado) => {
+    readonly buscar: (
+      signal: AbortSignal,
+    ) => ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>;
+    readonly buscarAulas: (
+      signal: AbortSignal,
+    ) => ReturnType<ReturnType<typeof criarBuscaIndexadaTutorMock>>;
+    readonly retencaoMs: (signal: AbortSignal) => Promise<number>;
+    readonly verificarSessao: () => void;
+  };
+  readonly situacaoIndexacaoAula: ReturnType<
+    typeof criarIndiceTutorMock
+  >["situacaoIndexacaoAula"];
+  readonly historico: ReturnType<SaidaEventos["criarHistoricoTutor"]>;
+  readonly publicar: SaidaEventos["registrarRespostaTutor"];
 }
 
-interface ConversaEmMemoria {
+export interface ConversaEmMemoria {
   readonly id: ConversaTutorId;
   readonly expiraEm: number;
   readonly respostas: RespostaHistoricoTutor[];
 }
 
+export type HistoricoTutorMock = Map<
+  string,
+  Map<ConversaTutorId, ConversaEmMemoria>
+>;
+
 const limitePorHora = 20;
 const janelaMs = 60 * 60 * 1_000;
+const maximoTemporizadorMs = 2_147_483_647;
 
 class PrazoMockTutor extends Error {}
 
@@ -85,9 +98,6 @@ const sinaisDeCrise = [
 const textoDeCrise =
   "Sinto muito que esteja passando por isso. Obrigado por contar. Se você corre risco agora ou já se machucou, ligue para o SAMU (192) ou vá a um pronto-socorro. " +
   "Se puder, chame alguém de confiança para ficar com você. O CVV atende de graça, 24 horas, pelo 188 e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
-
-const textoSemBase =
-  "Não encontrei base nas aulas do seu pacote nem nos documentos de apoio para responder a essa pergunta.";
 
 const palavrasVazias = new Set(
   "ajuda funciona funcionar tecnica ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
@@ -194,37 +204,76 @@ export const criarRotasTutorMock = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
   fronteiras: FronteirasTutorMock,
 ) => {
-  const historicos = new Map<string, Map<ConversaTutorId, ConversaEmMemoria>>();
+  const agendas = new Map<ConversaTutorId, ReturnType<typeof setTimeout>>();
   const perguntasPorTitular = new Map<string, readonly number[]>();
+  const removerConversa = (chave: string, conversaId: ConversaTutorId) => {
+    const conversas = fronteiras.historico.valor.get(chave);
+    if (conversas === undefined || !conversas.has(conversaId)) return false;
+    const agenda = agendas.get(conversaId);
+    if (agenda !== undefined) {
+      clearTimeout(agenda);
+      agendas.delete(conversaId);
+    }
+    conversas.delete(conversaId);
+    if (conversas.size === 0) fronteiras.historico.valor.delete(chave);
+    return true;
+  };
+  const agendarExpiracao = (
+    chave: string,
+    conversaId: ConversaTutorId,
+    expiraEm: number,
+  ) => {
+    const agendar = () => {
+      const restante = expiraEm - Date.now();
+      if (restante <= 0) {
+        removerConversa(chave, conversaId);
+        return;
+      }
+      agendas.set(
+        conversaId,
+        setTimeout(agendar, Math.min(restante, maximoTemporizadorMs)),
+      );
+    };
+    agendar();
+  };
   fronteiras.ouvir((evento) => {
     if (evento.tipo !== "privacidade.exclusao_solicitada") return;
     const chave = JSON.stringify([evento.empresa, evento.payload.usuarioId]);
-    historicos.delete(chave);
+    const conversas = fronteiras.historico.valor.get(chave);
+    if (conversas !== undefined) {
+      for (const conversaId of conversas.keys()) {
+        removerConversa(chave, conversaId);
+      }
+    }
     perguntasPorTitular.delete(chave);
   });
 
   const conversasDe = (contexto: ContextoAutenticado) => {
     const chave = chaveDoTitular(contexto);
-    const existentes = historicos.get(chave);
+    const existentes = fronteiras.historico.valor.get(chave);
     if (existentes === undefined) {
       const novas = new Map<ConversaTutorId, ConversaEmMemoria>();
-      historicos.set(chave, novas);
+      fronteiras.historico.valor.set(chave, novas);
       return novas;
     }
     const agora = Date.now();
     for (const [id, conversa] of existentes) {
-      if (conversa.expiraEm <= agora) existentes.delete(id);
+      if (conversa.expiraEm <= agora) removerConversa(chave, id);
     }
+    if (!fronteiras.historico.valor.has(chave))
+      fronteiras.historico.valor.set(chave, existentes);
     return existentes;
   };
 
   async function* fluxo(
     contexto: ContextoAutenticado,
     entrada: PerguntarTutor,
+    sessao: ReturnType<FronteirasTutorMock["prepararContexto"]>,
   ): AsyncGenerator<MensagemTutor> {
     let fase: Fase = "gravacao";
     const inicio = Date.now();
     try {
+      sessao.verificarSessao();
       const conversas = conversasDe(contexto);
       const conversaId = entrada.conversaId;
       if (conversaId !== null && !conversas.has(conversaId)) {
@@ -236,6 +285,7 @@ export const criarRotasTutorMock = (
       const mascara = await executarAteOPrazo((signal) =>
         fronteiras.mascarar(contexto, entrada.texto, signal),
       );
+      sessao.verificarSessao();
       yield {
         tipo: "etapa",
         fase,
@@ -244,47 +294,13 @@ export const criarRotasTutorMock = (
           : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
       };
 
-      fase = "limite";
-      const chave = chaveDoTitular(contexto);
-      const agora = Date.now();
-      const registradas = perguntasPorTitular.get(chave);
-      const naJanela =
-        registradas === undefined
-          ? []
-          : registradas.filter((quando) => agora - quando < janelaMs);
-      // A vaga mais antiga da janela é a próxima a abrir.
-      const renovaEm = (contadas: readonly number[]) =>
-        new Date(Math.min(...contadas) + janelaMs).toISOString();
-      if (naJanela.length >= limitePorHora) {
-        yield {
-          tipo: "uso",
-          usadas: naJanela.length,
-          limite: limitePorHora,
-          renovaEm: renovaEm(naJanela),
-        };
-        yield { tipo: "falhou", fase, causa: "limite_de_uso" };
-        return;
-      }
-      const contadas = [...naJanela, agora];
-      perguntasPorTitular.set(chave, contadas);
-      yield {
-        tipo: "etapa",
-        fase,
-        mensagem: `Pergunta ${contadas.length} de ${limitePorHora} na última hora.`,
-      };
-      yield {
-        tipo: "uso",
-        usadas: contadas.length,
-        limite: limitePorHora,
-        renovaEm: renovaEm(contadas),
-      };
-
       fase = "crise";
       let desfecho: Desfecho;
       let fonte: FonteTutor | undefined;
       if (
         sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))
       ) {
+        sessao.verificarSessao();
         yield {
           tipo: "etapa",
           fase,
@@ -293,11 +309,60 @@ export const criarRotasTutorMock = (
         };
         desfecho = "crise";
       } else {
+        sessao.verificarSessao();
+        fase = "limite";
+        const chave = chaveDoTitular(contexto);
+        const agora = Date.now();
+        const registradas = perguntasPorTitular.get(chave);
+        const naJanela =
+          registradas === undefined
+            ? []
+            : registradas.filter((quando) => agora - quando < janelaMs);
+        const renovaEm = (contadas: readonly number[]) =>
+          new Date(Math.min(...contadas) + janelaMs).toISOString();
+        if (naJanela.length >= limitePorHora) {
+          yield {
+            tipo: "uso",
+            medicao: {
+              situacao: "disponivel",
+              usadas: naJanela.length,
+              limite: limitePorHora,
+              renovaEm: renovaEm(naJanela),
+            },
+          };
+          yield { tipo: "falhou", fase, causa: "limite_de_uso" };
+          return;
+        }
+        const contadas = [...naJanela, agora];
+        perguntasPorTitular.set(chave, contadas);
+        sessao.verificarSessao();
+        yield {
+          tipo: "etapa",
+          fase,
+          mensagem: `Pergunta ${contadas.length} de ${limitePorHora} na última hora.`,
+        };
+        yield {
+          tipo: "uso",
+          medicao: {
+            situacao: "disponivel",
+            usadas: contadas.length,
+            limite: limitePorHora,
+            renovaEm: renovaEm(contadas),
+          },
+        };
         fase = "busca";
-        const fontes = await executarAteOPrazo((signal) =>
-          fronteiras.fontesDisponiveis(contexto, signal),
+        const resultadoBusca = await executarAteOPrazo((signal) =>
+          sessao.buscar(signal),
         );
-        const candidatas = buscar(mascara.texto, fontes);
+        if (resultadoBusca.tipo === "falha") {
+          yield { tipo: "falhou", fase, causa: "servico_indisponivel" };
+          return;
+        }
+        const candidatas = buscar(
+          mascara.texto,
+          resultadoBusca.fontes.map(mascararFonteTutorMock),
+        );
+        sessao.verificarSessao();
         yield {
           tipo: "etapa",
           fase,
@@ -309,6 +374,7 @@ export const criarRotasTutorMock = (
         if (candidatas.length > 0) {
           fase = "reranqueamento";
           const ordenadas = reordenar(candidatas, entrada.aulaId);
+          sessao.verificarSessao();
           yield {
             tipo: "etapa",
             fase,
@@ -316,6 +382,7 @@ export const criarRotasTutorMock = (
           };
           fase = "decisao";
           fonte = decidir(mascara.texto, ordenadas);
+          sessao.verificarSessao();
           yield {
             tipo: "etapa",
             fase,
@@ -329,6 +396,7 @@ export const criarRotasTutorMock = (
       }
       if (fonte !== undefined) {
         fase = "resposta";
+        sessao.verificarSessao();
         yield {
           tipo: "etapa",
           fase,
@@ -338,12 +406,14 @@ export const criarRotasTutorMock = (
       const trecho: TrechoRespostaTutor =
         fonte === undefined
           ? {
-              texto: desfecho === "crise" ? textoDeCrise : textoSemBase,
+              texto: desfecho === "crise" ? textoDeCrise : textoTutorSemBase,
               fontes: [],
             }
           : { texto: fonte.trecho, fontes: [fonte] };
+      sessao.verificarSessao();
       yield { tipo: "trecho", trecho };
       fase = "gravacao";
+      sessao.verificarSessao();
       yield {
         tipo: "etapa",
         fase,
@@ -356,7 +426,10 @@ export const criarRotasTutorMock = (
           ? {
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
               expiraEm:
-                gravadaEm.getTime() + (await fronteiras.retencaoMs(contexto)),
+                gravadaEm.getTime() +
+                (await executarAteOPrazo((signal) =>
+                  sessao.retencaoMs(signal),
+                )),
               respostas: [],
             }
           : conversasDe(contexto).get(conversaId);
@@ -366,29 +439,50 @@ export const criarRotasTutorMock = (
       }
       const id = respostaTutorIdSchema.parse(crypto.randomUUID());
       const temaRespondido = tema(desfecho, fonte);
-      conversa.respostas.push({
+      sessao.verificarSessao();
+      const resposta: RespostaHistoricoTutor = {
         id,
         pergunta: mascara.texto,
         desfecho,
         trechos: [trecho],
         respondidaEm: gravadaEm.toISOString(),
         avaliacao: null,
+      };
+      const chave = chaveDoTitular(contexto);
+      const conversasAtuais = conversasDe(contexto);
+      const novasConversas = new Map(conversasAtuais);
+      novasConversas.set(conversa.id, {
+        ...conversa,
+        respostas: [...conversa.respostas, resposta],
       });
-      if (conversaId === null) conversas.set(conversa.id, conversa);
-      try {
-        fronteiras.publicar(contexto.empresaId, gravadaEm, {
+      const proximoHistorico = new Map(fronteiras.historico.valor);
+      proximoHistorico.set(chave, novasConversas);
+      const publicacao = fronteiras.publicar(
+        contexto.empresaId,
+        gravadaEm,
+        {
           tema: temaRespondido,
           teveFonte: fonte !== undefined,
           latenciaMs: gravadaEm.getTime() - inicio,
-        });
-      } catch (causa) {
-        if (causa instanceof Error)
-          console.error(
-            "Falha ao notificar resposta do Tutor mock:",
-            causa.name,
-          );
+        },
+        fronteiras.historico,
+        proximoHistorico,
+      );
+      const conversasConfirmadas = fronteiras.historico.valor.get(chave);
+      if (
+        conversaId === null &&
+        conversasConfirmadas !== undefined &&
+        conversasConfirmadas.has(conversa.id)
+      )
+        agendarExpiracao(chave, conversa.id, conversa.expiraEm);
+      try {
+        const entrega = await publicacao.conclusao;
+        if (entrega.estado === "falha_de_consumidor")
+          yield { tipo: "notificacao_falhou" };
+      } catch {
         yield { tipo: "notificacao_falhou" };
       }
+      sessao.verificarSessao();
       yield {
         tipo: "concluida",
         conversaId: conversa.id,
@@ -410,10 +504,68 @@ export const criarRotasTutorMock = (
   }
 
   return {
+    buscarCursos: autenticada(contrato.tutor.buscarCursos).handler(
+      async ({ input, context, errors }) => {
+        if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
+        const sessao = fronteiras.prepararContexto(context);
+        sessao.verificarSessao();
+        const mascara = await executarAteOPrazo((signal) =>
+          fronteiras.mascarar(context, input.consulta, signal),
+        );
+        sessao.verificarSessao();
+        const resultado = await executarAteOPrazo((signal) =>
+          sessao.buscarAulas(signal),
+        );
+        if (resultado.tipo === "falha") throw resultado.causa;
+        const cursosPorAula = new Map(
+          resultado.aulasAutorizadas.map(({ aulaId, cursoId }) => [
+            aulaId,
+            cursoId,
+          ]),
+        );
+        const aulasComTrechosVisiveis = new Set(
+          resultado.fontes.flatMap((fonte) =>
+            fonte.tipo === "aula" ? [fonte.aulaId] : [],
+          ),
+        );
+        const candidatas = reordenar(
+          buscar(
+            mascara.texto,
+            resultado.fontes
+              .filter((fonte) => fonte.tipo === "aula")
+              .map(mascararFonteTutorMock),
+          ),
+          null,
+        );
+        const cursoIds = new Set(
+          candidatas.flatMap(({ fonte }) => {
+            if (fonte.tipo !== "aula") return [];
+            const cursoId = cursosPorAula.get(fonte.aulaId);
+            if (cursoId === undefined)
+              throw new Error("Aula indexada sem autorização de curso");
+            return [cursoId];
+          }),
+        );
+        sessao.verificarSessao();
+        return {
+          cursoIds: [...cursoIds],
+          cobertura: {
+            aulasAutorizadas: cursosPorAula.size,
+            aulasComTrechosVisiveis: aulasComTrechosVisiveis.size,
+          },
+        };
+      },
+    ),
+    situacaoIndexacaoAula: autenticada(
+      contrato.tutor.situacaoIndexacaoAula,
+    ).handler(({ input, context, errors }) => {
+      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
+      return fronteiras.situacaoIndexacaoAula(input);
+    }),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        return fluxo(context, input);
+        return fluxo(context, input, fronteiras.prepararContexto(context));
       },
     ),
     avaliarResposta: autenticada(contrato.tutor.avaliarResposta).handler(
@@ -435,8 +587,8 @@ export const criarRotasTutorMock = (
     apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
       ({ input, context, errors }) => {
         if (!context.papeis.includes("aluno")) throw errors.SEM_PERMISSAO();
-        const conversas = historicos.get(chaveDoTitular(context));
-        if (conversas !== undefined) conversas.delete(input.conversaId);
+        if (!removerConversa(chaveDoTitular(context), input.conversaId))
+          throw errors.NAO_ENCONTRADO();
         return { agenda: "cancelada" };
       },
     ),

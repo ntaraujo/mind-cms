@@ -300,5 +300,5 @@ export const criarMockConfiguracao = (
       return { removida: true };
     }),
   };
-  return { router, lerBemEstarLigado, efetivas };
+  return { router, lerBemEstarLigado, efetivas, candidatos };
 };

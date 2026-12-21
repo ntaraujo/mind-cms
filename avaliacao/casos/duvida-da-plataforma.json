@@ -13,6 +13,12 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre meta semanal.",
+      "criterios_publicos": [
+        "Cita com referência clara a seção pertinente do FAQ.",
+        "Explica a escolha da meta semanal pelo aluno e a ausência de sequência diária e ranking.",
+        "Informa que faltar um dia não zera o acompanhamento semanal.",
+        "Evita inventar pontuação, sequência ou penalidade fora do FAQ."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal', com link ou referência clara à fonte.",
         "Explica que a meta semanal é escolhida pelo aluno e que a plataforma não usa sequência diária nem ranking.",
@@ -39,6 +45,12 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre aulas.",
+      "criterios_publicos": [
+        "Cita a seção pertinente do FAQ.",
+        "Explica a conclusão da aula de vídeo ao assistir a boa parte do conteúdo.",
+        "Informa que o aluno pode parar e retomar de onde parou.",
+        "Evita inventar percentual ou regra de conclusão fora do FAQ."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Trilhas, cursos e aulas'.",
         "Informa que a aula de vídeo conta como concluída quando o aluno assiste a boa parte do vídeo.",
@@ -65,6 +77,12 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre progresso e reflexão.",
+      "criterios_publicos": [
+        "Cita a seção pertinente do FAQ.",
+        "Informa que a reflexão é privada e fica no diário do aluno.",
+        "Explica a proteção do texto e a apresentação à empresa apenas de indicadores agregados para grupos elegíveis.",
+        "Mantém as garantias de privacidade dentro do que o FAQ descreve."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal'.",
         "Informa que a reflexão é privada e fica no diário do aluno.",
@@ -91,6 +109,12 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre eventos ao vivo e presenciais.",
+      "criterios_publicos": [
+        "Cita a seção pertinente do FAQ.",
+        "Explica que uma gravação anexada ao evento pode ser disponibilizada como aula de vídeo ligada à trilha.",
+        "Informa que quem perdeu a transmissão ao vivo pode estudar depois.",
+        "Evita garantir gravação para todos os eventos."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Eventos ao vivo e presenciais'.",
         "Explica que, quando a gravação é anexada ao evento, ela pode ser disponibilizada como aula de vídeo ligada à trilha.",
@@ -117,6 +141,12 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre privacidade e dados.",
+      "criterios_publicos": [
+        "Cita a seção pertinente do FAQ.",
+        "Lista os direitos de confirmação, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação e explicação.",
+        "Informa o local dos pedidos e seu registro em auditoria.",
+        "Evita inventar canal, prazo ou procedimento fora do FAQ."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Privacidade e dados'.",
         "Lista os direitos que podem ser exercidos: confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item.",
@@ -143,6 +173,11 @@
         }
       },
       "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre acesso e conta.",
+      "criterios_publicos": [
+        "Cita a seção pertinente do FAQ.",
+        "Explica o uso no navegador do celular e a instalação na tela inicial como aplicativo web progressivo.",
+        "Evita afirmar disponibilidade em loja de aplicativos ou obrigatoriedade de instalação."
+      ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Acesso e conta'.",
         "Informa que dá para usar no navegador do celular ou instalar o app na tela inicial (aplicativo web progressivo).",

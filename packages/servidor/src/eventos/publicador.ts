@@ -1,5 +1,37 @@
 import type { EventoDominio, EventoDominioId } from "@mind/contrato";
-import { Data, Effect, Result } from "effect";
+import { Cause, Data, Effect, Result } from "effect";
+
+import type { eventosSaida } from "../banco/schema";
+
+export type DesfechoPublicacao = NonNullable<
+  typeof eventosSaida.$inferSelect.desfechoPublicacao
+>;
+
+export class FalhaRegistroDesfecho extends Data.TaggedError(
+  "FalhaRegistroDesfecho",
+)<{
+  readonly causa: Error;
+}> {}
+
+export class FalhaPreparacaoPublicacao extends Data.TaggedError(
+  "FalhaPreparacaoPublicacao",
+)<{
+  readonly causa: Error;
+}> {}
+
+export class PrazoPreparacaoPublicacao extends Data.TaggedError(
+  "PrazoPreparacaoPublicacao",
+)<{}> {}
+
+export interface PortaDesfechoPublicacao {
+  readonly tentativaPublicacaoId: string;
+  readonly preparar: (
+    expiraEm: string,
+  ) => Effect.Effect<"preparada" | "aceita", FalhaPreparacaoPublicacao>;
+  readonly registrarDesfecho: (
+    desfecho: DesfechoPublicacao,
+  ) => Effect.Effect<void, FalhaRegistroDesfecho>;
+}
 
 export class ErroPublicacao extends Data.TaggedError("ErroPublicacao")<{
   readonly tipo: EventoDominio["tipo"];
@@ -20,6 +52,36 @@ export class FalhaPublicacaoEventos extends Data.TaggedError(
   readonly causas: ReadonlyArray<FalhaPublicacaoTopico>;
 }> {}
 
+export class FatoParaPublicacao {
+  readonly #evento: EventoDominio;
+  readonly #porta: PortaDesfechoPublicacao;
+
+  constructor(
+    evento: EventoDominio,
+    vincular: (eventoId: EventoDominioId) => PortaDesfechoPublicacao,
+  ) {
+    this.#evento = structuredClone(evento);
+    this.#porta = vincular(this.#evento.id);
+    Object.freeze(this);
+  }
+
+  get evento() {
+    return structuredClone(this.#evento);
+  }
+
+  get tentativaPublicacaoId() {
+    return this.#porta.tentativaPublicacaoId;
+  }
+
+  registrarDesfecho(desfecho: DesfechoPublicacao) {
+    return this.#porta.registrarDesfecho(desfecho);
+  }
+
+  preparar(expiraEm: string) {
+    return this.#porta.preparar(expiraEm);
+  }
+}
+
 export interface PublicadorEventos {
   readonly publicarTopico: (
     tipo: EventoDominio["tipo"],
@@ -27,42 +89,204 @@ export interface PublicadorEventos {
   ) => Effect.Effect<void, ErroPublicacao>;
 }
 
+export const criarReceptorDesfechos = () => {
+  const desfechos: DesfechoEvento[] = [];
+  const receber: ReceptorDesfecho = (desfecho) => {
+    desfechos.push(desfecho);
+  };
+  const falhas = () =>
+    desfechos.filter(
+      (item) =>
+        item.estado !== "ja_aceita" &&
+        (item.estado !== "publicado" ||
+          Result.isFailure(item.publicacao) ||
+          Result.isFailure(item.registro)),
+    );
+  const decidir = () => {
+    for (const item of desfechos) {
+      if (item.estado === "ja_aceita") continue;
+      const referencia = { eventoId: item.eventoId };
+      if (item.estado === "preparacao_falhou") {
+        console.error("FalhaPreparacaoPublicacao", referencia);
+        continue;
+      }
+      if (item.estado === "prazo_topico") {
+        console.error("PrazoPublicacao", referencia);
+      } else if (Result.isFailure(item.publicacao)) {
+        console.error(
+          Cause.isTimeoutError(item.publicacao.failure.causa.causa)
+            ? "PrazoPublicacao"
+            : "FalhaPublicacao",
+          referencia,
+        );
+      }
+      if (Result.isFailure(item.registro)) {
+        console.error(
+          Cause.isTimeoutError(item.registro.failure.causa)
+            ? "PrazoRegistroDesfecho"
+            : "FalhaRegistroDesfecho",
+          referencia,
+        );
+      }
+    }
+  };
+  return { receber, falhas, decidir };
+};
+
 export const publicarEventosPosCommit = (
   publicador: PublicadorEventos,
-  eventos: ReadonlyArray<EventoDominio>,
+  fatos: ReadonlyArray<FatoParaPublicacao>,
 ) =>
   Effect.gen(function* () {
-    if (eventos.length === 0) {
-      return;
-    }
-    const porTipo = new Map<EventoDominio["tipo"], Array<EventoDominio>>();
-    for (const evento of eventos) {
-      const atuais = porTipo.get(evento.tipo);
+    const porTipo = new Map<EventoDominio["tipo"], Array<FatoParaPublicacao>>();
+    for (const fato of fatos) {
+      const atuais = porTipo.get(fato.evento.tipo);
       if (atuais === undefined) {
-        porTipo.set(evento.tipo, [evento]);
+        porTipo.set(fato.evento.tipo, [fato]);
       } else {
-        atuais.push(evento);
+        atuais.push(fato);
       }
     }
     const resultados = yield* Effect.forEach(
       [...porTipo.entries()],
-      ([tipo, eventosDoTipo]) =>
-        publicador.publicarTopico(tipo, eventosDoTipo).pipe(
-          Effect.mapError(
-            (causa) =>
-              new FalhaPublicacaoTopico({
-                tipo,
-                eventos: eventosDoTipo.map((evento) => evento.id),
-                causa,
-              }),
-          ),
-          Effect.result,
-        ),
+      ([tipo, fatosDoTipo]) =>
+        Effect.gen(function* () {
+          const inicio = Date.now();
+          const prazoPreparacao = inicio + 10_000;
+          const prazo = inicio + 30_000;
+          const expiraEm = new Date(prazo).toISOString();
+          const preparacoes = yield* Effect.forEach(
+            fatosDoTipo,
+            (fato) =>
+              Effect.suspend(() => {
+                const restante = prazoPreparacao - Date.now();
+                if (restante <= 0) {
+                  return Effect.fail(
+                    new FalhaPreparacaoPublicacao({
+                      causa: new PrazoPreparacaoPublicacao(),
+                    }),
+                  );
+                }
+                return fato.preparar(expiraEm).pipe(
+                  Effect.timeout(restante),
+                  Effect.catchTag("TimeoutError", (causa) =>
+                    Effect.fail(new FalhaPreparacaoPublicacao({ causa })),
+                  ),
+                );
+              }).pipe(
+                Effect.result,
+                Effect.map((resultado) => ({ fato, resultado })),
+              ),
+            { concurrency: "unbounded" },
+          );
+          const prontos = preparacoes.flatMap(({ fato, resultado }) =>
+            Result.isSuccess(resultado) && resultado.success === "preparada"
+              ? [fato]
+              : [],
+          );
+          const aceitos = preparacoes.flatMap(({ fato, resultado }) =>
+            Result.isSuccess(resultado) && resultado.success === "aceita"
+              ? [
+                  {
+                    estado: "ja_aceita" as const,
+                    eventoId: fato.evento.id,
+                    tipo,
+                  },
+                ]
+              : [],
+          );
+          const falhas = preparacoes.flatMap(({ fato, resultado }) =>
+            Result.isFailure(resultado)
+              ? [
+                  {
+                    estado: "preparacao_falhou" as const,
+                    eventoId: fato.evento.id,
+                    tentativaPublicacaoId: fato.tentativaPublicacaoId,
+                    tipo,
+                    expiraEmProposto: expiraEm,
+                    causa: resultado.failure,
+                  },
+                ]
+              : [],
+          );
+          if (prontos.length === 0) return [...aceitos, ...falhas];
+          const restante = prazo - Date.now();
+          if (restante <= 0) {
+            const expirados = yield* Effect.forEach(
+              prontos,
+              (fato) =>
+                fato.registrarDesfecho("prazo").pipe(
+                  Effect.timeout("30 seconds"),
+                  Effect.catchTag("TimeoutError", (causa) =>
+                    Effect.fail(new FalhaRegistroDesfecho({ causa })),
+                  ),
+                  Effect.result,
+                  Effect.map((registro) => ({
+                    estado: "prazo_topico" as const,
+                    eventoId: fato.evento.id,
+                    tipo,
+                    expiraEm,
+                    registro,
+                  })),
+                ),
+              { concurrency: "unbounded" },
+            );
+            return [...aceitos, ...falhas, ...expirados];
+          }
+          const publicacao = yield* publicador
+            .publicarTopico(
+              tipo,
+              prontos.map((fato) => fato.evento),
+            )
+            .pipe(
+              Effect.timeout(restante),
+              Effect.catchTag("TimeoutError", (causa) =>
+                Effect.fail(new ErroPublicacao({ tipo, causa })),
+              ),
+              Effect.mapError(
+                (causa) =>
+                  new FalhaPublicacaoTopico({
+                    tipo,
+                    eventos: prontos.map((fato) => fato.evento.id),
+                    causa,
+                  }),
+              ),
+              Effect.result,
+            );
+          const desfecho = Result.isFailure(publicacao)
+            ? Cause.isTimeoutError(publicacao.failure.causa.causa)
+              ? "prazo"
+              : "falhou"
+            : "aceita";
+          const enviados = yield* Effect.forEach(
+            prontos,
+            (fato) =>
+              fato.registrarDesfecho(desfecho).pipe(
+                Effect.timeout("30 seconds"),
+                Effect.catchTag("TimeoutError", (causa) =>
+                  Effect.fail(new FalhaRegistroDesfecho({ causa })),
+                ),
+                Effect.result,
+                Effect.map((registro) => ({
+                  estado: "publicado" as const,
+                  eventoId: fato.evento.id,
+                  tipo,
+                  expiraEm,
+                  publicacao,
+                  registro,
+                })),
+              ),
+            { concurrency: "unbounded" },
+          );
+          return [...aceitos, ...falhas, ...enviados];
+        }),
+      { concurrency: "unbounded" },
     );
-    const causas = resultados.flatMap((resultado) =>
-      Result.isFailure(resultado) ? [resultado.failure] : [],
-    );
-    if (causas.length > 0) {
-      return yield* Effect.fail(new FalhaPublicacaoEventos({ causas }));
-    }
+    return resultados.flat();
   });
+
+export type DesfechoEvento = Effect.Success<
+  ReturnType<typeof publicarEventosPosCommit>
+>[number];
+
+export type ReceptorDesfecho = (desfecho: DesfechoEvento) => void;

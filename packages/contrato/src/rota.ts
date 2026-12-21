@@ -20,6 +20,7 @@ export const requisitosContexto = [
   "chave-api",
   "sessao-ou-chave-api",
   "servico",
+  "transacao-titular",
 ] as const;
 export type RequisitoContexto = (typeof requisitosContexto)[number];
 
@@ -33,6 +34,10 @@ export interface ContextosPorRequisito {
   readonly "chave-api": ContextoChaveApi;
   readonly "sessao-ou-chave-api": CredencialGestao;
   readonly servico: ContextoServico;
+  readonly "transacao-titular": Pick<
+    ContextoAutenticado,
+    "empresaId" | "usuarioId"
+  >;
 }
 export type ContextoRequisitado<R extends RequisitoContexto> =
   ContextosPorRequisito[R];
@@ -87,6 +92,10 @@ export const rotaChaveApi = <T extends object>(
 export const rotaServico = <T extends object>(
   construir: (base: BaseDaRota) => T,
 ) => rota("servico", construir);
+
+export const rotaTransacaoTitular = <T extends object>(
+  construir: (base: BaseDaRota) => T,
+) => rota("transacao-titular", construir);
 
 export type CredencialGestao =
   | { readonly tipo: "sessao"; readonly contexto: ContextoAutenticado }

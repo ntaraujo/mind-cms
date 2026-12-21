@@ -18,7 +18,7 @@ import {
   type JornadaId,
   type ModuloId,
 } from "@mind/contrato";
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Data, Effect } from "effect";
 
@@ -26,9 +26,12 @@ import type { TransacaoComContexto } from "../../src/banco/servico";
 import { executarPublicacao } from "./publicacao";
 import {
   aulasConteudo,
+  aulasPublicadas,
+  aulasTopologiaPublicada,
   cursosConteudo,
   cursosPublicados,
   documentosConteudo,
+  documentosPublicados,
   jornadasConteudo,
   modulosConteudo,
   modulosPublicados,
@@ -159,7 +162,7 @@ export const gestao = (
         posicao: aulasConteudo.posicao,
         rascunho: versoesAula.dados,
         publicada: publicadas.dados,
-        versaoPublicadaId: aulasConteudo.versaoPublicadaId,
+        versaoPublicadaId: aulasPublicadas.versaoId,
       })
       .from(aulasConteudo)
       .innerJoin(
@@ -169,7 +172,8 @@ export const gestao = (
           eq(versoesAula.publicada, false),
         ),
       )
-      .leftJoin(publicadas, eq(publicadas.id, aulasConteudo.versaoPublicadaId))
+      .leftJoin(aulasPublicadas, eq(aulasPublicadas.aulaId, aulasConteudo.id))
+      .leftJoin(publicadas, eq(publicadas.id, aulasPublicadas.versaoId))
       .where(condicao)
       .orderBy(asc(aulasConteudo.posicao))
       .pipe(
@@ -305,32 +309,28 @@ export const gestao = (
               .from(modulosConteudo)
               .where(modulosAtivos(id))
               .for("update");
-            const todosIds = db
-              .select({ id: modulosConteudo.id })
-              .from(modulosConteudo)
-              .where(eq(modulosConteudo.cursoId, id));
             const ativosIds = modulos.map(({ id }) => id);
             yield* db
               .delete(modulosPublicados)
               .where(eq(modulosPublicados.cursoId, id));
-            yield* db
-              .update(aulasConteudo)
-              .set({ posicaoPublicada: null })
-              .where(inArray(aulasConteudo.moduloId, todosIds));
             if (modulos.length > 0)
               yield* db.insert(modulosPublicados).values(modulos);
             if (ativosIds.length > 0) {
-              yield* db
-                .update(aulasConteudo)
-                .set({
-                  posicaoPublicada: sql`${aulasConteudo.posicao}`,
+              const aulas = yield* db
+                .select({
+                  aulaId: aulasConteudo.id,
+                  moduloId: aulasConteudo.moduloId,
+                  posicao: aulasConteudo.posicao,
                 })
+                .from(aulasConteudo)
                 .where(
                   and(
                     inArray(aulasConteudo.moduloId, ativosIds),
                     eq(aulasConteudo.rascunhoAtivo, true),
                   ),
                 );
+              if (aulas.length > 0)
+                yield* db.insert(aulasTopologiaPublicada).values(aulas);
             }
           }),
           () =>
@@ -487,16 +487,23 @@ export const gestao = (
           aulaId,
         );
         const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
+        const [publicada] = yield* db
+          .select({ versaoId: aulasPublicadas.versaoId })
+          .from(aulasPublicadas)
+          .where(eq(aulasPublicadas.aulaId, aulaId));
         yield* executarPublicacao(
-          aula.versaoPublicadaId !== null,
+          publicada !== undefined,
           Effect.gen(function* () {
             yield* db
               .insert(versoesAula)
               .values({ id: versaoId, aulaId, dados, publicada: true });
             yield* db
-              .update(aulasConteudo)
-              .set({ versaoPublicadaId: versaoId })
-              .where(eq(aulasConteudo.id, aulaId));
+              .insert(aulasPublicadas)
+              .values({ aulaId, versaoId })
+              .onConflictDoUpdate({
+                target: aulasPublicadas.aulaId,
+                set: { versaoId },
+              });
           }),
           () =>
             tx.registrarEvento({
@@ -548,8 +555,12 @@ export const gestao = (
         })
         .from(documentosConteudo)
         .leftJoin(
+          documentosPublicados,
+          eq(documentosPublicados.documentoId, documentosConteudo.id),
+        )
+        .leftJoin(
           versoesDocumento,
-          eq(versoesDocumento.id, documentosConteudo.versaoPublicadaId),
+          eq(versoesDocumento.id, documentosPublicados.versaoId),
         )
         .orderBy(asc(documentosConteudo.id)),
     criarDocumento: (dados: DadosDocumentoApoio) =>
@@ -560,7 +571,7 @@ export const gestao = (
       }),
     editarDocumento: (id: DocumentoApoioId, dados: DadosDocumentoApoio) =>
       Effect.gen(function* () {
-        const linha = yield* exigirLinha(
+        yield* exigirLinha(
           yield* db
             .update(documentosConteudo)
             .set({ dados })
@@ -569,21 +580,27 @@ export const gestao = (
           "documento",
           id,
         );
-        if (linha.versaoPublicadaId === null)
-          return { id, rascunho: dados, publicado: null };
         const { dados: publicado } = yield* exigirLinha(
           yield* db
-            .select()
-            .from(versoesDocumento)
-            .where(eq(versoesDocumento.id, linha.versaoPublicadaId)),
-          "versão",
-          linha.versaoPublicadaId,
+            .select({ dados: versoesDocumento.dados })
+            .from(documentosConteudo)
+            .leftJoin(
+              documentosPublicados,
+              eq(documentosPublicados.documentoId, documentosConteudo.id),
+            )
+            .leftJoin(
+              versoesDocumento,
+              eq(versoesDocumento.id, documentosPublicados.versaoId),
+            )
+            .where(eq(documentosConteudo.id, id)),
+          "documento",
+          id,
         );
         return { id, rascunho: dados, publicado };
       }),
     publicarDocumento: (documentoId: DocumentoApoioId) =>
       Effect.gen(function* () {
-        const { dados, versaoPublicadaId } = yield* exigirLinha(
+        const { dados } = yield* exigirLinha(
           yield* db
             .select()
             .from(documentosConteudo)
@@ -593,16 +610,23 @@ export const gestao = (
           documentoId,
         );
         const versaoId = versaoConteudoIdSchema.parse(crypto.randomUUID());
+        const [publicado] = yield* db
+          .select({ versaoId: documentosPublicados.versaoId })
+          .from(documentosPublicados)
+          .where(eq(documentosPublicados.documentoId, documentoId));
         yield* executarPublicacao(
-          versaoPublicadaId !== null,
+          publicado !== undefined,
           Effect.gen(function* () {
             yield* db
               .insert(versoesDocumento)
               .values({ id: versaoId, documentoId, dados });
             yield* db
-              .update(documentosConteudo)
-              .set({ versaoPublicadaId: versaoId })
-              .where(eq(documentosConteudo.id, documentoId));
+              .insert(documentosPublicados)
+              .values({ documentoId, versaoId })
+              .onConflictDoUpdate({
+                target: documentosPublicados.documentoId,
+                set: { versaoId },
+              });
           }),
           () =>
             tx.registrarEvento({

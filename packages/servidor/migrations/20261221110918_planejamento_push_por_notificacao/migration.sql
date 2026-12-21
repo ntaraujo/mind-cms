@@ -1,0 +1,1 @@
+ALTER TABLE "notificacao_enviadas" ADD COLUMN "planejamento_push" jsonb NOT NULL;
