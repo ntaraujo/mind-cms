@@ -2,8 +2,6 @@ import {
   aplicarMascaramento,
   contrato,
   eventoDominioIdSchema,
-  justificativaPerfilSchema,
-  temaDesafioSchema,
   type ContextoAutenticado,
   type AcaoAuditoria,
   type EventoDominioId,
@@ -437,16 +435,11 @@ export const criarRotasRecomendacao = (
                           ),
                         ),
                       );
-              const temaDecodificado = temaDesafioSchema
-                .nullable()
-                .safeParse(classificacao);
-              if (!temaDecodificado.success)
-                return yield* Effect.fail(temaDecodificado.error);
               const perfil: PerfilAluno = {
                 cargo: input.cargo,
                 lidera: input.lidera,
                 objetivos: input.objetivos,
-                tema: temaDecodificado.data,
+                tema: classificacao,
               };
               return yield* executarPerfil(context, (tx) =>
                 Effect.gen(function* () {
@@ -509,8 +502,6 @@ export const criarRotasRecomendacao = (
                         ),
                       ),
                     );
-                  const motivo = justificativaPerfilSchema.safeParse(texto);
-                  if (!motivo.success) return yield* Effect.fail(motivo.error);
                   const agora = new Date().toISOString();
                   yield* gravarPerfil(tx, context, perfil, agora);
                   const sinais = yield* lerSinais(tx, context);
@@ -530,7 +521,7 @@ export const criarRotasRecomendacao = (
                   return {
                     resultado: {
                       perfil,
-                      sugestao: { ...selecao.sugestao, motivo: motivo.data },
+                      sugestao: { ...selecao.sugestao, motivo: texto },
                     },
                     saida: saida === null ? null : saida.id,
                   };
