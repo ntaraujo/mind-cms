@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   Building2,
@@ -9,6 +9,8 @@ import {
   LogOut,
   type LucideIcon,
   MessageCircleQuestion,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShieldCheck,
 } from "lucide-react";
 
@@ -72,7 +74,14 @@ const itens = [
 ] as const;
 
 /** A marca leva ao começo da área em que a pessoa está. */
-export function Marca({ para }: { para: "/inicio" | "/admin" }) {
+export function Marca({
+  para,
+  compacta,
+}: {
+  para: "/inicio" | "/admin";
+  /** Na lateral recolhida, só o símbolo; o nome fica para o leitor de tela. */
+  compacta: boolean;
+}) {
   return (
     <Link
       to={para}
@@ -80,12 +89,71 @@ export function Marca({ para }: { para: "/inicio" | "/admin" }) {
     >
       <span
         aria-hidden
-        className="grid size-9 place-items-center rounded-quadro bg-primary"
+        className="grid size-9 shrink-0 place-items-center rounded-quadro bg-primary"
       >
         <span className="size-3 rounded-redondo bg-coral" />
       </span>
-      Trilhas
+      <span className={compacta ? "sr-only" : undefined}>Trilhas</span>
     </Link>
+  );
+}
+
+const CHAVE_LATERAL = "trilhas:lateral-recolhida";
+
+/**
+ * A lateral do computador recolhe para só os ícones. A escolha fica guardada
+ * no aparelho; na aula, a lateral começa recolhida para dar lugar ao sumário
+ * do curso, e abrir ali vale só para aquela visita.
+ */
+export const useLateralRecolhida = () => {
+  const naAula = useRouterState({
+    select: (estado) => estado.location.pathname.startsWith("/aulas/"),
+  });
+  const [preferencia, setPreferencia] = useState(false);
+  const [abertaNaAula, setAbertaNaAula] = useState(false);
+  useEffect(() => {
+    setPreferencia(window.localStorage.getItem(CHAVE_LATERAL) === "sim");
+  }, []);
+  useEffect(() => {
+    if (!naAula) setAbertaNaAula(false);
+  }, [naAula]);
+  const recolhida = naAula ? !abertaNaAula : preferencia;
+  const alternar = () => {
+    if (naAula) {
+      setAbertaNaAula((aberta) => !aberta);
+      return;
+    }
+    const proxima = !preferencia;
+    setPreferencia(proxima);
+    window.localStorage.setItem(CHAVE_LATERAL, proxima ? "sim" : "nao");
+  };
+  return { recolhida, alternar };
+};
+
+export function BotaoRecolherLateral({
+  recolhida,
+  alternar,
+}: {
+  recolhida: boolean;
+  alternar: () => void;
+}) {
+  const rotulo = recolhida ? "Expandir o menu" : "Recolher o menu";
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={alternar}
+      aria-label={rotulo}
+      aria-expanded={!recolhida}
+      title={rotulo}
+      className="shrink-0 text-muted-foreground"
+    >
+      {recolhida ? (
+        <PanelLeftOpen aria-hidden />
+      ) : (
+        <PanelLeftClose aria-hidden />
+      )}
+    </Button>
   );
 }
 
@@ -109,11 +177,17 @@ export function MenuDaConta({
   cliente,
   atalhos,
   aoFalhar,
+  posicao,
 }: {
   sessao: Perfil;
   cliente: ClienteContrato;
   atalhos: readonly AtalhoDeArea[];
   aoFalhar: (mensagem: string) => void;
+  /**
+   * `topo` é o cabeçalho do celular; na lateral do computador o menu abre
+   * para cima, e recolhida mostra só o avatar.
+   */
+  posicao: "topo" | "lateral-aberta" | "lateral-recolhida";
 }) {
   const router = useRouter();
   const sair = async () => {
@@ -129,18 +203,27 @@ export function MenuDaConta({
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="h-11 gap-3 px-1 md:pr-4"
+          className={cn(
+            "h-11 gap-3 px-1",
+            posicao === "lateral-aberta" && "w-full justify-start pr-4",
+          )}
           aria-label={`Conta de ${sessao.nome}`}
+          title={posicao === "lateral-recolhida" ? sessao.nome : undefined}
         >
           <Avatar>
             <AvatarFallback>{iniciais(sessao.nome)}</AvatarFallback>
           </Avatar>
-          <span className="hidden text-left leading-tight md:block">
-            <span className="block text-sm font-bold">{sessao.nome}</span>
-          </span>
+          {posicao === "lateral-aberta" ? (
+            <span className="min-w-0 truncate text-left text-sm font-bold">
+              {sessao.nome}
+            </span>
+          ) : null}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        side={posicao === "topo" ? "bottom" : "top"}
+        align={posicao === "topo" ? "end" : "start"}
+      >
         <DropdownMenuLabel>
           <span className="block text-sm font-bold">{sessao.nome}</span>
           <span className="block text-xs text-muted-foreground">
@@ -191,11 +274,19 @@ export function EstruturaAluno({
     select: (estado) => estado.location.pathname,
   });
   const [erro, setErro] = useState<string | null>(null);
+  const { recolhida, alternar } = useLateralRecolhida();
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+    <div
+      className={cn(
+        "min-h-dvh md:grid",
+        recolhida
+          ? "md:grid-cols-[88px_minmax(0,1fr)]"
+          : "md:grid-cols-[248px_minmax(0,1fr)]",
+      )}
+    >
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-pilula bg-primary px-5 py-3 font-bold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -203,9 +294,20 @@ export function EstruturaAluno({
         Pular para o conteúdo
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 px-5 py-4 md:flex">
-        <div className="flex h-[72px] items-center">
-          <Marca para="/inicio" />
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-dvh flex-col gap-8 py-4 md:flex",
+          recolhida ? "items-center px-3" : "px-5",
+        )}
+      >
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            recolhida ? "flex-col" : "h-[72px] justify-between",
+          )}
+        >
+          <Marca para="/inicio" compacta={recolhida} />
+          <BotaoRecolherLateral recolhida={recolhida} alternar={alternar} />
         </div>
         <nav aria-label="Principal">
           <ul className="flex flex-col gap-1">
@@ -216,32 +318,50 @@ export function EstruturaAluno({
                   <Link
                     to={para}
                     aria-current={ativo(prefixos) ? "page" : undefined}
+                    title={recolhida ? rotulo : undefined}
                     className={cn(
-                      "flex h-12 items-center gap-3 rounded-pilula px-4 font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      "flex h-12 items-center gap-3 rounded-pilula font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      recolhida ? "w-12 justify-center" : "px-4",
                       ativo(prefixos) && "bg-card text-foreground",
                     )}
                   >
-                    <Icone aria-hidden className="size-5" />
-                    {rotulo}
+                    <Icone aria-hidden className="size-5 shrink-0" />
+                    <span className={recolhida ? "sr-only" : undefined}>
+                      {rotulo}
+                    </span>
                   </Link>
                 </li>
               ))}
           </ul>
         </nav>
+        <div
+          className={cn(
+            "mt-auto flex gap-1",
+            recolhida ? "flex-col items-center" : "flex-col",
+          )}
+        >
+          <SinoNotificacoes cliente={cliente} comRotulo={!recolhida} />
+          <MenuDaConta
+            sessao={sessao}
+            cliente={cliente}
+            atalhos={atalhos}
+            aoFalhar={setErro}
+            posicao={recolhida ? "lateral-recolhida" : "lateral-aberta"}
+          />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:justify-end md:px-10">
-          <div className="md:hidden">
-            <Marca para="/inicio" />
-          </div>
+        <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-4 bg-background px-5 md:hidden">
+          <Marca para="/inicio" compacta={false} />
           <div className="flex items-center gap-1">
-            <SinoNotificacoes cliente={cliente} />
+            <SinoNotificacoes cliente={cliente} comRotulo={false} />
             <MenuDaConta
               sessao={sessao}
               cliente={cliente}
               atalhos={atalhos}
               aoFalhar={setErro}
+              posicao="topo"
             />
           </div>
         </header>
@@ -255,7 +375,7 @@ export function EstruturaAluno({
         )}
         <main
           id="conteudo"
-          className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pb-16"
+          className="mx-auto w-full max-w-[1120px] flex-1 px-5 pt-2 pb-32 md:px-10 md:pt-8 md:pb-16"
         >
           {children}
         </main>
