@@ -9,7 +9,7 @@ import {
   sessoesAoVivo,
 } from "../../servidor/modulos/eventos-ao-vivo/schema";
 import type { TransacaoComContexto } from "../../servidor/src/banco/servico";
-import type { montarHistoriaDemonstracao } from "./historia";
+import type { HistoriaDemonstracao } from "./historia";
 
 export class LinkSessaoDemonstracaoAusente extends Data.TaggedError(
   "LinkSessaoDemonstracaoAusente",
@@ -18,7 +18,7 @@ export class LinkSessaoDemonstracaoAusente extends Data.TaggedError(
 export const carregarAgendaDemonstracao = (
   transacao: TransacaoComContexto,
   empresaId: EmpresaId,
-  agenda: Awaited<ReturnType<typeof montarHistoriaDemonstracao>>["agenda"],
+  agenda: HistoriaDemonstracao["agenda"],
 ) =>
   Effect.gen(function* () {
     for (const evento of agenda.eventos)

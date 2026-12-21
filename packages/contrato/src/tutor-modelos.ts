@@ -70,19 +70,11 @@ const escolhaChatSchema = z
     },
   );
 
-const usoChatSchema = z
-  .object({
-    prompt_tokens: z.int().nonnegative(),
-    completion_tokens: z.int().nonnegative(),
-    total_tokens: z.int().nonnegative(),
-  })
-  .refine(
-    (uso) => uso.total_tokens === uso.prompt_tokens + uso.completion_tokens,
-    {
-      message: "Total de tokens incompatível com a entrada e a saída",
-      path: ["total_tokens"],
-    },
-  );
+const usoChatSchema = z.object({
+  prompt_tokens: z.int().nonnegative(),
+  completion_tokens: z.int().nonnegative(),
+  total_tokens: z.int().nonnegative(),
+});
 
 const eventoChatModeloTutorSchema = z.union([
   z

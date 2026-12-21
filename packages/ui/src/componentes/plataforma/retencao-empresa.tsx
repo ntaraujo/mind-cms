@@ -9,7 +9,7 @@ import {
 
 import { Campo } from "@/componentes/plataforma/campo";
 import { Input } from "@/componentes/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { plural } from "@/lib/formato";
 
 /** Prazos comuns, para escolher com um toque; qualquer outro vai no campo. */
@@ -63,13 +63,13 @@ export function CampoRetencao({
           size="sm"
           spacing={1}
           className="flex-wrap justify-start"
-        >
-          {prazosComuns.map((prazo) => (
-            <ToggleGroupItem key={prazo.dias} value={String(prazo.dias)}>
-              {prazo.rotulo}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+
+          itens={prazosComuns.map((prazo) => ({
+            valor: String(prazo.dias),
+            conteudo: <>{prazo.rotulo}</>,
+            desabilitado: false,
+          }))}
+        />
         <div className="flex items-center gap-3">
           <Input
             id={id}

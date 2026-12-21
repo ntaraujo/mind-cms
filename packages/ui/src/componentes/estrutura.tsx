@@ -24,7 +24,10 @@ import {
   DropdownMenuTrigger,
 } from "@/componentes/ui/dropdown-menu";
 import { SinoNotificacoes } from "@/componentes/notificacoes";
-import { ProvedorNotificacoes } from "@/componentes/projecao-notificacoes";
+import {
+  ProvedorNotificacoes,
+  useProjecao,
+} from "@/componentes/projecao-notificacoes";
 import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
@@ -256,9 +259,10 @@ export function EstruturaAluno({
   const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
+  const projecao = useProjecao(cliente);
 
   return (
-    <ProvedorNotificacoes cliente={cliente}>
+    <ProvedorNotificacoes valor={projecao}>
       <div
         className={cn(
           "min-h-dvh transition-[grid-template-columns] duration-300 ease-mind md:grid md:grid-cols-[var(--lateral)_minmax(0,1fr)_var(--tutor)]",
@@ -298,7 +302,12 @@ export function EstruturaAluno({
             </ul>
           </nav>
           <div className="mt-auto flex flex-col gap-1">
-            <SinoNotificacoes cliente={cliente} naLateral modo="painel" />
+            <SinoNotificacoes
+              cliente={cliente}
+              projecaoNotificacoes={projecao}
+              naLateral
+              modo="painel"
+            />
             <Link
               to="/privacidade"
               aria-current={ativo(["/privacidade"]) ? "page" : undefined}
@@ -332,6 +341,7 @@ export function EstruturaAluno({
             <div className="flex items-center gap-1">
               <SinoNotificacoes
                 cliente={cliente}
+                projecaoNotificacoes={projecao}
                 naLateral={false}
                 modo="link"
               />

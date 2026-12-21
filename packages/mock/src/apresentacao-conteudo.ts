@@ -4,44 +4,47 @@ import type {
   LeituraMidiaAula,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
-export const apresentarAula = async (
+export const apresentarAula = (
   aula: AulaPersistida,
-  lerMidia: (arquivoId: ArquivoMidiaId) => Promise<string>,
+  lerMidia: (arquivoId: ArquivoMidiaId) => Effect.Effect<string, unknown>,
 ) => {
-  const emitir = async (arquivoId: ArquivoMidiaId) => {
-    try {
-      return {
-        situacao: "disponivel",
-        url: await lerMidia(arquivoId),
-      } satisfies LeituraMidiaAula;
-    } catch (causa) {
-      return {
-        situacao: "falhou",
-        codigo: causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO",
-      } satisfies LeituraMidiaAula;
-    }
-  };
-  const blocos = await Promise.all(
-    aula.blocos.map(async (bloco) => {
-      switch (bloco.tipo) {
-        case "video": {
-          const { arquivoId, legendaId, ...dados } = bloco;
-          const [url, legendasUrl] = await Promise.all([
-            emitir(arquivoId),
-            emitir(legendaId),
-          ]);
-          return { ...dados, url, legendasUrl };
+  // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
+  // a aula segue (§2.4).
+  const emitir = (arquivoId: ArquivoMidiaId) =>
+    lerMidia(arquivoId).pipe(
+      Effect.match({
+        onSuccess: (url): LeituraMidiaAula => ({ situacao: "disponivel", url }),
+        onFailure: (causa): LeituraMidiaAula => ({
+          situacao: "falhou",
+          codigo: causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO",
+        }),
+      }),
+    );
+  return Effect.forEach(
+    aula.blocos,
+    (bloco) =>
+      Effect.gen(function* () {
+        switch (bloco.tipo) {
+          case "video": {
+            const { arquivoId, legendaId, ...dados } = bloco;
+            const [url, legendasUrl] = yield* Effect.all(
+              [emitir(arquivoId), emitir(legendaId)],
+              { concurrency: 2 },
+            );
+            return { ...dados, url, legendasUrl };
+          }
+          case "imagem":
+          case "material": {
+            const { arquivoId, ...dados } = bloco;
+            const url = yield* emitir(arquivoId);
+            return { ...dados, url };
+          }
+          default:
+            return bloco;
         }
-        case "imagem":
-        case "material": {
-          const { arquivoId, ...dados } = bloco;
-          return { ...dados, url: await emitir(arquivoId) };
-        }
-        default:
-          return bloco;
-      }
-    }),
-  );
-  return { ...aula, blocos };
+      }),
+    { concurrency: "unbounded" },
+  ).pipe(Effect.map((blocos) => ({ ...aula, blocos })));
 };

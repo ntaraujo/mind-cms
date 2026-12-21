@@ -5,6 +5,7 @@ import servidor, {
   atenderPreviaSelo,
 } from "./packages/servidor/src/worker";
 import type { WorkerEnv } from "./alchemy.run";
+import { Effect } from "effect";
 import interfaceSSR from "./packages/ui/src/entrada-ssr";
 
 export {
@@ -15,7 +16,7 @@ export {
 } from "./packages/servidor/src/worker";
 
 export default {
-  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
+  fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
     const caminho = new URL(request.url).pathname;
     // O selo público ganha a prévia (tags e imagem) feita no servidor, porque
     // quem lê o link para mostrar a prévia não roda o JavaScript da página.
@@ -23,13 +24,10 @@ export default {
     if (selo !== null) {
       return selo.tipo === "imagem"
         ? atenderImagemSelo(request, env, selo.codigoSelo, (tarefa) =>
-            ctx.waitUntil(tarefa),
+            ctx.waitUntil(Effect.runPromise(tarefa)),
           )
-        : atenderPreviaSelo(
-            request,
-            env,
-            selo.codigoSelo,
-            await interfaceSSR.fetch(request),
+        : atenderPreviaSelo(request, env, selo.codigoSelo, () =>
+            interfaceSSR.fetch(request),
           );
     }
     if (

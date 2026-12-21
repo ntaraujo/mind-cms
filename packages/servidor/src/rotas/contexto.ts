@@ -10,15 +10,83 @@ import type {
   RotaMarcada,
   errosBase,
 } from "@mind/contrato";
-import { implement } from "@orpc/server";
+import { implement, type MiddlewareNextFn, type ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 
+/**
+ * Resolve o contexto da chamada. A falha na resolução é um erro do contrato
+ * já decidido (com a causa original); "não há contexto" é `null`.
+ */
 export interface ResolvedorContextos {
-  readonly autenticado: () =>
-    ContextoAutenticado | null | Promise<ContextoAutenticado | null>;
-  readonly chaveApi: () =>
-    ContextoChaveApi | null | Promise<ContextoChaveApi | null>;
+  readonly autenticado: () => Effect.Effect<
+    ContextoAutenticado | null,
+    ORPCError<string, unknown>
+  >;
+  readonly chaveApi: () => Effect.Effect<
+    ContextoChaveApi | null,
+    ORPCError<string, unknown>
+  >;
   readonly servico: (capacidade: object) => ContextoServico | null;
 }
+
+/**
+ * Autoriza um acesso: permitido segue; negado registra a auditoria e falha
+ * com `SEM_PERMISSAO`. A falha do registro sobe com a causa original.
+ */
+export type AutorizarAcesso = (
+  contexto: ContextoAutenticado,
+  recurso: string,
+  permitido: boolean,
+) => Effect.Effect<void, ORPCError<string, unknown>>;
+
+/**
+ * Fronteira com o oRPC: o próximo passo devolve um valor ou uma Promise. A
+ * falha dele (o erro do handler) passa como está, com a causa original.
+ */
+const seguir = <T>(proximo: () => T | PromiseLike<T>) =>
+  Effect.tryPromise({
+    try: () => Promise.resolve(proximo()),
+    catch: (causa) => causa,
+  });
+
+/** Segue quando a condição vale; senão falha com o erro dado. */
+export const exigir = <F>(
+  condicao: boolean,
+  falha: () => F,
+): Effect.Effect<void, F> => (condicao ? Effect.void : Effect.fail(falha()));
+
+/**
+ * O contexto resolvido ou a falha dada quando não há contexto (por exemplo,
+ * `NAO_AUTENTICADO`).
+ */
+const exigirContexto = <C, E, F>(
+  resolucao: Effect.Effect<C | null, E>,
+  semContexto: () => F,
+) =>
+  Effect.flatMap(resolucao, (contexto) =>
+    contexto === null ? Effect.fail(semContexto()) : Effect.succeed(contexto),
+  );
+
+/**
+ * Middleware oRPC que exige a sessão: segue com o contexto autenticado ou
+ * falha com `NAO_AUTENTICADO`; a falha da resolução sobe com a causa.
+ */
+export const exigirSessao =
+  (resolver: ResolvedorContextos) =>
+  <F, O>({
+    errors,
+    next,
+  }: {
+    readonly errors: { readonly NAO_AUTENTICADO: () => F };
+    readonly next: MiddlewareNextFn<O>;
+  }) =>
+    Effect.runPromise(
+      exigirContexto(resolver.autenticado(), () =>
+        errors.NAO_AUTENTICADO(),
+      ).pipe(
+        Effect.flatMap((contexto) => seguir(() => next({ context: contexto }))),
+      ),
+    );
 
 export const criarDefinidores = (resolver: ResolvedorContextos) => ({
   comServico: <
@@ -31,12 +99,20 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
   ) =>
     implement(rota)
       .$context<ContextoInicialServico>()
-      .use(({ context, errors, next }) => {
-        if (context.capacidadeServico === null) throw errors.NAO_AUTENTICADO();
-        const servico = resolver.servico(context.capacidadeServico);
-        if (servico === null) throw errors.NAO_AUTENTICADO();
-        return next({ context: servico });
-      }),
+      .use(({ context, errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const servico =
+              context.capacidadeServico === null
+                ? null
+                : resolver.servico(context.capacidadeServico);
+            if (servico === null) {
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            }
+            return yield* seguir(() => next({ context: servico }));
+          }),
+        ),
+      ),
   publica: <
     I extends AnySchema,
     O extends AnySchema,
@@ -44,7 +120,7 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     M extends Meta,
   >(
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"publico">,
-  ) => implement(rota).$context<Record<never, never>>(),
+  ) => implement(rota).$context<ContextoInicialServico>(),
 
   autenticada: <
     I extends AnySchema,
@@ -55,14 +131,18 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"autenticado">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
-      .use(async ({ errors, next }) => {
-        const contexto = await resolver.autenticado();
-        if (contexto === null) {
-          throw errors.NAO_AUTENTICADO();
-        }
-        return next({ context: contexto });
-      }),
+      .$context<ContextoInicialServico>()
+      .use(({ errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const contexto = yield* resolver.autenticado();
+            if (contexto === null) {
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            }
+            return yield* seguir(() => next({ context: contexto }));
+          }),
+        ),
+      ),
 
   comChaveApi: <
     I extends AnySchema,
@@ -73,14 +153,18 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"chave-api">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
-      .use(async ({ errors, next }) => {
-        const contexto = await resolver.chaveApi();
-        if (contexto === null) {
-          throw errors.NAO_AUTENTICADO();
-        }
-        return next({ context: contexto });
-      }),
+      .$context<ContextoInicialServico>()
+      .use(({ errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const contexto = yield* resolver.chaveApi();
+            if (contexto === null) {
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            }
+            return yield* seguir(() => next({ context: contexto }));
+          }),
+        ),
+      ),
 
   comSessaoOuChaveApi: <
     I extends AnySchema,
@@ -91,19 +175,31 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
     rota: ContractProcedure<I, O, E, M> & RotaMarcada<"sessao-ou-chave-api">,
   ) =>
     implement(rota)
-      .$context<Record<never, never>>()
-      .use(async ({ errors, next }) => {
-        const credencial = async (): Promise<CredencialGestao> => {
-          const chave = await resolver.chaveApi();
-          if (chave !== null) {
-            return { tipo: "chave-api", contexto: chave };
-          }
-          const sessao = await resolver.autenticado();
-          if (sessao !== null) {
-            return { tipo: "sessao", contexto: sessao };
-          }
-          throw errors.NAO_AUTENTICADO();
-        };
-        return next({ context: { credencial: await credencial() } });
-      }),
+      .$context<ContextoInicialServico>()
+      .use(({ errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const credencial = yield* Effect.gen(function* () {
+              const chave = yield* resolver.chaveApi();
+              if (chave !== null) {
+                const porChave: CredencialGestao = {
+                  tipo: "chave-api",
+                  contexto: chave,
+                };
+                return porChave;
+              }
+              const sessao = yield* resolver.autenticado();
+              if (sessao !== null) {
+                const porSessao: CredencialGestao = {
+                  tipo: "sessao",
+                  contexto: sessao,
+                };
+                return porSessao;
+              }
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            });
+            return yield* seguir(() => next({ context: { credencial } }));
+          }),
+        ),
+      ),
 });

@@ -1,6 +1,6 @@
 import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { APIError, betterAuth } from "better-auth";
+import { betterAuth } from "better-auth";
 import { admin, organization } from "better-auth/plugins";
 import {
   adminAc as papelPlataforma,
@@ -51,7 +51,6 @@ import {
   FalhaRegistroDesfecho,
   FatoParaPublicacao,
 } from "../../src/eventos/publicador";
-import type { HashSenha } from "../../src/hash-senha";
 import {
   chaveIdentidade,
   escopoCadastro,
@@ -70,15 +69,31 @@ export class EntregaRedefinicaoIndisponivel extends Data.TaggedError(
   "EntregaRedefinicaoIndisponivel",
 ) {}
 
+export class FormatoHashSenhaInvalido extends Data.TaggedError(
+  "FormatoHashSenhaInvalido",
+)<{}> {}
+
+export class SessaoCriadaAusente extends Data.TaggedError(
+  "SessaoCriadaAusente",
+)<{}> {}
+
+export class UsuarioSemEmpresa extends Data.TaggedError("UsuarioSemEmpresa")<{
+  readonly usuarioId: string;
+}> {}
+
+export class ChaveApiPersistidaIncompleta extends Data.TaggedError(
+  "ChaveApiPersistidaIncompleta",
+)<{ readonly chaveApiId: string; readonly campo: "nome" | "prefixo" }> {}
+
 export interface EntregaRedefinicaoSenha {
   enviar(entrada: {
     readonly email: string;
     readonly link: string;
-  }): Promise<void>;
+  }): Effect.Effect<void, ErroIdentidade>;
 }
 
 export interface RegistroPedidoRedefinicaoSenha {
-  registrar(email: string): Promise<void>;
+  registrar(email: string): Effect.Effect<void, ErroIdentidade>;
 }
 
 export type ConfiguracaoEntregaRedefinicao =
@@ -92,7 +107,42 @@ type TransacaoIdentidade = Parameters<
   Parameters<ReturnType<typeof drizzle>["transaction"]>[0]
 >[0];
 
-export type OperacoesHashSenha = Pick<HashSenha, "gerarHash" | "verificarHash">;
+export interface OperacoesHashSenha {
+  readonly gerarHash: (
+    senha: string,
+  ) => Effect.Effect<
+    { readonly sal: string; readonly hash: string },
+    ErroIdentidade
+  >;
+  readonly verificarHash: (
+    senha: string,
+    sal: string,
+    hash: string,
+  ) => Effect.Effect<boolean, ErroIdentidade>;
+}
+
+/**
+ * Fronteira com o drizzle de node-postgres, que o adaptador do Better Auth
+ * exige, e com a API do Better Auth: cada chamada vira Effect na hora, com a
+ * falha original como causa.
+ */
+export const naIdentidade = <A>(chamada: () => PromiseLike<A>) =>
+  Effect.tryPromise({
+    try: chamada,
+    catch: (causa) => new ErroIdentidade({ causa }),
+  });
+
+const lerHashArmazenado = (
+  armazenado: string,
+): Effect.Effect<
+  { readonly sal: string; readonly derivacao: string },
+  FormatoHashSenhaInvalido
+> => {
+  const [sal, derivacao, excedente] = armazenado.split(":");
+  return sal === undefined || derivacao === undefined || excedente !== undefined
+    ? Effect.fail(new FormatoHashSenhaInvalido())
+    : Effect.succeed({ sal, derivacao });
+};
 
 export type ContextoTransacaoIdentidade =
   | { readonly tipo: "credenciais" }
@@ -161,26 +211,28 @@ const criarBetterAuth = (
       minPasswordLength: senhaMinima,
       maxPasswordLength: senhaMaxima,
       ...(redefinicao.tipo === "solicitada" && {
-        sendResetPassword: async ({ user, token }) => {
-          redefinicao.receber({ email: user.email, token });
-        },
+        sendResetPassword: ({ user, token }) =>
+          Effect.runPromise(
+            Effect.sync(() => {
+              redefinicao.receber({ email: user.email, token });
+            }),
+          ),
       }),
       password: {
-        hash: async (senha) => {
-          const { sal, hash } = await hashSenha.gerarHash(senha);
-          return `${sal}:${hash}`;
-        },
-        verify: async ({ password, hash }) => {
-          const [sal, derivacao, excedente] = hash.split(":");
-          if (
-            sal === undefined ||
-            derivacao === undefined ||
-            excedente !== undefined
-          ) {
-            throw new Error("Formato inválido do hash de senha armazenado");
-          }
-          return hashSenha.verificarHash(password, sal, derivacao);
-        },
+        hash: (senha) =>
+          Effect.runPromise(
+            hashSenha
+              .gerarHash(senha)
+              .pipe(Effect.map(({ sal, hash }) => `${sal}:${hash}`)),
+          ),
+        verify: ({ password, hash }) =>
+          Effect.runPromise(
+            lerHashArmazenado(hash).pipe(
+              Effect.flatMap(({ sal, derivacao }) =>
+                hashSenha.verificarHash(password, sal, derivacao),
+              ),
+            ),
+          ),
       },
     },
     plugins: [
@@ -229,54 +281,65 @@ const criarBetterAuth = (
     ],
   });
 
-const aplicarContextoIdentidade = async (
+const aplicarContextoIdentidade = (
   tx: TransacaoIdentidade,
   contexto: ContextoTransacaoIdentidade,
 ) => {
   switch (contexto.tipo) {
     case "credenciais":
-      await tx.execute(
-        sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.identidade_contexto_empresa', '', true)`,
+      return naIdentidade(() =>
+        tx.execute(
+          sql`select set_config('app.identidade_credenciais', 'sim', true), set_config('app.identidade_contexto_empresa', '', true)`,
+        ),
       );
-      return;
     case "empresa":
     case "cadastro-aluno": {
       const escopo =
         contexto.tipo === "cadastro-aluno"
           ? `${escopoCadastro}${contexto.usuarioId}`
           : "";
-      await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true), set_config('app.identidade_chave_hash', '', true)`,
+      return naIdentidade(() =>
+        tx.execute(
+          sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${contexto.contexto.empresaId}, true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', 'sim', true), set_config('app.identidade_chave_hash', '', true)`,
+        ),
       );
-      return;
     }
     case "exclusao-titular":
-      await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', ${`${escopoExclusao}${contexto.usuarioId}`}, true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', '', true), set_config('app.identidade_chave_hash', '', true)`,
+      return naIdentidade(() =>
+        tx.execute(
+          sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', ${`${escopoExclusao}${contexto.usuarioId}`}, true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', ${contexto.contexto.usuarioId}, true), set_config('app.identidade_contexto_empresa', '', true), set_config('app.identidade_chave_hash', '', true)`,
+        ),
       );
-      return;
     case "chave-api":
-      await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+      return naIdentidade(() =>
+        tx.execute(
+          sql`select set_config('app.identidade_credenciais', '', true), set_config('app.escopo', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', ${contexto.hash}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+        ),
       );
-      return;
     case "servico-certificado": {
       // Só app.escopo, sem variável nova: o comprimento (pontos de
       // código, como length() no PostgreSQL) fixa onde a empresa
       // termina, então pares com ":" nos IDs não colidem.
       const { empresaId, usuarioId } = contexto.contexto.alvo;
       const escopo = `identidade-servico:eventos-ao-vivo:${[...empresaId].length}:${empresaId}:${usuarioId}`;
-      await tx.execute(
-        sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', ${escopo}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+      return naIdentidade(() =>
+        tx.execute(
+          sql`select set_config('app.identidade_credenciais', '', true), set_config('app.empresa_id', '', true), set_config('app.usuario_id', '', true), set_config('app.identidade_chave_hash', '', true), set_config('app.escopo', ${escopo}, true), set_config('app.identidade_contexto_empresa', '', true)`,
+        ),
       );
-      return;
     }
   }
 };
 
-const transacaoIdentidadeSemContexto = <A>(
+/**
+ * Abre a transação do drizzle de node-postgres: o `run` que o drizzle exige
+ * é só a ponte para o efeito do corpo. A falha do corpo desfaz a transação e
+ * chega aqui como causa de `ErroIdentidade` (ou como o próprio
+ * `ErroIdentidade`, sem embrulhar duas vezes).
+ */
+const transacaoIdentidadeSemContexto = <A, E>(
   url: string,
-  corpo: (tx: TransacaoIdentidade) => Promise<A>,
+  corpo: (tx: TransacaoIdentidade) => Effect.Effect<A, E>,
 ) =>
   Effect.acquireUseRelease(
     Effect.sync(
@@ -290,24 +353,31 @@ const transacaoIdentidadeSemContexto = <A>(
     ),
     (client) =>
       Effect.tryPromise({
-        try: () => drizzle({ client }).transaction(corpo),
-        catch: (causa) => new ErroIdentidade({ causa }),
+        try: () =>
+          drizzle({ client }).transaction((tx) => Effect.runPromise(corpo(tx))),
+        catch: (causa) =>
+          causa instanceof ErroIdentidade
+            ? causa
+            : new ErroIdentidade({ causa }),
       }),
     (client) => Effect.promise(() => client.end()),
   );
 
-export const transacaoIdentidade = <A>(
+export const transacaoIdentidade = <A, E>(
   url: string,
   contexto: ContextoTransacaoIdentidade,
-  corpo: (tx: TransacaoIdentidade) => Promise<A>,
+  corpo: (tx: TransacaoIdentidade) => Effect.Effect<A, E>,
 ) =>
-  transacaoIdentidadeSemContexto(url, async (tx) => {
-    await aplicarContextoIdentidade(tx, contexto);
-    return corpo(tx);
-  });
+  transacaoIdentidadeSemContexto(url, (tx) =>
+    aplicarContextoIdentidade(tx, contexto).pipe(
+      Effect.andThen(() => corpo(tx)),
+    ),
+  );
 
 const aplicarEmpresaEvento = (tx: TransacaoIdentidade, empresa: string) =>
-  tx.execute(sql`select set_config('app.empresa_id', ${empresa}, true)`);
+  naIdentidade(() =>
+    tx.execute(sql`select set_config('app.empresa_id', ${empresa}, true)`),
+  );
 
 class EventoIdentidadeNaoAtualizado extends Data.TaggedError(
   "EventoIdentidadeNaoAtualizado",
@@ -317,7 +387,7 @@ class DisputaPreparacaoIdentidade extends Data.TaggedError(
   "DisputaPreparacaoIdentidade",
 )<{ readonly eventoId: EventoDominioId }> {}
 
-const inserirFatoIdentidade = async (
+const inserirFatoIdentidade = (
   tx: TransacaoIdentidade,
   url: string,
   evento: Extract<
@@ -327,81 +397,102 @@ const inserirFatoIdentidade = async (
         "usuario.criado" | "usuario.removido" | "auditoria.registro_solicitado";
     }
   >,
-) => {
-  const empresa = evento.empresa;
-  const tentativaPublicacaoId = crypto.randomUUID();
-  const tentativaPublicacaoCriadaEm = new Date().toISOString();
-  const fato = new FatoParaPublicacao(evento, (eventoId) => ({
-    tentativaPublicacaoId,
-    preparar: (expiraEm) =>
-      transacaoIdentidadeSemContexto(url, async (preparacaoTx) => {
-        await aplicarEmpresaEvento(preparacaoTx, empresa);
-        const atualizados = await preparacaoTx
-          .update(eventosSaida)
-          .set({ tentativaPublicacaoExpiraEm: expiraEm })
-          .where(
-            and(
-              eq(eventosSaida.id, eventoId),
-              eq(eventosSaida.empresaId, empresa),
-              eq(eventosSaida.tentativaPublicacaoId, tentativaPublicacaoId),
-              isNull(eventosSaida.desfechoPublicacao),
-              isNull(eventosSaida.tentativaPublicacaoExpiraEm),
-            ),
-          )
-          .returning({ id: eventosSaida.id });
-        if (atualizados.length !== 1) {
-          const [atual] = await preparacaoTx
-            .select({ desfecho: eventosSaida.desfechoPublicacao })
-            .from(eventosSaida)
-            .where(
-              and(
-                eq(eventosSaida.id, eventoId),
-                eq(eventosSaida.empresaId, empresa),
-              ),
+) =>
+  Effect.gen(function* () {
+    const empresa = evento.empresa;
+    const tentativaPublicacaoId = crypto.randomUUID();
+    const tentativaPublicacaoCriadaEm = new Date().toISOString();
+    const fato = new FatoParaPublicacao(evento, (eventoId) => ({
+      tentativaPublicacaoId,
+      preparar: (expiraEm) =>
+        transacaoIdentidadeSemContexto(url, (preparacaoTx) =>
+          Effect.gen(function* () {
+            yield* aplicarEmpresaEvento(preparacaoTx, empresa);
+            const atualizados = yield* naIdentidade(() =>
+              preparacaoTx
+                .update(eventosSaida)
+                .set({ tentativaPublicacaoExpiraEm: expiraEm })
+                .where(
+                  and(
+                    eq(eventosSaida.id, eventoId),
+                    eq(eventosSaida.empresaId, empresa),
+                    eq(
+                      eventosSaida.tentativaPublicacaoId,
+                      tentativaPublicacaoId,
+                    ),
+                    isNull(eventosSaida.desfechoPublicacao),
+                    isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                  ),
+                )
+                .returning({ id: eventosSaida.id }),
             );
-          if (atual !== undefined && atual.desfecho === "aceita") {
-            return "aceita" as const;
-          }
-          throw new DisputaPreparacaoIdentidade({ eventoId });
-        }
-        return "preparada" as const;
-      }).pipe(
-        Effect.mapError((causa) => new FalhaPreparacaoPublicacao({ causa })),
-      ),
-    registrarDesfecho: (desfecho) =>
-      transacaoIdentidadeSemContexto(url, async (registroTx) => {
-        await aplicarEmpresaEvento(registroTx, empresa);
-        const atualizados = await registroTx
-          .update(eventosSaida)
-          .set({ desfechoPublicacao: desfecho })
-          .where(
-            and(
-              eq(eventosSaida.id, eventoId),
-              eq(eventosSaida.empresaId, empresa),
-              eq(eventosSaida.tentativaPublicacaoId, tentativaPublicacaoId),
-              isNull(eventosSaida.desfechoPublicacao),
-              isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
-            ),
-          )
-          .returning({ id: eventosSaida.id });
-        if (atualizados.length !== 1) {
-          throw new EventoIdentidadeNaoAtualizado();
-        }
-      }).pipe(Effect.mapError((causa) => new FalhaRegistroDesfecho({ causa }))),
-  }));
-  const persistido = fato.evento;
-  await tx.insert(eventosSaida).values({
-    id: persistido.id,
-    tipo: persistido.tipo,
-    versao: persistido.versao,
-    empresaId: persistido.empresa,
-    ocorridoEm: persistido.ocorridoEm,
-    payload: persistido.payload,
-    tentativaPublicacaoId,
-    tentativaPublicacaoCriadaEm,
+            if (atualizados.length !== 1) {
+              const [atual] = yield* naIdentidade(() =>
+                preparacaoTx
+                  .select({ desfecho: eventosSaida.desfechoPublicacao })
+                  .from(eventosSaida)
+                  .where(
+                    and(
+                      eq(eventosSaida.id, eventoId),
+                      eq(eventosSaida.empresaId, empresa),
+                    ),
+                  ),
+              );
+              if (atual !== undefined && atual.desfecho === "aceita") {
+                return "aceita" as const;
+              }
+              return yield* new DisputaPreparacaoIdentidade({ eventoId });
+            }
+            return "preparada" as const;
+          }),
+        ).pipe(
+          Effect.mapError((causa) => new FalhaPreparacaoPublicacao({ causa })),
+        ),
+      registrarDesfecho: (desfecho) =>
+        transacaoIdentidadeSemContexto(url, (registroTx) =>
+          Effect.gen(function* () {
+            yield* aplicarEmpresaEvento(registroTx, empresa);
+            const atualizados = yield* naIdentidade(() =>
+              registroTx
+                .update(eventosSaida)
+                .set({ desfechoPublicacao: desfecho })
+                .where(
+                  and(
+                    eq(eventosSaida.id, eventoId),
+                    eq(eventosSaida.empresaId, empresa),
+                    eq(
+                      eventosSaida.tentativaPublicacaoId,
+                      tentativaPublicacaoId,
+                    ),
+                    isNull(eventosSaida.desfechoPublicacao),
+                    isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                  ),
+                )
+                .returning({ id: eventosSaida.id }),
+            );
+            if (atualizados.length !== 1) {
+              return yield* new EventoIdentidadeNaoAtualizado();
+            }
+          }),
+        ).pipe(
+          Effect.mapError((causa) => new FalhaRegistroDesfecho({ causa })),
+        ),
+    }));
+    const persistido = fato.evento;
+    yield* naIdentidade(() =>
+      tx.insert(eventosSaida).values({
+        id: persistido.id,
+        tipo: persistido.tipo,
+        versao: persistido.versao,
+        empresaId: persistido.empresa,
+        ocorridoEm: persistido.ocorridoEm,
+        payload: persistido.payload,
+        tentativaPublicacaoId,
+        tentativaPublicacaoCriadaEm,
+      }),
+    );
+    return fato;
   });
-  return fato;
-};
 
 /**
  * Porta interna de nome para certificado: só a composição do Worker chama,
@@ -423,23 +514,30 @@ export const criarLeituraNomeCertificado =
         transacaoIdentidade(
           url,
           { tipo: "servico-certificado", contexto },
-          async (tx) => {
-            const [linha] = await tx
-              .select({ nome: membroIdentidade.nomeCertificado })
-              .from(membroIdentidade)
-              .where(
-                and(
-                  eq(membroIdentidade.organizationId, contexto.alvo.empresaId),
-                  eq(membroIdentidade.userId, contexto.alvo.usuarioId),
-                  eq(membroIdentidade.role, "aluno"),
+          (tx) =>
+            naIdentidade(() =>
+              tx
+                .select({ nome: membroIdentidade.nomeCertificado })
+                .from(membroIdentidade)
+                .where(
+                  and(
+                    eq(
+                      membroIdentidade.organizationId,
+                      contexto.alvo.empresaId,
+                    ),
+                    eq(membroIdentidade.userId, contexto.alvo.usuarioId),
+                    eq(membroIdentidade.role, "aluno"),
+                  ),
                 ),
-              );
-            return nomeCertificadoSchema.parse(
-              linha === undefined || linha.nome === null
-                ? { situacao: "sem_vinculo" }
-                : { situacao: "confirmado", nome: linha.nome },
-            );
-          },
+            ).pipe(
+              Effect.map(([linha]) =>
+                nomeCertificadoSchema.parse(
+                  linha === undefined || linha.nome === null
+                    ? { situacao: "sem_vinculo" }
+                    : { situacao: "confirmado", nome: linha.nome },
+                ),
+              ),
+            ),
         ),
       ),
     );
@@ -455,7 +553,7 @@ type SessaoValidada = {
   readonly podeVerComoAluno: boolean;
 };
 
-const resolverSessao = async (
+const resolverSessao = (
   tx: TransacaoIdentidade,
   sessao: {
     readonly user: Pick<
@@ -467,48 +565,53 @@ const resolverSessao = async (
       "id" | "activeOrganizationId" | "verComoAluno"
     >;
   },
-): Promise<SessaoValidada | null> => {
-  if (sessao.user.banned === true) {
-    return null;
-  }
-  await tx.execute(
-    sql`select set_config('app.usuario_id', ${sessao.user.id}, true)`,
-  );
-  const vinculos = await tx
-    .select({
-      empresaId: membroIdentidade.organizationId,
-      papel: membroIdentidade.role,
-    })
-    .from(membroIdentidade)
-    .where(eq(membroIdentidade.userId, sessao.user.id))
-    .orderBy(membroIdentidade.createdAt, membroIdentidade.id);
-  const vinculo = sessao.session.activeOrganizationId
-    ? vinculos.find(
-        ({ empresaId }) => empresaId === sessao.session.activeOrganizationId,
-      )
-    : vinculos[0];
-  if (vinculo === undefined) {
-    return null;
-  }
-  const plataforma = sessao.user.role === "plataforma";
-  const verComoAluno =
-    sessao.session.verComoAluno && (plataforma || vinculo.papel === "admin");
-  return {
-    contexto: contextoAutenticadoSchema.parse({
-      usuarioId: sessao.user.id,
-      empresaId: vinculo.empresaId,
-      papeis: verComoAluno
-        ? ["aluno"]
-        : plataforma
-          ? ["plataforma", vinculo.papel]
-          : [vinculo.papel],
-    }),
-    perfil: { nome: sessao.user.name, email: sessao.user.email },
-    verComoAluno,
-    podeVerComoAluno: plataforma || vinculo.papel === "admin",
-    sessaoId: sessao.session.id,
-  };
-};
+): Effect.Effect<SessaoValidada | null, ErroIdentidade> =>
+  Effect.gen(function* () {
+    if (sessao.user.banned === true) {
+      return null;
+    }
+    yield* naIdentidade(() =>
+      tx.execute(
+        sql`select set_config('app.usuario_id', ${sessao.user.id}, true)`,
+      ),
+    );
+    const vinculos = yield* naIdentidade(() =>
+      tx
+        .select({
+          empresaId: membroIdentidade.organizationId,
+          papel: membroIdentidade.role,
+        })
+        .from(membroIdentidade)
+        .where(eq(membroIdentidade.userId, sessao.user.id))
+        .orderBy(membroIdentidade.createdAt, membroIdentidade.id),
+    );
+    const vinculo = sessao.session.activeOrganizationId
+      ? vinculos.find(
+          ({ empresaId }) => empresaId === sessao.session.activeOrganizationId,
+        )
+      : vinculos[0];
+    if (vinculo === undefined) {
+      return null;
+    }
+    const plataforma = sessao.user.role === "plataforma";
+    const verComoAluno =
+      sessao.session.verComoAluno && (plataforma || vinculo.papel === "admin");
+    return {
+      contexto: contextoAutenticadoSchema.parse({
+        usuarioId: sessao.user.id,
+        empresaId: vinculo.empresaId,
+        papeis: verComoAluno
+          ? ["aluno"]
+          : plataforma
+            ? ["plataforma", vinculo.papel]
+            : [vinculo.papel],
+      }),
+      perfil: { nome: sessao.user.name, email: sessao.user.email },
+      verComoAluno,
+      podeVerComoAluno: plataforma || vinculo.papel === "admin",
+      sessaoId: sessao.session.id,
+    };
+  });
 
 type ChavePersistida = {
   readonly id: string;
@@ -520,19 +623,34 @@ type ChavePersistida = {
 };
 
 /** Metadados públicos da chave: nunca o segredo nem o hash. */
-const projetarChave = (chave: ChavePersistida): ChaveApi => {
-  if (chave.name === null) throw new Error("Chave de API persistida sem nome");
-  if (chave.start === null)
-    throw new Error("Chave de API persistida sem caracteres iniciais");
-  return chaveApiSchema.parse({
-    id: chaveApiIdSchema.parse(chave.id),
-    nome: chave.name,
-    escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
-    prefixo: chave.start,
-    criadaEm: chave.createdAt.toISOString(),
-    ultimoUsoEm:
-      chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
-  });
+const projetarChave = (
+  chave: ChavePersistida,
+): Effect.Effect<ChaveApi, ChaveApiPersistidaIncompleta> => {
+  if (chave.name === null) {
+    return Effect.fail(
+      new ChaveApiPersistidaIncompleta({ chaveApiId: chave.id, campo: "nome" }),
+    );
+  }
+  if (chave.start === null) {
+    return Effect.fail(
+      new ChaveApiPersistidaIncompleta({
+        chaveApiId: chave.id,
+        campo: "prefixo",
+      }),
+    );
+  }
+  const { name: nome, start: prefixo } = chave;
+  return Effect.sync(() =>
+    chaveApiSchema.parse({
+      id: chaveApiIdSchema.parse(chave.id),
+      nome,
+      escopos: escoposChaveSchema.parse(chave.permissions?.["mind"]),
+      prefixo,
+      criadaEm: chave.createdAt.toISOString(),
+      ultimoUsoEm:
+        chave.lastRequest === null ? null : chave.lastRequest.toISOString(),
+    }),
+  );
 };
 
 export const criarRedefinicaoSenha = (
@@ -548,57 +666,57 @@ export const criarRedefinicaoSenha = (
       if (configuracao.situacao === "indisponivel") {
         return yield* Effect.fail(new EntregaRedefinicaoIndisponivel());
       }
-      return yield* Effect.tryPromise({
-        try: () => configuracao.registro.registrar(email),
-        catch: (causa) => new ErroIdentidade({ causa }),
-      });
+      return yield* configuracao.registro.registrar(email);
     }),
   processarPedidoRedefinicaoSenha: (
     email: string,
     entrega: EntregaRedefinicaoSenha,
   ) =>
-    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
-      const entregas: { email: string; token: string }[] = [];
-      const auth = criarBetterAuth(
-        tx,
-        origem,
-        segredo,
-        hashSenha,
-        { tipo: "credenciais" },
-        {
-          tipo: "solicitada",
-          receber: (entrada) => {
-            entregas.push(entrada);
+    transacaoIdentidade(url, { tipo: "credenciais" }, (tx) =>
+      Effect.gen(function* () {
+        const entregas: { email: string; token: string }[] = [];
+        const auth = criarBetterAuth(
+          tx,
+          origem,
+          segredo,
+          hashSenha,
+          { tipo: "credenciais" },
+          {
+            tipo: "solicitada",
+            receber: (entrada) => {
+              entregas.push(entrada);
+            },
           },
-        },
-      );
-      await auth.api.requestPasswordReset({ headers, body: { email } });
-      return entregas;
-    }).pipe(
+        );
+        yield* naIdentidade(() =>
+          auth.api.requestPasswordReset({ headers, body: { email } }),
+        );
+        return entregas;
+      }),
+    ).pipe(
       Effect.flatMap((entregas) =>
-        Effect.tryPromise({
-          try: async () => {
-            for (const pendente of entregas) {
-              const link = new URL("/entrar", origem);
-              link.searchParams.set("redefinir", "sim");
-              link.hash = new URLSearchParams({
-                token: pendente.token,
-              }).toString();
-              await entrega.enviar({
-                email: pendente.email,
-                link: link.toString(),
-              });
-            }
+        Effect.forEach(
+          entregas,
+          (pendente) => {
+            const link = new URL("/entrar", origem);
+            link.searchParams.set("redefinir", "sim");
+            link.hash = new URLSearchParams({
+              token: pendente.token,
+            }).toString();
+            return entrega.enviar({
+              email: pendente.email,
+              link: link.toString(),
+            });
           },
-          catch: (causa) => new ErroIdentidade({ causa }),
-        }),
+          { discard: true },
+        ),
       ),
     ),
   redefinirSenha: (entrada: {
     readonly token: string;
     readonly novaSenha: string;
   }) =>
-    transacaoIdentidade(url, { tipo: "credenciais" }, async (tx) => {
+    transacaoIdentidade(url, { tipo: "credenciais" }, (tx) => {
       const auth = criarBetterAuth(
         tx,
         origem,
@@ -609,11 +727,12 @@ export const criarRedefinicaoSenha = (
         },
         { tipo: "nao_solicitada" },
       );
-      await auth.api.resetPassword({
-        headers,
-        body: { token: entrada.token, newPassword: entrada.novaSenha },
-      });
-      return null;
+      return naIdentidade(() =>
+        auth.api.resetPassword({
+          headers,
+          body: { token: entrada.token, newPassword: entrada.novaSenha },
+        }),
+      ).pipe(Effect.as(null));
     }),
 });
 
@@ -624,12 +743,12 @@ export const criarOperacoesIdentidade = (
   hashSenha: OperacoesHashSenha,
   headers: Headers,
 ) => {
-  const executar = <A>(
+  const executar = <A, E>(
     contexto: ContextoTransacaoIdentidade,
     operacao: (
       tx: TransacaoIdentidade,
       auth: ReturnType<typeof criarBetterAuth>,
-    ) => Promise<A>,
+    ) => Effect.Effect<A, E>,
   ) =>
     transacaoIdentidade(url, contexto, (tx) =>
       operacao(
@@ -640,13 +759,13 @@ export const criarOperacoesIdentidade = (
       ),
     );
   const sessaoAtual = () =>
-    executar({ tipo: "credenciais" }, async (tx, auth) => {
-      const sessao = await auth.api.getSession({ headers });
-      if (sessao === null) {
-        return null;
-      }
-      return resolverSessao(tx, sessao);
-    });
+    executar({ tipo: "credenciais" }, (tx, auth) =>
+      naIdentidade(() => auth.api.getSession({ headers })).pipe(
+        Effect.flatMap((sessao) =>
+          sessao === null ? Effect.succeed(null) : resolverSessao(tx, sessao),
+        ),
+      ),
+    );
   return {
     sessaoAtual,
     nomeParaCertificado: criarLeituraNomeCertificado(url),
@@ -654,265 +773,314 @@ export const criarOperacoesIdentidade = (
       contexto: ContextoAutenticado,
       usuarioId: UsuarioId,
     ) =>
-      executar({ tipo: "empresa", contexto }, async (tx) => {
-        const [aluno] = await tx
-          .select({ banido: usuarioIdentidade.banned })
-          .from(membroIdentidade)
-          .innerJoin(
-            usuarioIdentidade,
-            eq(usuarioIdentidade.id, membroIdentidade.userId),
-          )
-          .where(
-            and(
-              eq(membroIdentidade.organizationId, contexto.empresaId),
-              eq(membroIdentidade.userId, usuarioId),
-              eq(membroIdentidade.role, "aluno"),
+      executar({ tipo: "empresa", contexto }, (tx) =>
+        naIdentidade(() =>
+          tx
+            .select({ banido: usuarioIdentidade.banned })
+            .from(membroIdentidade)
+            .innerJoin(
+              usuarioIdentidade,
+              eq(usuarioIdentidade.id, membroIdentidade.userId),
+            )
+            .where(
+              and(
+                eq(membroIdentidade.organizationId, contexto.empresaId),
+                eq(membroIdentidade.userId, usuarioId),
+                eq(membroIdentidade.role, "aluno"),
+              ),
             ),
-          );
-        return aluno !== undefined && aluno.banido !== true;
-      }),
+        ).pipe(
+          Effect.map(([aluno]) => aluno !== undefined && aluno.banido !== true),
+        ),
+      ),
     cadastrarAluno: (contexto: ContextoAutenticado, entrada: CadastroAluno) => {
       const usuarioId = usuarioIdSchema.parse(crypto.randomUUID());
       return executar(
         { tipo: "cadastro-aluno", contexto, usuarioId },
-        async (tx, auth) => {
-          // A rota já autorizou o admin. A API interna não aceita cabeçalhos
-          // de usuário nem campos de cargo fornecidos pelo chamador.
-          await auth.api.createUser({
-            body: {
-              email: entrada.email,
-              name: entrada.nome,
-              password: entrada.senha,
-            },
-          });
-          const agora = new Date();
-          await tx.insert(membroIdentidade).values({
-            id: crypto.randomUUID(),
-            organizationId: contexto.empresaId,
-            userId: usuarioId,
-            role: "aluno",
-            nomeCertificado: entrada.nome,
-            createdAt: agora,
-          });
-          const evento = {
-            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-            tipo: "usuario.criado",
-            versao: 1,
-            empresa: contexto.empresaId,
-            ocorridoEm: agora.toISOString(),
-            payload: { usuarioId },
-          } satisfies EventoDominio;
-          const fato = await inserirFatoIdentidade(tx, url, evento);
-          return { usuarioId, fato };
-        },
+        (tx, auth) =>
+          Effect.gen(function* () {
+            // A rota já autorizou o admin. A API interna não aceita cabeçalhos
+            // de usuário nem campos de cargo fornecidos pelo chamador.
+            yield* naIdentidade(() =>
+              auth.api.createUser({
+                body: {
+                  email: entrada.email,
+                  name: entrada.nome,
+                  password: entrada.senha,
+                },
+              }),
+            );
+            const agora = new Date();
+            yield* naIdentidade(() =>
+              tx.insert(membroIdentidade).values({
+                id: crypto.randomUUID(),
+                organizationId: contexto.empresaId,
+                userId: usuarioId,
+                role: "aluno",
+                nomeCertificado: entrada.nome,
+                createdAt: agora,
+              }),
+            );
+            const evento = {
+              id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+              tipo: "usuario.criado",
+              versao: 1,
+              empresa: contexto.empresaId,
+              ocorridoEm: agora.toISOString(),
+              payload: { usuarioId },
+            } satisfies EventoDominio;
+            const fato = yield* inserirFatoIdentidade(tx, url, evento);
+            return { usuarioId, fato };
+          }),
       );
     },
     removerTitular: (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
       transacaoIdentidade(
         url,
         { tipo: "exclusao-titular", contexto, usuarioId },
-        async (tx) => {
-          const vinculos = await tx
-            .select({ empresaId: membroIdentidade.organizationId })
-            .from(membroIdentidade)
-            .where(eq(membroIdentidade.userId, usuarioId));
-          // FKs apagam todas as sessões, credenciais, convites do titular e vínculos.
-          const [removido] = await tx
-            .delete(usuarioIdentidade)
-            .where(eq(usuarioIdentidade.id, usuarioId))
-            .returning({ id: usuarioIdentidade.id });
-          if (removido === undefined) return [];
-          await tx.execute(sql`select set_config('app.escopo', '', true)`);
-          const ocorridoEm = new Date().toISOString();
-          const eventos: FatoParaPublicacao[] = [];
-          for (const vinculo of vinculos) {
-            const evento = {
-              id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-              tipo: "usuario.removido",
-              versao: 1,
-              empresa: empresaIdSchema.parse(vinculo.empresaId),
-              ocorridoEm,
-              payload: { usuarioId },
-            } satisfies EventoDominio;
-            await aplicarEmpresaEvento(tx, evento.empresa);
-            eventos.push(await inserirFatoIdentidade(tx, url, evento));
-          }
-          return eventos;
-        },
+        (tx) =>
+          Effect.gen(function* () {
+            const vinculos = yield* naIdentidade(() =>
+              tx
+                .select({ empresaId: membroIdentidade.organizationId })
+                .from(membroIdentidade)
+                .where(eq(membroIdentidade.userId, usuarioId)),
+            );
+            // FKs apagam todas as sessões, credenciais, convites do titular e vínculos.
+            const [removido] = yield* naIdentidade(() =>
+              tx
+                .delete(usuarioIdentidade)
+                .where(eq(usuarioIdentidade.id, usuarioId))
+                .returning({ id: usuarioIdentidade.id }),
+            );
+            if (removido === undefined) return [];
+            yield* naIdentidade(() =>
+              tx.execute(sql`select set_config('app.escopo', '', true)`),
+            );
+            const ocorridoEm = new Date().toISOString();
+            return yield* Effect.forEach(vinculos, (vinculo) => {
+              const evento = {
+                id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+                tipo: "usuario.removido",
+                versao: 1,
+                empresa: empresaIdSchema.parse(vinculo.empresaId),
+                ocorridoEm,
+                payload: { usuarioId },
+              } satisfies EventoDominio;
+              return aplicarEmpresaEvento(tx, evento.empresa).pipe(
+                Effect.andThen(() => inserirFatoIdentidade(tx, url, evento)),
+              );
+            });
+          }),
       ),
     verificarChave: (chave: string) =>
-      Effect.tryPromise({
-        try: () => defaultKeyHasher(chave),
-        catch: (causa) => new ErroIdentidade({ causa }),
-      }).pipe(
+      naIdentidade(() => defaultKeyHasher(chave)).pipe(
         Effect.flatMap((hash) =>
           executar(
             { tipo: "chave-api", hash },
-            async (tx, auth): Promise<ContextoChaveApi | null> => {
-              // Fixa a linha até o commit: uma revogação concorrente não pode
-              // transformar chave ausente em erro interno genérico do plugin.
-              const [existente] = await tx
-                .select({ id: chaveIdentidade.id })
-                .from(chaveIdentidade)
-                .where(eq(chaveIdentidade.key, hash))
-                .for("update");
-              if (existente === undefined) {
-                return null;
-              }
-              const resposta = await auth.api.verifyApiKey({
-                body: { key: chave },
-              });
-              if (!resposta.valid || resposta.key === null) {
-                if (resposta.error?.code === "INVALID_API_KEY") {
-                  throw new ErroIdentidade({ causa: resposta.error });
+            (
+              tx,
+              auth,
+            ): Effect.Effect<ContextoChaveApi | null, ErroIdentidade> =>
+              Effect.gen(function* () {
+                // Fixa a linha até o commit: uma revogação concorrente não pode
+                // transformar chave ausente em erro interno genérico do plugin.
+                const [existente] = yield* naIdentidade(() =>
+                  tx
+                    .select({ id: chaveIdentidade.id })
+                    .from(chaveIdentidade)
+                    .where(eq(chaveIdentidade.key, hash))
+                    .for("update"),
+                );
+                if (existente === undefined) {
+                  return null;
                 }
-                return null;
-              }
-              return contextoChaveApiSchema.parse({
-                empresaId: resposta.key.referenceId,
-                chaveApiId: resposta.key.id,
-                escopos: resposta.key.permissions?.["mind"],
-              });
-            },
+                const resposta = yield* naIdentidade(() =>
+                  auth.api.verifyApiKey({
+                    body: { key: chave },
+                  }),
+                );
+                if (!resposta.valid || resposta.key === null) {
+                  if (resposta.error?.code === "INVALID_API_KEY") {
+                    return yield* new ErroIdentidade({
+                      causa: resposta.error,
+                    });
+                  }
+                  return null;
+                }
+                return contextoChaveApiSchema.parse({
+                  empresaId: resposta.key.referenceId,
+                  chaveApiId: resposta.key.id,
+                  escopos: resposta.key.permissions?.["mind"],
+                });
+              }),
           ),
         ),
       ),
     criarChave: (contexto: ContextoAutenticado, entrada: EntradaChaveApi) =>
-      executar({ tipo: "empresa", contexto }, async (_tx, auth) => {
-        const criada = await auth.api.createApiKey({
-          body: {
-            organizationId: contexto.empresaId,
-            userId: contexto.usuarioId,
-            name: entrada.nome,
-            permissions: { mind: [...entrada.escopos] },
-          },
-        });
-        // O segredo sai só aqui, na emissão; a listagem projeta metadados.
-        return chaveApiCriadaSchema.parse({
-          ...projetarChave(criada),
-          chave: criada.key,
-        });
-      }),
-    listarChaves: (contexto: ContextoAutenticado) =>
-      executar({ tipo: "empresa", contexto }, async (_tx, auth) => {
-        const listagem = await auth.api.listApiKeys({
-          headers,
-          query: { organizationId: contexto.empresaId },
-        });
-        return listagem.apiKeys
-          .map(projetarChave)
-          .sort(
-            (a, b) =>
-              a.criadaEm.localeCompare(b.criadaEm) || a.id.localeCompare(b.id),
+      executar({ tipo: "empresa", contexto }, (_tx, auth) =>
+        Effect.gen(function* () {
+          const criada = yield* naIdentidade(() =>
+            auth.api.createApiKey({
+              body: {
+                organizationId: contexto.empresaId,
+                userId: contexto.usuarioId,
+                name: entrada.nome,
+                permissions: { mind: [...entrada.escopos] },
+              },
+            }),
           );
-      }),
-    revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
-      executar({ tipo: "empresa", contexto }, async (_tx, auth) => {
-        await auth.api.deleteApiKey({ headers, body: { keyId: id } });
-      }),
-    listarMembros: (contexto: ContextoAutenticado) =>
-      executar({ tipo: "empresa", contexto }, async (tx) => {
-        const linhas = await tx
-          .select({
-            usuarioId: membroIdentidade.userId,
-            nome: usuarioIdentidade.name,
-            email: usuarioIdentidade.email,
-            papel: membroIdentidade.role,
-          })
-          .from(membroIdentidade)
-          .innerJoin(
-            usuarioIdentidade,
-            eq(usuarioIdentidade.id, membroIdentidade.userId),
-          )
-          .where(eq(membroIdentidade.organizationId, contexto.empresaId))
-          .orderBy(membroIdentidade.createdAt, membroIdentidade.id);
-        const membros: MembroDaEmpresa[] = linhas.map((linha) =>
-          membroDaEmpresaSchema.parse({
-            usuarioId: linha.usuarioId,
-            nome: linha.nome,
-            email: linha.email,
-            papeis: [linha.papel],
-            // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
-            // como o contrato prevê, sem ler tabela alheia.
-            cargo: null,
-          }),
-        );
-        // Nome e e-mail de terceiros: leitura sensível auditada na mesma
-        // transação, publicada só depois do commit.
-        const evento = {
-          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-          tipo: "auditoria.registro_solicitado",
-          versao: 1,
-          empresa: contexto.empresaId,
-          ocorridoEm: new Date().toISOString(),
-          payload: {
-            usuarioId: contexto.usuarioId,
-            acao: "leitura_sensivel",
-            recurso: "identidade.membrosDaEmpresa",
-          },
-        } satisfies EventoDominio;
-        const fato = await inserirFatoIdentidade(tx, url, evento);
-        return { membros, fato };
-      }),
-    entrar: (body: { readonly email: string; readonly password: string }) =>
-      executar({ tipo: "credenciais" }, async (tx, auth) => {
-        const resposta = await auth.api.signInEmail({
-          headers,
-          body,
-          returnHeaders: true,
-        });
-        const [sessao] = await tx
-          .select({
-            id: sessaoIdentidade.id,
-            activeOrganizationId: sessaoIdentidade.activeOrganizationId,
-            verComoAluno: sessaoIdentidade.verComoAluno,
-          })
-          .from(sessaoIdentidade)
-          .where(eq(sessaoIdentidade.token, resposta.response.token))
-          .limit(1);
-        if (sessao === undefined) {
-          throw new Error("Sessão criada pelo Better Auth não encontrada");
-        }
-        const resolvida = await resolverSessao(tx, {
-          user: resposta.response.user,
-          session: sessao,
-        });
-        if (resolvida === null) {
-          throw APIError.fromStatus("FORBIDDEN", {
-            message: "Usuário sem acesso a uma empresa",
+          // O segredo sai só aqui, na emissão; a listagem projeta metadados.
+          const projetada = yield* projetarChave(criada);
+          return chaveApiCriadaSchema.parse({
+            ...projetada,
+            chave: criada.key,
           });
-        }
-        return {
-          cookies: resposta.headers.getSetCookie(),
-          sessao: resolvida.contexto,
-        };
-      }),
+        }),
+      ),
+    listarChaves: (contexto: ContextoAutenticado) =>
+      executar({ tipo: "empresa", contexto }, (_tx, auth) =>
+        naIdentidade(() =>
+          auth.api.listApiKeys({
+            headers,
+            query: { organizationId: contexto.empresaId },
+          }),
+        ).pipe(
+          Effect.flatMap((listagem) =>
+            Effect.forEach(listagem.apiKeys, projetarChave),
+          ),
+          Effect.map((chaves) =>
+            [...chaves].sort(
+              (a, b) =>
+                a.criadaEm.localeCompare(b.criadaEm) ||
+                a.id.localeCompare(b.id),
+            ),
+          ),
+        ),
+      ),
+    revogarChave: (contexto: ContextoAutenticado, id: ChaveApiId) =>
+      executar({ tipo: "empresa", contexto }, (_tx, auth) =>
+        naIdentidade(() =>
+          auth.api.deleteApiKey({ headers, body: { keyId: id } }),
+        ).pipe(Effect.asVoid),
+      ),
+    listarMembros: (contexto: ContextoAutenticado) =>
+      executar({ tipo: "empresa", contexto }, (tx) =>
+        Effect.gen(function* () {
+          const linhas = yield* naIdentidade(() =>
+            tx
+              .select({
+                usuarioId: membroIdentidade.userId,
+                nome: usuarioIdentidade.name,
+                email: usuarioIdentidade.email,
+                papel: membroIdentidade.role,
+              })
+              .from(membroIdentidade)
+              .innerJoin(
+                usuarioIdentidade,
+                eq(usuarioIdentidade.id, membroIdentidade.userId),
+              )
+              .where(eq(membroIdentidade.organizationId, contexto.empresaId))
+              .orderBy(membroIdentidade.createdAt, membroIdentidade.id),
+          );
+          const membros: MembroDaEmpresa[] = linhas.map((linha) =>
+            membroDaEmpresaSchema.parse({
+              usuarioId: linha.usuarioId,
+              nome: linha.nome,
+              email: linha.email,
+              papeis: [linha.papel],
+              // Cargo é do perfil inicial, de outro módulo: aqui é nulo,
+              // como o contrato prevê, sem ler tabela alheia.
+              cargo: null,
+            }),
+          );
+          // Nome e e-mail de terceiros: leitura sensível auditada na mesma
+          // transação, publicada só depois do commit.
+          const evento = {
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "auditoria.registro_solicitado",
+            versao: 1,
+            empresa: contexto.empresaId,
+            ocorridoEm: new Date().toISOString(),
+            payload: {
+              usuarioId: contexto.usuarioId,
+              acao: "leitura_sensivel",
+              recurso: "identidade.membrosDaEmpresa",
+            },
+          } satisfies EventoDominio;
+          const fato = yield* inserirFatoIdentidade(tx, url, evento);
+          return { membros, fato };
+        }),
+      ),
+    entrar: (body: { readonly email: string; readonly password: string }) =>
+      executar({ tipo: "credenciais" }, (tx, auth) =>
+        Effect.gen(function* () {
+          const resposta = yield* naIdentidade(() =>
+            auth.api.signInEmail({
+              headers,
+              body,
+              returnHeaders: true,
+            }),
+          );
+          const [sessao] = yield* naIdentidade(() =>
+            tx
+              .select({
+                id: sessaoIdentidade.id,
+                activeOrganizationId: sessaoIdentidade.activeOrganizationId,
+                verComoAluno: sessaoIdentidade.verComoAluno,
+              })
+              .from(sessaoIdentidade)
+              .where(eq(sessaoIdentidade.token, resposta.response.token))
+              .limit(1),
+          );
+          if (sessao === undefined) {
+            return yield* new SessaoCriadaAusente();
+          }
+          const resolvida = yield* resolverSessao(tx, {
+            user: resposta.response.user,
+            session: sessao,
+          });
+          if (resolvida === null) {
+            return yield* new UsuarioSemEmpresa({
+              usuarioId: resposta.response.user.id,
+            });
+          }
+          return {
+            cookies: resposta.headers.getSetCookie(),
+            sessao: resolvida.contexto,
+          };
+        }),
+      ),
     sair: () =>
-      executar({ tipo: "credenciais" }, async (_tx, auth) => {
-        const resposta = await auth.api.signOut({
-          headers,
-          returnHeaders: true,
-        });
-        return resposta.headers.getSetCookie();
-      }),
+      executar({ tipo: "credenciais" }, (_tx, auth) =>
+        naIdentidade(() =>
+          auth.api.signOut({
+            headers,
+            returnHeaders: true,
+          }),
+        ).pipe(Effect.map((resposta) => resposta.headers.getSetCookie())),
+      ),
     trocarSenha: (body: {
       readonly currentPassword: string;
       readonly newPassword: string;
     }) =>
-      executar({ tipo: "credenciais" }, async (_tx, auth) => {
-        const resposta = await auth.api.changePassword({
-          headers,
-          body: { ...body, revokeOtherSessions: true },
-          returnHeaders: true,
-        });
-        return resposta.headers.getSetCookie();
-      }),
+      executar({ tipo: "credenciais" }, (_tx, auth) =>
+        naIdentidade(() =>
+          auth.api.changePassword({
+            headers,
+            body: { ...body, revokeOtherSessions: true },
+            returnHeaders: true,
+          }),
+        ).pipe(Effect.map((resposta) => resposta.headers.getSetCookie())),
+      ),
     marcarModoAluno: (sessaoId: string, ativo: boolean) =>
-      executar({ tipo: "credenciais" }, async (tx) => {
-        await tx
-          .update(sessaoIdentidade)
-          .set({ verComoAluno: ativo })
-          .where(eq(sessaoIdentidade.id, sessaoId));
-      }),
+      executar({ tipo: "credenciais" }, (tx) =>
+        naIdentidade(() =>
+          tx
+            .update(sessaoIdentidade)
+            .set({ verComoAluno: ativo })
+            .where(eq(sessaoIdentidade.id, sessaoId)),
+        ).pipe(Effect.asVoid),
+      ),
   };
 };

@@ -13,7 +13,8 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/componentes/ui/sheet";
-import { chamar } from "@/contrato/erros";
+import { resultadoDe } from "@/lib/operacao-tela";
+import { comPrazo } from "@/lib/prazo";
 import { useNoComputador } from "@/lib/tela";
 import { cn } from "@/lib/utils";
 
@@ -39,25 +40,28 @@ function ConversaDoPainel({
   });
 
   useEffect(() => {
-    let ativo = true;
-    // Só a conversa mais recente: é a que continua no painel.
-    void chamar(cliente.tutor.historico({ limite: 1, cursor: null })).then(
-      (resultado) => {
-        if (!ativo) return;
-        if (!resultado.ok) {
-          console.error(`Histórico do tutor: ${resultado.mensagem}`);
-          setHistorico({ fase: "falhou", motivo: resultado.mensagem });
-          return;
-        }
-        const [ultima] = resultado.valor.itens;
-        setHistorico({
-          fase: "pronto",
-          conversa: ultima === undefined ? null : ultima,
-        });
-      },
-    );
+    // Só a conversa mais recente: é a que continua no painel. Toda falha,
+    // inclusive o prazo, termina em "falhou" com a causa.
+    let montado = true;
+    void resultadoDe(() =>
+      comPrazo(20_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+        cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
+      ),
+    ).then((resultado) => {
+      // Desmontado, o painel não mostra mais nada desta leitura.
+      if (!montado) return;
+      if (!resultado.ok) {
+        setHistorico({ fase: "falhou", motivo: resultado.falha.message });
+        return;
+      }
+      const [ultima] = resultado.valor.itens;
+      setHistorico({
+        fase: "pronto",
+        conversa: ultima === undefined ? null : ultima,
+      });
+    });
     return () => {
-      ativo = false;
+      montado = false;
     };
   }, [cliente]);
 
@@ -79,9 +83,12 @@ function ConversaDoPainel({
               Abrindo a conversa.
             </p>
           ) : (
-            <p role="alert" className="text-sm font-bold">
-              Não conseguimos abrir a conversa agora. Feche e tente de novo.
-            </p>
+            <div role="alert" className="flex flex-col gap-1 text-sm">
+              <p className="font-bold">
+                Não conseguimos abrir a conversa agora. Feche e tente de novo.
+              </p>
+              <p className="text-muted-foreground">{historico.motivo}</p>
+            </div>
           )}
         </div>
       );

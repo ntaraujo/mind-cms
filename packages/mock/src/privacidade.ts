@@ -28,8 +28,10 @@ import {
   type RegistroAuditoriaPlataforma,
   type ResumoPedidoTitular,
   type RemoverTitularCliente,
+  type ResolucaoExclusaoTitular,
   type ResolverExclusaoTitular,
 } from "@mind/contrato";
+import { Cause, Data, Effect, Fiber } from "effect";
 
 import { paginar } from "./paginacao";
 import { createRouterClient, implement } from "@orpc/server";
@@ -102,15 +104,36 @@ export type ProjecaoPedidosPrivacidadeMock = ReturnType<
   typeof criarProjecaoPedidosPrivacidadeMock
 >;
 
+/** A Identidade não concluiu a remoção do titular; `causa` é a original. */
+export class FalhaRemocaoIdentidade extends Data.TaggedError(
+  "FalhaRemocaoIdentidade",
+)<{ readonly causa: unknown }> {}
+
+/** O prazo da remoção venceu sem a confirmação conjunta. */
+export class PrazoRemocaoTitularVencido extends Data.TaggedError(
+  "PrazoRemocaoTitularVencido",
+)<{ readonly prazoMs: number }> {}
+
+/** A Identidade respondeu sem que a confirmação conjunta tivesse ocorrido. */
+export class RemocaoSemConfirmacaoConjunta extends Data.TaggedError(
+  "RemocaoSemConfirmacaoConjunta",
+)<{ readonly pedidoId: PedidoTitular["id"] }> {}
+
+/** O relator de exclusão falhou ao registrar a falha secundária. */
+export class FalhaRelatorExclusao extends Data.TaggedError(
+  "FalhaRelatorExclusao",
+)<{ readonly causa: unknown }> {}
+
 export const criarMockPrivacidade = (
   resolver: ResolvedorContextos,
   removerTitular: RemoverTitularCliente,
   saida: SaidaEventos,
-  empresaExiste: (empresaId: EmpresaId) => Promise<boolean>,
-  executarConsentimento: (
+  empresaExiste: (empresaId: EmpresaId) => Effect.Effect<boolean, unknown>,
+  /** Registra o consentimento dentro da transação do titular. */
+  executarConsentimento: <E>(
     contexto: ContextoAutenticado,
-    registrar: (capacidade: object) => Consentimento,
-  ) => Promise<Consentimento>,
+    registrar: (capacidade: object) => Effect.Effect<Consentimento, E>,
+  ) => Effect.Effect<Consentimento, E | Cause.TimeoutError>,
   autenticarTitular: (
     capacidade: object,
   ) => Pick<ContextoAutenticado, "empresaId" | "usuarioId"> | null,
@@ -122,16 +145,21 @@ export const criarMockPrivacidade = (
   }) => undefined,
   partida: Date,
 ) => {
-  const rotas = implement(contrato.privacidade).use(({ errors, next }) => {
-    const contexto = resolver.autenticado();
-    if (contexto === null) throw errors.NAO_AUTENTICADO();
-    return next({ context: contexto });
-  });
+  const rotas = implement(contrato.privacidade).use(({ errors, next }) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const contexto = resolver.autenticado();
+        if (contexto === null)
+          return yield* Effect.fail(errors.NAO_AUTENTICADO());
+        return next({ context: contexto });
+      }),
+    ),
+  );
   const pedidos = () => celulaExclusao.valor.privacidade.pedidos;
   const aprovacoes = () => celulaExclusao.valor.privacidade.aprovacoes;
   const falhasSecundarias: {
     readonly pedidoId: PedidoTitular["id"];
-    readonly causa: Error;
+    readonly causa: FalhaRemocaoIdentidade | FalhaRelatorExclusao;
   }[] = [];
   const consentimentos = new Map([[consentimentoDemo.id, consentimentoDemo]]);
   const auditoria: (RegistroAuditoria &
@@ -225,31 +253,33 @@ export const criarMockPrivacidade = (
     });
   };
 
-  const resolverExclusao: ResolverExclusaoTitular = async (
-    contexto,
-    pedidoId,
-  ) => {
-    const pedido = pedidos().get(pedidoId);
-    if (
-      !contexto.papeis.includes("plataforma") ||
-      pedido?.tipo !== "exclusao" ||
-      pedido.empresaId !== contexto.empresaId
-    ) {
-      return { estado: "invalido" };
-    }
-    if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
-    const aprovacao = aprovacoes().get(pedidoId);
-    if (
-      aprovacao?.ator !== contexto.usuarioId ||
-      aprovacao.titular !== pedido.usuarioId ||
-      aprovacao.confirmada ||
-      aprovacao.venceEm <= Date.now()
-    ) {
-      return { estado: "invalido" };
-    }
-    return { estado: "autorizado", usuarioId: pedido.usuarioId };
-  };
+  const resolverExclusao: ResolverExclusaoTitular = (contexto, pedidoId) =>
+    Effect.sync((): ResolucaoExclusaoTitular => {
+      const pedido = pedidos().get(pedidoId);
+      if (
+        !contexto.papeis.includes("plataforma") ||
+        pedido?.tipo !== "exclusao" ||
+        pedido.empresaId !== contexto.empresaId
+      ) {
+        return { estado: "invalido" };
+      }
+      if (pedido.usuarioId === null) return { estado: "ja_confirmado" };
+      const aprovacao = aprovacoes().get(pedidoId);
+      if (
+        aprovacao?.ator !== contexto.usuarioId ||
+        aprovacao.titular !== pedido.usuarioId ||
+        aprovacao.confirmada ||
+        aprovacao.venceEm <= Date.now()
+      ) {
+        return { estado: "invalido" };
+      }
+      return { estado: "autorizado", usuarioId: pedido.usuarioId };
+    });
 
+  /**
+   * O pedido e a aprovação que a sessão de plataforma pode confirmar agora,
+   * ou `null`. O preparo só aceita o que esta autorização devolveu.
+   */
   const autorizarConfirmacaoExclusao = (
     contexto: ContextoAutenticado,
     pedidoId: PedidoTitular["id"],
@@ -258,8 +288,7 @@ export const criarMockPrivacidade = (
     const titular = autenticarTitular(capacidade);
     const pedido = pedidos().get(pedidoId);
     const aprovacao = aprovacoes().get(pedidoId);
-    return (
-      contexto.papeis.includes("plataforma") &&
+    return contexto.papeis.includes("plataforma") &&
       titular !== null &&
       pedido !== undefined &&
       pedido.tipo === "exclusao" &&
@@ -272,22 +301,19 @@ export const criarMockPrivacidade = (
       aprovacao.titular === titular.usuarioId &&
       !aprovacao.confirmada &&
       aprovacao.venceEm > Date.now()
-    );
+      ? { pedido, aprovacao }
+      : null;
   };
 
   const prepararConfirmacaoExclusao = (
-    contexto: ContextoAutenticado,
-    pedidoId: PedidoTitular["id"],
-    capacidade: object,
+    {
+      pedido,
+      aprovacao,
+    }: NonNullable<ReturnType<typeof autorizarConfirmacaoExclusao>>,
     agora: Date,
   ) => {
-    if (!autorizarConfirmacaoExclusao(contexto, pedidoId, capacidade))
-      throw new Error("Aprovação de exclusão inválida");
     const anterior = celulaExclusao.valor.privacidade;
-    const pedido = anterior.pedidos.get(pedidoId);
-    const aprovacao = anterior.aprovacoes.get(pedidoId);
-    if (pedido === undefined || aprovacao === undefined)
-      throw new Error("Pedido ou aprovação de exclusão inexistente");
+    const pedidoId = pedido.id;
     const pedidosAtualizados = new Map(anterior.pedidos);
     const atendido = {
       ...pedido,
@@ -374,53 +400,63 @@ export const criarMockPrivacidade = (
   const criarRotaAuditoriaServico = (servico: ResolvedorContextos["servico"]) =>
     criarDefinidores({ ...resolver, servico })
       .comServico(contrato.privacidade.registrarAuditoriaServico)
-      .handler(({ context, input, errors }) => {
-        const empresaId = context.fato.empresa;
-        if (empresaId === null) throw errors.AUDITORIA_SERVICO_SEM_EMPRESA();
-        auditoria.push({
-          id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
-          empresaId,
-          usuarioId: null,
-          acao: input.acao,
-          recurso: input.recurso,
-          origem: "servico",
-          servico: context.servico,
-          fatoId: context.fato.id,
-          ocorridoEm: new Date().toISOString(),
-        });
-      });
+      .handler(({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const empresaId = context.fato.empresa;
+            if (empresaId === null)
+              return yield* Effect.fail(errors.AUDITORIA_SERVICO_SEM_EMPRESA());
+            auditoria.push({
+              id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
+              empresaId,
+              usuarioId: null,
+              acao: input.acao,
+              recurso: input.recurso,
+              origem: "servico",
+              servico: context.servico,
+              fatoId: context.fato.id,
+              ocorridoEm: new Date().toISOString(),
+            });
+          }),
+        ),
+      );
   const criarRotaMarcadorRecomendacao = (
     servico: ResolvedorContextos["servico"],
   ) =>
     criarDefinidores({ ...resolver, servico })
       .comServico(privacidadeServicoContrato.marcadorRecomendacao)
-      .handler(({ context, errors }) => {
-        if (
-          context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido" &&
-            context.fato.tipo !== "usuario.removido" &&
-            context.fato.tipo !== "privacidade.exclusao_solicitada")
-        )
-          throw errors.SEM_PERMISSAO();
-        const capacidade = context.capacidadeServico;
-        if (capacidade === null) throw errors.SEM_PERMISSAO();
-        const atual = servico(capacidade);
-        if (
-          atual === null ||
-          atual.servico !== context.servico ||
-          atual.fato !== context.fato
-        )
-          throw errors.SEM_PERMISSAO();
-        return removidos
-          .get(context.fato.empresa)
-          ?.has(context.fato.payload.usuarioId)
-          ? { situacao: "marcado" as const }
-          : { situacao: "nao_marcado" as const };
-      });
+      .handler(({ context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (
+              context.servico !== "recomendacao" ||
+              (context.fato.tipo !== "matricula.criada" &&
+                context.fato.tipo !== "aula.concluida" &&
+                context.fato.tipo !== "curso.concluido" &&
+                context.fato.tipo !== "trilha.concluida" &&
+                context.fato.tipo !== "sinal.recebido" &&
+                context.fato.tipo !== "usuario.removido" &&
+                context.fato.tipo !== "privacidade.exclusao_solicitada")
+            )
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const capacidade = context.capacidadeServico;
+            if (capacidade === null)
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const atual = servico(capacidade);
+            if (
+              atual === null ||
+              atual.servico !== context.servico ||
+              atual.fato !== context.fato
+            )
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return removidos
+              .get(context.fato.empresa)
+              ?.has(context.fato.payload.usuarioId)
+              ? { situacao: "marcado" as const }
+              : { situacao: "nao_marcado" as const };
+          }),
+        ),
+      );
   const router = {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver.servico),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
@@ -428,31 +464,36 @@ export const criarMockPrivacidade = (
     ),
     registrarConsentimento: rotas.registrarConsentimento.handler(
       ({ context, input, errors }) =>
-        executarConsentimento(context, (capacidade) => {
-          const titular = autenticarTitular(capacidade);
-          const atual = resolver.autenticado();
-          if (
-            titular === null ||
-            titular.usuarioId !== context.usuarioId ||
-            titular.empresaId !== context.empresaId ||
-            atual === null ||
-            atual.usuarioId !== context.usuarioId ||
-            atual.empresaId !== context.empresaId
-          )
-            throw errors.NAO_AUTENTICADO();
-          if (removidos.get(context.empresaId)?.has(context.usuarioId))
-            throw errors.SEM_PERMISSAO();
-          const registro = {
-            ...input,
-            id: consentimentoIdSchema.parse(crypto.randomUUID()),
-            empresaId: context.empresaId,
-            usuarioId: context.usuarioId,
-            registradoEm: new Date().toISOString(),
-          } satisfies Consentimento;
-          if (!consumirTitular(capacidade)) throw errors.NAO_AUTENTICADO();
-          consentimentos.set(registro.id, registro);
-          return registro;
-        }),
+        Effect.runPromise(
+          executarConsentimento(context, (capacidade) =>
+            Effect.gen(function* () {
+              const titular = autenticarTitular(capacidade);
+              const atual = resolver.autenticado();
+              if (
+                titular === null ||
+                titular.usuarioId !== context.usuarioId ||
+                titular.empresaId !== context.empresaId ||
+                atual === null ||
+                atual.usuarioId !== context.usuarioId ||
+                atual.empresaId !== context.empresaId
+              )
+                return yield* Effect.fail(errors.NAO_AUTENTICADO());
+              if (removidos.get(context.empresaId)?.has(context.usuarioId))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              const registro = {
+                ...input,
+                id: consentimentoIdSchema.parse(crypto.randomUUID()),
+                empresaId: context.empresaId,
+                usuarioId: context.usuarioId,
+                registradoEm: new Date().toISOString(),
+              } satisfies Consentimento;
+              if (!consumirTitular(capacidade))
+                return yield* Effect.fail(errors.NAO_AUTENTICADO());
+              consentimentos.set(registro.id, registro);
+              return registro;
+            }),
+          ),
+        ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
       ({ context, input }) => {
@@ -485,259 +526,304 @@ export const criarMockPrivacidade = (
       },
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
-      async ({ context, input, errors }) => {
-        const recurso = "privacidade.atenderPedidoTitular";
-        if (!context.papeis.includes("plataforma")) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.SEM_PERMISSAO();
-        }
-        auditar(context, "leitura_sensivel", recurso);
-        const pedido = pedidos().get(input.pedidoId);
-        if (pedido === undefined || pedido.empresaId !== context.empresaId) {
-          throw errors.NAO_ENCONTRADO();
-        }
-        if (pedido.estado === "atendido") throw errors.CONFLITO();
-        if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
-          if (aprovacoes().has(pedido.id)) throw errors.CONFLITO();
-          const aprovacao = {
-            ator: context.usuarioId,
-            titular: pedido.usuarioId,
-            venceEm: Date.now() + limiteRemocaoTitularMs,
-            confirmada: false,
-          };
-          aprovacoes().set(pedido.id, aprovacao);
-          const confirmada = () => {
-            const atual = aprovacoes().get(pedido.id);
-            return (
-              atual !== undefined &&
-              atual.confirmada &&
-              atual.ator === aprovacao.ator &&
-              atual.titular === aprovacao.titular &&
-              atual.venceEm === aprovacao.venceEm
-            );
-          };
-          let temporizador: ReturnType<typeof setTimeout> | undefined;
-          let confirmacaoObservada = false;
-          const prazo = new Error("Prazo da remoção vencido");
-          try {
-            await Promise.race([
-              removerTitular({ pedidoId: pedido.id }).catch((erro) => {
-                if (!confirmacaoObservada && !confirmada()) throw erro;
-                falhasSecundarias.push({
-                  pedidoId: pedido.id,
-                  causa:
-                    erro instanceof Error
-                      ? erro
-                      : new Error("Falha de Identidade", { cause: erro }),
-                });
-                try {
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const recurso = "privacidade.atenderPedidoTitular";
+            if (!context.papeis.includes("plataforma")) {
+              auditar(context, "acesso_negado", recurso);
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            auditar(context, "leitura_sensivel", recurso);
+            const pedido = pedidos().get(input.pedidoId);
+            if (pedido === undefined || pedido.empresaId !== context.empresaId)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            if (pedido.estado === "atendido")
+              return yield* Effect.fail(errors.CONFLITO());
+            if (pedido.tipo === "exclusao" && pedido.usuarioId !== null) {
+              if (aprovacoes().has(pedido.id))
+                return yield* Effect.fail(errors.CONFLITO());
+              const aprovacao = {
+                ator: context.usuarioId,
+                titular: pedido.usuarioId,
+                venceEm: Date.now() + limiteRemocaoTitularMs,
+                confirmada: false,
+              };
+              aprovacoes().set(pedido.id, aprovacao);
+              const confirmada = () => {
+                const atual = aprovacoes().get(pedido.id);
+                return (
+                  atual !== undefined &&
+                  atual.confirmada &&
+                  atual.ator === aprovacao.ator &&
+                  atual.titular === aprovacao.titular &&
+                  atual.venceEm === aprovacao.venceEm
+                );
+              };
+              let confirmacaoObservada = false;
+              // A falha do relator é secundária: fica registrada com ela.
+              const reportarFalhaPrivacidade = Effect.try({
+                try: () =>
                   reportarExclusao({
                     etapa: "privacidade",
                     desfecho: "falhou",
-                  });
-                } catch (erroRelator) {
-                  falhasSecundarias.push({
-                    pedidoId: pedido.id,
-                    causa:
-                      erroRelator instanceof Error
-                        ? erroRelator
-                        : new Error("Falha do relator", { cause: erroRelator }),
-                  });
-                }
-                auditar(context, "falha_remocao", "privacidade.remocao.falha");
-              }),
-              new Promise<void>((resolverPrazo, rejeitar) => {
-                temporizador = setTimeout(() => {
-                  if (confirmada()) {
-                    resolverPrazo();
-                    return;
-                  }
-                  if (aprovacoes().get(pedido.id) === aprovacao)
-                    aprovacoes().delete(pedido.id);
-                  rejeitar(prazo);
-                }, limiteRemocaoTitularMs);
-              }),
-            ]);
-            if (!confirmada())
-              throw new Error("Remoção sem confirmação conjunta");
-            confirmacaoObservada = true;
-          } catch (erro) {
-            const causa: Error =
-              erro instanceof Error
-                ? erro
-                : new Error("Falha de Identidade", { cause: erro });
-            auditar(
-              context,
-              "falha_remocao",
-              causa === prazo
-                ? "privacidade.remocao.prazo"
-                : "privacidade.remocao.falha",
-            );
-            throw errors.FALHA_REMOCAO_TITULAR({ cause: causa });
-          } finally {
-            if (temporizador !== undefined) clearTimeout(temporizador);
-            const atual = aprovacoes().get(pedido.id);
-            if (atual === aprovacao || confirmada())
-              aprovacoes().delete(pedido.id);
-          }
-          const confirmado = pedidos().get(pedido.id);
-          if (
-            confirmado === undefined ||
-            confirmado.estado !== "atendido" ||
-            confirmado.atendidoEm === null
-          )
-            throw errors.NAO_ENCONTRADO();
-          return confirmado;
-        }
-        const atual = pedidos().get(input.pedidoId);
-        if (atual === undefined) throw errors.NAO_ENCONTRADO();
-        if (atual.estado === "atendido") throw errors.CONFLITO();
-        const agora = new Date();
-        const novo = {
-          ...atual,
-          usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
-          estado: "atendido",
-          atendidoEm: agora.toISOString(),
-          atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
-        } satisfies PedidoTitular;
-        pedidos().set(novo.id, novo);
-        saida.registrar(novo.empresaId, agora, {
-          tipo: "titular.pedido_atendido",
-          payload: {
-            pedidoId: novo.id,
-            usuarioId: novo.usuarioId,
-            tipo: novo.tipo,
-            atendidoEm: novo.atendidoEm,
-          },
-        });
-        return novo;
-      },
+                  }),
+                catch: (causa) => new FalhaRelatorExclusao({ causa }),
+              }).pipe(
+                Effect.catch((causa) =>
+                  Effect.sync(() => {
+                    falhasSecundarias.push({ pedidoId: pedido.id, causa });
+                  }),
+                ),
+              );
+              // Depois da confirmação conjunta, a falha da Identidade é
+              // secundária: não desfaz a exclusão, fica registrada e auditada.
+              const remocao = Effect.tryPromise({
+                try: () => removerTitular({ pedidoId: pedido.id }),
+                catch: (causa) => new FalhaRemocaoIdentidade({ causa }),
+              }).pipe(
+                Effect.asVoid,
+                Effect.catch((falha) =>
+                  !confirmacaoObservada && !confirmada()
+                    ? Effect.fail(falha)
+                    : Effect.sync(() => {
+                        falhasSecundarias.push({
+                          pedidoId: pedido.id,
+                          causa: falha,
+                        });
+                      }).pipe(
+                        Effect.andThen(reportarFalhaPrivacidade),
+                        Effect.andThen(
+                          Effect.sync(() =>
+                            auditar(
+                              context,
+                              "falha_remocao",
+                              "privacidade.remocao.falha",
+                            ),
+                          ),
+                        ),
+                      ),
+                ),
+              );
+              // No prazo, a confirmação conjunta já ocorrida basta.
+              const prazo = Effect.sleep(limiteRemocaoTitularMs).pipe(
+                Effect.andThen(
+                  Effect.suspend(() => {
+                    if (confirmada()) return Effect.void;
+                    if (aprovacoes().get(pedido.id) === aprovacao)
+                      aprovacoes().delete(pedido.id);
+                    return Effect.fail(
+                      new PrazoRemocaoTitularVencido({
+                        prazoMs: limiteRemocaoTitularMs,
+                      }),
+                    );
+                  }),
+                ),
+              );
+              yield* Effect.gen(function* () {
+                // A remoção segue sozinha mesmo se o prazo decidir antes,
+                // para que uma falha tardia ainda fique registrada.
+                const fibra = yield* Effect.forkDetach(Effect.result(remocao));
+                yield* Effect.raceFirst(
+                  Fiber.join(fibra).pipe(Effect.flatMap(Effect.fromResult)),
+                  prazo,
+                );
+                if (!confirmada())
+                  return yield* Effect.fail(
+                    new RemocaoSemConfirmacaoConjunta({ pedidoId: pedido.id }),
+                  );
+                confirmacaoObservada = true;
+              }).pipe(
+                Effect.tapError((causa) =>
+                  Effect.sync(() =>
+                    auditar(
+                      context,
+                      "falha_remocao",
+                      causa instanceof PrazoRemocaoTitularVencido
+                        ? "privacidade.remocao.prazo"
+                        : "privacidade.remocao.falha",
+                    ),
+                  ),
+                ),
+                Effect.mapError((causa) =>
+                  errors.FALHA_REMOCAO_TITULAR({ cause: causa }),
+                ),
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    const atual = aprovacoes().get(pedido.id);
+                    if (atual === aprovacao || confirmada())
+                      aprovacoes().delete(pedido.id);
+                  }),
+                ),
+              );
+              const confirmado = pedidos().get(pedido.id);
+              if (
+                confirmado === undefined ||
+                confirmado.estado !== "atendido" ||
+                confirmado.atendidoEm === null
+              )
+                return yield* Effect.fail(errors.NAO_ENCONTRADO());
+              return confirmado;
+            }
+            const atual = pedidos().get(input.pedidoId);
+            if (atual === undefined)
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            if (atual.estado === "atendido")
+              return yield* Effect.fail(errors.CONFLITO());
+            const agora = new Date();
+            const novo = {
+              ...atual,
+              usuarioId: atual.tipo === "exclusao" ? null : atual.usuarioId,
+              estado: "atendido",
+              atendidoEm: agora.toISOString(),
+              atendidoPor: atual.tipo === "exclusao" ? null : context.usuarioId,
+            } satisfies PedidoTitular;
+            pedidos().set(novo.id, novo);
+            saida.registrar(novo.empresaId, agora, {
+              tipo: "titular.pedido_atendido",
+              payload: {
+                pedidoId: novo.id,
+                usuarioId: novo.usuarioId,
+                tipo: novo.tipo,
+                atendidoEm: novo.atendidoEm,
+              },
+            });
+            return novo;
+          }),
+        ),
     ),
     listarPedidosTitular: rotas.listarPedidosTitular.handler(
-      ({ context, input, errors }) => {
-        const recurso = "privacidade.listarPedidosTitular";
-        if (!context.papeis.includes("plataforma")) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.SEM_PERMISSAO();
-        }
-        auditar(context, "leitura_sensivel", recurso);
-        const pedidosVisiveis: readonly ResumoPedidoTitular[] = [
-          ...pedidos().values(),
-        ]
-          .filter(
-            (pedido) =>
-              pedido.empresaId === context.empresaId &&
-              (input.estado === null || pedido.estado === input.estado),
-          )
-          .sort(
-            (a, b) =>
-              b.criadoEm.localeCompare(a.criadoEm) || b.id.localeCompare(a.id),
-          )
-          .map(
-            ({
-              id,
-              empresaId,
-              tipo,
-              estado,
-              criadoEm,
-              prazoEm,
-              atendidoEm,
-            }) => ({
-              id,
-              empresaId,
-              tipo,
-              estado,
-              criadoEm,
-              prazoEm,
-              atendidoEm,
-            }),
-          );
-        return { pedidos: pedidosVisiveis };
-      },
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const recurso = "privacidade.listarPedidosTitular";
+            if (!context.papeis.includes("plataforma")) {
+              auditar(context, "acesso_negado", recurso);
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            auditar(context, "leitura_sensivel", recurso);
+            const pedidosVisiveis: readonly ResumoPedidoTitular[] = [
+              ...pedidos().values(),
+            ]
+              .filter(
+                (pedido) =>
+                  pedido.empresaId === context.empresaId &&
+                  (input.estado === null || pedido.estado === input.estado),
+              )
+              .sort(
+                (a, b) =>
+                  b.criadoEm.localeCompare(a.criadoEm) ||
+                  b.id.localeCompare(a.id),
+              )
+              .map(
+                ({
+                  id,
+                  empresaId,
+                  tipo,
+                  estado,
+                  criadoEm,
+                  prazoEm,
+                  atendidoEm,
+                }) => ({
+                  id,
+                  empresaId,
+                  tipo,
+                  estado,
+                  criadoEm,
+                  prazoEm,
+                  atendidoEm,
+                }),
+              );
+            return { pedidos: pedidosVisiveis };
+          }),
+        ),
     ),
-    lerAuditoria: rotas.lerAuditoria.handler(
-      async ({ context, input, errors }) => {
-        const recurso = "privacidade.lerAuditoria";
-        if (!context.papeis.includes("plataforma")) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.SEM_PERMISSAO();
-        }
-        let existe: boolean;
-        try {
-          existe = await empresaExiste(input.empresaId);
-        } catch (cause) {
-          throw errors.AUDITORIA_INDISPONIVEL({ cause });
-        }
-        if (!existe) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.NAO_ENCONTRADO();
-        }
-        auditar(
-          { ...context, empresaId: input.empresaId },
-          "leitura_sensivel",
-          recurso,
-        );
-        return {
-          registros: auditoria
-            .filter((registro) => registro.empresaId === input.empresaId)
-            .sort(
-              (a, b) =>
-                b.ocorridoEm.localeCompare(a.ocorridoEm) ||
-                b.id.localeCompare(a.id),
-            )
-            .map(
-              ({
-                id,
-                empresaId,
-                acao,
-                recurso,
-                origem,
-                servico,
-                fatoId,
-                ocorridoEm,
-              }) => ({
-                id,
-                empresaId,
-                acao,
-                recurso,
-                origem,
-                servico,
-                fatoId,
-                ocorridoEm,
-              }),
+    lerAuditoria: rotas.lerAuditoria.handler(({ context, input, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const recurso = "privacidade.lerAuditoria";
+          if (!context.papeis.includes("plataforma")) {
+            auditar(context, "acesso_negado", recurso);
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
+          const existe = yield* empresaExiste(input.empresaId).pipe(
+            Effect.mapError((cause) =>
+              errors.AUDITORIA_INDISPONIVEL({ cause }),
             ),
-        };
-      },
+          );
+          if (!existe) {
+            auditar(context, "acesso_negado", recurso);
+            return yield* Effect.fail(errors.NAO_ENCONTRADO());
+          }
+          auditar(
+            { ...context, empresaId: input.empresaId },
+            "leitura_sensivel",
+            recurso,
+          );
+          return {
+            registros: auditoria
+              .filter((registro) => registro.empresaId === input.empresaId)
+              .sort(
+                (a, b) =>
+                  b.ocorridoEm.localeCompare(a.ocorridoEm) ||
+                  b.id.localeCompare(a.id),
+              )
+              .map(
+                ({
+                  id,
+                  empresaId,
+                  acao,
+                  recurso,
+                  origem,
+                  servico,
+                  fatoId,
+                  ocorridoEm,
+                }) => ({
+                  id,
+                  empresaId,
+                  acao,
+                  recurso,
+                  origem,
+                  servico,
+                  fatoId,
+                  ocorridoEm,
+                }),
+              ),
+          };
+        }),
+      ),
     ),
     contagensMascaramento: rotas.contagensMascaramento.handler(
-      async ({ context, input, errors }) => {
-        const recurso = "privacidade.contagensMascaramento";
-        if (!context.papeis.includes("plataforma")) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.SEM_PERMISSAO();
-        }
-        let existe: boolean;
-        try {
-          existe = await empresaExiste(input.empresaId);
-        } catch (cause) {
-          throw errors.MASCARAMENTOS_INDISPONIVEIS({ cause });
-        }
-        if (!existe) {
-          auditar(context, "acesso_negado", recurso);
-          throw errors.NAO_ENCONTRADO();
-        }
-        // Categoria sem contagem nunca foi mascarada nesta empresa: zero.
-        const daEmpresa = contagensMascaramento.get(input.empresaId);
-        return {
-          contagens: categoriaDadoPessoalSchema.options.map((categoria) => {
-            const quantidade = daEmpresa?.get(categoria);
+      ({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const recurso = "privacidade.contagensMascaramento";
+            if (!context.papeis.includes("plataforma")) {
+              auditar(context, "acesso_negado", recurso);
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
+            const existe = yield* empresaExiste(input.empresaId).pipe(
+              Effect.mapError((cause) =>
+                errors.MASCARAMENTOS_INDISPONIVEIS({ cause }),
+              ),
+            );
+            if (!existe) {
+              auditar(context, "acesso_negado", recurso);
+              return yield* Effect.fail(errors.NAO_ENCONTRADO());
+            }
+            // Categoria sem contagem nunca foi mascarada nesta empresa: zero.
+            const daEmpresa = contagensMascaramento.get(input.empresaId);
             return {
-              categoria,
-              quantidade: quantidade === undefined ? 0 : quantidade,
+              contagens: categoriaDadoPessoalSchema.options.map((categoria) => {
+                const quantidade = daEmpresa?.get(categoria);
+                return {
+                  categoria,
+                  quantidade: quantidade === undefined ? 0 : quantidade,
+                };
+              }),
             };
           }),
-        };
-      },
+        ),
     ),
     explicarItem: rotas.explicarItem.handler(({ input }) =>
       descreverOrigemVisivel(input),
@@ -775,13 +861,19 @@ export const criarMockPrivacidade = (
   ) =>
     implement(verificarConsentimentoCheckinTransacional)
       .$context<ContextoInicialTransacaoTitular>()
-      .use(({ context, errors, next }) => {
-        if (context.capacidadeTransacao === null)
-          throw errors.NAO_AUTENTICADO();
-        const titular = autenticar(context.capacidadeTransacao);
-        if (titular === null) throw errors.NAO_AUTENTICADO();
-        return next({ context: titular });
-      })
+      .use(({ context, errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const titular =
+              context.capacidadeTransacao === null
+                ? null
+                : autenticar(context.capacidadeTransacao);
+            if (titular === null)
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            return next({ context: titular });
+          }),
+        ),
+      )
       .handler(({ context, input }) => {
         if (removidos.get(context.empresaId)?.has(context.usuarioId))
           return false;

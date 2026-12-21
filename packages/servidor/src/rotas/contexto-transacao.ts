@@ -7,6 +7,7 @@ import type {
   errosBase,
 } from "@mind/contrato";
 import { implement } from "@orpc/server";
+import { Effect } from "effect";
 
 import type {
   AutorizacaoTransacao,
@@ -26,13 +27,17 @@ export const criarDefinidorTransacaoTitular =
     implement(rota)
       .$context<ContextoInicialTransacaoTitular>()
       .use(({ context, errors, next }) => {
-        if (context.capacidadeTransacao === null)
-          throw errors.NAO_AUTENTICADO();
-        const transacao = autenticar(context.capacidadeTransacao);
-        if (transacao === null) throw errors.NAO_AUTENTICADO();
+        const transacao =
+          context.capacidadeTransacao === null
+            ? null
+            : autenticar(context.capacidadeTransacao);
+        if (transacao === null) {
+          return Effect.runPromise(Effect.fail(errors.NAO_AUTENTICADO()));
+        }
         const titular = transacao.contexto;
-        if ("escopo" in titular || titular.usuarioId === null)
-          throw errors.SEM_PERMISSAO();
+        if ("escopo" in titular || titular.usuarioId === null) {
+          return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        }
         const autorizado: {
           transacao: TransacaoComContexto;
           empresaId: typeof titular.empresaId;

@@ -1,4 +1,5 @@
-import { contrato, leituraRelatorioTutorSchema } from "@mind/contrato";
+import { contrato } from "@mind/contrato";
+import { Effect } from "effect";
 import type { criarDefinidores } from "./contexto";
 import { relatorioTutorDemonstracao } from "./dados/relatorio-tutor-demonstracao";
 
@@ -10,9 +11,13 @@ export const criarMockQualidadeTutor = ({
   autenticada,
 }: ReturnType<typeof criarDefinidores>) => ({
   ultimoRelatorio: autenticada(contrato.qualidadeTutor.ultimoRelatorio).handler(
-    ({ context, errors }) => {
-      if (!context.papeis.includes("plataforma")) throw errors.SEM_PERMISSAO();
-      return leituraRelatorioTutorSchema.parse(relatorioTutorDemonstracao);
-    },
+    ({ context, errors }) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          if (!context.papeis.includes("plataforma"))
+            return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return relatorioTutorDemonstracao;
+        }),
+      ),
   ),
 });

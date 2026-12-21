@@ -1,23 +1,34 @@
-import { createRouterClient } from "@orpc/server";
+import { createRouterClient, ORPCError } from "@orpc/server";
+import { Effect } from "effect";
 import {
   criarRotasAoVivo,
   type DependenciasAoVivo,
 } from "../../modulos/eventos-ao-vivo/rotas";
-import type { DependenciasNotificacoes } from "../../modulos/notificacoes/rotas";
+import {
+  FalhaConfirmacaoPresenca,
+  type DependenciasNotificacoes,
+} from "../../modulos/notificacoes/rotas";
 import { criarDefinidores } from "./contexto";
 
 export const criarConfirmarPresencaNotificacoes =
   (
     dependencias: DependenciasAoVivo,
   ): DependenciasNotificacoes["confirmarPresenca"] =>
-  (contexto, entrada, signal) => {
+  (contexto, entrada) => {
     const definidores = criarDefinidores({
-      autenticado: () => contexto,
-      chaveApi: () => null,
+      autenticado: () => Effect.succeed(contexto),
+      chaveApi: () => Effect.succeed(null),
       servico: () => null,
     });
     const eventos = createRouterClient(
       criarRotasAoVivo(definidores, dependencias),
+      { context: { capacidadeServico: null } },
     );
-    return eventos.inscrever(entrada, { signal });
+    return Effect.tryPromise({
+      try: (signal) => eventos.inscrever(entrada, { signal }),
+      catch: (causa) =>
+        causa instanceof ORPCError
+          ? causa
+          : new FalhaConfirmacaoPresenca({ cause: causa }),
+    });
   };

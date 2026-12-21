@@ -7,7 +7,9 @@ import type { criarRotasProgresso } from "../../modulos/progresso/rotas";
 export const criarFonteProgressoRecomendacao = (
   rotas: ReturnType<typeof criarRotasProgresso>,
 ) => {
-  const cliente = createRouterClient(rotas);
+  const cliente = createRouterClient(rotas, {
+    context: { capacidadeServico: null },
+  });
   return {
     titular: () =>
       Effect.tryPromise((signal) =>

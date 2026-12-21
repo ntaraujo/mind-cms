@@ -21,7 +21,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { Input } from "@/componentes/ui/input";
 import { Textarea } from "@/componentes/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { executar, motivoDaFalha } from "@/lib/chamada";
 import { formatarDuracao, plural } from "@/lib/formato";
 import {
@@ -253,13 +253,13 @@ function Cursos({
           size="sm"
           spacing={2}
           className="flex-wrap justify-start"
-        >
-          {filtrosSituacao.map((filtro) => (
-            <ToggleGroupItem key={filtro.valor} value={filtro.valor}>
-              {filtro.rotulo}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+
+          itens={filtrosSituacao.map((filtro) => ({
+            valor: filtro.valor,
+            conteudo: <>{filtro.rotulo}</>,
+            desabilitado: false,
+          }))}
+        />
       </div>
 
       {nenhumResultado ? (

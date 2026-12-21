@@ -1,7 +1,7 @@
 import type { Jornada } from "@mind/contrato";
 
 import { corDoPilar } from "@/componentes/pilar";
-import { ToggleGroup, ToggleGroupItem } from "@/componentes/ui/toggle-group";
+import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import {
   periodosDoPainel,
   rotuloDoPeriodo,
@@ -52,13 +52,12 @@ export function FiltrosDoPainel({
           size="default"
           spacing={2}
           className="flex-wrap justify-start"
-        >
-          {periodosDoPainel.map((item) => (
-            <ToggleGroupItem key={item} value={item}>
-              {rotuloDoPeriodo[item]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          itens={periodosDoPainel.map((item) => ({
+            valor: item,
+            conteudo: rotuloDoPeriodo[item],
+            desabilitado: false,
+          }))}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <p id="filtro-jornada" className="text-sm font-bold">
@@ -73,21 +72,26 @@ export function FiltrosDoPainel({
           size="default"
           spacing={2}
           className="flex-wrap justify-start"
-        >
-          <ToggleGroupItem value="todas">Todas</ToggleGroupItem>
-          {jornadas.map((item) => (
-            <ToggleGroupItem key={item.id} value={item.id}>
-              <span
-                aria-hidden
-                className={cn(
-                  "size-2.5 rounded-redondo",
-                  corDoPilar[item.pilar].preenchimento,
-                )}
-              />
-              {item.nome}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          itens={[
+            { valor: "todas", conteudo: "Todas", desabilitado: false },
+            ...jornadas.map((item) => ({
+              valor: item.id,
+              desabilitado: false,
+              conteudo: (
+                <>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-2.5 rounded-redondo",
+                      corDoPilar[item.pilar].preenchimento,
+                    )}
+                  />
+                  {item.nome}
+                </>
+              ),
+            })),
+          ]}
+        />
       </div>
     </div>
   );

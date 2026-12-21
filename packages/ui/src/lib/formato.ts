@@ -26,13 +26,11 @@ const diaEHora = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
-/** Datas sem hora ("2026-12-31") são do dia local, não meia-noite em UTC. */
-const dataLocal = (isoData: string): Date => {
-  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoData);
-  if (partes === null)
-    throw new Error(`Data sem o formato AAAA-MM-DD: ${isoData}`);
-  return new Date(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3]));
-};
+/**
+ * Datas sem hora ("2026-12-31") são do dia local, não meia-noite em UTC:
+ * data e hora sem fuso são lidas como hora local.
+ */
+const dataLocal = (isoData: string): Date => new Date(`${isoData}T00:00:00`);
 
 export const formatarDataCurta = (iso: string) =>
   dataCurta

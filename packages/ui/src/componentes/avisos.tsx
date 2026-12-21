@@ -18,11 +18,12 @@ import type {
 import { Button } from "@/componentes/ui/button";
 import {
   primeiraPaginaAvisos,
-  useProjecaoNotificacoes,
   type OperacaoAviso,
+  type ProjecaoNotificacoes,
 } from "@/componentes/projecao-notificacoes";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
+import { executarNaTela, motivoDe } from "@/lib/operacao-tela";
 
 const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 
@@ -49,7 +50,10 @@ const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
 };
 
 /** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
-export const useAvisos = (cliente: ClienteContrato) => {
+export const useAvisos = (
+  cliente: ClienteContrato,
+  projecaoNotificacoes: ProjecaoNotificacoes,
+) => {
   const {
     projecao,
     receber,
@@ -58,7 +62,7 @@ export const useAvisos = (cliente: ClienteContrato) => {
     iniciarOperacao,
     finalizarOperacao,
     estaPendente,
-  } = useProjecaoNotificacoes();
+  } = projecaoNotificacoes;
   const itens = projecao.itens;
 
   const marcarLida = async (notificacao: Notificacao) => {
@@ -68,20 +72,25 @@ export const useAvisos = (cliente: ClienteContrato) => {
       id: notificacao.id,
     } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    try {
-      const resultado = await chamar(
-        cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
-      );
-      if (!resultado.ok) {
-        registrarFalhaAcao(
-          `Não conseguimos marcar como lido: ${resultado.mensagem}`,
+    await executarNaTela(
+      async () => {
+        const resultado = await chamar(
+          cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
         );
-        return;
-      }
-      receber(resultado.valor);
-    } finally {
-      finalizarOperacao(operacao);
-    }
+        if (!resultado.ok) {
+          registrarFalhaAcao(
+            `Não conseguimos marcar como lido: ${resultado.mensagem}`,
+          );
+          return;
+        }
+        receber(resultado.valor);
+      },
+      (falha) =>
+        registrarFalhaAcao(
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
+        ),
+      () => finalizarOperacao(operacao),
+    );
   };
 
   const acaoRapida = async (notificacao: Notificacao) => {
@@ -90,46 +99,56 @@ export const useAvisos = (cliente: ClienteContrato) => {
       id: notificacao.id,
     } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    try {
-      const resultado = await chamar(
-        cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
-      );
-      if (!resultado.ok) {
-        registrarFalhaAcao(
-          `Não conseguimos confirmar a presença: ${resultado.mensagem}`,
+    await executarNaTela(
+      async () => {
+        const resultado = await chamar(
+          cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
         );
-        return;
-      }
-      receber(resultado.valor);
-    } finally {
-      finalizarOperacao(operacao);
-    }
+        if (!resultado.ok) {
+          registrarFalhaAcao(
+            `Não conseguimos confirmar a presença: ${resultado.mensagem}`,
+          );
+          return;
+        }
+        receber(resultado.valor);
+      },
+      (falha) =>
+        registrarFalhaAcao(
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
+        ),
+      () => finalizarOperacao(operacao),
+    );
   };
 
   const marcarTodas = async () => {
     const operacao = { tipo: "marcarTodas" } satisfies OperacaoAviso;
     if (!iniciarOperacao(operacao)) return;
-    try {
-      const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
-      if (!resultado.ok) {
-        registrarFalhaAcao(
-          `Não conseguimos marcar como lidos: ${resultado.mensagem}`,
+    await executarNaTela(
+      async () => {
+        const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
+        if (!resultado.ok) {
+          registrarFalhaAcao(
+            `Não conseguimos marcar como lidos: ${resultado.mensagem}`,
+          );
+          return;
+        }
+        const caixa = await chamar(
+          cliente.notificacoes.caixa(primeiraPaginaAvisos),
         );
-        return;
-      }
-      const caixa = await chamar(
-        cliente.notificacoes.caixa(primeiraPaginaAvisos),
-      );
-      if (!caixa.ok) {
+        if (!caixa.ok) {
+          registrarFalhaAcao(
+            `Marcamos tudo como lido, mas não conseguimos reler a lista: ${caixa.mensagem}`,
+          );
+          return;
+        }
+        receberCaixa(caixa.valor);
+      },
+      (falha) =>
         registrarFalhaAcao(
-          `Marcamos tudo como lido, mas não conseguimos reler a lista: ${caixa.mensagem}`,
-        );
-        return;
-      }
-      receberCaixa(caixa.valor);
-    } finally {
-      finalizarOperacao(operacao);
-    }
+          `Não conseguimos concluir a ação: ${motivoDe(falha)}`,
+        ),
+      () => finalizarOperacao(operacao),
+    );
   };
 
   return {

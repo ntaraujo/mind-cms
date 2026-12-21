@@ -6,6 +6,7 @@ import {
   type ContextoAutenticado,
   type ContextoChaveApi,
 } from "@mind/contrato";
+import { Effect } from "effect";
 
 import type { Definidores } from "./contexto";
 import type { SaidaEventos } from "./saida";
@@ -48,44 +49,55 @@ export const criarChavesApiMock = (saida: Pick<SaidaEventos, "registrar">) => {
   const criarRotas = ({ autenticada }: Definidores) => {
     const rotas = contrato.identidade.chavesApi;
     return {
-      criar: autenticada(rotas.criar).handler(({ context, input, errors }) => {
-        if (!autorizado(context, "identidade.chavesApi.criar"))
-          throw errors.SEM_PERMISSAO();
-        const credencial = `mock_${crypto.randomUUID()}`;
-        const dados: ChaveApi = {
-          ...input,
-          id: chaveApiIdSchema.parse(crypto.randomUUID()),
-          prefixo: credencial.slice(0, 13),
-          criadaEm: new Date().toISOString(),
-          ultimoUsoEm: null,
-        };
-        chaves.set(dados.id, { empresaId: context.empresaId, dados });
-        credenciaisPorChave.set(credencial, dados.id);
-        return { ...dados, chave: credencial };
-      }),
-      listar: autenticada(rotas.listar).handler(({ context, errors }) => {
-        if (!autorizado(context, "identidade.chavesApi.listar"))
-          throw errors.SEM_PERMISSAO();
-        return [...chaves.values()]
-          .filter((chave) => chave.empresaId === context.empresaId)
-          .map((chave) => chave.dados);
-      }),
+      criar: autenticada(rotas.criar).handler(({ context, input, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!autorizado(context, "identidade.chavesApi.criar"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const credencial = `mock_${crypto.randomUUID()}`;
+            const dados: ChaveApi = {
+              ...input,
+              id: chaveApiIdSchema.parse(crypto.randomUUID()),
+              prefixo: credencial.slice(0, 13),
+              criadaEm: new Date().toISOString(),
+              ultimoUsoEm: null,
+            };
+            chaves.set(dados.id, { empresaId: context.empresaId, dados });
+            credenciaisPorChave.set(credencial, dados.id);
+            return { ...dados, chave: credencial };
+          }),
+        ),
+      ),
+      listar: autenticada(rotas.listar).handler(({ context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (!autorizado(context, "identidade.chavesApi.listar"))
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return [...chaves.values()]
+              .filter((chave) => chave.empresaId === context.empresaId)
+              .map((chave) => chave.dados);
+          }),
+        ),
+      ),
       revogar: autenticada(rotas.revogar).handler(
-        ({ context, input, errors }) => {
-          if (!autorizado(context, "identidade.chavesApi.revogar"))
-            throw errors.SEM_PERMISSAO();
-          const chave = chaves.get(input.id);
-          if (chave?.empresaId !== context.empresaId)
-            throw errors.NAO_ENCONTRADO();
-          chaves.delete(input.id);
-          for (const [credencial, id] of credenciaisPorChave) {
-            if (id === input.id) {
-              credenciaisPorChave.delete(credencial);
-              break;
-            }
-          }
-          return null;
-        },
+        ({ context, input, errors }) =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              if (!autorizado(context, "identidade.chavesApi.revogar"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              const chave = chaves.get(input.id);
+              if (chave?.empresaId !== context.empresaId)
+                return yield* Effect.fail(errors.NAO_ENCONTRADO());
+              chaves.delete(input.id);
+              for (const [credencial, id] of credenciaisPorChave) {
+                if (id === input.id) {
+                  credenciaisPorChave.delete(credencial);
+                  break;
+                }
+              }
+              return null;
+            }),
+          ),
       ),
     };
   };

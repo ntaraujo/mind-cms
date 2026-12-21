@@ -24,38 +24,36 @@ export class AgendaMind extends AgendaDuravel<
   AmbienteAgendaMind,
   AcaoAgendadaMind
 > {
-  protected override async executar({
+  protected override executar({
     acao,
     executarEm,
   }: AgendamentoDuravel<AcaoAgendadaMind>) {
     const { CONEXAO_BANCO, FILA_EVENTOS } = this.env;
     const receptor = criarReceptorDesfechos();
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const banco = yield* criarServicoBanco(
-            CONEXAO_BANCO.connectionString,
-            criarPublicadorFila(FILA_EVENTOS),
-            receptor.receber,
-          ).pipe(Effect.timeout("30 seconds"));
-          switch (acao.tipo) {
-            case "privacidade.expurgar_marcador":
-              yield* banco.executar(acao, (transacao) =>
-                expurgarMarcador(transacao, acao, executarEm).pipe(
-                  Effect.timeout("30 seconds"),
-                ),
-              );
-              break;
-            case "tutor.expirar":
-              yield* apagarConversaExpirada({
-                empresaId: acao.empresaId,
-                usuarioId: acao.usuarioId,
-                conversaId: acao.conversaId,
-                expiraEm: executarEm,
-              }).pipe(Effect.provideService(ServicoBanco, banco));
-          }
-        }),
-      ).pipe(Effect.ensuring(Effect.sync(receptor.decidir))),
-    );
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const banco = yield* criarServicoBanco(
+          CONEXAO_BANCO.connectionString,
+          criarPublicadorFila(FILA_EVENTOS),
+          receptor.receber,
+        ).pipe(Effect.timeout("30 seconds"));
+        switch (acao.tipo) {
+          case "privacidade.expurgar_marcador":
+            yield* banco.executar(acao, (transacao) =>
+              expurgarMarcador(transacao, acao, executarEm).pipe(
+                Effect.timeout("30 seconds"),
+              ),
+            );
+            break;
+          case "tutor.expirar":
+            yield* apagarConversaExpirada({
+              empresaId: acao.empresaId,
+              usuarioId: acao.usuarioId,
+              conversaId: acao.conversaId,
+              expiraEm: executarEm,
+            }).pipe(Effect.provideService(ServicoBanco, banco));
+        }
+      }),
+    ).pipe(Effect.ensuring(Effect.sync(receptor.decidir)));
   }
 }

@@ -107,14 +107,18 @@ export const fontesDaLegenda = (
   aula: PublicacaoAtualAulaParaIndice["aula"],
   blocoId: PublicacaoAtualAulaParaIndice["aula"]["blocos"][number]["id"],
   webvtt: string,
-): FonteTutor[] =>
-  textoWebVtt(webvtt).map((trecho) => ({
-    tipo: "aula",
-    aulaId: aula.id,
-    titulo: aula.titulo,
-    href: `/aulas/${encodeURIComponent(aula.id)}#${encodeURIComponent(blocoId)}`,
-    trecho,
-  }));
+) =>
+  textoWebVtt(webvtt).pipe(
+    Effect.map((trechos) =>
+      trechos.map((trecho): FonteTutor => ({
+        tipo: "aula",
+        aulaId: aula.id,
+        titulo: aula.titulo,
+        href: `/aulas/${encodeURIComponent(aula.id)}#${encodeURIComponent(blocoId)}`,
+        trecho,
+      })),
+    ),
+  );
 
 const fracionar = (fonte: FonteTutor): FonteTutor[] => {
   const trechos: FonteTutor[] = [];
@@ -260,16 +264,15 @@ export const indexarAulaPublicadaTutor = (
                 }),
               }).pipe(
                 Effect.flatMap(({ webvtt }) =>
-                  Effect.try({
-                    try: () => fontesDaLegenda(aula, bloco.id, webvtt),
-                    catch: (causa) => ({
+                  fontesDaLegenda(aula, bloco.id, webvtt).pipe(
+                    Effect.mapError((causa) => ({
                       etapa: "interpretacao" as const,
                       codigo: "falha_interpretacao" as const,
                       falha: new FalhaCargaTutor({
                         causa: Redacted.make(causa),
                       }),
-                    }),
-                  }),
+                    })),
+                  ),
                 ),
                 Effect.match({
                   onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),

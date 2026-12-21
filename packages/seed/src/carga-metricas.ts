@@ -14,7 +14,7 @@ import {
   metricasPresencas,
 } from "../../servidor/modulos/metricas/schema";
 import type { TransacaoComContexto } from "../../servidor/src/banco/servico";
-import type { montarHistoriaDemonstracao } from "./historia";
+import type { HistoriaDemonstracao } from "./historia";
 
 export class ReferenciaAgendaAusente extends Data.TaggedError(
   "ReferenciaAgendaAusente",
@@ -28,7 +28,7 @@ const idProjecao = (tipo: string, chave: readonly string[]) =>
   eventoDominioIdSchema.parse(JSON.stringify(["demonstracao", tipo, ...chave]));
 
 export const montarMetricasDemonstracao = (
-  historia: Awaited<ReturnType<typeof montarHistoriaDemonstracao>>,
+  historia: HistoriaDemonstracao,
   empresaId: EmpresaId,
 ) =>
   Effect.gen(function* () {
@@ -148,7 +148,7 @@ export const montarMetricasDemonstracao = (
 
 export const carregarMetricasDemonstracao = (
   tx: TransacaoComContexto,
-  historia: Awaited<ReturnType<typeof montarHistoriaDemonstracao>>,
+  historia: HistoriaDemonstracao,
   empresaId: EmpresaId,
 ) =>
   Effect.gen(function* () {
