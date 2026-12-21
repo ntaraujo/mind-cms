@@ -194,17 +194,14 @@ const escolherContexto = (
     );
     if (catalogo.fontes.length === 0) return null;
     const completo = comChaves(catalogo.fontes);
-    const janelas =
-      catalogo.fontes.length > trechosNaLeituraCompleta
-        ? null
-        : dividirEmJanelas(
-            JSON.stringify({
-              pergunta,
-              historico,
-              aulaAberta: catalogo.aulaAberta,
-            }),
-            completo.candidatos,
-          );
+    const janelas = dividirEmJanelas(
+      JSON.stringify({
+        pergunta,
+        historico,
+        aulaAberta: catalogo.aulaAberta,
+      }),
+      completo.candidatos,
+    );
 
     if (janelas !== null) {
       yield* publicar({

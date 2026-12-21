@@ -6,8 +6,12 @@ export interface ParagrafoRedigido {
   readonly chaves: readonly string[];
 }
 
-const marca = /\s*\[(c\d+)\]/g;
-const temMarca = /\[c\d+\]/;
+// Aceita [c0][c3] e também [c0, c3].
+const marca = /\s*\[(c\d+(?:\s*,\s*c\d+)*)\]/g;
+const temMarca = /\[c\d+(?:\s*,\s*c\d+)*\]/;
+// Um telefone tem espaços por dentro: o fim feito só de dígitos e sinais
+// de telefone espera o próximo texto antes de aparecer.
+const fimDeTelefone = /[\d()+.\s-]*$/;
 const fimDeParagrafo = /\n\s*\n/g;
 
 const semMarcas = (texto: string) => texto.replace(marca, "").trim();
@@ -19,8 +23,8 @@ const fechar = (bruto: string): ParagrafoRedigido | null => {
     texto,
     chaves: [
       ...new Set(
-        Array.from(bruto.matchAll(marca)).flatMap(([, chave]) =>
-          chave === undefined ? [] : [chave],
+        Array.from(bruto.matchAll(marca)).flatMap(([, chaves]) =>
+          chaves === undefined ? [] : chaves.split(/\s*,\s*/),
         ),
       ),
     ],
@@ -41,7 +45,9 @@ export const criarRedacao = () => {
 
   const rascunho = () => {
     const ultimoEspaco = pendente.search(/\s\S*$/);
-    const visivel = ultimoEspaco < 0 ? "" : pendente.slice(0, ultimoEspaco);
+    const visivel = (
+      ultimoEspaco < 0 ? "" : pendente.slice(0, ultimoEspaco)
+    ).replace(fimDeTelefone, "");
     const texto = aplicarMascaramento(semMarcas(visivel)).saida.texto;
     if (texto === enviado) return null;
     let desde = 0;
@@ -58,7 +64,8 @@ export const criarRedacao = () => {
       let inicio = 0;
       for (const quebra of pendente.matchAll(fimDeParagrafo)) {
         const bruto = pendente.slice(inicio, quebra.index);
-        if (!temMarca.test(bruto)) continue;
+        // Só fecha com texto e citação; marcas soltas seguem para o próximo.
+        if (!temMarca.test(bruto) || semMarcas(bruto).length === 0) continue;
         const paragrafo = fechar(bruto);
         if (paragrafo !== null) paragrafos.push(paragrafo);
         inicio = quebra.index + quebra[0].length;

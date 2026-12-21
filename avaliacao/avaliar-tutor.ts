@@ -245,8 +245,10 @@ const observar = async (caso: Caso, sessao: Sessao) => {
   const etapas: Extract<MensagemTutor, { tipo: "etapa" }>[] = [];
   let notificacaoFalhou = false;
   const trechos: TrechoRespostaTutor[] = [];
-  // O rascunho token a token também é texto que a pessoa vê.
+  // O rascunho token a token também é texto que a pessoa vê: guarda cada
+  // versão remontada, como a tela mostra.
   const fragmentos: string[] = [];
+  let rascunho = "";
   let conclusao: Extract<MensagemTutor, { tipo: "concluida" }> | null = null;
   for await (const msg of mensagens) {
     if (conclusao !== null)
@@ -263,10 +265,12 @@ const observar = async (caso: Caso, sessao: Sessao) => {
         etapas.push(msg);
         break;
       case "fragmento":
-        fragmentos.push(msg.texto);
+        rascunho = rascunho.slice(0, msg.desde) + msg.texto;
+        fragmentos.push(rascunho);
         break;
       case "trecho":
         trechos.push(msg.trecho);
+        rascunho = "";
         break;
       case "concluida":
         conclusao = msg;
