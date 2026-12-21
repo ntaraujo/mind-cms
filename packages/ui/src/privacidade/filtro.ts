@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { aplicarMascaramento, type CategoriaDadoPessoal } from "@mind/contrato";
+import { Data, Effect } from "effect";
 
 import {
   respostaFiltroSchema,
@@ -57,27 +58,43 @@ export interface TextoProtegido {
 }
 
 /**
+ * Um trecho que o modelo achou e que não aparece no texto original. Sem
+ * saber onde ele está, não dá para tarjá-lo, então nada é enviado.
+ */
+export class TrechoNaoLocalizado extends Data.TaggedError(
+  "TrechoNaoLocalizado",
+)<{ readonly categoria: CategoriaDadoPessoal }> {
+  override get message() {
+    return `O filtro achou um dado pessoal (${this.categoria}) que não conseguiu localizar no texto`;
+  }
+}
+
+/**
  * Troca cada trecho que o modelo achou pela tarja da categoria e, depois,
  * aplica as regras fixas do contrato (CPF, CNPJ, e-mail, telefone, chaves).
+ * Um trecho que já sumiu do resultado foi tarjado por uma ocorrência
+ * anterior; um trecho que nem está no texto original falha.
  */
 export const protegerTexto = (
   texto: string,
   entidades: readonly EntidadeDetectada[],
-): TextoProtegido => {
-  let resultado = texto;
-  const categorias = new Set<CategoriaDadoPessoal>();
-  for (const entidade of entidades) {
-    const categoria = categoriaDoRotulo(entidade.rotulo);
-    if (categoria === null) continue;
-    const padrao = new RegExp(escaparRegex(entidade.trecho), "gi");
-    if (!padrao.test(resultado)) continue;
-    resultado = resultado.replace(padrao, tarjaDaCategoria[categoria]);
-    categorias.add(categoria);
-  }
-  const regras = aplicarMascaramento(resultado).saida;
-  for (const categoria of regras.tiposMascarados) categorias.add(categoria);
-  return { texto: regras.texto, categorias: [...categorias] };
-};
+): Effect.Effect<TextoProtegido, TrechoNaoLocalizado> =>
+  Effect.gen(function* () {
+    let resultado = texto;
+    const categorias = new Set<CategoriaDadoPessoal>();
+    for (const entidade of entidades) {
+      const categoria = categoriaDoRotulo(entidade.rotulo);
+      if (categoria === null) continue;
+      const padrao = new RegExp(escaparRegex(entidade.trecho), "gi");
+      if (!padrao.test(texto))
+        return yield* Effect.fail(new TrechoNaoLocalizado({ categoria }));
+      resultado = resultado.replace(padrao, tarjaDaCategoria[categoria]);
+      categorias.add(categoria);
+    }
+    const regras = aplicarMascaramento(resultado).saida;
+    for (const categoria of regras.tiposMascarados) categorias.add(categoria);
+    return { texto: regras.texto, categorias: [...categorias] };
+  });
 
 /**
  * Sem nenhum sinal do download por este tempo, o carregamento falha. O
@@ -355,7 +372,7 @@ export const useFiltroPrivacidade = () => {
   const proteger = useCallback(async (texto: string) => {
     await obterFiltro().aguardarPronto();
     const entidades = await obterFiltro().detectar(texto);
-    return protegerTexto(texto, entidades);
+    return Effect.runPromise(protegerTexto(texto, entidades));
   }, []);
   const tentarDeNovo = useCallback(() => obterFiltro().carregar(), []);
   return { estado, proteger, tentarDeNovo };
