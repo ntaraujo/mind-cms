@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   BellOff,
+  BookOpen,
   CalendarCheck,
   CalendarDays,
   CheckCheck,
@@ -204,7 +205,11 @@ function TelaNotificacoes() {
         <ul className="flex flex-col gap-3">
           {itens.map((notificacao) => {
             const Icone =
-              notificacao.tipo === "evento" ? CalendarDays : NotebookPen;
+              notificacao.tipo === "evento"
+                ? CalendarDays
+                : notificacao.tipo === "prioridade"
+                  ? BookOpen
+                  : NotebookPen;
             const nova = notificacao.lidaEm === null;
             return (
               <li key={notificacao.id}>

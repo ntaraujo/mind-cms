@@ -38,11 +38,11 @@ export const entregaPushInternaSchema = z.strictObject({
 });
 export type EntregaPushInterna = z.infer<typeof entregaPushInternaSchema>;
 
-/**
- * Cada tipo nasce de um evento: agenda e inscrição viram aviso de encontro;
- * aula concluída com "aplique isso" vira lembrete de reflexão.
- */
-export const tipoNotificacaoSchema = z.enum(["evento", "lembrete_reflexao"]);
+export const tipoNotificacaoSchema = z.enum([
+  "evento",
+  "lembrete_reflexao",
+  "prioridade",
+]);
 export type TipoNotificacao = z.infer<typeof tipoNotificacaoSchema>;
 
 /** Para onde a notificação leva quando o aluno a abre. */
@@ -86,6 +86,7 @@ export type CaixaNotificacoes = z.infer<typeof caixaNotificacoesSchema>;
 export const preferenciasNotificacaoSchema = z.strictObject({
   evento: z.boolean(),
   lembrete_reflexao: z.boolean(),
+  prioridade: z.boolean(),
 });
 export type PreferenciasNotificacao = z.infer<
   typeof preferenciasNotificacaoSchema
@@ -93,6 +94,7 @@ export type PreferenciasNotificacao = z.infer<
 export const preferenciasNotificacaoPadrao = {
   evento: true,
   lembrete_reflexao: true,
+  prioridade: true,
 } satisfies PreferenciasNotificacao;
 
 export const notificacaoEnviadaPayloadSchema = z.strictObject({

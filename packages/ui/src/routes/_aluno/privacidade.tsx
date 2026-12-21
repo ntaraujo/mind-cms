@@ -65,6 +65,10 @@ const rotuloPreferencia: Readonly<
     titulo: "Lembrete de reflexão",
     detalhe: "Depois de uma aula com “aplique isso”, perguntamos se deu certo.",
   },
+  prioridade: {
+    titulo: "Prioridades de aprendizado",
+    detalhe: "Avisos sobre cursos priorizados para você.",
+  },
 };
 
 function Secao({

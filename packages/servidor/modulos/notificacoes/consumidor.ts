@@ -19,6 +19,22 @@ export const consumirNotificacao = (
 ) =>
   Effect.gen(function* () {
     switch (evento.tipo) {
+      case "prioridade.definida": {
+        const { usuarioId, cursoId, textoVisivel } = evento.payload;
+        if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
+          return;
+        yield* repositorio.criar(transacao, evento, usuarioId, {
+          tipo: "prioridade",
+          titulo: "Uma prioridade para você",
+          texto:
+            textoVisivel === null
+              ? "Você tem um curso recomendado para conhecer."
+              : textoVisivel,
+          destino: { tipo: "curso", cursoId },
+          acaoRapida: null,
+        });
+        return;
+      }
       case "inscricao.confirmada": {
         const { usuarioId, eventoId } = evento.payload;
         if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
