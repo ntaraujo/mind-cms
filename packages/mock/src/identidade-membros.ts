@@ -2,12 +2,14 @@ import { contrato, type MembroDaEmpresa } from "@mind/contrato";
 
 import type { Definidores } from "./contexto";
 import { vinculosDaPessoa, type PessoaMock } from "./identidade-navegador";
+import type { criarMockPerfilInicial } from "./perfil-inicial";
 import type { SaidaEventos } from "./saida";
 
 export const criarRotaMembrosDaEmpresaMock = (
   autenticada: Definidores["autenticada"],
   listarPessoas: () => readonly PessoaMock[],
   saida: Pick<SaidaEventos, "registrar">,
+  lerPerfil: ReturnType<typeof criarMockPerfilInicial>["ler"],
 ) =>
   autenticada(contrato.identidade.membrosDaEmpresa).handler(
     ({ context, errors }) => {
@@ -33,12 +35,13 @@ export const criarRotaMembrosDaEmpresaMock = (
         if (vinculo === undefined) continue;
         const papeis = vinculo.papeis.filter((papel) => papel !== "plataforma");
         if (papeis.length === 0) continue;
+        const perfil = lerPerfil(usuario.id);
         membros.push({
           usuarioId: usuario.id,
           nome: usuario.nome,
           email: usuario.email,
           papeis,
-          cargo: usuario.perfil === null ? null : usuario.perfil.cargo,
+          cargo: perfil.estado === "respondido" ? perfil.perfil.cargo : null,
         });
       }
       registrar("leitura_sensivel");

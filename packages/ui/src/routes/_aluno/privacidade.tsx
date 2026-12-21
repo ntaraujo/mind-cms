@@ -69,6 +69,10 @@ const rotuloPreferencia: Readonly<
     titulo: "Lembrete de reflexão",
     detalhe: "Depois de uma aula com “aplique isso”, perguntamos se deu certo.",
   },
+  prioridade: {
+    titulo: "Prioridades de aprendizado",
+    detalhe: "Avisos sobre cursos priorizados para você.",
+  },
 };
 
 function Secao({
@@ -335,6 +339,7 @@ function TelaPrivacidade() {
             [
               "evento",
               "lembrete_reflexao",
+              "prioridade",
             ] satisfies (keyof PreferenciasNotificacao)[]
           ).map((chave) => (
             <LinhaInterruptor
@@ -414,7 +419,7 @@ function TelaPrivacidade() {
         titulo="Seus direitos"
         descricao="Pela LGPD, você pode pedir uma cópia, uma correção, uma explicação ou a exclusão dos seus dados. Cada pedido tem prazo, e você acompanha aqui."
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => pedir("copia")}

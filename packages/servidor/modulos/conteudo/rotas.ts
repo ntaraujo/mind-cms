@@ -1,4 +1,8 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  type ArquivoMidiaId,
+  type ContextoAutenticado,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import type {
@@ -12,15 +16,21 @@ import {
   OrdemConteudoInvalida,
   SemPermissaoConteudo,
 } from "./gestao";
+import { criarLeitorFontesAutorizadas } from "./indice";
 import {
   leitura,
   prepararEscopoConteudo,
   type ResolverPacoteConteudo,
 } from "./leitura";
+import { apresentarAula } from "./apresentacao";
 
 export interface DependenciasConteudo {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly resolverPacote: ResolverPacoteConteudo;
+  readonly lerMidia: (
+    contexto: ContextoAutenticado,
+    arquivoId: ArquivoMidiaId,
+  ) => Promise<string>;
 }
 
 interface ErrosConteudo {
@@ -31,7 +41,7 @@ interface ErrosConteudo {
 
 export const criarRotasConteudo = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
-  { abrirBanco, resolverPacote }: DependenciasConteudo,
+  { abrirBanco, resolverPacote, lerMidia }: DependenciasConteudo,
 ) => {
   const executar = <A, E>(
     context: ContextoAutenticado,
@@ -90,6 +100,10 @@ export const criarRotasConteudo = (
   const a = contrato.conteudo;
   const g = contrato.conteudoGestao;
   const v = contrato.conteudoVersoes;
+  const lerFontesAutorizadas = criarLeitorFontesAutorizadas(
+    abrirBanco,
+    resolverPacote,
+  );
   return {
     conteudo: {
       catalogo: autenticada(a.catalogo).handler(({ context, errors }) =>
@@ -98,11 +112,29 @@ export const criarRotasConteudo = (
       jornada: autenticada(a.jornada).handler(({ context, errors, input }) =>
         ler(context, errors, (op) => op.jornada(input.jornadaId)),
       ),
+      jornadaParaConclusao: autenticada(a.jornadaParaConclusao).handler(
+        ({ context, errors, input }) =>
+          ler(context, errors, (op) =>
+            op.jornadaParaConclusao(input.jornadaId),
+          ),
+      ),
       curso: autenticada(a.curso).handler(({ context, errors, input }) =>
         ler(context, errors, (op) => op.curso(input.cursoId)),
       ),
-      aula: autenticada(a.aula).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) => op.aula(input.aulaId)),
+      aula: autenticada(a.aula).handler(async ({ context, errors, input }) => {
+        const resultado = await ler(context, errors, (op) =>
+          op.aula(input.aulaId),
+        );
+        return {
+          ...resultado,
+          aula: await apresentarAula(resultado.aula, (id) =>
+            lerMidia(context, id),
+          ),
+        };
+      }),
+      autorizarMidia: autenticada(a.autorizarMidia).handler(
+        ({ context, errors, input }) =>
+          ler(context, errors, (op) => op.autorizarMidia(input.arquivosIds)),
       ),
     },
     conteudoGestao: {
@@ -229,6 +261,17 @@ export const criarRotasConteudo = (
       ),
     },
     conteudoVersoes: {
+      fontesAutorizadas: autenticada(v.fontesAutorizadas).handler(
+        ({ context, errors }) =>
+          Effect.runPromise(
+            lerFontesAutorizadas(context).pipe(
+              Effect.catchIf(
+                (erro) => erro instanceof SemPermissaoConteudo,
+                (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
+              ),
+            ),
+          ),
+      ),
       aula: autenticada(v.aula).handler(({ context, errors, input }) =>
         executar(
           context,

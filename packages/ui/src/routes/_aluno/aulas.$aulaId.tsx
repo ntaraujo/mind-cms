@@ -23,7 +23,12 @@ import {
   Video,
 } from "lucide-react";
 
-import { aulaIdSchema, type BlocoAula, type Certificado } from "@mind/contrato";
+import {
+  aulaIdSchema,
+  type BlocoAula,
+  type Certificado,
+  type TrechoAssistido,
+} from "@mind/contrato";
 
 import {
   BlocoAplique,
@@ -36,7 +41,7 @@ import {
 import {
   useConclusaoAula,
   type EstadoConclusao,
-} from "../../componentes/conclusao-aula";
+} from "@/componentes/conclusao-aula";
 import { EtiquetaJornada } from "@/componentes/pilar";
 import { Badge } from "@/componentes/ui/badge";
 import { Button } from "@/componentes/ui/button";
@@ -50,7 +55,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/componentes/ui/sheet";
-import { PlayerAula } from "@/componentes/video";
+import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
 import { formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -61,12 +66,19 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     parse: (params) => ({ aulaId: aulaIdSchema.parse(params.aulaId) }),
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
-  loader: async ({ context: { cliente }, params }) => {
+  loader: async ({
+    context: { cliente, filaProgressoVideo, sessao },
+    params,
+  }) => {
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!aula.ok) throw new Error(aula.mensagem);
     const [progresso, meu, detalhe, progressoCurso] = await Promise.all([
-      cliente.progresso.daAula({ aulaId: params.aulaId }),
+      filaProgressoVideo.ler(
+        cliente,
+        { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+        params.aulaId,
+      ),
       cliente.progresso.meu(),
       cliente.conteudo.curso({ cursoId: aula.valor.curso.id }),
       cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
@@ -381,20 +393,49 @@ function TelaAula() {
       situacaoRef={situacaoRef}
       concluirTexto={concluirTexto}
       aoEmitir={aoEmitir}
+      aoFalharAvanco={(falha) =>
+        atualizar(aula.id, (atual) => ({
+          ...atual,
+          falhasAvanco: [...atual.falhasAvanco, falha],
+        }))
+      }
+      aoProjetar={(projecao) =>
+        atualizar(aula.id, (atual) => {
+          const anterior = atual.projecoes.get(projecao.origem);
+          if (anterior !== undefined && anterior.sequencia > projecao.sequencia)
+            return atual;
+          const projecoes = new Map(atual.projecoes);
+          projecoes.set(projecao.origem, projecao);
+          return { ...atual, projecoes };
+        })
+      }
     />
   );
 }
 
 function ConteudoAula({
-  estado: { concluindo, confirmada, erro, certificados },
+  estado: {
+    concluindo,
+    confirmada,
+    erro,
+    certificados,
+    falhasAvanco,
+    projecoes,
+  },
   situacaoRef,
   concluirTexto,
   aoEmitir,
+  aoFalharAvanco,
+  aoProjetar,
 }: {
   estado: EstadoConclusao;
   situacaoRef: RefObject<HTMLParagraphElement | null>;
   concluirTexto: () => Promise<void>;
   aoEmitir: (emitidos: readonly Certificado[]) => void;
+  aoFalharAvanco: (falha: FalhaAvancoVideo) => void;
+  aoProjetar: (
+    projecao: NonNullable<ReturnType<EstadoConclusao["projecoes"]["get"]>>,
+  ) => void;
 }) {
   const {
     aula,
@@ -402,13 +443,58 @@ function ConteudoAula({
     modulo,
     anterior,
     proxima,
-    progresso,
+    progresso: progressoLoader,
     reflexoes,
     detalhe,
     progressoCurso,
   } = Route.useLoaderData();
-  const { cliente } = Route.useRouteContext();
+  const { cliente, filaProgressoVideo, sessao } = Route.useRouteContext();
   const router = useRouter();
+  const projecao = projecoes.get(progressoLoader.origem);
+  const progresso =
+    projecao !== undefined && projecao.sequencia > progressoLoader.sequencia
+      ? projecao.progresso
+      : progressoLoader.progresso;
+  const enfileirarVideo = (
+    dados: Omit<FalhaAvancoVideo, "mensagem">,
+    trechosPreparados: Promise<readonly TrechoAssistido[]>,
+  ) => {
+    const { posicaoSegundos } = dados;
+    return chamar(
+      filaProgressoVideo.registrar(
+        cliente,
+        { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+        aula.id,
+        posicaoSegundos,
+        trechosPreparados,
+      ),
+    )
+      .then(async (resposta) => {
+        if (!resposta.ok) {
+          aoFalharAvanco({
+            ...dados,
+            trechos: await trechosPreparados,
+            mensagem: resposta.mensagem,
+          });
+          return false;
+        }
+        const { resultado, origem, sequencia } = resposta.valor;
+        aoProjetar({ progresso: resultado.progresso, origem, sequencia });
+        aoEmitir(resultado.certificadosEmitidos);
+        if (resultado.progresso.situacao !== progresso.situacao)
+          void router.invalidate();
+        return true;
+      })
+      .catch(async (causa: unknown) => {
+        aoFalharAvanco({
+          ...dados,
+          trechos: await trechosPreparados,
+          mensagem: causa instanceof Error ? causa.message : String(causa),
+        });
+        return false;
+      });
+  };
+  const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;
   const concluida = progresso.situacao === "concluida" || confirmada;
   // A tela é montada de novo a cada aula: guardar como ela abriu diz se a
@@ -424,22 +510,88 @@ function ConteudoAula({
     switch (bloco.tipo) {
       case "texto":
         return <BlocoTexto bloco={bloco} />;
-      case "video":
+      case "video": {
+        const leituraVideo = bloco.url;
+        const leituraLegenda = bloco.legendasUrl;
         return progresso.tipo === "video" ? (
           <PlayerAula
-            cliente={cliente}
-            aulaId={aula.id}
+            key={JSON.stringify([
+              sessao.empresaId,
+              sessao.usuarioId,
+              aula.id,
+              bloco.id,
+            ])}
             titulo={aula.titulo}
             pilar={pilar}
             video={bloco}
+            ultimoVideo={
+              aula.blocos.findLast((item) => item.tipo === "video")?.id ===
+              bloco.id
+            }
+            deslocamentoSegundos={aula.blocos
+              .slice(
+                0,
+                aula.blocos.findIndex((item) => item.id === bloco.id),
+              )
+              .reduce(
+                (total, item) =>
+                  item.tipo === "video" ? total + item.duracaoSegundos : total,
+                0,
+              )}
             progresso={progresso}
-            aoRegistrar={(resultado) => {
-              aoEmitir(resultado.certificadosEmitidos);
-              if (resultado.progresso.situacao !== progresso.situacao)
-                void router.invalidate();
-            }}
+            falhasAvanco={falhasAvanco.filter(
+              (falha) => falha.blocoId === bloco.id,
+            )}
+            enfileirar={enfileirarVideo}
           />
-        ) : null;
+        ) : (
+          <figure className="flex flex-col gap-3">
+            {leituraVideo.situacao === "disponivel" ? (
+              <video
+                controls
+                preload="metadata"
+                playsInline
+                aria-label={`Vídeo da aula: ${aula.titulo}`}
+                className="aspect-video w-full rounded-cartao bg-dark"
+                src={leituraVideo.url}
+                onError={() =>
+                  setFalhasMidia((atuais) => [...atuais, leituraVideo.url])
+                }
+              >
+                {leituraLegenda.situacao === "disponivel" ? (
+                  <track
+                    kind="captions"
+                    srcLang="pt-BR"
+                    label="Português"
+                    src={leituraLegenda.url}
+                    onError={() =>
+                      setFalhasMidia((atuais) => [
+                        ...atuais,
+                        leituraLegenda.url,
+                      ])
+                    }
+                  />
+                ) : null}
+              </video>
+            ) : (
+              <p role="alert">
+                Falha ao emitir o vídeo: {leituraVideo.codigo}.
+              </p>
+            )}
+            {leituraVideo.situacao === "disponivel" &&
+            falhasMidia.includes(leituraVideo.url) ? (
+              <p role="alert">Não foi possível carregar o vídeo.</p>
+            ) : null}
+            {leituraLegenda.situacao === "falhou" ? (
+              <p role="alert">
+                Falha ao emitir a legenda: {leituraLegenda.codigo}.
+              </p>
+            ) : falhasMidia.includes(leituraLegenda.url) ? (
+              <p role="alert">Não foi possível carregar a legenda.</p>
+            ) : null}
+          </figure>
+        );
+      }
       case "imagem":
         return <BlocoImagem bloco={bloco} />;
       case "citacao":
@@ -483,41 +635,69 @@ function ConteudoAula({
   // ou chegar pelo teclado; bem estreito, vira gaveta.
   return (
     <div className="@container/aula pt-4 md:pt-6">
+      {/* A linha inteira volta ao curso: no celular o nome do curso encurta e
+          o módulo ocupa quase tudo, então um toque no módulo também precisa
+          funcionar. No celular, o sumário mora num botão nesta mesma linha. */}
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <nav aria-label="Você está em" className="min-w-0">
+          <Link
+            to="/cursos/$cursoId"
+            params={{ cursoId: curso.id }}
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-pilula pr-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">
+              <span className="sr-only">Voltar para </span>
+              <span className="font-bold">{curso.titulo}</span>
+              <span aria-hidden> / </span>
+              <span className="sr-only">, </span>
+              Módulo {modulo.posicao} · {modulo.titulo}
+            </span>
+          </Link>
+        </nav>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 @2xl/aula:hidden"
+            >
+              <ListTree aria-hidden />
+              Sumário
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="gap-0">
+            <SheetHeader>
+              <SheetTitle>Sumário do curso</SheetTitle>
+              <SheetDescription>{curso.titulo}</SheetDescription>
+            </SheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
+              {sumario}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
       <div className="@2xl/aula:grid @2xl/aula:grid-cols-[2.75rem_minmax(0,1fr)] @2xl/aula:items-start @2xl/aula:gap-6 @5xl/aula:grid-cols-[16rem_minmax(0,1fr)] @5xl/aula:gap-10">
-        <aside className="group/sumario sticky top-6 z-30 hidden @2xl/aula:block">
-          <FaixaSumario
-            curso={detalhe.curso}
-            progresso={progressoCurso}
-            aulaAtual={aula.id}
-          />
-          <div className="pointer-events-none absolute top-0 left-0 flex max-h-[calc(100dvh-3rem)] w-72 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:w-auto @5xl/aula:opacity-100 @5xl/aula:shadow-none">
-            <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
-            {sumario}
+        {/* Recolhido, o sumário fica no meio da altura da tela, como os
+            índices em barrinhas: a coluna acompanha a aula inteira e, dentro
+            dela, uma caixa da altura da tela fica presa no topo e centraliza
+            a faixa. (`fixed` não serve: a área da aula é um container e
+            prende o que é fixo a ela, não à tela.) Aberto, volta ao topo. */}
+        <aside className="hidden self-stretch @2xl/aula:block">
+          <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @5xl/aula:top-6 @5xl/aula:h-auto @5xl/aula:items-start">
+            <FaixaSumario
+              curso={detalhe.curso}
+              progresso={progressoCurso}
+              aulaAtual={aula.id}
+            />
+            <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @5xl/aula:pointer-events-auto @5xl/aula:static @5xl/aula:max-h-[calc(100dvh-3rem)] @5xl/aula:w-full @5xl/aula:translate-y-0 @5xl/aula:opacity-100 @5xl/aula:shadow-none">
+              <h2 className="px-2 pt-1 font-bold">Sumário do curso</h2>
+              {sumario}
+            </div>
           </div>
         </aside>
-        <article className="flex max-w-3xl min-w-0 flex-col gap-10">
+        <article className="flex max-w-3xl min-w-0 flex-col gap-8 md:gap-10">
           <div className="flex flex-col gap-5">
-            <nav
-              aria-label="Você está em"
-              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-            >
-              <Link
-                to="/cursos/$cursoId"
-                params={{ cursoId: curso.id }}
-                className="inline-flex min-w-0 items-center gap-2 rounded-pilula py-1 pr-1 font-bold transition-colors hover:text-foreground"
-              >
-                <ArrowLeft aria-hidden className="size-4 shrink-0" />
-                <span className="truncate">
-                  <span className="sr-only">Voltar para </span>
-                  {curso.titulo}
-                </span>
-              </Link>
-              <span aria-hidden>/</span>
-              <span className="min-w-0 truncate">
-                Módulo {modulo.posicao} · {modulo.titulo}
-              </span>
-            </nav>
-
             <header className="flex flex-col gap-4">
               <EtiquetaJornada
                 pilar={pilar}
@@ -547,27 +727,6 @@ function ConteudoAula({
                     Concluída
                   </Badge>
                 ) : null}
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="@2xl/aula:hidden"
-                    >
-                      <ListTree aria-hidden />
-                      Sumário do curso
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="left" className="gap-0">
-                    <SheetHeader>
-                      <SheetTitle>Sumário do curso</SheetTitle>
-                      <SheetDescription>{curso.titulo}</SheetDescription>
-                    </SheetHeader>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5">
-                      {sumario}
-                    </div>
-                  </SheetContent>
-                </Sheet>
               </div>
             </header>
           </div>
@@ -657,12 +816,12 @@ function ConteudoAula({
                   </p>
                 )}
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-wrap gap-2">
                 {!concluida && aula.tipo === "texto" ? (
                   <Button
                     onClick={concluirTexto}
                     disabled={concluindo}
-                    className="w-full sm:w-auto"
+                    className="max-sm:flex-1"
                   >
                     {concluindo ? (
                       <LoaderCircle aria-hidden className="animate-spin" />
@@ -675,7 +834,7 @@ function ConteudoAula({
                 <Button
                   variant={concluida ? "default" : "outline"}
                   asChild
-                  className="w-full sm:w-auto"
+                  className="max-sm:flex-1"
                 >
                   {proxima === null ? (
                     <Link to="/cursos/$cursoId" params={{ cursoId: curso.id }}>

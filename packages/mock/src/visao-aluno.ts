@@ -2,7 +2,7 @@ import {
   recomendacaoContrato,
   errosBase,
   type ContextoAutenticado,
-  type InicioAluno,
+  type InicioAdministrativo,
   type OrdemCatalogo,
   type UsuarioId,
 } from "@mind/contrato";
@@ -14,7 +14,10 @@ import type { SaidaEventos } from "./saida";
 
 interface DependenciasVisaoAluno {
   readonly usuarios: () => readonly UsuarioMock[];
-  readonly inicio: (aluno: UsuarioMock, agora: Date) => Promise<InicioAluno>;
+  readonly inicio: (
+    aluno: UsuarioMock,
+    agora: Date,
+  ) => Promise<InicioAdministrativo>;
   readonly ordemCatalogo: (
     aluno: UsuarioMock,
     agora: Date,
@@ -55,8 +58,11 @@ export const criarRotasVisaoAluno = (
       },
     });
     // Uma única recusa não distingue aluno de outra empresa de um ID inexistente.
-    if (aluno === undefined)
-      throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+    if (aluno === undefined) {
+      if (!podeVisualizar)
+        throw new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO);
+      throw new ORPCError("NAO_ENCONTRADO", errosBase.NAO_ENCONTRADO);
+    }
     return projetar(aluno, agora);
   };
 

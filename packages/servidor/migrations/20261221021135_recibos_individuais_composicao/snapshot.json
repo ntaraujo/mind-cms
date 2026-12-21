@@ -1,0 +1,155 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "18a1e0bf-2575-48b8-a9b2-06cb4ad4561d",
+  "prevIds": [
+    "d0b8db7c-0e49-4e80-87fe-19e1d4c6e4ed"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "escopo"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.escopo",
+        "n|col|public.eventos_recebidos.escopo",
+        "e|col|public.eventos_recebidos.escopo"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "eventos_recebidos",
+        "saida_id"
+      ],
+      "writes": [
+        "s|col|public.eventos_recebidos.saida_id",
+        "n|col|public.eventos_recebidos.saida_id",
+        "e|col|public.eventos_recebidos.saida_id"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|pk|public.eventos_recebidos"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.id",
+        "n|col|public.eventos_recebidos.escopo"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.eventos_recebidos.id"
+      ],
+      "sqlHash": "88a9cbb2195e8540"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "n|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "e|fk|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "n|con|public.eventos_recebidos.eventos_recebidos_saida_id_eventos_saida_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|col|public.eventos_recebidos.saida_id",
+        "n|col|public.eventos_saida.id",
+        "e|uniqueness|public.eventos_saida.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "escopo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "saida_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "eventos_recebidos_saida_id_eventos_saida_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "saida_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "eventos_saida",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"eventos_recebidos\",\"eventos_recebidos_pkey\"]",
+      "set": {
+        "columns": [
+          "id",
+          "escopo"
+        ]
+      }
+    }
+  ]
+}

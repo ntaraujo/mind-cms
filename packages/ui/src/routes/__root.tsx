@@ -6,17 +6,18 @@ import {
   createRootRouteWithContext,
 } from "@tanstack/react-router";
 
-import type { ClienteContrato } from "@mind/contrato";
 import { CarregandoInicial } from "../componentes/esqueletos";
+import { implementacao, type criarTransporte } from "../contrato/cliente";
+import type { criarFilaProgressoVideo } from "../lib/progresso-video";
 import { prepararInstalacao } from "../lib/instalacao";
 import estilos from "../styles.css?url";
 
 export const Route = createRootRouteWithContext<{
-  obterCliente: () => Promise<ClienteContrato>;
+  obterTransporte: () => ReturnType<typeof criarTransporte>;
+  filaProgressoVideo: ReturnType<typeof criarFilaProgressoVideo>;
 }>()({
-  beforeLoad: async ({ context }) => ({
-    cliente: await context.obterCliente(),
-  }),
+  ssr: () => implementacao === "servidor",
+  beforeLoad: async ({ context }) => context.obterTransporte(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },

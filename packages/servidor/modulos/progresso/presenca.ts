@@ -29,9 +29,6 @@ export interface DependenciasPresencaProgresso {
   readonly nome: (
     atuacao: ContextoServicoCertificado,
   ) => Effect.Effect<string, FalhaProgresso>;
-  readonly limiteVideo: (
-    atuacao: ContextoServicoCertificado,
-  ) => Effect.Effect<number, FalhaProgresso>;
 }
 
 export const criarAplicarPresenca =
@@ -63,9 +60,6 @@ export const criarAplicarPresenca =
       const curso = yield* dependencias
         .curso(atuacao, evento.payload.cursoId)
         .pipe(Effect.timeout("5 seconds"));
-      const limite = yield* dependencias
-        .limiteVideo(atuacao)
-        .pipe(Effect.timeout("5 seconds"));
       const escopo = `progresso-presenca:${atuacao.alvo.usuarioId}`;
       yield* tx.consultas.execute(
         sql`select set_config('app.escopo', ${escopo}, true)`,
@@ -80,7 +74,6 @@ export const criarAplicarPresenca =
         curso,
         evento.payload.aulaId,
         { tipo: "ao_vivo" },
-        limite,
         { concluir },
       );
       yield* tx.consultas.execute(

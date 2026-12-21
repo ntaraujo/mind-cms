@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  BookOpen,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -15,6 +16,10 @@ import type {
 } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
+import {
+  useProjecaoNotificacoes,
+  type OperacaoAviso,
+} from "@/componentes/projecao-notificacoes";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
 
@@ -39,77 +44,90 @@ export const quandoChegou = (iso: string): string => {
 const ROTULO_DO_TIPO: Readonly<Record<TipoNotificacao, string>> = {
   evento: "Encontro",
   lembrete_reflexao: "Reflexão",
+  prioridade: "Prioridade",
 };
 
 /** Os avisos de uma lista e o que se faz com eles, pelo contrato. */
-export const useAvisos = (
-  cliente: ClienteContrato,
-  iniciais: readonly Notificacao[],
-) => {
-  const [itens, setItens] = useState<readonly Notificacao[]>(iniciais);
-  const [ocupado, setOcupado] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-
-  const atualizarItem = (atualizada: Notificacao) =>
-    setItens((atuais) =>
-      atuais.map((item) => (item.id === atualizada.id ? atualizada : item)),
-    );
+export const useAvisos = (cliente: ClienteContrato) => {
+  const {
+    projecao,
+    receber,
+    receberCaixa,
+    registrarFalhaAcao,
+    iniciarOperacao,
+    finalizarOperacao,
+    estaPendente,
+  } = useProjecaoNotificacoes();
+  const itens = projecao.itens;
 
   const marcarLida = async (notificacao: Notificacao) => {
     if (notificacao.lidaEm !== null) return;
-    const resultado = await chamar(
-      cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
-    );
-    if (!resultado.ok) {
-      setErro(`Não conseguimos marcar como lido: ${resultado.mensagem}`);
-      return;
+    const operacao = {
+      tipo: "marcarLida",
+      id: notificacao.id,
+    } satisfies OperacaoAviso;
+    if (!iniciarOperacao(operacao)) return;
+    try {
+      const resultado = await chamar(
+        cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
+      );
+      if (!resultado.ok) {
+        registrarFalhaAcao(
+          `Não conseguimos marcar como lido: ${resultado.mensagem}`,
+        );
+        return;
+      }
+      receber(resultado.valor);
+    } finally {
+      finalizarOperacao(operacao);
     }
-    atualizarItem(resultado.valor);
   };
 
   const acaoRapida = async (notificacao: Notificacao) => {
-    setOcupado(notificacao.id);
-    setErro(null);
-    const resultado = await chamar(
-      cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
-    );
-    setOcupado(null);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos confirmar a presença: ${resultado.mensagem}`);
-      return;
+    const operacao = {
+      tipo: "acaoRapida",
+      id: notificacao.id,
+    } satisfies OperacaoAviso;
+    if (!iniciarOperacao(operacao)) return;
+    try {
+      const resultado = await chamar(
+        cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
+      );
+      if (!resultado.ok) {
+        registrarFalhaAcao(
+          `Não conseguimos confirmar a presença: ${resultado.mensagem}`,
+        );
+        return;
+      }
+      receber(resultado.valor);
+    } finally {
+      finalizarOperacao(operacao);
     }
-    atualizarItem(resultado.valor);
   };
 
   const marcarTodas = async () => {
-    setOcupado("todas");
-    setErro(null);
-    const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
-    setOcupado(null);
-    if (!resultado.ok) {
-      setErro(`Não conseguimos marcar como lidos: ${resultado.mensagem}`);
-      return;
+    const operacao = { tipo: "marcarTodas" } satisfies OperacaoAviso;
+    if (!iniciarOperacao(operacao)) return;
+    try {
+      const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
+      if (!resultado.ok) {
+        registrarFalhaAcao(
+          `Não conseguimos marcar como lidos: ${resultado.mensagem}`,
+        );
+        return;
+      }
+      receberCaixa(resultado.valor);
+    } finally {
+      finalizarOperacao(operacao);
     }
-    const lidas = new Map(resultado.valor.itens.map((item) => [item.id, item]));
-    setItens((atuais) =>
-      atuais.map((item) => {
-        const lida = lidas.get(item.id);
-        return lida === undefined ? item : lida;
-      }),
-    );
   };
-
-  const receber = (nova: Notificacao) =>
-    setItens((atuais) => [nova, ...atuais]);
 
   return {
     itens,
-    ocupado,
-    erro,
+    estaPendente,
     marcarLida,
     acaoRapida,
     marcarTodas,
-    receber,
   };
 };
 
@@ -171,18 +189,25 @@ function LinkDoAviso({
 export function ItemAviso({
   notificacao,
   ocupado,
+  marcando,
   aoAbrir,
   aoMarcarLida,
   aoAcaoRapida,
 }: {
   notificacao: Notificacao;
   ocupado: boolean;
+  marcando: boolean;
   aoAbrir: () => void;
   aoMarcarLida: () => void;
   aoAcaoRapida: () => void;
 }) {
   const nova = notificacao.lidaEm === null;
-  const Icone = notificacao.tipo === "evento" ? CalendarDays : NotebookPen;
+  const Icone =
+    notificacao.tipo === "evento"
+      ? CalendarDays
+      : notificacao.tipo === "prioridade"
+        ? BookOpen
+        : NotebookPen;
   return (
     <div className="relative flex gap-3 rounded-quadro p-3 transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-dark hover:bg-cinza-50">
       <span
@@ -230,6 +255,7 @@ export function ItemAviso({
           variant="ghost"
           size="icon"
           onClick={aoMarcarLida}
+          disabled={marcando}
           aria-label={`Marcar como lido: ${notificacao.titulo}`}
           title="Marcar como lido"
           className="relative z-10 shrink-0 text-muted-foreground"

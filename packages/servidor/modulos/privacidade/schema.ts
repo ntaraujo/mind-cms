@@ -1,4 +1,6 @@
 import type {
+  AtorServico,
+  EventoDominioId,
   RegistroAuditoria,
   CategoriaDadoPessoal,
   ConsentimentoId,
@@ -21,6 +23,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { papelAplicacao } from "../../src/banco/papel";
@@ -46,6 +49,7 @@ export const consentimentos = pgTable.withRLS(
     usuarioId: text("usuario_id").notNull().$type<UsuarioId>(),
     finalidade: text("finalidade").notNull().$type<FinalidadeConsentimento>(),
     decisao: text("decisao").notNull().$type<DecisaoConsentimento>(),
+    ordem: integer("ordem").notNull(),
     registradoEm: timestamp("registrado_em", {
       withTimezone: true,
       mode: "date",
@@ -55,6 +59,12 @@ export const consentimentos = pgTable.withRLS(
     isolarEmpresa(
       "privacidade_consentimentos_empresa",
       sql.identifier(tabela.empresaId.name),
+    ),
+    uniqueIndex("privacidade_consentimentos_ordem").on(
+      tabela.empresaId,
+      tabela.usuarioId,
+      tabela.finalidade,
+      tabela.ordem,
     ),
   ],
 );
@@ -110,6 +120,8 @@ export const registrosAuditoria = pgTable.withRLS(
     acao: text("acao").notNull().$type<RegistroAuditoria["acao"]>(),
     recurso: text("recurso").notNull(),
     origem: text("origem").notNull().$type<OrigemAuditoria>(),
+    servico: text("servico").$type<AtorServico>(),
+    fatoId: text("fato_id").$type<EventoDominioId>(),
     ocorridoEm: timestamp("ocorrido_em", {
       withTimezone: true,
       mode: "date",

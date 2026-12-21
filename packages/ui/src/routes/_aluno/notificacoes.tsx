@@ -3,28 +3,36 @@ import { BellOff, CheckCheck, Settings2 } from "lucide-react";
 
 import { EstadoVazio } from "@/componentes/estados";
 import { ItemAviso, useAvisos } from "@/componentes/avisos";
-import { useNotificacoesNovas } from "@/componentes/notificacoes";
+import { useProjecaoNotificacoes } from "@/componentes/projecao-notificacoes";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoAvisos } from "@/componentes/esqueletos";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_aluno/notificacoes")({
-  loader: ({ context: { cliente } }) => cliente.notificacoes.caixa(),
   head: () => ({ meta: [{ title: "Avisos · Trilhas" }] }),
   pendingComponent: EsqueletoAvisos,
   component: TelaNotificacoes,
 });
 
 function TelaNotificacoes() {
-  const caixa = Route.useLoaderData();
   const { cliente } = Route.useRouteContext();
-  const avisos = useAvisos(cliente, caixa.itens);
-  const conexao = useNotificacoesNovas(cliente, avisos.receber);
+  const avisos = useAvisos(cliente);
+  const { projecao, conexao, tentarNovamente } = useProjecaoNotificacoes();
   const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
+
+  if (projecao.estado === "lendo") return <EsqueletoAvisos />;
+  if (projecao.estado === "falhou")
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 pt-4">
+        <p>Não conseguimos carregar os avisos: {projecao.falha}</p>
+        <Button onClick={tentarNovamente}>Tentar de novo</Button>
+      </div>
+    );
 
   return (
     <div className="flex max-w-3xl flex-col gap-6 pt-4 md:pt-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-titulo-2 md:text-titulo-1">Avisos</h1>
           <p className="text-muted-foreground" role="status">
@@ -33,25 +41,33 @@ function TelaNotificacoes() {
               : `${naoLidas} ${naoLidas === 1 ? "aviso novo" : "avisos novos"}.`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 pt-1 sm:gap-2">
           {naoLidas === 0 ? null : (
             <Button
               variant="outline"
               size="sm"
               onClick={() => void avisos.marcarTodas()}
-              disabled={avisos.ocupado !== null}
+              disabled={avisos.estaPendente({ tipo: "marcarTodas" })}
+              title="Marcar todos como lidos"
+              className="max-sm:w-11 max-sm:px-0"
             >
               <CheckCheck aria-hidden />
-              Marcar todos como lidos
+              <span className="sr-only sm:not-sr-only">
+                Marcar todos como lidos
+              </span>
             </Button>
           )}
           <Link
             to="/privacidade"
             hash="avisos"
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            title="Preferências de avisos"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "max-sm:w-11 max-sm:px-0",
+            )}
           >
             <Settings2 aria-hidden />
-            Preferências
+            <span className="sr-only sm:not-sr-only">Preferências</span>
           </Link>
         </div>
       </header>
@@ -59,7 +75,7 @@ function TelaNotificacoes() {
       {conexao.estado === "ligada" ? null : (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-quadro bg-amarelo px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex items-center justify-between gap-3 rounded-quadro bg-amarelo px-4 py-3"
         >
           <p>
             <span className="font-bold">
@@ -67,19 +83,15 @@ function TelaNotificacoes() {
             </span>{" "}
             {conexao.motivo}
           </p>
-          <Button size="sm" variant="outline" onClick={conexao.religar}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={conexao.religar}
+            className="shrink-0"
+          >
             Reconectar
           </Button>
         </div>
-      )}
-
-      {avisos.erro === null ? null : (
-        <p
-          role="alert"
-          className="rounded-quadro bg-amarelo px-4 py-3 font-bold"
-        >
-          {avisos.erro}
-        </p>
       )}
 
       {avisos.itens.length === 0 ? (
@@ -100,7 +112,14 @@ function TelaNotificacoes() {
               <li key={notificacao.id}>
                 <ItemAviso
                   notificacao={notificacao}
-                  ocupado={avisos.ocupado === notificacao.id}
+                  ocupado={avisos.estaPendente({
+                    tipo: "acaoRapida",
+                    id: notificacao.id,
+                  })}
+                  marcando={avisos.estaPendente({
+                    tipo: "marcarLida",
+                    id: notificacao.id,
+                  })}
                   aoAbrir={() => void avisos.marcarLida(notificacao)}
                   aoMarcarLida={() => void avisos.marcarLida(notificacao)}
                   aoAcaoRapida={() => void avisos.acaoRapida(notificacao)}

@@ -1,8 +1,16 @@
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
-import { aulaIdSchema, empresaIdSchema, usuarioIdSchema } from "./ids";
+import {
+  aulaIdSchema,
+  cursoIdSchema,
+  empresaIdSchema,
+  usuarioIdSchema,
+} from "./ids";
+import { versaoAulaPublicadaRefSchema } from "./conteudo-gestao";
 import { rotaAutenticada } from "./rota";
+
+export * from "./tutor-modelos";
 
 export const conversaTutorIdSchema = z.uuid().brand<"ConversaTutorId">();
 export type ConversaTutorId = z.infer<typeof conversaTutorIdSchema>;
@@ -61,6 +69,9 @@ export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
 export const desfechoTutorSchema = z.enum(["resposta", "sem_base", "crise"]);
 export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
 
+export const textoTutorSemBase =
+  "Não encontrei, nos trechos consultados das fontes liberadas para você, base para responder a essa pergunta.";
+
 export const faseTutorSchema = z.enum([
   "mascara",
   "limite",
@@ -97,9 +108,15 @@ export const mensagemTutorSchema = z.discriminatedUnion("tipo", [
    */
   z.strictObject({
     tipo: z.literal("uso"),
-    usadas: z.int().min(0),
-    limite: z.int().min(1),
-    renovaEm: z.iso.datetime(),
+    medicao: z.discriminatedUnion("situacao", [
+      z.strictObject({
+        situacao: z.literal("disponivel"),
+        usadas: z.int().min(0),
+        limite: z.int().min(1),
+        renovaEm: z.iso.datetime(),
+      }),
+      z.strictObject({ situacao: z.literal("indisponivel") }),
+    ]),
   }),
   z.strictObject({ tipo: z.literal("notificacao_falhou") }),
   z.strictObject({
@@ -139,7 +156,31 @@ const conversaTutorSchema = z.strictObject({
 });
 export type ConversaTutor = z.infer<typeof conversaTutorSchema>;
 
+export const situacaoIndexacaoAulaSchema = z.strictObject({
+  situacao: z.enum(["indexada", "nao_confirmada"]),
+});
+export type SituacaoIndexacaoAula = z.infer<typeof situacaoIndexacaoAulaSchema>;
+
 export const tutorContrato = {
+  buscarCursos: rotaAutenticada((rota) =>
+    rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
+      z.strictObject({
+        cursoIds: z
+          .array(cursoIdSchema)
+          .refine((ids) => new Set(ids).size === ids.length)
+          .readonly(),
+        cobertura: z.strictObject({
+          aulasAutorizadas: z.int().nonnegative(),
+          aulasComTrechosVisiveis: z.int().nonnegative(),
+        }),
+      }),
+    ),
+  ),
+  situacaoIndexacaoAula: rotaAutenticada((rota) =>
+    rota
+      .input(versaoAulaPublicadaRefSchema)
+      .output(situacaoIndexacaoAulaSchema),
+  ),
   perguntar: rotaAutenticada((rota) =>
     rota.input(perguntarTutorSchema).output(eventIterator(mensagemTutorSchema)),
   ),

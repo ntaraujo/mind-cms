@@ -102,7 +102,13 @@ export const Route = createFileRoute("/_aluno/inicio")({
         ? null
         : await Promise.all([
             cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
-            cliente.progresso.daAula({ aulaId: pedidoContinuar.aulaId }),
+            cliente.progresso.daAula({
+              aulaId: pedidoContinuar.aulaId,
+              titular: {
+                usuarioId: sessao.usuarioId,
+                empresaId: sessao.empresaId,
+              },
+            }),
           ]).then(([aula, progressoAula]) => ({
             aula,
             progressoAula,
@@ -376,7 +382,7 @@ function TelaInicio() {
             to="/perfil-inicial"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "shrink-0",
+              "shrink-0 max-md:self-start",
             )}
           >
             Responder o perfil
@@ -401,7 +407,7 @@ function TelaInicio() {
             to="/checkin"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "shrink-0",
+              "shrink-0 max-md:self-start",
             )}
           >
             Responder

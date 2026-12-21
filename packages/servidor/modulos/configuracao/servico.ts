@@ -6,6 +6,7 @@ import {
   eventoDominioIdSchema,
   objetoDaSobrescrita,
   resolverCadeiasConfiguracao,
+  resolverAtribuicoesRecomendacao,
   resolverEscalar,
   resolverMinhaConfiguracao,
   sobrescritaIdSchema,
@@ -139,6 +140,60 @@ export const lerMinhaConfiguracao = (
         );
       }),
     );
+  });
+
+export const lerAtribuicoesRecomendacao = (
+  credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(credencial, (transacao) =>
+      Effect.gen(function* () {
+        const agora = yield* Clock.currentTimeMillis;
+        const alvos = alvosDaConfiguracao(
+          contextoMinhaConfiguracao(credencial),
+        );
+        const linhas = yield* transacao.consultas
+          .select(camposRegistro)
+          .from(tabela)
+          .where(
+            and(
+              inArray(tabela.chave, ["trilhaObrigatoria", "prioridadeTrilha"]),
+              or(...alvos.map(mesmoAlvo)),
+            ),
+          );
+        return resolverAtribuicoesRecomendacao(
+          linhas.map(({ id, registro }) => ({ id, ...registro })),
+          agora,
+        );
+      }),
+    );
+  });
+
+export const lerConfiguracaoPorFato = (
+  transacao: TransacaoComContexto,
+  alvo: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+) =>
+  Effect.gen(function* () {
+    const agora = yield* Clock.currentTimeMillis;
+    const alvos = alvosDaConfiguracao(contextoMinhaConfiguracao(alvo));
+    const linhas = yield* transacao.consultas
+      .select(camposRegistro)
+      .from(tabela)
+      .where(
+        and(
+          inArray(tabela.chave, [
+            "limiteConclusaoVideo",
+            "trilhaObrigatoria",
+            "prioridadeTrilha",
+          ]),
+          or(...alvos.map(mesmoAlvo)),
+        ),
+      );
+    return {
+      registros: linhas.map(({ id, registro }) => ({ id, ...registro })),
+      agora,
+    };
   });
 
 export const listarSobrescritas = (
