@@ -129,3 +129,36 @@ essa permissão).
 4. `bun run alchemy logs --stage "$ALCHEMY_STAGE"` mostra erros do Worker.
 5. Mande ao Nathan a URL, o SHA da `main` usado, o que funcionou e qualquer erro,
    sem nenhum segredo.
+
+## 8. Deploy automático pelo CI
+
+Todo push na `main` (merge de PR incluído) roda `.github/workflows/deploy.yml`, que
+também pode ser disparado à mão em **Actions › Deploy › Run workflow**. Ele instala
+com o Bun do `packageManager`, roda `bun run typecheck` e faz
+`bun run alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input`. Um deploy espera o
+anterior terminar. Como o estado do Alchemy fica na conta Cloudflare, o CI e o deploy
+manual mexem na mesma pilha, desde que usem o mesmo `ALCHEMY_STAGE`.
+
+O CI **não** roda migrations nem cargas: o passo 3 pede confirmação do banco e a
+carga recria dados. Se um PR traz migration nova em `packages/servidor/migrations`,
+aplique-a no Neon pelo passo 3 antes do merge.
+
+Cadastre os segredos em **Settings › Secrets and variables › Actions › New repository
+secret**, com o mesmo nome e o mesmo valor do `.env` do deploy manual:
+
+| Segredo | Valor |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | o mesmo do `.env` (Workers e Secrets Store) |
+| `CLOUDFLARE_ACCOUNT_ID` | o mesmo do `.env` |
+| `ALCHEMY_STAGE` | o stage do deploy manual (ex.: `demo`); sem ele o CI para |
+| `MIND_APP_ORIGEM` | o mesmo do `.env` |
+| `DATABASE_URL_APP` | o mesmo do `.env` (papel `mind_app`) |
+| `BETTER_AUTH_SECRET` | o mesmo do `.env` |
+| `INTEGRACOES_CHAVE_PROTECAO` | o mesmo do `.env` |
+| `MIDIA_CHAVE_LEITURA` | o mesmo do `.env` |
+| `MIND_PRAZO_TITULAR_DIAS` | opcional; só se estiver no `.env` |
+
+Use exatamente os valores do `.env`: um `BETTER_AUTH_SECRET` diferente derruba as
+sessões abertas, e um `INTEGRACOES_CHAVE_PROTECAO` diferente deixa ilegíveis os
+segredos de webhook já gravados. `DATABASE_URL` (dono do banco) e as variáveis do
+passo 6 não vão para o GitHub.
