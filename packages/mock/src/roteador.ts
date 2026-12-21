@@ -1397,7 +1397,10 @@ export const criarMockComUpload = async (
     },
     recomendacao: {
       ...criarRotasVisaoAluno(autenticada, {
-        usuarios: () => contasIniciais,
+        aluno: (empresaId, usuarioId) =>
+          mockIdentidade.alunoAtivo(empresaId, usuarioId)
+            ? usuarioDe(empresaId, usuarioId)
+            : undefined,
         inicio: projetarInicioAdministrativo,
         ordemCatalogo: projetarOrdem,
         saida,
