@@ -54,7 +54,9 @@ const valorEntreAspas = String.raw`(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]
 const proximaAtribuicao = String.raw`${atribuicao}(?:${valorEntreAspas}|[^\s"'])`;
 const bearer = String.raw`\bBearer\s+[A-Za-z0-9._~+/=-]+`;
 const proximaCredencial = String.raw`(?:${proximaAtribuicao}|${bearer})`;
-const valorSemAspas = String.raw`[^\s"']\S*?(?=\s|$|${proximaCredencial})`;
+const inicioSemAspas = String.raw`(?:${regexTelefone.source}|[^\s"'])`;
+const restanteSemAspas = String.raw`(?:${regexTelefone.source}|\S)*?`;
+const valorSemAspas = String.raw`${inicioSemAspas}${restanteSemAspas}(?=\s|$|${proximaCredencial})`;
 
 const regexChaves = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\r?\n[\t A-Za-z0-9+/=]+)+\r?\n-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
