@@ -5,3 +5,8 @@ renders/
 compositions/
 index.html
 .hyperframes/
+anuncio/assets/
+anuncio/renders/
+anuncio/compositions/
+anuncio/index.html
+anuncio/.hyperframes/

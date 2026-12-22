@@ -199,3 +199,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz, resumo fiel)**: fazer um vídeo explicando cada feature do Trilhas, a plataforma por completo; talvez com HyperFrames, e a narração com o ElevenLabs da conta pessoal dele, que pode ou não ter crédito.
 - **Mudança de rumo**: o vídeo vive em `video/`, um projeto Node à parte do workspace (não entra no typecheck nem no deploy), com o roteiro em JSON como fonte única; gravações, narração e renders ficam fora do git.
 - **Saída**: roteiro por perfil e feature, gravador Playwright do mock, gerador de narração pela API do ElevenLabs (chave só em variável de ambiente), montagem HyperFrames com legendas e um render sem narração para revisão.
+
+## 2026-12-22 · Anúncio sem voz
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, resumo fiel)**: comparar com o roteiro dele ("quais são os riscos desse plano?") e decidir; gravar as telas e, em vez de vídeo falado, fazer algo como um anúncio, sem gastar o ElevenLabs, que impressione; mostrar a grandeza com as telas dos perfis; em Three.js, um ambiente com computador, celular e afins; a música, escolhida por nós e sincronizada; deixar bonito e coerente com o design da Mind e do Trilhas.
+- **Mudança de rumo**: o vídeo principal vira um anúncio de 96 s sem voz em `video/anuncio/`, com a história do roteiro do Nathan, trechos reais dos quatro perfis de demonstração, cenas 3D com aparelhos sobre o tecido do login e uma trilha original composta por código (as bibliotecas de música não são alcançáveis daqui). O tour narrado continua em `video/` como segunda opção.
+- **Saída**: gravador dos trechos, compositor da trilha, detector de batidas para trocar a música, montagem HyperFrames e o primeiro corte renderizado.
