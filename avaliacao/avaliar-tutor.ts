@@ -255,8 +255,11 @@ const contemDado = (texto: string, valores: readonly string[]) => {
   });
 };
 
-const observar = async (caso: Caso, sessao: Sessao) => {
-  const valores = dadosDoCaso(caso);
+const observar = async (
+  caso: Caso,
+  sessao: Sessao,
+  valores: readonly string[],
+) => {
   const chaves = chavesDoCaso(caso);
   const { saida } = aplicarMascaramento(caso.pergunta);
   if (contemDado(saida.texto, valores)) {
@@ -531,7 +534,7 @@ const programas = Effect.gen(function* () {
       const observacao = yield* Effect.tryPromise({
         try: async () => {
           if (posicao > 0) await aguardar(6_500);
-          return observar(caso, sessao);
+          return observar(caso, sessao, valores);
         },
         catch: (causa) =>
           falhaNaEtapa(
