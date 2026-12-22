@@ -1707,11 +1707,15 @@ export const criarMockComUpload = (
                 );
                 if (visivel === undefined)
                   return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                const mascara = privacidade.mascararNaEmpresa(
+                  context.empresaId,
+                  input.texto,
+                );
                 return yield* estado.enviarReflexao(
                   context.empresaId,
                   context.usuarioId,
                   visivel.aula,
-                  input.texto,
+                  mascara.texto,
                   new Date(),
                 );
               }),
