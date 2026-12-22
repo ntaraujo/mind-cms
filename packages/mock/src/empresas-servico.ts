@@ -8,7 +8,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
-import type { criarDefinidores } from "./contexto";
+import type { criarDefinidores, ResolvedorContextos } from "./contexto";
 import type { EmpresasMock } from "./empresas";
 
 export const criarMockPacoteVigentePorFato = (
@@ -20,6 +20,7 @@ export const criarMockPacoteVigentePorFato = (
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  autenticar: ResolvedorContextos["servico"],
 ) =>
   comServico(contrato.empresas.pacoteVigentePorFato).handler(
     ({ context, errors }) => {
@@ -72,6 +73,9 @@ export const criarMockPacoteVigentePorFato = (
               recurso: "empresas.pacoteVigentePorFato",
             }),
           );
+          const capacidade = context.capacidadeServico;
+          if (capacidade === null || autenticar(capacidade) === null)
+            return yield* negar();
           const empresa = empresas.get(vinculo.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());

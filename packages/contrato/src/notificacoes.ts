@@ -1,6 +1,5 @@
-import type { AulaId, EmpresaId, UsuarioId } from "./ids";
+import type { EmpresaId, UsuarioId } from "./ids";
 import { eventIterator } from "@orpc/contract";
-import { Data, type Effect } from "effect";
 import { z } from "zod";
 
 import { paginaEntradaSchema, paginaSchema } from "./paginacao";
@@ -156,15 +155,4 @@ export const notificacoesContrato = {
 /** Projeções mínimas dos módulos proprietários para consumo ordenado da saída. */
 export interface LeiturasNotificacoes {
   readonly alunosDaEmpresa: (empresaId: EmpresaId) => readonly UsuarioId[];
-  readonly lembreteDaAula: (
-    aulaId: AulaId,
-  ) => Effect.Effect<
-    { readonly titulo: string; readonly acao: string } | null,
-    AulaDoLembreteAusente
-  >;
 }
-
-/** O lembrete pediu uma aula que o catálogo publicado não tem. */
-export class AulaDoLembreteAusente extends Data.TaggedError(
-  "AulaDoLembreteAusente",
-)<{ readonly aulaId: AulaId }> {}

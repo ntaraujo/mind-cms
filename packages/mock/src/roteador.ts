@@ -7,7 +7,6 @@ import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
 import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
-  AulaDoLembreteAusente,
   contrato,
   errosBase,
   eventoEncerrado,
@@ -609,6 +608,7 @@ export const criarMockComUpload = (
         empresas,
         criarVinculo,
         criarAuditoria,
+        autenticar,
       );
       const conteudo = createRouterClient(
         criarRotasConteudoPorFatoMock(
@@ -1179,6 +1179,7 @@ export const criarMockComUpload = (
         createRouterClient(identidade.vinculoPorFato, { context: contexto }),
       (contexto) =>
         privacidade.criarClienteAuditoriaServico(resolver.servico, contexto),
+      resolver.servico,
     );
     const negarIndexacao = criarNegacaoIndexacao((context) =>
       privacidade.criarClienteAuditoriaServico(resolver.servico, context),
@@ -1306,16 +1307,35 @@ export const criarMockComUpload = (
         {
           saida,
           alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
-          lembreteDaAula: (aulaId) =>
-            Effect.suspend(() => {
-              const aula = catalogo.aulas.get(aulaId);
-              if (aula === undefined)
-                return Effect.fail(new AulaDoLembreteAusente({ aulaId }));
-              const acao = acaoDoAplique(aula);
-              return Effect.succeed(
-                acao === null ? null : { titulo: aula.resumo.titulo, acao },
+          comDadosDeEntrega: (evento, signal, consumir) =>
+            Effect.gen(function* () {
+              yield* exigirAtivo(signal);
+              const tentativa = abrirTentativaServico(
+                { servico: "notificacoes", fato: evento },
+                signal,
               );
-            }),
+              yield* Effect.gen(function* () {
+                const auditar = tentativa.criarAuditoria(tentativa.contexto);
+                yield* chamar(() =>
+                  auditar(
+                    {
+                      acao: "leitura_sensivel",
+                      recurso: "notificacoes.dadosDeEntrega",
+                    },
+                    { signal },
+                  ),
+                );
+                yield* exigirAtivo(signal);
+                yield* consumir(tentativa.conteudo.lembretePorConclusao);
+              }).pipe(Effect.ensuring(tentativa.encerrar));
+            }).pipe(
+              Effect.mapError(
+                (causa): FalhaConsumoEventoMock => ({
+                  _tag: "FalhaNotificacoesMock",
+                  causa,
+                }),
+              ),
+            ),
           eventosAoVivo: clienteEventosAoVivo,
         },
         historiaEventos,
