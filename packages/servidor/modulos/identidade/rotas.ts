@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   contrato,
   errosBase,
   type ContextoAutenticado,
@@ -18,7 +19,8 @@ import {
 } from "../../src/eventos/publicador";
 
 import {
-  criarDefinidores,
+  type criarDefinidores,
+  criarDefinidoresInternos,
   type AutorizarAcesso,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
@@ -106,7 +108,7 @@ export const rotasRedefinicaoSenha = (
   operacoes: ReturnType<typeof criarRedefinicaoSenha>,
   resolver: ResolvedorContextos,
 ) => {
-  const { publica } = criarDefinidores(resolver);
+  const { publica } = criarDefinidoresInternos(resolver);
   return {
     pedirRedefinicaoSenha: publica(
       contrato.identidade.pedirRedefinicaoSenha,
@@ -154,14 +156,14 @@ export const criarBordaIdentidade = (
 
 export const rotasIdentidade = (
   borda: ReturnType<typeof criarBordaIdentidade>,
+  { publica, autenticada }: ReturnType<typeof criarDefinidores>,
   publicador: PublicadorEventos,
   receber: ReceptorDesfecho,
   resolverExclusao: ResolverExclusaoTitular,
   autorizar: AutorizarAcesso,
   cargosAdministrativos: CargosAdministrativosCliente,
 ) => {
-  const { sessao, operacoes, resolver, cookies } = borda;
-  const { publica, autenticada } = criarDefinidores(resolver);
+  const { sessao, operacoes, cookies } = borda;
   const procedimento = contrato.identidade;
   const exigirSessao = sessao.pipe(
     Effect.flatMap((atual) =>
@@ -172,10 +174,15 @@ export const rotasIdentidade = (
         : Effect.succeed(atual),
     ),
   );
-  const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
-    autorizar(contexto, recurso, contexto.papeis.includes("admin"));
-  const publicar = (fatos: Parameters<typeof publicarEventosPosCommit>[1]) =>
-    publicarEventosPosCommit(publicador, fatos).pipe(
+  const papelAdmin = (
+    contexto: ContextoAutenticado,
+    recurso: Parameters<AutorizarAcesso>[1],
+  ) => autorizar(contexto, recurso, contexto.papeis.includes("admin"));
+  const publicar = ({
+    fatos,
+    despertarEm,
+  }: Effect.Success<ReturnType<typeof operacoes.removerTitular>>) =>
+    publicarEventosPosCommit(publicador, fatos, despertarEm).pipe(
       Effect.map((publicacoes) => {
         for (const publicacao of publicacoes) receber(publicacao);
       }),
@@ -186,7 +193,7 @@ export const rotasIdentidade = (
         Effect.runPromise(
           autorizar(
             context,
-            "identidade.nomeParaSelo",
+            procedimento.nomeParaSelo[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(exigirSessao),
@@ -198,7 +205,10 @@ export const rotasIdentidade = (
       procedimento.alunoPertenceAMinhaEmpresa,
     ).handler(({ context, input }) =>
       Effect.runPromise(
-        papelAdmin(context, "identidade.alunoPertenceAMinhaEmpresa").pipe(
+        papelAdmin(
+          context,
+          procedimento.alunoPertenceAMinhaEmpresa[marcaAuditoria],
+        ).pipe(
           Effect.andThen(
             noContrato(
               operacoes.alunoPertenceAMinhaEmpresa(context, input.usuarioId),
@@ -211,11 +221,14 @@ export const rotasIdentidade = (
       ({ context, signal }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            yield* papelAdmin(context, "identidade.membrosDaEmpresa");
+            yield* papelAdmin(
+              context,
+              contrato.identidade.membrosDaEmpresa[marcaAuditoria],
+            );
             const listagem = yield* noContrato(
               operacoes.listarMembros(context),
             );
-            yield* publicar([listagem.fato]);
+            yield* publicar(listagem.publicacao);
             const cargos = yield* Effect.tryPromise({
               try: (sinal) =>
                 cargosAdministrativos(
@@ -249,15 +262,19 @@ export const rotasIdentidade = (
       listar: autenticada(procedimento.chavesApi.listar).handler(
         ({ context }) =>
           Effect.runPromise(
-            papelAdmin(context, "identidade.chavesApi.listar").pipe(
-              Effect.andThen(noContrato(operacoes.listarChaves(context))),
-            ),
+            papelAdmin(
+              context,
+              procedimento.chavesApi.listar[marcaAuditoria],
+            ).pipe(Effect.andThen(noContrato(operacoes.listarChaves(context)))),
           ),
       ),
       criar: autenticada(procedimento.chavesApi.criar).handler(
         ({ context, input }) =>
           Effect.runPromise(
-            papelAdmin(context, "identidade.chavesApi.criar").pipe(
+            papelAdmin(
+              context,
+              contrato.identidade.chavesApi.criar[marcaAuditoria],
+            ).pipe(
               Effect.andThen(noContrato(operacoes.criarChave(context, input))),
             ),
           ),
@@ -265,7 +282,10 @@ export const rotasIdentidade = (
       revogar: autenticada(procedimento.chavesApi.revogar).handler(
         ({ context, input }) =>
           Effect.runPromise(
-            papelAdmin(context, "identidade.chavesApi.revogar").pipe(
+            papelAdmin(
+              context,
+              contrato.identidade.chavesApi.revogar[marcaAuditoria],
+            ).pipe(
               Effect.andThen(
                 noContrato(operacoes.revogarChave(context, input.id)),
               ),
@@ -278,11 +298,14 @@ export const rotasIdentidade = (
       ({ context, input }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            yield* papelAdmin(context, "identidade.cadastrarAluno");
+            yield* papelAdmin(
+              context,
+              contrato.identidade.cadastrarAluno[marcaAuditoria],
+            );
             const cadastro = yield* noContrato(
               operacoes.cadastrarAluno(context, input),
             );
-            yield* publicar([cadastro.fato]);
+            yield* publicar(cadastro.publicacao);
             return { usuarioId: cadastro.usuarioId };
           }),
         ),
@@ -293,7 +316,7 @@ export const rotasIdentidade = (
           Effect.gen(function* () {
             yield* autorizar(
               context,
-              "identidade.removerTitular",
+              contrato.identidade.removerTitular[marcaAuditoria],
               context.papeis.includes("plataforma"),
             );
             const decisao = yield* resolverExclusao(context, input.pedidoId);
@@ -301,7 +324,10 @@ export const rotasIdentidade = (
             if (decisao.estado === "invalido") {
               return yield* autorizar(
                 context,
-                "identidade.removerTitular.pedidoInvalido",
+                {
+                  ...procedimento.removerTitular[marcaAuditoria],
+                  recurso: "identidade.removerTitular.pedidoInvalido",
+                },
                 false,
               ).pipe(Effect.as(null));
             }
@@ -375,7 +401,7 @@ export const rotasIdentidade = (
             const atual = yield* exigirSessao;
             yield* autorizar(
               context,
-              "identidade.verComoAluno",
+              contrato.identidade.verComoAluno[marcaAuditoria],
               atual.podeVerComoAluno,
             );
             yield* noContrato(

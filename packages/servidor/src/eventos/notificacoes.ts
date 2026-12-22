@@ -1,40 +1,27 @@
+import { leiturasConsumidor } from "@mind/contrato";
 import { Data, Effect } from "effect";
-import type { EventoDominio } from "@mind/contrato";
+import { excluirNotificacoes } from "../../modulos/notificacoes/exclusao";
 
-import {
-  consumirNotificacao,
-  ehFatoNotificacao,
-} from "../../modulos/notificacoes/consumidor";
-import type {
-  FontesNotificacoes,
-  RepositorioNotificacoes,
-} from "../../modulos/notificacoes/portas";
+import { consumirNotificacao } from "../../modulos/notificacoes/consumidor";
+import type { RepositorioNotificacoes } from "../../modulos/notificacoes/portas";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
-import type { ConsumidorEvento, ExecutarComoServico } from "./consumidor";
-
-type AutorizacaoTentativa = Parameters<Parameters<ExecutarComoServico>[1]>[0];
+import type { ConsumidorEvento } from "./consumidor";
+import type { verificarTitularAtivo } from "../../modulos/privacidade/rotas-transacionais";
 
 export class AutorizacaoNotificacoesInvalida extends Data.TaggedError(
   "AutorizacaoNotificacoesInvalida",
 )<{}> {}
 
-export class FatoNaoTratadoNotificacoes extends Data.TaggedError(
-  "FatoNaoTratadoNotificacoes",
-)<{ readonly tipo: EventoDominio["tipo"] }> {}
-
 export const criarConsumidorNotificacoes = (
   repositorio: RepositorioNotificacoes,
-  criarAlunosElegiveis: (
-    autorizacao: AutorizacaoTentativa,
-  ) => FontesNotificacoes["alunosElegiveis"],
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
-): ConsumidorEvento => ({
+  titularAtivo: typeof verificarTitularAtivo,
+): ConsumidorEvento<"notificacoes"> => ({
   nome: "notificacoes",
   consumir: (transacao, evento, executarComoServico) => {
-    if (!ehFatoNotificacao(evento)) {
-      return Effect.fail(new FatoNaoTratadoNotificacoes({ tipo: evento.tipo }));
-    }
+    if (evento.tipo === "privacidade.exclusao_solicitada")
+      return excluirNotificacoes(transacao, evento);
     return executarComoServico("notificacoes", (autorizacao) =>
       Effect.gen(function* () {
         const capacidade = autorizacao.contexto.capacidadeServico;
@@ -53,9 +40,18 @@ export const criarConsumidorNotificacoes = (
           resolver,
           auditar,
         );
+        yield* Effect.tryPromise((signal) =>
+          clientes.auditoria(leiturasConsumidor.dadosDeEntrega, { signal }),
+        ).pipe(Effect.timeout("5 seconds"));
+        if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
+          return yield* new AutorizacaoNotificacoesInvalida();
+        const ativo = yield* titularAtivo(transacao).pipe(
+          Effect.timeout("5 seconds"),
+        );
+        if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
+          return yield* new AutorizacaoNotificacoesInvalida();
+        if (!ativo) return;
         return yield* consumirNotificacao(transacao, evento, repositorio, {
-          alunosElegiveis: (agenda) =>
-            criarAlunosElegiveis(autorizacao)(agenda),
           lembreteDaAula: () =>
             Effect.tryPromise((signal) =>
               clientes.conteudo.lembretePorConclusao(undefined, { signal }),

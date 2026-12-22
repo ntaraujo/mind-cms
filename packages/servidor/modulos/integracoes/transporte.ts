@@ -31,7 +31,15 @@ export const criarEnvioWebhook =
       pedido: Request,
     ) => Effect.Effect<Response, FalhaTransporteWebhook>,
   ): EnviarWebhook =>
-  ({ empresaId, destinoId, url, segredoProtegido, corpo, eventoId }) =>
+  ({
+    empresaId,
+    destinoId,
+    url,
+    segredoProtegido,
+    corpo,
+    eventoId,
+    enviarAte,
+  }) =>
     Effect.gen(function* () {
       const segredo = yield* abrirSegredo(
         { empresaId, destinoId, url },
@@ -65,13 +73,20 @@ export const criarEnvioWebhook =
       const assinatura = Array.from(new Uint8Array(mac), (byte) =>
         byte.toString(16).padStart(2, "0"),
       ).join("");
+      const restante = enviarAte - Date.now();
+      if (restante <= 0)
+        return yield* Effect.fail(
+          new FalhaTransporteWebhook({
+            cause: new DOMException("Prazo de envio esgotado", "TimeoutError"),
+          }),
+        );
       const pedido = yield* Effect.try({
         try: () =>
           new Request(url, {
             method: "POST",
             redirect: "error",
             credentials: "omit",
-            signal: AbortSignal.timeout(10_000),
+            signal: AbortSignal.timeout(Math.min(restante, 10_000)),
             headers: {
               "content-type": "application/json",
               "x-mind-evento-id": eventoId,

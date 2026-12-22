@@ -88,64 +88,131 @@ export const paginaCursosEditorSchema = paginaPorIdSchema(
   cursoIdSchema,
 );
 
-const rota = <I extends z.ZodType, O extends z.ZodType>(input: I, output: O) =>
-  rotaAutenticada((base) => base.input(input).output(output));
-const listar = <O extends z.ZodType>(output: O) =>
-  rotaAutenticada((base) => base.output(z.array(output).readonly()));
+const rota = <
+  N extends `conteudoGestao.${string}` | `conteudoVersoes.${string}`,
+  I extends z.ZodType,
+  O extends z.ZodType,
+>(
+  recurso: N,
+  input: I,
+  output: O,
+) =>
+  rotaAutenticada(
+    { recurso, negativa: "borda", leitura: "nao-sensivel" },
+    (base) => base.input(input).output(output),
+  );
+const listar = <N extends `conteudoGestao.${string}`, O extends z.ZodType>(
+  recurso: N,
+  output: O,
+) =>
+  rotaAutenticada(
+    { recurso, negativa: "borda", leitura: "nao-sensivel" },
+    (base) => base.output(z.array(output).readonly()),
+  );
 
 export const conteudoGestaoContrato = {
   /** As jornadas pela ordem do id, uma página por vez. */
   listarJornadas: rota(
+    "conteudoGestao.listarJornadas",
     paginaJornadasEntradaSchema,
     paginaPorIdSchema(jornadaSchema, jornadaIdSchema),
   ),
-  criarJornada: rota(dadosJornadaSchema, jornadaSchema),
+  criarJornada: rota(
+    "conteudoGestao.criarJornada",
+    dadosJornadaSchema,
+    jornadaSchema,
+  ),
   editarJornada: rota(
+    "conteudoGestao.editarJornada",
     jornadaId.extend({ dados: dadosJornadaSchema }),
     jornadaSchema,
   ),
-  excluirJornada: rota(jornadaId, semRetorno),
+  excluirJornada: rota("conteudoGestao.excluirJornada", jornadaId, semRetorno),
 
   /**
    * Os cursos do editor pela ordem do id, uma página por vez; com
    * `jornadaId`, só os cursos daquela jornada.
    */
-  listarCursos: rota(paginaCursosEntradaSchema, paginaCursosEditorSchema),
-  criarCurso: rota(dadosCursoSchema, cursoEditor),
-  editarCurso: rota(cursoId.extend({ dados: dadosCursoSchema }), cursoEditor),
-  publicarCurso: rota(cursoId, cursoEditor),
-  excluirCurso: rota(cursoId, semRetorno),
+  listarCursos: rota(
+    "conteudoGestao.listarCursos",
+    paginaCursosEntradaSchema,
+    paginaCursosEditorSchema,
+  ),
+  criarCurso: rota("conteudoGestao.criarCurso", dadosCursoSchema, cursoEditor),
+  editarCurso: rota(
+    "conteudoGestao.editarCurso",
+    cursoId.extend({ dados: dadosCursoSchema }),
+    cursoEditor,
+  ),
+  publicarCurso: rota("conteudoGestao.publicarCurso", cursoId, cursoEditor),
+  excluirCurso: rota("conteudoGestao.excluirCurso", cursoId, semRetorno),
 
-  listarModulos: rota(cursoId, z.array(moduloEditor).readonly()),
-  criarModulo: rota(cursoId.extend({ dados: dadosModuloSchema }), moduloEditor),
+  listarModulos: rota(
+    "conteudoGestao.listarModulos",
+    cursoId,
+    z.array(moduloEditor).readonly(),
+  ),
+  criarModulo: rota(
+    "conteudoGestao.criarModulo",
+    cursoId.extend({ dados: dadosModuloSchema }),
+    moduloEditor,
+  ),
   editarModulo: rota(
+    "conteudoGestao.editarModulo",
     moduloId.extend({ dados: dadosModuloSchema }),
     moduloEditor,
   ),
-  excluirModulo: rota(moduloId, semRetorno),
+  excluirModulo: rota("conteudoGestao.excluirModulo", moduloId, semRetorno),
   reordenarModulos: rota(
+    "conteudoGestao.reordenarModulos",
     cursoId.extend({ ids: z.array(moduloIdSchema).readonly() }),
     semRetorno,
   ),
 
-  listarAulas: rota(moduloId, z.array(aulaEditor).readonly()),
-  criarAula: rota(moduloId.extend({ dados: dadosAulaSchema }), aulaEditor),
-  salvarRascunho: rota(aulaId.extend({ dados: dadosAulaSchema }), aulaEditor),
-  publicarAula: rota(aulaId, versaoId),
-  excluirAula: rota(aulaId, semRetorno),
+  listarAulas: rota(
+    "conteudoGestao.listarAulas",
+    moduloId,
+    z.array(aulaEditor).readonly(),
+  ),
+  criarAula: rota(
+    "conteudoGestao.criarAula",
+    moduloId.extend({ dados: dadosAulaSchema }),
+    aulaEditor,
+  ),
+  salvarRascunho: rota(
+    "conteudoGestao.salvarRascunho",
+    aulaId.extend({ dados: dadosAulaSchema }),
+    aulaEditor,
+  ),
+  publicarAula: rota("conteudoGestao.publicarAula", aulaId, versaoId),
+  excluirAula: rota("conteudoGestao.excluirAula", aulaId, semRetorno),
   reordenarAulas: rota(
+    "conteudoGestao.reordenarAulas",
     moduloId.extend({ ids: z.array(aulaIdSchema).readonly() }),
     semRetorno,
   ),
 
-  listarDocumentos: listar(documentoEditor),
-  criarDocumento: rota(dadosDocumentoApoioSchema, documentoEditor),
+  listarDocumentos: listar("conteudoGestao.listarDocumentos", documentoEditor),
+  criarDocumento: rota(
+    "conteudoGestao.criarDocumento",
+    dadosDocumentoApoioSchema,
+    documentoEditor,
+  ),
   editarDocumento: rota(
+    "conteudoGestao.editarDocumento",
     documentoId.extend({ dados: dadosDocumentoApoioSchema }),
     documentoEditor,
   ),
-  publicarDocumento: rota(documentoId, versaoId),
-  excluirDocumento: rota(documentoId, semRetorno),
+  publicarDocumento: rota(
+    "conteudoGestao.publicarDocumento",
+    documentoId,
+    versaoId,
+  ),
+  excluirDocumento: rota(
+    "conteudoGestao.excluirDocumento",
+    documentoId,
+    semRetorno,
+  ),
 };
 
 export const versaoAulaPublicadaRefSchema = aulaId.extend(versaoId.shape);
@@ -157,10 +224,23 @@ export const fontesPublicadasSchema = z.strictObject({
   documentos: z.array(versaoDocumentoPublicadoRefSchema).readonly(),
 });
 export const conteudoVersoesContrato = {
-  aula: rota(versaoAulaPublicadaRefSchema, aulaPersistidaSchema),
-  documento: rota(versaoDocumentoPublicadoRefSchema, documentoApoioSchema),
-  fontesAutorizadas: rotaAutenticada((base) =>
-    base.output(fontesPublicadasSchema),
+  aula: rota(
+    "conteudoVersoes.aula",
+    versaoAulaPublicadaRefSchema,
+    aulaPersistidaSchema,
+  ),
+  documento: rota(
+    "conteudoVersoes.documento",
+    versaoDocumentoPublicadoRefSchema,
+    documentoApoioSchema,
+  ),
+  fontesAutorizadas: rotaAutenticada(
+    {
+      recurso: "conteudoVersoes.fontesAutorizadas",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(fontesPublicadasSchema),
   ),
 };
 

@@ -31,12 +31,6 @@ export const criarEnviarReflexao =
   (contexto: ContextoAutenticado, aulaId: AulaId, texto: string) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("Apenas alunos enviam reflexões"),
-          });
-        }
         const origem = yield* aula(contexto, aulaId).pipe(
           Effect.timeout("5 seconds"),
         );

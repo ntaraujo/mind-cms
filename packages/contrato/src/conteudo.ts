@@ -71,6 +71,12 @@ export const cursoDetalheSchema = cursoResumoSchema.extend({
 });
 export type CursoDetalhe = z.infer<typeof cursoDetalheSchema>;
 
+const filtroCursoSchema = z.union([
+  z.strictObject({ cursoId: cursoIdSchema }),
+  z.strictObject({ aulaId: aulaIdSchema }),
+]);
+export type FiltroCurso = z.infer<typeof filtroCursoSchema>;
+
 /** Um pedaço de texto com as marcas do editor. */
 export const trechoSchema = z.strictObject({
   texto: z.string().min(1),
@@ -234,40 +240,90 @@ export type JornadaComCursos = z.infer<typeof jornadaComCursosSchema>;
 
 /** Leituras do aluno; tudo já filtrado pelo pacote da empresa. */
 export const conteudoContrato = {
-  catalogo: rotaAutenticada((base) =>
-    base.output(
-      z.strictObject({ jornadas: z.array(jornadaComCursosSchema).readonly() }),
-    ),
-  ),
-  jornada: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ jornadaId: jornadaIdSchema }))
-      .output(jornadaComCursosSchema),
-  ),
-  jornadaParaConclusao: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ jornadaId: jornadaIdSchema }))
-      .output(jornadaPublicadaProgressoSchema),
-  ),
-  curso: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ cursoId: cursoIdSchema }))
-      .output(
-        z.strictObject({ curso: cursoDetalheSchema, jornada: jornadaSchema }),
+  catalogo: rotaAutenticada(
+    {
+      recurso: "conteudo.catalogo",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.output(
+        z.strictObject({
+          jornadas: z.array(jornadaComCursosSchema).readonly(),
+        }),
       ),
   ),
-  aula: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ aulaId: aulaIdSchema }))
-      .output(aulaComContextoSchema),
+  jornada: rotaAutenticada(
+    { recurso: "conteudo.jornada", negativa: "borda", leitura: "nao-sensivel" },
+    (base) =>
+      base
+        .input(z.strictObject({ jornadaId: jornadaIdSchema }))
+        .output(jornadaComCursosSchema),
   ),
-  autorizarMidia: rotaAutenticada((base) =>
-    base
-      .input(
-        z.strictObject({
-          arquivosIds: z.array(arquivoMidiaIdSchema).readonly(),
-        }),
-      )
-      .output(z.array(arquivoMidiaIdSchema).readonly()),
+  jornadaParaConclusao: rotaAutenticada(
+    {
+      recurso: "conteudo.jornadaParaConclusao",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ jornadaId: jornadaIdSchema }))
+        .output(jornadaPublicadaProgressoSchema),
+  ),
+  curso: rotaAutenticada(
+    { recurso: "conteudo.curso", negativa: "borda", leitura: "nao-sensivel" },
+    (base) =>
+      base
+        .input(filtroCursoSchema)
+        .output(
+          z.strictObject({ curso: cursoDetalheSchema, jornada: jornadaSchema }),
+        ),
+  ),
+  aula: rotaAutenticada(
+    { recurso: "conteudo.aula", negativa: "borda", leitura: "nao-sensivel" },
+    (base) =>
+      base
+        .input(z.strictObject({ aulaId: aulaIdSchema }))
+        .output(aulaComContextoSchema),
+  ),
+  atividades: rotaAutenticada(
+    {
+      recurso: "conteudo.atividades",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(
+          z.strictObject({ aulasIds: z.array(aulaIdSchema).min(1).readonly() }),
+        )
+        .output(
+          z
+            .array(
+              z.strictObject({
+                aulaId: aulaIdSchema,
+                cursoId: cursoIdSchema,
+                perguntaReflexao: blocoReflita.shape.pergunta.nullable(),
+                paragrafoAplicacao: z.string().min(1).nullable(),
+              }),
+            )
+            .readonly(),
+        ),
+  ),
+  autorizarMidia: rotaAutenticada(
+    {
+      recurso: "conteudo.autorizarMidia",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(
+          z.strictObject({
+            arquivosIds: z.array(arquivoMidiaIdSchema).readonly(),
+          }),
+        )
+        .output(z.array(arquivoMidiaIdSchema).readonly()),
   ),
 };

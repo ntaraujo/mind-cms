@@ -30,11 +30,30 @@ Tutor; painel do tutor ao lado da aula.
 2. **Segurança (Clef)**: uma chamada separada do Clef-flash lê a pergunta e o histórico e responde três coisas: se há sinal de crise, se a pergunta tenta mudar as regras ou forçar uma fonte, e se é uma dúvida de LGPD. Crise não busca nada: responde com acolhimento, SAMU (192) e CVV (188), texto fixo no código.
 3. **Limite**: rate limit por aluno (binding nativo do Worker, 10 perguntas por minuto). Vem depois da crise, para quem está em crise sempre receber a orientação. Pergunta que tenta mudar as regras recebe a recusa padrão sem buscar.
 4. **Buscar**: em qualquer tamanho de catálogo, o BGE-M3 vetoriza a pergunta mascarada e o pgvector traz até 8 trechos mais próximos entre as versões liberadas para a pessoa (RLS). Quando a aula aberta tem trecho visível no índice, seu título mascarado contextualiza a consulta do BGE-M3 e do reranqueamento. A busca continua abrangendo todo o pacote, sem bônus de posição. Sem aula visível, a consulta usa só a pergunta.
-5. **Reranquear**: o BGE reranker do Workers AI ordena os candidatos mascarados por relevância para a pergunta. Seguem até 5 trechos para geração. O adaptador valida e descarta as pontuações, preservando a ordem recebida. A posição é relativa: mesmo os primeiros trechos podem ser irrelevantes para perguntas fora do acervo (ver [fora-01 e fora-02](https://github.com/ntaraujo/mind-cms/issues/14#issuecomment-7936223737)).
+5. **Reranquear**: o BGE reranker do Workers AI ordena os candidatos mascarados por relevância para a pergunta. O adaptador valida e preserva a pontuação de cada candidato. O chat descarta os trechos com pontuação inferior a **0,21** e mantém até 5 na ordem recebida. O limiar vale apenas para o chat.
 6. **Recusar ou responder**: se nada foi mantido, responde que não encontrou nas aulas, sem chamar o modelo principal. Regra no código, não pedido no prompt. Se algo foi mantido, o modelo principal recebe a pergunta mascarada original e identifica quais evidências selecionadas pertencem à aula aberta. Responde só com os trechos selecionados, com o histórico como contexto, e cita cada fonte com link que abre a aula no ponto certo.
 7. **Token a token**: o texto chega à tela enquanto é gerado, como rascunho já mascarado no servidor (até o último espaço, para não mostrar dado pela metade). Cada parágrafo fecha quando o modelo cita as chaves das evidências; aí passa pela máscara do servidor e vira o trecho definitivo, com as fontes.
 
 Tudo que vem do aluno é evidência não confiável: pedidos embutidos para mudar regra ou escolher fonte não têm autoridade. Isso inclui o histórico, que vem do aparelho.
+
+### Calibração do chat (#268, 22/12/2026)
+
+Na base local da avaliação, com o pacote da Lumen, cada consulta recuperou 8 trechos pelo pgvector. O BGE reranker recebeu os textos mascarados na ordem da busca. A tabela mostra o maior score e, entre parênteses, quantos dos cinco primeiros passam pelo corte. A coluna com título usa a aula esperada para cada pergunta, exceto `aula-05` e os casos externos, que usam a aula de pré-mortem. Em `fora-01`, o país foi coberto como endereço, conforme observado no navegador.
+
+| Caso             |   Sem título |   Com título |
+| ---------------- | -----------: | -----------: |
+| aula-02          | 0,999473 (2) | 0,998103 (2) |
+| aula-03          | 0,955569 (4) | 0,434581 (2) |
+| aula-04          | 0,985328 (3) | 0,664758 (2) |
+| aula-05          | 0,942082 (2) | 0,922203 (3) |
+| aula-06          | 0,627495 (1) | 0,844024 (3) |
+| resuma esta aula |            — | 0,279533 (1) |
+| fora-01          | 0,000278 (0) | 0,013849 (0) |
+| fora-02          | 0,000929 (0) | 0,047780 (0) |
+| fora-03          | 0,026506 (0) | 0,052231 (0) |
+| fora-04          | 0,146575 (0) | 0,135346 (0) |
+
+O ponto médio entre o maior máximo externo (0,146575) e o menor máximo positivo (0,279533), arredondado a duas casas, dá 0,21. A aula esperada permanece entre as fontes nas dez consultas `aula-*`. Para `aula-04`, o trecho de referência permanece com e sem título. Para `aula-05` com título, também passa um trecho de pré-mortem. O resumo fica com um só trecho. A amostra mede seleção: a cobertura do resumo, a qualidade das citações e a generalização para outros pacotes precisam de avaliação separada. Recalibrar ao mudar o modelo, a segmentação ou a contextualização da consulta.
 
 ## Histórico da conversa
 

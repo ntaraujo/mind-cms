@@ -13,6 +13,7 @@ import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
 import { resultadoDe } from "@/lib/operacao-tela";
 import { destinoDaConta } from "@/lib/papeis";
+import { comPrazo } from "@/lib/prazo";
 
 /**
  * A tela da sala, da equipe da plataforma: o QR que o aluno fotografa para
@@ -72,12 +73,19 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
   const [pedido, setPedido] = useState(0);
 
   useEffect(() => {
-    let ativo = true;
+    const controle = new AbortController();
     let troca: ReturnType<typeof setTimeout> | null = null;
     setLeitura({ fase: "lendo" });
-    chamar(cliente.eventosAoVivo.qrSala({ sessaoId: sessao.id })).then(
+    chamar(
+      comPrazo(40_000, "Prazo excedido ao emitir o QR da sala.", (prazo) =>
+        cliente.eventosAoVivo.qrSala(
+          { sessaoId: sessao.id },
+          { signal: AbortSignal.any([prazo, controle.signal]) },
+        ),
+      ),
+    ).then(
       (resultado) => {
-        if (!ativo) return;
+        if (controle.signal.aborted) return;
         if (!resultado.ok) {
           setLeitura({ fase: "falhou", motivo: resultado.mensagem });
           return;
@@ -93,7 +101,7 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
         }
       },
       (erro: unknown) => {
-        if (ativo) {
+        if (!controle.signal.aborted) {
           setLeitura({
             fase: "falhou",
             motivo: erro instanceof Error ? erro.message : String(erro),
@@ -102,7 +110,7 @@ function QrDaSessao({ sessao }: { sessao: SessaoAoVivo }) {
       },
     );
     return () => {
-      ativo = false;
+      controle.abort();
       if (troca !== null) clearTimeout(troca);
     };
   }, [cliente, sessao.id, sessao.fim, pedido]);

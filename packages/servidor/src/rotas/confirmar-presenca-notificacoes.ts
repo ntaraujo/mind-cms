@@ -15,11 +15,14 @@ export const criarConfirmarPresencaNotificacoes =
     dependencias: DependenciasAoVivo,
   ): DependenciasNotificacoes["confirmarPresenca"] =>
   (contexto, entrada) => {
-    const definidores = criarDefinidores({
-      autenticado: () => Effect.succeed(contexto),
-      chaveApi: () => Effect.succeed(null),
-      servico: () => null,
-    });
+    const definidores = criarDefinidores(
+      {
+        autenticado: () => Effect.succeed(contexto),
+        chaveApi: () => Effect.succeed(null),
+        servico: () => null,
+      },
+      dependencias.banco,
+    );
     const eventos = createRouterClient(
       criarRotasAoVivo(definidores, dependencias),
       { context: { capacidadeServico: null } },

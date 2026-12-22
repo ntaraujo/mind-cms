@@ -3,11 +3,9 @@ import type { ContextoInicialServico } from "@mind/contrato";
 import { criarCapacidadeIndexacaoMock } from "./capacidade-indexacao";
 import type { AcervoMock } from "./conteudo-dados";
 import { criarIndiceTutorMock } from "./indice-tutor";
-import type { SaidaEventos } from "./saida";
 import { criarLeitorPublicacaoTutorMock } from "./tutor-leitura-publicada";
 
 export const criarComposicaoIndiceTutorMock = (
-  saida: SaidaEventos,
   publicacoesIniciais: AcervoMock["publicacoesIniciais"],
   legendas: Parameters<typeof criarIndiceTutorMock>[2],
   clienteDaTentativa: (
@@ -15,7 +13,7 @@ export const criarComposicaoIndiceTutorMock = (
     autenticar: ReturnType<typeof criarCapacidadeIndexacaoMock>["autenticar"],
   ) => ReturnType<Parameters<typeof criarLeitorPublicacaoTutorMock>[0]>,
 ) => {
-  const capacidade = criarCapacidadeIndexacaoMock(saida);
+  const capacidade = criarCapacidadeIndexacaoMock();
   const indice = criarIndiceTutorMock(
     criarLeitorPublicacaoTutorMock((contexto) =>
       clienteDaTentativa(contexto, capacidade.autenticar),
@@ -23,9 +21,8 @@ export const criarComposicaoIndiceTutorMock = (
     publicacoesIniciais,
     legendas,
   );
-  const cancelarInscricao = capacidade.registrar(indice.consumir);
   return {
-    cancelarInscricao,
+    consumir: capacidade.vincular(indice.consumir),
     buscarFontes: indice.buscarFontes,
     situacaoIndexacaoAula: indice.situacaoIndexacaoAula,
     falhasTranscricaoInicial: indice.falhasTranscricaoInicial,

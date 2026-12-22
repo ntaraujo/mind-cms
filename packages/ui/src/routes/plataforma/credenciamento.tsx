@@ -265,7 +265,8 @@ function Credenciamento({ empresas, alvo }: Leitura) {
         <h2 className="text-sm font-bold">1. Empresa</h2>
         {empresas.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhuma empresa cadastrada.
+            Nenhuma empresa cadastrada. Para credenciar participantes, cadastre
+            a empresa e crie o evento.
           </p>
         ) : (
           <EscolhaEmpresa
@@ -276,7 +277,7 @@ function Credenciamento({ empresas, alvo }: Leitura) {
         )}
       </section>
 
-      {alvo.tipo === "sem_empresa" ? (
+      {empresas.length === 0 ? null : alvo.tipo === "sem_empresa" ? (
         <EstadoVazio titulo="Escolha a empresa do evento" nivel="h2">
           O credenciamento vale para os ingressos de uma empresa por vez.
         </EstadoVazio>

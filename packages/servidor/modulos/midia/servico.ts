@@ -2,6 +2,7 @@ import {
   arquivoMidiaIdSchema,
   eventoDominioIdSchema,
   type ArquivoMidiaId,
+  type AutorizacaoCatalogoIndisponivel,
   type ConfirmarUploadEntrada,
   type ContextoAutenticado,
   type DecisaoCatalogoMidia,
@@ -17,7 +18,7 @@ import {
   type VerificarGravacao,
 } from "@mind/contrato";
 import { and, eq, or, sql } from "drizzle-orm";
-import type { presign } from "@distilled.cloud/aws4signer";
+import type { assinarRequisicaoCarga } from "./r2-carga";
 import { Cause, Data, Effect, Redacted } from "effect";
 
 import type {
@@ -25,7 +26,6 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { arquivosMidia } from "./schema";
-import type { decodificarCredenciaisR2 } from "./r2";
 
 export class MidiaNaoEncontrada extends Data.TaggedError(
   "MidiaNaoEncontrada",
@@ -50,15 +50,9 @@ export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
         readonly causa: Redacted.Redacted<Error>;
       }
     | {
-        readonly origem: "configuracao";
-        readonly causa: Redacted.Redacted<
-          Effect.Error<ReturnType<typeof decodificarCredenciaisR2>>
-        >;
-      }
-    | {
         readonly origem: "assinatura";
         readonly causa: Redacted.Redacted<
-          Effect.Error<ReturnType<typeof presign>>
+          Effect.Error<ReturnType<typeof assinarRequisicaoCarga>>
         >;
       };
 }> {}
@@ -244,14 +238,10 @@ export const confirmarEnvio = (
     );
   });
 
-export class AutorizacaoCatalogoIndisponivel extends Data.TaggedError(
-  "AutorizacaoCatalogoIndisponivel",
-) {}
-
 export type AutorizarCatalogo = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => Effect.Effect<DecisaoCatalogoMidia, Error>;
+) => Effect.Effect<DecisaoCatalogoMidia, AutorizacaoCatalogoIndisponivel>;
 
 export const pedirLeitura = (
   banco: BancoComContexto,
@@ -281,9 +271,6 @@ export const pedirLeitura = (
       !contexto.papeis.includes("plataforma")
     ) {
       const decisao = yield* autorizarCatalogo(contexto, entrada.arquivoId);
-      if (decisao === "indisponivel") {
-        return yield* new AutorizacaoCatalogoIndisponivel();
-      }
       if (decisao === "negada") {
         return yield* new MidiaNaoEncontrada();
       }

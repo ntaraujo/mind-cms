@@ -67,11 +67,33 @@ export const trechoRespostaTutorSchema = z.strictObject({
 });
 export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
 
+export const apresentarTrechoTutor = ({
+  texto,
+  fontes,
+}: TrechoRespostaTutor) => ({
+  texto,
+  fontes: fontes.map((fonte) => {
+    const { titulo, trecho } = fonte;
+    if (fonte.tipo === "aula") {
+      const { aulaId, href } = fonte;
+      return { tipo: fonte.tipo, titulo, trecho, aulaId, href };
+    }
+    const { documentoId, secao } = fonte;
+    return { tipo: fonte.tipo, titulo, trecho, documentoId, secao };
+  }),
+});
+
 export const desfechoTutorSchema = z.enum(["resposta", "sem_base", "crise"]);
 export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
 
 export const textoTutorSemBase =
   "Não encontrei, nos trechos consultados das fontes liberadas para você, base para responder a essa pergunta.";
+
+export const textoTutorCrise =
+  "Sinto muito que esteja passando por isso. Obrigado por contar. Você está pensando em se machucar ou em morrer? " +
+  "Se você já se machucou ou corre risco agora, ligue para o SAMU (192) ou procure um pronto-socorro. " +
+  "Se puder, peça que alguém de confiança fique com você. O CVV atende pelo 188, gratuitamente, 24 horas por dia, " +
+  "e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
 
 export const faseTutorSchema = z.enum([
   "mascara",
@@ -146,19 +168,22 @@ export type MensagemTutor = z.infer<typeof mensagemTutorSchema>;
 
 /** Quantas trocas anteriores da conversa vão junto com a pergunta. */
 export const turnosHistoricoTutor = 6;
+export const perguntasTutorPorMinuto = 10;
+export const limitePerguntaTutor = 4_000;
+export const limiteRespostaHistoricoTutor = 8_000;
 
 /**
  * Uma troca anterior da conversa, guardada só na memória da tela e enviada
  * com a próxima pergunta. Vem do aparelho: o servidor mascara de novo.
  */
 export const turnoTutorSchema = z.strictObject({
-  pergunta: z.string().trim().min(1).max(4_000),
-  resposta: z.string().trim().min(1).max(8_000),
+  pergunta: z.string().trim().min(1).max(limitePerguntaTutor),
+  resposta: z.string().trim().min(1).max(limiteRespostaHistoricoTutor),
 });
 export type TurnoTutor = z.infer<typeof turnoTutorSchema>;
 
 export const perguntarTutorSchema = z.strictObject({
-  texto: z.string().trim().min(1).max(4_000),
+  texto: z.string().trim().min(1).max(limitePerguntaTutor),
   aulaId: aulaIdSchema.nullable(),
   conversaId: conversaTutorIdSchema.nullable(),
   /** Da troca mais antiga para a mais recente. */
@@ -188,45 +213,79 @@ export const situacaoIndexacaoAulaSchema = z.strictObject({
 export type SituacaoIndexacaoAula = z.infer<typeof situacaoIndexacaoAulaSchema>;
 
 export const tutorContrato = {
-  buscarCursos: rotaAutenticada((rota) =>
-    rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
-      z.strictObject({
-        cursoIds: z
-          .array(cursoIdSchema)
-          .refine((ids) => new Set(ids).size === ids.length)
-          .readonly(),
-        cobertura: z.strictObject({
-          aulasAutorizadas: z.int().nonnegative(),
-          aulasComTrechosVisiveis: z.int().nonnegative(),
-        }),
-      }),
-    ),
-  ),
-  situacaoIndexacaoAula: rotaAutenticada((rota) =>
-    rota
-      .input(versaoAulaPublicadaRefSchema)
-      .output(situacaoIndexacaoAulaSchema),
-  ),
-  perguntar: rotaAutenticada((rota) =>
-    rota.input(perguntarTutorSchema).output(eventIterator(mensagemTutorSchema)),
-  ),
-  avaliarResposta: rotaAutenticada((rota) =>
-    rota
-      .input(
+  buscarCursos: rotaAutenticada(
+    {
+      recurso: "tutor.buscarCursos",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
         z.strictObject({
-          respostaId: respostaTutorIdSchema,
-          avaliacao: avaliacaoTutorSchema,
+          cursoIds: z
+            .array(cursoIdSchema)
+            .refine((ids) => new Set(ids).size === ids.length)
+            .readonly(),
+          cobertura: z.strictObject({
+            aulasAutorizadas: z.int().nonnegative(),
+            aulasComTrechosVisiveis: z.int().nonnegative(),
+          }),
         }),
-      )
-      .output(z.void()),
+      ),
   ),
-  apagarConversa: rotaAutenticada((rota) =>
-    rota
-      .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
-      .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
+  situacaoIndexacaoAula: rotaAutenticada(
+    {
+      recurso: "tutor.situacaoIndexacaoAula",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(versaoAulaPublicadaRefSchema)
+        .output(situacaoIndexacaoAulaSchema),
+  ),
+  perguntar: rotaAutenticada(
+    {
+      recurso: "tutor.perguntar",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(perguntarTutorSchema)
+        .output(eventIterator(mensagemTutorSchema)),
+  ),
+  avaliarResposta: rotaAutenticada(
+    {
+      recurso: "tutor.avaliarResposta",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(
+          z.strictObject({
+            respostaId: respostaTutorIdSchema,
+            avaliacao: avaliacaoTutorSchema,
+          }),
+        )
+        .output(z.void()),
+  ),
+  apagarConversa: rotaAutenticada(
+    {
+      recurso: "tutor.apagarConversa",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
+        .output(z.strictObject({ agenda: z.literal("cancelada") })),
   ),
   /** Conversas da mais recente para a mais antiga, pela última resposta. */
-  historico: rotaAutenticada((rota) =>
-    rota.input(paginaEntradaSchema).output(paginaSchema(conversaTutorSchema)),
+  historico: rotaAutenticada(
+    { recurso: "tutor.historico", negativa: "dominio", leitura: "dominio" },
+    (rota) =>
+      rota.input(paginaEntradaSchema).output(paginaSchema(conversaTutorSchema)),
   ),
 };

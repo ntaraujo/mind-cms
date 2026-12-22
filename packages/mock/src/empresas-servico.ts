@@ -1,4 +1,6 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -8,8 +10,8 @@ import {
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
-import type { criarDefinidores } from "./contexto";
-import type { EmpresasMock } from "./empresas";
+import type { criarDefinidores, ResolvedorContextos } from "./contexto";
+import { pacoteDaEmpresa, type EmpresasMock } from "./empresas";
 
 export const criarMockPacoteVigentePorFato = (
   comServico: ReturnType<typeof criarDefinidores>["comServico"],
@@ -20,6 +22,7 @@ export const criarMockPacoteVigentePorFato = (
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  autenticar: ResolvedorContextos["servico"],
 ) =>
   comServico(contrato.empresas.pacoteVigentePorFato).handler(
     ({ context, errors }) => {
@@ -35,7 +38,8 @@ export const criarMockPacoteVigentePorFato = (
           try: () =>
             auditar({
               acao: "acesso_negado",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           catch: (causa) =>
             new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -52,11 +56,7 @@ export const criarMockPacoteVigentePorFato = (
         (context.servico === "notificacoes" &&
           context.fato.tipo === "aula.concluida") ||
         (context.servico === "recomendacao" &&
-          (context.fato.tipo === "matricula.criada" ||
-            context.fato.tipo === "aula.concluida" ||
-            context.fato.tipo === "curso.concluido" ||
-            context.fato.tipo === "trilha.concluida" ||
-            context.fato.tipo === "sinal.recebido"));
+          fatoNominalRecomendacao(context.fato));
       return Effect.runPromise(
         Effect.gen(function* () {
           if (!permitido) return yield* negar();
@@ -69,16 +69,17 @@ export const criarMockPacoteVigentePorFato = (
           yield* chamar(() =>
             auditar({
               acao: "leitura_sensivel",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           );
+          const capacidade = context.capacidadeServico;
+          if (capacidade === null || autenticar(capacidade) === null)
+            return yield* negar();
           const empresa = empresas.get(vinculo.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
-          return {
-            jornadas: empresa.pacote.jornadas,
-            cursos: empresa.pacote.cursos,
-          };
+          return pacoteDaEmpresa(empresa.pacote);
         }),
       );
     },

@@ -1,4 +1,5 @@
 import {
+  leiturasConsumidor,
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
@@ -23,16 +24,14 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
+import type { Cause } from "effect";
+import type { OperacaoAbortadaMock } from "./roteador";
 
 import type { AcervoMock } from "./conteudo-dados";
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import type { criarDadosCursos } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
-import {
-  criarCelulaEstadoProgresso,
-  type ConteudoEvento,
-  type SaidaEventos,
-} from "./saida";
+import { type ConteudoEvento, type SaidaEventos } from "./saida";
 import { META_SEMANAL_PADRAO, type UsuarioMock } from "./dados/contas";
 
 interface RegistroAula {
@@ -150,6 +149,12 @@ export class PresencaSemTitularMock extends Data.TaggedError(
   readonly eventoId: EventoDominioId;
 }> {}
 
+class PresencaConcorrenteMock extends Data.TaggedError(
+  "PresencaConcorrenteMock",
+)<{
+  readonly eventoId: EventoDominioId;
+}> {}
+
 /** O histórico de demonstração cita algo que o catálogo não tem. */
 export class HistoriaDemonstracaoInvalidaMock extends Data.TaggedError(
   "HistoriaDemonstracaoInvalidaMock",
@@ -172,7 +177,9 @@ type MatriculaMock = {
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
   readonly #cursosDashboard: ReturnType<typeof criarDadosCursos>;
-  readonly #celula = criarCelulaEstadoProgresso();
+  readonly #celula: { valor: ProjecaoProgressoMock } = {
+    valor: { alunos: new Map(), sequencia: 0, presencasRecebidas: new Set() },
+  };
   readonly #saida: SaidaEventos;
   readonly #cursosPublicadosDaJornada: AcervoMock["cursosPublicadosDaJornada"];
 
@@ -226,9 +233,17 @@ export class EstadoProgresso {
 
   aplicarPresenca(
     evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
+    auditarLeitura: (
+      recurso:
+        | typeof leiturasConsumidor.dadosDaPresenca.recurso
+        | typeof leiturasConsumidor.nomeParaCertificado.recurso,
+    ) => Effect.Effect<void, Cause.UnknownError | OperacaoAbortadaMock>,
   ) {
     return Effect.gen({ self: this }, function* () {
+      if (this.#celula.valor.presencasRecebidas.has(evento.id)) return;
+      yield* auditarLeitura(leiturasConsumidor.dadosDaPresenca.recurso);
       const anterior = this.#celula.valor;
+      const sequenciaAnterior = anterior.sequencia;
       if (anterior.presencasRecebidas.has(evento.id)) return;
       const { usuarioId, aulaId, cursoId } = evento.payload;
       const aluno = anterior.alunos.get(chaveAluno(evento.empresa, usuarioId));
@@ -247,10 +262,10 @@ export class EstadoProgresso {
       const presencasRecebidas = new Set(anterior.presencasRecebidas);
       presencasRecebidas.add(evento.id);
       if (aluno.aulas.get(aulaId)?.situacao === "concluida") {
-        this.#saida.registrarLote([], this.#celula, {
+        this.#celula.valor = {
           ...anterior,
           presencasRecebidas,
-        });
+        };
         return;
       }
       const agora = new Date(evento.ocorridoEm);
@@ -314,6 +329,17 @@ export class EstadoProgresso {
         agora,
         fatos,
         sequencia,
+        auditarLeitura(leiturasConsumidor.nomeParaCertificado.recurso).pipe(
+          Effect.andThen(() =>
+            this.#celula.valor !== anterior ||
+            anterior.sequencia !== sequenciaAnterior ||
+            anterior.alunos.get(chaveAluno(evento.empresa, usuarioId)) !== aluno
+              ? Effect.fail(
+                  new PresencaConcorrenteMock({ eventoId: evento.id }),
+                )
+              : Effect.void,
+          ),
+        ),
       );
       aulas.set(aulaId, registro);
       if (resultado.concluiu)
@@ -326,8 +352,13 @@ export class EstadoProgresso {
       });
       this.#saida.registrarLote(
         fatos.map((conteudo) => ({ empresa: evento.empresa, agora, conteudo })),
-        this.#celula,
-        { alunos, sequencia: resultado.sequencia, presencasRecebidas },
+        () => {
+          this.#celula.valor = {
+            alunos,
+            sequencia: resultado.sequencia,
+            presencasRecebidas,
+          };
+        },
       );
     });
   }
@@ -352,11 +383,8 @@ export class EstadoProgresso {
     });
   }
 
-  excluirUsuario(usuarioId: UsuarioId): void {
-    for (const [chave, aluno] of this.#celula.valor.alunos) {
-      if (aluno.usuario.id === usuarioId)
-        this.#celula.valor.alunos.delete(chave);
-    }
+  excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId) {
+    this.#celula.valor.alunos.delete(chaveAluno(empresaId, usuarioId));
   }
 
   /**
@@ -630,8 +658,9 @@ export class EstadoProgresso {
             },
           },
         ],
-        this.#celula,
-        { ...anterior, alunos, sequencia },
+        () => {
+          this.#celula.valor = { ...anterior, alunos, sequencia };
+        },
       );
       return matricula;
     });
@@ -925,6 +954,7 @@ export class EstadoProgresso {
           agora,
           fatos,
           this.#celula.valor.sequencia,
+          Effect.void,
         );
       const aulas = new Map(aluno.aulas);
       aulas.set(aula.resumo.id, {
@@ -952,8 +982,9 @@ export class EstadoProgresso {
           agora,
           conteudo,
         })),
-        this.#celula,
-        estado,
+        () => {
+          this.#celula.valor = estado;
+        },
       );
       return certificados;
     });
@@ -967,6 +998,10 @@ export class EstadoProgresso {
     agora: Date,
     fatos: ConteudoEvento[],
     sequenciaInicial: number,
+    auditarNome: Effect.Effect<
+      void,
+      Cause.UnknownError | OperacaoAbortadaMock | PresencaConcorrenteMock
+    >,
   ) {
     return Effect.gen({ self: this }, function* () {
       const cursoId = curso.base.id;
@@ -1011,6 +1046,7 @@ export class EstadoProgresso {
           codigoSelo: novoSelo(),
         };
         emitidos.push(certificado);
+        yield* auditarNome;
         selos.push({
           codigoSelo: certificado.codigoSelo,
           tipo: certificado.tipo,
@@ -1052,6 +1088,7 @@ export class EstadoProgresso {
         };
         emitidos.push(certificado);
         const jornada = yield* this.#jornada(curso.base.jornadaId);
+        yield* auditarNome;
         selos.push({
           codigoSelo: certificado.codigoSelo,
           tipo: certificado.tipo,

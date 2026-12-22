@@ -1,4 +1,6 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -36,7 +38,8 @@ export const criarRotaPacoteVigentePorFato = (
           try: () =>
             auditar({
               acao: "acesso_negado",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           catch: (causa) =>
             new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -53,11 +56,7 @@ export const criarRotaPacoteVigentePorFato = (
         (context.servico === "notificacoes" &&
           context.fato.tipo === "aula.concluida") ||
         (context.servico === "recomendacao" &&
-          (context.fato.tipo === "matricula.criada" ||
-            context.fato.tipo === "aula.concluida" ||
-            context.fato.tipo === "curso.concluido" ||
-            context.fato.tipo === "trilha.concluida" ||
-            context.fato.tipo === "sinal.recebido"));
+          fatoNominalRecomendacao(context.fato));
       const capacidade = context.capacidadeServico;
       return Effect.runPromise(
         Effect.gen(function* () {
@@ -69,7 +68,8 @@ export const criarRotaPacoteVigentePorFato = (
           yield* chamar(() =>
             auditar({
               acao: "leitura_sensivel",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           );
           const tx = transacaoDaCapacidade(capacidade);
@@ -80,6 +80,7 @@ export const criarRotaPacoteVigentePorFato = (
           )
             return yield* negar();
           return yield* obterPacoteVigente(tx, vinculo.empresaId).pipe(
+            tx.noNivelAtual,
             Effect.catchIf(
               (erro) => erro instanceof EmpresaNaoEncontrada,
               (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),

@@ -1,4 +1,5 @@
 import {
+  embeddingConsultaTutorSchema,
   embeddingTutorSchema,
   eventoModeloTutorSchema,
   modeloRespostaTutor,
@@ -103,16 +104,29 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
     }),
   );
 
+const solicitarEmbeddings = (ai: Ai, textos: readonly string[]) =>
+  chamar("embedding", (signal) =>
+    ai.run(
+      "@cf/baai/bge-m3",
+      { text: [...textos], truncate_inputs: false },
+      { signal },
+    ),
+  );
+
 export const criarModelosWorkersAI = (ai: Ai) => ({
+  vetorConsulta: (texto: string) =>
+    Effect.gen(function* () {
+      const bruto = yield* solicitarEmbeddings(ai, [texto]);
+      const resultado = embeddingConsultaTutorSchema.safeParse(bruto);
+      if (!resultado.success) {
+        return yield* Effect.fail(falha("embedding", resultado.error));
+      }
+      return resultado.data.data[0];
+    }),
+
   embeddings: (textos: readonly string[]) =>
     Effect.gen(function* () {
-      const bruto = yield* chamar("embedding", (signal) =>
-        ai.run(
-          "@cf/baai/bge-m3",
-          { text: [...textos], truncate_inputs: false },
-          { signal },
-        ),
-      );
+      const bruto = yield* solicitarEmbeddings(ai, textos);
       const resultado = embeddingTutorSchema.safeParse(bruto);
       if (!resultado.success) {
         return yield* Effect.fail(falha("embedding", resultado.error));
@@ -156,7 +170,7 @@ export const criarModelosWorkersAI = (ai: Ai) => ({
           ),
         );
       }
-      return yield* Effect.forEach(ids, (id) => {
+      return yield* Effect.forEach(resultado.data.response, ({ id, score }) => {
         const candidato = candidatos[id];
         return candidato === undefined
           ? Effect.fail(
@@ -165,7 +179,7 @@ export const criarModelosWorkersAI = (ai: Ai) => ({
                 new Error("O modelo indicou posição desconhecida"),
               ),
             )
-          : Effect.succeed(candidato.chave);
+          : Effect.succeed({ candidato, score });
       });
     }),
 

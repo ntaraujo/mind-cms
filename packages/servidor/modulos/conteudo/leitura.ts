@@ -6,13 +6,14 @@ import type {
   CursoDetalhe,
   CursoId,
   DocumentoApoioId,
+  FiltroCurso,
   Jornada,
   JornadaComCursos,
   JornadaId,
   ModuloId,
   VersaoConteudoId,
 } from "@mind/contrato";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
@@ -55,11 +56,7 @@ export const prepararEscopoConteudo = (
 export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
-    filtro:
-      | { readonly cursoId: CursoId }
-      | { readonly aulaId: AulaId }
-      | { readonly jornadaId: JornadaId }
-      | null,
+    filtro: FiltroCurso | { readonly jornadaId: JornadaId } | null,
   ) => {
     const condicao =
       filtro === null
@@ -76,6 +73,10 @@ export const leitura = (tx: TransacaoComContexto) => {
                   .innerJoin(
                     aulasTopologiaPublicada,
                     eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+                  )
+                  .innerJoin(
+                    aulasPublicadas,
+                    eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
                   )
                   .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
               );
@@ -224,6 +225,52 @@ export const leitura = (tx: TransacaoComContexto) => {
 
   return {
     catalogo,
+    atividades: (aulasIds: readonly AulaId[]) =>
+      db
+        .select({
+          aulaId: aulasPublicadas.aulaId,
+          cursoId: cursosPublicados.id,
+          dados: versoesAula.dados,
+        })
+        .from(cursosPublicados)
+        .innerJoin(
+          jornadasConteudo,
+          eq(jornadasConteudo.id, cursosPublicados.jornadaId),
+        )
+        .innerJoin(
+          modulosPublicados,
+          eq(modulosPublicados.cursoId, cursosPublicados.id),
+        )
+        .innerJoin(
+          aulasTopologiaPublicada,
+          eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+        )
+        .innerJoin(
+          aulasPublicadas,
+          eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
+        )
+        .innerJoin(versoesAula, eq(versoesAula.id, aulasPublicadas.versaoId))
+        .where(inArray(aulasPublicadas.aulaId, aulasIds))
+        .pipe(
+          Effect.map((linhas) =>
+            linhas.map(({ aulaId, cursoId, dados: { blocos } }) => {
+              const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
+              const paragrafo = blocos
+                .find((bloco) => bloco.tipo === "aplique")
+                ?.conteudo.find((no) => no.tipo === "paragrafo");
+              return {
+                aulaId,
+                cursoId,
+                perguntaReflexao:
+                  reflexao === undefined ? null : reflexao.pergunta,
+                paragrafoAplicacao:
+                  paragrafo === undefined
+                    ? null
+                    : paragrafo.trechos.map(({ texto }) => texto).join(""),
+              };
+            }),
+          ),
+        ),
     autorizarMidia: (arquivosIds: readonly ArquivoMidiaId[]) =>
       db
         .select({ dadosAula: versoesAula.dados })
@@ -293,12 +340,12 @@ export const leitura = (tx: TransacaoComContexto) => {
           cursos: cursos.map(({ cursoId }) => cursoId),
         };
       }),
-    curso: (cursoId: CursoId) =>
+    curso: (filtro: FiltroCurso) =>
       Effect.gen(function* () {
         const { curso, jornada } = yield* exigirLinha(
-          montar(yield* linhasDoCatalogo({ cursoId })),
-          "curso",
-          cursoId,
+          montar(yield* linhasDoCatalogo(filtro)),
+          "cursoId" in filtro ? "curso" : "aula",
+          "cursoId" in filtro ? filtro.cursoId : filtro.aulaId,
         );
         return { curso, jornada };
       }),

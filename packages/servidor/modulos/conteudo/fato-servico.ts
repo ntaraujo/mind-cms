@@ -1,8 +1,12 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
   conteudoFatoServicoContrato,
+  FalhaNegacaoAuditada,
   type ClienteContrato,
   type ContextoInicialServico,
 } from "@mind/contrato";
+import { ORPCError } from "@orpc/server";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
@@ -44,15 +48,42 @@ const restaurarEscopo = (
     sql`select set_config('app.conteudo_plataforma', ${escopo.plataforma}, true), set_config('app.conteudo_cursos', ${escopo.cursos}, true), set_config('app.conteudo_jornadas', ${escopo.jornadas}, true)`,
   );
 
+const negarAcesso = (
+  auditar: ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  recurso: `conteudoFatoServico.${keyof typeof conteudoFatoServicoContrato}`,
+  negacao: FalhaNegacaoAuditada["negacao"],
+) =>
+  Effect.tryPromise({
+    try: () => auditar({ acao: "acesso_negado", recurso }),
+    catch: (cause) =>
+      new ORPCError("INTERNAL_SERVER_ERROR", {
+        cause: new FalhaNegacaoAuditada(
+          negacao,
+          new ORPCError("FALHA_AUDITORIA_LOCAL", { cause }),
+        ),
+      }),
+  }).pipe(Effect.andThen(Effect.fail(negacao)));
+
 export const criarRotasConteudoPorFato = (
   comServico: ReturnType<typeof criarDefinidores>["comServico"],
   transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
   criarClientePacote: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["empresas"]["pacoteVigentePorFato"],
+  criarClienteAuditoria: (
+    contexto: ContextoInicialServico,
+  ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
 ) => ({
   presenca: comServico(conteudoFatoServicoContrato.presenca).handler(
     ({ context, errors, signal }) => {
+      const negar = () =>
+        negarAcesso(
+          criarClienteAuditoria({
+            capacidadeServico: context.capacidadeServico,
+          }),
+          conteudoFatoServicoContrato.presenca[marcaAuditoria].recurso,
+          errors.SEM_PERMISSAO(),
+        );
       const transacao =
         context.capacidadeServico === null
           ? null
@@ -66,7 +97,7 @@ export const criarRotasConteudoPorFato = (
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) ===
           null
       )
-        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        return Effect.runPromise(negar());
       const lerPacote = Effect.tryPromise({
         try: () =>
           criarClientePacote({
@@ -82,7 +113,7 @@ export const criarRotasConteudoPorFato = (
             context.capacidadeServico === null ||
             transacaoDaCapacidade(context.capacidadeServico) !== transacao
           )
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar();
           return yield* transacao
             .transacaoAninhada((tx) =>
               Effect.gen(function* () {
@@ -168,6 +199,13 @@ export const criarRotasConteudoPorFato = (
     conteudoFatoServicoContrato.lembretePorConclusao,
   ).handler(({ context, errors, signal }) => {
     const capacidade = context.capacidadeServico;
+    const negar = () =>
+      negarAcesso(
+        criarClienteAuditoria({ capacidadeServico: capacidade }),
+        conteudoFatoServicoContrato.lembretePorConclusao[marcaAuditoria]
+          .recurso,
+        errors.SEM_PERMISSAO(),
+      );
     const transacao =
       capacidade === null ? null : transacaoDaCapacidade(capacidade);
     if (
@@ -178,7 +216,7 @@ export const criarRotasConteudoPorFato = (
       !("empresaId" in transacao.contexto) ||
       transacao.contexto.empresaId !== context.fato.empresa
     )
-      return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+      return Effect.runPromise(negar());
     const lerPacote = Effect.tryPromise({
       try: () =>
         criarClientePacote({ capacidadeServico: capacidade })(
@@ -192,7 +230,7 @@ export const criarRotasConteudoPorFato = (
       Effect.gen(function* () {
         const pacote = yield* lerPacote;
         if (transacaoDaCapacidade(capacidade) !== transacao)
-          return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return yield* negar();
         return yield* transacao
           .transacaoAninhada((tx) =>
             Effect.gen(function* () {
@@ -229,6 +267,14 @@ export const criarRotasConteudoPorFato = (
   }),
   catalogo: comServico(conteudoFatoServicoContrato.catalogo).handler(
     ({ context, errors, signal }) => {
+      const negar = () =>
+        negarAcesso(
+          criarClienteAuditoria({
+            capacidadeServico: context.capacidadeServico,
+          }),
+          conteudoFatoServicoContrato.catalogo[marcaAuditoria].recurso,
+          errors.SEM_PERMISSAO(),
+        );
       const transacao =
         context.capacidadeServico === null
           ? null
@@ -236,19 +282,13 @@ export const criarRotasConteudoPorFato = (
       if (
         transacao === null ||
         context.servico !== "recomendacao" ||
-        ![
-          "matricula.criada",
-          "aula.concluida",
-          "curso.concluido",
-          "trilha.concluida",
-          "sinal.recebido",
-        ].includes(context.fato.tipo) ||
+        !fatoNominalRecomendacao(context.fato) ||
         !("empresaId" in transacao.contexto) ||
         transacao.contexto.empresaId !== context.fato.empresa ||
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) ===
           null
       )
-        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        return Effect.runPromise(negar());
       const lerPacote = Effect.tryPromise({
         try: () =>
           criarClientePacote({
@@ -264,7 +304,7 @@ export const criarRotasConteudoPorFato = (
             context.capacidadeServico === null ||
             transacaoDaCapacidade(context.capacidadeServico) !== transacao
           )
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar();
           return yield* transacao.transacaoAninhada((tx) =>
             Effect.gen(function* () {
               const escopoAnterior = yield* lerEscopoAnterior(tx);

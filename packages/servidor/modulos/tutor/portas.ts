@@ -15,7 +15,15 @@ import type {
 } from "@mind/contrato";
 import { Context, Data, Effect } from "effect";
 
-import type { FalhaFronteiraTutor } from "./fluxo";
+import type { TransacaoComContexto } from "../../src/banco/servico";
+
+export type VerificarTitularTutor = (
+  tx: TransacaoComContexto,
+) => Effect.Effect<boolean, Error>;
+
+export class TitularTutorRemovido extends Data.TaggedError(
+  "TitularTutorRemovido",
+)<{}> {}
 
 const autorizacaoPlataforma = Symbol("confirmacao de indexacao");
 
@@ -91,24 +99,13 @@ export interface ArmazenamentoTutorPorta {
       | {
           readonly tipo: "nova";
           readonly retencaoMs: number;
-          readonly agendar: (
-            registro: AgendamentoRetencaoTutor,
-          ) => Effect.Effect<void, FalhaFronteiraTutor>;
         },
   ) => Effect.Effect<
     {
       readonly conversaId: ConversaTutorId;
       readonly respostaId: RespostaTutorId;
-      readonly agenda:
-        | { readonly situacao: "nao_necessaria" }
-        | { readonly situacao: "agendada" }
-        | {
-            readonly situacao: "falhou";
-            readonly registro: AgendamentoRetencaoTutor;
-            readonly causa: FalhaFronteiraTutor;
-          };
     },
-    FalhaArmazenamentoTutor | ConversaTutorNaoEncontrada | FalhaFronteiraTutor
+    FalhaArmazenamentoTutor | ConversaTutorNaoEncontrada
   >;
   readonly historico: (
     contexto: ContextoAutenticado,
