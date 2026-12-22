@@ -431,6 +431,23 @@ export const criarMockNotificacoes = (
     return ultimo === undefined ? null : ultimo.id;
   };
 
+  const apresentarPreferencias = (preferencias: PreferenciasNotificacao) => ({
+    evento: preferencias.evento,
+    lembrete_reflexao: preferencias.lembrete_reflexao,
+    prioridade: preferencias.prioridade,
+  });
+
+  const apresentarAviso = (aviso: Notificacao) => ({
+    id: aviso.id,
+    tipo: aviso.tipo,
+    titulo: aviso.titulo,
+    texto: aviso.texto,
+    criadaEm: aviso.criadaEm,
+    lidaEm: aviso.lidaEm,
+    destino: structuredClone(aviso.destino),
+    acaoRapida: structuredClone(aviso.acaoRapida),
+  });
+
   const marcar = (contexto: ContextoAutenticado, notificacao: Notificacao) => {
     const caixa = caixaDe(contexto.empresaId, contexto.usuarioId);
     const indice = caixa.itens.findIndex((item) => item.id === notificacao.id);
@@ -439,7 +456,7 @@ export const criarMockNotificacoes = (
         ? { ...notificacao, lidaEm: new Date().toISOString() }
         : notificacao;
     caixa.itens[indice] = atualizada;
-    return atualizada;
+    return apresentarAviso(atualizada);
   };
 
   const rotas = contrato.notificacoes;
@@ -466,15 +483,19 @@ export const criarMockNotificacoes = (
           return { aparelhoId: id };
         },
       ),
-      caixa: autenticada(rotas.caixa).handler(({ context, input }) => ({
-        naoLidas: naoLidas(context),
-        cursor: ultimoId(context),
-        ...paginar(
+      caixa: autenticada(rotas.caixa).handler(({ context, input }) => {
+        const pagina = paginar(
           caixaDe(context.empresaId, context.usuarioId).itens,
           (item) => ({ instante: item.criadaEm, id: item.id }),
           input,
-        ),
-      })),
+        );
+        return {
+          naoLidas: naoLidas(context),
+          cursor: ultimoId(context),
+          itens: pagina.itens.map(apresentarAviso),
+          proximoCursor: pagina.proximoCursor,
+        };
+      }),
       marcarLida: autenticada(rotas.marcarLida).handler(
         ({ context, input, errors }) =>
           Effect.runPromise(
@@ -564,12 +585,15 @@ export const criarMockNotificacoes = (
       ),
       preferencias: autenticada(rotas.preferencias).handler(
         ({ context }) =>
-          caixaDe(context.empresaId, context.usuarioId).preferencias,
+          apresentarPreferencias(
+            caixaDe(context.empresaId, context.usuarioId).preferencias,
+          ),
       ),
       ajustarPreferencias: autenticada(rotas.ajustarPreferencias).handler(
         ({ context, input }) => {
-          caixaDe(context.empresaId, context.usuarioId).preferencias = input;
-          return input;
+          caixaDe(context.empresaId, context.usuarioId).preferencias =
+            apresentarPreferencias(input);
+          return apresentarPreferencias(input);
         },
       ),
       acompanhar: autenticada(rotas.acompanhar).handler(
@@ -586,7 +610,7 @@ export const criarMockNotificacoes = (
           >((fila) =>
             Effect.gen(function* () {
               const ouvinte = (notificacao: Notificacao) => {
-                Queue.offerUnsafe(fila, notificacao);
+                Queue.offerUnsafe(fila, apresentarAviso(notificacao));
               };
               yield* Effect.acquireRelease(
                 Effect.sync(() => {
@@ -623,7 +647,7 @@ export const criarMockNotificacoes = (
                   }),
                 );
               for (const item of itens.slice(indice + 1))
-                Queue.offerUnsafe(fila, item);
+                Queue.offerUnsafe(fila, apresentarAviso(item));
             }),
           );
           return streamToEventIterator(Stream.toReadableStream(avisos));
