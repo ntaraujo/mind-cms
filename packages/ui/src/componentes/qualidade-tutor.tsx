@@ -87,7 +87,6 @@ const faseEmPalavras: Readonly<Record<CasoJulgado["fases"][number], string>> = {
   crise: "regra de crise",
   busca: "busca nas aulas",
   reranqueamento: "reordenação dos trechos",
-  decisao: "decisão",
   resposta: "resposta",
   gravacao: "gravação",
 };

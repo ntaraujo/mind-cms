@@ -1,5 +1,4 @@
 import type {
-  AulaId,
   AvaliacaoTutor,
   ContextoAutenticado,
   ConversaTutor,
@@ -72,26 +71,7 @@ export interface ArmazenamentoTutorPorta {
     contexto: ContextoAutenticado,
     autorizacao: AutorizacaoIndiceTutor,
     vetor: number[],
-    aulaAberta: AulaId | null,
-  ) => Effect.Effect<
-    {
-      readonly fontes: readonly FonteTutor[];
-      readonly aulaAberta: string | null;
-    },
-    FalhaArmazenamentoTutor
-  >;
-  readonly listarTrechos: (
-    contexto: ContextoAutenticado,
-    autorizacao: AutorizacaoIndiceTutor,
-    aulaAberta: AulaId | null,
-    limite: number,
-  ) => Effect.Effect<
-    {
-      readonly fontes: readonly FonteTutor[];
-      readonly aulaAberta: string | null;
-    },
-    FalhaArmazenamentoTutor
-  >;
+  ) => Effect.Effect<readonly FonteTutor[], FalhaArmazenamentoTutor>;
   readonly gravarResposta: (
     contexto: ContextoAutenticado,
     resposta: {
