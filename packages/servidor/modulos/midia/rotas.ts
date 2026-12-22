@@ -129,6 +129,7 @@ export const criarRotasMidia = (
                     autorizarCatalogo,
                   ),
                 ),
+                Effect.timeout("10 seconds"),
                 Effect.mapError((cause) => {
                   if (cause instanceof AutorizacaoCatalogoIndisponivel) {
                     return errors.AUTORIZACAO_CATALOGO_INDISPONIVEL({ cause });

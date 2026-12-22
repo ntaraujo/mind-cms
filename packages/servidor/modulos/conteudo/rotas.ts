@@ -131,6 +131,7 @@ export const criarRotasConteudo = (
           executarEfeito(context, errors, "leitura", (tx) =>
             leitura(tx).aula(input.aulaId),
           ).pipe(
+            Effect.timeout("10 seconds"),
             Effect.flatMap(({ aula, curso, modulo, anterior, proxima }) =>
               apresentarAula(aula, (id) => lerMidia(context, id)).pipe(
                 Effect.map((apresentada) => ({
@@ -151,7 +152,7 @@ export const criarRotasConteudo = (
           Effect.runPromise(
             executarEfeito(context, errors, "leitura", (tx) =>
               leitura(tx).autorizarMidia(input.arquivosIds),
-            ),
+            ).pipe(Effect.timeout("10 seconds")),
             { signal },
           ),
       ),

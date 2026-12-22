@@ -206,7 +206,7 @@ export const criarLeiturasMockConteudo = (
             return input.arquivosIds.filter((arquivoId) =>
               autorizados.has(arquivoId),
             );
-          }),
+          }).pipe(Effect.timeout("10 seconds")),
           { signal },
         ),
     ),
