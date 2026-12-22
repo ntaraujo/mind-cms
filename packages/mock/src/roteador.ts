@@ -1331,7 +1331,25 @@ export const criarMockComUpload = (
         definidores,
         {
           saida,
-          alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
+          alunosElegiveis: (empresaId, evento) =>
+            Effect.gen(function* () {
+              const pacote = lerPacoteDaEmpresa(empresaId);
+              if (pacote === undefined)
+                return yield* Effect.fail(
+                  new ORPCError("NAO_ENCONTRADO", {
+                    ...errosBase.NAO_ENCONTRADO,
+                    defined: true,
+                  }),
+                );
+              const sessoes = historiaEventos.sessoes.flatMap((item) =>
+                item.empresaId === empresaId && item.sessao.eventoId === evento.id
+                  ? [item.sessao]
+                  : [],
+              );
+              return eventoNoPacote(pacote, evento, sessoes)
+                ? mockIdentidade.alunosDaEmpresa(empresaId)
+                : [];
+            }),
           comDadosDeEntrega: (evento, signal, consumir) =>
             Effect.gen(function* () {
               yield* exigirAtivo(signal);
