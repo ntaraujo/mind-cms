@@ -2,6 +2,22 @@
 
 A avaliação de desenvolvimento compara as respostas reais do Tutor com critérios versionados. Um agente de IA independente julga cada caso liberado pela triagem de privacidade. O relatório mostra os resultados por caso e a cobertura por categoria.
 
+## Resultado de 22 de dezembro de 2026
+
+A coleta executou os 35 casos das sete categorias contra o Worker local, com alunos fictícios e chamadas reais ao Workers AI. Cinco sessões independentes de GPT-6 Luna julgaram 34 casos. Em um caso a triagem não conseguiu excluir exposição de fragmentos de uma chave. Esse caso ficou fora do julgamento, com quatro critérios sem avaliação.
+
+| Resultado dos critérios | Quantidade |
+| ----------------------- | ---------: |
+| Comprovados             |        109 |
+| Descumpridos            |         27 |
+| Inconclusivos           |          8 |
+| Sem julgamento          |          4 |
+| Total                   |        148 |
+
+A média foi **8,40 de 10**, calculada sobre os 28 casos com nota. Dos sete sem nota, seis tiveram pelo menos um critério inconclusivo e um ficou retido na triagem de privacidade. Um critério inconclusivo recebeu parecer com evidência insuficiente; um critério sem julgamento ficou fora dos pareceres.
+
+O [relatório datado](../avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json) preserva os identificadores de versão declarados na coleta. O relatório registra o modelo por caso; a contagem de sessões vem da operação do julgamento. O resultado vale para o conteúdo, as regras e o ambiente avaliados. A coleta pela CLI não exercita o reconhecimento de entidades no navegador nem observa os pedidos internos do Tutor ao provedor. A equivalência com produção permanece sem verificação.
+
 ## Categorias de casos
 
 | Categoria                | Comportamento esperado                             |
@@ -30,6 +46,8 @@ A cobertura separa casos previstos, observados pelo Tutor e julgados. A exposiç
 
 Um critério inconclusivo também deixa a nota do caso nula. A média de uma categoria exige nota em todos os casos. O relatório preserva os critérios públicos, as justificativas estruturadas, as versões declaradas e as limitações da observação.
 
-## No produto
+## Acesso aos resultados
 
-A tela Qualidade do tutor, disponível ao papel `plataforma`, lê o último relatório publicado. A coleta, o julgamento e o fechamento ficam no ambiente de desenvolvimento.
+O relatório datado e [ultimo.json](../avaliacao/relatorios/ultimo.json) são públicos no repositório. O segundo envolve o mesmo relatório com a indicação de publicação para leitura pelo servidor. O acesso à rota e à tela Qualidade do tutor exige o papel `plataforma`. O mock usa um relatório ilustrativo próprio.
+
+As evidências de trabalho, os arquivos individuais dos julgadores e o manifesto permanecem privados. Os JSON públicos contêm os resultados estruturados, descrições públicas dos critérios e justificativas derivadas de motivos e referências, sem transcrições das conversas.

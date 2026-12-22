@@ -82,6 +82,8 @@ os arquivos originais da coleta.
 Após a validação, a CLI grava um relatório datado em `avaliacao/relatorios/`
 e atualiza `avaliacao/relatorios/ultimo.json` com o contrato
 `leituraRelatorioTutorSchema`. Revise e versione somente esses dois arquivos.
+Ambos são públicos no repositório. A restrição ao papel `plataforma` vale para
+a rota e a tela do produto. Veja o [resultado da avaliação local](../docs/avaliacao-tutor.md).
 O diretório privado permanece fora da publicação. Após a reserva de publicação,
 uma falha de gravação exige nova rodada. Uma falha na atualização de
 `ultimo.json` preserva a leitura anterior e pode deixar o arquivo datado ou

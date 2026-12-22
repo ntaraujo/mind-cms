@@ -101,7 +101,13 @@ O BGE-M3 vetoriza a consulta. O pgvector recupera até oito trechos autorizados;
 
 > Termine cada parágrafo com as chaves exatas das evidências que o sustentam, cada uma entre colchetes, como [c0][c3]. Nunca invente chaves, links, referências ou evidências.
 
-**Avaliação.** A [ferramenta versionada](avaliacao/) reúne os casos e a rubrica. A [rodada com GPT-OSS 120B](https://github.com/ntaraujo/mind-cms/issues/271) parou em `aula-04` por um parecer inválido, sem gerar relatório. A [decisão #272](https://github.com/ntaraujo/mind-cms/issues/272) separou a coleta de respostas reais do julgamento. O procedimento em preparação prevê que [GPT-6 Luna](https://github.com/ntaraujo/mind-cms/issues/272#issuecomment-7940285673) avalie as evidências sanitizadas de forma independente.
+### Avaliação do Tutor
+
+Na [rodada de 22/12/2026](avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json), o Worker local usou o Workers AI real. O Tutor respondeu aos 35 casos. Cinco sessões independentes de GPT-6 Luna julgaram 34 deles. A triagem de privacidade foi inconclusiva em um caso e impediu seu envio ao julgador.
+
+**Média: 8,40/10 nos 28 casos com nota.** Sete ficaram sem nota: seis por julgamento inconclusivo e um pela triagem de privacidade. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
+
+Os resultados descrevem a configuração local avaliada. O ambiente de produção pode apresentar resultados diferentes. O [relatório mais recente](avaliacao/relatorios/ultimo.json) e o arquivo datado são públicos no repositório. No produto, a tela **Qualidade do tutor** exige o papel `plataforma`. Consulte os [resultados e limites](docs/avaliacao-tutor.md) e o [procedimento de avaliação](avaliacao/README.md).
 
 ## Prompts usados no desenvolvimento
 

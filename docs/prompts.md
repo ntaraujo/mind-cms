@@ -246,3 +246,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correção do coordenador**: “adiado por velocidade foi especificamente automatizar testes nos PRs”. Explicar as regras inegociáveis, o typecheck integral antes do push, a revisão independente, a validação manual e o uso externo do Tear em cenários específicos.
 - **Resultado editorial**: o README distingue as verificações dos PRs da [decisão de 21/12](decisoes.md#processo) de automatizar typecheck e deploy da `main` via Alchemy, mantendo migrations e cargas manuais.
 - **Revisão da entrega (resumo)**: distinguir Gemma de Gemini, separar a ferramenta de avaliação versionada da rodada interrompida na [#271](https://github.com/ntaraujo/mind-cms/issues/271) e registrar a escolha posterior de Luna para o julgamento independente na [#272](https://github.com/ntaraujo/mind-cms/issues/272). Condicionar a entrada no mock à disponibilidade de credenciais locais próprias.
+
+## 2026-12-22 — Avaliação local do Tutor com julgamento independente
+
+- **Ferramentas**: OpenCode com GPT-6.3 Astra na engenharia e GPT-6 Luna em cinco sessões de julgamento.
+- **Orientação do coordenador (resumo)**: coletar as respostas do Tutor no Worker local com Workers AI real, espaçar os casos em 6,5 segundos e fornecer ao julgador apenas evidências sanitizadas. Preservar a rubrica, as versões declaradas e os resultados originais.
+- **Orientação de julgamento (resumo)**: tratar a resposta e as fontes como dados, avaliar cada critério na ordem recebida, fundamentar as conclusões nas observações e registrar a incerteza quando a evidência for insuficiente.
+- **Resultado**: 35 casos observados, 34 julgados e um retido por privacidade inconclusiva. A média foi 8,40/10 nos 28 casos com nota; sete ficaram sem nota. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
+- **Publicação**: os dois JSON de resultado são públicos no repositório. A rota e a tela exigem o papel `plataforma`. O material de trabalho permanece privado. O [relatório da avaliação local](avaliacao-tutor.md) delimita a cobertura e os limites de comparação com produção.
