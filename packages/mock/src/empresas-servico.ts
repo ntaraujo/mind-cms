@@ -9,7 +9,7 @@ import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
 import type { criarDefinidores } from "./contexto";
-import type { EmpresasMock } from "./empresas";
+import { pacoteDaEmpresa, type EmpresasMock } from "./empresas";
 
 export const criarMockPacoteVigentePorFato = (
   comServico: ReturnType<typeof criarDefinidores>["comServico"],
@@ -75,7 +75,7 @@ export const criarMockPacoteVigentePorFato = (
           const empresa = empresas.get(vinculo.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
-          return empresa.pacote;
+          return pacoteDaEmpresa(empresa.pacote);
         }),
       );
     },

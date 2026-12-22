@@ -79,7 +79,7 @@ export const empresasIniciais: readonly Empresa[] = [
 
 export type EmpresasMock = Map<EmpresaId, Empresa>;
 
-const pacoteDaEmpresa = ({ jornadas, cursos }: Empresa["pacote"]) => ({
+export const pacoteDaEmpresa = ({ jornadas, cursos }: Empresa["pacote"]) => ({
   jornadas: [...jornadas],
   cursos: [...cursos],
 });
