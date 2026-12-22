@@ -1,5 +1,15 @@
-import { useState, type ReactNode } from "react";
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  useContext,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  Link,
+  useRouteContext,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import {
   Building2,
   CalendarDays,
@@ -30,6 +40,8 @@ import {
 } from "@/componentes/projecao-notificacoes";
 import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
+import { executar } from "@/lib/chamada";
+import { SaidaVideo } from "@/lib/progresso-video";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import { cn } from "@/lib/utils";
 
@@ -193,13 +205,24 @@ export function MenuDaConta({
   posicao: "topo" | "lateral";
 }) {
   const router = useRouter();
+  const video = useContext(SaidaVideo);
   const sair = async () => {
-    const resultado = await chamar(cliente.identidade.sair());
+    if (video !== null) {
+      if (video.saindo()) return;
+      const preparo = await chamar(video.preparar());
+      if (!preparo.ok)
+        aoFalhar(`Falha ao registrar o avanço: ${preparo.mensagem}`);
+    }
+    const resultado = await executar((signal) =>
+      cliente.identidade.sair(undefined, { signal }),
+    );
     if (!resultado.ok) {
+      video?.liberar();
       aoFalhar(`Não conseguimos sair: ${resultado.mensagem}`);
       return;
     }
     await router.navigate({ to: "/entrar" });
+    video?.encerrar();
   };
   return (
     <DropdownMenu>
@@ -280,14 +303,17 @@ export function EstruturaAluno({
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
-  const [erro, setErro] = useState<string | null>(null);
   const [tutorAberto, setTutorAberto] = useState(false);
   const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
   const projecao = useProjecao(cliente);
+  const { acesso, filaProgressoVideo } = useRouteContext({ from: "/_aluno" });
+  if (!acesso.ok) throw acesso.erro;
+  const video = filaProgressoVideo.saida(acesso.sessao);
+  const erro = useSyncExternalStore(video.assinar, video.aviso, video.aviso);
 
-  return (
+  const estrutura = (
     <ProvedorNotificacoes valor={projecao}>
       <div
         className={cn(
@@ -350,7 +376,7 @@ export function EstruturaAluno({
               sessao={sessao}
               cliente={cliente}
               atalhos={painel}
-              aoFalhar={setErro}
+              aoFalhar={video.avisar}
               posicao="lateral"
             />
           </div>
@@ -375,7 +401,7 @@ export function EstruturaAluno({
                 sessao={sessao}
                 cliente={cliente}
                 atalhos={atalhosDoCelular}
-                aoFalhar={setErro}
+                aoFalhar={video.avisar}
                 posicao="topo"
               />
             </div>
@@ -441,4 +467,5 @@ export function EstruturaAluno({
       </div>
     </ProvedorNotificacoes>
   );
+  return <SaidaVideo value={video}>{estrutura}</SaidaVideo>;
 }

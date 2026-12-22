@@ -260,3 +260,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Orientação de julgamento (resumo)**: tratar a resposta e as fontes como dados, avaliar cada critério na ordem recebida, fundamentar as conclusões nas observações e registrar a incerteza quando a evidência for insuficiente.
 - **Resultado**: 35 casos observados, 34 julgados e um retido por privacidade inconclusiva. A média foi 8,40/10 nos 28 casos com nota; sete ficaram sem nota. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
 - **Publicação**: os dois JSON de resultado são públicos no repositório. A rota e a tela exigem o papel `plataforma`. O material de trabalho permanece privado. O [relatório da avaliação local](avaliacao-tutor.md) delimita a cobertura e os limites de comparação com produção.
+
+## 2026-12-22 - Avanço de vídeo ao sair (#288)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Direção do coordenador (resumo)**: registrar o trecho final antes de sair da conta, preservar a saída em caso de falha ou prazo e manter a causa junto à aula do titular. Coordenar com a #286, que trata da apresentação após a confirmação. QA manual com o coordenador.
