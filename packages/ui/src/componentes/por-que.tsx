@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/componentes/ui/dialog";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 
 type Explicacao =
   | { readonly fase: "fechada" }
@@ -64,11 +65,12 @@ export function PorQueEstouVendo({
     }
     setExplicacao({ fase: "carregando" });
     const resultado = await chamar(
-      cliente.privacidade.explicarItem({
-        itemId,
-        camada: origem.camada,
-        textoVisivel: origem.textoVisivel,
-      }),
+      comPrazo(40_000, "Prazo excedido ao carregar a explicação", (signal) =>
+        cliente.privacidade.explicarItem(
+          { itemId, camada: origem.camada, textoVisivel: origem.textoVisivel },
+          { signal },
+        ),
+      ),
     );
     if (!resultado.ok) {
       console.error(`Explicação do item ${itemId}: ${resultado.mensagem}`);

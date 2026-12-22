@@ -23,6 +23,7 @@ import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 import { PorQueEstouVendo } from "@/componentes/por-que";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 
 import { rotuloAvanco } from "../../componentes/curso";
 import { EstadoVazio, TelaErro } from "../../componentes/estados";
@@ -60,9 +61,13 @@ export const Route = createFileRoute("/_aluno/inicio")({
       cliente.recomendacao.inicio(),
       cliente.conteudo.catalogo(),
       cliente.progresso.meu(),
-      cliente.recomendacao.perfilInicial(),
+      comPrazo(40_000, "Prazo excedido ao carregar o perfil", (signal) =>
+        cliente.recomendacao.perfilInicial(undefined, { signal }),
+      ),
       lerEncontrosDosCursos(cliente),
-      cliente.bemEstar.questionarioAtivo(),
+      comPrazo(40_000, "Prazo excedido ao carregar o check-in", (signal) =>
+        cliente.bemEstar.questionarioAtivo(undefined, { signal }),
+      ),
     ]);
     // Com o perfil pendente, a primeira parada é ele, em tela cheia, até a
     // pessoa responder ou pular neste navegador.
@@ -77,13 +82,17 @@ export const Route = createFileRoute("/_aluno/inicio")({
         jornadaComEncontros(item, encontros),
       ),
     };
+    const { proximoEvento } = inicio;
     const leituraIngresso =
-      inicio.proximoEvento === null
+      proximoEvento === null
         ? null
         : await chamar(
-            cliente.eventosAoVivo.ingresso({
-              eventoId: inicio.proximoEvento.evento.id,
-            }),
+            comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
+              cliente.eventosAoVivo.ingresso(
+                { eventoId: proximoEvento.evento.id },
+                { signal },
+              ),
+            ),
           );
     // Sem presença confirmada, o Eventos ao vivo responde que não há
     // ingresso; qualquer outra falha é a falha desta tela.
@@ -312,7 +321,9 @@ function InicioCarregado({
     setConfirmando(true);
     setErroPresenca(null);
     const resultado = await chamar(
-      cliente.eventosAoVivo.inscrever({ eventoId }),
+      comPrazo(40_000, "Prazo excedido ao confirmar presença", (signal) =>
+        cliente.eventosAoVivo.inscrever({ eventoId }, { signal }),
+      ),
     );
     setConfirmando(false);
     if (!resultado.ok) {
