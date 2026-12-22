@@ -104,7 +104,9 @@ export interface PublicadorEventos {
 
 export const criarReceptorDesfechos = () => {
   const desfechos: DesfechoEvento[] = [];
+  let decidido = false;
   const receber: ReceptorDesfecho = (desfecho) => {
+    if (decidido) return relatar(desfecho);
     desfechos.push(desfecho);
   };
   const falhas = () =>
@@ -115,31 +117,33 @@ export const criarReceptorDesfechos = () => {
           Result.isFailure(item.publicacao) ||
           Result.isFailure(item.registro)),
     );
-  const decidir = () => {
-    for (const item of desfechos) {
-      if (item.estado === "ja_aceita") continue;
-      const referencia = { eventoId: item.eventoId };
-      if (item.estado === "preparacao_falhou") {
-        console.error("FalhaPreparacaoPublicacao", referencia);
-      } else if (item.estado === "prazo_topico") {
-        console.error("PrazoPublicacao", referencia);
-      } else if (Result.isFailure(item.publicacao)) {
-        console.error(
-          Cause.isTimeoutError(item.publicacao.failure.causa.causa)
-            ? "PrazoPublicacao"
-            : "FalhaPublicacao",
-          referencia,
-        );
-      }
-      if (Result.isFailure(item.registro)) {
-        console.error(
-          Cause.isTimeoutError(item.registro.failure.causa)
-            ? "PrazoRegistroDesfecho"
-            : "FalhaRegistroDesfecho",
-          referencia,
-        );
-      }
+  const relatar = (item: DesfechoEvento) => {
+    if (item.estado === "ja_aceita") return;
+    const referencia = { eventoId: item.eventoId };
+    if (item.estado === "preparacao_falhou") {
+      console.error("FalhaPreparacaoPublicacao", referencia);
+    } else if (item.estado === "prazo_topico") {
+      console.error("PrazoPublicacao", referencia);
+    } else if (Result.isFailure(item.publicacao)) {
+      console.error(
+        Cause.isTimeoutError(item.publicacao.failure.causa.causa)
+          ? "PrazoPublicacao"
+          : "FalhaPublicacao",
+        referencia,
+      );
     }
+    if (Result.isFailure(item.registro)) {
+      console.error(
+        Cause.isTimeoutError(item.registro.failure.causa)
+          ? "PrazoRegistroDesfecho"
+          : "FalhaRegistroDesfecho",
+        referencia,
+      );
+    }
+  };
+  const decidir = () => {
+    decidido = true;
+    for (const item of desfechos) relatar(item);
   };
   return { receber, falhas, decidir };
 };
@@ -206,7 +210,7 @@ export const publicarEventosPosCommit = (
                 ]
               : [],
           );
-          const falhas = yield* Effect.forEach(
+          const registrarFalhas = Effect.forEach(
             preparacoes.flatMap(({ fato, resultado }) =>
               Result.isFailure(resultado)
                 ? [{ fato, causa: resultado.failure }]
@@ -231,73 +235,81 @@ export const publicarEventosPosCommit = (
               ),
             { concurrency: "unbounded" },
           );
-          if (prontos.length === 0) return [...aceitos, ...falhas];
-          const restante = prazo - Date.now();
-          if (restante <= 0) {
-            const expirados = yield* Effect.forEach(
+          if (prontos.length === 0)
+            return [...aceitos, ...(yield* registrarFalhas)];
+          const enviarProntos = Effect.gen(function* () {
+            const restante = prazo - Date.now();
+            if (restante <= 0) {
+              const expirados = yield* Effect.forEach(
+                prontos,
+                (fato) =>
+                  fato.registrarDesfecho("prazo").pipe(
+                    Effect.timeout("30 seconds"),
+                    Effect.catchTag("TimeoutError", (causa) =>
+                      Effect.fail(new FalhaRegistroDesfecho({ causa })),
+                    ),
+                    Effect.result,
+                    Effect.map((registro) => ({
+                      estado: "prazo_topico" as const,
+                      eventoId: fato.evento.id,
+                      tipo,
+                      expiraEm,
+                      registro,
+                    })),
+                  ),
+                { concurrency: "unbounded" },
+              );
+              return expirados;
+            }
+            const publicacao = yield* publicador
+              .publicarTopico(
+                tipo,
+                prontos.map((fato) => fato.evento),
+              )
+              .pipe(
+                Effect.timeout(restante),
+                Effect.catchTag("TimeoutError", (causa) =>
+                  Effect.fail(new ErroPublicacao({ tipo, causa })),
+                ),
+                Effect.mapError(
+                  (causa) =>
+                    new FalhaPublicacaoTopico({
+                      tipo,
+                      eventos: prontos.map((fato) => fato.evento.id),
+                      causa,
+                    }),
+                ),
+                Effect.result,
+              );
+            const desfecho = Result.isFailure(publicacao)
+              ? Cause.isTimeoutError(publicacao.failure.causa.causa)
+                ? "prazo"
+                : "falhou"
+              : "aceita";
+            const enviados = yield* Effect.forEach(
               prontos,
               (fato) =>
-                fato.registrarDesfecho("prazo").pipe(
+                fato.registrarDesfecho(desfecho).pipe(
                   Effect.timeout("30 seconds"),
                   Effect.catchTag("TimeoutError", (causa) =>
                     Effect.fail(new FalhaRegistroDesfecho({ causa })),
                   ),
                   Effect.result,
                   Effect.map((registro) => ({
-                    estado: "prazo_topico" as const,
+                    estado: "publicado" as const,
                     eventoId: fato.evento.id,
                     tipo,
                     expiraEm,
+                    publicacao,
                     registro,
                   })),
                 ),
               { concurrency: "unbounded" },
             );
-            return [...aceitos, ...falhas, ...expirados];
-          }
-          const publicacao = yield* publicador
-            .publicarTopico(
-              tipo,
-              prontos.map((fato) => fato.evento),
-            )
-            .pipe(
-              Effect.timeout(restante),
-              Effect.catchTag("TimeoutError", (causa) =>
-                Effect.fail(new ErroPublicacao({ tipo, causa })),
-              ),
-              Effect.mapError(
-                (causa) =>
-                  new FalhaPublicacaoTopico({
-                    tipo,
-                    eventos: prontos.map((fato) => fato.evento.id),
-                    causa,
-                  }),
-              ),
-              Effect.result,
-            );
-          const desfecho = Result.isFailure(publicacao)
-            ? Cause.isTimeoutError(publicacao.failure.causa.causa)
-              ? "prazo"
-              : "falhou"
-            : "aceita";
-          const enviados = yield* Effect.forEach(
-            prontos,
-            (fato) =>
-              fato.registrarDesfecho(desfecho).pipe(
-                Effect.timeout("30 seconds"),
-                Effect.catchTag("TimeoutError", (causa) =>
-                  Effect.fail(new FalhaRegistroDesfecho({ causa })),
-                ),
-                Effect.result,
-                Effect.map((registro) => ({
-                  estado: "publicado" as const,
-                  eventoId: fato.evento.id,
-                  tipo,
-                  expiraEm,
-                  publicacao,
-                  registro,
-                })),
-              ),
+            return enviados;
+          });
+          const [enviados, falhas] = yield* Effect.all(
+            [enviarProntos, registrarFalhas],
             { concurrency: "unbounded" },
           );
           return [...aceitos, ...falhas, ...enviados];

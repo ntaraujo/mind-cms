@@ -100,7 +100,10 @@ export const prazoDaPreparacaoFalha = (
   publicacao: Extract<DesfechoEvento, { estado: "preparacao_falhou" }>,
 ) => {
   const causa = publicacao.causa.causa;
-  if (causa instanceof PrazoPreparacaoPublicacao)
+  if (
+    Result.isSuccess(publicacao.registro) ||
+    causa instanceof PrazoPreparacaoPublicacao
+  )
     return { origem: "sem_prazo" as const, expiraEm: null };
   if (causa instanceof DisputaPreparacaoPublicacao) {
     if (causa.estado === "em_curso" && causa.expiraEm !== null)
