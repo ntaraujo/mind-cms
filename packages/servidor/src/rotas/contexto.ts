@@ -1,4 +1,5 @@
 import type {
+  EventoDominio,
   ClienteContrato,
   EntradaAuditoriaServico,
   ContextoAutenticado,
@@ -10,11 +11,11 @@ import type {
   ContractProcedure,
   Meta,
   RotaMarcada,
-  errosBase,
 } from "@mind/contrato";
 import {
   FalhaNegacaoAuditada,
-  recursosComAuditoriaNaBorda,
+  errosBase,
+  marcaAuditoria,
   eventoDominioIdSchema,
 } from "@mind/contrato";
 import { implement, type MiddlewareNextFn, ORPCError } from "@orpc/server";
@@ -43,7 +44,9 @@ export interface ResolvedorContextos {
  */
 export type AutorizarAcesso = (
   contexto: ContextoAutenticado,
-  recurso: string,
+  politica: RotaMarcada<"autenticado">[typeof marcaAuditoria] & {
+    readonly negativa: "dominio";
+  },
   permitido: boolean,
 ) => Effect.Effect<void, ORPCError<string, unknown>>;
 
@@ -119,103 +122,135 @@ export const criarNegacaoIndexacao =
         }),
     }).pipe(Effect.andThen(Effect.fail(negacao)));
 
-export const criarDefinidoresAuditados = (
-  resolver: ResolvedorContextos,
+export const criarDefinidoresInternos = (resolver: ResolvedorContextos) => ({
+  comServico: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"servico">,
+  ) =>
+    implement(rota)
+      .$context<ContextoInicialServico>()
+      .use(({ context, errors, next }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const servico =
+              context.capacidadeServico === null
+                ? null
+                : resolver.servico(context.capacidadeServico);
+            if (servico === null) {
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            }
+            return yield* seguir(() => next({ context: servico }));
+          }),
+        ),
+      ),
+  publica: <
+    I extends AnySchema,
+    O extends AnySchema,
+    E extends typeof errosBase,
+    M extends Meta,
+  >(
+    rota: ContractProcedure<I, O, E, M> & RotaMarcada<"publico">,
+  ) => implement(rota).$context<ContextoInicialServico>(),
+});
+const registrarAcesso = (
   abrirBanco: Effect.Effect<BancoComContexto>,
+  empresaId: ContextoAutenticado["empresaId"],
+  payload: Extract<
+    EventoDominio,
+    { tipo: "auditoria.registro_solicitado" }
+  >["payload"],
+) => {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const banco = yield* abrirBanco;
+      yield* banco.executar({ empresaId, usuarioId: payload.usuarioId }, (tx) =>
+        tx.registrarEvento({
+          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+          tipo: "auditoria.registro_solicitado",
+          versao: 1,
+          empresa: empresaId,
+          ocorridoEm: new Date().toISOString(),
+          payload,
+        }),
+      );
+    }),
+  );
+};
+const falhaDoRegistro =
+  (negacao: Error) =>
+  <E>(erro: E) =>
+    new ORPCError("INTERNAL_SERVER_ERROR", {
+      cause: new AggregateError(
+        [negacao, erro],
+        "Falha ao auditar acesso negado",
+      ),
+    });
+
+export const recusarComAuditoria = <F extends Error, E, R>(
+  negacao: F,
+  registrar: Effect.Effect<void, E, R>,
 ) =>
-  definir(resolver, (contexto, recurso, causa) => {
-    const empresaId = contexto.empresaId;
-    const usuarioId = "usuarioId" in contexto ? contexto.usuarioId : null;
-    return Effect.scoped(
-      Effect.gen(function* () {
-        const banco = yield* abrirBanco;
-        yield* banco.executar({ empresaId, usuarioId }, (tx) =>
-          tx.registrarEvento({
-            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-            tipo: "auditoria.registro_solicitado",
-            versao: 1,
-            empresa: empresaId,
-            ocorridoEm: new Date().toISOString(),
-            payload: { usuarioId, acao: "acesso_negado", recurso },
-          }),
-        );
-      }),
-    ).pipe(
+  registrar.pipe(
+    Effect.mapError(falhaDoRegistro(negacao)),
+    Effect.andThen(Effect.fail(negacao)),
+  );
+
+export const criarAutorizacao =
+  (abrirBanco: Effect.Effect<BancoComContexto>): AutorizarAcesso =>
+  (contexto, { recurso, leitura }, permitido) => {
+    const { empresaId, usuarioId } = contexto;
+    if (!permitido)
+      return recusarComAuditoria(
+        new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO),
+        registrarAcesso(abrirBanco, empresaId, {
+          usuarioId,
+          recurso,
+          acao: "acesso_negado",
+        }),
+      );
+    if (leitura !== "autorizacao") return Effect.void;
+    return registrarAcesso(abrirBanco, empresaId, {
+      usuarioId,
+      recurso,
+      acao: "leitura_sensivel",
+    }).pipe(
       Effect.mapError(
-        (erroAuditoria) =>
-          new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new AggregateError(
-              [causa, erroAuditoria],
-              "Falha ao auditar acesso negado",
-            ),
-          }),
+        (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
       ),
     );
-  });
+  };
 
-export const criarDefinidores = (resolver: ResolvedorContextos) =>
-  definir(resolver, "dominio");
-
-const definir = (
+export const criarDefinidores = (
   resolver: ResolvedorContextos,
-  auditoria:
-    | "dominio"
-    | ((
-        contexto: ContextoAutenticado | ContextoChaveApi,
-        recurso: string,
-        causa: ORPCError<string, unknown>,
-      ) => Effect.Effect<void, ORPCError<string, unknown>>),
+  abrirBanco: Effect.Effect<BancoComContexto>,
 ) => {
   const auditar = (
     contexto: ContextoAutenticado | ContextoChaveApi,
-    rota: object,
-  ) =>
-    Effect.tapError((causa: unknown) => {
-      if (
-        auditoria === "dominio" ||
-        !(causa instanceof ORPCError) ||
-        causa.code !== "SEM_PERMISSAO"
-      )
-        return Effect.void;
-      const recurso = recursosComAuditoriaNaBorda.get(rota);
-      return recurso === undefined
-        ? Effect.void
-        : auditoria(contexto, recurso, causa);
-    });
+    rota: RotaMarcada<"autenticado" | "chave-api" | "sessao-ou-chave-api">,
+  ) => {
+    const { negativa, recurso } = rota[marcaAuditoria];
+    return <A, E>(operacao: Effect.Effect<A, E>) =>
+      Effect.gen(function* () {
+        if (negativa === "dominio") return yield* operacao;
+        return yield* operacao.pipe(
+          Effect.tapError((causa) => {
+            if (!(causa instanceof ORPCError) || causa.code !== "SEM_PERMISSAO")
+              return Effect.void;
+            return registrarAcesso(abrirBanco, contexto.empresaId, {
+              usuarioId: "usuarioId" in contexto ? contexto.usuarioId : null,
+              recurso,
+              acao: "acesso_negado",
+            }).pipe(Effect.mapError(falhaDoRegistro(causa)));
+          }),
+        );
+      });
+  };
   return {
-    comServico: <
-      I extends AnySchema,
-      O extends AnySchema,
-      E extends typeof errosBase,
-      M extends Meta,
-    >(
-      rota: ContractProcedure<I, O, E, M> & RotaMarcada<"servico">,
-    ) =>
-      implement(rota)
-        .$context<ContextoInicialServico>()
-        .use(({ context, errors, next }) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const servico =
-                context.capacidadeServico === null
-                  ? null
-                  : resolver.servico(context.capacidadeServico);
-              if (servico === null) {
-                return yield* Effect.fail(errors.NAO_AUTENTICADO());
-              }
-              return yield* seguir(() => next({ context: servico }));
-            }),
-          ),
-        ),
-    publica: <
-      I extends AnySchema,
-      O extends AnySchema,
-      E extends typeof errosBase,
-      M extends Meta,
-    >(
-      rota: ContractProcedure<I, O, E, M> & RotaMarcada<"publico">,
-    ) => implement(rota).$context<ContextoInicialServico>(),
-
+    ...criarDefinidoresInternos(resolver),
     autenticada: <
       I extends AnySchema,
       O extends AnySchema,
@@ -232,6 +267,19 @@ const definir = (
               const contexto = yield* resolver.autenticado();
               if (contexto === null) {
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
+              }
+              const politica = rota[marcaAuditoria];
+              if (politica.leitura === "borda") {
+                yield* registrarAcesso(abrirBanco, contexto.empresaId, {
+                  usuarioId: contexto.usuarioId,
+                  acao: "leitura_sensivel",
+                  recurso: politica.recurso,
+                }).pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+                  ),
+                );
               }
               return yield* seguir(() => next({ context: contexto })).pipe(
                 auditar(contexto, rota),
@@ -296,7 +344,9 @@ const definir = (
                 }
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
               });
-              return yield* seguir(() => next({ context: { credencial } }));
+              return yield* seguir(() =>
+                next({ context: { credencial } }),
+              ).pipe(auditar(credencial.contexto, rota));
             }),
           ),
         ),

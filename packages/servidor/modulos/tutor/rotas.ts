@@ -1,5 +1,6 @@
 import {
   contrato,
+  marcaAuditoria,
   type ClienteContrato,
   type ContextoAutenticado,
   type ConversaTutor,
@@ -137,7 +138,7 @@ export const criarRotasTutor = (
         return Effect.runPromise(
           autorizar(
             context,
-            "tutor.buscarCursos",
+            contrato.tutor.buscarCursos[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
@@ -157,9 +158,11 @@ export const criarRotasTutor = (
       const autorizacao = autorizarConfirmacaoIndexacaoTutor(context);
       return Effect.runPromise(
         autorizacao === null
-          ? autorizar(context, "tutor.situacaoIndexacaoAula", false).pipe(
-              Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
-            )
+          ? autorizar(
+              context,
+              contrato.tutor.situacaoIndexacaoAula[marcaAuditoria],
+              false,
+            ).pipe(Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())))
           : dependencias.armazenamento
               .confirmarIndexacaoAula(autorizacao, input)
               .pipe(
@@ -174,7 +177,7 @@ export const criarRotasTutor = (
         return Effect.runPromise(
           autorizar(
             context,
-            "tutor.perguntar",
+            contrato.tutor.perguntar[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.map(() =>
@@ -193,7 +196,7 @@ export const criarRotasTutor = (
         return Effect.runPromise(
           autorizar(
             context,
-            "tutor.historico",
+            contrato.tutor.historico[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
@@ -215,7 +218,7 @@ export const criarRotasTutor = (
         return Effect.runPromise(
           autorizar(
             context,
-            "tutor.avaliarResposta",
+            contrato.tutor.avaliarResposta[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
@@ -240,7 +243,7 @@ export const criarRotasTutor = (
         return Effect.runPromise(
           autorizar(
             context,
-            "tutor.apagarConversa",
+            contrato.tutor.apagarConversa[marcaAuditoria],
             context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(

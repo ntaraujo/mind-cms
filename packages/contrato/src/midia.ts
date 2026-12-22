@@ -172,19 +172,44 @@ export const verificarGravacaoSchema = z.strictObject({
 export type VerificarGravacao = z.infer<typeof verificarGravacaoSchema>;
 
 export const midiaContrato = {
-  verificarGravacao: rotaAutenticada((base) =>
-    base.input(verificarGravacaoSchema).output(z.null()),
+  verificarGravacao: rotaAutenticada(
+    {
+      recurso: "midia.verificarGravacao",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(verificarGravacaoSchema).output(z.null()),
   ),
-  pedirUrlUpload: rotaAutenticada((base) =>
-    base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
+  pedirUrlUpload: rotaAutenticada(
+    {
+      recurso: "midia.pedirUrlUpload",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.input(pedirUrlUploadEntradaSchema).output(pedirUrlUploadSaidaSchema),
   ),
-  confirmarUpload: rotaAutenticada((base) =>
-    base.input(confirmarUploadEntradaSchema).output(registroArquivoMidiaSchema),
+  confirmarUpload: rotaAutenticada(
+    {
+      recurso: "midia.confirmarUpload",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(confirmarUploadEntradaSchema)
+        .output(registroArquivoMidiaSchema),
   ),
-  pedirUrlLeitura: rotaAutenticada((base) =>
-    base
-      .errors(errosLeituraMidia)
-      .input(pedirUrlLeituraEntradaSchema)
-      .output(pedirUrlLeituraSaidaSchema),
+  pedirUrlLeitura: rotaAutenticada(
+    {
+      recurso: "midia.pedirUrlLeitura",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .errors(errosLeituraMidia)
+        .input(pedirUrlLeituraEntradaSchema)
+        .output(pedirUrlLeituraSaidaSchema),
   ),
 };

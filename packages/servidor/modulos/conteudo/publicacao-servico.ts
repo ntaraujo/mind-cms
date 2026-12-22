@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   conteudoPublicacaoServicoContrato,
   type EventoDominio,
   type PublicacaoAtualAulaParaIndice,
@@ -149,7 +150,7 @@ export const criarRotasPublicacaoServico = (
         return Effect.runPromise(
           negar(
             context,
-            "conteudoPublicacaoServico.aulaAtual",
+            conteudoPublicacaoServicoContrato.aulaAtual[marcaAuditoria].recurso,
             errors.SEM_PERMISSAO(),
           ),
         );
@@ -174,7 +175,8 @@ export const criarRotasPublicacaoServico = (
       return Effect.runPromise(
         negar(
           context,
-          "conteudoPublicacaoServico.documentoAtual",
+          conteudoPublicacaoServicoContrato.documentoAtual[marcaAuditoria]
+            .recurso,
           errors.SEM_PERMISSAO(),
         ),
       );

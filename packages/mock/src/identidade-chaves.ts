@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   chaveApiIdSchema,
   contrato,
   type ChaveApi,
@@ -71,8 +72,16 @@ export const criarChavesApiMock = (saida: Pick<SaidaEventos, "registrar">) => {
       listar: autenticada(rotas.listar).handler(({ context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!autorizado(context, "identidade.chavesApi.listar"))
+            if (!autorizado(context, rotas.listar[marcaAuditoria].recurso))
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            saida.registrar(context.empresaId, new Date(), {
+              tipo: "auditoria.registro_solicitado",
+              payload: {
+                usuarioId: context.usuarioId,
+                acao: "leitura_sensivel",
+                recurso: rotas.listar[marcaAuditoria].recurso,
+              },
+            });
             return [...chaves.values()]
               .filter((chave) => chave.empresaId === context.empresaId)
               .map((chave) => chave.dados);

@@ -1,11 +1,11 @@
-import { contrato } from "@mind/contrato";
+import { marcaAuditoria, contrato } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { AcervoMock } from "./conteudo-dados";
 import type { criarNegacaoIndexacao, Definidores } from "./contexto";
 
 export const criarRotasPublicacaoServicoMock = (
-  { comServico }: Definidores,
+  { comServico }: Pick<Definidores, "comServico">,
   acervo: AcervoMock,
   negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
@@ -17,7 +17,8 @@ export const criarRotasPublicacaoServicoMock = (
           if (context.servico !== "tutor" || fato.tipo !== "aula.publicada") {
             return yield* negar(
               context,
-              "conteudoPublicacaoServico.aulaAtual",
+              contrato.conteudoPublicacaoServico.aulaAtual[marcaAuditoria]
+                .recurso,
               errors.SEM_PERMISSAO(),
             );
           }
@@ -52,7 +53,8 @@ export const criarRotasPublicacaoServicoMock = (
         ) {
           return yield* negar(
             context,
-            "conteudoPublicacaoServico.documentoAtual",
+            contrato.conteudoPublicacaoServico.documentoAtual[marcaAuditoria]
+              .recurso,
             errors.SEM_PERMISSAO(),
           );
         }

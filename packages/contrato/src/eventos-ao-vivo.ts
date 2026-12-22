@@ -238,44 +238,83 @@ export const errosCoordenacaoQr = {
 
 export const eventosAoVivoContrato = {
   /** Os encontros que ainda não terminaram, do mais próximo ao mais distante. */
-  agenda: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos" })
-      .input(agendaAoVivoEntrada)
-      .output(z.array(eventoAoVivoResumoSchema)),
+  agenda: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.agenda",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos" })
+        .input(agendaAoVivoEntrada)
+        .output(z.array(eventoAoVivoResumoSchema)),
   ),
   /** Os encontros que já terminaram, do mais recente para o mais antigo. */
-  encerrados: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos/encerrados" })
-      .input(paginaEntradaSchema)
-      .output(paginaSchema(eventoAoVivoResumoSchema)),
+  encerrados: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.encerrados",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/encerrados" })
+        .input(paginaEntradaSchema)
+        .output(paginaSchema(eventoAoVivoResumoSchema)),
   ),
-  daEmpresa: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos/empresa" })
-      .input(z.strictObject({}))
-      .output(z.array(eventoAoVivoResumoSchema).readonly()),
+  daEmpresa: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.daEmpresa",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/empresa" })
+        .input(z.strictObject({}))
+        .output(z.array(eventoAoVivoResumoSchema).readonly()),
   ),
-  detalhe: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos/detalhe" })
-      .input(
-        z.union([porEvento, porEvento.extend({ empresaId: empresaIdSchema })]),
-      )
-      .output(eventoAoVivoDetalheSchema),
+  detalhe: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.detalhe",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/detalhe" })
+        .input(
+          z.union([
+            porEvento,
+            porEvento.extend({ empresaId: empresaIdSchema }),
+          ]),
+        )
+        .output(eventoAoVivoDetalheSchema),
   ),
-  criarEvento: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos" })
-      .input(criarEventoAoVivoSchema)
-      .output(eventoAoVivoResumoSchema),
+  criarEvento: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.criarEvento",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos" })
+        .input(criarEventoAoVivoSchema)
+        .output(eventoAoVivoResumoSchema),
   ),
-  criarSessao: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/sessoes" })
-      .input(criarSessaoAoVivoSchema)
-      .output(sessaoAoVivoSchema),
+  criarSessao: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.criarSessao",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/sessoes" })
+        .input(criarSessaoAoVivoSchema)
+        .output(sessaoAoVivoSchema),
   ),
   /**
    * A inscrição é única por empresa, evento e titular. A repetição devolve o
@@ -283,61 +322,109 @@ export const eventosAoVivoContrato = {
    * atual. Papel de aluno e visibilidade pelo pacote vigente continuam
    * necessários; uma inscrição nova após o encerramento retorna conflito.
    */
-  inscrever: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/inscricoes" })
-      .input(porEvento)
-      .output(ingressoAoVivoSchema),
+  inscrever: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.inscrever",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/inscricoes" })
+        .input(porEvento)
+        .output(ingressoAoVivoSchema),
   ),
-  ingresso: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos/ingresso" })
-      .input(porEvento)
-      .output(ingressoAoVivoSchema),
+  ingresso: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.ingresso",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/ingresso" })
+        .input(porEvento)
+        .output(ingressoAoVivoSchema),
   ),
-  credenciar: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/credenciamento" })
-      .input(
-        porEvento.extend({
-          empresaId: empresaIdSchema,
-          codigoQr: codigoQrSchema,
-        }),
-      )
-      .output(ingressoAoVivoSchema),
+  credenciar: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.credenciar",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/credenciamento" })
+        .input(
+          porEvento.extend({
+            empresaId: empresaIdSchema,
+            codigoQr: codigoQrSchema,
+          }),
+        )
+        .output(ingressoAoVivoSchema),
   ),
-  qrSala: rotaAutenticada((r) =>
-    r
-      .route({ method: "GET", path: "/eventos/sessoes/qr" })
-      .errors(errosCoordenacaoQr)
-      .input(qrSalaEntrada)
-      .output(qrSalaSchema),
+  qrSala: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.qrSala",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/sessoes/qr" })
+        .errors(errosCoordenacaoQr)
+        .input(qrSalaEntrada)
+        .output(qrSalaSchema),
   ),
-  registrarPresencaQr: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/sessoes/presencas" })
-      .errors(errosCoordenacaoQr)
-      .input(porSessao.extend({ codigoQr: codigoQrSchema }))
-      .output(presencaAoVivoSchema),
+  registrarPresencaQr: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.registrarPresencaQr",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/sessoes/presencas" })
+        .errors(errosCoordenacaoQr)
+        .input(porSessao.extend({ codigoQr: codigoQrSchema }))
+        .output(presencaAoVivoSchema),
   ),
-  abrirLink: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/sessoes/link" })
-      .input(porSessao)
-      .output(
-        z.strictObject({ link: linkVideo, presenca: presencaAoVivoSchema }),
-      ),
+  abrirLink: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.abrirLink",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/sessoes/link" })
+        .input(porSessao)
+        .output(
+          z.strictObject({ link: linkVideo, presenca: presencaAoVivoSchema }),
+        ),
   ),
-  webhookVideo: rotaChaveApi((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/sessoes/webhook-video" })
-      .input(webhookVideoSchema)
-      .output(presencaAoVivoSchema),
+  webhookVideo: rotaChaveApi(
+    {
+      recurso: "eventosAoVivo.webhookVideo",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/sessoes/webhook-video" })
+        .input(webhookVideoSchema)
+        .output(presencaAoVivoSchema),
   ),
-  anexarGravacao: rotaAutenticada((r) =>
-    r
-      .route({ method: "POST", path: "/eventos/sessoes/gravacao" })
-      .input(anexarGravacaoSchema)
-      .output(sessaoAoVivoSchema),
+  anexarGravacao: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.anexarGravacao",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "POST", path: "/eventos/sessoes/gravacao" })
+        .input(anexarGravacaoSchema)
+        .output(sessaoAoVivoSchema),
   ),
 };

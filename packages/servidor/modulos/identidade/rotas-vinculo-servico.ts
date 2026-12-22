@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   errosBase,
   vinculoPorFatoContrato,
   FalhaNegacaoAuditada,
@@ -11,14 +12,14 @@ import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import type { criarDefinidoresInternos } from "../../src/rotas/contexto";
 import type { ErroIdentidade } from "./auth";
 import { alvoVinculoPorFato } from "./autorizacao-vinculo";
 import { criarLeituraVinculoAtivo } from "./leitura-vinculo-servico";
 import { noContrato } from "./rotas";
 
 export const criarRotaVinculoPorFato = (
-  definidores: ReturnType<typeof criarDefinidores>,
+  definidores: ReturnType<typeof criarDefinidoresInternos>,
   lerVinculoAtivo: (
     capacidade: object,
     empresaId: EmpresaId,
@@ -45,7 +46,7 @@ export const criarRotaVinculoPorFato = (
               try: () =>
                 auditar({
                   acao: "acesso_negado",
-                  recurso: "identidade.vinculoPorFato",
+                  recurso: vinculoPorFatoContrato[marcaAuditoria].recurso,
                 }),
               catch: (causa) =>
                 new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -67,7 +68,7 @@ export const criarRotaVinculoPorFato = (
             try: () =>
               auditar({
                 acao: "leitura_sensivel",
-                recurso: "identidade.vinculoPorFato",
+                recurso: vinculoPorFatoContrato[marcaAuditoria].recurso,
               }),
             catch: (causa) => causa,
           });
@@ -78,7 +79,9 @@ export const criarRotaVinculoPorFato = (
               alvo.usuarioId,
             ).pipe(
               Effect.tapError((erro) =>
-                erro instanceof ORPCError ? registrarNegacao(erro) : Effect.void,
+                erro instanceof ORPCError
+                  ? registrarNegacao(erro)
+                  : Effect.void,
               ),
             ),
           );
@@ -94,7 +97,7 @@ export const criarRotaVinculoPorFato = (
     );
 
 export const criarRotaVinculoReal = (
-  definidores: ReturnType<typeof criarDefinidores>,
+  definidores: ReturnType<typeof criarDefinidoresInternos>,
   transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
   criarClienteAuditoria: Parameters<typeof criarRotaVinculoPorFato>[2],
 ) =>

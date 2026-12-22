@@ -1,5 +1,6 @@
 import {
   contrato,
+  marcaAuditoria,
   usuarioIdSchema,
   type ContextoAutenticado,
   type ResolverExclusaoTitular,
@@ -7,7 +8,11 @@ import {
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import {
+  criarDefinidores,
+  criarDefinidoresInternos,
+  type ResolvedorContextos,
+} from "./contexto";
 import { criarRotasRedefinicaoSenhaMock } from "./identidade-redefinicao-senha";
 import { criarRotaVinculoMock } from "./identidade-vinculo";
 import type { UsuarioMock, VinculoMock } from "./dados/contas";
@@ -159,7 +164,7 @@ export const criarIdentidadeNavegador = (
     criarClienteAuditoria: Parameters<typeof criarRotaVinculoMock>[2],
   ) =>
     criarRotaVinculoMock(
-      criarDefinidores({ ...resolver, servico: autenticar }),
+      criarDefinidoresInternos({ ...resolver, servico: autenticar }),
       alunoAtivo,
       criarClienteAuditoria,
       autenticar,
@@ -174,16 +179,22 @@ export const criarIdentidadeNavegador = (
         }
       }
     });
-  const negar = (contexto: ContextoAutenticado, recurso: string) => {
+  const auditar = (
+    contexto: ContextoAutenticado,
+    recurso: string,
+    acao: "acesso_negado" | "leitura_sensivel",
+  ) => {
     saida.registrar(contexto.empresaId, new Date(), {
       tipo: "auditoria.registro_solicitado",
       payload: {
         usuarioId: contexto.usuarioId,
-        acao: "acesso_negado",
+        acao,
         recurso,
       },
     });
   };
+  const negar = (contexto: ContextoAutenticado, recurso: string) =>
+    auditar(contexto, recurso, "acesso_negado");
   const admin = (contexto: ContextoAutenticado, recurso: string) => {
     if (contexto.papeis.includes("admin")) return true;
     negar(contexto, recurso);
@@ -199,7 +210,7 @@ export const criarIdentidadeNavegador = (
       typeof import("./privacidade").criarMockPrivacidade
     >["prepararConfirmacaoExclusao"],
   ) => {
-    const definidores = criarDefinidores(resolver);
+    const definidores = criarDefinidores(resolver, saida);
     const { publica, autenticada } = definidores;
     const rotas = contrato.identidade;
     return {
@@ -214,9 +225,14 @@ export const criarIdentidadeNavegador = (
           Effect.runPromise(
             Effect.gen(function* () {
               if (!context.papeis.includes("aluno")) {
-                negar(context, "identidade.nomeParaSelo");
+                negar(context, rotas.nomeParaSelo[marcaAuditoria].recurso);
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
               }
+              auditar(
+                context,
+                rotas.nomeParaSelo[marcaAuditoria].recurso,
+                "leitura_sensivel",
+              );
               const conta = contas().get(context.usuarioId);
               if (conta === undefined)
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
@@ -229,8 +245,18 @@ export const criarIdentidadeNavegador = (
       ).handler(({ context, input, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!admin(context, "identidade.alunoPertenceAMinhaEmpresa"))
+            if (
+              !admin(
+                context,
+                rotas.alunoPertenceAMinhaEmpresa[marcaAuditoria].recurso,
+              )
+            )
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            auditar(
+              context,
+              rotas.alunoPertenceAMinhaEmpresa[marcaAuditoria].recurso,
+              "leitura_sensivel",
+            );
             const conta = contas().get(input.usuarioId);
             return (
               conta !== undefined &&
@@ -394,8 +420,10 @@ export const criarIdentidadeNavegador = (
                     input.pedidoId,
                     capacidade,
                   );
-                  if (autorizada === null)
+                  if (autorizada === null) {
+                    negar(context, "identidade.removerTitular");
                     return yield* Effect.fail(errors.SEM_PERMISSAO());
+                  }
                   const preparo = prepararConfirmacaoExclusao(
                     autorizada,
                     agora,

@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -36,7 +37,8 @@ export const criarRotaPacoteVigentePorFato = (
           try: () =>
             auditar({
               acao: "acesso_negado",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           catch: (causa) =>
             new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -69,7 +71,8 @@ export const criarRotaPacoteVigentePorFato = (
           yield* chamar(() =>
             auditar({
               acao: "leitura_sensivel",
-              recurso: "empresas.pacoteVigentePorFato",
+              recurso:
+                contrato.empresas.pacoteVigentePorFato[marcaAuditoria].recurso,
             }),
           );
           const tx = transacaoDaCapacidade(capacidade);

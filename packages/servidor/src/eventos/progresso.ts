@@ -1,3 +1,4 @@
+import { leiturasConsumidor } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -68,8 +69,8 @@ export const criarConsumidorProgresso = (
           );
           const auditarLeitura = (
             recurso:
-              | "progresso.dadosDaPresenca"
-              | "identidade.nomeParaCertificado",
+              | typeof leiturasConsumidor.dadosDaPresenca.recurso
+              | typeof leiturasConsumidor.nomeParaCertificado.recurso,
           ) =>
             Effect.gen(function* () {
               yield* verificarTentativa();
@@ -86,13 +87,15 @@ export const criarConsumidorProgresso = (
               );
               yield* verificarTentativa();
             });
-          yield* auditarLeitura("progresso.dadosDaPresenca");
+          yield* auditarLeitura(leiturasConsumidor.dadosDaPresenca.recurso);
           const aplicar = criarAplicarPresenca({
             curso: () => Effect.succeed(publicacao.curso),
             jornada: () => Effect.succeed(publicacao.jornada),
             nome: () =>
               Effect.gen(function* () {
-                yield* auditarLeitura("identidade.nomeParaCertificado");
+                yield* auditarLeitura(
+                  leiturasConsumidor.nomeParaCertificado.recurso,
+                );
                 const resultado = yield* criarLeituraNomeCertificadoNaTentativa(
                   autorizacao,
                 )().pipe(

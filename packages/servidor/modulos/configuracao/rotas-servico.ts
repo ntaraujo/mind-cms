@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   configuracaoServicoContrato,
   FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
@@ -35,7 +36,10 @@ export const criarRotasConfiguracaoPorFato = (
             try: () =>
               auditar({
                 acao: "acesso_negado",
-                recurso: "configuracao.atribuicoesRecomendacao",
+                recurso:
+                  configuracaoServicoContrato.atribuicoesRecomendacao[
+                    marcaAuditoria
+                  ].recurso,
               }),
             catch: (causa) =>
               new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -68,7 +72,10 @@ export const criarRotasConfiguracaoPorFato = (
               try: () =>
                 auditar({
                   acao: "leitura_sensivel",
-                  recurso: "configuracao.atribuicoesRecomendacao",
+                  recurso:
+                    configuracaoServicoContrato.atribuicoesRecomendacao[
+                      marcaAuditoria
+                    ].recurso,
                 }),
               catch: (causa) => causa,
             });

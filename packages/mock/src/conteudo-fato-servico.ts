@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   conteudoFatoServicoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -13,7 +14,7 @@ import type { Definidores } from "./contexto";
 import { acaoDoAplique } from "./dados/catalogo";
 
 export const criarRotasConteudoPorFatoMock = (
-  { comServico }: Definidores,
+  { comServico }: Pick<Definidores, "comServico">,
   acervo: AcervoMock,
   criarClientePacote: (
     contexto: ContextoInicialServico,
@@ -63,7 +64,7 @@ export const criarRotasConteudoPorFatoMock = (
             const negar = () =>
               negarAcesso(
                 context,
-                "conteudoFatoServico.presenca",
+                conteudoFatoServicoContrato.presenca[marcaAuditoria].recurso,
                 errors.SEM_PERMISSAO(),
               );
             if (
@@ -129,7 +130,8 @@ export const criarRotasConteudoPorFatoMock = (
           const negar = () =>
             negarAcesso(
               context,
-              "conteudoFatoServico.lembretePorConclusao",
+              conteudoFatoServicoContrato.lembretePorConclusao[marcaAuditoria]
+                .recurso,
               errors.SEM_PERMISSAO(),
             );
           if (
@@ -163,7 +165,7 @@ export const criarRotasConteudoPorFatoMock = (
             const negar = () =>
               negarAcesso(
                 context,
-                "conteudoFatoServico.catalogo",
+                conteudoFatoServicoContrato.catalogo[marcaAuditoria].recurso,
                 errors.SEM_PERMISSAO(),
               );
             if (

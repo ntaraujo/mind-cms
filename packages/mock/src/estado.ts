@@ -1,4 +1,5 @@
 import {
+  leiturasConsumidor,
   aulaIdSchema,
   certificadoIdSchema,
   cursoIdSchema,
@@ -235,12 +236,14 @@ export class EstadoProgresso {
   aplicarPresenca(
     evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
     auditarLeitura: (
-      recurso: "progresso.dadosDaPresenca" | "identidade.nomeParaCertificado",
+      recurso:
+        | typeof leiturasConsumidor.dadosDaPresenca.recurso
+        | typeof leiturasConsumidor.nomeParaCertificado.recurso,
     ) => Effect.Effect<void, Cause.UnknownError | OperacaoAbortadaMock>,
   ) {
     return Effect.gen({ self: this }, function* () {
       if (this.#celula.valor.presencasRecebidas.has(evento.id)) return;
-      yield* auditarLeitura("progresso.dadosDaPresenca");
+      yield* auditarLeitura(leiturasConsumidor.dadosDaPresenca.recurso);
       const anterior = this.#celula.valor;
       const sequenciaAnterior = anterior.sequencia;
       if (anterior.presencasRecebidas.has(evento.id)) return;
@@ -328,12 +331,14 @@ export class EstadoProgresso {
         agora,
         fatos,
         sequencia,
-        auditarLeitura("identidade.nomeParaCertificado").pipe(
+        auditarLeitura(leiturasConsumidor.nomeParaCertificado.recurso).pipe(
           Effect.andThen(() =>
             this.#celula.valor !== anterior ||
             anterior.sequencia !== sequenciaAnterior ||
             anterior.alunos.get(chaveAluno(evento.empresa, usuarioId)) !== aluno
-              ? Effect.fail(new PresencaConcorrenteMock({ eventoId: evento.id }))
+              ? Effect.fail(
+                  new PresencaConcorrenteMock({ eventoId: evento.id }),
+                )
               : Effect.void,
           ),
         ),

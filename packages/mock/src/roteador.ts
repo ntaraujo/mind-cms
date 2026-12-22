@@ -7,7 +7,10 @@ import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
 import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
+  leiturasConsumidor,
   contrato,
+  marcaAuditoria,
+  verificarConsentimentoCheckinTransacional,
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
@@ -40,7 +43,7 @@ import {
 import { paginar } from "./paginacao";
 import {
   criarDefinidores,
-  criarDefinidoresAuditados,
+  criarDefinidoresInternos,
   criarNegacaoIndexacao,
   type ResolvedorContextos,
 } from "./contexto";
@@ -408,7 +411,7 @@ export const criarMockComUpload = (
       return undefined;
     });
     const resolver = mockIdentidade.resolver;
-    const definidores = criarDefinidoresAuditados(resolver, saida);
+    const definidores = criarDefinidores(resolver, saida);
     const exigirAlunoRecomendacao = (
       contexto: ContextoAutenticado,
       recurso: keyof typeof contrato.recomendacao,
@@ -434,22 +437,22 @@ export const criarMockComUpload = (
       errors: { SEM_PERMISSAO: () => Error },
     ) =>
       Effect.gen(function* () {
-        if (
+        const permitido =
           contexto.papeis.includes("aluno") &&
           (titular === null ||
             (titular.usuarioId === contexto.usuarioId &&
-              titular.empresaId === contexto.empresaId))
-        )
-          return;
+              titular.empresaId === contexto.empresaId));
+        const politica = contrato.progresso[recurso][marcaAuditoria];
+        if (permitido && politica.leitura !== "autorizacao") return;
         saida.registrar(contexto.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
             usuarioId: contexto.usuarioId,
-            acao: "acesso_negado",
-            recurso: `progresso.${recurso}`,
+            acao: permitido ? "leitura_sensivel" : "acesso_negado",
+            recurso: politica.recurso,
           },
         });
-        return yield* Effect.fail(errors.SEM_PERMISSAO());
+        if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
       });
     const mockEmpresas = criarMockEmpresas(autenticada, empresas, saida);
     const clienteEmpresas = createRouterClient(mockEmpresas, {
@@ -489,7 +492,7 @@ export const criarMockComUpload = (
           ? Effect.fail(new ORPCError("UNAUTHORIZED"))
           : Effect.void,
       );
-      const definidoresDaSessao = criarDefinidoresAuditados(
+      const definidoresDaSessao = criarDefinidores(
         {
           ...resolver,
           autenticado: sessaoAtual,
@@ -589,7 +592,7 @@ export const criarMockComUpload = (
       const autenticar: ResolvedorContextos["servico"] = (capacidade) =>
         ativa && capacidade === capacidadeServico ? servico : null;
       const contexto = { capacidadeServico };
-      const definidoresTentativa = criarDefinidores({
+      const definidoresTentativa = criarDefinidoresInternos({
         ...resolver,
         servico: autenticar,
       });
@@ -689,13 +692,7 @@ export const criarMockComUpload = (
               );
               const auditar = tentativa.criarAuditoria(contexto);
               yield* chamar(() =>
-                auditar(
-                  {
-                    acao: "leitura_sensivel",
-                    recurso: "recomendacao.dadosDoAluno",
-                  },
-                  { signal },
-                ),
+                auditar(leiturasConsumidor.dadosDoAluno, { signal }),
               );
               yield* exigirAtivo(signal);
               const atual = autenticar(capacidadeServico);
@@ -796,7 +793,7 @@ export const criarMockComUpload = (
       }
     }
     const conteudoDaSessao = (contexto: ContextoAutenticado) => {
-      const { autenticada: autenticadaDaSessao } = criarDefinidoresAuditados(
+      const { autenticada: autenticadaDaSessao } = criarDefinidores(
         {
           autenticado: () => contexto,
           chaveApi: () => null,
@@ -885,41 +882,47 @@ export const criarMockComUpload = (
     const clienteMidia = createRouterClient(midia.rotas, {
       context: { capacidadeServico: null },
     });
-    const lerMidia = (
-      contexto: ContextoAutenticado,
-    ): Parameters<typeof apresentarAula>[1] => (ids) => Effect.gen(function* () {
-      const autorizados = yield* Effect.cached(consultarCatalogo(contexto, ids));
-      const { autenticada: autenticadaDaSessao } = criarDefinidoresAuditados(
-        {
-          autenticado: () => contexto,
-          chaveApi: () => null,
-          servico: resolver.servico,
-        },
-        saida,
-      );
-      const cliente = createRouterClient(
-        midia.criarRotas(autenticadaDaSessao, (_, id) =>
-          Effect.map(autorizados, (lote) => lote.has(id) ? "aprovada" : "negada"),
-        ),
-        { context: { capacidadeServico: null } },
-      );
-      return (arquivoId: ArquivoMidiaId) => Effect.tryPromise({
-        try: (signal) =>
-          cliente.pedirUrlLeitura(
-            { arquivoId, validadeSegundos: 7200 },
-            { signal },
-          ),
-        catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
-      }).pipe(
-        Effect.timeout("3 seconds"),
-        Effect.mapError((causa) =>
-          causa instanceof FalhaEmissaoMidia
-            ? causa
-            : new FalhaEmissaoMidia({ arquivoId, causa }),
-        ),
-        Effect.map(({ urlLeitura }) => urlLeitura),
-      );
-    });
+    const lerMidia =
+      (contexto: ContextoAutenticado): Parameters<typeof apresentarAula>[1] =>
+      (ids) =>
+        Effect.gen(function* () {
+          const autorizados = yield* Effect.cached(
+            consultarCatalogo(contexto, ids),
+          );
+          const { autenticada: autenticadaDaSessao } = criarDefinidores(
+            {
+              autenticado: () => contexto,
+              chaveApi: () => null,
+              servico: resolver.servico,
+            },
+            saida,
+          );
+          const cliente = createRouterClient(
+            midia.criarRotas(autenticadaDaSessao, (_, id) =>
+              Effect.map(autorizados, (lote) =>
+                lote.has(id) ? "aprovada" : "negada",
+              ),
+            ),
+            { context: { capacidadeServico: null } },
+          );
+          return (arquivoId: ArquivoMidiaId) =>
+            Effect.tryPromise({
+              try: (signal) =>
+                cliente.pedirUrlLeitura(
+                  { arquivoId, validadeSegundos: 7200 },
+                  { signal },
+                ),
+              catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
+            }).pipe(
+              Effect.timeout("3 seconds"),
+              Effect.mapError((causa) =>
+                causa instanceof FalhaEmissaoMidia
+                  ? causa
+                  : new FalhaEmissaoMidia({ arquivoId, causa }),
+              ),
+              Effect.map(({ urlLeitura }) => urlLeitura),
+            );
+        });
     const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
     const mockEventosAoVivo = criarMockEventosAoVivo(
       definidores,
@@ -1319,6 +1322,16 @@ export const criarMockComUpload = (
               const verificar = createRouterClient(consentimentoCheckin, {
                 context: { capacidadeTransacao: capacidade },
               });
+              saida.registrar(contexto.empresaId, new Date(), {
+                tipo: "auditoria.registro_solicitado",
+                payload: {
+                  usuarioId: contexto.usuarioId,
+                  acao: "leitura_sensivel",
+                  recurso:
+                    verificarConsentimentoCheckinTransacional[marcaAuditoria]
+                      .recurso,
+                },
+              });
               const autorizado = yield* Effect.tryPromise((signal) =>
                 verificar({ consentimentoId }, { signal }),
               ).pipe(Effect.timeout("5 seconds"));
@@ -1345,24 +1358,16 @@ export const criarMockComUpload = (
               yield* Effect.gen(function* () {
                 const auditar = tentativa.criarAuditoria(tentativa.contexto);
                 yield* chamar(() =>
-                  auditar(
-                    {
-                      acao: "leitura_sensivel",
-                      recurso: "notificacoes.dadosDeEntrega",
-                    },
-                    { signal },
-                  ),
+                  auditar(leiturasConsumidor.dadosDeEntrega, { signal }),
                 );
                 yield* exigirAtivo(signal);
                 yield* consumir(tentativa.conteudo.lembretePorConclusao);
               }).pipe(Effect.ensuring(tentativa.encerrar));
             }).pipe(
-              Effect.mapError(
-                (causa): FalhaConsumoEventoMock => ({
-                  _tag: "FalhaNotificacoesMock",
-                  causa,
-                }),
-              ),
+              Effect.mapError((causa): FalhaConsumoEventoMock => ({
+                _tag: "FalhaNotificacoesMock",
+                causa,
+              })),
             ),
           eventosAoVivo: clienteEventosAoVivo,
         },
@@ -1778,16 +1783,17 @@ export const criarMockComUpload = (
             }),
           ),
         ),
-        selo: publica(contrato.progresso.selo).handler(({ input, errors, signal }) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const selo = estado.selo(input.codigoSelo);
-              if (selo === undefined)
-                return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return selo;
-            }),
-            { signal },
-          ),
+        selo: publica(contrato.progresso.selo).handler(
+          ({ input, errors, signal }) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                const selo = estado.selo(input.codigoSelo);
+                if (selo === undefined)
+                  return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                return selo;
+              }),
+              { signal },
+            ),
         ),
       },
       recomendacao: {

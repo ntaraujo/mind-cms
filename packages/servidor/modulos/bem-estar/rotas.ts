@@ -1,10 +1,16 @@
-import { contrato, type LerBemEstarLigado } from "@mind/contrato";
+import {
+  contrato,
+  marcaAuditoria,
+  verificarConsentimentoCheckinTransacional,
+  type LerBemEstarLigado,
+} from "@mind/contrato";
 import { implement } from "@orpc/server";
 import { Effect } from "effect";
 
 import type { criarServicoBanco } from "../../src/banco/servico";
 import { ServicoBanco } from "../../src/banco/servico";
 import {
+  recusarComAuditoria,
   exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
@@ -24,7 +30,9 @@ export const criarRotasBemEstar = (
   lerBemEstarLigado: LerBemEstarLigado,
   verificarConsentimento: VerificarConsentimentoCheckin,
 ) => {
-  const rotas = implement(contrato.bemEstar).use(exigirSessao(resolver));
+  const rotas = implement(
+    contrato.bemEstar satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(exigirSessao(resolver));
   const rodar = <A, E>(operacao: Effect.Effect<A, E, ServicoBanco>) =>
     Effect.runPromise(emBanco(abrirBanco, operacao));
   const ligado = (contexto: Parameters<LerBemEstarLigado>[0]) =>
@@ -64,22 +72,23 @@ export const criarRotasBemEstar = (
             }),
           ).pipe(
             Effect.andThen(
+              auditarLeituraBemEstar(
+                context,
+                verificarConsentimentoCheckinTransacional[marcaAuditoria]
+                  .recurso,
+              ),
+            ),
+            Effect.andThen(
               responderCheckin(context, input, verificarConsentimento),
             ),
             Effect.catchTags({
               ConsentimentoNaoConcedido: (cause) =>
-                auditarNegacaoBemEstar(
-                  context,
-                  "bemEstar.responderCheckin",
-                ).pipe(
-                  Effect.andThen(
-                    Effect.fail(
-                      errors.SEM_PERMISSAO({
-                        message: "O check-in exige consentimento",
-                        cause,
-                      }),
-                    ),
-                  ),
+                recusarComAuditoria(
+                  errors.SEM_PERMISSAO({
+                    message: "O check-in exige consentimento",
+                    cause,
+                  }),
+                  auditarNegacaoBemEstar(context, "bemEstar.responderCheckin"),
                 ),
               QuestionarioNaoConfigurado: (cause) =>
                 Effect.fail(
@@ -165,8 +174,10 @@ export const criarRotaAgregadosBemEstar = (
         abrirBanco,
         Effect.gen(function* () {
           if (!context.papeis.includes("admin")) {
-            yield* auditarNegacaoBemEstar(context, "bemEstar.agregados");
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* recusarComAuditoria(
+              errors.SEM_PERMISSAO(),
+              auditarNegacaoBemEstar(context, "bemEstar.agregados"),
+            );
           }
           if (Date.parse(input.inicio) > Date.parse(input.fim)) {
             return yield* Effect.fail(
