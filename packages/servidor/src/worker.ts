@@ -477,7 +477,15 @@ export const atenderPreviaSelo = (
             leitura.tipo === "encontrado" ? leitura.selo : null,
           ),
         catch: (causa) => new FalhaDocumentoSelo({ causa }),
-      });
+      }).pipe(
+        Effect.catchIf(
+          () => !pagina.bodyUsed && pagina.body?.locked !== true,
+          ({ causa }) =>
+            Console.error("Falha ao inserir a prévia do selo", {
+              erroDeTipo: causa instanceof TypeError,
+            }).pipe(Effect.as(pagina)),
+        ),
+      );
     }).pipe(
       Effect.catch(({ causa }) =>
         responderFalhaSelo("documento", Cause.isTimeoutError(causa)),
