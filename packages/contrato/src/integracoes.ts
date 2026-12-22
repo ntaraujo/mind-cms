@@ -1,22 +1,22 @@
 import { z } from "zod";
 
-import type { EventoDominio } from "./eventos";
+import type { TopicosDoConsumidor } from "./assinaturas";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import { receberSinalIntegracaoSchema } from "./recomendacao";
 import { rotaAutenticada, rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
-export const tipoEventoSaidaSchema = z.enum([
-  "aula.publicada",
-  "matricula.criada",
-  "aula.iniciada",
-  "aula.concluida",
-  "trilha.concluida",
-  "reflexao.enviada",
-  "presenca.registrada",
-  "checkin.respondido",
-] satisfies readonly EventoDominio["tipo"][]);
-export type TipoEventoSaida = z.infer<typeof tipoEventoSaidaSchema>;
+export type TipoEventoSaida = TopicosDoConsumidor<"worker", "integracoes">;
+export const tipoEventoSaidaSchema = z.enum({
+  "aula.publicada": "aula.publicada",
+  "matricula.criada": "matricula.criada",
+  "aula.iniciada": "aula.iniciada",
+  "aula.concluida": "aula.concluida",
+  "trilha.concluida": "trilha.concluida",
+  "reflexao.enviada": "reflexao.enviada",
+  "presenca.registrada": "presenca.registrada",
+  "checkin.respondido": "checkin.respondido",
+} satisfies { [T in TipoEventoSaida]: T });
 
 export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
 export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();

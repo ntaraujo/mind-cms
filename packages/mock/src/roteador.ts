@@ -26,6 +26,7 @@ import {
   type ContextoInicialServico,
   type ContextoServico,
   type FalhaConsumoEventoMock,
+  type FatoDoConsumidor,
   type HistoricoIndividualDemonstracao,
   type AulaId,
   type ArquivoMidiaId,
@@ -89,7 +90,7 @@ import {
 } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
 import { carregarRegrasRecomendacao } from "./regras-recomendacao";
-import { criarCoordenacaoTitularMock, SaidaEventos } from "./saida";
+import { assinarSincrono, assinarAssincrono, criarCoordenacaoTitularMock, SaidaEventos, type ConsumidoresMock } from "./saida";
 import { criarRotasTutorMock } from "./tutor";
 import { criarMockQualidadeTutor } from "./qualidade-tutor";
 import { criarRotasConteudoPorFatoMock } from "./conteudo-fato-servico";
@@ -100,7 +101,6 @@ import { criarClientePublicacaoTutorMock } from "./tutor-cliente-publicacao";
 import { criarComposicaoIndiceTutorMock } from "./tutor-indice-composicao";
 import { criarRotasVisaoAluno } from "./visao-aluno";
 import {
-  consumirFatoColetivoRecomendacaoMock,
   criarConsumoRecomendacaoMock,
 } from "./recomendacao-consumo";
 
@@ -334,7 +334,7 @@ export const criarMockComUpload = (
       empresas.get(empresaId)?.pacote;
     const saida = new SaidaEventos(({ eventoId, tipo }) => {
       console.error("Falha de entrega na saída do mock", { eventoId, tipo });
-    });
+    }, () => consumidores);
     const { gate, iniciarTitular, autenticarTitular, consumirTitular } =
       criarCoordenacaoTitularMock();
     const celulaExclusao = saida.criarCelulaExclusao(
@@ -391,7 +391,7 @@ export const criarMockComUpload = (
       perfisIniciais.push(...iniciais);
     }
     const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
-    saida.ouvir((evento) => {
+    const atualizarCadastro = (evento: FatoDoConsumidor<"sincronas", "progresso">) => {
       if (evento.tipo === "usuario.criado") {
         const { usuarioId } = evento.payload;
         const empresaId = evento.empresa;
@@ -409,7 +409,7 @@ export const criarMockComUpload = (
         perfis.excluir(evento.empresa, evento.payload.usuarioId);
       }
       return undefined;
-    });
+    };
     const resolver = mockIdentidade.resolver;
     const definidores = criarDefinidores(resolver, saida);
     const exigirAlunoRecomendacao = (
@@ -723,23 +723,7 @@ export const criarMockComUpload = (
       (empresaId) =>
         regrasDaEmpresa(empresaId).pipe(Effect.mapError(falhaRecomendacao)),
     );
-    saida.ouvirAssincrono((evento, signal) => {
-      switch (evento.tipo) {
-        case "matricula.criada":
-        case "aula.concluida":
-        case "curso.concluido":
-        case "trilha.concluida":
-        case "sinal.recebido":
-          return recomendacaoMock.consumir(evento, signal);
-        case "evento.agendado":
-        case "configuracao.alterada":
-          return consumirFatoColetivoRecomendacaoMock(evento);
-        default:
-          return Effect.void;
-      }
-    });
-    saida.ouvirAssincrono((evento, signal) => {
-      if (evento.tipo !== "presenca.registrada") return Effect.void;
+    const consumirPresenca = (evento: FatoDoConsumidor<"assincronas", "progresso">, signal: AbortSignal) => {
       const falhaPresenca = (causa: unknown): FalhaConsumoEventoMock => ({
         _tag: "FalhaPresencaProgressoMock",
         causa,
@@ -772,7 +756,7 @@ export const criarMockComUpload = (
           );
         }).pipe(Effect.ensuring(tentativa.encerrar));
       }).pipe(Effect.mapError(falhaPresenca));
-    });
+    };
     const mockPrivacidade = privacidade.router;
     const empresaExiste = (empresaId: EmpresaId) =>
       chamar(() => clienteEmpresas.existe({ empresaId }));
@@ -862,7 +846,6 @@ export const criarMockComUpload = (
       lerAcervo,
     );
     const indiceTutor = criarComposicaoIndiceTutorMock(
-      saida,
       acervo.publicacoesIniciais,
       cargaLegendas.legendas,
       (contexto, autenticar) =>
@@ -925,7 +908,7 @@ export const criarMockComUpload = (
             );
         });
     const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
-    const mockEventosAoVivo = criarMockEventosAoVivo(
+    const { router: mockEventosAoVivo, excluir: excluirEventos } = criarMockEventosAoVivo(
       definidores,
       lerPacoteDaEmpresa,
       saida,
@@ -1221,7 +1204,7 @@ export const criarMockComUpload = (
       acervo,
       negarIndexacao,
     );
-    const roteador = {
+    const composicao = {
       identidade: {
         ...identidade,
         chavesApi: chavesApi.criarRotas(definidores),
@@ -1283,7 +1266,6 @@ export const criarMockComUpload = (
       qualidadeTutor: criarMockQualidadeTutor(definidores),
       tutor: criarRotasTutorMock(definidores, saida, {
         historico: saida.criarHistoricoTutor(),
-        ouvir: (consumir) => saida.ouvir(consumir),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
         mascarar: (contexto, texto) =>
           Effect.sync(() => {
@@ -1884,6 +1866,64 @@ export const criarMockComUpload = (
           ),
         ),
       },
+    };
+    const { tutor, bemEstar, notificacoes, ...rotas } = composicao;
+    const consumidores: ConsumidoresMock = Object.freeze({
+      sincronas: Object.freeze({
+        progresso: assinarSincrono("progresso", {
+          "usuario.criado": atualizarCadastro,
+          "privacidade.exclusao_solicitada": atualizarCadastro,
+        }),
+        privacidade: assinarSincrono("privacidade", {
+          "usuario.removido": privacidade.consumirRemocao,
+          "auditoria.registro_solicitado": privacidade.consumirAuditoria,
+        }),
+        recomendacao: assinarSincrono("recomendacao", {
+          "usuario.removido": recomendacaoMock.excluir,
+          "privacidade.exclusao_solicitada": recomendacaoMock.excluir,
+        }),
+        eventosAoVivo: assinarSincrono("eventosAoVivo", {
+          "privacidade.exclusao_solicitada": excluirEventos,
+        }),
+        tutor: assinarSincrono("tutor", {
+          "privacidade.exclusao_solicitada": tutor.excluir,
+        }),
+        bemEstar: assinarSincrono("bemEstar", {
+          "trilha.concluida": bemEstar.consumir,
+          "privacidade.exclusao_solicitada": bemEstar.consumir,
+        }),
+        notificacoes: assinarSincrono("notificacoes", {
+          "privacidade.exclusao_solicitada": notificacoes.excluir,
+        }),
+      }),
+      assincronas: Object.freeze({
+        recomendacao: assinarAssincrono("recomendacao", {
+          "matricula.criada": recomendacaoMock.consumir,
+          "aula.concluida": recomendacaoMock.consumir,
+          "curso.concluido": recomendacaoMock.consumir,
+          "trilha.concluida": recomendacaoMock.consumir,
+          "sinal.recebido": recomendacaoMock.consumir,
+        }),
+        progresso: assinarAssincrono("progresso", {
+          "presenca.registrada": consumirPresenca,
+        }),
+        tutor: assinarAssincrono("tutor", {
+          "aula.publicada": indiceTutor.consumir,
+          "documento_apoio.publicado": indiceTutor.consumir,
+        }),
+        notificacoes: assinarAssincrono("notificacoes", {
+          "evento.agendado": notificacoes.consumir,
+          "inscricao.confirmada": notificacoes.consumir,
+          "aula.concluida": notificacoes.consumir,
+          "prioridade.definida": notificacoes.consumir,
+        }),
+      }),
+    });
+    const roteador = {
+      ...rotas,
+      tutor: tutor.router,
+      bemEstar: bemEstar.router,
+      notificacoes: notificacoes.router,
     };
     return {
       roteador: implement(contrato)

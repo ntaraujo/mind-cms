@@ -1,4 +1,8 @@
 import {
+  assinaturasEventos,
+  type ConsumidorDoCanal,
+  type EventoPorTopico,
+  type TopicosDoConsumidor,
   eventoDominioIdSchema,
   type Empresa,
   type EmpresaId,
@@ -156,13 +160,87 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
  * Consumidor síncrono: entrega durante o despacho. Quem pode falhar devolve
  * o efeito da entrega, com o erro tipado; quem não pode não devolve nada.
  */
-type Ouvinte = (
-  evento: EventoDominio,
-) => Effect.Effect<void, Error> | undefined;
-type OuvinteAssincrono = (
-  evento: EventoDominio,
-  signal: AbortSignal,
-) => Effect.Effect<void, FalhaConsumoEventoMock>;
+type Ouvinte = () => Effect.Effect<void, Error> | undefined;
+type OuvinteAssincrono = {
+  readonly fato: EventoDominio;
+  readonly consumir: (signal: AbortSignal) => Effect.Effect<void, FalhaConsumoEventoMock>;
+};
+
+const selecionarSincrono = <T extends keyof EventoPorTopico>(
+  nome: ConsumidorDoCanal<"sincronas">,
+  operacoes: { readonly [K in T]: (evento: EventoPorTopico[K]) => ReturnType<Ouvinte> },
+) => {
+  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
+    assinaturasEventos[evento.tipo].sincronas.some((assinante) => assinante === nome);
+  return (evento: EventoDominio) =>
+    assina(evento) ? () => operacoes[evento.tipo](structuredClone(evento)) : null;
+};
+
+const congelar = (objeto: object): undefined => {
+  for (const valor of Object.values(objeto)) {
+    if (typeof valor === "object" && valor !== null) congelar(valor);
+  }
+  Object.freeze(objeto);
+};
+
+const selecionarAssincrono = <T extends keyof EventoPorTopico>(
+  nome: ConsumidorDoCanal<"assincronas">,
+  operacoes: {
+    readonly [K in T]: (evento: EventoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
+  },
+) => {
+  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
+    assinaturasEventos[evento.tipo].assincronas.some((assinante) => assinante === nome);
+  return (evento: EventoDominio) => {
+    if (!assina(evento)) return null;
+    const fato = structuredClone(evento);
+    congelar(fato);
+    return {
+      fato,
+      consumir: (signal: AbortSignal) => operacoes[fato.tipo](fato, signal),
+    };
+  };
+};
+
+export const assinarSincrono = <N extends ConsumidorDoCanal<"sincronas">>(
+  nome: N,
+  operacoes: {
+    readonly [T in TopicosDoConsumidor<"sincronas", N>]: (
+      evento: EventoPorTopico[T],
+    ) => ReturnType<Ouvinte>;
+  },
+) => {
+  Object.freeze(operacoes);
+  return Object.freeze({
+    nome,
+    selecionar: selecionarSincrono<TopicosDoConsumidor<"sincronas", N>>(nome, operacoes),
+  });
+};
+
+export const assinarAssincrono = <N extends ConsumidorDoCanal<"assincronas">>(
+  nome: N,
+  operacoes: {
+    readonly [T in TopicosDoConsumidor<"assincronas", N>]: (
+      evento: EventoPorTopico[T],
+      signal: AbortSignal,
+    ) => ReturnType<OuvinteAssincrono["consumir"]>;
+  },
+) => {
+  Object.freeze(operacoes);
+  return Object.freeze({
+    nome,
+    selecionar: selecionarAssincrono<TopicosDoConsumidor<"assincronas", N>>(nome, operacoes),
+  });
+};
+
+export type ConsumidoresMock = {
+  readonly sincronas: {
+    readonly [N in ConsumidorDoCanal<"sincronas">]: ReturnType<typeof assinarSincrono<N>>;
+  };
+  readonly assincronas: {
+    readonly [N in ConsumidorDoCanal<"assincronas">]: ReturnType<typeof assinarAssincrono<N>>;
+  };
+};
 
 type EntregaEvento = {
   readonly evento: EventoDominio;
@@ -413,8 +491,7 @@ class CelulaRecomendacaoMock {
 export class SaidaEventos {
   #projecao = criarProjecao(0, [], [], new Map());
   readonly #falhas: FalhaEntregaMock[] = [];
-  readonly #ouvintes = new Set<Ouvinte>();
-  readonly #ouvintesAssincronos = new Set<OuvinteAssincrono>();
+  readonly #consumidores: () => ConsumidoresMock;
   readonly #tentativas = new WeakMap<EventoDominio, AbortSignal>();
   readonly #entregas = new Map<EventoDominio["id"], EntregaEvento>();
   #resultados = new Map<EventoDominio["id"], ResultadoSaidaMock["conclusao"]>();
@@ -428,8 +505,9 @@ export class SaidaEventos {
   #despachando = false;
   readonly #reportar: (falha: FalhaEntregaMock) => undefined;
 
-  constructor(reportar: (falha: FalhaEntregaMock) => undefined) {
+  constructor(reportar: (falha: FalhaEntregaMock) => undefined, consumidores: () => ConsumidoresMock) {
     this.#reportar = reportar;
+    this.#consumidores = consumidores;
   }
 
   /** Os eventos registrados, do mais antigo ao mais novo. */
@@ -814,21 +892,6 @@ export class SaidaEventos {
     };
   }
 
-  #capturar(evento: EventoDominio) {
-    const copia = structuredClone(evento);
-    this.#congelar(copia);
-    return copia;
-  }
-
-  #congelar(objeto: object): undefined {
-    for (const valor of Object.values(objeto)) {
-      if (typeof valor === "object" && valor !== null) {
-        this.#congelar(valor);
-      }
-    }
-    Object.freeze(objeto);
-  }
-
   #preparar(pendentes: readonly ReturnType<typeof prepararPendente>[]) {
     const anterior = this.#projecao;
     const projecao = criarProjecao(
@@ -889,12 +952,8 @@ export class SaidaEventos {
     if (entrega === undefined) {
       entrega = {
         evento,
-        sincronas: new Map(
-          [...this.#ouvintes].map((ouvinte) => [ouvinte, "falhou"]),
-        ),
-        assincronas: new Map(
-          [...this.#ouvintesAssincronos].map((ouvinte) => [ouvinte, "falhou"]),
-        ),
+        sincronas: new Map(),
+        assincronas: new Map(),
         pendente: false,
       };
       this.#entregas.set(evento.id, entrega);
@@ -921,8 +980,13 @@ export class SaidaEventos {
   }
 
   #publicar(evento: EventoDominio) {
-    const sincronas = [...this.#ouvintes];
-    const assincronas = [...this.#ouvintesAssincronos];
+    const consumidores = this.#consumidores();
+    const sincronas = Object.values(consumidores.sincronas)
+      .map((assinante) => assinante.selecionar(evento))
+      .filter((ouvinte) => ouvinte !== null);
+    const assincronas = Object.values(consumidores.assincronas)
+      .map((assinante) => assinante.selecionar(evento))
+      .filter((ouvinte) => ouvinte !== null);
     const entrega: EntregaEvento = {
       evento,
       sincronas: new Map(sincronas.map((ouvinte) => [ouvinte, "pendente"])),
@@ -947,7 +1011,7 @@ export class SaidaEventos {
         (ouvinte) => {
           entrega.sincronas.set(ouvinte, "pendente");
           return Effect.try({
-            try: () => ouvinte(structuredClone(evento)),
+            try: ouvinte,
             catch: (falha) =>
               falha instanceof Error
                 ? falha
@@ -1013,11 +1077,10 @@ export class SaidaEventos {
   #entregarAssincrono(ouvinte: OuvinteAssincrono, evento: EventoDominio) {
     return Effect.gen({ self: this }, function* () {
       const controlador = new AbortController();
-      const fato = this.#capturar(evento);
-      this.#tentativas.set(fato, controlador.signal);
+      this.#tentativas.set(ouvinte.fato, controlador.signal);
       // O prazo vence a entrega: aborta a tentativa e interrompe o consumidor.
       const resultado = yield* Effect.exit(
-        Effect.suspend(() => ouvinte(fato, controlador.signal)),
+        Effect.suspend(() => ouvinte.consumir(controlador.signal)),
       ).pipe(
         Effect.raceFirst(
           Effect.sleep(prazoEntregaMs).pipe(
@@ -1031,7 +1094,7 @@ export class SaidaEventos {
         ),
         Effect.ensuring(
           Effect.sync(() => {
-            this.#tentativas.delete(fato);
+            this.#tentativas.delete(ouvinte.fato);
           }),
         ),
       );
@@ -1092,21 +1155,4 @@ export class SaidaEventos {
     return recebidas;
   }
 
-  /**
-   * Passa a entregar os próximos eventos ao consumidor. Os já registrados
-   * ficam em `eventos`, para ele recompor o próprio estado na partida.
-   */
-  ouvir(ouvinte: Ouvinte): () => void {
-    this.#ouvintes.add(ouvinte);
-    return () => {
-      this.#ouvintes.delete(ouvinte);
-    };
-  }
-
-  ouvirAssincrono(ouvinte: OuvinteAssincrono): () => void {
-    this.#ouvintesAssincronos.add(ouvinte);
-    return () => {
-      this.#ouvintesAssincronos.delete(ouvinte);
-    };
-  }
 }
