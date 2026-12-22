@@ -51,6 +51,7 @@ export const criarClientesServicoDaTentativa = (
     comServico,
     autorizacao.transacaoDaCapacidade,
     (context) => createRouterClient(pacote, { context }),
+    (context) => createRouterClient(auditoria, { context }),
   );
   const configuracao = criarRotasConfiguracaoPorFato(
     comServico,

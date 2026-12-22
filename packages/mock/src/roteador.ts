@@ -615,6 +615,7 @@ export const criarMockComUpload = (
           (contextoServico) =>
             createRouterClient(pacote, { context: contextoServico }),
           autenticar,
+          criarAuditoria,
         ),
         { context: contexto },
       );
@@ -1208,6 +1209,8 @@ export const criarMockComUpload = (
         acervo,
         (context) => createRouterClient(pacoteVigentePorFato, { context }),
         resolver.servico,
+        (context) =>
+          privacidade.criarClienteAuditoriaServico(resolver.servico, context),
       ),
       conteudoPublicacaoServico,
       midiaTutorServico: criarRotasMidiaTutorServicoMock(
