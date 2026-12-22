@@ -94,11 +94,5 @@ export const eventoModeloTutorSchema = z.union([
       usage: usoChatSchema,
     })
     .transform(() => ({ texto: "" })),
-  z
-    .object({
-      object: z.never().optional(),
-      choices: z.never().optional(),
-      usage: usoChatSchema,
-    })
-    .transform(() => ({ texto: "" })),
+  z.strictObject({ usage: usoChatSchema }).transform(() => ({ texto: "" })),
 ]);
