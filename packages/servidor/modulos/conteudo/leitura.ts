@@ -87,7 +87,17 @@ export const leitura = (tx: TransacaoComContexto) => {
         curso: cursosPublicados,
         modulo: modulosPublicados,
         aulaId: aulasTopologiaPublicada.aulaId,
-        dadosAula: versoesAula.dados,
+        // Só os campos do resumo: o corpo da aula fica no banco.
+        titulo: sql<AulaPersistida["titulo"]>`${versoesAula.dados}->>'titulo'`,
+        tipo: sql<AulaPersistida["tipo"]>`${versoesAula.dados}->>'tipo'`,
+        duracaoMinutos: sql<
+          AulaPersistida["duracaoMinutos"]
+        >`(${versoesAula.dados}->>'duracaoMinutos')::int`,
+        segundosDeVideo: sql<number | null>`(
+          select sum((bloco->>'duracaoSegundos')::int)::int
+          from jsonb_array_elements(${versoesAula.dados}->'blocos') bloco
+          where bloco->>'tipo' = 'video'
+        )`,
       })
       .from(cursosPublicados)
       .innerJoin(
@@ -126,10 +136,7 @@ export const leitura = (tx: TransacaoComContexto) => {
       {
         curso: Linha["curso"];
         jornada: Jornada;
-        modulos: Map<
-          ModuloId,
-          { modulo: Linha["modulo"]; aulas: AulaPersistida[] }
-        >;
+        modulos: Map<ModuloId, { modulo: Linha["modulo"]; aulas: Linha[] }>;
       }
     >();
     for (const linha of linhas) {
@@ -147,7 +154,7 @@ export const leitura = (tx: TransacaoComContexto) => {
         modulo = { modulo: linha.modulo, aulas: [] };
         curso.modulos.set(linha.modulo.id, modulo);
       }
-      modulo.aulas.push({ id: linha.aulaId, ...linha.dadosAula });
+      modulo.aulas.push(linha);
     }
     return [...porCurso.values()].map(({ curso: linha, jornada, modulos }) => {
       const modulosComAulas = [...modulos.values()].map(
@@ -155,22 +162,15 @@ export const leitura = (tx: TransacaoComContexto) => {
           id: modulo.id,
           titulo: modulo.titulo,
           posicao: modulo.posicao,
-          aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos, blocos }) => {
-            const videos = blocos.filter((bloco) => bloco.tipo === "video");
-            return {
-              id,
+          aulas: aulas.map(
+            ({ aulaId, titulo, tipo, duracaoMinutos, segundosDeVideo }) => ({
+              id: aulaId,
               titulo,
               tipo,
               duracaoMinutos,
-              duracaoSegundos:
-                tipo !== "video" || videos.length === 0
-                  ? null
-                  : videos.reduce(
-                      (total, video) => total + video.duracaoSegundos,
-                      0,
-                    ),
-            };
-          }),
+              duracaoSegundos: tipo === "video" ? segundosDeVideo : null,
+            }),
+          ),
         }),
       );
       const aulas = [...modulos.values()].flatMap(({ modulo, aulas }) =>
@@ -356,22 +356,35 @@ export const leitura = (tx: TransacaoComContexto) => {
           "aula",
           aulaId,
         );
-        const indice = aulas.findIndex(({ aula }) => aula.id === aulaId);
+        const indice = aulas.findIndex(({ aula }) => aula.aulaId === aulaId);
         const atual = aulas[indice];
         const anterior = indice > 0 ? aulas[indice - 1] : undefined;
         const proxima = aulas[indice + 1];
         const resumo = (item: (typeof aulas)[number] | undefined) => {
           if (item === undefined) return null;
-          const { id, titulo, tipo, duracaoMinutos } = item.aula;
+          const { aulaId: id, titulo, tipo, duracaoMinutos } = item.aula;
           return { id, titulo, tipo, duracaoMinutos };
         };
-        const { aula, modulo } = yield* exigirLinha(
+        const { modulo } = yield* exigirLinha(
           atual === undefined ? [] : [atual],
           "aula",
           aulaId,
         );
+        // O corpo inteiro só da aula aberta; o catálogo trouxe o resumo.
+        const { dados } = yield* exigirLinha(
+          yield* db
+            .select({ dados: versoesAula.dados })
+            .from(aulasPublicadas)
+            .innerJoin(
+              versoesAula,
+              eq(versoesAula.id, aulasPublicadas.versaoId),
+            )
+            .where(eq(aulasPublicadas.aulaId, aulaId)),
+          "aula",
+          aulaId,
+        );
         return {
-          aula,
+          aula: { id: aulaId, ...dados },
           curso: { id: curso.id, titulo: curso.titulo, jornada },
           modulo,
           anterior: resumo(anterior),
