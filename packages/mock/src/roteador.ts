@@ -1330,7 +1330,7 @@ export const criarMockComUpload = (
         doAluno: criarRotaProgressoDoAluno(autenticada, estado, saida),
         paraRecomendacao: autenticada(
           contrato.progresso.paraRecomendacao,
-        ).handler(({ context, errors }) =>
+        ).handler(({ context, errors, signal }) =>
           Effect.runPromise(
             Effect.gen(function* () {
               if (!context.papeis.includes("aluno"))
@@ -1340,6 +1340,7 @@ export const criarMockComUpload = (
                 context.usuarioId,
               );
             }),
+            { signal },
           ),
         ),
         matricular: autenticada(contrato.progresso.matricular).handler(
@@ -1369,7 +1370,7 @@ export const criarMockComUpload = (
               }),
             ),
         ),
-        meu: autenticada(contrato.progresso.meu).handler(({ context }) =>
+        meu: autenticada(contrato.progresso.meu).handler(({ context, signal }) =>
           Effect.runPromise(
             Effect.gen(function* () {
               const usuario = yield* usuarioDe(
@@ -1427,6 +1428,7 @@ export const criarMockComUpload = (
                 certificados: [...aluno.certificados].reverse(),
               };
             }),
+            { signal },
           ),
         ),
         minhasReflexoes: autenticada(
@@ -1450,7 +1452,7 @@ export const criarMockComUpload = (
           ),
         ),
         doCurso: autenticada(contrato.progresso.doCurso).handler(
-          ({ input, context, errors }) =>
+          ({ input, context, errors, signal }) =>
             Effect.runPromise(
               Effect.gen(function* () {
                 const usuario = yield* usuarioDe(
@@ -1468,10 +1470,11 @@ export const criarMockComUpload = (
                   limiteVideo,
                 );
               }),
+              { signal },
             ),
         ),
         daAula: autenticada(contrato.progresso.daAula).handler(
-          ({ input, context, errors }) =>
+          ({ input, context, errors, signal }) =>
             Effect.runPromise(
               Effect.gen(function* () {
                 if (
@@ -1502,6 +1505,7 @@ export const criarMockComUpload = (
                   limiteVideo,
                 );
               }),
+              { signal },
             ),
         ),
         concluirAulaTexto: autenticada(
@@ -1627,7 +1631,7 @@ export const criarMockComUpload = (
             }),
           ),
         ),
-        selo: publica(contrato.progresso.selo).handler(({ input, errors }) =>
+        selo: publica(contrato.progresso.selo).handler(({ input, errors, signal }) =>
           Effect.runPromise(
             Effect.gen(function* () {
               const selo = estado.selo(input.codigoSelo);
@@ -1635,6 +1639,7 @@ export const criarMockComUpload = (
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
               return selo;
             }),
+            { signal },
           ),
         ),
       },
