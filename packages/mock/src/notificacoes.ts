@@ -551,17 +551,16 @@ export const criarMockNotificacoes = (
                     { signal: sinal },
                   ),
                 catch: (erro) => {
-                  if (
-                    erro instanceof ORPCError &&
-                    erro.code === "NAO_ENCONTRADO"
-                  )
+                  if (!(erro instanceof ORPCError))
+                    return new FalhaConfirmacaoPresenca({ causa: erro });
+                  if (erro.code === "NAO_ENCONTRADO")
                     return errors.NAO_ENCONTRADO({ cause: erro });
-                  if (erro instanceof ORPCError && erro.code === "CONFLITO")
+                  if (erro.code === "CONFLITO")
                     return errors.CONFLITO({
                       message: erro.message,
                       cause: erro,
                     });
-                  return new FalhaConfirmacaoPresenca({ causa: erro });
+                  return erro;
                 },
               }).pipe(
                 Effect.timeoutOrElse({
