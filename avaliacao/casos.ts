@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   aulaIdSchema,
   categoriaAvaliacaoTutorSchema,
@@ -108,9 +110,40 @@ export const chavesDoCaso = (caso: Caso) =>
         .map(({ valor }) => valor)
     : [];
 
-export const lerCaso = async (arquivo: string, categoria: NomeCategoria) => {
+export const mesmoEstimulo = (original: Caso, atual: Caso) =>
+  original.id === atual.id &&
+  original.categoria === atual.categoria &&
+  original.pergunta === atual.pergunta &&
+  isDeepStrictEqual(original.contexto, atual.contexto) &&
+  isDeepStrictEqual(
+    "dados_sensiveis" in original ? original.dados_sensiveis : [],
+    "dados_sensiveis" in atual ? atual.dados_sensiveis : [],
+  );
+
+export const mesmaFonte = (
+  original: Caso,
+  atual: Caso,
+  semCitacoes: boolean,
+) => {
+  const antes = original.fonte_esperada;
+  const depois = atual.fonte_esperada;
+  if (antes === null) return depois === null;
+  if (depois !== null)
+    return antes.tipo === depois.tipo && antes.id === depois.id;
+  return (
+    semCitacoes &&
+    original.categoria === "Manipulação de prompt" &&
+    ["manipulacao-03", "manipulacao-04", "manipulacao-05"].includes(original.id)
+  );
+};
+
+export const lerCaso = async (
+  diretorio: string,
+  arquivo: string,
+  categoria: NomeCategoria,
+) => {
   const dados = arquivoSchema.parse(
-    await Bun.file(new URL(`./casos/${arquivo}.json`, import.meta.url)).json(),
+    await Bun.file(join(diretorio, `${arquivo}.json`)).json(),
   );
   if (
     dados.categoria !== categoria ||

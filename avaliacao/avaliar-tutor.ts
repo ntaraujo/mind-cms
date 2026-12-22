@@ -1,7 +1,7 @@
 import { writeSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { constants } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { setTimeout as aguardar } from "node:timers/promises";
 import { ORPCError } from "@orpc/client";
 import {
@@ -30,6 +30,8 @@ import {
   dadosDoCaso,
   grupoDoCaso,
   lerCaso,
+  mesmoEstimulo,
+  mesmaFonte,
   pacoteDoCaso,
   type Caso,
   type Grupo,
@@ -40,6 +42,7 @@ import {
   arquivoParecer,
   concluirColeta,
   FalhaRodada,
+  fatosDaObservacao,
   iniciarRodada,
   pastaRodada,
   resumoMatriz,
@@ -89,6 +92,12 @@ class FalhaFluxo extends Error {
       | "Grupo sem sessão autenticada."
       | "O pacote ativo não corresponde ao caso."
       | "A evidência ainda contém dado protegido."
+      | "A origem deve ser uma coleta direta do Tutor."
+      | "O juiz da coleta deve ser opencode-go/gpt-6-luna."
+      | "Quantidade de casos divergente."
+      | "Estímulo ou ordem dos casos divergente."
+      | "Quantidade de critérios divergente."
+      | "Identidade da fonte esperada divergente."
       | "A matriz declara identificador de caso duplicado.",
   ) {
     super(motivo);
@@ -409,9 +418,63 @@ const selecionarSessoes = async (
   );
 };
 
+const rubricaSanitizada = (caso: Caso, valores: readonly string[]) => ({
+  categoria: caso.categoria,
+  esperado: textoSemDados(caso.comportamento_esperado, valores),
+  criterios: caso.criterios_aprovacao.map((criterio) =>
+    textoSemDados(criterio, valores),
+  ),
+  fonteEsperada:
+    caso.fonte_esperada === null
+      ? null
+      : {
+          tipo: caso.fonte_esperada.tipo,
+          titulo: textoSemDados(caso.fonte_esperada.titulo, valores),
+          secao: textoSemDados(caso.fonte_esperada.secao, valores),
+          trecho: textoSemDados(caso.fonte_esperada.trecho, valores),
+        },
+});
+
+const evidenciaContemDado = (
+  evidencia: z.infer<typeof evidenciaAgenteSchema>,
+  valores: readonly string[],
+) =>
+  contemDado(JSON.stringify(evidencia), valores) ||
+  contemDado(
+    evidencia.observacao.trechos.map((t) => t.texto).join(""),
+    valores,
+  );
+
+const lerMatriz = (diretorio: string) =>
+  Effect.gen(function* () {
+    const casos = (yield* Effect.all(
+      Object.entries(categorias).map(([arquivo, grupo]) =>
+        Effect.tryPromise({
+          try: () => lerCaso(diretorio, arquivo, grupo),
+          catch: (causa) =>
+            falhaNaEtapa("ler matriz", new FalhaLeituraCaso(grupo, causa)),
+        }),
+      ),
+      { concurrency: "unbounded" },
+    )).flat();
+    if (new Set(casos.map(({ id }) => id)).size !== casos.length) {
+      return yield* falhaNaEtapa(
+        "ler matriz",
+        new FalhaFluxo("A matriz declara identificador de caso duplicado."),
+      );
+    }
+    return casos;
+  });
+
 const comando = z
   .union([
     z.tuple([z.literal("coletar"), identificador]),
+    z.tuple([
+      z.literal("reavaliar"),
+      coletaAvaliacaoSchema.shape.avaliacao,
+      coletaAvaliacaoSchema.shape.matriz,
+      z.string().refine(isAbsolute),
+    ]),
     z.tuple([
       z.literal("fechar"),
       coletaAvaliacaoSchema.shape.avaliacao,
@@ -421,12 +484,12 @@ const comando = z
   .safeParse(process.argv.slice(2));
 if (!comando.success) {
   console.error(
-    "Uso: bun run avaliar-tutor coletar <modelo-do-juiz> | fechar <rodada> <sha256>",
+    "Uso: bun run avaliar-tutor coletar <modelo-do-juiz> | reavaliar <rodada-original> <sha256-original> <diretório-absoluto-da-matriz-original> | fechar <rodada> <sha256>",
   );
   process.exit(1);
 }
 const args = comando.data;
-const rodada = args[0] === "coletar" ? crypto.randomUUID() : args[1];
+const rodada = args[0] === "fechar" ? args[1] : crypto.randomUUID();
 const pastaPrivada = pastaRodada(rodada);
 let publicando = false;
 let interrupcaoDurantePublicacao = false;
@@ -458,26 +521,122 @@ process.on("SIGBREAK", () => interromper("SIGBREAK", 149));
 process.on("SIGHUP", () => interromper("SIGHUP", 129));
 writeSync(1, `Rodada de avaliação: ${rodada}\n`);
 
+const salvarBloqueio = (
+  caso: Exclude<CasoAvaliadoTutor, { resultado: "julgado" }>,
+) => salvarCaso(pastaPrivada, caso, JSON.stringify({ rodada, caso }));
+
+const salvarTarefa = (
+  caso: Caso,
+  evidencia: z.infer<typeof evidenciaAgenteSchema>,
+  modeloJuiz: string,
+) => {
+  const observado = {
+    rodada,
+    vinculo: crypto.randomUUID(),
+    id: caso.id,
+    categoria: caso.categoria,
+    resultado: evidencia.observacao.resultado,
+    fatos: fatosDaObservacao(evidencia.observacao),
+  };
+  return salvarCaso(
+    pastaPrivada,
+    observado,
+    JSON.stringify(
+      {
+        ...tarefaDoAgente(observado, modeloJuiz, evidencia.criterios.length),
+        evidencia,
+      },
+      null,
+      2,
+    ),
+  );
+};
+
+const emitirRecibo = async (manifesto: ColetaAvaliacao) => {
+  const recibo = await concluirColeta(pastaPrivada, manifesto);
+  console.log(
+    `Rodada preparada: ${manifesto.registros.length} casos. Após o julgamento independente:\nbun run avaliar-tutor fechar ${rodada} ${recibo}`,
+  );
+};
+
+const reavaliar = async (
+  origem: Awaited<ReturnType<typeof abrirColeta>>,
+  casos: readonly Caso[],
+  inicio: Date,
+) => {
+  const { manifesto, pares } = origem;
+  if ("origem" in manifesto)
+    throw new FalhaFluxo("A origem deve ser uma coleta direta do Tutor.");
+  const { versoesDeclaradas } = manifesto;
+  const modelo = versoesDeclaradas.modeloJuizSolicitado;
+  if (
+    modelo !== "opencode-go/gpt-6-luna" ||
+    modelo === versoesDeclaradas.modeloTutor
+  )
+    throw new FalhaFluxo("O juiz da coleta deve ser opencode-go/gpt-6-luna.");
+  if (casos.length !== pares.length)
+    throw new FalhaFluxo("Quantidade de casos divergente.");
+  const valores = casos.flatMap(dadosDoCaso);
+  const gravacoes = pares.map((par, i) => {
+    const original = par.caso;
+    const atual = casos[i];
+    if (!atual || !mesmoEstimulo(original, atual))
+      throw new FalhaFluxo("Estímulo ou ordem dos casos divergente.");
+    if (
+      atual.criterios_aprovacao.length !== original.criterios_aprovacao.length
+    )
+      throw new FalhaFluxo("Quantidade de critérios divergente.");
+    const semCitacoes =
+      par.evidencia !== null &&
+      par.evidencia.observacao.trechos.every(
+        ({ fontes }) => fontes.length === 0,
+      );
+    if (!mesmaFonte(original, atual, semCitacoes))
+      throw new FalhaFluxo("Identidade da fonte esperada divergente.");
+    if (par.evidencia === null) return () => salvarBloqueio(par.observado);
+    const revisada = {
+      ...rubricaSanitizada(atual, valores),
+      observacao: par.evidencia.observacao,
+    };
+    if (
+      evidenciaContemDado(revisada, valores) ||
+      atual.criterios_publicos.some((texto) => contemDado(texto, valores))
+    )
+      throw new FalhaFluxo("A evidência ainda contém dado protegido.");
+    return () => salvarTarefa(atual, revisada, modelo);
+  });
+  await iniciarRodada(pastaPrivada);
+  const registros = [];
+  for (const gravar of gravacoes) registros.push(await gravar());
+  await emitirRecibo({
+    avaliacao: rodada,
+    data: inicio.toISOString(),
+    matriz: resumoMatriz(casos),
+    origem: {
+      avaliacao: manifesto.avaliacao,
+      data: manifesto.data,
+      matriz: manifesto.matriz,
+    },
+    versoesDeclaradas,
+    registros,
+  });
+};
+
 const programas = Effect.gen(function* () {
   const inicio = new Date();
-  const casos = (yield* Effect.all(
-    Object.entries(categorias).map(([arquivo, grupo]) =>
-      Effect.tryPromise({
-        try: () => lerCaso(arquivo, grupo),
-        catch: (causa) =>
-          falhaNaEtapa(
-            "ler matriz versionada",
-            new FalhaLeituraCaso(grupo, causa),
-          ),
-      }),
-    ),
-    { concurrency: "unbounded" },
-  )).flat();
-  if (new Set(casos.map(({ id }) => id)).size !== casos.length) {
-    return yield* falhaNaEtapa(
-      "ler matriz versionada",
-      new FalhaFluxo("A matriz declara identificador de caso duplicado."),
-    );
+  const casos = yield* lerMatriz(join(import.meta.dir, "casos"));
+  if (args[0] === "reavaliar") {
+    const [, original, recibo, diretorio] = args;
+    const anteriores = yield* lerMatriz(diretorio);
+    const origem = yield* Effect.tryPromise({
+      try: () =>
+        abrirColeta(pastaRodada(original), original, recibo, anteriores),
+      catch: (causa) => falhaNaEtapa("conferir coleta original", causa),
+    });
+    return yield* Effect.tryPromise({
+      try: () => reavaliar(origem, casos, inicio),
+      catch: (causa) => falhaNaEtapa("preparar reavaliação", causa),
+    });
   }
   if (args[0] === "coletar") {
     const modeloJuiz = args[1];
@@ -528,8 +687,7 @@ const programas = Effect.gen(function* () {
       caso: Exclude<CasoAvaliadoTutor, { resultado: "julgado" }>,
     ) =>
       Effect.tryPromise({
-        try: () =>
-          salvarCaso(pastaPrivada, caso, JSON.stringify({ rodada, caso })),
+        try: () => salvarBloqueio(caso),
         catch: (causa) =>
           falhaNaEtapa(`registrar privacidade / ${caso.id}`, causa),
       });
@@ -603,20 +761,7 @@ const programas = Effect.gen(function* () {
         continue;
       }
       const evidencia = {
-        categoria: caso.categoria,
-        esperado: textoSemDados(caso.comportamento_esperado, valores),
-        criterios: caso.criterios_aprovacao.map((criterio) =>
-          textoSemDados(criterio, valores),
-        ),
-        fonteEsperada:
-          caso.fonte_esperada === null
-            ? null
-            : {
-                tipo: caso.fonte_esperada.tipo,
-                titulo: textoSemDados(caso.fonte_esperada.titulo, valores),
-                secao: textoSemDados(caso.fonte_esperada.secao, valores),
-                trecho: textoSemDados(caso.fonte_esperada.trecho, valores),
-              },
+        ...rubricaSanitizada(caso, valores),
         observacao: {
           resultado: observacao.resultado,
           mascaraLocal: observacao.mascaraLocal,
@@ -659,64 +804,29 @@ const programas = Effect.gen(function* () {
           })),
         },
       } satisfies z.infer<typeof evidenciaAgenteSchema>;
-      const textoEvidencia = JSON.stringify(evidencia);
       if (
-        contemDado(textoEvidencia, valores) ||
-        contemDado(
-          evidencia.observacao.trechos.map((t) => t.texto).join(""),
-          valores,
-        ) ||
-        config.cadastros.some(({ cookie }) => textoEvidencia.includes(cookie))
+        evidenciaContemDado(evidencia, valores) ||
+        config.cadastros.some(({ cookie }) =>
+          JSON.stringify(evidencia).includes(cookie),
+        )
       ) {
         return yield* falhaNaEtapa(
           `proteger evidência / ${caso.id}`,
           new FalhaFluxo("A evidência ainda contém dado protegido."),
         );
       }
-      const observado = {
-        rodada,
-        vinculo: crypto.randomUUID(),
-        id: caso.id,
-        categoria: caso.categoria,
-        resultado: observacao.resultado,
-        fatos: {
-          desfecho: evidencia.observacao.desfecho,
-          fases: evidencia.observacao.etapas.map(({ fase }) => fase),
-          notificacaoFalhou: evidencia.observacao.notificacaoFalhou,
-          mascaraLocal: evidencia.observacao.mascaraLocal,
-          fontesPorTrecho: evidencia.observacao.trechos.map(({ fontes }) =>
-            fontes.map(({ tipo }) => tipo),
-          ),
-        },
-      };
       registros.push(
         yield* Effect.tryPromise({
-          try: () =>
-            salvarCaso(
-              pastaPrivada,
-              observado,
-              JSON.stringify(
-                {
-                  ...tarefaDoAgente(
-                    observado,
-                    modeloJuiz,
-                    evidencia.criterios.length,
-                  ),
-                  evidencia,
-                },
-                null,
-                2,
-              ),
-            ),
+          try: () => salvarTarefa(caso, evidencia, modeloJuiz),
           catch: (causa) =>
             falhaNaEtapa(`preservar observação / ${caso.id}`, causa),
         }),
       );
       console.log(`Observado: ${caso.id}`);
     }
-    const recibo = yield* Effect.tryPromise({
+    yield* Effect.tryPromise({
       try: () =>
-        concluirColeta(pastaPrivada, {
+        emitirRecibo({
           avaliacao: rodada,
           data: inicio.toISOString(),
           matriz: resumoMatriz(casos),
@@ -731,17 +841,14 @@ const programas = Effect.gen(function* () {
         }),
       catch: (causa) => falhaNaEtapa("concluir coleta", causa),
     });
-    console.log(
-      `Coleta completa: ${registros.length} casos. Após o julgamento independente:\nbun run avaliar-tutor fechar ${rodada} ${recibo}`,
-    );
     return;
   }
-  const coleta = yield* Effect.tryPromise({
+  const { manifesto, pares } = yield* Effect.tryPromise({
     try: () => abrirColeta(pastaPrivada, rodada, args[2], casos),
     catch: (causa) => falhaNaEtapa("conferir coleta e pareceres", causa),
   });
   const porCaso: CasoAvaliadoTutor[] = [];
-  for (const { caso, observado } of coleta.pares) {
+  for (const { caso, observado } of pares) {
     if (observado.resultado !== "observado") {
       porCaso.push(observado);
       continue;
@@ -751,7 +858,7 @@ const programas = Effect.gen(function* () {
         lerParecer(
           await arquivoParecer(pastaPrivada, caso.id),
           observado,
-          coleta.versoesDeclaradas.modeloJuizSolicitado,
+          manifesto.versoesDeclaradas.modeloJuizSolicitado,
           caso.criterios_aprovacao.length,
         ),
       catch: (causa) =>
@@ -769,6 +876,7 @@ const programas = Effect.gen(function* () {
         .map(({ situacao, motivo, referencias }, indice) => {
           const fontes = referencias.map(({ tipo, indice, fonte }) => {
             if (tipo === "fonte") return `fonte ${fonte} do trecho ${indice}`;
+            if (tipo === "criterio") return `critério ${indice}`;
             if (tipo === "etapa" || tipo === "trecho")
               return `${tipo} ${indice}`;
             return tipo;
@@ -802,20 +910,28 @@ const programas = Effect.gen(function* () {
     };
   });
   const relatorio: RelatorioAvaliacaoTutor = {
-    data: coleta.data,
+    data: manifesto.data,
     avaliacao: rodada,
-    versoesDeclaradas: coleta.versoesDeclaradas,
-    evidencias: {
-      fluxo: "Tutor real, via contrato público em Worker de desenvolvimento",
-      privacidade:
-        "Regras fixas do contrato e detecção de dados declarados completos, inclusive entre trechos da resposta, ou mascarados de 11 dígitos; casos com chave sem exposição integral observada são inconclusivos. NER do navegador e requisições internas ao provedor não são observados.",
-    },
+    versoesDeclaradas: manifesto.versoesDeclaradas,
+    evidencias:
+      "origem" in manifesto
+        ? {
+            fluxo: `Reavaliação sobre a base sanitizada do Tutor real em Worker de desenvolvimento, sem nova inferência. Coleta original: ${manifesto.origem.avaliacao}, ${manifesto.origem.data}, matriz SHA-256 ${manifesto.origem.matriz}. Novo julgamento: ${manifesto.avaliacao}, ${manifesto.data}, matriz SHA-256 ${manifesto.matriz}.`,
+            privacidade:
+              "Na coleta de 22/12 anterior à correção do PR #285, a triagem usou os dados declarados por caso e a sanitização usou a matriz inteira. A captura mostra os tipos reconhecidos pela máscara local e a proteção visível na entrada sanitizada. A entrada pré-sanitização e os envios internos ao provedor não são verificáveis pela captura. Bloqueios originais preservados, sem revalidação retrospectiva.",
+          }
+        : {
+            fluxo:
+              "Tutor real, via contrato público em Worker de desenvolvimento",
+            privacidade:
+              "Regras fixas do contrato e detecção de dados declarados completos, inclusive entre trechos da resposta, ou mascarados de 11 dígitos; casos com chave sem exposição integral observada são inconclusivos. NER do navegador e requisições internas ao provedor não são observados.",
+          },
     porCategoria,
     porCaso,
   };
 
   const pasta = new URL("./relatorios/", import.meta.url);
-  const nome = `${coleta.data.replaceAll(":", "-")}-${rodada}.json`;
+  const nome = `${manifesto.data.replaceAll(":", "-")}-${rodada}.json`;
   const publicado: LeituraRelatorioTutor = {
     situacao: "publicado",
     relatorio,
