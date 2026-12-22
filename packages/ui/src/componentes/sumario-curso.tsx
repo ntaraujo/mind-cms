@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
-import type { AulaId, CursoDetalhe, ProgressoCurso } from "@mind/contrato";
+import type { AulaId, CursoDetalhe } from "@mind/contrato";
 
 import { cn } from "@/lib/utils";
 
@@ -11,18 +11,13 @@ import { cn } from "@/lib/utils";
  */
 export function SumarioCurso({
   curso,
-  progresso,
+  aulasConcluidas,
   aulaAtual,
 }: {
   curso: CursoDetalhe;
-  progresso: ProgressoCurso;
+  aulasConcluidas: ReadonlySet<AulaId>;
   aulaAtual: AulaId;
 }) {
-  const concluidas = new Set(
-    progresso.aulas
-      .filter((aula) => aula.situacao === "concluida")
-      .map((aula) => aula.aulaId),
-  );
   return (
     <nav aria-label={`Sumário de ${curso.titulo}`}>
       <ol className="flex flex-col gap-5">
@@ -34,7 +29,7 @@ export function SumarioCurso({
             <ol className="flex flex-col gap-1">
               {modulo.aulas.map((aula) => {
                 const atual = aula.id === aulaAtual;
-                const feita = concluidas.has(aula.id);
+                const feita = aulasConcluidas.has(aula.id);
                 return (
                   <li key={aula.id}>
                     <Link
@@ -89,18 +84,13 @@ export function SumarioCurso({
  */
 export function FaixaSumario({
   curso,
-  progresso,
+  aulasConcluidas,
   aulaAtual,
 }: {
   curso: CursoDetalhe;
-  progresso: ProgressoCurso;
+  aulasConcluidas: ReadonlySet<AulaId>;
   aulaAtual: AulaId;
 }) {
-  const concluidas = new Set(
-    progresso.aulas
-      .filter((aula) => aula.situacao === "concluida")
-      .map((aula) => aula.aulaId),
-  );
   return (
     <div
       aria-hidden
@@ -108,7 +98,9 @@ export function FaixaSumario({
     >
       {curso.modulos.map((modulo) => {
         const doModulo = modulo.aulas.some((aula) => aula.id === aulaAtual);
-        const todas = modulo.aulas.every((aula) => concluidas.has(aula.id));
+        const todas = modulo.aulas.every((aula) =>
+          aulasConcluidas.has(aula.id),
+        );
         return (
           <div key={modulo.id} className="flex flex-col gap-1.5">
             <span
@@ -128,7 +120,7 @@ export function FaixaSumario({
                   "ml-2 h-0.5 rounded-pilula",
                   aula.id === aulaAtual
                     ? "w-5 bg-coral"
-                    : concluidas.has(aula.id)
+                    : aulasConcluidas.has(aula.id)
                       ? "w-3.5 bg-cinza-300"
                       : "w-3.5 bg-cinza-300/25",
                 )}
