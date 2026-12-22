@@ -130,6 +130,12 @@ export class AgendaMind extends AgendaDuravel<
               eventoId,
               "alarme",
             ).pipe(Effect.timeout("30 seconds"), Effect.result);
+            if (Result.isFailure(resultado))
+              console.error("FalhaDespertarEntrega", {
+                eventoId,
+                geracao: ref.geracao,
+                causa: diagnosticarCausa(resultado.failure),
+              });
             const pendente = yield* banco.executar(
               { empresaId, usuarioId: null },
               (tx) =>
@@ -153,12 +159,6 @@ export class AgendaMind extends AgendaDuravel<
                   return false;
                 }),
             );
-            if (Result.isFailure(resultado))
-              console.error("FalhaDespertarEntrega", {
-                eventoId,
-                geracao: ref.geracao,
-                causa: diagnosticarCausa(resultado.failure),
-              });
             if (pendente) yield* agendarLimite(new Date(limite).toISOString());
             return;
           }
