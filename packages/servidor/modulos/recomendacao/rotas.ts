@@ -2,6 +2,7 @@ import {
   aplicarMascaramento,
   contrato,
   eventoDominioIdSchema,
+  marcaAuditoria,
   type ContextoAutenticado,
   type AcaoAuditoria,
   type EventoDominioId,
@@ -209,15 +210,16 @@ export const criarRotasRecomendacao = (
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
     Effect.gen(function* () {
-      if (!context.papeis.includes("aluno")) {
+      const politica = contrato.recomendacao[recurso][marcaAuditoria];
+      if (!context.papeis.includes("aluno"))
         return yield* recusarComAuditoria(
           errors.SEM_PERMISSAO(),
-          auditar(context, "acesso_negado", `recomendacao.${recurso}`),
+          auditar(context, "acesso_negado", politica.recurso),
         );
-      }
-      if (recurso === "responderPerfilInicial") return;
-      yield* auditar(context, "leitura_sensivel", `recomendacao.${recurso}`);
+      if (recurso !== "responderPerfilInicial" && politica.leitura === "dominio")
+        yield* auditar(context, "leitura_sensivel", politica.recurso);
     });
+  const politicaPerfil = contrato.recomendacao.responderPerfilInicial[marcaAuditoria];
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
@@ -307,11 +309,9 @@ export const criarRotasRecomendacao = (
               Effect.scoped(
                 Effect.gen(function* () {
                   const auditarRevisao = () =>
-                    auditar(
-                      context,
-                      "leitura_sensivel",
-                      "recomendacao.responderPerfilInicial",
-                    );
+                    politicaPerfil.leitura === "dominio"
+                      ? auditar(context, "leitura_sensivel", politicaPerfil.recurso)
+                      : Effect.void;
                   const protegerTitular = (tx: TransacaoComContexto) =>
                     verificarTitularAtivo(tx).pipe(
                       Effect.flatMap((ativo) =>
@@ -442,7 +442,7 @@ export const criarRotasRecomendacao = (
                         auditar(
                           context,
                           "acesso_negado",
-                          "recomendacao.responderPerfilInicial",
+                          politicaPerfil.recurso,
                         ),
                       );
                     }
@@ -527,7 +527,7 @@ export const criarRotasRecomendacao = (
                   auditar(
                     context,
                     "acesso_negado",
-                    "recomendacao.responderPerfilInicial",
+                    politicaPerfil.recurso,
                   ),
                 ),
             ),
