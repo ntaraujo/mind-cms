@@ -261,6 +261,12 @@ export const criarRouter = (
         ).conteudo.autorizarMidia({ arquivosIds: [arquivoId] }, { signal }),
       catch: (causa) => new AutorizacaoCatalogoIndisponivel({ causa }),
     }).pipe(
+      Effect.timeout("3 seconds"),
+      Effect.mapError((causa) =>
+        causa instanceof AutorizacaoCatalogoIndisponivel
+          ? causa
+          : new AutorizacaoCatalogoIndisponivel({ causa }),
+      ),
       Effect.map((autorizados) =>
         autorizados.includes(arquivoId) ? "aprovada" : "negada",
       ),
