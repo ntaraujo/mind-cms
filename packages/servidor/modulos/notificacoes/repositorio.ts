@@ -75,14 +75,37 @@ export const campos = {
   acaoConcluida: notificacoesEnviadas.acaoConcluida,
 };
 
-export const montar = (linha: {
+const projetarDestino = (destino: Notificacao["destino"]) => {
+  const { tipo } = destino;
+  switch (tipo) {
+    case "evento":
+      return { tipo, eventoId: destino.eventoId };
+    case "aula":
+      return { tipo, aulaId: destino.aulaId };
+    case "curso":
+      return { tipo, cursoId: destino.cursoId };
+  }
+};
+
+export const montar = ({ dados, lidaEm, acaoConcluida }: {
   readonly dados: Omit<Notificacao, "lidaEm">;
   readonly lidaEm: Date | null;
   readonly acaoConcluida: boolean;
 }) => ({
-  ...linha.dados,
-  lidaEm: linha.lidaEm === null ? null : linha.lidaEm.toISOString(),
-  acaoRapida: linha.acaoConcluida ? null : linha.dados.acaoRapida,
+  id: dados.id,
+  tipo: dados.tipo,
+  titulo: dados.titulo,
+  texto: dados.texto,
+  criadaEm: dados.criadaEm,
+  lidaEm: lidaEm === null ? null : lidaEm.toISOString(),
+  destino: projetarDestino(dados.destino),
+  acaoRapida:
+    acaoConcluida || dados.acaoRapida === null
+      ? null
+      : {
+          tipo: dados.acaoRapida.tipo,
+          eventoId: dados.acaoRapida.eventoId,
+        },
 });
 
 const bloquearDono = (
@@ -183,8 +206,10 @@ export const criarRepositorioNotificacoes = (
           (linhas) => {
             const itens = linhas.map(montar);
             const [primeiro] = itens;
+            const resultado = paginarCaixa(itens, pagina);
             return {
-              ...paginarCaixa(itens, pagina),
+              itens: resultado.itens,
+              proximoCursor: resultado.proximoCursor,
               naoLidas: itens.filter((item) => item.lidaEm === null).length,
               cursor: primeiro === undefined ? null : primeiro.id,
             };
