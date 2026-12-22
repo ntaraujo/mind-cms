@@ -15,7 +15,7 @@ import {
 import { META_SEMANAL_MAXIMA, META_SEMANAL_MINIMA } from "@mind/contrato";
 import type { Certificado, Jornada, MetaSemanal } from "@mind/contrato";
 
-import { EstadoVazio } from "../../componentes/estados";
+import { EstadoVazio, TelaErro } from "../../componentes/estados";
 import {
   BarraProgresso,
   EtiquetaJornada,
@@ -32,6 +32,8 @@ import {
 } from "@/componentes/ui/dialog";
 import { chamar } from "../../contrato/erros";
 import { juntarAoCatalogo } from "../../lib/catalogo";
+import { executar } from "../../lib/chamada";
+import { resultadoDe } from "../../lib/operacao-tela";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "../../lib/paginacao";
 import { cn } from "@/lib/utils";
 import {
@@ -45,16 +47,21 @@ import { EsqueletoProgresso } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/progresso")({
   loader: async ({ context: { cliente } }) => {
-    const [progresso, catalogo, reflexoes] = await Promise.all([
-      cliente.progresso.meu(),
-      cliente.conteudo.catalogo(),
-      cliente.progresso.minhasReflexoes({
-        aulaId: null,
-        limite: TAMANHO_PAGINA,
-        cursor: null,
-      }),
-    ]);
-    return { progresso, catalogo, reflexoes };
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.progresso.meu(),
+        cliente.conteudo.catalogo(),
+        cliente.progresso.minhasReflexoes({
+          aulaId: null,
+          limite: TAMANHO_PAGINA,
+          cursor: null,
+        }),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [progresso, catalogo, reflexoes] = leitura.valor;
+    return { ok: true, progresso, catalogo, reflexoes } as const;
   },
   head: () => ({ meta: [{ title: "Meu progresso · Trilhas" }] }),
   pendingComponent: EsqueletoProgresso,
@@ -297,14 +304,24 @@ function Numero({
 }
 
 function TelaProgresso() {
-  const { progresso, catalogo, reflexoes } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Progresso {...dados} />;
+}
+
+function Progresso({
+  progresso,
+  catalogo,
+  reflexoes,
+}: Extract<(typeof Route)["types"]["loaderData"], { ok: true }>) {
   const { cliente } = Route.useRouteContext();
   const diario = usePaginas(reflexoes, (cursor) =>
-    cliente.progresso.minhasReflexoes({
-      aulaId: null,
-      limite: TAMANHO_PAGINA,
-      cursor,
-    }),
+    executar((signal) =>
+      cliente.progresso.minhasReflexoes(
+        { aulaId: null, limite: TAMANHO_PAGINA, cursor },
+        { signal },
+      ),
+    ),
   );
   const meta = progresso.metaSemanal;
   const hoje = new Date();

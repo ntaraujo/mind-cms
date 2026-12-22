@@ -1,12 +1,12 @@
 import { ORPCError, safe } from "@orpc/client";
 
-export type CodigoErroBase =
-  | "NAO_AUTENTICADO"
-  | "SEM_PERMISSAO"
-  | "NAO_ENCONTRADO"
-  | "ENTRADA_INVALIDA"
-  | "ENTREGA_INDISPONIVEL"
-  | "CONFLITO";
+import { errosBase } from "@mind/contrato";
+
+/** Os códigos de erro que toda rota do contrato pode devolver. */
+export type CodigoErroBase = keyof typeof errosBase;
+
+export const ehCodigoBase = (codigo: unknown): codigo is CodigoErroBase =>
+  typeof codigo === "string" && Object.hasOwn(errosBase, codigo);
 
 /**
  * A falha de uma chamada ao contrato, como valor. Os códigos de negócio vêm
@@ -42,14 +42,7 @@ export const chamar = async <T>(
   if (erro === null) return { ok: true, valor };
   if (erro instanceof ORPCError && erro.defined) {
     const codigo: unknown = erro.code;
-    if (
-      codigo === "NAO_AUTENTICADO" ||
-      codigo === "SEM_PERMISSAO" ||
-      codigo === "NAO_ENCONTRADO" ||
-      codigo === "ENTRADA_INVALIDA" ||
-      codigo === "ENTREGA_INDISPONIVEL" ||
-      codigo === "CONFLITO"
-    ) {
+    if (ehCodigoBase(codigo)) {
       return { ok: false, codigo, mensagem: erro.message, erro };
     }
   }
