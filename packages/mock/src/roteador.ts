@@ -70,7 +70,6 @@ import { EstadoProgresso, JornadaAusenteMock } from "./estado";
 import { criarChavesApiMock } from "./identidade-chaves";
 import { criarMockIntegracoes } from "./integracoes";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
-import { criarRotaVinculoMock } from "./identidade-vinculo";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock, criarDadosMetricasMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
@@ -594,12 +593,9 @@ export const criarMockComUpload = (
       });
       const criarAuditoria = (contextoServico: ContextoInicialServico) =>
         privacidade.criarClienteAuditoriaServico(autenticar, contextoServico);
-      const vinculo = criarRotaVinculoMock(
-        definidoresTentativa,
-        (empresaId, usuarioId) =>
-          mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
-        criarAuditoria,
+      const vinculo = mockIdentidade.criarRotaVinculoServico(
         autenticar,
+        criarAuditoria,
       );
       const criarVinculo = (contextoServico: ContextoInicialServico) =>
         createRouterClient(vinculo, { context: contextoServico });
@@ -896,8 +892,7 @@ export const criarMockComUpload = (
       definidores,
       lerPacoteDaEmpresa,
       saida,
-      (empresaId, usuarioId) =>
-        mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
+      mockIdentidade.alunoAtivo,
       empresaExiste,
       clienteMidia.verificarGravacao,
       historiaEventos,

@@ -79,7 +79,10 @@ export const criarMockPacoteVigentePorFato = (
           const empresa = empresas.get(vinculo.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
-          return empresa.pacote;
+          return {
+            jornadas: [...empresa.pacote.jornadas],
+            cursos: [...empresa.pacote.cursos],
+          };
         }),
       );
     },
