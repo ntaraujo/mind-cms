@@ -48,7 +48,7 @@ export function SinoNotificacoes({
       : conexao.estado === "caiu"
         ? conexao.motivo
         : null;
-  const naoLidas = projecao.itens.filter((item) => item.lidaEm === null).length;
+  const { naoLidas } = projecao;
 
   const rotulo =
     falha !== null
