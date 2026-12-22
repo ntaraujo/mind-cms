@@ -35,7 +35,13 @@ Os procedimentos privados de complemento não integram os scripts da revisão. P
 | Lumen, por volta de 08:21 | Após a ativação, uma consulta conjunta e a tentativa de reversão receberam 503. Em sessão própria posterior, configuração ativa, RPC de agregados e catálogo responderam 200 separadamente. Nos 90 dias, Flow, Focus e Mastery retornaram cada um média 4/5 e seis respondentes; zero temas. Duas leituras auditadas, dois recibos confirmados, coordenações concluídas e um evento de configuração aceito. O primeiro logout recebeu 503; o segundo terminou com 200. Verificação de contrato e pós-commit, anterior ao deploy de `539d5222`. |
 | Worker `539d5222`         | [Deploy](https://github.com/ntaraujo/mind-cms/actions/workflows/deploy.yml) concluído. Na [#275](https://github.com/ntaraujo/mind-cms/issues/275), entre 08:31:55 e 08:34:47, houve 27 respostas 200 em 27 chamadas observadas: 17 de sessão, cinco de progresso próprio, quatro de progresso da aula e uma da caixa. Zero 503 nessas quatro rotas na janela; antes havia ocorrências de `exceededCpu`. A amostra curta limita a conclusão sobre estabilidade prolongada.                                                                      |
 
-**Pendências de aceite nesta revisão:** execução do Tear no candidato publicado, matriz completa de perfis e larguras, instalação e uso em celular físico, offline e entrega de Push com app fechado. Registre cada resultado conforme for observado.
+## Tear externo · 22/12/2026
+
+Os replays originais foram executados em cópias isoladas, com componentes reais do produto, clientes fictícios e serviços simulados. Na base `df9b062`, confirmaram as seis correções. Na `main` (`539d5222`), confirmaram **2 de 6**: convite (#127) e sala (#125). O convite passou nas 400 asserções sobre o arquivo de calendário. Com o avanço do relógio virtual, a sessão apareceu com QR no início e saiu da lista no encerramento.
+
+Quatro resultados ficaram **inconclusivos** por incompatibilidades do laboratório: dados de matrículas ausentes no painel (#124), contexto do layout ausente nas notificações (#133), cliente fictício desatualizado na aula e no retorno (#132) e seletor antigo do menu do Tutor (#141). Os replays adaptados a essas mudanças seguem pendentes.
+
+**Pendências de aceite nesta revisão:** matriz completa de perfis e larguras, instalação e uso em celular físico, offline e entrega de Push com app fechado. Registre cada resultado conforme for observado.
 
 ## Histórico separado
 
