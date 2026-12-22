@@ -15,6 +15,7 @@ import { esgotarPublicacoes } from "../../modulos/integracoes/fila";
 import { eventosSaida, obrigacoesEvento } from "../banco/schema";
 import type { BancoComContexto } from "../banco/servico";
 import { arbitrarRecebimento } from "./obrigacoes";
+import { encerrarReservaVencida, IndexacaoEmCurso } from "./tutor";
 import type { CorpoFilaCompartilhada } from "./fila-compartilhada";
 import {
   EventoInvalido,
@@ -68,6 +69,13 @@ const esgotarConsumo = (banco: BancoComContexto, envelope: EventoDominio) => {
           consumidor,
           "esgotada",
         );
+        if (
+          consumidor === "tutor" &&
+          resultado === "venceu" &&
+          (fato.data.tipo === "aula.publicada" ||
+            fato.data.tipo === "documento_apoio.publicado")
+        )
+          yield* encerrarReservaVencida(tx, fato.data);
         if (consumidor === "integracoes" && resultado === "confirmada")
           yield* esgotarPublicacoes(tx, linha.id, "dlq");
       }
@@ -108,7 +116,10 @@ export const consumirMorta = (
         id: mensagem.id,
         numero: mensagem.attempts,
       });
-      if (causa instanceof TentativaWebhookAtiva) {
+      if (
+        causa instanceof TentativaWebhookAtiva ||
+        causa instanceof IndexacaoEmCurso
+      ) {
         mensagem.retry({
           delaySeconds: Math.max(
             1,
