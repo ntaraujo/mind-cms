@@ -416,9 +416,8 @@ export const criarRotasRecomendacao = (
                       ),
                     );
                   const vigente = yield* sessaoVigente();
-                  if (vigente === null)
-                    return yield* Effect.fail(errors.NAO_AUTENTICADO());
                   if (
+                    vigente === null ||
                     vigente.empresaId !== context.empresaId ||
                     vigente.usuarioId !== context.usuarioId ||
                     !vigente.papeis.includes("aluno")
@@ -428,7 +427,11 @@ export const criarRotasRecomendacao = (
                       "acesso_negado",
                       "recomendacao.responderPerfilInicial",
                     );
-                    return yield* Effect.fail(errors.SEM_PERMISSAO());
+                    return yield* Effect.fail(
+                      vigente === null
+                        ? errors.NAO_AUTENTICADO()
+                        : errors.SEM_PERMISSAO(),
+                    );
                   }
                   const fonte = yield* lerFontes();
                   yield* auditarRevisao();
