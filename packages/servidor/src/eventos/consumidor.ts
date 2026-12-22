@@ -28,6 +28,7 @@ import {
 } from "../banco/servico";
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
 import { selecionarConsumidores } from "./despachante";
+import { arbitrarRecebimento } from "./arbitragem";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -376,10 +377,19 @@ export const registrarRecebimentos = (
                     const resultadoBanco = yield* executor
                       .executarComDesfechos(contexto, (transacao) =>
                         Effect.gen(function* () {
-                          const novo = yield* transacao.registrarRecebimento(
+                          const decisao = yield* arbitrarRecebimento(
+                            transacao,
                             evento,
                             nome,
+                            "confirmada",
                           );
+                          if (decisao === "esgotada") return null;
+                          const novo =
+                            decisao === "venceu" &&
+                            (yield* transacao.registrarRecebimento(
+                              evento,
+                              nome,
+                            ));
                           if (novo) {
                             const secundario =
                               yield* transacao.consumirRecebimento(
@@ -416,6 +426,7 @@ export const registrarRecebimentos = (
                             }),
                         ),
                       );
+                    if (resultadoBanco.valor === null) return;
                     const { secundario, reentregas: causas } =
                       resultadoBanco.valor;
                     if (secundario !== undefined) {
