@@ -10,11 +10,12 @@ import { comPrazo } from "./prazo";
 
 const prazoMs = 120_000;
 
-export const criarSaidaVideo = () => {
+const criarSaidaVideo = (encerrar: () => void) => {
   const players = new Set<() => void>();
   const envios = new Set<Promise<boolean>>();
   let saindo = false;
   return {
+    encerrar,
     saindo: () => saindo,
     associar: (pausar: () => void) => {
       players.add(pausar);
@@ -45,6 +46,7 @@ export const SaidaVideo = createContext<ReturnType<
 
 export const criarFilaProgressoVideo = () => {
   const origem = crypto.randomUUID();
+  const saidas = new Map<string, ReturnType<typeof criarSaidaVideo>>();
   const aulas = new Map<string, { fila: Promise<void>; sequencia: number }>();
 
   const estado = (titular: TitularProgresso, aulaId: AulaId) => {
@@ -61,6 +63,14 @@ export const criarFilaProgressoVideo = () => {
   };
 
   return {
+    saida: (titular: TitularProgresso) => {
+      const chave = JSON.stringify([titular.empresaId, titular.usuarioId]);
+      const existente = saidas.get(chave);
+      if (existente !== undefined) return existente;
+      const criada = criarSaidaVideo(() => saidas.delete(chave));
+      saidas.set(chave, criada);
+      return criada;
+    },
     ler: (
       cliente: ClienteContrato,
       titular: TitularProgresso,

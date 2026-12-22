@@ -1,5 +1,10 @@
 import { useContext, useState, type ReactNode } from "react";
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  Link,
+  useRouteContext,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import {
   Building2,
   CalendarDays,
@@ -31,7 +36,7 @@ import {
 import { colunasDoTutor, TutorFlutuante } from "@/componentes/tutor-flutuante";
 import { chamar } from "@/contrato/erros";
 import { executar } from "@/lib/chamada";
-import { criarSaidaVideo, SaidaVideo } from "@/lib/progresso-video";
+import { SaidaVideo } from "@/lib/progresso-video";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
 import { cn } from "@/lib/utils";
 
@@ -212,6 +217,7 @@ export function MenuDaConta({
       return;
     }
     await router.navigate({ to: "/entrar" });
+    video?.encerrar();
   };
   return (
     <DropdownMenu>
@@ -298,7 +304,9 @@ export function EstruturaAluno({
   const ativo = (prefixos: readonly string[]) =>
     prefixos.some((prefixo) => caminho.startsWith(prefixo));
   const projecao = useProjecao(cliente);
-  const [video] = useState(criarSaidaVideo);
+  const { acesso, filaProgressoVideo } = useRouteContext({ from: "/_aluno" });
+  if (!acesso.ok) throw acesso.erro;
+  const video = filaProgressoVideo.saida(acesso.sessao);
 
   const estrutura = (
     <ProvedorNotificacoes valor={projecao}>
