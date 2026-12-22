@@ -31,7 +31,6 @@ import {
   type EmpresaId,
   type InicioAdministrativo,
   type Origem,
-  type PerfilAluno,
   type UsuarioId,
   type AgendaDemonstracao,
   type ParticipantesDemonstracao,
@@ -46,6 +45,7 @@ import {
 import {
   CookieIndisponivelMock,
   criarIdentidadeNavegador,
+  vinculosDaPessoa,
   criarProjecaoIdentidadeMock,
   pessoaMock,
   type CookieSessao,
@@ -373,16 +373,18 @@ export const criarMockComUpload = (
       historicoIndividual,
       partida,
     );
-    const perfisIniciais = new Map(
-      contasIniciais.map((usuario): [UsuarioId, PerfilAluno | null] => [
-        usuario.id,
-        usuario.perfil,
-      ]),
+    const perfisIniciais = contasIniciais.flatMap((usuario) =>
+      (contas.length === 0 ? vinculosDaPessoa(usuario) : [usuario]).map(
+        ({ empresaId }) => ({
+          empresaId,
+          usuarioId: usuario.id,
+          perfil: usuario.perfil,
+        }),
+      ),
     );
     if (contas.length === 0) {
       const iniciais = yield* montarPerfisIniciaisDemonstracao(participantes);
-      for (const { usuarioId, perfil } of iniciais)
-        perfisIniciais.set(usuarioId, perfil);
+      perfisIniciais.push(...iniciais);
     }
     const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
     saida.ouvir((evento) => {
@@ -400,7 +402,7 @@ export const criarMockComUpload = (
       }
       if (evento.tipo === "privacidade.exclusao_solicitada") {
         estado.excluirUsuario(evento.payload.usuarioId);
-        perfis.excluir(evento.payload.usuarioId);
+        perfis.excluir(evento.empresa, evento.payload.usuarioId);
       }
       return undefined;
     });
@@ -704,8 +706,8 @@ export const criarMockComUpload = (
             if (fontes !== null) yield* confirmar(fontes);
           }).pipe(Effect.ensuring(tentativa.encerrar));
         }),
-      (usuarioId) => {
-        const perfil = perfis.ler(usuarioId);
+      (empresaId, usuarioId) => {
+        const perfil = perfis.ler(empresaId, usuarioId);
         return perfil.estado === "respondido" ? perfil.perfil : null;
       },
       (empresaId) =>
@@ -999,7 +1001,7 @@ export const criarMockComUpload = (
           atribuicoes,
           matriculas,
         );
-        const perfil = perfis.ler(usuario.id);
+        const perfil = perfis.ler(usuario.empresaId, usuario.id);
         return decidirRecomendacao({
           ...fontes,
           perfil: perfil.estado === "respondido" ? perfil.perfil : null,
@@ -1745,7 +1747,9 @@ export const criarMockComUpload = (
           ({ context, errors }) =>
             Effect.runPromise(
               exigirAlunoRecomendacao(context, "perfilInicial", errors).pipe(
-                Effect.map(() => perfis.ler(context.usuarioId)),
+                Effect.map(() =>
+                  perfis.ler(context.empresaId, context.usuarioId),
+                ),
               ),
             ),
         ),
@@ -1765,6 +1769,7 @@ export const criarMockComUpload = (
               );
               return yield* perfis
                 .responder(
+                  context.empresaId,
                   usuario.id,
                   input,
                   yield* cursosVisiveis(usuario),
