@@ -496,20 +496,18 @@ export const criarServicoBanco = (
                 empresaId: acao.empresaId,
                 tipo: acao.tipo,
               };
-              yield* tx
-                .insert(coordenacoes)
-                .values({
-                  ...referencia,
-                  executarEm,
-                  limiteEm: new Date(
-                    Math.max(Date.now(), Date.parse(executarEm)) + 300_000,
-                  ).toISOString(),
-                  acao,
-                  estado: "armada",
-                  conversaId:
-                    acao.tipo === "tutor.expirar" ? acao.conversaId : null,
-                  usuarioId: acao.usuarioId,
-                });
+              yield* tx.insert(coordenacoes).values({
+                ...referencia,
+                executarEm,
+                limiteEm: new Date(
+                  Math.max(Date.now(), Date.parse(executarEm)) + 300_000,
+                ).toISOString(),
+                acao,
+                estado: "armada",
+                conversaId:
+                  acao.tipo === "tutor.expirar" ? acao.conversaId : null,
+                usuarioId: acao.usuarioId,
+              });
               yield* armar({
                 executarEm,
                 acao: { tipo: "executar", referencia },
@@ -567,7 +565,9 @@ export const criarServicoBanco = (
                         ),
                       )
                       .returning({ geracao: coordenacoes.geracao })
-                      .pipe(Effect.map((canceladas) => canceladas.length === 1)),
+                      .pipe(
+                        Effect.map((canceladas) => canceladas.length === 1),
+                      ),
               admitirEntregas: (eventoId) =>
                 Effect.gen(function* () {
                   const [plano] = yield* tx
@@ -596,17 +596,15 @@ export const criarServicoBanco = (
                   const executarEm = new Date(
                     Date.now() + 20_000,
                   ).toISOString();
-                  yield* tx
-                    .insert(coordenacoes)
-                    .values({
-                      ...referencia,
-                      executarEm,
-                      limiteEm: new Date(
-                        Date.parse(executarEm) + 55_000,
-                      ).toISOString(),
-                      eventoId: evento.id,
-                      estado: "armada",
-                    });
+                  yield* tx.insert(coordenacoes).values({
+                    ...referencia,
+                    executarEm,
+                    limiteEm: new Date(
+                      Date.parse(executarEm) + 55_000,
+                    ).toISOString(),
+                    eventoId: evento.id,
+                    estado: "armada",
+                  });
                   yield* armar({
                     executarEm,
                     acao: { tipo: "webhooks", referencia, eventoId: evento.id },
@@ -678,6 +676,7 @@ export const criarServicoBanco = (
                       eq(obrigacoesEvento.estado, "pendente"),
                     ),
                   )
+                  .for("update")
                   .pipe(Effect.map((linhas) => linhas.length === 1)),
               registrarRecebimento: (evento, consumidor) =>
                 Effect.gen(function* () {
@@ -1027,8 +1026,7 @@ export const criarServicoBanco = (
             });
           if (linha.tentativaPublicacaoExpiraEm === null && admiteEnvio)
             return vincularFato(contexto)(fato.data, operacao.geracao);
-          const podeRecuperar =
-            operacao.geracao === ref.geracao && admiteEnvio;
+          const podeRecuperar = operacao.geracao === ref.geracao && admiteEnvio;
           const [ganhou] = yield* tx.consultas
             .update(eventosSaida)
             .set(
