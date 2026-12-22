@@ -208,40 +208,78 @@ export type ConsumidorEvento<N extends ConsumidorRecebimento> = {
   ) => Effect.Effect<Resultado<N>, Error>;
 };
 
-type OperacoesWorker<N extends ConsumidorRecebimento, T extends keyof EventoPorTopico> = {
+type ConsumidorDireto = Exclude<ConsumidorRecebimento, "tutor">;
+
+type OperacoesWorker<T extends keyof EventoPorTopico> = {
   readonly [K in T]: (
     transacao: TransacaoComContexto,
     evento: EventoPorTopico[K],
     executarComoServico: ExecutarComoServico,
-  ) => Effect.Effect<Resultado<N>, Error>;
+  ) => Effect.Effect<void, Error>;
 };
 
-const selecionarWorker = <N extends ConsumidorRecebimento, T extends keyof EventoPorTopico>(
+const selecionarWorker = <
+  N extends ConsumidorDireto,
+  T extends keyof EventoPorTopico,
+>(
   nome: N,
-  operacoes: OperacoesWorker<N, T>,
+  operacoes: OperacoesWorker<T>,
 ) => {
-  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & {tipo: T} =>
+  const assina = (
+    evento: EventoDominio,
+  ): evento is EventoPorTopico[T] & { tipo: T } =>
     obrigacoesDoEvento(evento).some((assinante) => assinante === nome);
-  return (evento: EventoDominio) => assina(evento) ? Object.freeze({
-  nome,
-  consumir: (tx: TransacaoComContexto, executar: ExecutarComoServico) =>
-    operacoes[evento.tipo](tx, evento, executar),
-}) : null;
+  return (evento: EventoDominio) => {
+    if (!assina(evento)) return null;
+    return Object.freeze({
+      nome,
+      consumir: (tx: TransacaoComContexto, executar: ExecutarComoServico) =>
+        operacoes[evento.tipo](tx, evento, executar),
+    });
+  };
 };
 
-export const assinarWorker = <N extends ConsumidorRecebimento>(
+export const assinarWorker = <N extends ConsumidorDireto>(
   nome: N,
-  operacoes: OperacoesWorker<N, TopicosDoConsumidor<"worker", N>>,
+  operacoes: OperacoesWorker<TopicosDoConsumidor<"worker", N>>,
 ) => {
   Object.freeze(operacoes);
   return Object.freeze({
     nome,
-    selecionar: selecionarWorker<N, TopicosDoConsumidor<"worker", N>>(nome, operacoes),
+    selecionar: selecionarWorker<N, TopicosDoConsumidor<"worker", N>>(
+      nome,
+      operacoes,
+    ),
+  });
+};
+
+type ConsumidorTutor = ConsumidorEvento<"tutor">;
+
+export const assinarTutor = (operacoes: {
+  readonly [T in TopicosDoConsumidor<"worker", "tutor">]: ConsumidorTutor;
+}) => {
+  Object.freeze(operacoes);
+  const assina = (
+    evento: EventoDominio,
+  ): evento is FatoDoConsumidor<"worker", "tutor"> =>
+    obrigacoesDoEvento(evento).some((nome) => nome === "tutor");
+  return Object.freeze({
+    nome: "tutor" as const,
+    selecionar: (evento: EventoDominio) => {
+      if (!assina(evento)) return null;
+      return Object.freeze({
+        nome: "tutor" as const,
+        evento,
+        consumidor: operacoes[evento.tipo],
+      });
+    },
   });
 };
 
 export type ConsumidoresWorker = {
-  readonly [N in ConsumidorRecebimento]: ReturnType<typeof assinarWorker<N>>;
+  readonly [N in ConsumidorDireto]: ReturnType<typeof assinarWorker<N>>;
+} & {
+  readonly tutor: ReturnType<typeof assinarTutor>;
 };
 
 export const registrarRecebimentos = (
@@ -341,8 +379,9 @@ export const registrarRecebimentos = (
               ),
               resultadosConsumidores: Effect.forEach(
                 assinantes,
-                ({ nome, consumir }) =>
+                (assinante) =>
                   Effect.gen(function* () {
+                    const { nome } = assinante;
                     let tentativaAtiva = true;
                     const vincularServico =
                       (tx: TransacaoComContexto): ExecutarComoServico =>
@@ -374,6 +413,11 @@ export const registrarRecebimentos = (
                       nome === "notificacoes"
                         ? banco.serializable
                         : banco;
+                    const consumir =
+                      assinante.nome === "tutor"
+                        ? (tx: TransacaoComContexto, executar: ExecutarComoServico) =>
+                            assinante.consumidor.consumir(tx, assinante.evento, executar)
+                        : assinante.consumir;
                     const resultadoBanco = yield* executor
                       .executarComDesfechos(contexto, (transacao) =>
                         Effect.gen(function* () {
@@ -422,7 +466,7 @@ export const registrarRecebimentos = (
                           (causa) =>
                             new FalhaRecebimento({
                               eventoId: evento.id,
-                              causa: { consumidor: nome, erro: causa },
+                              causa: { consumidor: assinante.nome, erro: causa },
                             }),
                         ),
                       );
@@ -511,7 +555,7 @@ export const registrarRecebimentos = (
                         Result.fail(
                           new FalhaRecebimento({
                             eventoId: evento.id,
-                            causa: { consumidor: nome, erro: causa },
+                            causa: { consumidor: assinante.nome, erro: causa },
                           }),
                         ),
                       ),

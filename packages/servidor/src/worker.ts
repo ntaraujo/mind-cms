@@ -24,7 +24,11 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
 import { gravarEntregasDoEvento } from "../modulos/integracoes/consumidor";
-import { assinarWorker, type ConsumidorEvento } from "./eventos/consumidor";
+import {
+  assinarTutor,
+  assinarWorker,
+  type ConsumidorEvento,
+} from "./eventos/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
@@ -123,7 +127,7 @@ const consumirMensagem = (
     const notificacoes = criarConsumidorNotificacoes(repositorio, resolverServico, auditar);
     const metricas: ConsumidorEvento<"metricas">["consumir"] = (tx, evento) =>
       projetarEvento(tx.consultas, evento);
-    const tutor: ConsumidorEvento<"tutor">["consumir"] = (transacao, evento, executarComoServico) =>
+    const consumirTutor: ConsumidorEvento<"tutor">["consumir"] = (transacao, evento, executarComoServico) =>
             Effect.gen(function* () {
                 const indexar = criarConsumidorIndexacaoTutor(
                   modelos,
@@ -181,6 +185,7 @@ const consumirMensagem = (
                 }
               return undefined;
             });
+    const tutor = Object.freeze({ nome: "tutor" as const, consumir: consumirTutor });
     const consumir = criarConsumidorFilaCompartilhada({
       banco,
       falhasPublicacao: receptor.falhas,
@@ -213,7 +218,7 @@ const consumirMensagem = (
           "inscricao.confirmada": metricas,
           "tutor.respondido": metricas,
         }),
-        tutor: assinarWorker("tutor", {
+        tutor: assinarTutor({
           "aula.publicada": tutor,
           "documento_apoio.publicado": tutor,
         }),
