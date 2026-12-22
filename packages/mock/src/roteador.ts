@@ -415,16 +415,17 @@ export const criarMockComUpload = (
       errors: { SEM_PERMISSAO: () => Error },
     ) =>
       Effect.gen(function* () {
-        if (contexto.papeis.includes("aluno")) return;
+        const permitido = contexto.papeis.includes("aluno");
+        if (permitido && recurso === "responderPerfilInicial") return;
         saida.registrar(contexto.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
             usuarioId: contexto.usuarioId,
-            acao: "acesso_negado",
+            acao: permitido ? "leitura_sensivel" : "acesso_negado",
             recurso: `recomendacao.${recurso}`,
           },
         });
-        return yield* Effect.fail(errors.SEM_PERMISSAO());
+        if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
       });
     const { publica, autenticada } = definidores;
     const autorizarProgresso = (
@@ -1744,11 +1745,15 @@ export const criarMockComUpload = (
                 );
                 if (visivel === undefined)
                   return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                const mascara = privacidade.mascararNaEmpresa(
+                  context.empresaId,
+                  input.texto,
+                );
                 return yield* estado.enviarReflexao(
                   context.empresaId,
                   context.usuarioId,
                   visivel.aula,
-                  input.texto,
+                  mascara.texto,
                   new Date(),
                 );
               }),
