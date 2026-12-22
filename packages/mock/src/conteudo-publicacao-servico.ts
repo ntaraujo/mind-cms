@@ -2,11 +2,12 @@ import { contrato } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { AcervoMock } from "./conteudo-dados";
-import type { Definidores } from "./contexto";
+import type { criarNegacaoIndexacao, Definidores } from "./contexto";
 
 export const criarRotasPublicacaoServicoMock = (
   { comServico }: Definidores,
   acervo: AcervoMock,
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
   aulaAtual: comServico(contrato.conteudoPublicacaoServico.aulaAtual).handler(
     ({ context, errors }) =>
@@ -14,7 +15,11 @@ export const criarRotasPublicacaoServicoMock = (
         Effect.gen(function* () {
           const { fato } = context;
           if (context.servico !== "tutor" || fato.tipo !== "aula.publicada") {
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar(
+              context,
+              "conteudoPublicacaoServico.aulaAtual",
+              errors.SEM_PERMISSAO(),
+            );
           }
           const { aulaId, cursoId } = fato.payload;
           const versaoId = acervo.versoesPublicadasAulas.get(aulaId);
@@ -45,7 +50,11 @@ export const criarRotasPublicacaoServicoMock = (
           context.servico !== "tutor" ||
           fato.tipo !== "documento_apoio.publicado"
         ) {
-          return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return yield* negar(
+            context,
+            "conteudoPublicacaoServico.documentoAtual",
+            errors.SEM_PERMISSAO(),
+          );
         }
         const versaoId = acervo.documentosPublicadosAtuais.get(
           fato.payload.documentoId,

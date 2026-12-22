@@ -7,7 +7,8 @@ import {
 import { createRouterClient, ORPCError } from "@orpc/server";
 import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-servico";
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
-import { criarDefinidores } from "./rotas/contexto";
+import { criarDefinidores, criarNegacaoIndexacao } from "./rotas/contexto";
+import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorProgresso } from "./eventos/progresso";
 import {
@@ -138,13 +139,22 @@ const consumirMensagem = (
                 const indexar = criarConsumidorIndexacaoTutor(
                   modelos,
                   (tentativa) => {
-                    const { comServico } = criarDefinidores({
+                    const resolver = {
                       autenticado: () => Effect.succeed(null),
                       chaveApi: () => Effect.succeed(null),
                       servico: tentativa.autenticar,
-                    });
+                    };
+                    const { comServico } = criarDefinidores(resolver);
+                    const auditoria = criarRotaAuditoriaServico(
+                      resolver,
+                      (operacao) =>
+                        operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                    );
+                    const negar = criarNegacaoIndexacao((context) =>
+                      createRouterClient(auditoria, { context }),
+                    );
                     const publicacao = createRouterClient(
-                      criarRotasPublicacaoServico(comServico, transacao),
+                      criarRotasPublicacaoServico(comServico, transacao, negar),
                       {
                         context: tentativa.contexto,
                       },
@@ -159,6 +169,7 @@ const consumirMensagem = (
                           catch: (causa) => causa,
                         }),
                         env.MIDIA,
+                        negar,
                       ),
                       { context: tentativa.contexto },
                     );

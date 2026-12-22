@@ -1,4 +1,6 @@
 ﻿import type {
+  ClienteContrato,
+  EntradaAuditoriaServico,
   ContextoAutenticado,
   ContextoChaveApi,
   ContextoInicialServico,
@@ -10,7 +12,10 @@
   RotaMarcada,
   errosBase,
 } from "@mind/contrato";
-import { recursosComAuditoriaNaBorda } from "@mind/contrato";
+import {
+  FalhaNegacaoAuditada,
+  recursosComAuditoriaNaBorda,
+} from "@mind/contrato";
 import { implement, ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 import type { SaidaEventos } from "./saida";
@@ -32,6 +37,29 @@ const seguir = <T>(proximo: () => T | PromiseLike<T>) =>
   });
 
 export type Definidores = ReturnType<typeof criarDefinidores>;
+
+export const criarNegacaoIndexacao =
+  (
+    cliente: (
+      contexto: ContextoInicialServico,
+    ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  ) =>
+  (
+    { capacidadeServico }: ContextoInicialServico,
+    recurso: EntradaAuditoriaServico["recurso"],
+    negacao: FalhaNegacaoAuditada["negacao"],
+  ) =>
+    Effect.tryPromise({
+      try: () =>
+        cliente({ capacidadeServico })({ acao: "acesso_negado", recurso }),
+      catch: (cause) =>
+        new ORPCError("INTERNAL_SERVER_ERROR", {
+          cause: new FalhaNegacaoAuditada(
+            negacao,
+            new ORPCError("FALHA_AUDITORIA_LOCAL", { cause }),
+          ),
+        }),
+    }).pipe(Effect.andThen(Effect.fail(negacao)));
 
 export const criarDefinidoresAuditados = (
   resolver: ResolvedorContextos,

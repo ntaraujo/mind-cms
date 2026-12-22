@@ -40,6 +40,7 @@ import { paginar } from "./paginacao";
 import {
   criarDefinidores,
   criarDefinidoresAuditados,
+  criarNegacaoIndexacao,
   type ResolvedorContextos,
 } from "./contexto";
 import {
@@ -599,6 +600,7 @@ export const criarMockComUpload = (
         (empresaId, usuarioId) =>
           mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
         criarAuditoria,
+        autenticar,
       );
       const criarVinculo = (contextoServico: ContextoInicialServico) =>
         createRouterClient(vinculo, { context: contextoServico });
@@ -843,6 +845,9 @@ export const criarMockComUpload = (
           autenticar,
           contexto,
           midia.lerArquivoTutor,
+          criarNegacaoIndexacao((context) =>
+            privacidade.criarClienteAuditoriaServico(autenticar, context),
+          ),
         ),
     );
     for (const falha of indiceTutor.diagnosticosTranscricaoInicial) {
@@ -1160,9 +1165,13 @@ export const criarMockComUpload = (
       (contexto) =>
         privacidade.criarClienteAuditoriaServico(resolver.servico, contexto),
     );
+    const negarIndexacao = criarNegacaoIndexacao((context) =>
+      privacidade.criarClienteAuditoriaServico(resolver.servico, context),
+    );
     const conteudoPublicacaoServico = criarRotasPublicacaoServicoMock(
       definidores,
       acervo,
+      negarIndexacao,
     );
     const roteador = {
       identidade: {
@@ -1221,6 +1230,7 @@ export const criarMockComUpload = (
             signal === undefined ? {} : { signal },
           ),
         midia.lerArquivoTutor,
+        negarIndexacao,
       ),
       qualidadeTutor: criarMockQualidadeTutor(definidores),
       tutor: criarRotasTutorMock(definidores, saida, {

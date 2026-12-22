@@ -23,7 +23,10 @@ export const criarRotaVinculoPorFato = (
     capacidade: object,
     empresaId: EmpresaId,
     usuarioId: UsuarioId,
-  ) => Effect.Effect<boolean, ErroIdentidade | ORPCError<string, unknown>>,
+  ) => Effect.Effect<
+    boolean,
+    ErroIdentidade | ORPCError<"SEM_PERMISSAO", unknown>
+  >,
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
@@ -37,9 +40,8 @@ export const criarRotaVinculoPorFato = (
           const auditar = criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           });
-          if (alvo.situacao === "nao_autorizado") {
-            const negacao = errors.SEM_PERMISSAO();
-            return yield* Effect.tryPromise({
+          const registrarNegacao = (negacao: FalhaNegacaoAuditada["negacao"]) =>
+            Effect.tryPromise({
               try: () =>
                 auditar({
                   acao: "acesso_negado",
@@ -52,7 +54,14 @@ export const criarRotaVinculoPorFato = (
                     new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
                   ),
                 }),
-            }).pipe(Effect.andThen(Effect.fail(negacao)));
+            });
+          if (
+            alvo.situacao === "nao_autorizado" ||
+            context.capacidadeServico === null
+          ) {
+            const negacao = errors.SEM_PERMISSAO();
+            yield* registrarNegacao(negacao);
+            return yield* Effect.fail(negacao);
           }
           yield* Effect.tryPromise({
             try: () =>
@@ -62,13 +71,15 @@ export const criarRotaVinculoPorFato = (
               }),
             catch: (causa) => causa,
           });
-          if (context.capacidadeServico === null)
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
           const ativo = yield* noContrato(
             lerVinculoAtivo(
               context.capacidadeServico,
               alvo.empresaId,
               alvo.usuarioId,
+            ).pipe(
+              Effect.tapError((erro) =>
+                erro instanceof ORPCError ? registrarNegacao(erro) : Effect.void,
+              ),
             ),
           );
           return ativo
