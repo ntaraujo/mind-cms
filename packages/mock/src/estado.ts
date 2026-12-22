@@ -352,11 +352,8 @@ export class EstadoProgresso {
     });
   }
 
-  excluirUsuario(usuarioId: UsuarioId): void {
-    for (const [chave, aluno] of this.#celula.valor.alunos) {
-      if (aluno.usuario.id === usuarioId)
-        this.#celula.valor.alunos.delete(chave);
-    }
+  excluirUsuario(empresaId: EmpresaId, usuarioId: UsuarioId) {
+    this.#celula.valor.alunos.delete(chaveAluno(empresaId, usuarioId));
   }
 
   /**
