@@ -2,6 +2,7 @@ import {
   type ConsentimentoId,
   ContextoTitularNecessario,
   verificarConsentimentoCheckinTransacional,
+  verificarTitularAtivoTransacional,
 } from "@mind/contrato";
 import { ORPCError, createRouterClient } from "@orpc/server";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
@@ -15,6 +16,46 @@ import {
 } from "../../src/banco/servico";
 import { criarDefinidorTransacaoTitular } from "../../src/rotas/contexto-transacao";
 import { verificarConsentimentoCheckin } from "./consentimentos";
+import { exigirTitularNaoRemovido } from "./exclusao";
+
+export const verificarTitularAtivo = (tx: TransacaoComContexto) => {
+  const { capacidade, autenticar } = tx.autorizacao;
+  const rota = criarDefinidorTransacaoTitular(autenticar)(
+    verificarTitularAtivoTransacional,
+  ).handler(({ context, signal }) =>
+    Effect.runPromise(
+      exigirTitularNaoRemovido(context.transacao, context).pipe(
+        context.transacao.noNivelAtual,
+        Effect.as(true),
+        Effect.catchTag("TitularRemovido", () => Effect.succeed(false)),
+        Effect.mapError(
+          (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+        ),
+      ),
+      { signal },
+    ),
+  );
+  const cliente = createRouterClient(rota, {
+    context: { capacidadeTransacao: capacidade },
+  });
+  return Effect.tryPromise({
+    try: (signal) => cliente(undefined, { signal }),
+    catch: (cause) => {
+      if (cause instanceof ORPCError) {
+        const original = cause.cause;
+        if (
+          original instanceof EffectDrizzleQueryError ||
+          isSqlError(original) ||
+          original instanceof FalhaBloqueioBanco
+        ) {
+          return original;
+        }
+        return cause;
+      }
+      return new ORPCError("INTERNAL_SERVER_ERROR", { cause });
+    },
+  });
+};
 
 export const criarRotaConsentimentoCheckin = (
   autenticar: AutorizacaoTransacao["autenticar"],

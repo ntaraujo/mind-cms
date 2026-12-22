@@ -8,6 +8,7 @@ import {
   criarNegacaoIndexacao,
 } from "./rotas/contexto";
 import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
+import { verificarTitularAtivo } from "../modulos/privacidade/rotas-transacionais";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
@@ -147,74 +148,44 @@ const consumirMensagem = (
               Effect.scoped,
             ),
         ),
-        {
-          nome: "tutor",
-          consumir: (transacao, evento, executarComoServico) =>
-            Effect.gen(function* () {
-              if (
-                evento.tipo === "aula.publicada" ||
-                evento.tipo === "documento_apoio.publicado"
-              ) {
-                const indexar = criarConsumidorIndexacaoTutor(
-                  modelos,
-                  (tentativa) => {
-                    const resolver = {
-                      autenticado: () => Effect.succeed(null),
-                      chaveApi: () => Effect.succeed(null),
-                      servico: tentativa.autenticar,
-                    };
-                    const { comServico } = criarDefinidoresInternos(resolver);
-                    const auditoria = criarRotaAuditoriaServico(
-                      resolver,
-                      (operacao) =>
-                        operacao.pipe(
-                          Effect.provideService(ServicoBanco, banco),
-                        ),
-                    );
-                    const negar = criarNegacaoIndexacao((context) =>
-                      createRouterClient(auditoria, { context }),
-                    );
-                    const publicacao = createRouterClient(
-                      criarRotasPublicacaoServico(comServico, transacao, negar),
-                      {
-                        context: tentativa.contexto,
-                      },
-                    );
-                    const midia = createRouterClient(
-                      criarRotasMidiaTutorServico(
-                        comServico,
-                        transacao,
-                        Effect.tryPromise({
-                          try: (signal) =>
-                            publicacao.aulaAtual(undefined, { signal }),
-                          catch: (causa) => causa,
-                        }),
-                        env.MIDIA,
-                        negar,
-                      ),
-                      { context: tentativa.contexto },
-                    );
-                    return {
-                      aulaAtual: publicacao.aulaAtual,
-                      documentoAtual: publicacao.documentoAtual,
-                      lerLegenda: midia.lerLegenda,
-                    };
-                  },
-                );
-                const indice = yield* executarComoServico(
-                  "tutor",
-                  (tentativa) => indexar(transacao, evento, tentativa),
-                );
-                if (indice.falhaTranscricao !== null) {
-                  return {
-                    tipo: "falha_transcricao_tutor" as const,
-                    falha: Redacted.make(indice.falhaTranscricao),
-                  };
-                }
-              }
-              return undefined;
-            }),
-        },
+        criarConsumidorIndexacaoTutor(modelos, (transacao, tentativa) => {
+          const resolver = {
+            autenticado: () => Effect.succeed(null),
+            chaveApi: () => Effect.succeed(null),
+            servico: tentativa.autenticar,
+          };
+          const { comServico } = criarDefinidoresInternos(resolver);
+          const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
+            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+          );
+          const negar = criarNegacaoIndexacao((context) =>
+            createRouterClient(auditoria, { context }),
+          );
+          const publicacao = createRouterClient(
+            criarRotasPublicacaoServico(comServico, transacao, negar),
+            {
+              context: tentativa.contexto,
+            },
+          );
+          const midia = createRouterClient(
+            criarRotasMidiaTutorServico(
+              comServico,
+              transacao,
+              Effect.tryPromise({
+                try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+                catch: (causa) => causa,
+              }),
+              env.MIDIA,
+              negar,
+            ),
+            { context: tentativa.contexto },
+          );
+          return {
+            aulaAtual: publicacao.aulaAtual,
+            documentoAtual: publicacao.documentoAtual,
+            lerLegenda: midia.lerLegenda,
+          };
+        }),
       ],
       aposCommit: (evento, concluidos) =>
         Effect.gen(function* () {
@@ -282,6 +253,13 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
     abrirBanco,
+    verificarTitularAtivo,
+    sessaoVigente: () =>
+      operacoes
+        .sessaoAtual()
+        .pipe(
+          Effect.map((sessao) => (sessao === null ? null : sessao.contexto)),
+        ),
     modelo: criarModeloRecomendacao(env.IA_TUTOR),
   };
   const { repositorio, acompanhar } = criarDependenciasNotificacoes(
