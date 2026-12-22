@@ -232,15 +232,7 @@ const escolherContexto = (
       mensagem:
         "O conteúdo liberado é grande demais para ler inteiro; vou buscar os trechos mais próximos da pergunta.",
     });
-    const [vetor] = yield* modelos.embeddings([pergunta]);
-    if (vetor === undefined) {
-      return yield* Effect.fail(
-        new FalhaModeloTutor({
-          operacao: "embedding",
-          causa: new Error("O modelo não retornou o vetor da pergunta"),
-        }),
-      );
-    }
+    const vetor = yield* modelos.vetorConsulta(pergunta);
     const encontradas = yield* armazenamento.buscarTrechos(
       contexto,
       autorizadas,
@@ -255,20 +247,7 @@ const escolherContexto = (
       mensagem: `A busca encontrou ${proximos.candidatos.length} trechos.`,
     });
     yield* marcar("reranqueamento");
-    const ordem = yield* modelos.reordenar(pergunta, proximos.candidatos);
-    const catalogoProximo = new Map(
-      proximos.candidatos.map((candidato) => [candidato.chave, candidato]),
-    );
-    const ordenados = yield* Effect.forEach(ordem, (chave) => {
-      const candidato = catalogoProximo.get(chave);
-      return candidato === undefined
-        ? Effect.fail(
-            new ModeloSemFonteTutor({
-              causa: new Error("Posição ordenada sem fonte"),
-            }),
-          )
-        : Effect.succeed(candidato);
-    });
+    const ordenados = yield* modelos.reordenar(pergunta, proximos.candidatos);
     yield* publicar({
       tipo: "etapa",
       fase: "reranqueamento",
