@@ -1,5 +1,5 @@
-import type { EmpresaId, EventoDominio, EventoDominioId } from "@mind/contrato";
-import { sql } from "drizzle-orm";
+import type { AcaoDeDominio, ConversaTutorId, EmpresaId, EventoDominio, EventoDominioId, ReferenciaCoordenacao, UsuarioId } from "@mind/contrato";
+import { sql, type SQLWrapper } from "drizzle-orm";
 import {
   check,
   foreignKey,
@@ -28,6 +28,38 @@ export {
   usuarioIdentidade,
   verificacaoIdentidade,
 } from "../../modulos/identidade/schema";
+
+const isolamentoEvento = (nome: string, tabela: { empresaId: SQLWrapper; tipo: SQLWrapper }) => [
+    check(
+      `${nome}_global_so_configuracao`,
+      sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,
+    ),
+    pgPolicy(`${nome}_global_configuracao`, {
+      for: "all",
+      to: papelAplicacao,
+      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
+      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
+    }),
+    pgPolicy(`${nome}_por_empresa`, {
+      for: "all",
+      to: papelAplicacao,
+      using: sql`${tabela.empresaId} = nullif(current_setting('app.empresa_id', true), '')`,
+      withCheck: sql`${tabela.empresaId} = nullif(current_setting('app.empresa_id', true), '')`,
+    }),
+];
+
+export const coordenacoes = pgTable.withRLS("coordenacoes", {
+  geracao: text("geracao").primaryKey(),
+  tipo: text("tipo").notNull().$type<ReferenciaCoordenacao["tipo"]>(),
+  empresaId: text("empresa_id").$type<EmpresaId>(),
+  executarEm: timestamp("executar_em", {withTimezone:true, mode:"string"}).notNull(),
+  eventoId: text("evento_id").$type<EventoDominioId>(),
+  acao: jsonb("acao").$type<AcaoDeDominio>(),
+  conversaId: text("conversa_id").$type<ConversaTutorId>(),
+  usuarioId: text("usuario_id").$type<UsuarioId>(),
+  estado: text("estado", {enum:["armada","concluida","cancelada","falhou","prazo"]}).notNull(),
+  limiteEm: timestamp("limite_em",{withTimezone:true,mode:"string"}).notNull(),
+}, tabela => isolamentoEvento("coordenacoes", tabela));
 
 export const eventosSaida = pgTable.withRLS(
   "eventos_saida",
@@ -69,22 +101,7 @@ export const eventosSaida = pgTable.withRLS(
       columns: [tabela.recebimentoOrigemId, tabela.recebimentoOrigemConsumidor],
       foreignColumns: [eventosRecebidos.id, eventosRecebidos.consumidor],
     }),
-    check(
-      "eventos_saida_global_so_configuracao",
-      sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,
-    ),
-    pgPolicy("eventos_saida_global_configuracao", {
-      for: "all",
-      to: papelAplicacao,
-      using: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
-      withCheck: sql`${tabela.empresaId} is null and ${tabela.tipo} = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'`,
-    }),
-    pgPolicy("eventos_saida_por_empresa", {
-      for: "all",
-      to: papelAplicacao,
-      using: sql`${tabela.empresaId} = nullif(current_setting('app.empresa_id', true), '')`,
-      withCheck: sql`${tabela.empresaId} = nullif(current_setting('app.empresa_id', true), '')`,
-    }),
+    ...isolamentoEvento("eventos_saida", tabela),
   ],
 );
 
@@ -96,6 +113,17 @@ export type ConsumidorRecebimento =
   | "progresso"
   | "recomendacao"
   | "notificacoes";
+
+export const obrigacoesEvento = pgTable.withRLS("obrigacoes_evento", {
+  eventoId: text("evento_id").notNull().$type<EventoDominioId>().references(()=>eventosSaida.id),
+  consumidor: text("consumidor").notNull().$type<ConsumidorRecebimento>(),
+  tipo: text("tipo").notNull(),
+  empresaId: text("empresa_id").$type<EmpresaId>(),
+  estado: text("estado",{enum:["pendente","confirmada","esgotada"]}).notNull(),
+}, tabela => [
+  primaryKey({columns:[tabela.eventoId,tabela.consumidor]}),
+  ...isolamentoEvento("obrigacoes_evento", tabela),
+]);
 
 export const eventosRecebidos = pgTable.withRLS(
   "eventos_recebidos",
