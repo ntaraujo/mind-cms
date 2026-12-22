@@ -187,6 +187,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
 - **Saída**: PR único contra a main com a lista de ajustes.
 
+## 2026-12-22 · Busca do Tutor (#257)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: preservar na saída do adaptador as garantias da busca e manter a geração do Tutor independente do ajuste.
+- **Saída**: o adaptador entrega o vetor único da consulta e os candidatos já ordenados aos consumidores.
+
 ## 2026-12-21 · Revisão da tela de cursos e jornadas
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.

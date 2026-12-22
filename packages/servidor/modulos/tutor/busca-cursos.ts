@@ -2,7 +2,7 @@ import type { ContextoAutenticado, CursoId } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
 import { FronteirasTutor } from "./fluxo";
-import { FalhaModeloTutor, ModelosTutor } from "./modelos";
+import { ModelosTutor } from "./modelos";
 import { ArmazenamentoTutor } from "./portas";
 
 export class IndiceCursosIndisponivel extends Data.TaggedError(
@@ -30,15 +30,7 @@ export const buscarCursosTutor = (
       };
     }
     const mascarada = yield* fronteiras.mascarar(contexto, consulta);
-    const [vetor] = yield* modelos.embeddings([mascarada.texto]);
-    if (vetor === undefined) {
-      return yield* Effect.fail(
-        new FalhaModeloTutor({
-          operacao: "embedding",
-          causa: new Error("O modelo não retornou o vetor da consulta"),
-        }),
-      );
-    }
+    const vetor = yield* modelos.vetorConsulta(mascarada.texto);
     const trechos = yield* armazenamento.buscarCursosPorVetor(
       contexto,
       autorizacao,
