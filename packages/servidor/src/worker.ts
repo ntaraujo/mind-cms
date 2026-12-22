@@ -9,6 +9,7 @@ import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-serv
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
 import { criarDefinidores, criarNegacaoIndexacao } from "./rotas/contexto";
 import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
+import { verificarTitularAtivo } from "../modulos/privacidade/rotas-transacionais";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
@@ -282,6 +283,13 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
     abrirBanco,
+    verificarTitularAtivo,
+    sessaoVigente: () =>
+      operacoes
+        .sessaoAtual()
+        .pipe(
+          Effect.map((sessao) => (sessao === null ? null : sessao.contexto)),
+        ),
     modelo: criarModeloRecomendacao(env.IA_TUTOR),
   };
   const { repositorio, acompanhar } = criarDependenciasNotificacoes(
