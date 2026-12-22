@@ -1,178 +1,123 @@
-# Ordem de deploy do Mind CMS (modo real, Cloudflare + Neon)
+# Como reproduzir e publicar o Mind CMS
 
-Para o agente que roda no computador do Nathan e já tem as variáveis de ambiente.
-Siga na ordem. Pare e avise o Nathan em qualquer passo que falhar ou que peça
-decisão; não contorne.
+Base conferida: `539d5222`. Parta do [README](../README.md) e escolha **um** percurso. Use somente dados fictícios e recursos sob seu controle. Para avaliar a publicação existente, peça a URL e os acessos pelo canal privado da entrega e siga o [pré-voo](preflight-release.md).
 
-**Regras fixas:** nunca escreva valores de segredos em arquivos versionados, logs ou
-mensagens. Nada de `any`, `as`, `!`, `@ts-ignore` ou regra desligada se precisar mexer
-em código. Nunca rode `db:local:reset` nem `db:local:recriar-demonstracao` contra o
-Neon: eles só servem ao Postgres local e apagam o banco.
+| Objetivo                   | Caminho                                        | Primeiro insumo externo                                                                  |
+| -------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Conhecer a interface       | Mock na aba                                    | Acesso fictício do mock ao chegar a `/entrar`                                            |
+| Desenvolver com o servidor | Alchemy dev e PostgreSQL isolado               | Cluster com pgvector e segredos locais; a carga completa também acessa R2 e Workers AI   |
+| Publicar uma cópia própria | Neon → Cloudflare → mídias → carga → validação | Projeto novo no Neon e conta Cloudflare habilitada para os recursos da [stack](stack.md) |
 
-## 1. Código e ferramentas
+## Preparar o código
 
-```sh
-git clone https://github.com/ntaraujo/mind-cms.git   # ou: git -C mind-cms pull origin main
-cd mind-cms
-git checkout main
-bun --version        # o projeto fixa bun@1.4.4 (package.json "packageManager")
+Na raiz de um clone limpo, registre o SHA. Para comparar com este guia, use a revisão indicada acima. Comandos em PowerShell; instale o Bun indicado em `package.json`.
+
+```powershell
+git rev-parse HEAD
+bun --version
 bun install --frozen-lockfile
-bun run typecheck    # tem de dar zero erros
+bun run typecheck
 ```
 
-## 2. Variáveis de ambiente (só os nomes; valores ficam com o Nathan)
+Esperado nesta base: Bun 1.4.4, sete projetos e zero erros. Injete variáveis no processo por gerenciador de segredos ou arquivo privado fora do clone. Os exemplos pressupõem variáveis já exportadas no shell. Mantenha separados os ambientes de desenvolvimento, migração, carga e publicação. Nunca exponha chaves em `VITE_*`, histórico de comandos, logs, capturas ou commits.
 
-Ponha as variáveis num arquivo `.env` na raiz (o `.gitignore` já ignora `.env` e
-`.env.*`) ou num arquivo fora do repositório, passado com `--env-file`.
+## Mock
 
-**Deploy**
-
-| Nome | Para quê |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | Token do Alchemy. Precisa de permissão de Workers **e** de Secrets Store, porque o estado do deploy fica guardado na própria conta Cloudflare |
-| `CLOUDFLARE_ACCOUNT_ID` | Conta onde os recursos serão criados |
-| `ALCHEMY_STAGE` | Nome do ambiente (ex.: `demo`). Sem ele, o Alchemy usa `live_<usuário>` |
-| `MIND_APP_ORIGEM` | `https://mind-cms.<subdomínio-da-conta>.workers.dev`. O subdomínio aparece no painel da Cloudflare, em Workers |
-| `DATABASE_URL_APP` | URL do Neon com o papel **`mind_app`** e senha. O Worker usa essa, via Hyperdrive |
-| `BETTER_AUTH_SECRET` | Segredo da autenticação, 32 caracteres ou mais |
-| `INTEGRACOES_CHAVE_PROTECAO` | Chave de proteção dos webhooks de integração |
-| `MIDIA_CHAVE_LEITURA` | Chave das URLs assinadas de leitura de mídia |
-| `MIND_PRAZO_TITULAR_DIAS` | Opcional. Prazo dos pedidos do titular, em dias |
-
-Os três segredos são valores aleatórios. Gere cada um assim e guarde só no `.env`:
-
-```sh
-openssl rand -base64 48
+```powershell
+bun run --cwd packages/ui dev
 ```
 
-**Migrations e cargas** (além das de cima)
+Abra `http://localhost:3000/`. `packages/ui/.env.development` seleciona `VITE_CONTRATO=mock`. A aba monta o acervo e o estado em memória; recarregar reinicia a simulação. O clone inclui os arquivos de mídia e os resumos das credenciais fictícias em `packages/mock/src/dados/contas.ts`. Para entrar, obtenha o par de acesso do perfil pelo canal privado. As senhas definidas na carga PostgreSQL só valem para aquela instalação.
 
-| Nome | Para quê |
-|---|---|
-| `DATABASE_URL` | URL do Neon com o **dono** do banco. Usada pelas migrations e pela carga |
-| `MIND_DEMO_SENHA_ALUNO`, `MIND_DEMO_SENHA_ADMIN`, `MIND_DEMO_SENHA_PLATAFORMA` | Senhas das contas de demonstração (aluna, admin da empresa e Laura Nascimento, da equipe da plataforma) |
-| `MIND_DEMO_REFERENCIA` | Só no passo 6. Data e hora ISO com fuso do dia da demonstração (ex.: `2026-12-22T09:00:00-03:00`) |
-| `MIND_DEMO_MIDIAS` | Só no passo 6. Manifesto JSON das mídias no R2: o conteúdo de `packages/seed/midias-demonstracao.json` |
-| `MIDIA_UPLOAD` | Só no passo 6. JSON de acesso de escrita ao bucket R2 do deploy (`endpoint`, `bucketName`, `region` = `auto`, `accessKeyId`, `secretAccessKey`); como obter em `docs/conteudo-demo.md` |
-| `MIND_CARGA_IA_CONTA`, `MIND_CARGA_IA_CHAVE` | Só no passo 6: account ID e token com permissão de Workers AI, para os embeddings do Tutor |
+Para integração HTTP isolada, `bun run packages/seed/src/mock-http-local.ts` expõe RPC e mídia em `http://127.0.0.1:8788`; reiniciar o processo recria o estado. A UI em modo `servidor` procura `/rpc` na própria origem. Subir o mock HTTP em outra porta, por si só, mantém o cliente da aba inalterado.
 
-## 3. Banco no Neon
+## Desenvolvimento com servidor
 
-1. Use um banco **novo e vazio**. Confirme com o Nathan qual é antes de rodar.
-2. Aplique as migrations com o dono do banco:
-   ```sh
-   bunx drizzle-kit migrate --config=drizzle.config.ts   # lê DATABASE_URL
-   ```
-   Elas criam a extensão `vector`, os papéis `mind_app` e `bem_estar_agregador`, as
-   tabelas, a RLS e as permissões.
-3. O papel `mind_app` nasce **sem senha**. Defina uma no Neon (painel, ou
-   `ALTER ROLE mind_app PASSWORD '<senha>'` no console SQL do Neon) e use em
-   `DATABASE_URL_APP`. O Worker recusa URL sem senha.
-4. Se uma migration falhar, pare e mande o erro ao Nathan.
+1. Reserve um cluster PostgreSQL local **novo e descartável**, com pgvector disponível, em `127.0.0.1:55432`. O código local pressupõe acesso sem senha para `postgres`, `mind_app` e `mind_dispatcher_vinculo`. Restrinja a autenticação local ao loopback de uma máquina isolada. Os papéis são compartilhados pelo cluster.
+2. Defina `MIND_ISSUE` com um inteiro positivo de até dez dígitos, sem zeros à esquerda. O destino é `mind_cms_issue_<número>`. Confira que esse nome está livre. Exporte os três segredos da aplicação descritos abaixo e as senhas dos perfis.
+3. Escolha uma preparação **somente no cluster descartável e com o destino ainda inexistente**. Para login, `bun run db:local:reset` cria o banco e aplica as migrations; depois `bun run db:local:seed-identidade` cria as contas. Para história completa, use exclusivamente `bun run db:local:recriar-demonstracao`, após preparar as variáveis da carga, a origem local, os objetos no R2 e o acesso REST ao Workers AI. Ambos os comandos de recriação executam exclusão de banco se o destino existir. **Pare diante de qualquer dado existente.**
+4. Execute `bun run alchemy dev` e use a origem anunciada pelo processo. A pilha define `VITE_CONTRATO=servidor`, estado em disco, Hyperdrive local e URL local do dispatcher a partir de `MIND_ISSUE`. Verifique a origem efetiva, o carregamento do Worker e `/rpc/identidade/sessaoAtual`. O bucket de desenvolvimento é local e o R2 usado pela carga via S3 é externo; os objetos de um não são sincronizados com o outro. Inferência real requer acesso ao provedor.
 
-## 4. Deploy
+Limite desta revisão: a [#269](https://github.com/ntaraujo/mind-cms/issues/269) registra HTTP 500 no Windows ao importar o WASM do selo (`index_bg.wasm`) em Alchemy dev. A proposta do [PR #270](https://github.com/ntaraujo/mind-cms/pull/270) está fora de `539d5222`. Registre essa etapa como bloqueada se o erro ocorrer. A UI mock e o Worker hospedado têm processos de inicialização distintos.
 
-```sh
-bun run alchemy plan   --stage "$ALCHEMY_STAGE"    # confere sem criar nada
-bun run alchemy deploy --stage "$ALCHEMY_STAGE"
+## Publicação própria: variáveis
+
+Os nomes abaixo correspondem a [`alchemy.run.ts`](../alchemy.run.ts) e ao [workflow](../.github/workflows/deploy.yml). Use os mesmos valores na operação manual e nos segredos do Actions da **sua** cópia, caso habilite o CI.
+
+| Variável de publicação                          | Como preencher                                                                                                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Conta própria e token restrito a ela, com permissões para os recursos da pilha, incluindo Workers, Secrets Store para o estado, R2, Hyperdrive e Queues. Confira habilitação, limites e custos antes de provisionar. |
+| `ALCHEMY_STAGE`                                 | Nome estável e explícito do ambiente. Confira que o nome fixo do Worker `mind-cms` está livre na conta. Trocar apenas o stage não isola esse nome.                                                                   |
+| `MIND_APP_ORIGEM`                               | Origem HTTPS exata, sem caminho ou barra final: `https://mind-cms.<subdomínio-da-sua-conta>.workers.dev`. Usada no CORS de upload e na carga.                                                                        |
+| `DATABASE_URL_APP`                              | URL PostgreSQL com senha de `mind_app`, para a origem do Hyperdrive.                                                                                                                                                 |
+| `DATABASE_URL_DISPATCHER`                       | URL PostgreSQL direta com senha exclusiva de `mind_dispatcher_vinculo`, para o mesmo banco.                                                                                                                          |
+| `BETTER_AUTH_SECRET`                            | Segredo aleatório de pelo menos 32 caracteres. Preserve entre publicações para manter as sessões.                                                                                                                    |
+| `INTEGRACOES_CHAVE_PROTECAO`                    | 32 bytes aleatórios em base64url sem preenchimento, 43 caracteres, conforme `chaveWebhookSchema`. Preserve para abrir segredos de webhook já gravados.                                                               |
+| `MIDIA_CHAVE_LEITURA`                           | Segredo aleatório independente para assinar leituras de mídia.                                                                                                                                                       |
+| `MIND_PRAZO_TITULAR_DIAS`                       | Opcional: inteiro positivo para os quatro tipos de pedido. Ausente, o contrato define 15 dias.                                                                                                                       |
+
+Gere cada segredo separadamente em cofre seguro. Mantenha `DATABASE_URL` (dono), senhas de demonstração e credenciais operacionais de mídia e IA fora do workflow.
+
+### 1. Neon e migrations
+
+Para instalação limpa, crie um projeto próprio vazio. Um branch clonado pode herdar dados e papéis; a sequência inclui criação de papéis no cluster. Para uma **atualização**, preserve o banco, confira backup e ensaie o avanço em cópia autorizada. Compare histórico Drizzle por nome, ordem, timestamp e SHA-256 com os arquivos da revisão. Pare se houver divergência, inclusive de finais de linha. Aplique apenas a sequência pendente já revisada, sem repetir a carga.
+
+1. Confirme na conta Neon projeto, branch, endpoint direto de leitura e escrita, porta, banco e papel. Use TLS com certificado verificado, senhas codificadas para URL e o mesmo destino nas três conexões. Exporte `DATABASE_URL` do proprietário apenas para migration e carga. Ele precisa poder criar a extensão `vector`, papéis, policies e funções previstas nas migrations.
+2. Na raiz, execute `bunx drizzle-kit migrate --config=drizzle.config.ts`. Confira o histórico após commit. A referência tem **48 migrations** em `packages/servidor/migrations`. Na demonstração a evolução foi 42 → 47 via Drizzle Kit e 47 → 48 pelo migrador Drizzle de `node-postgres`, após conferir o histórico. São duas etapas históricas da mesma sequência.
+3. Provisione senhas **distintas** nos papéis LOGIN existentes `mind_app` e `mind_dispatcher_vinculo`. Para papel restrito criado por migration, siga o [procedimento Neon](https://neon.com/docs/manage/roles#create-a-restricted-role-without-exposing-its-password). Na primeira provisão do dispatcher foi necessário bloquear login durante a inicialização da senha, concluir a geração definitiva e a sincronização do endpoint e restaurar LOGIN. Preserve os privilégios da migration. Confirme cada conexão separadamente antes de cadastrar as URLs.
+4. Confira `NOBYPASSRLS`, proprietários, isolamento por empresa, ENABLE/FORCE RLS e grants. A aplicação usa contexto transacional; o dispatcher tem leitura limitada da obrigação pendente e atualização de `prova_vinculo`. A função `identidade_vinculo_ativo` usa `mind_identidade_vinculo` sem login. Nunca forneça o dono ao Worker nem atribua esses papéis a `mind_app`.
+5. A última migration, `20261222080624_bem_estar_agregados`, instala `public.bem_estar_ler_agregados(timestamptz,timestamptz,text)`. Confira `SECURITY DEFINER`, `row_security=on`, `search_path=pg_catalog, pg_temp`, proprietário `bem_estar_agregador` NOLOGIN/NOBYPASSRLS, quatro policies por empresa, 19 colunas de leitura e EXECUTE somente para proprietário e `mind_app`. Confira a remoção dos privilégios temporários. A flag da empresa depende de operação administrativa separada.
+
+### 2. Provisionar e conferir a pilha
+
+```powershell
+bun run alchemy plan --stage "$env:ALCHEMY_STAGE"
+bun run alchemy deploy --stage "$env:ALCHEMY_STAGE"
 ```
 
-O modo real é o padrão do `deploy` (`alchemy dev` é o local). O Worker sobe com o nome
-`mind-cms` em `https://mind-cms.<subdomínio-da-conta>.workers.dev`, com UI e RPC na
-mesma origem. O stack também cria as filas `FilaEventos` e `FilaEventosMorta`, o
-bucket R2 privado `Midia`, a conexão Hyperdrive, os Durable Objects, o Workers AI do
-Tutor, Images e o limite de taxa do Tutor.
+Revise o plano antes do segundo comando. Interrompa diante de substituições inesperadas, colisões, permissões ausentes ou cobrança sem autorização. O estado hospedado é da conta Cloudflare. Evite operações simultâneas de CI e terminal.
 
-**Custos:** Queues, Images e Workers AI podem exigir o plano pago da Cloudflare ou
-cobrar por uso. Confira no painel antes do `deploy`; se precisar de plano pago,
-pare e pergunte ao Nathan.
+Confira a URL retornada, o Worker, `CONEXAO_BANCO`, `DATABASE_URL_DISPATCHER`, `MIDIA`, `MIDIA_UPLOAD`, `MIDIA_ORIGEM`, `MIDIA_IMAGENS`, filas e consumidores, `AGENDA`, `QR_SESSAO`, `HASH_SENHA`, `NOTIFICACOES`, `IA_TUTOR` e `LIMITE_TUTOR`. No painel do Hyperdrive, compare **a origem efetiva** com o endpoint, porta, banco e papel esperados. O Alchemy extrai esses campos e a senha de `DATABASE_URL_APP`; a query string da URL não é repassada como configuração da origem. Em troca de destino confira também o dispatcher e os segredos do CI. Um deploy verde sozinho não confirma qual banco recebe as consultas.
 
-## 5. Contas de demonstração (dá para fazer já)
+O bucket `Midia` é privado. A origem de leitura vem de `Worker.URL`. O CORS de produção permite `PUT` da origem configurada com `content-type` e `if-none-match`. A credencial S3 gerada pelo Alchemy para o Worker e a credencial de carga local têm ciclos de vida distintos.
 
-Com o banco migrado e vazio, carregue só as contas:
+### 3. Escolher a carga uma única vez
 
-```sh
-bun run db:remoto:seed-identidade   # lê DATABASE_URL_APP e MIND_DEMO_SENHA_*
+Em banco migrado e **sem dados de aplicação**, defina `MIND_DEMO_SENHA_ALUNO`, `MIND_DEMO_SENHA_ADMIN` e `MIND_DEMO_SENHA_PLATAFORMA` com senhas próprias de 8 a 128 caracteres. Os perfis fictícios e seus e-mails estão em `packages/servidor/modulos/identidade/carga.ts`. Use `/entrar` com a senha do respectivo perfil.
+
+- **Somente identidade**: `bun run db:remoto:seed-identidade` usa `DATABASE_URL_APP` e as três senhas. Pare aqui para validar login sem catálogo.
+- **Case completo**: pule o seed de identidade. A carga completa já cria as contas. Mantenha `DATABASE_URL`, `DATABASE_URL_APP`, `BETTER_AUTH_SECRET`, `MIND_APP_ORIGEM` e as três senhas disponíveis ao processo de carga.
+
+Antes de iniciar a carga completa, prepare os [insumos de conteúdo](conteudo-demo.md):
+
+| Variável                                     | Insumo                                                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIND_DEMO_REFERENCIA`                       | Data e hora ISO com fuso próximas ao dia de uso. Agenda, prazos e recortes históricos dependem dela.                                                                                                    |
+| `MIND_DEMO_MIDIAS`                           | Conteúdo JSON de `packages/seed/midias-demonstracao.json`, com mapa de arquivos, gravação e links HTTPS. Confira os destinos antes de usar em sessão real.                                              |
+| `MIDIA_UPLOAD`                               | JSON S3 do bucket efetivamente criado: `endpoint`, `bucketName`, `region` igual a `auto`, `accessKeyId`, `secretAccessKey`. Restrinja ao bucket, com escrita de objetos e leitura para HEAD e legendas. |
+| `MIND_CARGA_IA_CONTA`, `MIND_CARGA_IA_CHAVE` | Conta e token com acesso ao Workers AI pela API REST para embeddings BGE-M3. Verifique a franquia antes de iniciar a carga.                                                                             |
+
+```powershell
+$env:MIND_DEMO_MIDIAS = Get-Content -Raw -Encoding utf8 packages/seed/midias-demonstracao.json
+bun run midia:remoto:enviar-demonstracao
 ```
 
-Cria a aluna, a admin da empresa e a Laura Nascimento (equipe da plataforma), com as
-senhas das variáveis. Com isso já dá para entrar; o catálogo fica vazio até o passo 6.
-Não insira dados à mão e não use dados pessoais reais.
+Confira os 38 objetos esperados (19 MP4 e 19 VTT) a partir de `packages/ui/public/midia`. O script deriva as chaves a partir de ID e nome. A carga verifica tamanho, ETag e MIME (`video/mp4`, `text/vtt`) por HEAD e lê legendas. A simples presença de arquivos no clone ou no bucket não comprova a correspondência das chaves e metadados.
 
-## 6. Conteúdo e história de demonstração
+Há uma etapa **separada** para gerar metadados públicos: `packages/seed/src/preparar-midias-publicas.ts` exige o manifesto no ambiente, um `duracoes-videos.json` medido externamente e um destino novo absoluto fora do repositório. A projeção exclui os links das sessões. Nesta base, o arquivo medido e `packages/ui/public/midia/midias-publicas.json` estão ausentes; distribuição e leitura dessa projeção pelos hosts continuam pendentes. O envio ao R2 e a carga abaixo usam o manifesto diretamente.
 
-A carga completa cria as contas outra vez, então precisa de um banco **novo**, sem as
-contas do passo 5. As mídias e o manifesto estão descritos em `docs/conteudo-demo.md`.
-Na ordem:
+```powershell
+bun run db:remoto:carregar-demonstracao
+```
 
-1. **Banco novo.** Crie um projeto novo no Neon (painel, ou `neonctl projects create`
-   com `NEON_API_KEY`). Um branch do banco atual não serve: ele copia as contas e os
-   papéis, e a migration que cria `bem_estar_agregador` falha num branch onde o papel
-   já existe. Ponha a URL do dono em `DATABASE_URL`.
-2. **Migrations** do passo 3: `bunx drizzle-kit migrate --config=drizzle.config.ts`.
-3. **Senha do `mind_app`** no banco novo, como no passo 3, e a URL nova em
-   `DATABASE_URL_APP`.
-4. **Mídias no R2** (`docs/conteudo-demo.md`, seções 2 e 3), com `MIDIA_UPLOAD` e
-   `MIND_DEMO_MIDIAS` lido de `packages/seed/midias-demonstracao.json`:
-   ```sh
-   bun run midia:remoto:enviar-demonstracao
-   ```
-5. **Carga**, uma vez, com `MIND_DEMO_REFERENCIA`, `MIND_APP_ORIGEM`,
-   `BETTER_AUTH_SECRET`, `MIND_DEMO_SENHA_*` e `MIND_CARGA_IA_*` também definidas:
-   ```sh
-   bun run db:remoto:carregar-demonstracao
-   ```
-   Cria contas, empresas, catálogo, agenda e progresso, confere as mídias no R2 e
-   indexa as aulas do Tutor (embeddings pagos por uso, centavos). Não apaga nada: se
-   falhar no meio, recrie o banco e repita.
-6. **Trocar o banco do Worker:** atualize `DATABASE_URL_APP` no `.env` e no segredo do
-   GitHub, e publique de novo (`bun run alchemy deploy --stage "$ALCHEMY_STAGE"` ou
-   **Actions › Deploy › Run workflow**).
+A carga prepara identidades, entra como plataforma, grava a história e indexa o acervo. Ela proíbe publicação e coordenação de eventos da aplicação. Valide fila e agenda depois, por um fato novo no fluxo oficial. Se alguma etapa falhar, preserve o estado parcial, registre apenas etapa e categoria sanitizadas e interrompa. Para novo ensaio limpo use outro ambiente vazio. Confira as [diferenças da demonstração e o aceite](preflight-release.md) antes de compartilhar o acesso.
 
-**Chave do Workers AI:** o Worker publicado usa o Workers AI pelo binding, sem chave.
-Só a carga do passo 6 chama a API REST da Cloudflare: `MIND_CARGA_IA_CONTA` é o
-mesmo account ID de `CLOUDFLARE_ACCOUNT_ID`, e `MIND_CARGA_IA_CHAVE` é um token de API
-com permissão de Workers AI (pode ser o mesmo `CLOUDFLARE_API_TOKEN`, se ele tiver
-essa permissão).
+## CI
 
-## 7. Conferência rápida
+Para ganhar velocidade, a equipe adiou a **automação de testes nos PRs**. As regras inegociáveis dos PRs incluem typecheck integral antes do push, formatação, contrato único, segurança e isolamento, revisão independente e validação manual dos fluxos. O [Tear externo](stack.md) ajudou a reproduzir cenários específicos com relógio controlado.
 
-1. O `deploy` imprime a `url` do stack.
-2. Abra a `url`: a tela inicial e `/entrar` precisam carregar por HTTPS.
-3. Entre com a conta de aluno e com a de plataforma.
-4. `bun run alchemy logs --stage "$ALCHEMY_STAGE"` mostra erros do Worker.
-5. Mande ao Nathan a URL, o SHA da `main` usado, o que funcionou e qualquer erro,
-   sem nenhum segredo.
+Em **21/12/2026** o coordenador autorizou a publicação da `main` pelo GitHub Actions. O workflow executa o typecheck integral e publica via Alchemy.
 
-## 8. Deploy automático pelo CI
+No seu repositório, configure em **Settings → Secrets and variables → Actions** os nomes da tabela de publicação. O [Deploy](../.github/workflows/deploy.yml) dispara em push na `main` (inclusive merge) ou manualmente em **Actions → Deploy → Run workflow**. Confira a revisão selecionada. O grupo `deploy-cloudflare` evita execuções concorrentes, com `cancel-in-progress: false`. O job em Ubuntu tem limite de 30 minutos e permissão de leitura de conteúdo.
 
-Todo push na `main` (merge de PR incluído) roda `.github/workflows/deploy.yml`, que
-também pode ser disparado à mão em **Actions › Deploy › Run workflow**. Ele instala
-com o Bun do `packageManager`, roda `bun run typecheck` e faz
-`bun run alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input`. Um deploy espera o
-anterior terminar. Como o estado do Alchemy fica na conta Cloudflare, o CI e o deploy
-manual mexem na mesma pilha, desde que usem o mesmo `ALCHEMY_STAGE`.
-
-O CI **não** roda migrations nem cargas: o passo 3 pede confirmação do banco e a
-carga recria dados. Se um PR traz migration nova em `packages/servidor/migrations`,
-aplique-a no Neon pelo passo 3 antes do merge.
-
-Cadastre os segredos em **Settings › Secrets and variables › Actions › New repository
-secret**, com o mesmo nome e o mesmo valor do `.env` do deploy manual:
-
-| Segredo | Valor |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | o mesmo do `.env` (Workers e Secrets Store) |
-| `CLOUDFLARE_ACCOUNT_ID` | o mesmo do `.env` |
-| `ALCHEMY_STAGE` | o stage do deploy manual (ex.: `demo`); sem ele o CI para |
-| `MIND_APP_ORIGEM` | o mesmo do `.env` |
-| `DATABASE_URL_APP` | o mesmo do `.env` (papel `mind_app`) |
-| `BETTER_AUTH_SECRET` | o mesmo do `.env` |
-| `INTEGRACOES_CHAVE_PROTECAO` | o mesmo do `.env` |
-| `MIDIA_CHAVE_LEITURA` | o mesmo do `.env` |
-| `MIND_PRAZO_TITULAR_DIAS` | opcional; só se estiver no `.env` |
-
-Use exatamente os valores do `.env`: um `BETTER_AUTH_SECRET` diferente derruba as
-sessões abertas, e um `INTEGRACOES_CHAVE_PROTECAO` diferente deixa ilegíveis os
-segredos de webhook já gravados. `DATABASE_URL` (dono do banco) e as variáveis do
-passo 6 não vão para o GitHub.
+O workflow instala o Bun indicado no `package.json`, executa `bun install --frozen-lockfile`, `bun run typecheck` e `bun run alchemy deploy --stage "$ALCHEMY_STAGE" --yes --no-input`. Exige stage e remove a variável opcional de prazo quando vazia. Migrations, credenciais dos papéis, envio de mídia, carga, formatação, Tear e aceite manual ficam fora do job. Coordene o avanço compatível do banco **antes** de publicar código que dependa dele. Depois confira a execução, a versão servida e o [pré-voo](preflight-release.md).
