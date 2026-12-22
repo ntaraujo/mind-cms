@@ -223,3 +223,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Prompt do coordenador**: “vamos tirar o clef da busca da ia. deixa só o postgres e reranking. desativa o clef, deixa só pra risco de suicídio e etc”.
 - **Ajuste do coordenador**: preservar o contexto de “esta aula” com o título autorizado e mascarado na consulta vetorial e no reranqueamento. Identificar as evidências da aula na geração e manter a busca de cursos independente, sem bônus de posição.
+
+## 2026-12-22 — Relevância das evidências do Tutor (#268)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Decisão do coordenador**: preservar as pontuações do BGE, calibrar manualmente com candidatos reais do pgvector, descartar trechos abaixo do limiar e manter até cinco. Recusar por código antes do Gemma se nenhum passar. Manter uma única chamada de reranqueamento e o Clef restrito à segurança.
