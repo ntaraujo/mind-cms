@@ -934,7 +934,7 @@ function PainelLateral({
               <li key={bloco.id}>
                 <a
                   href={`#contorno-${bloco.id}`}
-                  className="flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background"
+                  className="flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background max-md:min-h-11"
                 >
                   <span className="w-5 shrink-0 text-right text-xs font-bold text-muted-foreground">
                     {posicao + 1}
@@ -978,7 +978,7 @@ function PainelLateral({
                   }}
                   aria-current={atual ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background",
+                    "flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background max-md:min-h-11",
                     atual && "bg-background font-bold",
                   )}
                 >
