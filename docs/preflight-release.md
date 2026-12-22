@@ -54,10 +54,28 @@ Os ensaios usaram cópias isoladas, componentes reais do produto, clientes fict�
 
 A leitura do código identificou como o servidor traduz a falha de cancelamento em erro público. O ensaio observou a reação da interface ao erro simulado. Servidor real, persistência no banco e aceite do fluxo completo ficaram fora desse ensaio.
 
+### Exploração em Chromium: confirmação seguida de falha de leitura
+
+**Defeito de apresentação [#286](https://github.com/ntaraujo/mind-cms/issues/286) (consulte a issue para o estado atual).** Quando a leitura de progresso falhou após a confirmação de A, a tela de erro substituiu a aula aberta. O Tear reproduziu cada exemplo reduzido duas vezes com o código original:
+
+1. **Texto, 2 passos:** marcar A como concluída → confirmar com certificado e simular falha na releitura. A conclusão e o certificado ficaram ocultos.
+2. **Texto, 3 passos:** iniciar a conclusão de A → abrir B → confirmar A e simular falha na releitura. B desapareceu.
+3. **Vídeo, 3 passos:** assistir aos primeiros 12 segundos de A → abrir B durante a gravação → confirmar A e simular falha na releitura. B também desapareceu.
+
+**Candidato [#287](https://github.com/ntaraujo/mind-cms/pull/287) (`8ce2b045`):** os três replays duplos passaram com 20, 27 e 29 intercâmbios idênticos, respectivamente. A falha continuava programada para a próxima leitura, mas a confirmação deixou de disparar essa releitura. O resultado se limita ao laboratório.
+
+**Controles e cobertura observada no React:**
+
+- **Aula:** a versão histórica reproduziu os dois casos de texto. Com a releitura disponível, passaram 16 sequências de texto e 10 de vídeo. Os controles detectaram a omissão do certificado e o reenvio de trecho confirmado, ambos plantados no laboratório.
+- **Avisos:** em 9 de 32 sequências, a leitura antiga chegou após a confirmação. O sino ficou sem selo e o botão de confirmar permaneceu ausente. O replay de quatro passos fez o botão reaparecer nos controles histórico e plantado.
+- **Tutor:** em 24 sequências com perguntas simultâneas, a resposta antiga ficou fora da nova aula. Seis incluíram fechar e reabrir o painel. O relógio virtual provocou quatro cancelamentos com erro visível em oito ensaios. O controle detectou a troca de trecho plantada no adaptador.
+
+O Chromium executou componentes, roteador, loader, fila e player reais com clientes fictícios e intervalos de mídia sintéticos. A exploração cobriu a interface e o estado local. Reprodução nativa, servidor, IA, persistência e celular ficaram fora do ensaio.
+
 **Pendências de aceite nesta revisão:** matriz completa de perfis e larguras, instalação e uso em celular físico, offline e entrega de Push com app fechado. Registre cada resultado conforme for observado.
 
 ## Histórico separado
 
-O ensaio local da #27, composição não publicada sobre `a7d915b`, verificou 516 arquivos em seis projetos e aplicou 43 migrations em PostgreSQL 17.12 com pgvector 0.8.0. Duas execuções do antigo `db:seed` produziram o mesmo JSON: duas empresas, três jornadas, nove cursos, 54 aulas, quatro documentos, dois eventos e duas sessões; 18 vídeos ficaram pendentes. Nas 22 tabelas auditadas havia ENABLE e FORCE RLS. Esses resultados pertencem àquela composição. Os comandos atuais estão em [deploy](deploy.md).
+O ensaio local da #27, em composição não publicada, verificou 516 arquivos em seis projetos e aplicou 43 migrations em PostgreSQL 17.12 com pgvector 0.8.0. Duas execuções do antigo `db:seed` produziram o mesmo JSON: duas empresas, três jornadas, nove cursos, 54 aulas, quatro documentos, dois eventos e duas sessões; 18 vídeos ficaram pendentes. Nas 22 tabelas auditadas havia ENABLE e FORCE RLS. Esses resultados pertencem àquela composição. Os comandos atuais estão em [deploy](deploy.md).
 
 Os cenários gravados de sala da [#125](https://github.com/ntaraujo/mind-cms/issues/125) e do [PR #129](https://github.com/ntaraujo/mind-cms/pull/129) usaram Tear externo e cliente fictício. O [guia da stack](stack.md) aponta para o laboratório e a base histórica de reprodução.
