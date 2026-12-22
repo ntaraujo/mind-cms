@@ -178,7 +178,7 @@ export const criarLeiturasMockConteudo = (
       ),
     ),
     autorizarMidia: autenticada(rotas.autorizarMidia).handler(
-      ({ input, context, errors }) =>
+      ({ input, context, errors, signal }) =>
         Effect.runPromise(
           Effect.gen(function* () {
             const cursos = yield* cursosVisiveis(context, errors);
@@ -207,6 +207,7 @@ export const criarLeiturasMockConteudo = (
               autorizados.has(arquivoId),
             );
           }),
+          { signal },
         ),
     ),
   };

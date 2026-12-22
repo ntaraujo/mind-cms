@@ -753,10 +753,11 @@ export const criarMockComUpload = (
       contexto: ContextoAutenticado,
       arquivoId: ArquivoMidiaId,
     ) =>
-      chamar(() =>
-        conteudoDaSessao(contexto).autorizarMidia({
-          arquivosIds: [arquivoId],
-        }),
+      Effect.tryPromise((signal) =>
+        conteudoDaSessao(contexto).autorizarMidia(
+          { arquivosIds: [arquivoId] },
+          { signal },
+        ),
       ).pipe(
         Effect.map((autorizados) =>
           autorizados.includes(arquivoId)
@@ -1270,7 +1271,7 @@ export const criarMockComUpload = (
       conteudo: {
         ...criarLeiturasMockConteudo(autenticada, acervo, lerPacoteConteudo),
         aula: autenticada(contrato.conteudo.aula).handler(
-          ({ input, context, errors }) =>
+          ({ input, context, errors, signal }) =>
             Effect.runPromise(
               Effect.gen(function* () {
                 const usuario = yield* usuarioDe(
@@ -1303,6 +1304,7 @@ export const criarMockComUpload = (
                   proxima: proxima === undefined ? null : proxima.resumo,
                 };
               }),
+              { signal },
             ),
         ),
       },

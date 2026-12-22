@@ -126,7 +126,7 @@ export const criarRotasConteudo = (
       curso: autenticada(a.curso).handler(({ context, errors, input }) =>
         ler(context, errors, (op) => op.curso(input.cursoId)),
       ),
-      aula: autenticada(a.aula).handler(({ context, errors, input }) =>
+      aula: autenticada(a.aula).handler(({ context, errors, input, signal }) =>
         Effect.runPromise(
           executarEfeito(context, errors, "leitura", (tx) =>
             leitura(tx).aula(input.aulaId),
@@ -143,11 +143,17 @@ export const criarRotasConteudo = (
               ),
             ),
           ),
+          { signal },
         ),
       ),
       autorizarMidia: autenticada(a.autorizarMidia).handler(
-        ({ context, errors, input }) =>
-          ler(context, errors, (op) => op.autorizarMidia(input.arquivosIds)),
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).autorizarMidia(input.arquivosIds),
+            ),
+            { signal },
+          ),
       ),
     },
     conteudoGestao: {
