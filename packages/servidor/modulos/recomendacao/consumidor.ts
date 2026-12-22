@@ -54,7 +54,11 @@ export const consumirRecomendacaoPorAluno = (
   Effect.gen(function* () {
     const recebimento = yield* receberRecomendacao(tx, fato, alvo);
     if (recebimento.estado === "reentregue") return recebimento;
-    yield* bloquearPrioridade(tx, alvo, new Date().toISOString());
+    const anterior = yield* bloquearPrioridade(
+      tx,
+      alvo,
+      new Date().toISOString(),
+    );
     const agora = new Date().toISOString();
     if (fato.tipo === "sinal.recebido") yield* gravarSinal(tx, fato);
     const fontes = yield* portas.lerFontes(fato, alvo).pipe(
@@ -83,6 +87,7 @@ export const consumirRecomendacaoPorAluno = (
     const saida = yield* registrarPrioridade(
       tx,
       alvo,
+      anterior,
       decisao.prioridade,
       agora,
     );
