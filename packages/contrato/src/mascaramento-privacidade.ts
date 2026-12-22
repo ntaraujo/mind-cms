@@ -50,16 +50,14 @@ const regexTelefone =
   /(?<![0-9A-Za-z])(?:\+?55[\s.-]?)?(?:\([1-9][0-9]\)|[1-9][0-9])[\s.-]?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4}(?![0-9A-Za-z])/g;
 
 const atribuicao = String.raw`["']?\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b['"]?[ \t]*[:=][ \t]*`;
-const valorEntreAspas = String.raw`(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]|\\[^\r\n])+')`;
+const valorEntreAspas = String.raw`(?:"(?:[^"\\]|\\[\s\S])+(?:"|\\?$)|'(?:[^'\\]|\\[\s\S])+(?:'|\\?$))`;
 const proximaAtribuicao = String.raw`${atribuicao}(?:${valorEntreAspas}|[^\s"'])`;
 const bearer = String.raw`\bBearer\s+[A-Za-z0-9._~+/=-]+`;
 const proximaCredencial = String.raw`(?:${proximaAtribuicao}|${bearer})`;
-const inicioSemAspas = String.raw`(?:${regexTelefone.source}|[^\s"'])`;
-const restanteSemAspas = String.raw`(?:${regexTelefone.source}|\S)*?`;
-const valorSemAspas = String.raw`${inicioSemAspas}${restanteSemAspas}(?=\s|$|${proximaCredencial})`;
+const valorSemAspas = String.raw`[^\s"']\S*?(?=\s|$|${proximaCredencial})`;
 
 const regexChaves = [
-  /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\r?\n[\t A-Za-z0-9+/=]+)+\r?\n-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
+  /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|$)/g,
   new RegExp(
     String.raw`${atribuicao}(?:Bearer\s+(?!${proximaCredencial}))?(?:${valorEntreAspas}|${valorSemAspas})`,
     "gi",
@@ -77,36 +75,90 @@ const regexChaves = [
   /(?<![0-9A-Fa-f])[0-9A-Fa-f]{32,}(?![0-9A-Fa-f])/g,
 ];
 
-export const aplicarMascaramento = (entrada: string) => {
-  let texto = entrada;
-  const contagens = new Map<CategoriaDadoPessoal, number>();
+interface Intervalo {
+  inicio: number;
+  fim: number;
+  categoria: CategoriaDadoPessoal;
+}
 
-  const substituir = (
+const tarjas = {
+  chaves_segredos: "[CHAVE]",
+  email: "[E-MAIL]",
+  cnpj: "[CNPJ]",
+  cpf: "[CPF]",
+  telefone: "[TELEFONE]",
+  nome: "[NOME]",
+  endereco: "[ENDEREÇO]",
+  relato_saude: "[SAÚDE]",
+} satisfies Record<CategoriaDadoPessoal, string>;
+
+const prioridade = Object.keys(tarjas);
+
+export const aplicarMascaramentoComEntidades = (
+  entrada: string,
+  entidades: readonly Intervalo[],
+) => {
+  const intervalos = entidades.map((entidade) => ({ ...entidade }));
+  const localizar = (
     categoria: CategoriaDadoPessoal,
     padrao: RegExp,
-    tarja: string,
     identificadorValido: (trecho: string) => boolean,
   ) => {
-    texto = texto.replace(padrao, (trecho: string) => {
-      if (!identificadorValido(trecho)) return trecho;
-      const anteriores = contagens.get(categoria);
-      contagens.set(categoria, anteriores === undefined ? 1 : anteriores + 1);
-      return tarja;
-    });
+    for (const trecho of entrada.matchAll(padrao)) {
+      if (!identificadorValido(trecho[0])) continue;
+      intervalos.push({
+        inicio: trecho.index,
+        fim: trecho.index + trecho[0].length,
+        categoria,
+      });
+    }
   };
 
   const formatoSuficiente = () => true;
   for (const padrao of regexChaves) {
-    substituir("chaves_segredos", padrao, "[CHAVE]", formatoSuficiente);
+    localizar("chaves_segredos", padrao, formatoSuficiente);
   }
-  substituir("email", regexEmail, "[E-MAIL]", formatoSuficiente);
-  substituir("cnpj", regexCnpj, "[CNPJ]", cnpjValido);
-  substituir("cpf", regexCpf, "[CPF]", cpfValido);
-  substituir("telefone", regexTelefone, "[TELEFONE]", formatoSuficiente);
+  localizar("email", regexEmail, formatoSuficiente);
+  localizar("cnpj", regexCnpj, cnpjValido);
+  localizar("cpf", regexCpf, cpfValido);
+  localizar("telefone", regexTelefone, formatoSuficiente);
 
+  const unidos: Intervalo[] = [];
+  for (const atual of intervalos.sort((a, b) => a.inicio - b.inicio)) {
+    const anterior = unidos.at(-1);
+    if (anterior === undefined || anterior.fim <= atual.inicio) {
+      unidos.push(atual);
+      continue;
+    }
+    anterior.fim = Math.max(anterior.fim, atual.fim);
+    if (
+      prioridade.indexOf(atual.categoria) <
+      prioridade.indexOf(anterior.categoria)
+    )
+      anterior.categoria = atual.categoria;
+  }
+
+  let texto = "";
+  let cursor = 0;
+  const contagens = new Map<CategoriaDadoPessoal, number>();
+  for (const { inicio, fim, categoria } of unidos) {
+    texto += entrada.slice(cursor, inicio) + tarjas[categoria];
+    cursor = fim;
+    const anteriores = contagens.get(categoria);
+    contagens.set(categoria, anteriores === undefined ? 1 : anteriores + 1);
+  }
+
+  const ordenadas = new Map(
+    [...contagens].sort(
+      ([a], [b]) => prioridade.indexOf(a) - prioridade.indexOf(b),
+    ),
+  );
   const saida: MascararTextoSaida = {
-    texto,
-    tiposMascarados: [...contagens.keys()],
+    texto: texto + entrada.slice(cursor),
+    tiposMascarados: [...ordenadas.keys()],
   };
-  return { saida, contagens };
+  return { saida, contagens: ordenadas };
 };
+
+export const aplicarMascaramento = (entrada: string) =>
+  aplicarMascaramentoComEntidades(entrada, []);
