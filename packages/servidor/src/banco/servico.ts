@@ -866,9 +866,12 @@ export const criarServicoBanco = (
                             .update(coordenacoes)
                             .set({ estado: "prazo" })
                             .where(
-                              eq(
-                                coordenacoes.geracao,
-                                registro.tentativaPublicacaoId,
+                              and(
+                                eq(
+                                  coordenacoes.geracao,
+                                  registro.tentativaPublicacaoId,
+                                ),
+                                eq(coordenacoes.estado, "armada"),
                               ),
                             );
                         const fato = criarFato(

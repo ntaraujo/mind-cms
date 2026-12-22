@@ -179,7 +179,6 @@ export const publicarTarefas = (
                   and(
                     eq(entregasWebhook.id, entregaId),
                     eq(entregasWebhook.publicacaoId, publicacaoId),
-                    ne(entregasWebhook.situacao, "esgotada"),
                     isNull(entregasWebhook.publicacao),
                   ),
                 )
