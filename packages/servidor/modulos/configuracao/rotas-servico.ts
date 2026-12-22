@@ -64,9 +64,22 @@ export const criarRotasConfiguracaoPorFato = (
               catch: (causa) => causa,
             });
             if (vinculo.situacao === "ausente") return yield* negar();
+            yield* Effect.tryPromise({
+              try: () =>
+                auditar({
+                  acao: "leitura_sensivel",
+                  recurso: "configuracao.atribuicoesRecomendacao",
+                }),
+              catch: (causa) => causa,
+            });
             const transacao =
               capacidade === null ? null : transacaoDaCapacidade(capacidade);
-            if (transacao === null) return yield* negar();
+            if (
+              transacao === null ||
+              !("empresaId" in transacao.contexto) ||
+              transacao.contexto.empresaId !== vinculo.empresaId
+            )
+              return yield* negar();
             const { registros, agora } = yield* lerConfiguracaoPorFato(
               transacao,
               vinculo,
