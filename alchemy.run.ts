@@ -101,6 +101,7 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
     }),
     PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
+    NOME_FILA_MORTA: Effect.map(FilaEventosMorta, (fila) => fila.queueName),
     INTEGRACOES_CHAVE_PROTECAO: Config.Redacted("INTEGRACOES_CHAVE_PROTECAO"),
     MIDIA: Midia,
     SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
@@ -145,6 +146,11 @@ export default Alchemy.Stack(
       queueId: fila.queueId,
       scriptName: worker.workerName,
       deadLetterQueue: filaMorta.queueName,
+      settings: { batchSize: 1, maxRetries: maxRetriesFilaEventos },
+    });
+    yield* Cloudflare.Queues.Consumer("ConsumidorEventosMortos", {
+      queueId: filaMorta.queueId,
+      scriptName: worker.workerName,
       settings: { batchSize: 1, maxRetries: maxRetriesFilaEventos },
     });
     return {

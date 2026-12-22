@@ -4,7 +4,7 @@ import {
   type EventoDominio,
   type TipoEventoSaida,
 } from "@mind/contrato";
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { Effect } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { destinosWebhook, entregasWebhook } from "./schema";
@@ -116,21 +116,43 @@ export const gravarEntregasDoEvento = (
         ),
       )
       .onConflictDoNothing();
+    yield* transacao.coordenarEntregas(evento);
   });
 
 export const entregasPorPublicar = (
   transacao: TransacaoComContexto,
-  evento: EventoExportavel,
+  eventoId: EventoExportavel["id"],
+  origem: "alarme" | "fila",
 ) =>
   transacao.consultas
-    .select({
-      entregaId: entregasWebhook.id,
-      empresaId: entregasWebhook.empresaId,
+    .update(entregasWebhook)
+    .set({
+      publicacaoId: crypto.randomUUID(),
+      publicacaoExpiraEm: new Date(Date.now() + 15_000).toISOString(),
+      publicacao: null,
     })
-    .from(entregasWebhook)
     .where(
       and(
-        eq(entregasWebhook.eventoId, evento.id),
+        eq(entregasWebhook.eventoId, eventoId),
         eq(entregasWebhook.situacao, "aguardando"),
+        or(
+          isNull(entregasWebhook.publicacaoId),
+          origem === "fila"
+            ? eq(entregasWebhook.publicacao, "falhou")
+            : undefined,
+          origem === "fila"
+            ? eq(entregasWebhook.publicacao, "prazo")
+            : undefined,
+          and(
+            isNull(entregasWebhook.publicacao),
+            lte(entregasWebhook.publicacaoExpiraEm, new Date().toISOString()),
+          ),
+        ),
       ),
-    );
+    )
+    .returning({
+      entregaId: entregasWebhook.id,
+      empresaId: entregasWebhook.empresaId,
+      publicacaoId: entregasWebhook.publicacaoId,
+      expiraEm: entregasWebhook.publicacaoExpiraEm,
+    });

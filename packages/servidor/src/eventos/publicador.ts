@@ -151,6 +151,7 @@ export const criarReceptorDesfechos = () => {
 export const publicarEventosPosCommit = (
   publicador: PublicadorEventos,
   fatos: ReadonlyArray<FatoParaPublicacao>,
+  despertarEm: number,
 ) =>
   Effect.gen(function* () {
     const porTipo = new Map<EventoDominio["tipo"], Array<FatoParaPublicacao>>();
@@ -167,8 +168,15 @@ export const publicarEventosPosCommit = (
       ([tipo, fatosDoTipo]) =>
         Effect.gen(function* () {
           const inicio = Date.now();
-          const prazoPreparacao = inicio + 10_000;
-          const prazo = inicio + 30_000;
+          const prazo =
+            inicio < despertarEm
+              ? despertarEm
+              : Math.min(inicio + 30_000, despertarEm + 55_000);
+          const prazoPreparacao = Math.min(
+            inicio + 10_000,
+            despertarEm + 25_000,
+            prazo,
+          );
           const expiraEm = new Date(prazo).toISOString();
           const preparacoes = yield* Effect.forEach(
             fatosDoTipo,
@@ -238,8 +246,9 @@ export const publicarEventosPosCommit = (
           if (prontos.length === 0)
             return [...aceitos, ...(yield* registrarFalhas)];
           const enviarProntos = Effect.gen(function* () {
-            const restante = prazo - Date.now();
-            if (restante <= 0) {
+            const agora = Date.now();
+            const restante = prazo - agora;
+            if (restante <= 0 || agora >= despertarEm + 25_000) {
               const expirados = yield* Effect.forEach(
                 prontos,
                 (fato) =>

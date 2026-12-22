@@ -280,9 +280,6 @@ export type ConsumidoresWorker = {
 export const registrarRecebimentos = (
   corpos: ReadonlyArray<unknown>,
   consumidores: ConsumidoresWorker,
-  aposCommit: (
-    evento: Extract<EventoDominio, { tipo: "privacidade.marcador_expurgo_agendado" }>,
-  ) => Effect.Effect<void, Error>,
   despertar: (
     evento: Extract<EventoDominio, { tipo: "notificacao.enviada" }>,
   ) => Effect.Effect<void, Error>,
@@ -355,9 +352,7 @@ export const registrarRecebimentos = (
               aviso: Effect.suspend(() =>
                 evento.tipo === "notificacao.enviada"
                   ? despertar(evento)
-                  : evento.tipo === "privacidade.marcador_expurgo_agendado"
-                    ? aposCommit(evento)
-                    : Effect.void,
+                  : Effect.void,
               ).pipe(
                 Effect.mapError(
                   (causa) =>

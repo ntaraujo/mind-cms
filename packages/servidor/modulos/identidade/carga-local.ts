@@ -1,5 +1,6 @@
 import { senhaMaxima, senhaMinima } from "@mind/contrato";
 import { Data, Effect } from "effect";
+import { impedirCoordenacaoCarga } from "../../src/agendamentos/coordenacao";
 
 import {
   criarOperacoesIdentidade,
@@ -48,6 +49,7 @@ const operacoesPlataformaLocal = (
         ),
     },
     cabecalhos,
+    impedirCoordenacaoCarga,
   );
 
 export const comSessaoPlataformaLocal = <A, E, R>(

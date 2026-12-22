@@ -1,4 +1,4 @@
-import { type EventoDominio, type SeloPublico } from "@mind/contrato";
+import type { SeloPublico } from "@mind/contrato";
 import { createRouterClient } from "@orpc/server";
 import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-servico";
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
@@ -42,6 +42,8 @@ import {
   transmitirPorFetch,
 } from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
+import { consumirMorta } from "./eventos/fila-morta";
+import { criarDespertador } from "./agendamentos/coordenacao";
 import {
   criarReceptorDesfechos,
   type ReceptorDesfecho,
@@ -66,36 +68,12 @@ export { AgendaMind } from "./agendamentos/composicao";
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 export { NotificacoesDaEmpresa } from "../modulos/notificacoes/canal-tempo-real";
 
-const agendarExpurgoPrivacidade = (
-  env: WorkerEnv,
-  evento: Extract<
-    EventoDominio,
-    { tipo: "privacidade.marcador_expurgo_agendado" }
-  >,
-) =>
-  Effect.tryPromise({
-    try: () => {
-      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
-      const tarefa = env.AGENDA.getByName(evento.id);
-      return tarefa.agendar({
-        executarEm: expurgarEm,
-        acao: {
-          tipo: "privacidade.expurgar_marcador",
-          empresaId: evento.empresa,
-          usuarioId,
-          removidoEm,
-        },
-      });
-    },
-    catch: (cause) =>
-      new Error("Falha ao agendar expurgo do marcador", { cause }),
-  }).pipe(Effect.timeout("30 seconds"));
-
 const criarBancoWorker = (env: WorkerEnv, receber: ReceptorDesfecho) =>
   criarServicoBanco(
     env.CONEXAO_BANCO.connectionString,
     criarPublicadorFila(env.FILA_EVENTOS),
     receber,
+    criarDespertador(env.AGENDA),
   );
 
 const protecaoWebhookWorker = (env: WorkerEnv) =>
@@ -212,7 +190,6 @@ const consumirMensagem = (
           "checkin.respondido": gravarEntregasDoEvento,
         }),
       }),
-      aposCommit: (evento) => agendarExpurgoPrivacidade(env, evento),
       enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
@@ -249,6 +226,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     env.SEGREDO_IDENTIDADE,
     hashSenha,
     request.headers,
+    criarDespertador(env.AGENDA),
   );
   const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
   const redefinicaoSenha = criarRedefinicaoSenha(
@@ -607,6 +585,15 @@ const consumirLote = (
       return yield* new LoteFilaInvalido({
         quantidade: batch.messages.length,
       });
+    }
+    if (batch.queue === env.NOME_FILA_MORTA) {
+      const receptor = criarReceptorDesfechos();
+      return yield* Effect.scoped(
+        criarBancoWorker(env, receptor.receber).pipe(
+          Effect.flatMap((banco) => consumirMorta(banco, mensagem)),
+          Effect.ensuring(Effect.sync(receptor.decidir)),
+        ),
+      );
     }
     const resultado = yield* Effect.scoped(consumirMensagem(mensagem, env));
     for (const secundario of resultado.secundarios) {
