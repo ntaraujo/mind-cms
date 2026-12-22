@@ -38,21 +38,15 @@ export const Route = createFileRoute("/admin")({
         },
       } as const;
     }
-    const perfil = await chamar(context.cliente.identidade.perfil());
-    if (!perfil.ok) {
-      return {
-        acesso: { ok: false, semAcesso: false, erro: perfil.erro },
-      } as const;
-    }
     return {
-      acesso: {
-        ok: true,
-        sessao: sessao.valor,
-        perfil: perfil.valor,
-        empresa: empresa.valor,
-      },
+      acesso: { ok: true, sessao: sessao.valor, empresa: empresa.valor },
     } as const;
   },
+  // O nome e o e-mail do menu: lidos ao entrar no painel, não a cada
+  // navegação entre as telas dele. "Tentar de novo" invalida e lê de novo.
+  loader: ({ context: { cliente, acesso } }) =>
+    acesso.ok ? chamar(cliente.identidade.perfil()) : null,
+  shouldReload: false,
   pendingComponent: () => (
     <CascaCarregando larguraMaxima="painel">
       <EsqueletoPainel />
@@ -82,6 +76,7 @@ function SemAcessoAoPainel() {
 
 function LayoutAdmin() {
   const { acesso, cliente } = Route.useRouteContext();
+  const perfil = Route.useLoaderData();
   if (!acesso.ok) {
     return acesso.semAcesso ? (
       <SemAcessoAoPainel />
@@ -89,10 +84,17 @@ function LayoutAdmin() {
       <TelaErro error={acesso.erro} />
     );
   }
-  const { perfil, sessao, empresa } = acesso;
+  if (perfil === null)
+    return (
+      <TelaErro
+        error={new Error("O perfil do painel não foi lido para esta sessão.")}
+      />
+    );
+  if (!perfil.ok) return <TelaErro error={perfil.erro} />;
+  const { sessao, empresa } = acesso;
   return (
     <EstruturaAdmin
-      perfil={perfil}
+      perfil={perfil.valor}
       papeis={sessao.papeis}
       nomeEmpresa={empresa.nome}
       cliente={cliente}
