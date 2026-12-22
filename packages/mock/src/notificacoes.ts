@@ -437,6 +437,17 @@ export const criarMockNotificacoes = (
     prioridade: preferencias.prioridade,
   });
 
+  const apresentarDestino = (destino: Notificacao["destino"]) => {
+    switch (destino.tipo) {
+      case "evento":
+        return { tipo: destino.tipo, eventoId: destino.eventoId };
+      case "aula":
+        return { tipo: destino.tipo, aulaId: destino.aulaId };
+      case "curso":
+        return { tipo: destino.tipo, cursoId: destino.cursoId };
+    }
+  };
+
   const apresentarAviso = (aviso: Notificacao) => ({
     id: aviso.id,
     tipo: aviso.tipo,
@@ -444,8 +455,14 @@ export const criarMockNotificacoes = (
     texto: aviso.texto,
     criadaEm: aviso.criadaEm,
     lidaEm: aviso.lidaEm,
-    destino: structuredClone(aviso.destino),
-    acaoRapida: structuredClone(aviso.acaoRapida),
+    destino: apresentarDestino(aviso.destino),
+    acaoRapida:
+      aviso.acaoRapida === null
+        ? null
+        : {
+            tipo: aviso.acaoRapida.tipo,
+            eventoId: aviso.acaoRapida.eventoId,
+          },
   });
 
   const marcar = (contexto: ContextoAutenticado, notificacao: Notificacao) => {
