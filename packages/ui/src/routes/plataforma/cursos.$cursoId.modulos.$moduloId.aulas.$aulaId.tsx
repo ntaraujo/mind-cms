@@ -398,7 +398,7 @@ function EditorAula({
             value={titulo}
             placeholder="Título da aula"
             onChange={(evento) => setTitulo(evento.target.value)}
-            className="w-full resize-none bg-transparent text-titulo-2 text-balance outline-none [field-sizing:content] placeholder:text-cinza-200 md:text-titulo-1"
+            className="w-full resize-none bg-transparent text-titulo-2 text-balance outline-none [field-sizing:content] placeholder:text-cinza-200 max-md:min-h-11 md:text-titulo-1"
           />
           <div className="flex flex-wrap items-center gap-2 pb-6">
             {aula.rascunho.tipo === "ao_vivo" ? (

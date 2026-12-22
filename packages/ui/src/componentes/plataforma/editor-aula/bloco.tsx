@@ -101,6 +101,7 @@ function BlocoAplique({ bloco, pilar, aoMudar }: PropsBloco<"aplique">) {
       <TextoRicoEditavel
         id={`bloco-${bloco.id}`}
         rotulo="Atividade para aplicar"
+        className="max-md:[&_[role=textbox]]:min-h-11"
         valor={bloco.conteudo}
         textoDeApoio="Descreva uma ação concreta para esta semana."
         aoMudar={(conteudo) => aoMudar({ ...bloco, conteudo })}

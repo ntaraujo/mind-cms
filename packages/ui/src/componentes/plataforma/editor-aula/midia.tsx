@@ -128,7 +128,7 @@ export function AreaDeEnvio({
           )}
           <label
             htmlFor={id}
-            className="cursor-pointer rounded-pilula font-bold underline-offset-4 hover:underline focus-within:outline-2"
+            className="cursor-pointer rounded-pilula font-bold underline-offset-4 hover:underline focus-within:outline-2 max-md:grid max-md:min-h-11 max-md:place-items-center"
           >
             {rotulo}
           </label>
