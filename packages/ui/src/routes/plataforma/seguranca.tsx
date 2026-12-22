@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/componentes/ui/select";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
+import { sessaoDaPlataforma } from "@/lib/sessao-plataforma";
 import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import {
   executarComCodigos,
@@ -52,11 +53,10 @@ export const Route = createFileRoute("/plataforma/seguranca")({
   loaderDeps: ({ search }) => ({
     empresa: search.empresa === undefined ? null : search.empresa,
   }),
-  loader: async ({ context: { cliente }, deps }) => {
-    const [sessao, empresas, pedidos] = await Promise.all([
-      executar((signal) =>
-        cliente.identidade.sessaoAtual(undefined, { signal }),
-      ),
+  loader: async ({ context: { cliente, acesso }, deps }) => {
+    // A guarda da área já conferiu a sessão nesta navegação.
+    const sessao = sessaoDaPlataforma(acesso);
+    const [empresas, pedidos] = await Promise.all([
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
       executar((signal) =>
         cliente.privacidade.listarPedidosTitular({ estado: null }, { signal }),
