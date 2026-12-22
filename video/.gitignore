@@ -1,0 +1,7 @@
+# Tudo o que é gerado ou pesado fica fora do repositório.
+node_modules/
+assets/
+renders/
+compositions/
+index.html
+.hyperframes/

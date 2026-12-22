@@ -1,0 +1,23 @@
+{
+  "name": "trilhas-video",
+  "private": true,
+  "type": "module",
+  "description": "Vídeo de apresentação do Trilhas, montado com HyperFrames a partir de gravações do mock.",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "roteiro": "node scripts/roteiro.mjs",
+    "gravar": "node scripts/gravar.mjs",
+    "narrar": "node scripts/narrar.mjs",
+    "montar": "node scripts/montar.mjs",
+    "conferir": "node scripts/hf.mjs check",
+    "previa": "node scripts/hf.mjs preview",
+    "render": "node scripts/hf.mjs render -o renders/trilhas.mp4 --quality delivery --video-frame-format png",
+    "video": "npm run narrar && npm run montar && npm run render"
+  },
+  "devDependencies": {
+    "hyperframes": "0.10.59",
+    "playwright": "1.57.0"
+  }
+}
