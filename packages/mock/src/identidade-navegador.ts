@@ -493,7 +493,7 @@ export const criarIdentidadeNavegador = (
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
               }
               sessao.modoAluno = input.ativo;
-              return input;
+              return { ativo: sessao.modoAluno };
             }),
           ),
       ),
