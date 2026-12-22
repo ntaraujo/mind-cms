@@ -174,6 +174,7 @@ export const entradaAuditoriaServicoSchema = z.strictObject({
     "conteudoPublicacaoServico.documentoAtual",
     "midiaTutorServico.lerLegenda",
     "progresso.matriculasRecomendacao",
+    "recomendacao.dadosDoAluno",
     "privacidade.marcadorRecomendacao",
   ]),
 });

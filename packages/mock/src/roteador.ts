@@ -689,6 +689,16 @@ export const criarMockComUpload = (
               const matriculas = yield* chamar(() =>
                 progresso.matriculasRecomendacao(undefined, { signal }),
               );
+              const auditar = tentativa.criarAuditoria(contexto);
+              yield* chamar(() =>
+                auditar(
+                  {
+                    acao: "leitura_sensivel",
+                    recurso: "recomendacao.dadosDoAluno",
+                  },
+                  { signal },
+                ),
+              );
               yield* exigirAtivo(signal);
               const atual = autenticar(capacidadeServico);
               if (
