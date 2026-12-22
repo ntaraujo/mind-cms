@@ -1,69 +1,51 @@
-# Stack
+# Stack e decisões de engenharia
 
-Cada escolha tem um motivo. Trocar qualquer item desta lista exige decisão do coordenador registrada em [`decisoes.md`](decisoes.md).
+Referência: `539d5222`. O [guia de deploy](deploy.md) descreve os três ambientes e os insumos de cada um. O [pré-voo](preflight-release.md) separa evidência observada de aceite pendente. Para o histórico das escolhas, consulte [decisões](decisoes.md).
 
-Restrição do case: **custo zero**, tudo em planos gratuitos. Nada aqui pode exigir cartão cobrado.
+## Ferramentas de desenvolvimento e qualidade
 
-## Front
+- **Bun 1.4.4 e TypeScript**: o `packageManager` e o lockfile fixam a instalação do workspace. `bun run typecheck` percorre os projetos relacionados, incluindo contrato, mock, UI e servidor. Uma mudança de contrato precisa compilar em todos os consumidores. `bun fmt --no-script` mantém a formatação consistente.
+- **Git, issues e revisão independente**: uma branch por issue, análise de responsabilidade, entradas, saídas, eventos, consumidores e ordem antes da mudança. O coordenador decide escopo e publicação. Outro revisor confronta o diff com os requisitos e as evidências do fluxo manual.
+- **Tear e Chromium em laboratório externo**: cenários gravados permitem repetir a mesma sequência de interações. O relógio controlado permite atravessar limites de horário sem esperar uma sessão real. Na [#125](https://github.com/ntaraujo/mind-cms/issues/125), abrir a sala antes do início deixava o QR ausente; após o fim, a sessão continuava visível. O [PR #129](https://github.com/ntaraujo/mind-cms/pull/129) registra a reprodução com avanço de dois segundos e a conferência dos dois limites após a correção, com cliente fictício. A tela usa os horários conhecidos e a expiração do QR, sem consultas periódicas. O [HANDOFF da branch handoff/tear-2026-12-21](https://github.com/ntaraujo/mind-cms/blob/handoff/tear-2026-12-21/HANDOFF.md) orienta como preparar o laboratório separado, reproduzir a base histórica `df9b062` e comparar revisões. Em cópias isoladas com serviços simulados, os replays originais confirmaram as seis correções em `df9b062` e duas delas na `main` (`539d5222`): convite e sala. As outras quatro ficaram inconclusivas por incompatibilidades do laboratório. Os replays adaptados seguem pendentes.
 
-| Item                            | Uso                                       | Por quê                                                                 |
-| ------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------- |
-| TanStack Start + React          | App do aluno e painel admin, um só app    | Rotas tipadas, SSR, roda em Cloudflare Workers                          |
-| shadcn + Radix + Tailwind       | Componentes e estilo                      | Acessível por padrão, código no repositório, fácil de ajustar           |
-| Tiptap ou BlockNote             | Editor de aula em blocos                  | Edição tipo Notion pronta em React; decidir na primeira issue do editor |
-| PWA (manifest + service worker) | Instalação no celular, push, aula offline | Push de verdade inclusive no iPhone, sem loja de apps                   |
-| transformers.js                 | Filtro de dados pessoais no navegador     | O texto sensível é mascarado antes de sair do aparelho                  |
+**Qualidade nos PRs.** A equipe adiou a automação de testes nos PRs para ganhar velocidade durante o desenvolvimento em paralelo. Manteve regras inegociáveis: typecheck integral antes do push, formatação, contrato único, erros explícitos, isolamento por empresa, revisão independente e validação manual com evidências. O Tear externo complementou a investigação de cenários específicos.
 
-## Contrato entre front e back
+**Publicação da `main`.** Em **21/12/2026**, o coordenador autorizou o [workflow do GitHub Actions](deploy.md#ci): instalação com lockfile congelado, typecheck integral e deploy via Alchemy. Também há disparo manual. Revisão, Tear, avaliação do Tutor e aceite em aparelhos continuam separados do workflow.
 
-| Item       | Uso                                                                  | Por quê                                                                                                   |
-| ---------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| oRPC + Zod | Um pacote de contrato com todas as rotas, entradas, saídas e eventos | A UI é tipada contra o contrato, não contra o servidor; mock e servidor real implementam o mesmo contrato |
+## Do navegador ao banco
 
-## Back
+| Escolha                             | Responsabilidade e motivo                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| React, TanStack Start/Router e Vite | UI de aluno, administração e plataforma, rotas tipadas e renderização no servidor. UI e `/rpc` compartilham a origem e a sessão no Worker.                                                                               |
+| shadcn, Radix, Tailwind e Tiptap    | Componentes reutilizáveis, interação por teclado, estilos e edição de conteúdo rico em blocos.                                                                                                                           |
+| Manifesto e service worker          | Base da PWA. Instalação, abertura independente, uso offline e Push exigem evidências próprias.                                                                                                                           |
+| oRPC e Zod                          | `packages/contrato` define entradas, saídas e eventos. O mesmo cliente permite exercitar a UI com mock em memória ou serviços reais; persistência e permissões precisam de validação no servidor.                        |
+| Effect e XState                     | Serviços com dependências explícitas e falhas tipadas; máquinas de estados delimitam as transições de fluxos.                                                                                                            |
+| Better Auth e Drizzle               | Identidade, sessões, organizações e chaves de API; schema, consultas e migrations versionados.                                                                                                                           |
+| PostgreSQL, Neon e pgvector         | Fatos e eventos de saída na mesma transação; RLS com contexto de empresa e titular. Vetores e índice HNSW junto do catálogo evitam manter um segundo banco de busca.                                                     |
+| Hyperdrive e dispatcher             | Pool do Worker para `mind_app`. A conexão separada de `mind_dispatcher_vinculo` limita a emissão de prova à tentativa pendente do consumidor. Funções de vínculo e de agregação têm proprietários restritos e distintos. |
 
-| Item                           | Uso                                                                    | Por quê                                                            |
-| ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Effect                         | Serviços, erros tipados, injeção do contexto de empresa e usuário      | Sem contexto, a consulta não compila                               |
-| XState (com integração Effect) | Fluxos com estado: matrícula, publicação, presença, entrega de webhook | Estados fechados, sem estado fugindo                               |
-| Better Auth                    | Login, sessão, organizações (empresas), papel global, chaves de API    | Plugins prontos de organização, admin e API key; adaptador Drizzle |
-| Bun                            | Runtime local, gerenciador de pacotes, typecheck                       | Rápido; mesmo fluxo em todos os pacotes                            |
+## Infraestrutura Cloudflare
 
-## Dados
+[`alchemy.run.ts`](../alchemy.run.ts) declara a pilha em TypeScript com Alchemy e provedor Cloudflare `2.0.0-beta.88`. Os tipos dos bindings chegam ao Worker. O estado local fica em disco; a publicação compartilha o estado na conta Cloudflare entre operador e CI.
 
-| Item                              | Uso                            | Por quê                                                     |
-| --------------------------------- | ------------------------------ | ----------------------------------------------------------- |
-| Postgres no Neon (plano gratuito) | Banco principal                | RLS para isolar empresas, pgvector para o tutor, transações |
-| Drizzle                           | Schema, consultas e migrations | Tipado; migrations geradas pela ferramenta                  |
-| RLS do Postgres                   | Isolamento por empresa         | A regra vale mesmo se o código errar                        |
-| pgvector                          | Busca semântica nas aulas      | Mesmo banco, mesma transação, mesma regra de empresa        |
-| Hyperdrive                        | Conexão do Worker ao Postgres  | Mantém conexões e reduz latência                            |
+- **Workers**: `Website.Vite` integra o front e a entrada [`worker.ts`](../worker.ts) com `nodejs_compat`. CPU por invocação é um limite prático mesmo com banco rápido. O hash de senha é delegado a um Durable Object.
+- **Durable Objects**: `HASH_SENHA`, `QR_SESSAO`, `NOTIFICACOES` e `AGENDA` isolam o trabalho de autenticação, o QR, o canal WebSocket por empresa e os prazos de coordenação.
+- **Queues**: fila de eventos e fila de mensagens mortas, ambas com consumidor no Worker, lote de uma mensagem e `maxRetries` de três. Publicação após commit, recibos e obrigações permitem distinguir aceitação pela fila de processamento pelo consumidor.
+- **R2 privado e Images**: upload direto assinado, leitura autorizada pelo Worker, suporte a `Range` no vídeo e transformação de imagens. O acervo público do mock é distribuído separadamente. Narração e montagem dos arquivos são trabalho de produção de conteúdo, fora da requisição do aluno.
 
-## Cloudflare
+## Modelos, acesso e consumo
 
-Toda a infraestrutura Cloudflare é declarada em TypeScript com **Alchemy**: um arquivo único com os recursos e bindings tipados, usados pelo código. Desenvolvimento local pelo modo local do Alchemy (Miniflare), com Hyperdrive apontando para um Postgres local; Workers AI não roda localmente.
+| Etapa                       | Modelo e dependência                                                                                                                                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filtro local de privacidade | Transformers.js, ONNX/WASM e `Xenova/bert-base-multilingual-cased-ner-hrl`. O navegador processa o texto localmente. A rota `/modelo-filtro/` obtém os artefatos da revisão fixada no Hugging Face; o primeiro carregamento precisa de rede e memória disponíveis.                                   |
+| Busca do Tutor              | `@cf/baai/bge-m3` na indexação e consulta; pgvector recupera candidatos e `@cf/baai/bge-reranker-base` reordena os trechos. A carga usa a API REST com token próprio.                                                                                                                                |
+| Segurança e resposta        | `@cf/cloudflare/clef-flash` na segurança e `@cf/google/gemma-4-26b-a4b-it` na resposta. No Worker o acesso é pelo binding `IA_TUTOR`.                                                                                                                                                                |
+| Recomendação                | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` no adaptador de recomendação.                                                                                                                                                                                                                             |
+| Avaliação separada          | `bun run avaliar-tutor` usa `@cf/openai/gpt-oss-120b` como juiz nesta revisão. Exige ambiente autorizado, sessões próprias, versões de conteúdo, regra e prompt, modelo e credenciais do juiz (`MIND_AVALIACAO_*` em `avaliacao/avaliar-tutor.ts`). O relatório demonstrativo do mock é ilustrativo. |
 
-| Item                     | Uso                                                                                                  | Por quê                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Workers                  | Todo o app e a API                                                                                   | Roda perto do usuário, em paralelo, plano gratuito                                          |
-| Durable Objects (SQLite) | Só onde precisa de um ponto único: tempo real por WebSocket, sessão do QR de presença, hash de senha | Coordenação exata e mais tempo de CPU que o Worker comum                                    |
-| Queues                   | Eventos entre módulos e entregas de webhook                                                          | Nova tentativa e fila de mensagens mortas prontas                                           |
-| Rate limiting binding    | Limite de uso do tutor por aluno                                                                     | Nativo, dispensa contador próprio                                                           |
-| R2                       | Vídeos, imagens, anexos                                                                              | Compatível com S3, sem custo de saída, aceita leitura por faixa (Range) para pular no vídeo |
-| Workers AI               | Modelo do tutor, embeddings, reranker e modelo de segurança                                          | Cota diária gratuita, dentro da mesma infraestrutura                                        |
+O objetivo do case é operar dentro das franquias gratuitas. O planejamento usou como referência diária 10 mil neurônios no Workers AI e cerca de 10 mil operações no Queues. Confirme os valores vigentes no painel da sua conta antes da carga.
 
-## Fora da Cloudflare
-
-| Item                            | Uso                                                                                                                                                  | Por quê                                                                |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Modal (crédito gratuito mensal) | Gerar narração dos vídeos de demonstração com modelo de voz aberto                                                                                   | Só na produção do conteúdo do seed, nunca no caminho do aluno          |
-| CI só de deploy                 | Push na `main` roda typecheck e `alchemy deploy` (GitHub Actions); typecheck integral local antes de cada push; avaliação do tutor por comando local | Decidido pelo coordenador em 2026-12-21; ver `docs/deploy.md`, seção 8 |
-
-## Limites gratuitos que afetam o desenho
-
-Valores conhecidos no planejamento; confirmar na primeira issue de infraestrutura e registrar em [`decisoes.md`](decisoes.md).
-
-- **Workers**: pouco tempo de CPU por requisição. O hash de senha não cabe; vai para um Durable Object. Fetch de saída por requisição é limitado: um evento nunca dispara vários webhooks numa mesma requisição, cada entrega é uma mensagem na fila.
-- **Queues**: cerca de 10 mil operações por dia, e cada mensagem custa cerca de três. O seed grava direto no banco, nunca pela fila.
-- **Workers AI**: cota diária em "neurônios", compartilhada por todos os modelos; acima dela a chamada falha. Embeddings do seed são gerados uma vez.
-- **R2**: não usar o domínio `r2.dev` (tem limite de taxa); usar domínio próprio no bucket.
+- **IA:** indexação, uso interativo e avaliações compartilham a franquia da conta. Confira acesso aos modelos e reserve saldo para o percurso do avaliador. O binding `LIMITE_TUTOR` configura 10 chamadas por 60 segundos por chave, independentemente do saldo do provedor.
+- **Filas:** uma mensagem consome operações de escrita, leitura e remoção; reentregas elevam o consumo.
+- **Outros recursos:** confira CPU e requisições do Worker, armazenamento e operações R2, Images, Hyperdrive e computação do Neon. Ao atingir um limite, registre a etapa e aguarde disponibilidade ou autorização de custo.
