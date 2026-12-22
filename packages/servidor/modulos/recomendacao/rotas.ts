@@ -189,8 +189,9 @@ export const criarRotasRecomendacao = (
   ) =>
     context.papeis.includes("aluno")
       ? Effect.void
-      : auditar(context, "acesso_negado", `recomendacao.${recurso}`).pipe(
-          Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
+      : recusarComAuditoria(
+          errors.SEM_PERMISSAO(),
+          auditar(context, "acesso_negado", `recomendacao.${recurso}`),
         );
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
