@@ -383,6 +383,7 @@ export const criarRouter = (
       privacidadeServico: criarRotasPrivacidadePorFato(
         definidores.comServico,
         () => null,
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       progressoServico: criarRotasProgressoPorFato(
         definidores.comServico,

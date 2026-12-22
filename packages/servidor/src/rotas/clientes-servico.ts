@@ -32,6 +32,7 @@ export const criarClientesServicoDaTentativa = (
   const privacidade = criarRotasPrivacidadePorFato(
     comServico,
     autorizacao.transacaoDaCapacidade,
+    (context) => createRouterClient(auditoria, { context }),
   );
   const progresso = criarRotasProgressoPorFato(
     comServico,
