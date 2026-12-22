@@ -104,7 +104,13 @@ bun run midia:remoto:enviar-demonstracao
 
 Confira os 38 objetos esperados (19 MP4 e 19 VTT) a partir de `packages/ui/public/midia`. O script deriva as chaves a partir de ID e nome. A carga verifica tamanho, ETag e MIME (`video/mp4`, `text/vtt`) por HEAD e lê legendas. A simples presença de arquivos no clone ou no bucket não comprova a correspondência das chaves e metadados.
 
-Há uma etapa **separada** para gerar metadados públicos: `packages/seed/src/preparar-midias-publicas.ts` exige o manifesto no ambiente, um `duracoes-videos.json` medido externamente e um destino novo absoluto fora do repositório. A projeção exclui os links das sessões. Nesta base, o arquivo medido e `packages/ui/public/midia/midias-publicas.json` estão ausentes; distribuição e leitura dessa projeção pelos hosts continuam pendentes. O envio ao R2 e a carga abaixo usam o manifesto diretamente.
+Há uma etapa **separada** para gerar metadados públicos. Com `MIND_DEMO_MIDIAS` exportado, passe ao script dois caminhos absolutos, nesta ordem: o JSON de durações medido externamente e um arquivo novo em pasta existente fora do repositório. Exemplo para quem já dispõe das medições:
+
+```powershell
+bun run packages/seed/src/preparar-midias-publicas.ts "C:\medicoes\duracoes-videos.json" "C:\medicoes\midias-publicas.json"
+```
+
+A projeção exclui os links das sessões. Nesta base, o arquivo medido e `packages/ui/public/midia/midias-publicas.json` estão ausentes; distribuição e leitura dessa projeção pelos hosts continuam pendentes. O envio ao R2 e a carga abaixo usam o manifesto diretamente.
 
 ```powershell
 bun run db:remoto:carregar-demonstracao
