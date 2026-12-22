@@ -18,7 +18,7 @@ import {
   type VersaoAulaPublicadaRef,
   type TrechoRespostaTutor,
 } from "@mind/contrato";
-import { and, asc, cosineDistance, eq, ne, sql } from "drizzle-orm";
+import { and, asc, cosineDistance, desc, eq, ne, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import {
@@ -436,38 +436,13 @@ export const avaliarRespostaTutor = (
     );
   });
 
-export const indexarPublicacao = <E, R, E2, R2, A>(
+export const abrirIndicePublicacao = (
   transacao: TransacaoComContexto,
   evento: Extract<
     EventoDominio,
     { tipo: "aula.publicada" | "documento_apoio.publicado" }
   >,
-  lerAtual: Effect.Effect<
-    {
-      readonly chave: IndicePublicacaoTutor;
-      readonly carregar: (
-        pendentes:
-          typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
-      ) => Effect.Effect<
-        {
-          readonly material: A;
-          readonly transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
-          readonly falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
-        },
-        E,
-        R
-      >;
-    },
-    E,
-    R
-  >,
-  preparar: (
-    material: A,
-  ) => Effect.Effect<
-    readonly { readonly fonte: FonteTutor; readonly vetor: number[] }[],
-    E2,
-    R2
-  >,
+  fase: "leitura" | "confirmacao",
 ) =>
   Effect.gen(function* () {
     const { consultas } = transacao;
@@ -477,17 +452,16 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
       evento.tipo === "aula.publicada"
         ? evento.payload.aulaId
         : evento.payload.documentoId;
-    yield* consultas.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["mind.tutor.indexacao", tipo, fonteId])}, 0))`,
-    );
+    if (fase === "confirmacao")
+      yield* consultas.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["mind.tutor.indexacao", tipo, fonteId])}, 0))`,
+      );
     yield* consultas.execute(sql`select
             set_config('app.tutor_indexar_ator', ${"tutor"}, true),
             set_config('app.tutor_indexar_fato', ${evento.tipo}, true),
             set_config('app.tutor_indexar_evento', ${evento.id}, true),
             set_config('app.tutor_indexar_tipo', ${tipo}, true),
             set_config('app.tutor_indexar_fonte', ${fonteId}, true)`);
-    const { chave, carregar } = yield* lerAtual;
-    const { versaoId, cursoId } = chave;
     const [existente] = yield* consultas
       .select({
         versaoId: tutorPublicacoes.versaoId,
@@ -501,31 +475,26 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
           eq(tutorPublicacoes.fonteId, fonteId),
         ),
       );
-    if (
-      existente !== undefined &&
-      existente.versaoId === versaoId &&
-      existente.transcricao !== "indisponivel"
-    )
-      return { estado: "ja_processada_ou_substituida" } as const;
-    const mesmaVersao =
-      existente !== undefined && existente.versaoId === versaoId;
-    const { material, transcricao, falhasTranscricao } = yield* carregar(
-      mesmaVersao ? existente.falhasTranscricao : null,
+    return existente;
+  });
+
+export const gravarIndicePublicacao = (
+  transacao: TransacaoComContexto,
+  { tipo, fonteId, versaoId, cursoId }: IndicePublicacaoTutor,
+  mesmaVersao: boolean,
+  transcricao: typeof tutorPublicacoes.$inferInsert.transcricao,
+  falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao,
+  preparada: readonly {
+    readonly fonte: FonteTutor;
+    readonly vetor: number[];
+  }[],
+) =>
+  Effect.gen(function* () {
+    const { consultas } = transacao;
+    const daFonte = and(
+      eq(tutorTrechos.tipo, tipo),
+      eq(tutorTrechos.fonteId, fonteId),
     );
-    const preparada = yield* preparar(material);
-    const anteriores = mesmaVersao
-      ? yield* consultas
-          .select({ fonte: tutorTrechos.fonte, vetor: tutorTrechos.vetor })
-          .from(tutorTrechos)
-          .where(
-            and(
-              eq(tutorTrechos.tipo, tipo),
-              eq(tutorTrechos.fonteId, fonteId),
-              eq(tutorTrechos.versaoId, versaoId),
-            ),
-          )
-      : [];
-    const trechos = [...anteriores, ...preparada];
     yield* consultas
       .insert(tutorPublicacoes)
       .values({
@@ -543,20 +512,25 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
           falhasTranscricao,
         },
       });
-    yield* consultas
-      .delete(tutorTrechos)
-      .where(
-        and(eq(tutorTrechos.tipo, tipo), eq(tutorTrechos.fonteId, fonteId)),
-      );
-    if (trechos.length > 0) {
+    if (!mesmaVersao) yield* consultas.delete(tutorTrechos).where(daFonte);
+    if (preparada.length > 0) {
+      const [ultimo] = mesmaVersao
+        ? yield* consultas
+            .select({ ordem: tutorTrechos.ordem })
+            .from(tutorTrechos)
+            .where(daFonte)
+            .orderBy(desc(tutorTrechos.ordem))
+            .limit(1)
+        : [];
+      const inicio = ultimo === undefined ? 0 : ultimo.ordem + 1;
       yield* consultas.insert(tutorTrechos).values(
-        trechos.map(
+        preparada.map(
           ({ fonte, vetor }, ordem) =>
             ({
               tipo,
               fonteId,
               versaoId,
-              ordem,
+              ordem: inicio + ordem,
               cursoId,
               fonte,
               vetor,
@@ -564,22 +538,15 @@ export const indexarPublicacao = <E, R, E2, R2, A>(
         ),
       );
     }
-    return {
-      estado: "texto_indexado",
-      trechos: trechos.length,
-      transcricao,
-      material,
-    } as const;
-  }).pipe(
-    Effect.tap(() =>
-      transacao.consultas.execute(sql`select
+  });
+
+export const fecharIndicePublicacao = (transacao: TransacaoComContexto) =>
+  transacao.consultas.execute(sql`select
         set_config('app.tutor_indexar_ator', ${""}, true),
         set_config('app.tutor_indexar_fato', ${""}, true),
         set_config('app.tutor_indexar_evento', ${""}, true),
         set_config('app.tutor_indexar_tipo', ${""}, true),
-        set_config('app.tutor_indexar_fonte', ${""}, true)`),
-    ),
-  );
+        set_config('app.tutor_indexar_fonte', ${""}, true)`);
 
 const usuarioSistema = usuarioIdSchema.parse("sistema");
 

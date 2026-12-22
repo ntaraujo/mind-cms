@@ -33,13 +33,20 @@ import {
   projetarRecomendacao,
   type FontesRecomendacao,
 } from "./projecao";
-import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
+import {
+  FalhaDependenciaRecomendacao,
+  PrazoRecomendacao,
+  TitularPerfilRemovido,
+} from "./erros";
 import {
   bloquearPrioridade,
   gravarPerfil,
   lerPerfil,
+  lerRevisaoPerfil,
+  lerRevisaoPrioridade,
   lerRegras,
   lerSinais,
+  proximaRevisao,
   registrarPrioridade,
 } from "./repositorio";
 
@@ -62,6 +69,13 @@ export interface DependenciasRecomendacao {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly fontes: FontesRecomendacao;
   readonly modelo: ModeloRecomendacao;
+  readonly verificarTitularAtivo: (
+    tx: TransacaoComContexto,
+  ) => Effect.Effect<boolean, Error>;
+  readonly sessaoVigente: () => Effect.Effect<
+    ContextoAutenticado | null,
+    Error
+  >;
   readonly executarPerfil: (
     contexto: ContextoAutenticado,
     operacao: (tx: TransacaoComContexto) => Effect.Effect<
@@ -81,7 +95,14 @@ type ErrosRecomendacao = ORPCErrorConstructorMap<
 
 export const criarRotasRecomendacao = (
   resolver: ResolvedorContextos,
-  { abrirBanco, fontes, modelo, executarPerfil }: DependenciasRecomendacao,
+  {
+    abrirBanco,
+    fontes,
+    modelo,
+    executarPerfil,
+    verificarTitularAtivo,
+    sessaoVigente,
+  }: DependenciasRecomendacao,
 ) => {
   const rotas = implement(
     contrato.recomendacao satisfies import("@mind/contrato").RotasComAuditoriaPropria,
@@ -187,14 +208,16 @@ export const criarRotasRecomendacao = (
     recurso: keyof typeof contrato.recomendacao,
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
-    !context.papeis.includes("aluno")
-      ? recusarComAuditoria(
+    Effect.gen(function* () {
+      if (!context.papeis.includes("aluno")) {
+        return yield* recusarComAuditoria(
           errors.SEM_PERMISSAO(),
           auditar(context, "acesso_negado", `recomendacao.${recurso}`),
-        )
-      : recurso === "responderPerfilInicial"
-        ? Effect.void
-        : auditar(context, "leitura_sensivel", `recomendacao.${recurso}`);
+        );
+      }
+      if (recurso === "responderPerfilInicial") return;
+      yield* auditar(context, "leitura_sensivel", `recomendacao.${recurso}`);
+    });
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
@@ -277,12 +300,49 @@ export const criarRotasRecomendacao = (
       ),
     ),
     responderPerfilInicial: rotas.responderPerfilInicial.handler(
-      ({ context, input, errors }) =>
+      ({ context, input, errors, signal }) =>
         Effect.runPromise(
           exigirAluno(context, "responderPerfilInicial", errors).pipe(
             Effect.andThen(
               Effect.scoped(
                 Effect.gen(function* () {
+                  const auditarRevisao = () =>
+                    auditar(
+                      context,
+                      "leitura_sensivel",
+                      "recomendacao.responderPerfilInicial",
+                    );
+                  const protegerTitular = (tx: TransacaoComContexto) =>
+                    verificarTitularAtivo(tx).pipe(
+                      Effect.flatMap((ativo) =>
+                        ativo ? Effect.void : new TitularPerfilRemovido(),
+                      ),
+                    );
+                  yield* auditarRevisao();
+                  const inicial = yield* Effect.scoped(
+                    abrirBanco.pipe(
+                      Effect.flatMap((banco) =>
+                        banco.executar(context, (tx) =>
+                          Effect.gen(function* () {
+                            yield* protegerTitular(tx);
+                            const revisao = yield* lerRevisaoPerfil(
+                              tx,
+                              context,
+                            );
+                            const regras = yield* lerRegras(
+                              tx,
+                              context.empresaId,
+                            );
+                            const prioridade = yield* lerRevisaoPrioridade(
+                              tx,
+                              context,
+                            );
+                            return { revisao, regras, prioridade };
+                          }),
+                        ),
+                      ),
+                    ),
+                  );
                   const classificacao =
                     input.desafio === null
                       ? null
@@ -314,69 +374,119 @@ export const criarRotasRecomendacao = (
                     objetivos: input.objetivos,
                     tema: classificacao,
                   };
+                  const lerFontes = () =>
+                    fontes.ler(context, context.usuarioId).pipe(
+                      Effect.mapError((causa) =>
+                        causa instanceof FalhaBloqueioBanco
+                          ? causa
+                          : new FalhaDependenciaRecomendacao({
+                              etapa: "fontes",
+                              causa,
+                            }),
+                      ),
+                      Effect.timeout("10 seconds"),
+                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                        Effect.fail(
+                          new PrazoRecomendacao({ etapa: "fontes", causa }),
+                        ),
+                      ),
+                    );
+                  const primeiraFonte = yield* lerFontes();
+                  const selecao = selecionarTrilhaParaPerfil(
+                    perfil,
+                    inicial.regras,
+                    primeiraFonte.cursos,
+                  );
+                  if (selecao === null)
+                    return yield* Effect.fail(
+                      errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
+                    );
+                  const texto = yield* modelo
+                    .justificar({
+                      lidera: perfil.lidera,
+                      objetivos: perfil.objetivos,
+                      tema: perfil.tema,
+                      objetivoAplicado: selecao.objetivoAplicado,
+                      pilar: selecao.pilar,
+                    })
+                    .pipe(
+                      Effect.mapError(
+                        (causa) =>
+                          new FalhaDependenciaRecomendacao({
+                            etapa: "justificativa",
+                            causa,
+                          }),
+                      ),
+                      Effect.timeout("10 seconds"),
+                      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+                        Effect.fail(
+                          new PrazoRecomendacao({
+                            etapa: "justificativa",
+                            causa,
+                          }),
+                        ),
+                      ),
+                    );
+                  const exigirSessaoVigente = Effect.gen(function* () {
+                    const vigente = yield* sessaoVigente();
+                    if (
+                      vigente === null ||
+                      vigente.empresaId !== context.empresaId ||
+                      vigente.usuarioId !== context.usuarioId ||
+                      !vigente.papeis.includes("aluno")
+                    ) {
+                      return yield* recusarComAuditoria(
+                        vigente === null
+                          ? errors.NAO_AUTENTICADO()
+                          : errors.SEM_PERMISSAO(),
+                        auditar(
+                          context,
+                          "acesso_negado",
+                          "recomendacao.responderPerfilInicial",
+                        ),
+                      );
+                    }
+                  });
+                  yield* exigirSessaoVigente;
+                  const fonte = yield* lerFontes();
+                  yield* auditarRevisao();
+                  yield* exigirSessaoVigente;
                   return yield* executarPerfil(context, (tx) =>
                     Effect.gen(function* () {
+                      yield* protegerTitular(tx);
                       const anterior = yield* bloquearPrioridade(
                         tx,
                         context,
                         new Date().toISOString(),
                       );
-                      const fonte = yield* fontes
-                        .ler(context, context.usuarioId)
-                        .pipe(
-                          Effect.mapError((causa) =>
-                            causa instanceof FalhaBloqueioBanco
-                              ? causa
-                              : new FalhaDependenciaRecomendacao({
-                                  etapa: "fontes",
-                                  causa,
-                                }),
-                          ),
-                          Effect.timeout("10 seconds"),
-                          Effect.catchIf(Cause.isTimeoutError, (causa) =>
-                            Effect.fail(
-                              new PrazoRecomendacao({ etapa: "fontes", causa }),
-                            ),
-                          ),
-                        );
+                      const revisao = yield* lerRevisaoPerfil(tx, context);
+                      if (
+                        revisao !== inicial.revisao ||
+                        anterior.revisao !== inicial.prioridade
+                      )
+                        return yield* Effect.fail(errors.CONFLITO());
                       const regras = yield* lerRegras(tx, context.empresaId);
-                      const selecao = selecionarTrilhaParaPerfil(
+                      const atual = selecionarTrilhaParaPerfil(
                         perfil,
                         regras,
                         fonte.cursos,
                       );
-                      if (selecao === null)
-                        return yield* Effect.fail(
-                          errors.REGRA_RECOMENDACAO_INDISPONIVEL(),
-                        );
-                      const texto = yield* modelo
-                        .justificar({
-                          lidera: perfil.lidera,
-                          objetivos: perfil.objetivos,
-                          tema: perfil.tema,
-                          objetivoAplicado: selecao.objetivoAplicado,
-                          pilar: selecao.pilar,
-                        })
-                        .pipe(
-                          Effect.mapError(
-                            (causa) =>
-                              new FalhaDependenciaRecomendacao({
-                                etapa: "justificativa",
-                                causa,
-                              }),
-                          ),
-                          Effect.timeout("10 seconds"),
-                          Effect.catchIf(Cause.isTimeoutError, (causa) =>
-                            Effect.fail(
-                              new PrazoRecomendacao({
-                                etapa: "justificativa",
-                                causa,
-                              }),
-                            ),
-                          ),
-                        );
+                      if (
+                        atual === null ||
+                        atual.objetivoAplicado !== selecao.objetivoAplicado ||
+                        atual.pilar !== selecao.pilar ||
+                        atual.sugestao.cursoId !== selecao.sugestao.cursoId ||
+                        atual.sugestao.jornadaId !==
+                          selecao.sugestao.jornadaId ||
+                        atual.sugestao.origem.definidaPor !==
+                          selecao.sugestao.origem.definidaPor ||
+                        atual.sugestao.origem.textoVisivel !==
+                          selecao.sugestao.origem.textoVisivel
+                      )
+                        return yield* Effect.fail(errors.CONFLITO());
                       const agora = new Date().toISOString();
-                      yield* gravarPerfil(tx, context, perfil, agora);
+                      const respondidoEm = proximaRevisao(revisao, agora);
+                      yield* gravarPerfil(tx, context, perfil, respondidoEm);
                       const sinais = yield* lerSinais(tx, context);
                       const decisao = decidirRecomendacao({
                         ...fonte,
@@ -395,7 +505,12 @@ export const criarRotasRecomendacao = (
                       return {
                         resultado: {
                           perfil,
-                          sugestao: { ...selecao.sugestao, motivo: texto },
+                          sugestao: {
+                            cursoId: atual.sugestao.cursoId,
+                            jornadaId: atual.sugestao.jornadaId,
+                            origem: atual.sugestao.origem,
+                            motivo: texto,
+                          },
                         },
                         saida: saida === null ? null : saida.id,
                       };
@@ -404,8 +519,21 @@ export const criarRotasRecomendacao = (
                 }),
               ),
             ),
+            Effect.catchIf(
+              (cause) => cause instanceof TitularPerfilRemovido,
+              (cause) =>
+                recusarComAuditoria(
+                  errors.SEM_PERMISSAO({ cause }),
+                  auditar(
+                    context,
+                    "acesso_negado",
+                    "recomendacao.responderPerfilInicial",
+                  ),
+                ),
+            ),
             (efeito) => noContrato(efeito, errors),
           ),
+          { signal },
         ),
     ),
   };

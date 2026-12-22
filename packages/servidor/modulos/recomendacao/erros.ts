@@ -1,6 +1,10 @@
 import { Cause, Data } from "effect";
 import type { EventoDominio } from "@mind/contrato";
 
+export class TitularPerfilRemovido extends Data.TaggedError(
+  "TitularPerfilRemovido",
+)<{}> {}
+
 export class FatoColetivoRecomendacaoNaoImplementado extends Data.TaggedError(
   "FatoColetivoRecomendacaoNaoImplementado",
 )<{

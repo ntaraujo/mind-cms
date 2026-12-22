@@ -12,7 +12,8 @@ import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
 import { ehNotificacaoIndividual } from "../../modulos/notificacoes/consumidor";
-import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
+import type { FalhaCargaTutor } from "../../modulos/tutor/indexador";
+import type { criarConsumidorIndexacaoTutor } from "./tutor";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
   DisputaPreparacaoPublicacao,
@@ -176,13 +177,7 @@ export type ExecutarComoServico = <A, E, R>(
 
 export type ResultadoSecundarioConsumidor = {
   readonly tipo: "falha_transcricao_tutor";
-  readonly falha: Redacted.Redacted<
-    NonNullable<
-      Effect.Success<
-        ReturnType<typeof consumirPublicacaoTutor>
-      >["falhaTranscricao"]
-    >
-  >;
+  readonly falha: Redacted.Redacted<FalhaCargaTutor>;
 };
 
 export type ResultadoSecundarioConfirmado = {
@@ -192,14 +187,7 @@ export type ResultadoSecundarioConfirmado = {
 };
 
 export type ConsumidorEvento =
-  | {
-      readonly nome: "tutor";
-      readonly consumir: (
-        transacao: TransacaoComContexto,
-        evento: EventoDominio,
-        executarComoServico: ExecutarComoServico,
-      ) => Effect.Effect<void | ResultadoSecundarioConsumidor, Error>;
-    }
+  | ReturnType<typeof criarConsumidorIndexacaoTutor>
   | {
       readonly nome: Exclude<ConsumidorRecebimento, "tutor">;
       readonly consumir: (
@@ -310,8 +298,9 @@ export const registrarRecebimentos = (
                   ({ nome }) =>
                     nome !== "notificacoes" || ehNotificacaoIndividual(evento),
                 ),
-                ({ nome, consumir }) =>
+                (assinante) =>
                   Effect.gen(function* () {
+                    const { nome } = assinante;
                     let tentativaAtiva = true;
                     const vincularServico =
                       (tx: TransacaoComContexto): ExecutarComoServico =>
@@ -343,50 +332,64 @@ export const registrarRecebimentos = (
                       nome === "notificacoes"
                         ? banco.serializable
                         : banco;
-                    const resultadoBanco = yield* executor
-                      .executarComDesfechos(contexto, (transacao) =>
-                        Effect.gen(function* () {
-                          const novo = yield* transacao.registrarRecebimento(
-                            evento,
-                            nome,
-                          );
-                          if (novo) {
-                            const secundario =
-                              yield* transacao.consumirRecebimento(
-                                evento,
-                                nome,
-                                (transacaoOrigem) =>
-                                  consumir(
-                                    transacaoOrigem,
-                                    evento,
-                                    vincularServico(transacaoOrigem),
-                                  ),
-                              );
-                            return { secundario, reentregas: [] };
-                          }
-                          return {
-                            secundario: undefined,
-                            reentregas: yield* transacao.reentregarRecebimento(
+                    const resultadoBanco = yield* Effect.gen(function* () {
+                      const consumir =
+                        assinante.nome === "tutor"
+                          ? yield* assinante.prepararConsumo(
+                              banco,
+                              contexto,
+                              evento,
+                              vincularServico,
+                            )
+                          : assinante.consumir;
+                      return yield* executor.executarComDesfechos(
+                        contexto,
+                        (transacao) =>
+                          Effect.gen(function* () {
+                            const novo = yield* transacao.registrarRecebimento(
                               evento,
                               nome,
-                            ),
-                          };
-                        }),
-                      )
-                      .pipe(
-                        Effect.ensuring(
-                          Effect.sync(() => {
-                            tentativaAtiva = false;
+                            );
+                            if (novo) {
+                              const secundario =
+                                yield* transacao.consumirRecebimento(
+                                  evento,
+                                  nome,
+                                  (transacaoOrigem) =>
+                                    Effect.gen(function* () {
+                                      return yield* consumir(
+                                        transacaoOrigem,
+                                        evento,
+                                        vincularServico(transacaoOrigem),
+                                      );
+                                    }),
+                                );
+                              return { secundario, reentregas: [] };
+                            }
+                            return {
+                              secundario: undefined,
+                              reentregas:
+                                yield* transacao.reentregarRecebimento(
+                                  evento,
+                                  nome,
+                                ),
+                            };
                           }),
-                        ),
-                        Effect.mapError(
-                          (causa) =>
-                            new FalhaRecebimento({
-                              eventoId: evento.id,
-                              causa: { consumidor: nome, erro: causa },
-                            }),
-                        ),
                       );
+                    }).pipe(
+                      Effect.ensuring(
+                        Effect.sync(() => {
+                          tentativaAtiva = false;
+                        }),
+                      ),
+                      Effect.mapError(
+                        (causa) =>
+                          new FalhaRecebimento({
+                            eventoId: evento.id,
+                            causa: { consumidor: nome, erro: causa },
+                          }),
+                      ),
+                    );
                     const { secundario, reentregas: causas } =
                       resultadoBanco.valor;
                     if (secundario !== undefined) {
@@ -469,7 +472,7 @@ export const registrarRecebimentos = (
                         Result.fail(
                           new FalhaRecebimento({
                             eventoId: evento.id,
-                            causa: { consumidor: nome, erro: causa },
+                            causa: { consumidor: assinante.nome, erro: causa },
                           }),
                         ),
                       ),
