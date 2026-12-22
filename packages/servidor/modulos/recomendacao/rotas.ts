@@ -2,6 +2,7 @@ import {
   aplicarMascaramento,
   contrato,
   eventoDominioIdSchema,
+  marcaAuditoria,
   type ContextoAutenticado,
   type AcaoAuditoria,
   type EventoDominioId,
@@ -187,12 +188,16 @@ export const criarRotasRecomendacao = (
     recurso: keyof typeof contrato.recomendacao,
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
-    context.papeis.includes("aluno")
-      ? Effect.void
-      : recusarComAuditoria(
+    Effect.gen(function* () {
+      const politica = contrato.recomendacao[recurso][marcaAuditoria];
+      if (!context.papeis.includes("aluno"))
+        return yield* recusarComAuditoria(
           errors.SEM_PERMISSAO(),
-          auditar(context, "acesso_negado", `recomendacao.${recurso}`),
+          auditar(context, "acesso_negado", politica.recurso),
         );
+      if (politica.leitura === "dominio")
+        yield* auditar(context, "leitura_sensivel", politica.recurso);
+    });
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
