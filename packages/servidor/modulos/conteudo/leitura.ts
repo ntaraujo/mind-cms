@@ -6,6 +6,7 @@ import type {
   CursoDetalhe,
   CursoId,
   DocumentoApoioId,
+  FiltroCurso,
   Jornada,
   JornadaComCursos,
   JornadaId,
@@ -56,8 +57,7 @@ export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
     filtro:
-      | { readonly cursoId: CursoId }
-      | { readonly aulaId: AulaId }
+      | FiltroCurso
       | { readonly jornadaId: JornadaId }
       | null,
   ) => {
@@ -76,6 +76,10 @@ export const leitura = (tx: TransacaoComContexto) => {
                   .innerJoin(
                     aulasTopologiaPublicada,
                     eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+                  )
+                  .innerJoin(
+                    aulasPublicadas,
+                    eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
                   )
                   .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
               );
@@ -293,12 +297,12 @@ export const leitura = (tx: TransacaoComContexto) => {
           cursos: cursos.map(({ cursoId }) => cursoId),
         };
       }),
-    curso: (cursoId: CursoId) =>
+    curso: (filtro: FiltroCurso) =>
       Effect.gen(function* () {
         const { curso, jornada } = yield* exigirLinha(
-          montar(yield* linhasDoCatalogo({ cursoId })),
-          "curso",
-          cursoId,
+          montar(yield* linhasDoCatalogo(filtro)),
+          "cursoId" in filtro ? "curso" : "aula",
+          "cursoId" in filtro ? filtro.cursoId : filtro.aulaId,
         );
         return { curso, jornada };
       }),

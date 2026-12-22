@@ -126,7 +126,7 @@ export const criarRotasConteudo = (
       curso: autenticada(a.curso).handler(({ context, errors, input, signal }) =>
         Effect.runPromise(
           executarEfeito(context, errors, "leitura", (tx) =>
-            leitura(tx).curso(input.cursoId),
+            leitura(tx).curso(input),
           ).pipe(Effect.timeout("10 seconds")),
           { signal },
         ),

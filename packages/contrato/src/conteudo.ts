@@ -71,6 +71,12 @@ export const cursoDetalheSchema = cursoResumoSchema.extend({
 });
 export type CursoDetalhe = z.infer<typeof cursoDetalheSchema>;
 
+const filtroCursoSchema = z.union([
+  z.strictObject({ cursoId: cursoIdSchema }),
+  z.strictObject({ aulaId: aulaIdSchema }),
+]);
+export type FiltroCurso = z.infer<typeof filtroCursoSchema>;
+
 /** Um pedaço de texto com as marcas do editor. */
 export const trechoSchema = z.strictObject({
   texto: z.string().min(1),
@@ -251,7 +257,7 @@ export const conteudoContrato = {
   ),
   curso: rotaAutenticada((base) =>
     base
-      .input(z.strictObject({ cursoId: cursoIdSchema }))
+      .input(filtroCursoSchema)
       .output(
         z.strictObject({ curso: cursoDetalheSchema, jornada: jornadaSchema }),
       ),

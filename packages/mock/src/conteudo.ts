@@ -156,25 +156,41 @@ export const criarLeiturasMockConteudo = (
           }),
         ),
     ),
-    curso: autenticada(rotas.curso).handler(({ input, context, errors }) =>
+    curso: autenticada(rotas.curso).handler(({ input, context, errors, signal }) =>
       Effect.runPromise(
         Effect.gen(function* () {
           const visiveis = yield* cursosVisiveis(context, errors);
+          const cursoId = "cursoId" in input
+            ? input.cursoId
+            : catalogo.aulas.get(input.aulaId)?.cursoId;
           // O curso é procurado dentro das jornadas que existem: o curso visível
           // e a sua jornada saem juntos, sem consulta que possa faltar.
           const [encontrado] = catalogo.jornadas.flatMap((jornada) =>
             visiveis
               .filter(
                 ({ base }) =>
-                  base.id === input.cursoId && base.jornadaId === jornada.id,
+                  base.id === cursoId && base.jornadaId === jornada.id,
               )
               .map(({ base }) => ({
-                curso: { ...base, encontro: null },
+                curso: {
+                  id: base.id,
+                  jornadaId: base.jornadaId,
+                  titulo: base.titulo,
+                  subtitulo: base.subtitulo,
+                  duracaoMinutos: base.duracaoMinutos,
+                  totalAulas: base.totalAulas,
+                  tipos: base.tipos,
+                  encontro: null,
+                  descricao: base.descricao,
+                  objetivos: base.objetivos,
+                  modulos: base.modulos,
+                },
                 jornada,
               })),
           );
           return yield* exigir(encontrado, errors);
-        }),
+        }).pipe(Effect.timeout("10 seconds")),
+        { signal },
       ),
     ),
     autorizarMidia: autenticada(rotas.autorizarMidia).handler(
