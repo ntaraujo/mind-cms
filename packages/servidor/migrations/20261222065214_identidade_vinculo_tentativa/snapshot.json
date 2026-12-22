@@ -1,0 +1,385 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c0cff83f-81ed-4ad9-b384-2367bb5bb668",
+  "prevIds": [
+    "9b5dee7a-fefe-4de0-bd2f-48ef2cc46ea3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_role",
+      "statementTarget": [
+        "role",
+        "mind_dispatcher_vinculo"
+      ],
+      "writes": [
+        "s|role|mind_dispatcher_vinculo",
+        "n|role|mind_dispatcher_vinculo",
+        "e|role|mind_dispatcher_vinculo"
+      ]
+    },
+    {
+      "statementType": "create_role",
+      "statementTarget": [
+        "role",
+        "mind_identidade_vinculo"
+      ],
+      "writes": [
+        "s|role|mind_identidade_vinculo",
+        "n|role|mind_identidade_vinculo",
+        "e|role|mind_identidade_vinculo"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "obrigacoes_evento",
+        "prova_vinculo"
+      ],
+      "writes": [
+        "s|col|public.obrigacoes_evento.prova_vinculo",
+        "n|col|public.obrigacoes_evento.prova_vinculo",
+        "e|col|public.obrigacoes_evento.prova_vinculo"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_recebidos"
+      ],
+      "writes": [
+        "s|pol|public.eventos_recebidos.recibo_ler_vinculo",
+        "n|pol|public.eventos_recebidos.recibo_ler_vinculo",
+        "e|pol|public.eventos_recebidos.recibo_ler_vinculo"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_recebidos",
+        "n|sch|public",
+        "n|role|mind_identidade_vinculo",
+        "e|rls|public.eventos_recebidos"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "eventos_saida"
+      ],
+      "writes": [
+        "s|pol|public.eventos_saida.saida_vinculo",
+        "n|pol|public.eventos_saida.saida_vinculo",
+        "e|pol|public.eventos_saida.saida_vinculo"
+      ],
+      "reads": [
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|role|mind_identidade_vinculo",
+        "e|rls|public.eventos_saida"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_membro"
+      ],
+      "writes": [
+        "s|pol|public.identidade_membro.membro_vinculo_confirmado",
+        "n|pol|public.identidade_membro.membro_vinculo_confirmado",
+        "e|pol|public.identidade_membro.membro_vinculo_confirmado"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_membro",
+        "n|sch|public",
+        "n|role|mind_identidade_vinculo",
+        "e|rls|public.identidade_membro"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacao_sem_prova_na_criacao",
+        "n|pol|public.obrigacoes_evento.obrigacao_sem_prova_na_criacao",
+        "e|pol|public.obrigacoes_evento.obrigacao_sem_prova_na_criacao"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacao_transicao_unica",
+        "n|pol|public.obrigacoes_evento.obrigacao_transicao_unica",
+        "e|pol|public.obrigacoes_evento.obrigacao_transicao_unica"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacao_emitir_vinculo",
+        "n|pol|public.obrigacoes_evento.obrigacao_emitir_vinculo",
+        "e|pol|public.obrigacoes_evento.obrigacao_emitir_vinculo"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_dispatcher_vinculo",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacao_ler_vinculo",
+        "n|pol|public.obrigacoes_evento.obrigacao_ler_vinculo",
+        "e|pol|public.obrigacoes_evento.obrigacao_ler_vinculo"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_identidade_vinculo",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_usuario"
+      ],
+      "writes": [
+        "s|pol|public.identidade_usuario.usuario_vinculo_confirmado",
+        "n|pol|public.identidade_usuario.usuario_vinculo_confirmado",
+        "e|pol|public.identidade_usuario.usuario_vinculo_confirmado"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_usuario",
+        "n|sch|public",
+        "n|role|mind_identidade_vinculo",
+        "e|rls|public.identidade_usuario"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "prova_vinculo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "name": "mind_dispatcher_vinculo",
+        "superuser": false,
+        "createDb": false,
+        "createRole": false,
+        "inherit": true,
+        "canLogin": false,
+        "replication": false,
+        "bypassRls": false,
+        "connLimit": -1,
+        "password": null,
+        "validUntil": null,
+        "entityType": "roles"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "name": "mind_identidade_vinculo",
+        "superuser": false,
+        "createDb": false,
+        "createRole": false,
+        "inherit": true,
+        "canLogin": false,
+        "replication": false,
+        "bypassRls": false,
+        "connLimit": -1,
+        "password": null,
+        "validUntil": null,
+        "entityType": "roles"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_recebidos",
+        "name": "recibo_ler_vinculo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_identidade_vinculo"
+        ],
+        "using": "\"eventos_recebidos\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"eventos_recebidos\".\"id\" = current_setting('app.vinculo_evento', true) and \"eventos_recebidos\".\"consumidor\" = current_setting('app.vinculo_consumidor', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "eventos_saida",
+        "name": "saida_vinculo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_identidade_vinculo"
+        ],
+        "using": "\"eventos_saida\".\"id\" = current_setting('app.vinculo_evento', true) and \"eventos_saida\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_membro",
+        "name": "membro_vinculo_confirmado",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_identidade_vinculo"
+        ],
+        "using": "\"identidade_membro\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"identidade_membro\".\"usuario_id\" = current_setting('app.vinculo_usuario', true) and \"identidade_membro\".\"papel\" = 'aluno'",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacao_sem_prova_na_criacao",
+        "as": "RESTRICTIVE",
+        "for": "INSERT",
+        "roles": [
+          "mind_app"
+        ],
+        "using": null,
+        "withCheck": "\"obrigacoes_evento\".\"prova_vinculo\" is null",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacao_transicao_unica",
+        "as": "RESTRICTIVE",
+        "for": "UPDATE",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"obrigacoes_evento\".\"estado\" = 'pendente'",
+        "withCheck": "\"obrigacoes_evento\".\"estado\" in ('confirmada', 'esgotada')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacao_emitir_vinculo",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_dispatcher_vinculo"
+        ],
+        "using": "\"obrigacoes_evento\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"obrigacoes_evento\".\"evento_id\" = current_setting('app.vinculo_evento', true) and \"obrigacoes_evento\".\"consumidor\" = current_setting('app.vinculo_consumidor', true) and \"obrigacoes_evento\".\"estado\" = 'pendente'",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacao_ler_vinculo",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_identidade_vinculo"
+        ],
+        "using": "\"obrigacoes_evento\".\"empresa_id\" = current_setting('app.empresa_id', true) and \"obrigacoes_evento\".\"evento_id\" = current_setting('app.vinculo_evento', true) and \"obrigacoes_evento\".\"consumidor\" = current_setting('app.vinculo_consumidor', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_usuario",
+        "name": "usuario_vinculo_confirmado",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "mind_identidade_vinculo"
+        ],
+        "using": "\"identidade_usuario\".\"id\" = current_setting('app.vinculo_usuario', true) and exists (select 1 from public.identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = \"identidade_usuario\".\"id\" and m.papel = 'aluno')",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

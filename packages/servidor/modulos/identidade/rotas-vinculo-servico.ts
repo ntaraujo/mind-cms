@@ -6,10 +6,10 @@ import {
   type ClienteContrato,
   type ContextoInicialServico,
   type EmpresaId,
-  type UsuarioId,
+  type ContextoServico,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
-import { Effect } from "effect";
+import { Effect, type Redacted } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import type { criarDefinidoresInternos } from "../../src/rotas/contexto";
@@ -23,7 +23,7 @@ export const criarRotaVinculoPorFato = (
   lerVinculoAtivo: (
     capacidade: object,
     empresaId: EmpresaId,
-    usuarioId: UsuarioId,
+    contexto: ContextoServico,
   ) => Effect.Effect<
     boolean,
     ErroIdentidade | ORPCError<"SEM_PERMISSAO", unknown>
@@ -76,7 +76,7 @@ export const criarRotaVinculoPorFato = (
             lerVinculoAtivo(
               context.capacidadeServico,
               alvo.empresaId,
-              alvo.usuarioId,
+              context,
             ).pipe(
               Effect.tapError((erro) =>
                 erro instanceof ORPCError
@@ -100,12 +100,15 @@ export const criarRotaVinculoReal = (
   definidores: ReturnType<typeof criarDefinidoresInternos>,
   transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
   criarClienteAuditoria: Parameters<typeof criarRotaVinculoPorFato>[2],
+  provaVinculo: (capacidade: object) => Redacted.Redacted<string> | null,
 ) =>
   criarRotaVinculoPorFato(
     definidores,
-    (capacidade, empresaId, usuarioId) => {
+    (capacidade, empresaId, contexto) => {
       const transacao = transacaoDaCapacidade(capacidade);
+      const prova = provaVinculo(capacidade);
       if (
+        prova === null ||
         transacao === null ||
         !("empresaId" in transacao.contexto) ||
         transacao.contexto.empresaId !== empresaId ||
@@ -116,7 +119,7 @@ export const criarRotaVinculoReal = (
           new ORPCError("SEM_PERMISSAO", { ...errosBase.SEM_PERMISSAO }),
         );
       }
-      return criarLeituraVinculoAtivo(transacao)(empresaId, usuarioId);
+      return criarLeituraVinculoAtivo(transacao)(contexto, prova);
     },
     criarClienteAuditoria,
   );

@@ -30,6 +30,7 @@ import {
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
 import { selecionarConsumidores } from "./despachante";
 import { arbitrarRecebimento } from "./arbitragem";
+import { prepararProvaVinculo } from "./prova-vinculo";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -157,6 +158,9 @@ class TentativaServico {
     capacidade: object,
   ) => TransacaoComContexto | null;
   readonly autenticar: (capacidade: object) => ContextoServico | null;
+  readonly provaVinculo: (
+    capacidade: object,
+  ) => Redacted.Redacted<string> | null;
 
   // Só este arquivo tem um valor do tipo `typeof emissor` (o símbolo não é
   // exportado): o tipo do primeiro parâmetro já impede construir fora daqui.
@@ -165,6 +169,7 @@ class TentativaServico {
     servico: AtorServico,
     fato: EventoDominio,
     obterTransacao: () => TransacaoComContexto | null,
+    prova: Redacted.Redacted<string> | null,
   ) {
     this.transacaoDaCapacidade = (apresentada) =>
       apresentada === this.#capacidade ? obterTransacao() : null;
@@ -172,6 +177,8 @@ class TentativaServico {
       this.transacaoDaCapacidade(apresentada) === null
         ? null
         : { servico, fato };
+    this.provaVinculo = (apresentada) =>
+      this.transacaoDaCapacidade(apresentada) === null ? null : prova;
     Object.freeze(this);
   }
 
@@ -292,6 +299,7 @@ export const registrarRecebimentos = (
     evento: Extract<EventoDominio, { tipo: "notificacao.enviada" }>,
   ) => Effect.Effect<void, Error>,
   publicarIntegracoes: (evento: EventoDominio) => Effect.Effect<void, Error>,
+  conexaoDispatcher: Redacted.Redacted<string>,
 ) =>
   Effect.suspend(() => {
     const secundarios: ResultadoSecundarioConfirmado[] = [];
@@ -402,7 +410,10 @@ export const registrarRecebimentos = (
                         : contexto;
                     let tentativaAtiva = true;
                     const vincularServico =
-                      (tx: TransacaoComContexto): ExecutarComoServico =>
+                      (
+                        tx: TransacaoComContexto,
+                        prova: Redacted.Redacted<string> | null,
+                      ): ExecutarComoServico =>
                       (servico, executar) =>
                         Effect.suspend(() => {
                           let ativa = true;
@@ -416,6 +427,7 @@ export const registrarRecebimentos = (
                                     tx.autorizacao.capacidade,
                                   )
                                 : null,
+                            prova,
                           );
                           return Effect.suspend(() => executar(tentativa)).pipe(
                             Effect.ensuring(
@@ -432,6 +444,11 @@ export const registrarRecebimentos = (
                         ? banco.serializable
                         : banco;
                     const resultadoBanco = yield* Effect.gen(function* () {
+                      const prova = yield* prepararProvaVinculo(
+                        conexaoDispatcher,
+                        evento,
+                        nome,
+                      );
                       const consumir =
                         assinante.nome === "tutor"
                           ? yield* assinante.consumidor
@@ -439,7 +456,7 @@ export const registrarRecebimentos = (
                                 banco,
                                 contextoConsumo,
                                 assinante.evento,
-                                vincularServico,
+                                (tx) => vincularServico(tx, null),
                               )
                               .pipe(
                                 Effect.map(
@@ -460,7 +477,10 @@ export const registrarRecebimentos = (
                               transacao,
                               evento,
                               nome,
-                              "confirmada",
+                              {
+                                destino: "confirmada",
+                                resumo: prova === null ? null : prova.resumo,
+                              },
                             );
                             if (decisao === "esgotada") return null;
                             const novo =
@@ -478,7 +498,10 @@ export const registrarRecebimentos = (
                                     const aplicar = Effect.gen(function* () {
                                       return yield* consumir(
                                         transacaoOrigem,
-                                        vincularServico(transacaoOrigem),
+                                        vincularServico(
+                                          transacaoOrigem,
+                                          prova === null ? null : prova.segredo,
+                                        ),
                                       );
                                     });
                                     return exclusao
