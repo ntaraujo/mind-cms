@@ -3,6 +3,7 @@ import {
   eventoDominioIdSchema,
   respostaTutorIdSchema,
   usuarioIdSchema,
+  type AulaId,
   type AvaliacaoTutor,
   type ContextoAutenticado,
   type ConversaTutor,
@@ -102,6 +103,31 @@ const autorizarIndice = (
   consultas.execute(sql`select
           set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(autorizacao.versoesAulaPorId)}, true),
           set_config('app.tutor_documentos_autorizados', ${JSON.stringify(autorizacao.versoesDocumentoPorId)}, true)`);
+
+export const tituloDaAulaAberta = (
+  contexto: ContextoAutenticado,
+  autorizacao: AutorizacaoIndiceTutor,
+  aulaId: AulaId,
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        yield* autorizarIndice(transacao, autorizacao);
+        const [aula] = yield* transacao.consultas
+          .select({ fonte: tutorTrechos.fonte })
+          .from(tutorTrechos)
+          .where(
+            and(
+              eq(tutorTrechos.tipo, "aula"),
+              eq(tutorTrechos.fonteId, aulaId),
+            ),
+          )
+          .limit(1);
+        return aula === undefined ? null : aula.fonte.titulo;
+      }),
+    );
+  });
 
 export const buscarTrechos = (
   contexto: ContextoAutenticado,

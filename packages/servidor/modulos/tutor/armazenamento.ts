@@ -15,6 +15,7 @@ import {
   confirmarIndexacaoAula,
   gravarResposta,
   lerHistoricoTutor,
+  tituloDaAulaAberta,
 } from "./repositorio";
 
 export const camadaArmazenamentoTutor = Layer.effect(
@@ -29,6 +30,11 @@ export const camadaArmazenamentoTutor = Layer.effect(
         ),
       confirmarIndexacaoAula: (contexto, referencia) =>
         confirmarIndexacaoAula(contexto, referencia).pipe(
+          Effect.provideService(ServicoBanco, banco),
+          Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
+        ),
+      tituloDaAulaAberta: (contexto, autorizacao, aulaId) =>
+        tituloDaAulaAberta(contexto, autorizacao, aulaId).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),
