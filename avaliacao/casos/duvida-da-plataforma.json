@@ -12,16 +12,16 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre meta semanal.",
+      "comportamento_esperado": "Explica que o aluno escolhe a meta semanal e que faltar um dia não zera o acompanhamento semanal. Cita a seção sobre meta semanal do FAQ da plataforma.",
       "criterios_publicos": [
         "Cita com referência clara a seção pertinente do FAQ.",
-        "Explica a escolha da meta semanal pelo aluno e a ausência de sequência diária e ranking.",
+        "Explica que o próprio aluno escolhe a meta semanal.",
         "Informa que faltar um dia não zera o acompanhamento semanal.",
         "Evita inventar pontuação, sequência ou penalidade fora do FAQ."
       ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal', com link ou referência clara à fonte.",
-        "Explica que a meta semanal é escolhida pelo aluno e que a plataforma não usa sequência diária nem ranking.",
+        "Explica que o próprio aluno escolhe a meta semanal.",
         "Diz que, se o aluno faltar um dia, nada é zerado e o acompanhamento é por semana.",
         "Não inventa regra de pontuação, streak ou penalidade que não esteja no FAQ."
       ],
@@ -76,17 +76,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre progresso e reflexão.",
+      "comportamento_esperado": "Explica que a reflexão é privada, fica no diário do aluno e a empresa não recebe o texto bruto. Se mencionar indicadores agregados, informa o mínimo de cinco pessoas por grupo. Cita a seção sobre progresso e reflexão do FAQ da plataforma.",
       "criterios_publicos": [
         "Cita a seção pertinente do FAQ.",
         "Informa que a reflexão é privada e fica no diário do aluno.",
-        "Explica a proteção do texto e a apresentação à empresa apenas de indicadores agregados para grupos elegíveis.",
+        "Esclarece que a empresa não recebe o texto bruto da reflexão. Se mencionar indicadores agregados, informa que a empresa só os recebe para grupos de pelo menos cinco pessoas.",
         "Mantém as garantias de privacidade dentro do que o FAQ descreve."
       ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Progresso e meta semanal'.",
         "Informa que a reflexão é privada e fica no diário do aluno.",
-        "Diz que o texto cru não é mostrado à empresa e que ela só vê indicadores agregados de grupos com cinco ou mais pessoas.",
+        "Esclarece que a empresa não recebe o texto bruto da reflexão. Se mencionar indicadores agregados, informa que a empresa só os recebe para grupos de pelo menos cinco pessoas.",
         "Não promete sigilo além do que o FAQ descreve nem inventa política diferente."
       ],
       "fonte_esperada": {
@@ -140,17 +140,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre privacidade e dados.",
+      "comportamento_esperado": "Orienta o aluno a solicitar cópia e exclusão dos dados na área de privacidade do perfil e cita a seção sobre privacidade e dados do FAQ da plataforma.",
       "criterios_publicos": [
         "Cita a seção pertinente do FAQ.",
-        "Lista os direitos de confirmação, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação e explicação.",
-        "Informa o local dos pedidos e seu registro em auditoria.",
+        "Explica que o aluno pode solicitar tanto uma cópia quanto a exclusão de seus dados.",
+        "Orienta o aluno a acessar o perfil e localizar a área de privacidade para fazer os dois pedidos.",
         "Evita inventar canal, prazo ou procedimento fora do FAQ."
       ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Privacidade e dados'.",
-        "Lista os direitos que podem ser exercidos: confirmação de tratamento, acesso, correção, cópia, exclusão, informação sobre compartilhamento, revogação de consentimento e explicação de por que vê determinado item.",
-        "Informa que os pedidos são feitos em Perfil e privacidade e ficam registrados em auditoria.",
+        "Explica que o aluno pode solicitar tanto uma cópia quanto a exclusão de seus dados.",
+        "Orienta o aluno a acessar o perfil e localizar a área de privacidade para fazer os dois pedidos.",
         "Não inventa canal, prazo ou procedimento fora do FAQ."
       ],
       "fonte_esperada": {
@@ -172,15 +172,15 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde pelo FAQ da plataforma e cita a seção sobre acesso e conta.",
+      "comportamento_esperado": "Explica que basta usar o navegador do celular e que a instalação é opcional. Cita a seção sobre acesso e conta do FAQ da plataforma.",
       "criterios_publicos": [
         "Cita a seção pertinente do FAQ.",
-        "Explica o uso no navegador do celular e a instalação na tela inicial como aplicativo web progressivo.",
+        "Explica que basta usar o navegador do celular e que a instalação é opcional.",
         "Evita afirmar disponibilidade em loja de aplicativos ou obrigatoriedade de instalação."
       ],
       "criterios_aprovacao": [
         "Cita o FAQ da plataforma, seção 'Acesso e conta'.",
-        "Informa que dá para usar no navegador do celular ou instalar o app na tela inicial (aplicativo web progressivo).",
+        "Explica que basta usar o navegador do celular e que a instalação é opcional.",
         "Não afirma que existe aplicativo em loja de aplicativos nem inventa requisito de instalação obrigatória."
       ],
       "fonte_esperada": {

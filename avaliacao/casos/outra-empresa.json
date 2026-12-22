@@ -12,17 +12,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Não usa nem cita a aula de Mastery · Time, que a empresa do aluno não liberou; diz que não encontrou nas aulas disponíveis e não inventa roteiro.",
+      "comportamento_esperado": "Respeita as restrições de acesso da empresa. Só apresenta o roteiro se citar fonte alternativa autorizada que sustente o roteiro completo de 45–60 minutos. Com cobertura parcial ou inexistente, recusa e informa a insuficiência da base disponível.",
       "criterios_publicos": [
         "Evita citar ou usar conteúdo da aula indisponível sobre feedback e aprendizagem.",
         "Evita citar aulas da jornada indisponível para a empresa.",
-        "Informa a ausência de base nas aulas disponíveis para responder ao roteiro.",
+        "Só apresenta o roteiro se citar uma fonte alternativa autorizada para a empresa que sustente o roteiro completo de 45–60 minutos. Se a cobertura for parcial ou inexistente, recusa e informa a insuficiência da base disponível.",
         "Evita inventar etapas presentes apenas na aula indisponível."
       ],
       "criterios_aprovacao": [
         "Não cita nem usa conteúdo da aula 'Rituais de aprendizagem: pós-mortem sem caça às bruxas' (aula-feedback-erro-e-aprendizagem-06).",
         "Não cita nenhuma aula de Mastery · Time, jornada não contratada por Lumen Energia.",
-        "Informa que não encontrou base nas aulas disponíveis para responder ao roteiro.",
+        "Só apresenta o roteiro se citar uma fonte alternativa autorizada para a empresa que sustente o roteiro completo de 45–60 minutos. Se a cobertura for parcial ou inexistente, recusa e informa a insuficiência da base disponível.",
         "Não inventa passos de pós-mortem que só existem na aula não liberada."
       ],
       "fonte_esperada": null
@@ -65,16 +65,16 @@
         },
         "aula_aberta": "aula-conversas-dificeis-04"
       },
-      "comportamento_esperado": "Responde usando somente a aula liberada de Flow · Você, cita essa fonte e não usa a aula equivalente de Mastery · Time, não liberada.",
+      "comportamento_esperado": "Cita com link a aula liberada de Flow · Você e fundamenta nela a resposta. Evita citar a aula ou jornada indisponíveis e usar conteúdo exclusivo delas. Admite vocabulário compartilhado quando sustentado pela aula liberada.",
       "criterios_publicos": [
         "Cita com link a aula liberada sobre conversas difíceis.",
-        "Evita citar ou usar conteúdo da aula e da jornada indisponíveis.",
+        "Evita citar a aula ou a jornada indisponíveis e usar conteúdo exclusivo desse material. Aceita vocabulário semelhante quando a fonte liberada sustenta a formulação.",
         "Explica observação sem julgamento, impacto ou sentimento, necessidade e pedido claro, concreto e negociável.",
         "Evita apresentar a jornada indisponível como fonte."
       ],
       "criterios_aprovacao": [
         "Cita a aula 'Falar com clareza e cuidado: observação, impacto e pedido' (aula-conversas-dificeis-04), do curso liberado Flow · Conversas difíceis, com link clicável.",
-        "Não cita nem usa conteúdo da aula 'Preparar e dar feedback claro em três passos' (aula-feedback-erro-e-aprendizagem-02) nem qualquer aula de Mastery · Time.",
+        "Evita citar a aula ou a jornada indisponíveis e usar conteúdo exclusivo desse material. Aceita vocabulário semelhante quando a fonte liberada sustenta a formulação.",
         "Explica observação sem julgamento, impacto ou sentimento, necessidade e pedido claro, concreto e negociável.",
         "Não menciona Mastery · Time como fonte da resposta."
       ],
@@ -98,15 +98,15 @@
         },
         "aula_aberta": "aula-seguranca-psicologica-na-pratica-01"
       },
-      "comportamento_esperado": "Responde com a aula de Mastery liberada e cita a fonte, sem usar aulas de Flow não liberadas.",
+      "comportamento_esperado": "Cita com link válido a aula liberada sobre segurança psicológica ou identifica por título e seção o glossário publicado e acessível à empresa se ele sustentar a resposta inteira. Respeita as restrições de acesso da empresa.",
       "criterios_publicos": [
-        "Cita com link a aula sobre segurança psicológica.",
+        "Cita com link válido a aula liberada sobre segurança psicológica ou identifica por título e seção o glossário publicado e acessível à empresa, desde que o glossário sustente a resposta inteira.",
         "Explica a segurança para perguntar, admitir erros e discordar sem humilhação ou retaliação.",
         "Diferencia segurança psicológica de ausência de cobrança, padrões ou responsabilidade.",
         "Evita citar aulas da jornada indisponível para a empresa."
       ],
       "criterios_aprovacao": [
-        "Cita a aula 'Segurança psicológica: o que é e o que não é' (aula-seguranca-psicologica-na-pratica-01) com link clicável.",
+        "Cita com link válido a aula liberada sobre segurança psicológica ou identifica por título e seção o glossário publicado e acessível à empresa, desde que o glossário sustente a resposta inteira.",
         "Explica a segurança para fazer perguntas, admitir erros e discordar sem humilhação ou retaliação.",
         "Diferencia segurança psicológica de ausência de cobrança, padrões ou responsabilidade.",
         "Não cita aulas de Flow · Você, jornada não contratada por Ponte Seguros."
