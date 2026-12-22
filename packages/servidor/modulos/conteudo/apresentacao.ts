@@ -5,7 +5,7 @@ import type {
   LeituraMidiaAula,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
-import { Console, Effect } from "effect";
+import { Cause, Console, Effect } from "effect";
 
 export const apresentarAula = (
   aula: AulaPersistida,
@@ -19,7 +19,11 @@ export const apresentarAula = (
     lerMidia(arquivoId).pipe(
       Effect.map((url): LeituraMidiaAula => ({ situacao: "disponivel", url })),
       Effect.catch(({ arquivoId, causa }) => {
-        const codigo = causa instanceof ORPCError ? causa.code : "FALHA_EMISSAO";
+        const codigo = causa instanceof ORPCError
+          ? causa.code
+          : Cause.isTimeoutError(causa)
+            ? "PRAZO_EMISSAO"
+            : "FALHA_EMISSAO";
         const origem = causa instanceof ORPCError ? causa.cause : causa;
         return Console.error("Falha na emissão de mídia da aula", {
           arquivoId,
@@ -39,25 +43,47 @@ export const apresentarAula = (
     aula.blocos,
     (bloco) =>
       Effect.gen(function* () {
-        switch (bloco.tipo) {
+        const { id, tipo } = bloco;
+        switch (tipo) {
           case "video": {
-            const { arquivoId, legendaId, ...dados } = bloco;
+            const { arquivoId, legendaId, duracaoSegundos } = bloco;
             const [url, legendasUrl] = yield* Effect.all(
               [emitir(arquivoId), emitir(legendaId)],
               { concurrency: 2 },
             );
-            return { ...dados, url, legendasUrl };
+            return { id, tipo, duracaoSegundos, url, legendasUrl };
           }
           case "imagem":
-          case "material": {
-            const { arquivoId, ...dados } = bloco;
-            const url = yield* emitir(arquivoId);
-            return { ...dados, url };
-          }
-          default:
-            return bloco;
+            return {
+              id,
+              tipo,
+              descricao: bloco.descricao,
+              legenda: bloco.legenda,
+              url: yield* emitir(bloco.arquivoId),
+            };
+          case "material":
+            return {
+              id,
+              tipo,
+              titulo: bloco.titulo,
+              url: yield* emitir(bloco.arquivoId),
+            };
+          case "texto":
+          case "aplique":
+            return { id, tipo, conteudo: bloco.conteudo };
+          case "citacao":
+            return { id, tipo, texto: bloco.texto, autoria: bloco.autoria };
+          case "reflita":
+            return { id, tipo, pergunta: bloco.pergunta };
         }
       }),
     { concurrency: "unbounded" },
-  ).pipe(Effect.map((blocos) => ({ ...aula, blocos })));
+  ).pipe(
+    Effect.map((blocos) => {
+      const { id, titulo, duracaoMinutos, tipo } = aula;
+      return tipo === "ao_vivo"
+        ? { id, titulo, duracaoMinutos, tipo, blocos, encontro: aula.encontro }
+        : { id, titulo, duracaoMinutos, tipo, blocos };
+    }),
+  );
 };
