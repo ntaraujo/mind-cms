@@ -950,11 +950,12 @@ export const criarServicoBanco = (
                     corpo,
                     null,
                   );
-                  const plano = coordenarPublicacao(resultado.eventos);
-                  if (plano.registros.length > 0) {
-                    yield* tx.insert(coordenacoes).values(plano.registros);
-                    yield* armar(plano.alarme);
+                  if (resultado.eventos.length === 0) {
+                    return { ...resultado, despertarEm: null };
                   }
+                  const plano = coordenarPublicacao(resultado.eventos);
+                  yield* tx.insert(coordenacoes).values(plano.registros);
+                  yield* armar(plano.alarme);
                   return { ...resultado, despertarEm: plano.alarme.executarEm };
                 }),
               isolamento === "serializable"
@@ -962,6 +963,9 @@ export const criarServicoBanco = (
                 : undefined,
             )
             .pipe(Effect.mapError(classificarErroBanco));
+          if (resultado.despertarEm === null) {
+            return { valor: resultado.valor, publicacoes: [] };
+          }
           const publicacoes = yield* publicarEventosPosCommit(
             publicador,
             resultado.eventos,
