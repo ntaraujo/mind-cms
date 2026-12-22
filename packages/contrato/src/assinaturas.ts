@@ -40,13 +40,14 @@ export const assinaturasEventos = Object.freeze({
   "titular.pedido_criado": assinatura("individual", [], [], [], []),
   "titular.pedido_atendido": assinatura("individual", [], [], [], []),
   "usuario.removido": assinatura(
-    "individual", ["privacidade"], ["privacidade", "recomendacao"], [],
-    ["worker:recomendacao", "ambos:bemEstar"],
+    "individual", ["privacidade", "recomendacao", "bemEstar"],
+    ["privacidade", "recomendacao", "bemEstar"], [], [],
   ),
   "privacidade.exclusao_solicitada": assinatura(
-    "individual", [],
+    "individual",
     ["progresso", "recomendacao", "eventosAoVivo", "tutor", "bemEstar", "notificacoes"],
-    [], ["worker:recomendacao", "worker:bemEstar", "worker:progresso", "worker:eventosAoVivo", "worker:tutor", "worker:notificacoes"],
+    ["progresso", "recomendacao", "eventosAoVivo", "tutor", "bemEstar", "notificacoes"],
+    [], [],
   ),
   "privacidade.marcador_expurgo_agendado": assinatura("individual", [], [], [], []),
   "auditoria.registro_solicitado": assinatura("empresa", ["privacidade"], ["privacidade"], [], []),

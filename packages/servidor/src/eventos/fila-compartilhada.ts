@@ -20,6 +20,7 @@ import {
   prazoDaPublicacaoFalha,
   registrarRecebimentos,
   type ConsumidoresWorker,
+  type ExclusaoNaoConfirmada,
   type ResultadoSecundarioConfirmado,
 } from "./consumidor";
 import type { criarReceptorDesfechos } from "./publicador";
@@ -90,10 +91,11 @@ export const criarConsumidorFilaCompartilhada = ({
             Effect.map((resultado) => ({
               resultado,
               secundarios: Array<ResultadoSecundarioConfirmado>(),
+              esgotadas: Array<ExclusaoNaoConfirmada>(),
             })),
           )
         : dominio(mensagem);
-      const { resultado, secundarios } = yield* operacao;
+      const { resultado, secundarios, esgotadas } = yield* operacao;
       const publicacoes = falhasPublicacao();
       const falhas = Result.isFailure(resultado) ? [resultado.failure] : [];
       if (falhas.length > 0 || publicacoes.length > 0) {
@@ -135,6 +137,8 @@ export const criarConsumidorFilaCompartilhada = ({
         };
       }
       mensagem.ack();
+      if (esgotadas.length > 0)
+        return { estado: "exclusao_esgotada" as const, esgotadas, secundarios };
       return { estado: "confirmada" as const, secundarios };
     });
 };

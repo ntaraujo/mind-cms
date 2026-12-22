@@ -11,6 +11,7 @@ import {
   type CursoId,
   type DesfechoTutor,
   type EventoDominio,
+  type EventoPorTopico,
   type FonteTutor,
   type RespostaHistoricoTutor,
   type RespostaTutorId,
@@ -18,7 +19,7 @@ import {
   type TrechoRespostaTutor,
 } from "@mind/contrato";
 import { and, asc, cosineDistance, desc, eq, ne, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 
 import {
   ServicoBanco,
@@ -350,6 +351,27 @@ export const lerHistoricoTutor = (contexto: ContextoAutenticado) =>
     );
   });
 
+export class ContextoExclusaoTutorInvalido extends Data.TaggedError(
+  "ContextoExclusaoTutorInvalido",
+)<{}> {}
+
+export const excluirConversasTitular = (
+  tx: TransacaoComContexto,
+  evento: EventoPorTopico["privacidade.exclusao_solicitada"],
+) =>
+  Effect.gen(function* () {
+    if ("escopo" in tx.contexto ||
+        tx.contexto.empresaId !== evento.empresa ||
+        tx.contexto.usuarioId !== evento.payload.usuarioId)
+      return yield* new ContextoExclusaoTutorInvalido();
+    // A política DELETE restringe ao titular; ler colunas ativaria SELECT e ocultaria conversas vencidas.
+    yield* tx.consultas.delete(tutorConversas);
+  });
+
+export class RetencaoTutorNaoCancelada extends Data.TaggedError(
+  "RetencaoTutorNaoCancelada",
+)<{}> {}
+
 export const apagarConversaTutor = (
   contexto: ContextoAutenticado,
   id: ConversaTutorId,
@@ -358,7 +380,7 @@ export const apagarConversaTutor = (
     const banco = yield* ServicoBanco;
     yield* banco.executar(contexto, ({ consultas, cancelarRetencao }) =>
       Effect.gen(function* () {
-        yield* cancelarRetencao(id);
+        const cancelada = yield* cancelarRetencao(id);
         const [conversa] = yield* consultas
           .delete(tutorConversas)
           .where(eq(tutorConversas.id, id))
@@ -366,6 +388,7 @@ export const apagarConversaTutor = (
         if (conversa === undefined) {
           return yield* Effect.fail(new ConversaTutorNaoEncontrada());
         }
+        if (!cancelada) return yield* new RetencaoTutorNaoCancelada();
       }),
     );
   });

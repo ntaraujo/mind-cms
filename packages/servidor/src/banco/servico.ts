@@ -142,7 +142,7 @@ interface OperacoesTransacao {
   ) => Effect.Effect<void, ErroBanco>;
   readonly cancelarRetencao: (
     conversaId: ConversaTutorId,
-  ) => Effect.Effect<void, ErroBanco>;
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly coordenarEntregas: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
@@ -559,7 +559,8 @@ export const criarServicoBanco = (
                           eq(coordenacoes.usuarioId, contexto.usuarioId),
                         ),
                       )
-                      .pipe(Effect.asVoid),
+                      .returning({ geracao: coordenacoes.geracao })
+                      .pipe(Effect.map((canceladas) => canceladas.length === 1)),
               admitirEntregas: (eventoId) =>
                 Effect.gen(function* () {
                   const [plano] = yield* tx

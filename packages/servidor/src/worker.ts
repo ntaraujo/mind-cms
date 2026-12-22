@@ -9,6 +9,8 @@ import {
 } from "./rotas/contexto";
 import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
 import { verificarTitularAtivo } from "../modulos/privacidade/rotas-transacionais";
+import { consumirEventoBemEstar } from "../modulos/bem-estar/consumidor";
+import { excluirParticipacao } from "../modulos/eventos-ao-vivo/exclusao";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
@@ -152,8 +154,20 @@ const consumirMensagem = (
           "usuario.removido": consumirEventoPrivacidade,
           "auditoria.registro_solicitado": consumirEventoPrivacidade,
         }),
-        progresso: assinarWorker("progresso", { "presenca.registrada": progresso.consumir }),
+        progresso: assinarWorker("progresso", {
+          "presenca.registrada": progresso.consumir,
+          "privacidade.exclusao_solicitada": progresso.consumir,
+        }),
+        eventosAoVivo: assinarWorker("eventosAoVivo", {
+          "privacidade.exclusao_solicitada": excluirParticipacao,
+        }),
+        bemEstar: assinarWorker("bemEstar", {
+          "usuario.removido": consumirEventoBemEstar,
+          "privacidade.exclusao_solicitada": consumirEventoBemEstar,
+        }),
         recomendacao: assinarWorker("recomendacao", {
+          "usuario.removido": recomendacao.consumir,
+          "privacidade.exclusao_solicitada": recomendacao.consumir,
           "matricula.criada": recomendacao.consumir,
           "aula.concluida": recomendacao.consumir,
           "curso.concluido": recomendacao.consumir,
@@ -161,6 +175,7 @@ const consumirMensagem = (
           "sinal.recebido": recomendacao.consumir,
         }),
         notificacoes: assinarWorker("notificacoes", {
+          "privacidade.exclusao_solicitada": notificacoes.consumir,
           "prioridade.definida": notificacoes.consumir,
           "inscricao.confirmada": notificacoes.consumir,
           "aula.concluida": notificacoes.consumir,
@@ -175,6 +190,7 @@ const consumirMensagem = (
           "tutor.respondido": metricas,
         }),
         tutor: assinarTutor({
+          "privacidade.exclusao_solicitada": tutor,
           "aula.publicada": tutor,
           "documento_apoio.publicado": tutor,
         }),
@@ -588,6 +604,10 @@ const consumirLote = (
           });
           break;
       }
+    }
+    if (resultado.estado === "exclusao_esgotada") {
+      for (const { eventoId, consumidor } of resultado.esgotadas)
+        console.error("Exclusão esgotada", { eventoId, consumidor });
     }
     if (resultado.estado === "nova_tentativa") {
       console.warn("Nova tentativa de mensagem da fila", {

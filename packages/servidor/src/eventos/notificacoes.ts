@@ -1,5 +1,6 @@
 import { leiturasConsumidor } from "@mind/contrato";
 import { Data, Effect } from "effect";
+import { excluirNotificacoes } from "../../modulos/notificacoes/exclusao";
 
 import {
   consumirNotificacao,
@@ -19,6 +20,8 @@ export const criarConsumidorNotificacoes = (
 ): ConsumidorEvento<"notificacoes"> => ({
   nome: "notificacoes",
   consumir: (transacao, evento, executarComoServico) => {
+    if (evento.tipo === "privacidade.exclusao_solicitada")
+      return excluirNotificacoes(transacao, evento);
     return executarComoServico("notificacoes", (autorizacao) =>
       Effect.gen(function* () {
         const capacidade = autorizacao.contexto.capacidadeServico;
