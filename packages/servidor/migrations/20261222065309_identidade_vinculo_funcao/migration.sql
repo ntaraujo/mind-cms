@@ -1,5 +1,3 @@
-ALTER ROLE mind_dispatcher_vinculo LOGIN NOINHERIT NOBYPASSRLS;--> statement-breakpoint
-ALTER ROLE mind_identidade_vinculo NOLOGIN NOINHERIT NOBYPASSRLS;--> statement-breakpoint
 GRANT USAGE ON SCHEMA public TO mind_dispatcher_vinculo, mind_identidade_vinculo;--> statement-breakpoint
 REVOKE UPDATE ON public.obrigacoes_evento FROM mind_app;--> statement-breakpoint
 GRANT UPDATE (estado) ON public.obrigacoes_evento TO mind_app;--> statement-breakpoint
@@ -8,10 +6,14 @@ GRANT SELECT (id, tipo, empresa_id, payload) ON public.eventos_saida TO mind_ide
 GRANT SELECT ON public.obrigacoes_evento, public.eventos_recebidos TO mind_identidade_vinculo;--> statement-breakpoint
 GRANT SELECT (empresa_id, usuario_id, papel) ON public.identidade_membro TO mind_identidade_vinculo;--> statement-breakpoint
 GRANT SELECT (id, banido) ON public.identidade_usuario TO mind_identidade_vinculo;--> statement-breakpoint
-GRANT mind_identidade_vinculo TO CURRENT_USER;--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO mind_identidade_vinculo;--> statement-breakpoint
 DO $migration$
+DECLARE
+  precisa_assumir boolean := NOT pg_catalog.pg_has_role('mind_identidade_vinculo', 'SET');
 BEGIN
+  IF precisa_assumir THEN
+    GRANT mind_identidade_vinculo TO CURRENT_USER WITH INHERIT FALSE GRANTED BY CURRENT_USER;
+  END IF;
   EXECUTE $function$
     CREATE FUNCTION public.identidade_vinculo_ativo(evento text, consumidor_fato text, tentativa text)
     RETURNS boolean
@@ -75,7 +77,9 @@ BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.identidade_vinculo_ativo(text, text, text) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.identidade_vinculo_ativo(text, text, text) TO mind_app';
   EXECUTE 'ALTER FUNCTION public.identidade_vinculo_ativo(text, text, text) OWNER TO mind_identidade_vinculo';
+  IF precisa_assumir THEN
+    REVOKE mind_identidade_vinculo FROM CURRENT_USER GRANTED BY CURRENT_USER;
+  END IF;
 END;
 $migration$;--> statement-breakpoint
-REVOKE CREATE ON SCHEMA public FROM mind_identidade_vinculo;--> statement-breakpoint
-REVOKE mind_identidade_vinculo FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA public FROM mind_identidade_vinculo;
