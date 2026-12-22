@@ -8,14 +8,19 @@
 // cujo pacote tem a jornada Mastery), Renata (admin da Lumen) e Laura (equipe
 // da plataforma). Cada trecho vira anuncio/assets/telas/<id>.mp4 e as fotos
 // para os aparelhos em 3D vão para anuncio/assets/fotos/.
+//
+// A captura usa o screencast do Chrome com densidade 2 (2880 × 1620), para
+// a câmera do anúncio poder aproximar sem perder nitidez. Cada trecho grava
+// também <id>.json com os cliques, a digitação e a rolagem, em segundos do
+// trecho e em frações da tela, que a câmera segue.
 
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clicar, cursor, digitar, entrar, espera, ir, menu, rolar, rolarAte } from "./navegador.mjs";
+import { clicar, cursor, digitar, entrar, espera, ir, menu, registro, rolar, rolarAte } from "./navegador.mjs";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "anuncio");
 const url = (process.env.VIDEO_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -232,13 +237,14 @@ const fotosCelular = {
   admin: [["/admin/bem-estar?periodo=12m&jornada=todas", "celular-bemestar"]],
 };
 
-const novoContexto = (navegador, pasta) =>
+const novoContexto = (navegador) =>
   navegador.newContext({
     viewport: { width: LARGURA, height: ALTURA },
+    deviceScaleFactor: 2,
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
-    ...(pasta ? { recordVideo: { dir: pasta, size: { width: LARGURA, height: ALTURA } } } : {}),
   });
+const somente = process.argv.slice(2);
 
 const senhaDe = (perfil) => {
   const [email, variavel] = contas[perfil];
@@ -251,16 +257,89 @@ mkdirSync(telas, { recursive: true });
 mkdirSync(fotos, { recursive: true });
 const navegador = await chromium.launch();
 
+/** Grava um trecho com o screencast do Chrome e monta o MP4 a 30 qps. */
+const gravarTrecho = async (p, sessao, trecho) => {
+  const pasta = mkdtempSync(join(tmpdir(), "trilhas-trecho-"));
+  const quadros = [];
+  const aoQuadro = async ({ data, metadata, sessionId }) => {
+    const arquivo = join(pasta, `${String(quadros.length).padStart(5, "0")}.jpg`);
+    writeFileSync(arquivo, Buffer.from(data, "base64"));
+    quadros.push({ arquivo, t: metadata.timestamp });
+    await sessao.send("Page.screencastFrameAck", { sessionId });
+  };
+  sessao.on("Page.screencastFrame", aoQuadro);
+  await sessao.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: LARGURA * 2, maxHeight: ALTURA * 2 });
+  // Um movimento mínimo garante o primeiro quadro logo no início.
+  await p.mouse.move(LARGURA * 0.6, ALTURA * 0.6);
+  await espera(250);
+  const inicio = Date.now() / 1000;
+  registro.lista = [];
+  try {
+    await trecho.mostrar(p);
+  } catch (erro) {
+    console.warn(`[${trecho.id}] ação incompleta: ${String(erro).split("\n")[0]}`);
+  }
+  const duracao = trecho.duracao ?? TRECHO;
+  const falta = inicio + duracao - Date.now() / 1000;
+  if (falta > 0) await espera(falta * 1000);
+  await sessao.send("Page.stopScreencast");
+  sessao.off("Page.screencastFrame", aoQuadro);
+  const marcas = registro.lista;
+  registro.lista = null;
+
+  // Lista de quadros com a duração de cada um, a partir do início do trecho.
+  const linhas = [];
+  const validos = quadros.filter((q, i) => i === quadros.length - 1 || quadros[i + 1].t > inicio);
+  for (const [i, q] of validos.entries()) {
+    const de = Math.max(q.t, inicio);
+    const ate = i + 1 < validos.length ? validos[i + 1].t : inicio + duracao;
+    linhas.push(`file '${q.arquivo}'`, `duration ${Math.max(0.001, ate - de).toFixed(4)}`);
+  }
+  linhas.push(`file '${validos[validos.length - 1].arquivo}'`);
+  writeFileSync(join(pasta, "lista.txt"), linhas.join("\n"));
+  const saida = join(telas, `${trecho.id}.mp4`);
+  execFileSync("ffmpeg", [
+    "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(pasta, "lista.txt"),
+    "-vf", `fps=30,scale=${LARGURA * 2}:${ALTURA * 2}:flags=lanczos,format=yuv420p`, "-t", String(duracao),
+    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-an", `${saida}.parcial.mp4`,
+  ]);
+  renameSync(`${saida}.parcial.mp4`, saida);
+  writeFileSync(
+    join(telas, `${trecho.id}.json`),
+    JSON.stringify({
+      duracao,
+      marcas: marcas.map((m) => ({
+        tipo: m.tipo,
+        de: Number((m.de - inicio).toFixed(3)),
+        ate: Number((m.ate - inicio).toFixed(3)),
+        ...(m.x === undefined ? {} : { x: Number((m.x / LARGURA).toFixed(4)), y: Number((m.y / ALTURA).toFixed(4)) }),
+      })),
+    }, null, 1),
+  );
+  await p.screenshot({ path: join(fotos, `${trecho.id}.png`) });
+  rmSync(pasta, { recursive: true, force: true });
+};
+
+// Foto da tela de entrada, para o notebook da abertura.
+{
+  const ctx = await novoContexto(navegador);
+  const p = await ctx.newPage();
+  await p.goto(`${url}/entrar`);
+  await p.getByLabel(/e-mail/i).waitFor();
+  await espera(2500);
+  await p.screenshot({ path: join(fotos, "entrar.png") });
+  await ctx.close();
+}
+
 for (const [perfil, trechos] of Object.entries(roteiro)) {
+  if (somente.length && !trechos.some((t) => somente.includes(t.id))) continue;
   const [email, senha] = senhaDe(perfil);
-  const pasta = mkdtempSync(join(tmpdir(), "trilhas-anuncio-"));
-  const ctx = await novoContexto(navegador, pasta);
+  const ctx = await novoContexto(navegador);
   await ctx.addInitScript(cursor);
   const p = await ctx.newPage();
   p.setDefaultTimeout(9000);
-  const t0 = Date.now();
+  const sessao = await ctx.newCDPSession(p);
   await entrar(p, url, email, senha);
-  const marcas = [];
   for (const trecho of trechos) {
     try {
       if (trecho.preparar) await trecho.preparar(p);
@@ -268,32 +347,10 @@ for (const [perfil, trechos] of Object.entries(roteiro)) {
       console.warn(`[${trecho.id}] preparo incompleto: ${String(erro).split("\n")[0]}`);
     }
     await espera(300);
-    const inicio = (Date.now() - t0) / 1000;
-    try {
-      await trecho.mostrar(p);
-    } catch (erro) {
-      console.warn(`[${trecho.id}] ação incompleta: ${String(erro).split("\n")[0]}`);
-    }
-    const duracao = trecho.duracao ?? TRECHO;
-    const falta = inicio + duracao - (Date.now() - t0) / 1000;
-    if (falta > 0) await espera(falta * 1000);
-    marcas.push([trecho.id, inicio, duracao]);
-    const quadro = join(fotos, `${trecho.id}.png`);
-    await p.screenshot({ path: quadro });
+    await gravarTrecho(p, sessao, trecho);
     console.log(`gravado ${trecho.id}`);
   }
   await ctx.close();
-  const bruto = await p.video().path();
-  for (const [id, inicio, duracao] of marcas) {
-    const saida = join(telas, `${id}.mp4`);
-    execFileSync("ffmpeg", [
-      "-y", "-loglevel", "error", "-ss", inicio.toFixed(3), "-t", String(duracao), "-i", bruto,
-      "-vf", "scale=1920:1080:flags=lanczos,fps=30,format=yuv420p",
-      "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-an", `${saida}.parcial.mp4`,
-    ]);
-    renameSync(`${saida}.parcial.mp4`, saida);
-  }
-  rmSync(pasta, { recursive: true, force: true });
 
   if (fotosCelular[perfil]) {
     const cel = await navegador.newContext({

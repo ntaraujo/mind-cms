@@ -1,6 +1,6 @@
 {
   "titulo": "Trilhas: anúncio de 96 segundos, sem voz",
-  "notas": "Tempos em compassos de 4 tempos. A grade vem de assets/batidas.json (bpm e início da primeira batida). Cada tela usa os últimos segundos do trecho gravado.",
+  "notas": "Tempos em compassos de 4 tempos (2 s a 120 bpm). Cada bloco começa numa batida forte. Textos ficam sozinhos na tela, entre os cortes; as telas não levam texto por cima. Em 'tela', 'trecho' escolhe o instante do vídeo gravado onde o corte começa (padrão: logo antes da primeira ação).",
   "blocos": [
     {
       "tipo": "3d",
@@ -8,24 +8,144 @@
       "de": 0,
       "ate": 6,
       "camera": "abertura",
-      "telas": { "notebook": "fotos/entrar.png", "celular": "fotos/celular-inicio.png", "tablet": "quadros/e-dashboard-fim.png" },
-      "trocas": [[3, "celular", "fotos/celular-progresso.png"], [4.6, "notebook", "quadros/a-perfil-ini.png"]],
+      "telas": {
+        "notebook": "fotos/entrar.png",
+        "celular": "fotos/celular-inicio.png",
+        "tablet": "quadros/e-dashboard-fim.png"
+      },
+      "trocas": [
+        [
+          3,
+          "celular",
+          "fotos/celular-progresso.png"
+        ],
+        [
+          4.6,
+          "notebook",
+          "quadros/a-perfil-ini.png"
+        ]
+      ],
       "mergulho": "notebook",
       "frases": [
-        [0.25, 1.5, "A reunião acabou."],
-        [1.5, 2.5, "Todo mundo concordou."],
-        [2.5, 4, "Mas alguém viu um risco<br>e ficou em silêncio?"]
+        [
+          0.25,
+          1.25,
+          "A reunião acabou."
+        ],
+        [
+          1.25,
+          2.25,
+          "Todo mundo concordou."
+        ],
+        [
+          2.25,
+          3.15,
+          "Mas alguém viu um risco"
+        ],
+        [
+          3.15,
+          4,
+          "e ficou calado."
+        ]
       ],
-      "marca": [4, 5.3]
+      "marca": [
+        4,
+        5.3
+      ]
     },
-    { "tipo": "tela", "id": "a-perfil", "grupo": "Quem aprende", "de": 6, "ate": 8, "frase": "A primeira escolha é sua", "apoio": "Objetivos e tempo por semana, se quiser.", "foco": [0.45, 0.55], "entrada": true },
-    { "tipo": "tela", "id": "a-inicio", "grupo": "Quem aprende", "de": 8, "ate": 10, "frase": "O que importa hoje, primeiro", "apoio": "O que a empresa pediu, com prazo.", "foco": [0.5, 0.35] },
-    { "tipo": "tela", "id": "a-catalogo", "grupo": "Quem aprende", "de": 10, "ate": 12, "frase": "Três jornadas, um pacote", "apoio": "Só o que a sua empresa contratou.", "foco": [0.5, 0.4] },
-    { "tipo": "tela", "id": "a-aprender", "grupo": "Quem aprende", "de": 12, "ate": 14, "frase": "Aprender", "apoio": "Perguntar, admitir e incluir.", "foco": [0.42, 0.42], "escala": 1.14 },
-    { "tipo": "tela", "id": "a-aplicar", "grupo": "Quem aprende", "de": 14, "ate": 16, "frase": "Aplicar", "apoio": "“Quais são os riscos desse plano?”", "foco": [0.25, 0.3], "escala": 1.16 },
-    { "tipo": "tela", "id": "a-tutor", "grupo": "Quem aprende", "de": 16, "ate": 18, "frase": "Um tutor que cita a aula", "apoio": "E cobre seus dados antes de enviar.", "foco": [0.7, 0.3], "escala": 1.12 },
-    { "tipo": "tela", "id": "a-refletir", "grupo": "Quem aprende", "de": 18, "ate": 20, "frase": "Refletir", "apoio": "No diário que só você lê.", "foco": [0.5, 0.6], "escala": 1.1 },
-    { "tipo": "tela", "id": "a-encontro", "grupo": "Quem aprende", "de": 20, "ate": 22, "frase": "Encontros com ingresso", "apoio": "A presença entra pelo QR.", "foco": [0.3, 0.45], "saida": true },
+    {
+      "tipo": "tela",
+      "id": "a-perfil",
+      "de": 6,
+      "ate": 7,
+      "entrada": true
+    },
+    {
+      "tipo": "texto",
+      "id": "t-jeito",
+      "de": 7,
+      "ate": 8,
+      "texto": "Do seu jeito."
+    },
+    {
+      "tipo": "tela",
+      "id": "a-inicio",
+      "de": 8,
+      "ate": 9,
+      "cortes": [
+        [
+          2,
+          0.36,
+          0.42,
+          1.7
+        ]
+      ]
+    },
+    {
+      "tipo": "tela",
+      "id": "a-catalogo",
+      "de": 9,
+      "ate": 10
+    },
+    {
+      "tipo": "texto",
+      "id": "t-aprender",
+      "de": 10,
+      "ate": 11,
+      "texto": "Aprender."
+    },
+    {
+      "tipo": "tela",
+      "id": "a-aprender",
+      "de": 11,
+      "ate": 13
+    },
+    {
+      "tipo": "texto",
+      "id": "t-aplicar",
+      "de": 13,
+      "ate": 14,
+      "texto": "Aplicar."
+    },
+    {
+      "tipo": "tela",
+      "id": "a-aplicar",
+      "de": 14,
+      "ate": 16
+    },
+    {
+      "tipo": "texto",
+      "id": "t-perguntar",
+      "de": 16,
+      "ate": 17,
+      "texto": "Perguntar."
+    },
+    {
+      "tipo": "tela",
+      "id": "a-tutor",
+      "de": 17,
+      "ate": 19
+    },
+    {
+      "tipo": "texto",
+      "id": "t-refletir",
+      "de": 19,
+      "ate": 20,
+      "texto": "Refletir."
+    },
+    {
+      "tipo": "tela",
+      "id": "a-refletir",
+      "de": 20,
+      "ate": 21
+    },
+    {
+      "tipo": "tela",
+      "id": "a-encontro",
+      "de": 21,
+      "ate": 22,
+      "saida": true
+    },
     {
       "tipo": "3d",
       "id": "virada-empresa",
@@ -34,13 +154,89 @@
       "camera": "virada",
       "origem": "notebook",
       "mergulho": "tablet",
-      "telas": { "notebook": "quadros/a-encontro-fim.png", "celular": "fotos/celular-tutor.png", "tablet": "quadros/e-dashboard-ini.png" },
-      "frases": [[0.35, 1.7, "E a empresa acompanha."]]
+      "telas": {
+        "notebook": "quadros/a-encontro-fim.png",
+        "celular": "fotos/celular-tutor.png",
+        "tablet": "quadros/e-dashboard-ini.png"
+      },
+      "frases": [
+        [
+          0.3,
+          1.6,
+          "E a empresa?"
+        ]
+      ]
     },
-    { "tipo": "tela", "id": "e-dashboard", "grupo": "A empresa", "de": 24, "ate": 26, "frase": "Números de grupo", "apoio": "Nunca de uma pessoa.", "foco": [0.6, 0.35], "entrada": true },
-    { "tipo": "tela", "id": "e-atribuicoes", "grupo": "A empresa", "de": 26, "ate": 28, "frase": "Obrigatórios com prazo", "apoio": "E o motivo que o aluno lê.", "foco": [0.3, 0.5], "escala": 1.12 },
-    { "tipo": "tela", "id": "e-visao", "grupo": "A empresa", "de": 28, "ate": 30, "frase": "Veja o que cada um vê", "apoio": "E de onde veio cada item.", "foco": [0.6, 0.35] },
-    { "tipo": "tela", "id": "e-bemestar", "grupo": "A empresa", "de": 30, "ate": 32, "frase": "Bem-estar em grupo", "apoio": "Só com cinco pessoas ou mais.", "foco": [0.55, 0.45], "saida": true },
+    {
+      "tipo": "tela",
+      "id": "e-dashboard",
+      "de": 24,
+      "ate": 26,
+      "entrada": true,
+      "cortes": [
+        [
+          4,
+          0.62,
+          0.3,
+          1.6
+        ],
+        [
+          6,
+          0.6,
+          0.65,
+          1.6
+        ]
+      ]
+    },
+    {
+      "tipo": "texto",
+      "id": "t-grupo",
+      "de": 26,
+      "ate": 27,
+      "texto": "Vê o grupo."
+    },
+    {
+      "tipo": "tela",
+      "id": "e-bemestar",
+      "de": 27,
+      "ate": 28,
+      "cortes": [
+        [
+          2,
+          0.55,
+          0.42,
+          1.75
+        ]
+      ]
+    },
+    {
+      "tipo": "texto",
+      "id": "t-pessoa",
+      "de": 28,
+      "ate": 29,
+      "texto": "Nunca a pessoa."
+    },
+    {
+      "tipo": "tela",
+      "id": "e-visao",
+      "de": 29,
+      "ate": 30
+    },
+    {
+      "tipo": "tela",
+      "id": "e-atribuicoes",
+      "de": 30,
+      "ate": 32,
+      "saida": true,
+      "cortes": [
+        [
+          4,
+          0.6,
+          0.4,
+          1.65
+        ]
+      ]
+    },
     {
       "tipo": "3d",
       "id": "virada-plataforma",
@@ -49,13 +245,90 @@
       "camera": "virada",
       "origem": "tablet",
       "mergulho": "notebook",
-      "telas": { "notebook": "quadros/p-editor-ini.png", "celular": "fotos/celular-bemestar.png", "tablet": "quadros/e-bemestar-fim.png" },
-      "frases": [[0.35, 1.7, "E quem cria, publica."]]
+      "telas": {
+        "notebook": "quadros/p-editor-ini.png",
+        "celular": "fotos/celular-bemestar.png",
+        "tablet": "quadros/e-atribuicoes-fim.png"
+      },
+      "frases": [
+        [
+          0.3,
+          1.6,
+          "E quem cria?"
+        ]
+      ]
     },
-    { "tipo": "tela", "id": "p-editor", "grupo": "Quem cria", "de": 34, "ate": 36, "frase": "Aulas em blocos", "apoio": "Publicou, o tutor já sabe.", "foco": [0.45, 0.4], "entrada": true },
-    { "tipo": "tela", "id": "p-credenciamento", "grupo": "Quem cria", "de": 36, "ate": 38, "frase": "Credenciamento por QR", "apoio": "Na porta do evento.", "foco": [0.35, 0.4], "escala": 1.12 },
-    { "tipo": "tela", "id": "p-qualidade", "grupo": "Quem cria", "de": 38, "ate": 40, "frase": "Tutor avaliado, caso a caso", "apoio": "Nota por categoria.", "foco": [0.6, 0.5] },
-    { "tipo": "tela", "id": "p-seguranca", "grupo": "Quem cria", "de": 40, "ate": 42, "frase": "LGPD de ponta a ponta", "apoio": "Pedidos, máscaras e auditoria.", "foco": [0.55, 0.45], "saida": true },
+    {
+      "tipo": "tela",
+      "id": "p-editor",
+      "de": 34,
+      "ate": 36,
+      "entrada": true
+    },
+    {
+      "tipo": "texto",
+      "id": "t-publica",
+      "de": 36,
+      "ate": 37,
+      "texto": "Publica."
+    },
+    {
+      "tipo": "tela",
+      "id": "p-credenciamento",
+      "de": 37,
+      "ate": 38,
+      "cortes": [
+        [
+          2.5,
+          0.56,
+          0.3,
+          1.6
+        ]
+      ]
+    },
+    {
+      "tipo": "texto",
+      "id": "t-mede",
+      "de": 38,
+      "ate": 39,
+      "texto": "Mede."
+    },
+    {
+      "tipo": "tela",
+      "id": "p-qualidade",
+      "de": 39,
+      "ate": 40,
+      "cortes": [
+        [
+          2,
+          0.45,
+          0.45,
+          1.7
+        ]
+      ]
+    },
+    {
+      "tipo": "texto",
+      "id": "t-protege",
+      "de": 40,
+      "ate": 41,
+      "texto": "Protege."
+    },
+    {
+      "tipo": "tela",
+      "id": "p-seguranca",
+      "de": 41,
+      "ate": 42,
+      "saida": true,
+      "cortes": [
+        [
+          2,
+          0.55,
+          0.42,
+          1.8
+        ]
+      ]
+    },
     {
       "tipo": "3d",
       "id": "fechamento",
@@ -63,13 +336,34 @@
       "ate": 48,
       "camera": "fechamento",
       "origem": "notebook",
-      "telas": { "notebook": "quadros/p-seguranca-fim.png", "celular": "fotos/celular-inicio.png", "tablet": "quadros/e-visao-fim.png" },
-      "trocas": [[1.2, "notebook", "quadros/a-aplicar-fim.png"]],
-      "frases": [
-        [0.4, 1.6, "Na próxima reunião, pergunte:"],
-        [1.6, 3, "“Quais são os riscos<br>desse plano?”"]
+      "telas": {
+        "notebook": "quadros/p-seguranca-fim.png",
+        "celular": "fotos/celular-inicio.png",
+        "tablet": "quadros/e-visao-fim.png"
+      },
+      "trocas": [
+        [
+          1.2,
+          "notebook",
+          "quadros/a-aplicar-fim.png"
+        ]
       ],
-      "marca": [3, 6]
+      "frases": [
+        [
+          0.3,
+          1.3,
+          "Na próxima reunião,"
+        ],
+        [
+          1.3,
+          3,
+          "pergunte:<br>“Quais são os riscos<br>desse plano?”"
+        ]
+      ],
+      "marca": [
+        3,
+        6
+      ]
     }
   ]
 }

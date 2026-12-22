@@ -55,8 +55,13 @@ const telas = anuncio.blocos.filter((b) => b.tipo === "tela");
 for (const t of telas) {
   const arquivo = join(raiz, "assets", "telas", `${t.id}.mp4`);
   if (!existsSync(arquivo)) throw new Error(`Falta o trecho ${t.id}. Rode npm run gravar:anuncio.`);
+  const marcasArquivo = join(raiz, "assets", "telas", `${t.id}.json`);
+  t.marcas = existsSync(marcasArquivo) ? JSON.parse(readFileSync(marcasArquivo, "utf8")).marcas : [];
   t.duracao = n3(seg(t.ate) - seg(t.de));
-  t.midia = n3(Math.max(0, duracaoMidia(arquivo) - t.duracao - 0.05));
+  const total = duracaoMidia(arquivo);
+  const primeira = t.marcas.find((m) => m.tipo !== "rolar");
+  const sugerido = t.trecho ?? (primeira ? Math.max(0, primeira.de - 0.3) : total - t.duracao - 0.05);
+  t.midia = n3(Math.min(Math.max(0, sugerido), Math.max(0, total - t.duracao - 0.05)));
   for (const [nome, instante] of [["ini", t.midia], ["fim", t.midia + t.duracao - 0.08]]) {
     execFileSync("ffmpeg", [
       "-y", "-loglevel", "error", "-ss", instante.toFixed(3), "-i", arquivo,
@@ -74,58 +79,141 @@ const base = `
     #root { position: absolute; inset: 0; overflow: hidden; background: #13131a; font-family: "Satoshi", sans-serif; color: #fff; }
 `;
 
-// Retângulo do vídeo no layout das telas, e a escala que o faz cobrir o quadro.
-const QX = 192, QY = 176, QW = 1536, QH = 864;
+// Janela das telas: grande, centrada, sobre o fundo desfocado.
+const QX = 120, QY = 68, QW = 1680, QH = 945;
 const CHEIA = W / QW;
 const DESLOC_Y = H / 2 - (QY + QH / 2);
+const ZOOM = 1.6;
+
+/**
+ * Câmera que segue o mouse: aproxima quando a pessoa clica ou digita, segue
+ * o cursor entre as ações e volta a abrir para mostrar o contexto. Tempos em
+ * segundos do trecho gravado; `cortes` do anuncio.json entram como cortes secos.
+ */
+const camera = (t) => {
+  const pos = (cx, cy, z) => {
+    const x = Math.min(0, Math.max(QW - QW * z, QW / 2 - cx * QW * z));
+    const y = Math.min(0, Math.max(QH - QH * z, QH / 2 - cy * QH * z));
+    return { x: n3(x), y: n3(y), scale: n3(z) };
+  };
+  const chaves = [];
+  const acoes = t.marcas.filter((m) => m.tipo !== "rolar");
+  const grupos = [];
+  for (const m of acoes) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && m.de - ultimo[ultimo.length - 1].ate < 1.1) ultimo.push(m);
+    else grupos.push([m]);
+  }
+  for (const g of grupos) {
+    const alvo = g.find((m) => m.tipo !== "mover") ?? g[0];
+    chaves.push({ t: Math.max(0, g[0].de - 0.35), d: 0.55, ease: "power3.inOut", ...pos(alvo.x, alvo.y, ZOOM) });
+    for (const m of g.slice(1)) {
+      if (m.tipo === "mover") chaves.push({ t: m.de, d: Math.max(0.3, m.ate - m.de + 0.15), ease: "power2.inOut", ...pos(m.x, m.y, ZOOM) });
+    }
+    const fim = g[g.length - 1].ate;
+    chaves.push({ t: fim + 0.55, d: 0.65, ease: "power3.inOut", ...pos(0.5, 0.5, 1) });
+  }
+  for (const m of t.marcas.filter((m) => m.tipo === "rolar")) chaves.push({ t: m.de, d: 0.45, ease: "power3.inOut", ...pos(0.5, 0.5, 1) });
+  for (const [batida, cx, cy, z] of t.cortes ?? []) chaves.push({ t: t.midia + batida * (60 / batidas.bpm), d: 0, ease: "none", ...pos(cx, cy, z) });
+  chaves.sort((a, b) => a.t - b.t);
+  return chaves;
+};
 
 const composicaoTela = (t) => {
   const id = t.id;
-  const [fx, fy] = t.foco ?? [0.5, 0.5];
-  const escala = t.escala ?? 1.08;
-  const palavras = t.frase.split(" ");
-  const fraseHtml = palavras
-    .map((p, i) => `<span class="${id}-p">${p}${i === palavras.length - 1 ? '<em>.</em>' : ""}</span>`)
-    .join(" ");
   const d = t.duracao;
+  const chaves = camera(t);
   return `<template>
-  <style>${base}
-    #${id}-brilho { position: absolute; left: -400px; top: -500px; width: 1400px; height: 1100px; border-radius: 50%; background: radial-gradient(closest-side, #ff705726, #ff705700); }
-    #${id}-grupo { position: absolute; left: ${QX}px; top: 40px; font-size: 28px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ff7057; }
-    #${id}-frase { position: absolute; left: ${QX}px; top: 78px; font-size: 64px; line-height: 1; font-weight: 900; letter-spacing: -0.035em; white-space: nowrap; }
-    #${id}-frase em { font-style: normal; color: #ff7057; }
-    .${id}-p { display: inline-block; }
-    #${id}-apoio { position: absolute; right: ${W - QX - QW}px; top: 104px; font-size: 30px; font-weight: 500; color: #c9c9d6; text-align: right; }
-    #${id}-quadro { position: absolute; left: ${QX}px; top: ${QY}px; width: ${QW}px; height: ${QH}px; border-radius: 20px; overflow: hidden; background: #f6f6f9; box-shadow: 0 24px 64px #00000080; }
-    #${id}-zoom { position: absolute; inset: 0; transform-origin: ${fx * 100}% ${fy * 100}%; }
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #${id}-janela { position: absolute; left: ${QX}px; top: ${QY}px; width: ${QW}px; height: ${QH}px; border-radius: 18px; overflow: hidden; background: #f6f6f9; box-shadow: 0 40px 120px #05050aa6, 0 0 0 1px #ffffff1f; }
+    #${id}-camada { position: absolute; left: 0; top: 0; width: ${QW}px; height: ${QH}px; transform-origin: 0 0; }
     #${id}-video { position: absolute; left: 0; top: 0; width: ${QW}px; height: ${QH}px; object-fit: cover; }
   </style>
   <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
-    <div id="${id}-brilho"></div>
-    <div id="${id}-grupo">${t.grupo}</div>
-    <div id="${id}-frase">${fraseHtml}</div>
-    <div id="${id}-apoio">${t.apoio}</div>
-    <div id="${id}-quadro">
-      <div id="${id}-zoom">
+    <div id="${id}-janela">
+      <div id="${id}-camada">
         <video id="${id}-video" class="clip" src="assets/telas/${id}.mp4" data-start="0" data-duration="${d}" data-media-start="${t.midia}" data-track-index="0" muted playsinline></video>
       </div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    const e = ${t.entrada ? 0.45 : 0};
-    ${t.entrada ? `tl.fromTo("#${id}-quadro", { scale: ${n3(CHEIA)}, y: ${n3(DESLOC_Y)}, borderRadius: 0 }, { scale: 1, y: 0, borderRadius: 20, duration: 0.7, ease: "expo.out" }, 0);` : ""}
-    tl.fromTo("#${id}-zoom", { scale: 1 }, { scale: ${escala}, duration: ${d}, ease: "power1.inOut" }, 0);
-    tl.fromTo("#${id}-grupo", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.42, ease: "expo.out" }, e);
-    tl.fromTo(".${id}-p", { opacity: 0, y: 34, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.42, ease: "expo.out", stagger: 0.08 }, e + 0.05);
-    tl.fromTo("#${id}-apoio", { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.42, ease: "expo.out" }, e + 0.5);
-    ${t.saida ? `tl.to(["#${id}-grupo", "#${id}-frase", "#${id}-apoio"], { opacity: 0, duration: 0.25, ease: "power2.in" }, ${n3(d - 0.6)});
-    tl.to("#${id}-quadro", { scale: ${n3(CHEIA)}, y: ${n3(DESLOC_Y)}, borderRadius: 0, duration: 0.55, ease: "power3.in" }, ${n3(d - 0.55)});` : ""}
+    // A câmera percorre o tempo do trecho gravado, do instante usado no corte.
+    const cam = gsap.timeline({ paused: true });
+    cam.set("#${id}-camada", { x: 0, y: 0, scale: 1 }, 0);
+${chaves.map((k) => k.d === 0
+      ? `    cam.set("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale} }, ${n3(k.t)});`
+      : `    cam.to("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale}, duration: ${n3(k.d)}, ease: "${k.ease}" }, ${n3(k.t)});`).join("\n")}
+    cam.set({}, {}, ${n3(t.midia + d + 1)});
+    tl.add(cam.tweenFromTo(${t.midia}, ${n3(t.midia + d)}, { duration: ${d}, ease: "none" }), 0);
+    ${t.entrada
+      ? `tl.fromTo("#${id}-janela", { scale: ${n3(CHEIA)}, y: ${n3(DESLOC_Y)}, borderRadius: 0 }, { scale: 1, y: 0, borderRadius: 18, duration: 0.7, ease: "expo.out" }, 0);`
+      : `tl.fromTo("#${id}-janela", { scale: 1.035 }, { scale: 1, duration: 0.45, ease: "expo.out" }, 0);`}
+    ${t.saida ? `tl.to("#${id}-janela", { scale: ${n3(CHEIA)}, y: ${n3(DESLOC_Y)}, borderRadius: 0, duration: 0.5, ease: "power3.in" }, ${n3(d - 0.5)});` : ""}
     window.__timelines["${id}"] = tl;
   </script>
 </template>
 `;
 };
+
+// Cartela: pouco texto, grande, sozinho na tela, entre os cortes.
+const composicaoTexto = (b) => {
+  const id = b.id;
+  const d = n3(seg(b.ate) - seg(b.de));
+  const palavras = b.texto.replace(/\.$/, "").split(" ");
+  const html = palavras
+    .map((p, i) => `<span class="${id}-m"><span class="${id}-p">${p}${i === palavras.length - 1 ? "<em>.</em>" : ""}</span></span>`)
+    .join(" ");
+  return `<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Satoshi", sans-serif; color: #fff; }
+    #${id}-texto { position: absolute; left: 160px; right: 160px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 190px; line-height: 1; font-weight: 900; letter-spacing: -0.05em; }
+    #${id}-texto em { font-style: normal; color: #ff7057; }
+    .${id}-m { display: inline-block; overflow: hidden; padding: 0 0.04em 0.12em; margin: 0 -0.04em -0.12em; vertical-align: bottom; }
+    .${id}-p { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
+    <div id="${id}-texto"><div>${html}</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(".${id}-p", { yPercent: 110 }, { yPercent: 0, duration: 0.5, ease: "expo.out", stagger: 0.07 }, 0.02);
+    tl.fromTo("#${id}-texto", { scale: 0.97 }, { scale: 1.02, duration: ${d}, ease: "none" }, 0);
+    tl.to(".${id}-p", { yPercent: -110, duration: 0.25, ease: "power3.in", stagger: 0.03 }, ${n3(d - 0.3)});
+    window.__timelines["${id}"] = tl;
+  </script>
+</template>
+`;
+};
+
+// Fundo das telas e cartelas: manchas nas cores das jornadas, desfocadas,
+// que deslizam devagar durante o filme inteiro.
+const composicaoFundo = (total) => `<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #101017; }
+    .fundo-mancha { position: absolute; border-radius: 50%; filter: blur(110px); }
+    #fundo-a { left: -260px; top: -320px; width: 1100px; height: 900px; background: #ff705766; }
+    #fundo-b { right: -300px; top: 120px; width: 1000px; height: 1000px; background: #9843ff4d; }
+    #fundo-c { left: 520px; bottom: -520px; width: 1100px; height: 800px; background: #68ee952e; }
+    #fundo-grade { position: absolute; inset: 0; background-image: radial-gradient(#ffffff0d 1px, transparent 1px); background-size: 28px 28px; }
+  </style>
+  <div id="root" data-composition-id="fundo" data-width="${W}" data-height="${H}">
+    <div id="fundo-a" class="fundo-mancha"></div>
+    <div id="fundo-b" class="fundo-mancha"></div>
+    <div id="fundo-c" class="fundo-mancha"></div>
+    <div id="fundo-grade"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const ciclos = Math.max(0, Math.floor(${total} / 16) - 1);
+    tl.fromTo("#fundo-a", { x: 0, y: 0 }, { x: 260, y: 120, duration: 8, ease: "sine.inOut", yoyo: true, repeat: ciclos * 2 + 1 }, 0);
+    tl.fromTo("#fundo-b", { x: 0, y: 0 }, { x: -220, y: -160, duration: 8, ease: "sine.inOut", yoyo: true, repeat: ciclos * 2 + 1 }, 0);
+    tl.fromTo("#fundo-c", { x: 0, y: 0 }, { x: -260, y: -80, duration: 8, ease: "sine.inOut", yoyo: true, repeat: ciclos * 2 + 1 }, 0);
+    window.__timelines["fundo"] = tl;
+  </script>
+</template>
+`;
 
 // Cena 3D: aparelhos sobre o tecido escuro do login, com as três jornadas em fio.
 const composicao3d = (b) => {
@@ -432,11 +520,26 @@ ${marca ? `    tl.set("#${id}-marca", { visibility: "visible" }, ${marca.de});
 `;
 };
 
-for (const b of anuncio.blocos) {
-  writeFileSync(join(pasta, `${b.id}.html`), b.tipo === "tela" ? composicaoTela(b) : composicao3d(b));
-}
+const gerar = { tela: composicaoTela, texto: composicaoTexto, "3d": composicao3d };
+for (const b of anuncio.blocos) writeFileSync(join(pasta, `${b.id}.html`), gerar[b.tipo](b));
 
 const total = n3(Math.min(batidas.duracao, seg(Math.max(...anuncio.blocos.map((b) => b.ate)))));
+writeFileSync(join(pasta, "fundo.html"), composicaoFundo(total));
+// Sons nas ações: clique onde o mouse clica, passagem nas viradas, toque nas cartelas.
+let nEfeito = 0;
+const efeito = (nome, inicio, dur, volume) =>
+  `      <audio id="efeito-${++nEfeito}" class="clip" src="assets/efeitos/${nome}.wav" data-start="${n3(inicio)}" data-duration="${dur}" data-track-index="3" data-volume="${volume}"></audio>`;
+const efeitos = anuncio.blocos.flatMap((b) => {
+  const inicio = seg(b.de);
+  if (b.tipo === "tela") {
+    return b.marcas
+      .filter((m) => m.tipo === "clique" && m.de >= b.midia && m.de < b.midia + b.duracao - 0.1)
+      .map((m) => efeito("clique", inicio + m.de - b.midia, 0.08, 0.7));
+  }
+  if (b.tipo === "texto") return [efeito("toque", inicio, 0.25, 0.35)];
+  if (b.camera === "virada") return [efeito("passagem", inicio - 0.3, 0.9, 0.6)];
+  return [];
+});
 const hosts = anuncio.blocos
   .map((b) => {
     const de = seg(b.de);
@@ -458,13 +561,13 @@ writeFileSync(
       ${faces}
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: #13131a; }
-      #fundo { position: absolute; inset: 0; background: #13131a; }
     </style>
   </head>
   <body>
     <div id="main" data-composition-id="main" data-start="0" data-duration="${total}" data-width="${W}" data-height="${H}">
-      <div id="fundo"></div>
+      <div id="fundo" data-composition-id="fundo" data-composition-src="compositions/fundo.html" data-start="0" data-duration="${total}" data-track-index="0" data-track-kind="graphics" data-width="${W}" data-height="${H}"></div>
 ${hosts}
+${efeitos.join("\n")}
       <audio id="musica" class="clip" src="assets/${batidas.arquivo ?? "musica.wav"}" data-start="0" data-duration="${total}" data-track-index="2" data-volume="1.25"></audio>
     </div>
     <script>

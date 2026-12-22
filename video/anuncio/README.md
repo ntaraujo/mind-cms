@@ -1,6 +1,13 @@
 # Anúncio sem voz
 
-Um vídeo de 96 segundos, sem narração, que mostra o Trilhas pelos três lados: quem aprende, a empresa e quem cria. A história parte da pergunta do roteiro de demonstração, "quais são os riscos desse plano?". As telas são gravações reais do produto; a abertura, as viradas entre perfis e o fechamento acontecem num ambiente 3D (Three.js) com notebook, tablet e celular sobre um tecido escuro que afunda sob cada aparelho, como os cartões da tela de entrada. Tudo segue o `docs/design.md`: Satoshi, fundo `#13131a`, coral como acento e as três cores das jornadas nos fios do tecido.
+Um vídeo de 96 segundos, sem narração, que mostra o Trilhas pelos três lados: quem aprende, a empresa e quem cria. A história parte da pergunta do roteiro de demonstração, "quais são os riscos desse plano?", e é contada por cartelas de poucas palavras, grandes e sozinhas na tela, entre os cortes.
+
+- **Telas:** gravações reais do produto em densidade 2, numa janela limpa sobre um fundo desfocado nas cores das jornadas. Nenhum texto por cima.
+- **Câmera:** segue o mouse. Aproxima quando a pessoa clica ou digita, acompanha o cursor e volta a abrir para mostrar o contexto. O gravador guarda cada ação em `<id>.json`; `cortes` no `anuncio.json` acrescenta cortes secos para partes da tela, na batida.
+- **3D:** a abertura, as viradas entre perfis e o fechamento acontecem num ambiente Three.js com notebook, tablet e celular sobre um tecido escuro que afunda sob cada aparelho, como os cartões da tela de entrada.
+- **Som:** a trilha original e efeitos curtos nos cliques, nas cartelas e nas viradas.
+
+Tudo segue o `docs/design.md`: Satoshi, fundo escuro, coral como acento e as três cores das jornadas.
 
 O texto e os tempos ficam em [`anuncio.json`](anuncio.json), em compassos da música (4 tempos). Cada corte e cada frase caem numa batida; as trocas de perfil caem nas viradas da música, e o nome Trilhas entra no acento final.
 

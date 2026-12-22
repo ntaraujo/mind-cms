@@ -274,24 +274,58 @@ const arpejo = (c, vol = 0.1, densidade = 4) => {
   }
 };
 
-const baixo = (c, vol = 0.16) => {
+// Acordes curtos no contratempo, o "stab" de house, abaixados pelo bumbo.
+const stabs = (c, vol = 0.055) => {
   const a = acordeDe(c);
   for (let k = 0; k < 4; k++) {
-    // Baixo no contratempo, o clássico de house leve.
-    nota(compasso(c, k + 0.5), TEMPO * 0.42, a.baixo, { vol, ataque: 0.004, saida: 0.04, corte: 520, vozes: 2, desafinar: 0.08, rev: 0 });
-    nota(compasso(c, k + 0.5), TEMPO * 0.42, a.baixo - 12, { vol: vol * 0.7, ataque: 0.004, saida: 0.04, corte: 180, rev: 0 });
+    for (const [i, m] of a.notas.entries()) {
+      nota(compasso(c, k + 0.5), TEMPO * 0.28, m + 12, { vol, ataque: 0.003, saida: 0.12, corte: 3800, corteFim: 1600, vozes: 3, desafinar: 0.22, pan: (i - 1.5) * 0.35, rev: 0.35 });
+    }
   }
 };
 
-const bateriaCompleta = (c, { abertos = false } = {}) => {
+// Gancho melódico de dois compassos, repetido com variação.
+const ganchos = [
+  [[0, 76, 0.75], [0.75, 74, 0.75], [1.5, 72, 0.5], [2, 69, 1], [3, 72, 0.5], [3.5, 74, 0.5]],
+  [[0, 76, 0.75], [0.75, 79, 0.75], [1.5, 76, 0.5], [2, 74, 1.5], [3.5, 72, 0.5]],
+  [[0, 74, 0.75], [0.75, 72, 0.75], [1.5, 71, 0.5], [2, 67, 1], [3, 71, 0.5], [3.5, 72, 0.5]],
+  [[0, 72, 1], [1, 76, 0.5], [1.5, 74, 0.5], [2, 72, 2]],
+];
+const gancho = (c, vol = 0.06) => {
+  for (const [t, m, d] of ganchos[c % 4]) {
+    nota(compasso(c, t), TEMPO * d * 0.92, m, { vol, ataque: 0.008, saida: 0.18, corte: 4200, corteFim: 2600, vozes: 2, desafinar: 0.1, pan: 0.08, rev: 0.45 });
+    nota(compasso(c, t), TEMPO * d * 0.92, m + 12, { vol: vol * 0.25, ataque: 0.008, saida: 0.12, corte: 5000, rev: 0.5 });
+  }
+};
+
+const baixo = (c, vol = 0.16, sincopa = false) => {
+  const a = acordeDe(c);
+  const tempos = sincopa ? [0.5, 1.5, 2.5, 2.75, 3.5] : [0.5, 1.5, 2.5, 3.5];
+  for (const k of tempos) {
+    nota(compasso(c, k), TEMPO * 0.4, a.baixo, { vol, ataque: 0.004, saida: 0.04, corte: 620, vozes: 2, desafinar: 0.08, rev: 0 });
+    nota(compasso(c, k), TEMPO * 0.4, a.baixo - 12, { vol: vol * 0.8, ataque: 0.004, saida: 0.04, corte: 160, rev: 0 });
+  }
+};
+
+const ganza = (c, vol = 0.5) => {
+  for (let k = 0; k < 16; k++) chimbal(compasso(c, k * 0.25), (k % 2 ? 0.32 : 0.18) * vol, false, k % 2 ? 0.3 : -0.3);
+};
+
+const bateriaCompleta = (c, { abertos = false, virada = false } = {}) => {
   for (let k = 0; k < 4; k++) {
     bumbo(compasso(c, k));
-    chimbal(compasso(c, k + 0.5), 0.9, abertos && k % 2 === 1);
-    chimbal(compasso(c, k + 0.25), 0.35);
-    chimbal(compasso(c, k + 0.75), 0.4);
+    chimbal(compasso(c, k + 0.5), 0.95, abertos, 0.15);
   }
   palma(compasso(c, 1));
+  caixa(compasso(c, 1), 0.5);
   palma(compasso(c, 3));
+  caixa(compasso(c, 3), 0.5);
+  ganza(c, 0.8);
+  if (virada) {
+    // Virada no fim de cada frase de quatro compassos.
+    for (let k = 0; k < 4; k++) caixa(compasso(c, 3 + k * 0.25), 0.35 + k * 0.1);
+    chimbal(compasso(c, 3.5), 1, true);
+  }
 };
 
 const rufar = (c) => {
@@ -299,72 +333,112 @@ const rufar = (c) => {
   for (let k = 0; k < 16; k++) caixa(compasso(c, 2 + k * 0.125), 0.5 + 0.03 * k);
 };
 
+// Prato ao contrário: cresce até a cabeça do compasso seguinte.
+const pratoReverso = (ate, dur = 1.6, vol = 0.8) => {
+  const i1 = amostra(ate);
+  const i0 = i1 - amostra(dur);
+  const hpL = passaAlta(3500);
+  const hpR = passaAlta(3500);
+  for (let i = i0; i < i1; i++) {
+    const p = (i - i0) / (i1 - i0);
+    const env = Math.pow(p, 3) * vol * 0.3;
+    somar(i, hpL(ruido()) * env, hpR(ruido()) * env, 0.2);
+  }
+};
+
+// Descida de ruído logo depois de um impacto.
+const descida = (t, dur = 2, vol = 0.6) => {
+  const i0 = amostra(t);
+  const n = amostra(dur);
+  for (let k = 0; k < n; k++) {
+    const p = k / n;
+    const v = ruido() * Math.pow(1 - p, 2) * vol * 0.12;
+    somar(i0 + k, v, v, 0.5);
+  }
+};
+
 // ---- Arranjo ---------------------------------------------------------------
-// Abertura
+// Abertura: acordes abertos e arpejo, um pulso grave por compasso.
 for (let c = 0; c < 4; c++) {
-  pad(c, 0.06, 500 + c * 250, 700 + c * 250);
-  if (c >= 2) arpejo(c, 0.05 + 0.02 * (c - 2), 2);
-  bumbo(compasso(c), 0.35);
+  pad(c, 0.065, 500 + c * 300, 800 + c * 300);
+  if (c >= 1) arpejo(c, 0.04 + 0.015 * c, 2);
+  bumbo(compasso(c), 0.4);
+  if (c === 2 || c === 3) bumbo(compasso(c, 2.5), 0.25);
 }
-// Subida
-pad(4, 0.06, 1400, 2200);
-pad(5, 0.06, 2200, 3400);
+// Subida para o nome (compasso 4) e para a queda (compasso 6).
+pad(4, 0.07, 1600, 2600);
+pad(5, 0.07, 2600, 4200);
 arpejo(4, 0.08, 4);
 arpejo(5, 0.09, 4);
-for (let k = 0; k < 4; k++) bumbo(compasso(4, k), 0.6);
+gancho(4, 0.045);
+impacto(compasso(4), 0.55);
+for (let k = 0; k < 4; k++) bumbo(compasso(4, k), 0.65);
 rufar(5);
-subida(compasso(4), compasso(6), 1);
+subida(compasso(4, 2), compasso(6), 1);
+pratoReverso(compasso(6));
 
-const queda = (de, ate, { abertos = false, padVol = 0.05 } = {}) => {
-  impacto(compasso(de), 0.7);
+const queda = (de, ate, { abertos = false, padVol = 0.045 } = {}) => {
+  impacto(compasso(de), 0.75);
+  descida(compasso(de), 2, 0.6);
   for (let c = de; c < ate; c++) {
-    bateriaCompleta(c, { abertos });
-    baixo(c);
-    arpejo(c, 0.085, 4);
-    pad(c, padVol, 1600);
-    if ((c - de) % 8 === 0 && c !== de) prato(compasso(c), 0.8);
+    const fimDeFrase = (c - de) % 4 === 3 && c !== ate - 1;
+    bateriaCompleta(c, { abertos, virada: fimDeFrase });
+    baixo(c, 0.16, (c - de) % 2 === 1);
+    stabs(c);
+    arpejo(c, 0.055, 4);
+    gancho(c);
+    pad(c, padVol, 1800);
+    if ((c - de) % 4 === 0 && c !== de) prato(compasso(c), 0.6);
   }
 };
 
 const respiro = (c) => {
-  pad(c, 0.065, 900, 1800);
-  pad(c + 1, 0.065, 1800, 3200);
+  pad(c, 0.07, 900, 2000);
+  pad(c + 1, 0.07, 2000, 3800);
   arpejo(c, 0.07, 2);
-  arpejo(c + 1, 0.08, 4);
+  arpejo(c + 1, 0.085, 4);
+  gancho(c, 0.035);
   rufar(c + 1);
-  subida(compasso(c), compasso(c + 2), 0.9);
+  subida(compasso(c), compasso(c + 2), 1);
+  pratoReverso(compasso(c + 2));
 };
 
 queda(6, 22);
 respiro(22);
-// Groove da empresa: sem palma nos primeiros quatro, mais leve.
-impacto(compasso(24), 0.6);
+// Groove da empresa: mais contido, sem gancho nos primeiros quatro.
+impacto(compasso(24), 0.65);
+descida(compasso(24), 2, 0.5);
 for (let c = 24; c < 32; c++) {
   for (let k = 0; k < 4; k++) {
-    bumbo(compasso(c, k), 0.9);
-    chimbal(compasso(c, k + 0.5), 0.8);
+    bumbo(compasso(c, k), 0.95);
+    chimbal(compasso(c, k + 0.5), 0.85);
   }
+  palma(compasso(c, 1), 0.8);
+  palma(compasso(c, 3), 0.8);
+  ganza(c, 0.6);
+  baixo(c, 0.15, c % 2 === 1);
+  arpejo(c, 0.065, 4);
   if (c >= 28) {
-    palma(compasso(c, 1), 0.8);
-    palma(compasso(c, 3), 0.8);
+    stabs(c, 0.045);
+    gancho(c, 0.05);
   }
-  baixo(c, 0.15);
-  arpejo(c, 0.07, c >= 28 ? 4 : 2);
-  pad(c, 0.05, 1300);
+  pad(c, 0.05, 1500);
 }
 respiro(32);
-queda(34, 42, { abertos: true, padVol: 0.055 });
-// Saída
+queda(34, 42, { abertos: true, padVol: 0.05 });
+// Saída: sem bateria, o gancho sozinho, e a subida para o acento final.
 for (let c = 42; c < 45; c++) {
-  pad(c, 0.065, 1800 - (c - 42) * 300);
-  arpejo(c, 0.07 - (c - 42) * 0.015, 2);
+  pad(c, 0.07, 2000 - (c - 42) * 350);
+  arpejo(c, 0.065 - (c - 42) * 0.012, 2);
+  if (c < 44) gancho(c, 0.04);
 }
-subida(compasso(44), compasso(45), 0.5);
-// Acento final
-impacto(compasso(45), 1);
-bumbo(compasso(45), 1.1);
-for (const [i, m] of [...acordes[1].notas, 48, 67].entries()) {
-  nota(compasso(45), COMPASSO * 1.6, m, { vol: 0.07, ataque: 0.01, saida: 1.8, corte: 3000, corteFim: 900, vozes: 3, pan: (i - 2.5) * 0.2, rev: 0.7, duck: false });
+subida(compasso(44), compasso(45), 0.7);
+pratoReverso(compasso(45), 1.8, 1);
+// Acento final, onde entra o nome Trilhas.
+impacto(compasso(45), 1.1);
+bumbo(compasso(45), 1.15);
+for (const [i, m] of [...acordes[1].notas, 48, 67, 72].entries()) {
+  nota(compasso(45), COMPASSO * 1.6, m, { vol: 0.065, ataque: 0.01, saida: 2, corte: 3600, corteFim: 900, vozes: 3, pan: (i - 3) * 0.2, rev: 0.75, duck: false });
 }
 
 // ---- Reverb (Schroeder) e mixagem --------------------------------------------
@@ -405,7 +479,23 @@ for (let i = 0; i < N; i++) {
   dir[i] += revR[i] * 0.12;
   pico = Math.max(pico, Math.abs(esq[i]), Math.abs(dir[i]));
 }
-const ganho = 1.15 / pico;
+// Compressor de barramento: segura os picos dos impactos e sobe o corpo.
+{
+  const ataque = Math.exp(-1 / (0.005 * TAXA));
+  const soltura = Math.exp(-1 / (0.15 * TAXA));
+  const limiar = pico * Math.pow(10, -14 / 20);
+  let env = 0;
+  for (let i = 0; i < N; i++) {
+    const x = Math.max(Math.abs(esq[i]), Math.abs(dir[i]));
+    env = x > env ? ataque * env + (1 - ataque) * x : soltura * env + (1 - soltura) * x;
+    const g = env > limiar ? Math.pow(env / limiar, 1 / 3.5 - 1) : 1;
+    esq[i] *= g;
+    dir[i] *= g;
+  }
+  pico = 0;
+  for (let i = 0; i < N; i++) pico = Math.max(pico, Math.abs(esq[i]), Math.abs(dir[i]));
+}
+const ganho = 1.3 / pico;
 const limitar = (x) => {
   const a = Math.abs(x);
   return a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
@@ -456,3 +546,45 @@ writeFileSync(
 // Confere a duração com o FFprobe, que a montagem também usa.
 const medida = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wav]).toString().trim();
 console.log(`Trilha em ${wav}: ${medida} s, ${BPM} bpm.`);
+
+// ---- Efeitos sonoros curtos, colocados pela montagem nas ações da tela ------
+const efeito = (nome, dur, gerar) => {
+  const n = amostra(dur);
+  const pcmEf = Buffer.alloc(n * 4);
+  for (let k = 0; k < n; k++) {
+    const [l, r] = gerar(k / TAXA, k);
+    pcmEf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, l)) * 32767), k * 4);
+    pcmEf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, r)) * 32767), k * 4 + 2);
+  }
+  const cab = Buffer.from(cabecalho);
+  cab.writeUInt32LE(36 + pcmEf.length, 4);
+  cab.writeUInt32LE(pcmEf.length, 40);
+  mkdirSync(join(raiz, "assets", "efeitos"), { recursive: true });
+  writeFileSync(join(raiz, "assets", "efeitos", `${nome}.wav`), Buffer.concat([cab, pcmEf]));
+};
+{
+  const bp = passaFaixa(3200, 1.2);
+  efeito("clique", 0.08, (s) => {
+    const v = bp(ruido()) * Math.exp(-s * 140) * 0.9 + Math.sin(2 * Math.PI * 1800 * s) * Math.exp(-s * 90) * 0.25;
+    return [v, v];
+  });
+}
+{
+  const lpL = passaBaixa(1200);
+  const lpR = passaBaixa(1200);
+  efeito("passagem", 0.9, (s) => {
+    const p = s / 0.9;
+    const env = Math.sin(Math.PI * p) ** 2 * 0.5;
+    const pan = (p - 0.5) * 1.2;
+    return [lpL(ruido()) * env * (1 - pan), lpR(ruido()) * env * (1 + pan)];
+  });
+}
+{
+  let fase = 0;
+  efeito("toque", 0.25, (s) => {
+    fase += (2 * Math.PI * (880 + 600 * Math.exp(-s * 40))) / TAXA;
+    const v = Math.sin(fase) * Math.exp(-s * 22) * 0.35;
+    return [v, v];
+  });
+}
+console.log("Efeitos em anuncio/assets/efeitos: clique, passagem, toque.");
