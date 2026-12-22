@@ -13,7 +13,7 @@ import type {
   ModuloId,
   VersaoConteudoId,
 } from "@mind/contrato";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
@@ -160,21 +160,11 @@ export const leitura = (tx: TransacaoComContexto) => {
           posicao: modulo.posicao,
           aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos, blocos }) => {
             const videos = blocos.filter((bloco) => bloco.tipo === "video");
-            const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
-            const paragrafo = blocos
-              .find((bloco) => bloco.tipo === "aplique")
-              ?.conteudo.find((no) => no.tipo === "paragrafo");
             return {
               id,
               titulo,
               tipo,
               duracaoMinutos,
-              perguntaReflexao:
-                reflexao === undefined ? null : reflexao.pergunta,
-              paragrafoAplicacao:
-                paragrafo === undefined
-                  ? null
-                  : paragrafo.trechos.map(({ texto }) => texto).join(""),
               duracaoSegundos:
                 tipo !== "video" || videos.length === 0
                   ? null
@@ -238,6 +228,52 @@ export const leitura = (tx: TransacaoComContexto) => {
 
   return {
     catalogo,
+    atividades: (aulasIds: readonly AulaId[]) =>
+      db
+        .select({
+          aulaId: aulasPublicadas.aulaId,
+          cursoId: cursosPublicados.id,
+          dados: versoesAula.dados,
+        })
+        .from(cursosPublicados)
+        .innerJoin(
+          jornadasConteudo,
+          eq(jornadasConteudo.id, cursosPublicados.jornadaId),
+        )
+        .innerJoin(
+          modulosPublicados,
+          eq(modulosPublicados.cursoId, cursosPublicados.id),
+        )
+        .innerJoin(
+          aulasTopologiaPublicada,
+          eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
+        )
+        .innerJoin(
+          aulasPublicadas,
+          eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
+        )
+        .innerJoin(versoesAula, eq(versoesAula.id, aulasPublicadas.versaoId))
+        .where(inArray(aulasPublicadas.aulaId, aulasIds))
+        .pipe(
+          Effect.map((linhas) =>
+            linhas.map(({ aulaId, cursoId, dados: { blocos } }) => {
+              const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
+              const paragrafo = blocos
+                .find((bloco) => bloco.tipo === "aplique")
+                ?.conteudo.find((no) => no.tipo === "paragrafo");
+              return {
+                aulaId,
+                cursoId,
+                perguntaReflexao:
+                  reflexao === undefined ? null : reflexao.pergunta,
+                paragrafoAplicacao:
+                  paragrafo === undefined
+                    ? null
+                    : paragrafo.trechos.map(({ texto }) => texto).join(""),
+              };
+            }),
+          ),
+        ),
     autorizarMidia: (arquivosIds: readonly ArquivoMidiaId[]) =>
       db
         .select({ dadosAula: versoesAula.dados })
