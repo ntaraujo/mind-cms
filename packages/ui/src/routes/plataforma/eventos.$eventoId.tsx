@@ -75,6 +75,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/componentes/ui/select";
+import { lerTodasAsJornadas, lerTodosOsCursos } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
 import { fimDoEvento, situacaoDoEvento } from "@/lib/eventos";
 import {
@@ -125,12 +126,8 @@ export const Route = createFileRoute("/plataforma/eventos/$eventoId")({
         cliente.identidade.sessaoAtual(undefined, { signal }),
       ),
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
-      executar((signal) =>
-        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-      ),
-      executar((signal) =>
-        cliente.conteudoGestao.listarCursos(undefined, { signal }),
-      ),
+      lerTodasAsJornadas(cliente),
+      lerTodosOsCursos(cliente),
     ]);
     if (!sessao.ok) return sessao;
     if (!empresas.ok) return empresas;

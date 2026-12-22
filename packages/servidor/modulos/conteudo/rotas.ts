@@ -147,8 +147,8 @@ export const criarRotasConteudo = (
     },
     conteudoGestao: {
       listarJornadas: autenticada(g.listarJornadas).handler(
-        ({ context, errors }) =>
-          gerir(context, errors, (op) => op.listarJornadas()),
+        ({ context, errors, input }) =>
+          gerir(context, errors, (op) => op.listarJornadas(input)),
       ),
       criarJornada: autenticada(g.criarJornada).handler(
         ({ context, errors, input }) =>
@@ -164,8 +164,9 @@ export const criarRotasConteudo = (
         ({ context, errors, input }) =>
           gerir(context, errors, (op) => op.excluirJornada(input.jornadaId)),
       ),
-      listarCursos: autenticada(g.listarCursos).handler(({ context, errors }) =>
-        gerir(context, errors, (op) => op.listarCursos()),
+      listarCursos: autenticada(g.listarCursos).handler(
+        ({ context, errors, input }) =>
+          gerir(context, errors, (op) => op.listarCursos(input)),
       ),
       criarCurso: autenticada(g.criarCurso).handler(
         ({ context, errors, input }) =>

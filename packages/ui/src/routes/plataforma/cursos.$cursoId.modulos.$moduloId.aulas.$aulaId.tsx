@@ -79,6 +79,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/componentes/ui/popover";
+import { lerTodasAsJornadas, lerTodosOsCursos } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
 import { formatarDiaEHora, formatarHora, plural } from "@/lib/formato";
 import { situacaoConteudo } from "@/lib/situacao-conteudo";
@@ -110,18 +111,14 @@ const lerAula = async (
         { signal },
       ),
     ),
-    executar((signal) =>
-      cliente.conteudoGestao.listarCursos(undefined, { signal }),
-    ),
+    lerTodosOsCursos(cliente),
     executar((signal) =>
       cliente.conteudoGestao.listarModulos(
         { cursoId: params.cursoId },
         { signal },
       ),
     ),
-    executar((signal) =>
-      cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-    ),
+    lerTodasAsJornadas(cliente),
   ]);
   if (!aulas.ok) return aulas;
   if (!cursos.ok) return cursos;
@@ -153,6 +150,8 @@ const lerAula = async (
 export const Route = createFileRoute(
   "/plataforma/cursos/$cursoId/modulos/$moduloId/aulas/$aulaId",
 )({
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: async ({ context: { cliente }, params }) => {
     const cursoId = cursoIdSchema.safeParse(params.cursoId);
     const moduloId = moduloIdSchema.safeParse(params.moduloId);
