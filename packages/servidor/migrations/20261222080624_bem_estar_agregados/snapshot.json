@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d9197443-9336-4e5b-958d-413bfa869a32",
+  "prevIds": [
+    "656cc5ee-7852-4462-bfdc-02035c07af0f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bem_estar_questionarios"
+      ],
+      "writes": [
+        "s|pol|public.bem_estar_questionarios.bem_estar_questionario_agregador",
+        "n|pol|public.bem_estar_questionarios.bem_estar_questionario_agregador",
+        "e|pol|public.bem_estar_questionarios.bem_estar_questionario_agregador"
+      ],
+      "reads": [
+        "n|tbl|public.bem_estar_questionarios",
+        "n|sch|public",
+        "n|role|bem_estar_agregador",
+        "e|rls|public.bem_estar_questionarios"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bem_estar_questionarios",
+        "name": "bem_estar_questionario_agregador",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "bem_estar_agregador"
+        ],
+        "using": "\"bem_estar_questionarios\".\"empresa_id\" = current_setting('app.empresa_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}
