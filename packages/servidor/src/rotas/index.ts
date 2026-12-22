@@ -3,6 +3,7 @@ import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-serv
 import {
   contrato,
   FalhaEmissaoMidia,
+  AutorizacaoCatalogoIndisponivel,
   FalhaResolucaoExclusaoTitular,
   type ClienteContrato,
   type ContextoAutenticado,
@@ -258,8 +259,7 @@ export const criarRouter = (
           }),
           { context: { capacidadeServico: null } },
         ).conteudo.autorizarMidia({ arquivosIds: [arquivoId] }, { signal }),
-      catch: (cause) =>
-        new Error("Falha na autorização de Conteúdo", { cause }),
+      catch: (causa) => new AutorizacaoCatalogoIndisponivel({ causa }),
     }).pipe(
       Effect.map((autorizados) =>
         autorizados.includes(arquivoId) ? "aprovada" : "negada",

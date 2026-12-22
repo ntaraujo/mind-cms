@@ -130,7 +130,11 @@ export const registroArquivoMidiaSchema = z.discriminatedUnion("escopo", [
 ]);
 export type RegistroArquivoMidia = z.infer<typeof registroArquivoMidiaSchema>;
 
-export type DecisaoCatalogoMidia = "aprovada" | "negada" | "indisponivel";
+export type DecisaoCatalogoMidia = "aprovada" | "negada";
+
+export class AutorizacaoCatalogoIndisponivel extends Data.TaggedError(
+  "AutorizacaoCatalogoIndisponivel",
+)<{ readonly causa: unknown }> {}
 
 export const pedirUrlLeituraEntradaSchema = z.strictObject({
   arquivoId: arquivoMidiaIdSchema,

@@ -1,4 +1,8 @@
-import { contrato, errosLeituraMidia, type EmpresaId } from "@mind/contrato";
+import {
+  AutorizacaoCatalogoIndisponivel,
+  contrato,
+  type EmpresaId,
+} from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -6,7 +10,6 @@ import { exigir, type criarDefinidores } from "../../src/rotas/contexto";
 import type { criarServicoBanco } from "../../src/banco/servico";
 import {
   confirmarEnvio,
-  AutorizacaoCatalogoIndisponivel,
   MidiaJaConfirmada,
   MidiaNaoEncontrada,
   MetadadosMidiaInvalidos,
@@ -128,11 +131,7 @@ export const criarRotasMidia = (
                 ),
                 Effect.mapError((cause) => {
                   if (cause instanceof AutorizacaoCatalogoIndisponivel) {
-                    return new ORPCError("AUTORIZACAO_CATALOGO_INDISPONIVEL", {
-                      ...errosLeituraMidia.AUTORIZACAO_CATALOGO_INDISPONIVEL,
-                      defined: true,
-                      cause,
-                    });
+                    return errors.AUTORIZACAO_CATALOGO_INDISPONIVEL({ cause });
                   }
                   if (cause instanceof MidiaNaoEncontrada) {
                     return errors.NAO_ENCONTRADO({ cause });
