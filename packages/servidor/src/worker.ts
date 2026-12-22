@@ -427,6 +427,14 @@ class FalhaDocumentoSelo extends Data.TaggedError("FalhaDocumentoSelo")<{
   readonly causa: unknown;
 }> {}
 
+const responderFalhaSelo = (
+  etapa: "documento" | "imagem" | "leitura",
+  prazo: boolean,
+) =>
+  Console.error("Falha ao servir selo", { etapa, prazo }).pipe(
+    Effect.as(new Response(null, { status: prazo ? 504 : 503 })),
+  );
+
 /**
  * A página pública do selo com a prévia para LinkedIn e afins: o documento
  * da interface ganha as tags com os dados do selo. Se a leitura falhar, o
@@ -437,14 +445,16 @@ export const atenderPreviaSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  documento: () => Response | Promise<Response>,
+  documento: (pedido: Request) => Response | Promise<Response>,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const [leitura, pagina] = yield* Effect.all(
         [
           buscarSelo(env, codigoSelo),
-          Effect.tryPromise(() => Promise.resolve(documento())).pipe(
+          Effect.tryPromise((signal) =>
+            Promise.resolve(documento(new Request(request, { signal }))),
+          ).pipe(
             Effect.timeout("30 seconds"),
             Effect.mapError((causa) => new FalhaDocumentoSelo({ causa })),
           ),
@@ -452,7 +462,10 @@ export const atenderPreviaSelo = (
         { concurrency: 2 },
       );
       if (leitura.tipo === "falhou") {
-        console.error("Prévia do selo sem dados", { tipo: leitura.causa.tipo });
+        yield* Console.error("Prévia do selo sem dados", {
+          tipo: leitura.causa.tipo,
+          prazo: Cause.isTimeoutError(leitura.causa.causa),
+        });
         return pagina;
       }
       return comPreviaDoSelo(
@@ -460,7 +473,12 @@ export const atenderPreviaSelo = (
         new URL(request.url),
         leitura.tipo === "encontrado" ? leitura.selo : null,
       );
-    }),
+    }).pipe(
+      Effect.catch(({ causa }) =>
+        responderFalhaSelo("documento", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 /** O cache da borda (fronteira em Promise) falhou. */
@@ -498,7 +516,7 @@ export const atenderImagemSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  aoTerminar: (tarefa: Effect.Effect<void, FalhaCacheSelo>) => void,
+  aoTerminar: (tarefa: Effect.Effect<void>) => void,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
@@ -510,8 +528,10 @@ export const atenderImagemSelo = (
         return new Response(null, { status: 404 });
       }
       if (leitura.tipo === "falhou") {
-        console.error("Imagem do selo sem dados", { tipo: leitura.causa.tipo });
-        return new Response(null, { status: 503 });
+        return yield* responderFalhaSelo(
+          "leitura",
+          Cause.isTimeoutError(leitura.causa.causa),
+        );
       }
       const png = yield* pngDoSelo(leitura.selo).pipe(
         Effect.timeout("10 seconds"),
@@ -534,12 +554,17 @@ export const atenderImagemSelo = (
             Effect.mapError(
               (causa) => new FalhaCacheSelo({ etapa: "gravar", causa }),
             ),
-            Effect.tapError(registrarFalhaCache),
+            Effect.catch(registrarFalhaCache),
           ),
         );
       }
       return resposta;
-    }),
+    }).pipe(
+      Effect.catch((causa) =>
+        responderFalhaSelo("imagem", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.

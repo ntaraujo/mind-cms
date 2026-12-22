@@ -26,8 +26,8 @@ export default {
         ? atenderImagemSelo(request, env, selo.codigoSelo, (tarefa) =>
             ctx.waitUntil(Effect.runPromise(tarefa)),
           )
-        : atenderPreviaSelo(request, env, selo.codigoSelo, () =>
-            interfaceSSR.fetch(request),
+        : atenderPreviaSelo(request, env, selo.codigoSelo, (pedido) =>
+            interfaceSSR.fetch(pedido),
           );
     }
     if (
