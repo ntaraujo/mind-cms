@@ -174,6 +174,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz)**: "Configura o CI então para que tudo que cair na main seja publicado."
 - **Saída**: `.github/workflows/deploy.yml` (typecheck e `alchemy deploy` no stage do deploy manual, um por vez, segredos do GitHub), seção 8 do `docs/deploy.md` e a regra de CI do `AGENTS.md` atualizada. Migrations seguem manuais.
 
+## 2026-12-22 · Justificativa de curso obrigatório (#256)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: retirar a atribuição presumida à empresa quando falta texto visível.
+- **Saída**: o motivo apresenta o prazo e o texto escolhido quando disponível.
+
 ## 2026-12-21 · Ajustes da plataforma revisando o mock
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com Nathan revisando o mock por voz.
