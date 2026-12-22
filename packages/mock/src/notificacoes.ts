@@ -85,7 +85,7 @@ type LerLembrete =
 export interface PortasNotificacoesMock extends LeiturasNotificacoes {
   readonly saida: Pick<
     SaidaEventos,
-    "eventos" | "ouvir" | "ouvirAssincrono" | "registrarNotificacao"
+    "eventos" | "registrarNotificacao"
   >;
   readonly comDadosDeEntrega: (
     evento: FatoEntrega,
@@ -306,7 +306,6 @@ export const criarMockNotificacoes = (
     }
     return undefined;
   };
-  saida.ouvir(excluir);
 
   const processar = (
     evento: FatoEntrega,
@@ -481,7 +480,6 @@ export const criarMockNotificacoes = (
         return Effect.void;
     }
   };
-  saida.ouvirAssincrono(receber);
 
   const naoLidas = (contexto: ContextoAutenticado) =>
     caixaDe(contexto.empresaId, contexto.usuarioId).itens.filter(
@@ -550,6 +548,9 @@ export const criarMockNotificacoes = (
   };
   return Effect.forEach(saida.eventos, iniciar, { discard: true }).pipe(
     Effect.as({
+      excluir,
+      consumir,
+      router: {
       registrarAparelho: autenticada(rotas.registrarAparelho).handler(
         ({ context, input }) => {
           const aparelhos = caixaDe(
@@ -738,6 +739,7 @@ export const criarMockNotificacoes = (
           return streamToEventIterator(Stream.toReadableStream(avisos));
         },
       ),
+      },
     }),
   );
 };

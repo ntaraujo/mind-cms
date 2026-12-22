@@ -121,7 +121,6 @@ export const criarMockBemEstar = (
     }
   };
   for (const evento of saida.eventos) consumir(evento);
-  saida.ouvir(consumir);
 
   const momentoPendente = ({
     empresaId,
@@ -158,7 +157,7 @@ export const criarMockBemEstar = (
         recurso: `bemEstar.${recurso}`,
       },
     });
-  return {
+  const router = {
     minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
       ({ context, errors }) =>
         Effect.runPromise(
@@ -394,4 +393,5 @@ export const criarMockBemEstar = (
         ),
     ),
   };
+  return { router, consumir };
 };

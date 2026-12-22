@@ -1,0 +1,105 @@
+import type { EventoDominio } from "./eventos";
+
+type Tipo = EventoDominio["tipo"];
+type Modulo =
+  | "privacidade"
+  | "metricas"
+  | "integracoes"
+  | "tutor"
+  | "progresso"
+  | "recomendacao"
+  | "notificacoes"
+  | "bemEstar"
+  | "conteudo"
+  | "eventosAoVivo";
+
+const assinatura = <
+  const E extends "individual" | "empresa" | "alvo",
+  const W extends readonly Modulo[],
+  const S extends readonly Modulo[],
+  const A extends readonly Modulo[],
+  const P extends readonly `${"worker" | "mock" | "ambos"}:${Modulo}`[],
+>(
+  escopo: E,
+  worker: W,
+  sincronas: S,
+  assincronas: A,
+  pendentes: P,
+) =>
+  Object.freeze({
+    escopo,
+    worker: Object.freeze(worker),
+    sincronas: Object.freeze(sincronas),
+    assincronas: Object.freeze(assincronas),
+    pendentes: Object.freeze(pendentes),
+  });
+
+export const assinaturasEventos = Object.freeze({
+  "usuario.criado": assinatura("individual", [], ["progresso"], [], []),
+  "configuracao.alterada": assinatura("alvo", [], [], [], ["ambos:recomendacao"]),
+  "titular.pedido_criado": assinatura("individual", [], [], [], []),
+  "titular.pedido_atendido": assinatura("individual", [], [], [], []),
+  "usuario.removido": assinatura(
+    "individual", ["privacidade"], ["privacidade", "recomendacao"], [],
+    ["worker:recomendacao", "ambos:bemEstar"],
+  ),
+  "privacidade.exclusao_solicitada": assinatura(
+    "individual", [],
+    ["progresso", "recomendacao", "eventosAoVivo", "tutor", "bemEstar", "notificacoes"],
+    [], ["worker:recomendacao", "worker:bemEstar", "worker:progresso", "worker:eventosAoVivo", "worker:tutor", "worker:notificacoes"],
+  ),
+  "privacidade.marcador_expurgo_agendado": assinatura("individual", [], [], [], []),
+  "auditoria.registro_solicitado": assinatura("empresa", ["privacidade"], ["privacidade"], [], []),
+  "aula.publicada": assinatura("empresa", ["tutor", "integracoes"], [], ["tutor"], []),
+  "curso.publicado": assinatura("empresa", [], [], [], []),
+  "matricula.criada": assinatura("individual", ["metricas", "recomendacao", "integracoes"], [], ["recomendacao"], []),
+  "aula.iniciada": assinatura("individual", ["metricas", "integracoes"], [], [], []),
+  "aula.concluida": assinatura(
+    "individual", ["metricas", "recomendacao", "notificacoes", "integracoes"],
+    [], ["recomendacao", "notificacoes"], [],
+  ),
+  "curso.concluido": assinatura("individual", ["metricas", "recomendacao"], [], ["recomendacao"], []),
+  "trilha.concluida": assinatura("individual", ["recomendacao", "integracoes"], ["bemEstar"], ["recomendacao"], ["worker:bemEstar"]),
+  "reflexao.enviada": assinatura("individual", ["integracoes"], [], [], ["ambos:bemEstar"]),
+  "certificado.emitido": assinatura("individual", [], [], [], []),
+  "presenca.registrada": assinatura("individual", ["progresso", "metricas", "integracoes"], [], ["progresso"], []),
+  "inscricao.confirmada": assinatura("individual", ["metricas", "notificacoes"], [], ["notificacoes"], []),
+  "evento.agendado": assinatura("empresa", [], [], ["notificacoes"], ["ambos:recomendacao", "worker:notificacoes"]),
+  "gravacao.anexada": assinatura("empresa", [], [], [], ["ambos:conteudo"]),
+  "documento_apoio.publicado": assinatura("empresa", ["tutor"], [], ["tutor"], []),
+  "tutor.respondido": assinatura("individual", ["metricas"], [], [], []),
+  "checkin.respondido": assinatura("individual", ["integracoes"], [], [], []),
+  "sinal.recebido": assinatura("individual", ["recomendacao"], [], ["recomendacao"], []),
+  "prioridade.definida": assinatura("individual", ["notificacoes"], [], ["notificacoes"], []),
+  "notificacao.enviada": assinatura("individual", [], [], [], []),
+  "empresa.criada": assinatura("empresa", [], [], [], []),
+  "pacote.alterado": assinatura("empresa", [], [], [], []),
+  "midia.enviada": assinatura("empresa", [], [], [], []),
+} satisfies {
+  [T in Tipo]: ReturnType<typeof assinatura> & {
+    escopo: T extends "configuracao.alterada" ? "alvo" : "empresa" | "individual";
+  };
+});
+
+type Catalogo = typeof assinaturasEventos;
+type Canal = "worker" | "sincronas" | "assincronas";
+export type ConsumidorDoCanal<C extends Canal> = Catalogo[Tipo][C][number];
+export type ConsumidorRecebimento = ConsumidorDoCanal<"worker">;
+export type TopicosDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>> = {
+  [T in Tipo]: N extends Catalogo[T][C][number] ? T : never;
+}[Tipo];
+
+export const obrigacoesDoEvento = (evento: EventoDominio) =>
+  assinaturasEventos[evento.tipo].worker;
+
+export const escopoDoEvento = (evento: EventoDominio) =>
+  evento.tipo === "configuracao.alterada"
+    ? evento.payload.alvo.camada
+    : assinaturasEventos[evento.tipo].escopo;
+
+export type EventoPorTopico = {
+  [T in Tipo]: Extract<EventoDominio, { tipo: T }>;
+};
+export type FatoDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>> =
+  EventoPorTopico[TopicosDoConsumidor<C, N>];
+

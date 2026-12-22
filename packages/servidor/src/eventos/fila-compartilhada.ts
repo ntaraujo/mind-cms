@@ -4,14 +4,13 @@ import {
   type EventoDominio,
   type TarefaWebhook,
 } from "@mind/contrato";
-import { Effect, Exit, Redacted, Result } from "effect";
+import { Effect, Redacted, Result } from "effect";
 
 import {
   executarTentativaWebhook,
   TentativaWebhookAtiva,
   type EnviarWebhook,
 } from "../../modulos/integracoes/entrega";
-import { gravarEntregasDoEvento } from "../../modulos/integracoes/consumidor";
 import { publicarEntregas } from "../../modulos/integracoes/fila";
 import { ServicoBanco, type BancoComContexto } from "../banco/servico";
 import {
@@ -20,7 +19,7 @@ import {
   primeiraReentrega,
   prazoDaPublicacaoFalha,
   registrarRecebimentos,
-  type ConsumidorEvento,
+  type ConsumidoresWorker,
   type ResultadoSecundarioConfirmado,
 } from "./consumidor";
 import type { criarReceptorDesfechos } from "./publicador";
@@ -34,7 +33,7 @@ export type MensagemFilaCompartilhada = Pick<
 export interface DependenciasFilaCompartilhada {
   readonly banco: BancoComContexto;
   readonly fila: Pick<Queue<CorpoFilaCompartilhada>, "send">;
-  readonly consumidores: readonly ConsumidorEvento[];
+  readonly consumidores: ConsumidoresWorker;
   readonly aposCommit: Parameters<typeof registrarRecebimentos>[2];
   readonly despertar: Parameters<typeof registrarRecebimentos>[3];
   readonly enviarWebhook: EnviarWebhook;
@@ -80,37 +79,10 @@ export const criarConsumidorFilaCompartilhada = ({
   const dominio = (mensagem: MensagemFilaCompartilhada) =>
     registrarRecebimentos(
       [mensagem.body],
-      [
-        { nome: "integracoes", consumir: gravarEntregasDoEvento },
-        ...consumidores,
-      ],
-      (evento, concluidos) =>
-        Effect.gen(function* () {
-          const efeitos = yield* Effect.all(
-            [
-              Effect.exit(Effect.suspend(() => aposCommit(evento, concluidos))),
-              Effect.exit(
-                Effect.suspend(() =>
-                  concluidos.includes("integracoes")
-                    ? publicarEntregas(banco, fila, evento)
-                    : Effect.void,
-                ),
-              ),
-            ],
-            { concurrency: "unbounded" },
-          );
-          const falhas = efeitos.flatMap((resultado) =>
-            Exit.isFailure(resultado) ? [resultado.cause] : [],
-          );
-          if (falhas.length > 0) {
-            const agregado = new AggregateError(
-              falhas,
-              "Falhas nas notificações pós-commit",
-            );
-            return yield* Effect.fail(agregado);
-          }
-        }),
+      consumidores,
+      aposCommit,
       despertar,
+      (evento) => publicarEntregas(banco, fila, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
 
   return (mensagem: MensagemFilaCompartilhada) =>

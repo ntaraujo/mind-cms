@@ -33,7 +33,6 @@ type EventoRespondido = Extract<EventoDominio, { tipo: "tutor.respondido" }>;
 type Fase = Extract<MensagemTutor, { tipo: "etapa" }>["fase"];
 
 export interface FronteirasTutorMock {
-  readonly ouvir: SaidaEventos["ouvir"];
   readonly mascarar: (
     contexto: ContextoAutenticado,
     texto: string,
@@ -307,8 +306,7 @@ export const criarRotasTutorMock = (
     };
     agendar();
   };
-  fronteiras.ouvir((evento) => {
-    if (evento.tipo !== "privacidade.exclusao_solicitada") return;
+  const excluir = (evento: Extract<EventoDominio, { tipo: "privacidade.exclusao_solicitada" }>): undefined => {
     const chave = JSON.stringify([evento.empresa, evento.payload.usuarioId]);
     const conversas = fronteiras.historico.valor.get(chave);
     if (conversas !== undefined) {
@@ -317,7 +315,7 @@ export const criarRotasTutorMock = (
       }
     }
     perguntasPorTitular.delete(chave);
-  });
+  };
 
   const conversasDe = (contexto: ContextoAutenticado) => {
     const chave = chaveDoTitular(contexto);
@@ -664,7 +662,7 @@ export const criarRotasTutorMock = (
       { bufferSize: 1, strategy: "suspend" },
     );
 
-  return {
+  const router = {
     buscarCursos: autenticada(contrato.tutor.buscarCursos).handler(
       ({ input, context, errors }) =>
         Effect.runPromise(
@@ -844,4 +842,5 @@ export const criarRotasTutorMock = (
         ),
     ),
   };
+  return { router, excluir };
 };

@@ -88,14 +88,7 @@ export const eventosSaida = pgTable.withRLS(
   ],
 );
 
-export type ConsumidorRecebimento =
-  | "privacidade"
-  | "metricas"
-  | "integracoes"
-  | "tutor"
-  | "progresso"
-  | "recomendacao"
-  | "notificacoes";
+export type ConsumidorRecebimento = import("@mind/contrato").ConsumidorRecebimento;
 
 export const eventosRecebidos = pgTable.withRLS(
   "eventos_recebidos",

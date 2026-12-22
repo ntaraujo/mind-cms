@@ -1,9 +1,7 @@
 import { Data, Effect } from "effect";
-import type { EventoDominio } from "@mind/contrato";
 
 import {
   consumirNotificacao,
-  ehNotificacaoIndividual,
 } from "../../modulos/notificacoes/consumidor";
 import type { RepositorioNotificacoes } from "../../modulos/notificacoes/portas";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
@@ -13,20 +11,13 @@ export class AutorizacaoNotificacoesInvalida extends Data.TaggedError(
   "AutorizacaoNotificacoesInvalida",
 )<{}> {}
 
-export class FatoNaoTratadoNotificacoes extends Data.TaggedError(
-  "FatoNaoTratadoNotificacoes",
-)<{ readonly tipo: EventoDominio["tipo"] }> {}
-
 export const criarConsumidorNotificacoes = (
   repositorio: RepositorioNotificacoes,
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
-): ConsumidorEvento => ({
+): ConsumidorEvento<"notificacoes"> => ({
   nome: "notificacoes",
   consumir: (transacao, evento, executarComoServico) => {
-    if (!ehNotificacaoIndividual(evento)) {
-      return Effect.fail(new FatoNaoTratadoNotificacoes({ tipo: evento.tipo }));
-    }
     return executarComoServico("notificacoes", (autorizacao) =>
       Effect.gen(function* () {
         const capacidade = autorizacao.contexto.capacidadeServico;

@@ -155,15 +155,14 @@ export const criarMockEventosAoVivo = (
     em: Date,
     fato: FatoEventosAoVivo,
   ) => saida.registrar(empresaId, em, fato);
-  saida.ouvir((evento) => {
-    if (evento.tipo !== "privacidade.exclusao_solicitada") return;
+  const excluir = (evento: FatoDoConsumidor<"sincronas", "eventosAoVivo">): undefined => {
     const { usuarioId } = evento.payload;
     ingressos = ingressos.filter(
       (item) =>
         item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
     );
     presencas.removerTitular(evento.empresa, usuarioId);
-  });
+  };
   const sessoesDoEvento = ({ empresaId, resumo }: EventoMock) =>
     sessoes.filter(
       (item) =>
@@ -711,5 +710,6 @@ export const criarMockEventosAoVivo = (
         ),
     ),
   };
-  return router;
+  return { router, excluir };
 };
+import type { FatoDoConsumidor } from "@mind/contrato";
