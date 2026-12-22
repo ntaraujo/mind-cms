@@ -1,4 +1,5 @@
 import type { EventoDominio } from "./eventos";
+import type { UsuarioId } from "./ids";
 
 type Tipo = EventoDominio["tipo"];
 type Modulo =
@@ -93,7 +94,10 @@ export type TopicosDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>>
   [T in Tipo]: N extends Catalogo[T][C][number] ? T : never;
 }[Tipo];
 
-type Alteracao = Extract<EventoDominio, { tipo: "configuracao.alterada" }>;
+export type EventoPorTopico = {
+  [T in Tipo]: Extract<EventoDominio, { tipo: T }>;
+};
+type Alteracao = EventoPorTopico["configuracao.alterada"];
 type AtribuicaoNominal = Exclude<Alteracao, { empresa: null }> & {
   payload: {
     alvo: Extract<Alteracao["payload"]["alvo"], { camada: "aluno" }>;
@@ -107,8 +111,7 @@ const atribuicaoNominal = (evento: Alteracao): evento is AtribuicaoNominal =>
     evento.payload.chave === "trilhaObrigatoria");
 
 export const assinaturaDoEvento = (evento: EventoDominio) => {
-  const assinatura = assinaturasEventos[evento.tipo];
-  if (evento.tipo !== "configuracao.alterada") return assinatura;
+  if (evento.tipo !== "configuracao.alterada") return assinaturasEventos[evento.tipo];
   const configuracao = assinaturasEventos[evento.tipo];
   if (evento.payload.alvo.camada !== "aluno") return configuracao.coletivo;
   return atribuicaoNominal(evento) ? configuracao : configuracao.outraChave;
@@ -122,13 +125,13 @@ export const escopoDoEvento = (evento: EventoDominio) =>
     ? evento.payload.alvo.camada
     : assinaturasEventos[evento.tipo].escopo;
 
-export type EventoPorTopico = {
+export type FatoAssinadoPorTopico = {
   [T in Tipo]: T extends "configuracao.alterada"
     ? AtribuicaoNominal
-    : Extract<EventoDominio, { tipo: T }>;
+    : EventoPorTopico[T];
 };
 export type FatoDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>> =
-  EventoPorTopico[TopicosDoConsumidor<C, N>];
+  FatoAssinadoPorTopico[TopicosDoConsumidor<C, N>];
 
 export const fatoNominalRecomendacao = (
   fato: EventoDominio,
@@ -141,6 +144,9 @@ export const fatoNominalRecomendacao = (
   (fato.tipo === "configuracao.alterada" && atribuicaoNominal(fato));
 
 export const titularDoFato = (
-  fato: AtribuicaoNominal | Extract<EventoDominio, { payload: { usuarioId: string } }>,
-) => fato.tipo === "configuracao.alterada" ? fato.payload.alvo.alunoId : fato.payload.usuarioId;
+  fato: AtribuicaoNominal | Extract<EventoDominio, { payload: { usuarioId: UsuarioId } }>,
+) =>
+  fato.tipo === "configuracao.alterada"
+    ? fato.payload.alvo.alunoId
+    : fato.payload.usuarioId;
 
