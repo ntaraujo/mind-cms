@@ -186,3 +186,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
 - **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
 - **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
+
+## 2026-12-22 · Selo da demonstração e curso novo na lista
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, pela autorização do Nathan para mesclar melhorias.
+- **Prompt do coordenador (resumo fiel)**: corrigir o cartão do certificado que estoura a largura no Progresso em 375, conferindo se o código do selo vem mal formado na origem, e garantir que um curso recém-criado apareça na lista mesmo numa jornada com mais de 12 cursos.
+- **Saída**: o mock e o seed passam a gerar selos de demonstração no formato curto (`TRL-DEMO-…`, derivado da chave de antes), o texto do selo quebra em qualquer ponto, e a lista de cursos lê as páginas da jornada até achar os cursos criados na aba.
