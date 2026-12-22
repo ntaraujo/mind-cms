@@ -5,14 +5,37 @@ import {
   type ContextoAutenticado,
 } from "@mind/contrato";
 import { Effect } from "effect";
-import type { BancoComContexto } from "../../src/banco/servico";
+import type {
+  BancoComContexto,
+  TransacaoComContexto,
+} from "../../src/banco/servico";
 import type { FalhaProgresso } from "./portas";
 
-export const auditarLeituraProgresso = (
+/** O registro da leitura sensível, gravado na transação da própria leitura. */
+export const registrarLeituraProgresso = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+  rota: "doAluno" | "minhasReflexoes",
+) =>
+  tx.registrarEvento({
+    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+    tipo: "auditoria.registro_solicitado",
+    versao: 1,
+    empresa: contexto.empresaId,
+    ocorridoEm: new Date().toISOString(),
+    payload: {
+      usuarioId: contexto.usuarioId,
+      acao: "leitura_sensivel",
+      recurso: contrato.progresso[rota][marcaAuditoria].recurso,
+    },
+  });
+
+/** A negativa fica registrada sozinha e falha com o motivo. */
+export const auditarNegativaProgresso = (
   banco: BancoComContexto,
   contexto: ContextoAutenticado,
   rota: "doAluno" | "minhasReflexoes",
-  negacao: FalhaProgresso | null,
+  negacao: FalhaProgresso,
 ) =>
   Effect.gen(function* () {
     const politica = contrato.progresso[rota][marcaAuditoria];
@@ -26,20 +49,19 @@ export const auditarLeituraProgresso = (
           ocorridoEm: new Date().toISOString(),
           payload: {
             usuarioId: contexto.usuarioId,
-            acao: negacao === null ? "leitura_sensivel" : "acesso_negado",
+            acao: "acesso_negado",
             recurso: politica.recurso,
           },
         }),
       )
       .pipe(
-        Effect.mapError((erro) =>
-          negacao === null
-            ? erro
-            : new AggregateError(
-                [negacao, erro],
-                "Falha ao auditar acesso negado",
-              ),
+        Effect.mapError(
+          (erro) =>
+            new AggregateError(
+              [negacao, erro],
+              "Falha ao auditar acesso negado",
+            ),
         ),
       );
-    if (negacao !== null) return yield* negacao;
+    return yield* negacao;
   });

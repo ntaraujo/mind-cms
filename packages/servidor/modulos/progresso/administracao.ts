@@ -3,7 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
-import { auditarLeituraProgresso } from "./auditoria";
+import {
+  auditarNegativaProgresso,
+  registrarLeituraProgresso,
+} from "./auditoria";
 import type { DependenciasLeituraProgresso } from "./leitura";
 import { FalhaProgresso } from "./portas";
 import { aulas, matriculas } from "./schema";
@@ -44,9 +47,18 @@ export const criarLerProgressoAdmin =
                 causa: new Error("Aluno não pertence à empresa"),
               })
             : null;
-        yield* auditarLeituraProgresso(banco, contexto, "doAluno", negacao);
+        if (negacao !== null) {
+          return yield* auditarNegativaProgresso(
+            banco,
+            contexto,
+            "doAluno",
+            negacao,
+          );
+        }
         const resultado = yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
+            // O registro entra antes do escopo administrativo da leitura.
+            yield* registrarLeituraProgresso(tx, contexto, "doAluno");
             const escopo = `progresso-admin:${usuarioId}`;
             yield* tx.consultas.execute(
               sql`select set_config('app.escopo', ${escopo}, true)`,

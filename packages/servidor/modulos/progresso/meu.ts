@@ -1,4 +1,7 @@
-import { auditarLeituraProgresso } from "./auditoria";
+import {
+  auditarNegativaProgresso,
+  registrarLeituraProgresso,
+} from "./auditoria";
 import type {
   AulaId,
   Certificado,
@@ -164,16 +167,22 @@ export const criarLerMinhasReflexoes =
               tipo: "sem_permissao",
               causa: new Error("A leitura pertence ao aluno"),
             });
-        yield* auditarLeituraProgresso(
-          banco,
-          contexto,
-          "minhasReflexoes",
-          negacao,
-        );
+        if (negacao !== null) {
+          return yield* auditarNegativaProgresso(
+            banco,
+            contexto,
+            "minhasReflexoes",
+            negacao,
+          );
+        }
         const linhas = yield* banco.executar(contexto, (tx) =>
-          criarRepositorioProgresso(tx, contexto).paginarReflexoes(
-            aulaId,
-            pagina,
+          registrarLeituraProgresso(tx, contexto, "minhasReflexoes").pipe(
+            Effect.andThen(
+              criarRepositorioProgresso(tx, contexto).paginarReflexoes(
+                aulaId,
+                pagina,
+              ),
+            ),
           ),
         );
         const itens = linhas.slice(0, pagina.limite);
