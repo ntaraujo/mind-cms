@@ -253,7 +253,9 @@ export const criarMockPrivacidade = (
     auditoria.push({
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
       empresaId: contexto.empresaId,
-      usuarioId: contexto.usuarioId,
+      usuarioId: removidos.get(contexto.empresaId)?.has(contexto.usuarioId)
+        ? null
+        : contexto.usuarioId,
       acao,
       recurso,
       origem: "rota_privacidade",
@@ -515,8 +517,14 @@ export const criarMockPrivacidade = (
                 atual.empresaId !== context.empresaId
               )
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
-              if (removidos.get(context.empresaId)?.has(context.usuarioId))
+              if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+                auditar(
+                  context,
+                  "acesso_negado",
+                  "privacidade.registrarConsentimento",
+                );
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
               const registro = {
                 ...input,
                 id: consentimentoIdSchema.parse(crypto.randomUUID()),
@@ -533,7 +541,11 @@ export const criarMockPrivacidade = (
         ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
-      ({ context, input }) => {
+      ({ context, input, errors }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+          auditar(context, "acesso_negado", "privacidade.criarPedidoTitular");
+          return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        }
         const criadoEm = new Date();
         const pedido = {
           id: pedidoTitularIdSchema.parse(crypto.randomUUID()),

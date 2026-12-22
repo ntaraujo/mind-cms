@@ -18,6 +18,7 @@ import {
 import { registrarAuditoriaServico } from "./auditoria-servico";
 import {
   AcessoNegado,
+  auditarRecusaTitularRemovido,
   EscopoAuditoriaNaoEncontrado,
   lerAuditoria,
   type ConsultarEmpresaParaAuditoria,
@@ -97,7 +98,11 @@ export const criarRotasPrivacidade = (
           executar(
             registrarConsentimento(context, input).pipe(
               Effect.catchTag("TitularRemovido", (cause) =>
-                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+                auditarRecusaTitularRemovido(
+                  context,
+                  "privacidade.registrarConsentimento",
+                  errors.SEM_PERMISSAO({ cause }),
+                ),
               ),
             ),
           ),
@@ -109,7 +114,11 @@ export const criarRotasPrivacidade = (
           executar(
             criarPedidoTitular(context, input, prazos).pipe(
               Effect.catchTag("TitularRemovido", (cause) =>
-                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+                auditarRecusaTitularRemovido(
+                  context,
+                  "privacidade.criarPedidoTitular",
+                  errors.SEM_PERMISSAO({ cause }),
+                ),
               ),
             ),
           ),
