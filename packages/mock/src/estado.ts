@@ -31,11 +31,7 @@ import type { AcervoMock } from "./conteudo-dados";
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
 import type { criarDadosCursos } from "./dados/membros-dashboard";
 import type { EmpresasMock } from "./empresas";
-import {
-  criarCelulaEstadoProgresso,
-  type ConteudoEvento,
-  type SaidaEventos,
-} from "./saida";
+import { type ConteudoEvento, type SaidaEventos } from "./saida";
 import { META_SEMANAL_PADRAO, type UsuarioMock } from "./dados/contas";
 
 interface RegistroAula {
@@ -181,7 +177,9 @@ type MatriculaMock = {
 export class EstadoProgresso {
   readonly #catalogo: Catalogo;
   readonly #cursosDashboard: ReturnType<typeof criarDadosCursos>;
-  readonly #celula = criarCelulaEstadoProgresso();
+  readonly #celula: { valor: ProjecaoProgressoMock } = {
+    valor: { alunos: new Map(), sequencia: 0, presencasRecebidas: new Set() },
+  };
   readonly #saida: SaidaEventos;
   readonly #cursosPublicadosDaJornada: AcervoMock["cursosPublicadosDaJornada"];
 
@@ -264,10 +262,10 @@ export class EstadoProgresso {
       const presencasRecebidas = new Set(anterior.presencasRecebidas);
       presencasRecebidas.add(evento.id);
       if (aluno.aulas.get(aulaId)?.situacao === "concluida") {
-        this.#saida.registrarLote([], this.#celula, {
+        this.#celula.valor = {
           ...anterior,
           presencasRecebidas,
-        });
+        };
         return;
       }
       const agora = new Date(evento.ocorridoEm);
@@ -354,8 +352,13 @@ export class EstadoProgresso {
       });
       this.#saida.registrarLote(
         fatos.map((conteudo) => ({ empresa: evento.empresa, agora, conteudo })),
-        this.#celula,
-        { alunos, sequencia: resultado.sequencia, presencasRecebidas },
+        () => {
+          this.#celula.valor = {
+            alunos,
+            sequencia: resultado.sequencia,
+            presencasRecebidas,
+          };
+        },
       );
     });
   }
@@ -655,8 +658,9 @@ export class EstadoProgresso {
             },
           },
         ],
-        this.#celula,
-        { ...anterior, alunos, sequencia },
+        () => {
+          this.#celula.valor = { ...anterior, alunos, sequencia };
+        },
       );
       return matricula;
     });
@@ -978,8 +982,9 @@ export class EstadoProgresso {
           agora,
           conteudo,
         })),
-        this.#celula,
-        estado,
+        () => {
+          this.#celula.valor = estado;
+        },
       );
       return certificados;
     });

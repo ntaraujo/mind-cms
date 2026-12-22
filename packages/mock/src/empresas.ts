@@ -157,7 +157,14 @@ export const criarMockEmpresas = (
             pacote: pacoteDaEmpresa(input.pacote),
             retencao: retencaoDaEmpresa(input.retencao),
           };
-          saida.registrarEmpresa(empresas, empresa, "empresa.criada");
+          saida.registrarComFato(
+            empresa.id,
+            new Date(),
+            { tipo: "empresa.criada", payload: empresa },
+            () => {
+              empresas.set(empresa.id, empresa);
+            },
+          );
           return apresentarEmpresa(empresa);
         }),
       ),
@@ -174,10 +181,16 @@ export const criarMockEmpresas = (
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             const pacote = pacoteDaEmpresa(input.pacote);
-            saida.registrarEmpresa(
-              empresas,
-              { ...empresa, pacote },
-              "pacote.alterado",
+            saida.registrarComFato(
+              empresa.id,
+              new Date(),
+              {
+                tipo: "pacote.alterado",
+                payload: { empresaId: empresa.id, pacote },
+              },
+              () => {
+                empresas.set(empresa.id, { ...empresa, pacote });
+              },
             );
             return pacoteDaEmpresa(pacote);
           }),

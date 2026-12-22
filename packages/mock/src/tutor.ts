@@ -59,8 +59,6 @@ export interface FronteirasTutorMock {
   readonly situacaoIndexacaoAula: ReturnType<
     typeof criarIndiceTutorMock
   >["situacaoIndexacaoAula"];
-  readonly historico: ReturnType<SaidaEventos["criarHistoricoTutor"]>;
-  readonly publicar: SaidaEventos["registrarRespostaTutor"];
 }
 
 export interface ConversaEmMemoria {
@@ -257,9 +255,10 @@ const chaveDoTitular = (contexto: ContextoAutenticado) =>
 
 export const criarRotasTutorMock = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
-  saida: Pick<SaidaEventos, "registrar">,
+  saida: Pick<SaidaEventos, "registrar" | "registrarComFato">,
   fronteiras: FronteirasTutorMock,
 ) => {
+  let historicoTutor: HistoricoTutorMock = new Map();
   const auditar = (
     contexto: ContextoAutenticado,
     recurso: keyof typeof contrato.tutor,
@@ -276,7 +275,7 @@ export const criarRotasTutorMock = (
   const agendas = new Map<ConversaTutorId, ReturnType<typeof setTimeout>>();
   const perguntasPorTitular = new Map<string, readonly number[]>();
   const removerConversa = (chave: string, conversaId: ConversaTutorId) => {
-    const conversas = fronteiras.historico.valor.get(chave);
+    const conversas = historicoTutor.get(chave);
     if (conversas === undefined) return false;
     const conversa = conversas.get(conversaId);
     if (conversa === undefined) return false;
@@ -287,7 +286,7 @@ export const criarRotasTutorMock = (
       agendas.delete(conversaId);
     }
     conversas.delete(conversaId);
-    if (conversas.size === 0) fronteiras.historico.valor.delete(chave);
+    if (conversas.size === 0) historicoTutor.delete(chave);
     return vigente;
   };
   const agendarExpiracao = (
@@ -312,7 +311,7 @@ export const criarRotasTutorMock = (
     evento: Extract<EventoDominio, { tipo: "privacidade.exclusao_solicitada" }>,
   ): undefined => {
     const chave = JSON.stringify([evento.empresa, evento.payload.usuarioId]);
-    const conversas = fronteiras.historico.valor.get(chave);
+    const conversas = historicoTutor.get(chave);
     if (conversas !== undefined) {
       for (const conversaId of conversas.keys()) {
         removerConversa(chave, conversaId);
@@ -323,18 +322,17 @@ export const criarRotasTutorMock = (
 
   const conversasDe = (contexto: ContextoAutenticado) => {
     const chave = chaveDoTitular(contexto);
-    const existentes = fronteiras.historico.valor.get(chave);
+    const existentes = historicoTutor.get(chave);
     if (existentes === undefined) {
       const novas = new Map<ConversaTutorId, ConversaEmMemoria>();
-      fronteiras.historico.valor.set(chave, novas);
+      historicoTutor.set(chave, novas);
       return novas;
     }
     const agora = Date.now();
     for (const [id, conversa] of existentes) {
       if (conversa.expiraEm <= agora) removerConversa(chave, id);
     }
-    if (!fronteiras.historico.valor.has(chave))
-      fronteiras.historico.valor.set(chave, existentes);
+    if (!historicoTutor.has(chave)) historicoTutor.set(chave, existentes);
     return existentes;
   };
 
@@ -588,18 +586,22 @@ export const criarRotasTutorMock = (
             ...conversa,
             respostas: [...conversa.respostas, resposta],
           });
-          const proximoHistorico = new Map(fronteiras.historico.valor);
+          const proximoHistorico = new Map(historicoTutor);
           proximoHistorico.set(chave, novasConversas);
-          const publicacao = fronteiras.publicar(
+          const publicacao = saida.registrarComFato(
             contexto.empresaId,
             gravadaEm,
             {
-              tema: temaRespondido,
-              teveFonte: decisao.desfecho === "resposta",
-              latenciaMs: gravadaEm.getTime() - inicio,
+              tipo: "tutor.respondido",
+              payload: {
+                tema: temaRespondido,
+                teveFonte: decisao.desfecho === "resposta",
+                latenciaMs: gravadaEm.getTime() - inicio,
+              },
             },
-            fronteiras.historico,
-            proximoHistorico,
+            () => {
+              historicoTutor = proximoHistorico;
+            },
           );
           return { conversa, publicacao };
         },
@@ -614,7 +616,7 @@ export const criarRotasTutorMock = (
         return;
       }
       const { conversa, publicacao } = gravacao;
-      const conversasConfirmadas = fronteiras.historico.valor.get(chave);
+      const conversasConfirmadas = historicoTutor.get(chave);
       if (
         conversaId === null &&
         conversasConfirmadas !== undefined &&

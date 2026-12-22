@@ -1281,7 +1281,6 @@ export const criarMockComUpload = (
       ),
       qualidadeTutor: criarMockQualidadeTutor(definidores),
       tutor: criarRotasTutorMock(definidores, saida, {
-        historico: saida.criarHistoricoTutor(),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
         mascarar: (contexto, texto) =>
           Effect.sync(() => {
@@ -1295,14 +1294,6 @@ export const criarMockComUpload = (
             };
           }),
         prepararContexto: prepararContextoTutor,
-        publicar: (empresa, ocorridoEm, payload, celula, historico) =>
-          saida.registrarRespostaTutor(
-            empresa,
-            ocorridoEm,
-            payload,
-            celula,
-            historico,
-          ),
       }),
       integracoes: criarMockIntegracoes(definidores, saida),
       bemEstar: criarMockBemEstar(definidores, {
