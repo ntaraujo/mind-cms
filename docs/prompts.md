@@ -186,3 +186,10 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
 - **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
 - **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
+
+## 2026-12-21 · Vídeo de apresentação da plataforma
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, por voz, resumo fiel)**: fazer um vídeo explicando cada feature do Trilhas, a plataforma por completo; talvez com HyperFrames, e a narração com o ElevenLabs da conta pessoal dele, que pode ou não ter crédito.
+- **Mudança de rumo**: o vídeo vive em `video/`, um projeto Node à parte do workspace (não entra no typecheck nem no deploy), com o roteiro em JSON como fonte única; gravações, narração e renders ficam fora do git.
+- **Saída**: roteiro por perfil e feature, gravador Playwright do mock, gerador de narração pela API do ElevenLabs (chave só em variável de ambiente), montagem HyperFrames com legendas e um render sem narração para revisão.
