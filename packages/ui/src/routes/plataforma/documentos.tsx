@@ -10,7 +10,6 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
-import { z } from "zod";
 
 import type {
   DadosDocumentoApoio,
@@ -72,10 +71,13 @@ const sobreTipo: Readonly<
   },
 };
 
-const buscaDocumentos = z.object({ doc: z.string().optional() });
-
 export const Route = createFileRoute("/plataforma/documentos")({
-  validateSearch: buscaDocumentos,
+  // O documento pedido fica como veio: um que não está na lista aparece como
+  // não encontrado, em vez de abrir outro no lugar.
+  validateSearch: (search: Record<string, unknown>): { doc?: string } => {
+    const doc = search["doc"];
+    return doc === undefined ? {} : { doc: String(doc) };
+  },
   loader: ({ context: { cliente } }) =>
     executar((signal) =>
       cliente.conteudoGestao.listarDocumentos(undefined, { signal }),
@@ -94,7 +96,11 @@ function TelaDocumentos() {
 function Documentos({ iniciais }: { iniciais: readonly DocumentoEditor[] }) {
   const { doc } = Route.useSearch();
   const [documentos, setDocumentos] = useState(iniciais);
-  const escolhido = documentos.find((item) => item.id === doc) ?? documentos[0];
+  // Sem escolha no endereço, abre o primeiro da lista.
+  const escolhido =
+    doc === undefined
+      ? documentos[0]
+      : documentos.find((item) => item.id === doc);
 
   return (
     <div className="flex flex-col gap-8">
@@ -102,7 +108,7 @@ function Documentos({ iniciais }: { iniciais: readonly DocumentoEditor[] }) {
         titulo="Documentos de apoio"
         descricao="O tutor responde também a partir destes textos. Só a versão publicada entra no índice dele."
       />
-      {escolhido === undefined ? (
+      {documentos.length === 0 ? (
         <EstadoVazio titulo="Nenhum documento de apoio" nivel="h2">
           Os documentos de FAQ, glossário, política e protocolo de crise
           aparecem aqui quando existirem no conteúdo.
@@ -113,7 +119,8 @@ function Documentos({ iniciais }: { iniciais: readonly DocumentoEditor[] }) {
             <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
               {documentos.map((item) => {
                 const sobre = sobreTipo[item.rascunho.tipo];
-                const ativo = item.id === escolhido.id;
+                const ativo =
+                  escolhido !== undefined && item.id === escolhido.id;
                 return (
                   <li key={item.id} className="shrink-0 lg:shrink">
                     <Link
@@ -152,17 +159,24 @@ function Documentos({ iniciais }: { iniciais: readonly DocumentoEditor[] }) {
               })}
             </ul>
           </nav>
-          <EditorDocumento
-            key={escolhido.id}
-            documento={escolhido}
-            aoMudar={(atualizado) =>
-              setDocumentos((atuais) =>
-                atuais.map((item) =>
-                  item.id === atualizado.id ? atualizado : item,
-                ),
-              )
-            }
-          />
+          {escolhido === undefined ? (
+            <EstadoVazio titulo="Documento não encontrado" nivel="h2">
+              O endereço aponta para um documento que não está na lista. Escolha
+              um dos documentos ao lado.
+            </EstadoVazio>
+          ) : (
+            <EditorDocumento
+              key={escolhido.id}
+              documento={escolhido}
+              aoMudar={(atualizado) =>
+                setDocumentos((atuais) =>
+                  atuais.map((item) =>
+                    item.id === atualizado.id ? atualizado : item,
+                  ),
+                )
+              }
+            />
+          )}
         </div>
       )}
     </div>

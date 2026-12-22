@@ -950,8 +950,15 @@ function NovaAula({
     evento.preventDefault();
     if (enviando) return;
     const tituloLimpo = titulo.trim();
+    const blocoId = blocoIdSchema.safeParse(crypto.randomUUID());
+    if (!blocoId.success) {
+      setErro(
+        `Não conseguimos criar o primeiro bloco da aula: ${blocoId.error.message}`,
+      );
+      return;
+    }
     const bloco = {
-      id: blocoIdSchema.parse(crypto.randomUUID()),
+      id: blocoId.data,
       tipo: "texto" as const,
       conteudo: [
         {

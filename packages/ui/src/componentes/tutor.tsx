@@ -82,8 +82,6 @@ const mensagemErroApagamento: Readonly<Record<CodigoErroBase, string>> = {
   NAO_ENCONTRADO: "Esta conversa não foi encontrada.",
   ENTRADA_INVALIDA: "O pedido de exclusão é inválido.",
   CONFLITO: "Ocorreu um conflito ao apagar a conversa.",
-  ENTREGA_INDISPONIVEL:
-    "Não conseguimos confirmar a exclusão. Confira a conversa antes de tentar novamente.",
 };
 
 interface Troca {
@@ -621,9 +619,10 @@ export function PainelTutor({
       }
     }
     setFalhaApagamento(
-      new Error("Não foi possível confirmar a exclusão da conversa.", {
-        cause: causa,
-      }),
+      new Error(
+        `Não foi possível confirmar a exclusão da conversa: ${motivoDe(causa)}`,
+        { cause: causa },
+      ),
     );
   };
 
@@ -766,7 +765,7 @@ export function PainelTutor({
             className="flex flex-wrap items-center justify-between gap-2 rounded-quadro bg-amarelo px-4 py-3 text-sm"
           >
             <p className="font-bold">
-              Não conseguimos preparar o filtro de privacidade.
+              Não conseguimos preparar o filtro de privacidade: {estado.motivo}
             </p>
             <Button variant="outline" size="sm" onClick={tentarDeNovo}>
               Tentar de novo

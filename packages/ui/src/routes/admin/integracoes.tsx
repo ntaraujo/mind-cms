@@ -53,22 +53,30 @@ import { formatarDataCurta, formatarHora } from "@/lib/formato";
 import { resultadoDe } from "@/lib/operacao-tela";
 import { rotuloDoEscopo, rotuloDoEventoSaida } from "@/lib/painel";
 import { cn } from "@/lib/utils";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/admin/integracoes")({
   loader: async ({ context: { cliente } }) => {
-    const [chaves, destinos] = await Promise.all([
-      cliente.identidade.chavesApi.listar(),
-      cliente.integracoes.destinos.listar({}),
-    ]);
-    // Integrações é dona das entregas; uma leitura por destino, que já volta
-    // junto do destino a que se refere.
-    const destinosComEntregas = await Promise.all(
-      destinos.map(async (destino) => ({
-        destino,
-        entregas: await cliente.integracoes.entregas({ destinoId: destino.id }),
-      })),
-    );
-    return { chaves, destinos: destinosComEntregas };
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(async () => {
+      const [chaves, destinos] = await Promise.all([
+        cliente.identidade.chavesApi.listar(),
+        cliente.integracoes.destinos.listar({}),
+      ]);
+      // Integrações é dona das entregas; uma leitura por destino, que já volta
+      // junto do destino a que se refere.
+      const destinosComEntregas = await Promise.all(
+        destinos.map(async (destino) => ({
+          destino,
+          entregas: await cliente.integracoes.entregas({
+            destinoId: destino.id,
+          }),
+        })),
+      );
+      return { chaves, destinos: destinosComEntregas };
+    });
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    return { ok: true, ...leitura.valor } as const;
   },
   head: () => ({ meta: [{ title: "Integrações · Painel da empresa" }] }),
   component: TelaIntegracoes,
@@ -910,7 +918,15 @@ function NovoDestino() {
 }
 
 function TelaIntegracoes() {
-  const { chaves, destinos } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Integracoes chaves={dados.chaves} destinos={dados.destinos} />;
+}
+
+function Integracoes({
+  chaves,
+  destinos,
+}: Omit<Extract<(typeof Route)["types"]["loaderData"], { ok: true }>, "ok">) {
   const { cliente } = Route.useRouteContext();
   const router = useRouter();
 

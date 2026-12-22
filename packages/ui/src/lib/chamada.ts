@@ -1,6 +1,6 @@
 import { ORPCError, safe } from "@orpc/client";
 
-import type { CodigoErroBase } from "@/contrato/erros";
+import { ehCodigoBase, type CodigoErroBase } from "@/contrato/erros";
 import { comPrazo, PrazoVencido } from "@/lib/prazo";
 
 /**
@@ -15,17 +15,6 @@ export type Falha = {
   readonly mensagem: string;
 };
 export type Resultado<T> = { readonly ok: true; readonly valor: T } | Falha;
-
-const codigosBase: readonly CodigoErroBase[] = [
-  "NAO_AUTENTICADO",
-  "SEM_PERMISSAO",
-  "NAO_ENCONTRADO",
-  "ENTRADA_INVALIDA",
-  "ENTREGA_INDISPONIVEL",
-  "CONFLITO",
-];
-const ehCodigoBase = (codigo: unknown): codigo is CodigoErroBase =>
-  codigosBase.some((base) => base === codigo);
 
 /**
  * A validação do oRPC manda em `data.issues` cada problema, com o caminho do
@@ -112,7 +101,6 @@ export const motivoDaFalha = (acao: string, falha: Falha) => {
     case "NAO_AUTENTICADO":
       return `Sua sessão terminou. Entre de novo para ${acao}.`;
     case "ENTRADA_INVALIDA":
-    case "ENTREGA_INDISPONIVEL":
     case "FALHA":
       return `Não conseguimos ${acao}: ${falha.mensagem}`;
   }
