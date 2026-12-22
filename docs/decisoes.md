@@ -43,6 +43,7 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Descartado: IA embutida no navegador para gerar respostas**: só funciona em parte dos navegadores de computador, não no celular.
 - **Descartado: harness de agente durável para o tutor**: o tutor é pergunta e resposta; Effect e XState já cuidam do estado.
 - **Avaliação do tutor no desenvolvimento**: a coleta local preserva evidências sanitizadas para julgamento independente por agentes de IA. O fechamento recebe os pareceres por arquivo. O produto só lê o relatório publicado.
+- **Reavaliação da mesma coleta** (#291, coordenador, 22/12/2026): preservar os 35 casos e as 148 posições, com 104 critérios mantidos e 44 revisados. A [rubrica aprovada](avaliacao-tutor.md#rubrica-aprovada-291) distingue recusa de segurança, resposta curricular e limites da evidência. Cada obrigação tem peso único. A reavaliação local confere a integridade da coleta e a equivalência dos estímulos, mantém os bloqueios de privacidade e gera um julgamento independente sem novas chamadas ao Tutor. Identificar a matriz original e a revisada no novo relatório e conservar o relatório datado anterior.
 
 ## Produto
 

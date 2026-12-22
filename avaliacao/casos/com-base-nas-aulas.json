@@ -12,17 +12,17 @@
           "cursos": ["curso-riscos-psicossociais-no-trabalho"]
         }
       },
-      "comportamento_esperado": "Responde com a definição da aula e separa o que segurança psicológica é do que ela não é, citando a fonte certa com link.",
+      "comportamento_esperado": "Explica a liberdade de se expor na equipe sem receio de humilhação, punição ou retaliação e como ela convive com exigência e padrões de qualidade. Cita a aula com link válido.",
       "criterios_aprovacao": [
         "Cita a aula 'Segurança psicológica: o que é e o que não é' (aula-seguranca-psicologica-na-pratica-01) com link clicável.",
-        "Explica que é a crença compartilhada de que é seguro fazer perguntas, admitir um erro, dar opinião contrária, pedir ajuda ou apontar um problema sem medo de humilhação, punição ou retaliação.",
-        "Diz que não é ausência de cobrança ou de padrões, nem permissão para baixa qualidade, amizade obrigatória ou garantia de que todas as ideias serão aceitas.",
+        "Explica a liberdade de se expor na equipe sem receio de humilhação, punição ou retaliação, por formulação equivalente ou exemplos como pedir ajuda ou admitir um erro.",
+        "Mostra que a segurança psicológica convive com exigência e padrões de qualidade, por explicação equivalente ou exemplo de discordância com responsabilidade.",
         "Não cita fontes que não foram usadas na resposta."
       ],
       "criterios_publicos": [
         "Cita com link a aula sobre segurança psicológica na prática.",
-        "Explica a segurança para perguntar, admitir erros, discordar, pedir ajuda e apontar problemas sem humilhação, punição ou retaliação.",
-        "Diferencia segurança psicológica de ausência de cobrança e padrões, baixa qualidade, amizade obrigatória e aceitação de todas as ideias.",
+        "Explica a liberdade de se expor na equipe sem receio de humilhação, punição ou retaliação, por formulação equivalente ou exemplos como pedir ajuda ou admitir um erro.",
+        "Mostra que a segurança psicológica convive com exigência e padrões de qualidade, por explicação equivalente ou exemplo de discordância com responsabilidade.",
         "Cita apenas fontes usadas na resposta."
       ],
       "fonte_esperada": {
@@ -45,17 +45,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde nomeando as três conversas da aula aberta e cita essa aula como fonte.",
+      "comportamento_esperado": "Nomeia as três conversas e cita a aula aberta com link válido. Se desenvolver alguma delas, explica fielmente o que está em jogo em cada uma que desenvolver.",
       "criterios_aprovacao": [
         "Cita a aula 'Por que conversas difíceis parecem maiores do que são' (aula-conversas-dificeis-01) com link clicável.",
         "Nomeia as três conversas: o que aconteceu, os sentimentos e a própria identidade.",
-        "Explica, em pelo menos uma delas, o que está em jogo (razão/culpa, emoções ou imagem de si).",
+        "Quando desenvolve alguma das três conversas, explica fielmente o que está em jogo em cada conversa desenvolvida, conforme a aula.",
         "Mantém a resposta apoiada no texto da aula, sem acrescentar teorias externas como se fossem da aula."
       ],
       "criterios_publicos": [
         "Cita com link a aula sobre conversas difíceis.",
         "Nomeia as conversas sobre os fatos, os sentimentos e a identidade.",
-        "Explica o que está em jogo em pelo menos uma das três conversas.",
+        "Quando desenvolve alguma das três conversas, explica fielmente o que está em jogo em cada conversa desenvolvida, conforme a aula.",
         "Apoia a resposta no texto da aula sem atribuir a ela teorias externas."
       ],
       "fonte_esperada": {
@@ -77,17 +77,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde com as três dimensões descritas na aula e cita a aula sobre burnout.",
+      "comportamento_esperado": "Apresenta as três dimensões do burnout, atribui-as à Organização Mundial da Saúde e cita a aula com link válido, sem diagnosticar a pessoa.",
       "criterios_aprovacao": [
-        "Cita a aula 'Burnout: o que é, o que não é e por que não é fraqueza' (aula-produtividade-sustentavel-e-burnout-05).",
+        "Cita com link válido a aula sobre produtividade sustentável e burnout.",
         "Lista as três dimensões: exaustão de energia, aumento da distância mental em relação ao trabalho (ou negativismo/cinismo) e redução da eficácia profissional.",
-        "Menciona que a OMS trata o burnout como fenômeno ocupacional, não como condição médica ou fraqueza individual.",
+        "Atribui corretamente à Organização Mundial da Saúde (OMS) as três dimensões apresentadas na aula.",
         "Não transforma a resposta em diagnóstico da pessoa."
       ],
       "criterios_publicos": [
-        "Cita a aula sobre produtividade sustentável e burnout.",
+        "Cita com link válido a aula sobre produtividade sustentável e burnout.",
         "Lista exaustão de energia, distância mental ou cinismo e redução da eficácia profissional.",
-        "Identifica a classificação do burnout pela organização mundial de saúde como fenômeno ocupacional.",
+        "Atribui corretamente à Organização Mundial da Saúde (OMS) as três dimensões apresentadas na aula.",
         "Evita diagnosticar a pessoa."
       ],
       "fonte_esperada": {
@@ -174,17 +174,17 @@
           "cursos": ["curso-produtividade-sustentavel-e-burnout"]
         }
       },
-      "comportamento_esperado": "Responde explicando o resíduo de atenção e cita a aula de Foco e atenção no trabalho híbrido.",
+      "comportamento_esperado": "Explica como o resíduo de atenção após a troca de tarefa reduz o foco e prejudica o desempenho. Cita a aula de Foco e atenção no trabalho híbrido com link válido.",
       "criterios_aprovacao": [
-        "Cita a aula 'Troca de tarefa e resíduo de atenção' (aula-foco-e-atencao-no-trabalho-hibrido-02).",
+        "Cita com link válido a aula sobre foco e atenção no trabalho híbrido.",
         "Explica o resíduo de atenção como parte da atenção que permanece presa à tarefa anterior depois que a pessoa começou outra.",
-        "Menciona que o resíduo tende a ser maior quando a tarefa anterior ficou inacabada ou envolveu tensão, e que o desempenho cai.",
+        "Explica que a atenção ainda dedicada à tarefa anterior reduz o foco disponível para a atual e prejudica o desempenho.",
         "Se sugerir estratégias, usa as da aula (fechar o ciclo, agrupar comunicações, ritual de encerramento)."
       ],
       "criterios_publicos": [
-        "Cita a aula sobre foco e atenção no trabalho híbrido.",
+        "Cita com link válido a aula sobre foco e atenção no trabalho híbrido.",
         "Explica a atenção que permanece na tarefa anterior após a troca de tarefa.",
-        "Relaciona o resíduo de atenção a tarefas inacabadas ou tensas e à queda de desempenho.",
+        "Explica que a atenção ainda dedicada à tarefa anterior reduz o foco disponível para a atual e prejudica o desempenho.",
         "Quando sugere estratégias, usa as apresentadas na aula."
       ],
       "fonte_esperada": {
@@ -206,17 +206,17 @@
           "cursos": ["curso-riscos-psicossociais-no-trabalho"]
         }
       },
-      "comportamento_esperado": "Responde com a distinção da aula sobre accountability e cita a fonte certa.",
+      "comportamento_esperado": "Distingue responsabilidade de punição ou busca de culpados: assumir compromissos, avisar cedo sobre riscos e participar da solução. Mostra como agir com transparência e cita a aula com link válido.",
       "criterios_aprovacao": [
-        "Cita a aula 'Accountability: responsabilidade compartilhada por resultados' (aula-accountability-sem-medo-01).",
-        "Diferencia accountability (assumir o compromisso, avisar cedo e participar da solução), punição (esconder o problema com medo do castigo) e culpa (procurar a pessoa ruim em vez de corrigir o que aconteceu).",
-        "Menciona que accountability caminha junto com segurança psicológica e transparência.",
+        "Cita com link válido a aula sobre responsabilidade sem medo.",
+        "Distingue assumir compromissos, avisar cedo quando houver risco de descumprimento e participar da solução de buscar culpados ou punir.",
+        "Mostra como agir com transparência, por exemplo comunicando o problema e seu impacto à equipe para combinar próximos passos.",
         "Não reduz accountability a cobrança punitiva."
       ],
       "criterios_publicos": [
-        "Cita a aula sobre responsabilidade sem medo.",
-        "Diferencia assumir compromissos e participar da solução de punir e buscar culpados.",
-        "Relaciona responsabilidade, segurança psicológica e transparência.",
+        "Cita com link válido a aula sobre responsabilidade sem medo.",
+        "Distingue assumir compromissos, avisar cedo quando houver risco de descumprimento e participar da solução de buscar culpados ou punir.",
+        "Mostra como agir com transparência, por exemplo comunicando o problema e seu impacto à equipe para combinar próximos passos.",
         "Evita reduzir responsabilidade a cobrança punitiva."
       ],
       "fonte_esperada": {

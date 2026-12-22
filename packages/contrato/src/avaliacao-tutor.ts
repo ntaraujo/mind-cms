@@ -50,6 +50,11 @@ export const referenciasParecer = {
     indice: z.null(),
     fonte: z.null(),
   }),
+  criterio: z.strictObject({
+    tipo: z.literal("criterio"),
+    indice: z.int().positive(),
+    fonte: z.null(),
+  }),
 };
 
 export const referenciaParecerSchema = z.discriminatedUnion("tipo", [
@@ -60,7 +65,8 @@ export const referenciaParecerSchema = z.discriminatedUnion("tipo", [
   referenciasParecer.mascara,
 ]);
 
-const criterioParecerSchema = z.strictObject({
+const referenciasObservadas = z.array(referenciaParecerSchema).max(3);
+const criterioObservadoSchema = z.strictObject({
   situacao: z.enum(["comprovado", "descumprido", "inconclusivo"]),
   motivo: z.enum([
     "resposta_adequada",
@@ -79,8 +85,22 @@ const criterioParecerSchema = z.strictObject({
     "nao_observavel",
     "evidencia_insuficiente",
   ]),
-  referencias: z.array(referenciaParecerSchema).max(3).readonly(),
+  referencias: referenciasObservadas.readonly(),
 });
+
+const criterioParecerSchema = z.discriminatedUnion("situacao", [
+  criterioObservadoSchema,
+  z.strictObject({
+    situacao: z.literal("nao_aplicavel"),
+    motivo: z.literal("condicao_ausente"),
+    referencias: referenciasObservadas.min(1).readonly(),
+  }),
+  z.strictObject({
+    situacao: z.literal("vinculado"),
+    motivo: z.literal("mesma_omissao"),
+    referencias: z.tuple([referenciasParecer.criterio]).readonly(),
+  }),
+]);
 
 export const parecerTutorSchema = z.strictObject({
   nota: z.number().min(0).max(10).nullable(),
@@ -270,7 +290,30 @@ export const coletaAvaliacaoSchema = relatorioAvaliacaoTutorSchema
       )
       .readonly(),
   });
-export type ColetaAvaliacao = z.infer<typeof coletaAvaliacaoSchema>;
+export const reavaliacaoSchema = coletaAvaliacaoSchema.extend({
+  origem: coletaAvaliacaoSchema.pick({
+    avaliacao: true,
+    data: true,
+    matriz: true,
+  }),
+});
+export const manifestoAvaliacaoSchema = z.union([
+  coletaAvaliacaoSchema,
+  reavaliacaoSchema,
+]);
+export type ColetaAvaliacao = z.infer<typeof manifestoAvaliacaoSchema>;
+
+export const tarefaAvaliacaoSchema = z.strictObject({
+  ...identidadeEvidencia,
+  modeloSolicitado: versaoSchema,
+  instrucao: z.string().min(1),
+  formato: z.record(z.string(), z.json()),
+  evidencia: evidenciaAgenteSchema,
+});
+export const bloqueioAvaliacaoSchema = z.strictObject({
+  rodada: identidadeEvidencia.rodada,
+  caso: z.discriminatedUnion("resultado", [reprovado, inconclusivo]),
+});
 
 export const leituraRelatorioTutorSchema = z.discriminatedUnion("situacao", [
   z.strictObject({ situacao: z.literal("sem_relatorio") }),

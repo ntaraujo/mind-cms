@@ -8,8 +8,8 @@ import {
  *
  * Nenhum modelo rodou para produzir isto: as notas, os pareceres e as
  * justificativas foram escritos à mão para a tela Qualidade do tutor ter o que
- * mostrar no mock. Os ids, as categorias e as descrições públicas dos critérios
- * vêm dos casos reais em `avaliacao/casos/`. O servidor não lê este arquivo:
+ * mostrar no mock. A matriz histórica própria preserva a rubrica anterior
+ * da demonstração de 18/12/2026. O servidor não lê este arquivo:
  * ele lê o artefato real `avaliacao/relatorios/ultimo.json`, gerado por
  * `bun run avaliar-tutor`.
  */
@@ -26,7 +26,8 @@ export const relatorioTutorDemonstracao: LeituraRelatorioTutor = {
       modeloJuizSolicitado: "@cf/openai/gpt-oss-120b",
     },
     evidencias: {
-      fluxo: "Tutor real, via contrato público em Worker de desenvolvimento",
+      fluxo:
+        "Demonstração fictícia de 18/12/2026 com matriz histórica própria e rubrica anterior. As notas e os pareceres foram escritos à mão, sem execução de modelos.",
       privacidade:
         "Regras fixas do contrato e detecção de dados declarados completos, inclusive entre trechos da resposta, ou mascarados de 11 dígitos; casos com chave sem exposição integral observada são inconclusivos. NER do navegador e requisições internas ao provedor não são observados.",
     },

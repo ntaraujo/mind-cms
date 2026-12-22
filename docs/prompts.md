@@ -265,3 +265,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Direção do coordenador (resumo)**: registrar o trecho final antes de sair da conta, preservar a saída em caso de falha ou prazo e manter a causa junto à aula do titular. Coordenar com a #286, que trata da apresentação após a confirmação. QA manual com o coordenador.
+
+## 2026-12-22 — Revisão da rubrica e reavaliação do Tutor (#291)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Direção do coordenador (resumo)**: revisar os critérios públicos por posição, preservar as salvaguardas e distinguir o que se observa na resposta, nas etapas e na transmissão ao provedor. Aplicar os 44 ajustes aprovados, com peso único por obrigação e sem crédito automático por condição ausente.
+- **Reavaliação autorizada**: documentar a decisão primeiro. Usar as mesmas observações sanitizadas de 22/12, verificar integridade e equivalência dos estímulos antes de distribuir tarefas independentes, preservar o caso protegido e identificar as duas matrizes. Manter o histórico e produzir um relatório separado, sem novas chamadas ao Tutor.
+- **Esclarecimento ao julgador**: uma tentativa intermediária foi arquivada por confundir texto da resposta e citações. Avaliar o conteúdo explicado pelo texto entregue; usar as citações para verificar a referência e o apoio ao que foi dito. Com as instruções esclarecidas, 34 novas sessões independentes de GPT-6 Luna julgaram uma observação cada, sem nova inferência do Tutor.
+- **Resultado**: o [original 217734e0](../avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json) teve média 8,40 em 28 casos. A [reavaliação 3ae89535](../avaliacao/relatorios/2026-12-22T11-44-48.590Z-3ae89535-96d5-464d-8612-28138d5d6b66.json) teve média 8,46 nesses mesmos casos e 8,17 nos 29 com nota, incluindo o zero de `plataforma-04`. O [comparativo](avaliacao-tutor.md) registra as contagens e os limites da coleta.

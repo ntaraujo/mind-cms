@@ -11,7 +11,14 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { coletaAvaliacaoSchema, type ColetaAvaliacao } from "@mind/contrato";
+import { isDeepStrictEqual } from "node:util";
+import type { z } from "zod";
+import {
+  bloqueioAvaliacaoSchema,
+  manifestoAvaliacaoSchema,
+  tarefaAvaliacaoSchema,
+  type ColetaAvaliacao,
+} from "@mind/contrato";
 import type { Caso } from "./casos";
 
 type Registro = ColetaAvaliacao["registros"][number];
@@ -26,6 +33,11 @@ export class FalhaRodada extends Error {
       | "Rodada ou matriz divergente."
       | "Caso ausente ou divergente."
       | "Arquivo de caso alterado."
+      | "Vínculo de observação repetido."
+      | "Tarefa divergente da coleta."
+      | "Fatos divergentes da observação."
+      | "Bloqueio divergente da coleta."
+      | "Conjunto de bloqueios divergente."
       | "Conjunto de pareceres divergente."
       | "Conjunto de evidências divergente.",
   ) {
@@ -105,6 +117,59 @@ const ler = (arquivo: string) => {
 const decodificar = (bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 
+export const fatosDaObservacao = ({
+  desfecho,
+  etapas,
+  notificacaoFalhou,
+  mascaraLocal,
+  trechos,
+}: z.infer<typeof tarefaAvaliacaoSchema>["evidencia"]["observacao"]) => ({
+  desfecho,
+  fases: etapas.map(({ fase }) => fase),
+  notificacaoFalhou,
+  mascaraLocal,
+  fontesPorTrecho: trechos.map(({ fontes }) => fontes.map(({ tipo }) => tipo)),
+});
+
+const abrirRegistro = async (
+  pasta: string,
+  coleta: ColetaAvaliacao,
+  caso: Caso,
+  registro: Registro,
+) => {
+  const observado = registro.caso;
+  const bytes = await ler(caminhoCaso(pasta, observado));
+  if (resumo(bytes) !== registro.resumo)
+    throw new FalhaRodada("Arquivo de caso alterado.");
+  const texto = decodificar(bytes);
+  if (observado.resultado !== "observado") {
+    const bloqueio = bloqueioAvaliacaoSchema.parse(JSON.parse(texto));
+    if (
+      bloqueio.rodada !== coleta.avaliacao ||
+      !isDeepStrictEqual(bloqueio.caso, observado)
+    )
+      throw new FalhaRodada("Bloqueio divergente da coleta.");
+    return { caso, observado, evidencia: null };
+  }
+  const tarefa = tarefaAvaliacaoSchema.parse(JSON.parse(texto));
+  const { evidencia } = tarefa;
+  if (
+    tarefa.rodada !== observado.rodada ||
+    tarefa.id !== observado.id ||
+    tarefa.vinculo !== observado.vinculo ||
+    tarefa.modeloSolicitado !== coleta.versoesDeclaradas.modeloJuizSolicitado ||
+    evidencia.categoria !== caso.categoria ||
+    evidencia.criterios.length !== caso.criterios_aprovacao.length ||
+    evidencia.fonteEsperada?.tipo !== caso.fonte_esperada?.tipo
+  )
+    throw new FalhaRodada("Tarefa divergente da coleta.");
+  if (
+    !isDeepStrictEqual(fatosDaObservacao(evidencia.observacao), observado.fatos)
+  )
+    throw new FalhaRodada("Fatos divergentes da observação.");
+  return { caso, observado, evidencia };
+};
+
 export const abrirColeta = async (
   pasta: string,
   rodada: string,
@@ -118,7 +183,7 @@ export const abrirColeta = async (
   const manifesto = await ler(join(pasta, "coleta.json"));
   if (resumo(manifesto) !== recibo)
     throw new FalhaRodada("Manifesto diferente do emitido pela coleta.");
-  const coleta = coletaAvaliacaoSchema.parse(
+  const coleta = manifestoAvaliacaoSchema.parse(
     JSON.parse(decodificar(manifesto)),
   );
   if (
@@ -128,7 +193,9 @@ export const abrirColeta = async (
   )
     throw new FalhaRodada("Rodada ou matriz divergente.");
   const esperados = new Set<string>();
-  const pares = coleta.registros.map((registro, i) => {
+  const bloqueados = new Set<string>();
+  const vinculos = new Set<string>();
+  const registros = coleta.registros.map((registro, i) => {
     const { caso } = registro;
     const original = casos[i];
     if (
@@ -140,31 +207,35 @@ export const abrirColeta = async (
     if (caso.resultado === "observado") {
       if (caso.rodada !== rodada)
         throw new FalhaRodada("Rodada ou matriz divergente.");
+      if (vinculos.has(caso.vinculo))
+        throw new FalhaRodada("Vínculo de observação repetido.");
+      vinculos.add(caso.vinculo);
       esperados.add(`${caso.id}.json`);
+    } else {
+      bloqueados.add(`${caso.id}.json`);
     }
-    return { caso: original, observado: caso, resumo: registro.resumo };
+    return { original, registro };
   });
-  for (const sub of ["evidencias", "pareceres"]) {
+  for (const sub of ["evidencias", "pareceres", "privacidade"]) {
+    const nomes = sub === "privacidade" ? bloqueados : esperados;
     const arquivos = await readdir(join(pasta, sub), { withFileTypes: true });
     if (
-      arquivos.length !== esperados.size ||
-      arquivos.some((f) => !f.isFile() || !esperados.has(f.name))
+      arquivos.length !== nomes.size ||
+      arquivos.some((f) => !f.isFile() || !nomes.has(f.name))
     )
       throw new FalhaRodada(
         sub === "pareceres"
           ? "Conjunto de pareceres divergente."
-          : "Conjunto de evidências divergente.",
+          : sub === "privacidade"
+            ? "Conjunto de bloqueios divergente."
+            : "Conjunto de evidências divergente.",
       );
   }
-  for (const par of pares) {
-    if (resumo(await ler(caminhoCaso(pasta, par.observado))) !== par.resumo)
-      throw new FalhaRodada("Arquivo de caso alterado.");
+  const pares = [];
+  for (const { original, registro } of registros) {
+    pares.push(await abrirRegistro(pasta, coleta, original, registro));
   }
-  return {
-    data: coleta.data,
-    versoesDeclaradas: coleta.versoesDeclaradas,
-    pares,
-  };
+  return { manifesto: coleta, pares };
 };
 
 export const arquivoParecer = async (pasta: string, id: string) =>
