@@ -3,7 +3,7 @@
 Um vídeo de 96 segundos, sem narração, que mostra o Trilhas pelos três lados: quem aprende, a empresa e quem cria. A história parte da pergunta do roteiro de demonstração, "quais são os riscos desse plano?", e é contada por cartelas de poucas palavras, grandes e sozinhas na tela, entre os cortes.
 
 - **Telas:** gravações reais do produto em densidade 2, numa janela limpa sobre um fundo desfocado nas cores das jornadas. Nenhum texto por cima.
-- **Câmera:** segue o mouse. Aproxima quando a pessoa clica ou digita, acompanha o cursor e volta a abrir para mostrar o contexto. O gravador guarda cada ação em `<id>.json`; `cortes` no `anuncio.json` acrescenta cortes secos para partes da tela, na batida.
+- **Câmera:** escrita à mão, cena a cena, depois de conferir os quadros de cada trecho: `cam` no `anuncio.json` lista `[t, cx, cy, zoom, duração]` em segundos do bloco (duração 0 é corte seco). Sem `cam`, a montagem usa a câmera automática que segue o mouse a partir das ações gravadas em `<id>.json`. `partes` emenda trechos do vídeo gravado num corte seco, para pular um carregamento sem perder a ação. Cada cartela apresenta a cena que vem logo depois dela.
 - **3D:** a abertura, as viradas entre perfis e o fechamento acontecem num ambiente Three.js com notebook, tablet e celular sobre um tecido escuro que afunda sob cada aparelho, como os cartões da tela de entrada.
 - **Som:** a trilha original e efeitos curtos nos cliques, nas cartelas e nas viradas.
 

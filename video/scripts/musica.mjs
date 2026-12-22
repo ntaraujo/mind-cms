@@ -58,10 +58,16 @@ const somar = (i, l, r, rev = 0) => {
 };
 
 // Filtro passa-baixas de um polo.
+// O corte pode mudar no meio da nota (ajustar) sem zerar o estado do filtro:
+// recriar o filtro a cada passo zerava a saída e fazia um zumbido nas varreduras.
 const passaBaixa = (corte) => {
-  const a = Math.exp((-2 * Math.PI * corte) / TAXA);
+  let a = Math.exp((-2 * Math.PI * corte) / TAXA);
   let y = 0;
-  return (x) => (y = (1 - a) * x + a * y);
+  const f = (x) => (y = (1 - a) * x + a * y);
+  f.ajustar = (c) => {
+    a = Math.exp((-2 * Math.PI * c) / TAXA);
+  };
+  return f;
 };
 
 // Biquad passa-faixa (RBJ).
@@ -169,11 +175,20 @@ const impacto = (t, vol = 1) => {
 const subida = (inicio, fim, vol = 1) => {
   const i0 = amostra(inicio);
   const n = amostra(fim) - i0;
+  const lp1 = passaBaixa(400);
+  const lp2 = passaBaixa(400);
+  const hp = passaAlta(200);
   for (let k = 0; k < n; k++) {
     const p = k / n;
-    // A faixa do filtro sobe de 400 Hz a 9 kHz ao longo da subida.
-    const v = ruido() * Math.pow(p, 2.2) * vol * 0.22;
-    const pan = Math.sin(p * Math.PI * 6) * 0.3;
+    // O filtro abre de 400 Hz a 7 kHz ao longo da subida: um sopro que cresce,
+    // sem o chiado cheio do ruído branco.
+    if (k % 32 === 0) {
+      const c = 400 * Math.pow(7000 / 400, p);
+      lp1.ajustar(c);
+      lp2.ajustar(c);
+    }
+    const v = hp(lp2(lp1(ruido()))) * Math.pow(p, 2) * vol * 0.3;
+    const pan = (p - 0.5) * 0.3;
     somar(i0 + k, v * (1 - pan) * (0.3 + 0.7 * p), v * (1 + pan) * (0.3 + 0.7 * p), 0.4);
   }
 };
@@ -205,14 +220,14 @@ const nota = (t, dur, midi, { vol = 0.2, ataque = 0.005, saida = 0.15, corte = 2
   const lp2 = passaBaixa(corte);
   const lp3 = passaBaixa(corte * 1.5);
   const f0 = hz(midi);
-  let c1 = lp1, c2 = lp2;
+  const c1 = lp1, c2 = lp2;
   for (let k = 0; k < n; k++) {
     const s = k / TAXA;
-    if (corte !== corteFim && k % 64 === 0) {
+    if (corte !== corteFim && k % 32 === 0) {
       const p = Math.min(1, s / dur);
       const c = corte + (corteFim - corte) * p;
-      c1 = passaBaixa(c);
-      c2 = passaBaixa(c);
+      c1.ajustar(c);
+      c2.ajustar(c);
     }
     let x = 0;
     for (let v = 0; v < vozes; v++) {
@@ -432,8 +447,8 @@ for (let c = 42; c < 45; c++) {
   arpejo(c, 0.065 - (c - 42) * 0.012, 2);
   if (c < 44) gancho(c, 0.04);
 }
-subida(compasso(44), compasso(45), 0.7);
-pratoReverso(compasso(45), 1.8, 1);
+subida(compasso(44), compasso(45), 0.45);
+pratoReverso(compasso(45), 1.8, 0.6);
 // Acento final, onde entra o nome Trilhas.
 impacto(compasso(45), 1.1);
 bumbo(compasso(45), 1.15);
@@ -450,13 +465,13 @@ const reverb = (entrada, atrasos, ganho) => {
     let lp = 0;
     for (let i = 0; i < N; i++) {
       const y = buf[p];
-      lp = y * 0.6 + lp * 0.4;
+      lp = y * 0.55 + lp * 0.45;
       buf[p] = entrada[i] + lp * ganho;
       saida[i] += y;
       p = (p + 1) % d;
     }
   }
-  for (const d of [225, 556]) {
+  for (const d of [556, 441, 341, 225]) {
     const buf = new Float32Array(d);
     let p = 0;
     for (let i = 0; i < N; i++) {
@@ -469,14 +484,17 @@ const reverb = (entrada, atrasos, ganho) => {
   }
   return saida;
 };
-const revL = reverb(envio, [1557, 1617, 1491, 1422], 0.82);
-const revR = reverb(envio, [1277, 1356, 1188, 1116], 0.82);
+// Oito pentes e quatro passa-tudo (como no Freeverb): com só quatro pentes a
+// cauda soava metálica nas partes calmas, no começo e no fim.
+const pentes = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
+const revL = reverb(envio, pentes, 0.84);
+const revR = reverb(envio, pentes.map((d) => d + 23), 0.84);
 
 // Mistura linear, depois um limitador suave só acima de 0,8.
 let pico = 0;
 for (let i = 0; i < N; i++) {
-  esq[i] += revL[i] * 0.12;
-  dir[i] += revR[i] * 0.12;
+  esq[i] += revL[i] * 0.075;
+  dir[i] += revR[i] * 0.075;
   pico = Math.max(pico, Math.abs(esq[i]), Math.abs(dir[i]));
 }
 // Compressor de barramento: segura os picos dos impactos e sobe o corpo.

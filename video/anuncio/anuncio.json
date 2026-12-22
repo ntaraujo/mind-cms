@@ -1,6 +1,6 @@
 {
   "titulo": "Trilhas: anúncio de 96 segundos, sem voz",
-  "notas": "Tempos em compassos de 4 tempos (2 s a 120 bpm). Cada bloco começa numa batida forte. Textos ficam sozinhos na tela, entre os cortes; as telas não levam texto por cima. Em 'tela', 'trecho' escolhe o instante do vídeo gravado onde o corte começa (padrão: logo antes da primeira ação).",
+  "notas": "Tempos em compassos de 4 tempos (2 s a 120 bpm). Cada bloco começa numa batida forte. Cada cartela apresenta a cena que vem logo depois dela; as telas não levam texto por cima. Em 'tela', 'trecho' escolhe o instante do vídeo gravado onde o corte começa, 'partes' emenda trechos num corte seco ([início, duração]) e 'cam' é a câmera escrita à mão em segundos do bloco ([t, cx, cy, zoom, duração], duração 0 = corte seco).",
   "blocos": [
     {
       "tipo": "3d",
@@ -58,7 +58,32 @@
       "id": "a-perfil",
       "de": 6,
       "ate": 7,
-      "entrada": true
+      "entrada": true,
+      "trecho": 1.5,
+      "cam": [
+        [
+          0,
+          0.5,
+          0.5,
+          1,
+          0
+        ],
+        [
+          0.15,
+          0.45,
+          0.62,
+          1.3,
+          0.7
+        ],
+        [
+          0.9,
+          0.42,
+          0.7,
+          1.4,
+          1,
+          "sine.inOut"
+        ]
+      ]
     },
     {
       "tipo": "texto",
@@ -72,12 +97,22 @@
       "id": "a-inicio",
       "de": 8,
       "ate": 9,
-      "cortes": [
+      "trecho": 0,
+      "cam": [
         [
-          2,
-          0.36,
-          0.42,
-          1.7
+          0,
+          0.35,
+          0.28,
+          1.45,
+          0
+        ],
+        [
+          0.5,
+          0.5,
+          0.5,
+          1.1,
+          1.2,
+          "sine.inOut"
         ]
       ]
     },
@@ -85,66 +120,230 @@
       "tipo": "tela",
       "id": "a-catalogo",
       "de": 9,
-      "ate": 10
+      "ate": 10,
+      "trecho": 0.35,
+      "cam": [
+        [
+          0,
+          0.6,
+          0.45,
+          1.15,
+          0
+        ],
+        [
+          1.15,
+          0.72,
+          0.6,
+          1.35,
+          0.45
+        ],
+        [
+          1.72,
+          0.4,
+          0.35,
+          1.3,
+          0
+        ]
+      ]
     },
     {
       "tipo": "texto",
       "id": "t-aprender",
       "de": 10,
       "ate": 11,
-      "texto": "Aprender."
+      "texto": "Aprende<br>no seu ritmo."
     },
     {
       "tipo": "tela",
       "id": "a-aprender",
       "de": 11,
-      "ate": 13
+      "ate": 13,
+      "trecho": 0.2,
+      "cam": [
+        [
+          0,
+          0.55,
+          0.45,
+          1.15,
+          0
+        ],
+        [
+          0.12,
+          0.57,
+          0.42,
+          1.3,
+          0.3
+        ],
+        [
+          0.55,
+          0.42,
+          0.3,
+          1.4,
+          0
+        ],
+        [
+          1.7,
+          0.42,
+          0.42,
+          1.45,
+          1.6,
+          "sine.inOut"
+        ]
+      ]
     },
     {
       "tipo": "texto",
       "id": "t-aplicar",
       "de": 13,
       "ate": 14,
-      "texto": "Aplicar."
+      "texto": "Aplica na<br>próxima reunião."
     },
     {
       "tipo": "tela",
       "id": "a-aplicar",
       "de": 14,
-      "ate": 16
+      "ate": 16,
+      "trecho": 0.2,
+      "cam": [
+        [
+          0,
+          0.5,
+          0.3,
+          1.15,
+          0
+        ],
+        [
+          0.12,
+          0.47,
+          0.15,
+          1.4,
+          0.3
+        ],
+        [
+          0.55,
+          0.42,
+          0.32,
+          1.45,
+          0
+        ],
+        [
+          0.8,
+          0.42,
+          0.4,
+          1.75,
+          3,
+          "sine.inOut"
+        ]
+      ]
     },
     {
       "tipo": "texto",
       "id": "t-perguntar",
       "de": 16,
       "ate": 17,
-      "texto": "Perguntar."
+      "texto": "Pergunta<br>sem se expor."
     },
     {
       "tipo": "tela",
       "id": "a-tutor",
       "de": 17,
-      "ate": 19
+      "ate": 19,
+      "trecho": 2,
+      "cam": [
+        [
+          0,
+          0.5,
+          0.8,
+          1.4,
+          0
+        ],
+        [
+          1.3,
+          0.6,
+          0.28,
+          1.8,
+          0.55
+        ],
+        [
+          1.9,
+          0.6,
+          0.27,
+          1.9,
+          2.1,
+          "sine.inOut"
+        ]
+      ]
     },
     {
       "tipo": "texto",
       "id": "t-refletir",
       "de": 19,
       "ate": 20,
-      "texto": "Refletir."
+      "texto": "E reflete<br>em privado."
     },
     {
       "tipo": "tela",
       "id": "a-refletir",
       "de": 20,
-      "ate": 21
+      "ate": 21,
+      "trecho": 2.3,
+      "cam": [
+        [
+          0,
+          0.46,
+          0.5,
+          1.55,
+          0
+        ],
+        [
+          0.1,
+          0.46,
+          0.55,
+          1.7,
+          1.9,
+          "sine.inOut"
+        ]
+      ]
     },
     {
       "tipo": "tela",
       "id": "a-encontro",
       "de": 21,
       "ate": 22,
-      "saida": true
+      "saida": true,
+      "partes": [
+        [
+          1.25,
+          0.85
+        ],
+        [
+          2.75,
+          1.15
+        ]
+      ],
+      "cam": [
+        [
+          0,
+          0.55,
+          0.3,
+          1.45,
+          0
+        ],
+        [
+          0.85,
+          0.38,
+          0.48,
+          1.4,
+          0
+        ],
+        [
+          1.45,
+          0.5,
+          0.5,
+          1,
+          0.5
+        ]
+      ]
     },
     {
       "tipo": "3d",
@@ -173,18 +372,42 @@
       "de": 24,
       "ate": 26,
       "entrada": true,
-      "cortes": [
+      "trecho": 0.3,
+      "cam": [
         [
-          4,
-          0.62,
-          0.3,
-          1.6
+          0,
+          0.5,
+          0.5,
+          1,
+          0
         ],
         [
-          6,
+          0.12,
+          0.4,
+          0.3,
+          1.35,
+          0.45
+        ],
+        [
           0.6,
-          0.65,
-          1.6
+          0.55,
+          0.35,
+          1.3,
+          0.5
+        ],
+        [
+          1,
+          0.5,
+          0.5,
+          1.05,
+          0.5
+        ],
+        [
+          2.7,
+          0.5,
+          0.45,
+          1.3,
+          1
         ]
       ]
     },
@@ -193,19 +416,28 @@
       "id": "t-grupo",
       "de": 26,
       "ate": 27,
-      "texto": "Vê o grupo."
+      "texto": "Bem-estar,<br>só em grupo."
     },
     {
       "tipo": "tela",
       "id": "e-bemestar",
       "de": 27,
       "ate": 28,
-      "cortes": [
+      "trecho": 0,
+      "cam": [
         [
-          2,
-          0.55,
+          0,
+          0.35,
+          0.3,
+          1.7,
+          0
+        ],
+        [
+          0.7,
+          0.57,
           0.42,
-          1.75
+          1.25,
+          0.9
         ]
       ]
     },
@@ -214,26 +446,83 @@
       "id": "t-pessoa",
       "de": 28,
       "ate": 29,
-      "texto": "Nunca a pessoa."
-    },
-    {
-      "tipo": "tela",
-      "id": "e-visao",
-      "de": 29,
-      "ate": 30
+      "texto": "Escolhe o que<br>é obrigatório."
     },
     {
       "tipo": "tela",
       "id": "e-atribuicoes",
+      "de": 29,
+      "ate": 30,
+      "saida": true,
+      "trecho": 0.5,
+      "cam": [
+        [
+          0,
+          0.6,
+          0.25,
+          1.4,
+          0
+        ],
+        [
+          0.75,
+          0.5,
+          0.47,
+          1.55,
+          0
+        ],
+        [
+          0.8,
+          0.5,
+          0.47,
+          1.65,
+          1.2,
+          "sine.inOut"
+        ]
+      ]
+    },
+    {
+      "tipo": "texto",
+      "id": "t-porque",
       "de": 30,
+      "ate": 31,
+      "texto": "E mostra o porquê<br>de cada aula."
+    },
+    {
+      "tipo": "tela",
+      "id": "e-visao",
+      "de": 31,
       "ate": 32,
       "saida": true,
-      "cortes": [
+      "trecho": 0.2,
+      "cam": [
         [
-          4,
-          0.6,
+          0,
+          0.75,
+          0.2,
+          1.4,
+          0
+        ],
+        [
+          0.33,
+          0.42,
+          0.3,
+          1.4,
+          0
+        ],
+        [
           0.4,
-          1.65
+          0.45,
+          0.35,
+          1.55,
+          1.1,
+          "sine.inOut"
+        ],
+        [
+          1.45,
+          0.5,
+          0.5,
+          1,
+          0.5
         ]
       ]
     },
@@ -248,7 +537,7 @@
       "telas": {
         "notebook": "quadros/p-editor-ini.png",
         "celular": "fotos/celular-bemestar.png",
-        "tablet": "quadros/e-atribuicoes-fim.png"
+        "tablet": "quadros/e-visao-fim.png"
       },
       "frases": [
         [
@@ -263,26 +552,90 @@
       "id": "p-editor",
       "de": 34,
       "ate": 36,
-      "entrada": true
+      "entrada": true,
+      "partes": [
+        [
+          0.1,
+          0.6
+        ],
+        [
+          1.45,
+          3.4
+        ]
+      ],
+      "cam": [
+        [
+          0,
+          0.5,
+          0.5,
+          1,
+          0
+        ],
+        [
+          0.03,
+          0.45,
+          0.4,
+          1.35,
+          0.4
+        ],
+        [
+          0.6,
+          0.55,
+          0.3,
+          1.15,
+          0
+        ],
+        [
+          1.1,
+          0.55,
+          0.5,
+          1.1,
+          1.8,
+          "sine.inOut"
+        ],
+        [
+          3,
+          0.45,
+          0.7,
+          1.3,
+          0.9
+        ]
+      ]
     },
     {
       "tipo": "texto",
       "id": "t-publica",
       "de": 36,
       "ate": 37,
-      "texto": "Publica."
+      "texto": "Confere o ingresso<br>na porta."
     },
     {
       "tipo": "tela",
       "id": "p-credenciamento",
       "de": 37,
       "ate": 38,
-      "cortes": [
+      "trecho": 0.2,
+      "cam": [
         [
-          2.5,
-          0.56,
+          0,
+          0.45,
+          0.45,
+          1.3,
+          0
+        ],
+        [
           0.3,
-          1.6
+          0.5,
+          0.6,
+          1.4,
+          0.4
+        ],
+        [
+          0.8,
+          0.5,
+          0.28,
+          1.55,
+          0
         ]
       ]
     },
@@ -291,19 +644,35 @@
       "id": "t-mede",
       "de": 38,
       "ate": 39,
-      "texto": "Mede."
+      "texto": "Testa o tutor<br>caso a caso."
     },
     {
       "tipo": "tela",
       "id": "p-qualidade",
       "de": 39,
       "ate": 40,
-      "cortes": [
+      "trecho": 0,
+      "cam": [
         [
-          2,
+          0,
+          0.58,
+          0.25,
+          1.35,
+          0
+        ],
+        [
+          0.4,
+          0.55,
+          0.5,
+          1.15,
+          0.9
+        ],
+        [
+          1.3,
+          0.55,
           0.45,
-          0.45,
-          1.7
+          1.3,
+          0.7
         ]
       ]
     },
@@ -312,7 +681,7 @@
       "id": "t-protege",
       "de": 40,
       "ate": 41,
-      "texto": "Protege."
+      "texto": "E protege<br>cada dado."
     },
     {
       "tipo": "tela",
@@ -320,12 +689,28 @@
       "de": 41,
       "ate": 42,
       "saida": true,
-      "cortes": [
+      "trecho": 0,
+      "cam": [
         [
-          2,
-          0.55,
-          0.42,
-          1.8
+          0,
+          0.6,
+          0.32,
+          1.4,
+          0
+        ],
+        [
+          0.45,
+          0.82,
+          0.4,
+          1.55,
+          0.9
+        ],
+        [
+          1.45,
+          0.5,
+          0.5,
+          1,
+          0.5
         ]
       ]
     },
@@ -339,7 +724,7 @@
       "telas": {
         "notebook": "quadros/p-seguranca-fim.png",
         "celular": "fotos/celular-inicio.png",
-        "tablet": "quadros/e-visao-fim.png"
+        "tablet": "quadros/e-atribuicoes-fim.png"
       },
       "trocas": [
         [

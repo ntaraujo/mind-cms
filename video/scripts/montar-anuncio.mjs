@@ -62,7 +62,14 @@ for (const t of telas) {
   const primeira = t.marcas.find((m) => m.tipo !== "rolar");
   const sugerido = t.trecho ?? (primeira ? Math.max(0, primeira.de - 0.3) : total - t.duracao - 0.05);
   t.midia = n3(Math.min(Math.max(0, sugerido), Math.max(0, total - t.duracao - 0.05)));
-  for (const [nome, instante] of [["ini", t.midia], ["fim", t.midia + t.duracao - 0.08]]) {
+  // `partes`: trechos do vídeo gravado emendados num corte seco, para pular
+  // uma espera (carregamento) sem perder a ação. Padrão: um trecho só.
+  t.partes = (t.partes ?? [[t.midia, t.duracao]]).map(([m, dur]) => [n3(m), n3(dur)]);
+  const soma = n3(t.partes.reduce((s, [, dur]) => s + dur, 0));
+  if (Math.abs(soma - t.duracao) > 0.01) throw new Error(`${t.id}: as partes somam ${soma} s, o bloco tem ${t.duracao} s.`);
+  for (const [m, dur] of t.partes) if (m + dur > total) throw new Error(`${t.id}: a parte ${m}+${dur} passa do fim do vídeo (${total} s).`);
+  const ultima = t.partes[t.partes.length - 1];
+  for (const [nome, instante] of [["ini", t.partes[0][0]], ["fim", ultima[0] + ultima[1] - 0.08]]) {
     execFileSync("ffmpeg", [
       "-y", "-loglevel", "error", "-ss", instante.toFixed(3), "-i", arquivo,
       "-frames:v", "1", "-vf", "scale=1440:810", join(quadros, `${t.id}-${nome}.png`),
@@ -119,34 +126,59 @@ const camera = (t) => {
   return chaves;
 };
 
+/**
+ * Câmera escrita à mão, cena a cena, em segundos do próprio bloco:
+ * `cam: [[t, cx, cy, zoom, duração]]`, com duração 0 para corte seco.
+ * cx e cy são a fração da tela que fica no centro.
+ */
+const cameraEscrita = (t) => {
+  const pos = (cx, cy, z) => {
+    const x = Math.min(0, Math.max(QW - QW * z, QW / 2 - cx * QW * z));
+    const y = Math.min(0, Math.max(QH - QH * z, QH / 2 - cy * QH * z));
+    return { x: n3(x), y: n3(y), scale: n3(z) };
+  };
+  return t.cam.map(([tempo, cx, cy, z, dur, ease]) => ({ t: tempo, d: dur, ease: ease ?? "power3.inOut", ...pos(cx, cy, z) }));
+};
+
 const composicaoTela = (t) => {
   const id = t.id;
   const d = t.duracao;
-  const chaves = camera(t);
+  const escrita = Array.isArray(t.cam);
+  const chaves = escrita ? cameraEscrita(t) : camera(t);
+  let inicioParte = 0;
+  const videos = t.partes
+    .map(([m, dur], i) => {
+      const v = `        <video id="${id}-video${i ? `-${i}` : ""}" class="clip ${id}-video" src="assets/telas/${id}.mp4" data-start="${n3(inicioParte)}" data-duration="${dur}" data-media-start="${m}" data-track-index="${i}" muted playsinline></video>`;
+      inicioParte += dur;
+      return v;
+    })
+    .join("\n");
+  const alvoCam = escrita ? "tl" : "cam";
   return `<template>
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; }
     #${id}-janela { position: absolute; left: ${QX}px; top: ${QY}px; width: ${QW}px; height: ${QH}px; border-radius: 18px; overflow: hidden; background: #f6f6f9; box-shadow: 0 40px 120px #05050aa6, 0 0 0 1px #ffffff1f; }
     #${id}-camada { position: absolute; left: 0; top: 0; width: ${QW}px; height: ${QH}px; transform-origin: 0 0; }
-    #${id}-video { position: absolute; left: 0; top: 0; width: ${QW}px; height: ${QH}px; object-fit: cover; }
+    .${id}-video { position: absolute; left: 0; top: 0; width: ${QW}px; height: ${QH}px; object-fit: cover; }
   </style>
   <div id="root" data-composition-id="${id}" data-width="${W}" data-height="${H}">
     <div id="${id}-janela">
       <div id="${id}-camada">
-        <video id="${id}-video" class="clip" src="assets/telas/${id}.mp4" data-start="0" data-duration="${d}" data-media-start="${t.midia}" data-track-index="0" muted playsinline></video>
+${videos}
       </div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    // A câmera percorre o tempo do trecho gravado, do instante usado no corte.
+${escrita ? "" : `    // A câmera percorre o tempo do trecho gravado, do instante usado no corte.
     const cam = gsap.timeline({ paused: true });
-    cam.set("#${id}-camada", { x: 0, y: 0, scale: 1 }, 0);
+    cam.set("#${id}-camada", { x: 0, y: 0, scale: 1 }, 0);`}
+${escrita && !(chaves[0]?.t === 0 && chaves[0]?.d === 0) ? `    tl.set("#${id}-camada", { x: 0, y: 0, scale: 1 }, 0);` : ""}
 ${chaves.map((k) => k.d === 0
-      ? `    cam.set("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale} }, ${n3(k.t)});`
-      : `    cam.to("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale}, duration: ${n3(k.d)}, ease: "${k.ease}" }, ${n3(k.t)});`).join("\n")}
-    cam.set({}, {}, ${n3(t.midia + d + 1)});
-    tl.add(cam.tweenFromTo(${t.midia}, ${n3(t.midia + d)}, { duration: ${d}, ease: "none" }), 0);
+      ? `    ${alvoCam}.set("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale} }, ${n3(k.t)});`
+      : `    ${alvoCam}.to("#${id}-camada", { x: ${k.x}, y: ${k.y}, scale: ${k.scale}, duration: ${n3(k.d)}, ease: "${k.ease}" }, ${n3(k.t)});`).join("\n")}
+${escrita ? "" : `    cam.set({}, {}, ${n3(t.midia + d + 1)});
+    tl.add(cam.tweenFromTo(${t.midia}, ${n3(t.midia + d)}, { duration: ${d}, ease: "none" }), 0);`}
     ${t.entrada
       ? `tl.fromTo("#${id}-janela", { scale: ${n3(CHEIA)}, y: ${n3(DESLOC_Y)}, borderRadius: 0 }, { scale: 1, y: 0, borderRadius: 18, duration: 0.7, ease: "expo.out" }, 0);`
       : `tl.fromTo("#${id}-janela", { scale: 1.035 }, { scale: 1, duration: 0.45, ease: "expo.out" }, 0);`}
@@ -161,14 +193,20 @@ ${chaves.map((k) => k.d === 0
 const composicaoTexto = (b) => {
   const id = b.id;
   const d = n3(seg(b.ate) - seg(b.de));
-  const palavras = b.texto.replace(/\.$/, "").split(" ");
-  const html = palavras
-    .map((p, i) => `<span class="${id}-m"><span class="${id}-p">${p}${i === palavras.length - 1 ? "<em>.</em>" : ""}</span></span>`)
-    .join(" ");
+  const final = /[.?!]$/.test(b.texto) ? b.texto.slice(-1) : "";
+  const linhas = b.texto.slice(0, final ? -1 : undefined).split("<br>").map((l) => l.trim().split(" "));
+  // Satoshi 900 com espaçamento -0,05em ocupa cerca de 0,52em por caractere.
+  const maior = Math.max(...linhas.map((l) => l.join(" ").length + 1));
+  const tamanho = b.tamanho ?? Math.min(190, Math.floor(1560 / (maior * 0.52)));
+  const html = linhas
+    .map((palavras, li) => `<div>${palavras
+      .map((p, i) => `<span class="${id}-m"><span class="${id}-p">${p}${li === linhas.length - 1 && i === palavras.length - 1 && final ? `<em>${final}</em>` : ""}</span></span>`)
+      .join(" ")}</div>`)
+    .join("");
   return `<template>
   <style>
     #root { position: absolute; inset: 0; overflow: hidden; font-family: "Satoshi", sans-serif; color: #fff; }
-    #${id}-texto { position: absolute; left: 160px; right: 160px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 190px; line-height: 1; font-weight: 900; letter-spacing: -0.05em; }
+    #${id}-texto { position: absolute; left: 160px; right: 160px; top: 0; bottom: 0; display: flex; align-items: center; font-size: ${tamanho}px; line-height: 1.02; font-weight: 900; letter-spacing: -0.05em; }
     #${id}-texto em { font-style: normal; color: #ff7057; }
     .${id}-m { display: inline-block; overflow: hidden; padding: 0 0.04em 0.12em; margin: 0 -0.04em -0.12em; vertical-align: bottom; }
     .${id}-p { display: inline-block; }
@@ -532,9 +570,14 @@ const efeito = (nome, inicio, dur, volume) =>
 const efeitos = anuncio.blocos.flatMap((b) => {
   const inicio = seg(b.de);
   if (b.tipo === "tela") {
-    return b.marcas
-      .filter((m) => m.tipo === "clique" && m.de >= b.midia && m.de < b.midia + b.duracao - 0.1)
-      .map((m) => efeito("clique", inicio + m.de - b.midia, 0.08, 0.7));
+    let antes = 0;
+    return b.partes.flatMap(([m0, dur]) => {
+      const desloc = antes;
+      antes += dur;
+      return b.marcas
+        .filter((m) => m.tipo === "clique" && m.de >= m0 && m.de < m0 + dur - 0.05)
+        .map((m) => efeito("clique", inicio + desloc + m.de - m0, 0.08, 0.7));
+    });
   }
   if (b.tipo === "texto") return [efeito("toque", inicio, 0.25, 0.35)];
   if (b.camera === "virada") return [efeito("passagem", inicio - 0.3, 0.9, 0.6)];
