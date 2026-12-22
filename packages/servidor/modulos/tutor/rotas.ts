@@ -84,16 +84,7 @@ export interface DependenciasRotasTutor {
   readonly aplicarLimite: Fronteiras["aplicarLimite"];
   readonly fontesAutorizadas: Fronteiras["fontesAutorizadas"];
   readonly retencaoMs: Fronteiras["retencaoMs"];
-  readonly agendarRetencao: Fronteiras["agendarRetencao"];
   readonly relatarFalhaPergunta: Fronteiras["relatarFalhaPergunta"];
-  readonly relatarFalhaAgendamento: Fronteiras["relatarFalhaAgendamento"];
-  readonly relatarFalhaCancelamento: (
-    causa: FalhaFronteiraTutor,
-  ) => Effect.Effect<void>;
-  readonly cancelarRetencao: (
-    contexto: ContextoAutenticado,
-    conversaId: Parameters<ArmazenamentoTutorPorta["apagarConversa"]>[1],
-  ) => Effect.Effect<void, FalhaFronteiraTutor>;
 }
 
 const erroServidor = (cause: unknown) =>
@@ -122,9 +113,7 @@ export const criarRotasTutor = (
     aplicarLimite: dependencias.aplicarLimite,
     fontesAutorizadas: dependencias.fontesAutorizadas,
     retencaoMs: dependencias.retencaoMs,
-    agendarRetencao: dependencias.agendarRetencao,
     relatarFalhaPergunta: dependencias.relatarFalhaPergunta,
-    relatarFalhaAgendamento: dependencias.relatarFalhaAgendamento,
   });
   const camadas = Layer.mergeAll(
     fronteiras,
@@ -250,32 +239,7 @@ export const criarRotasTutor = (
               dependencias.armazenamento
                 .apagarConversa(context, input.conversaId)
                 .pipe(
-                  Effect.flatMap(() =>
-                    dependencias
-                      .cancelarRetencao(context, input.conversaId)
-                      .pipe(
-                        Effect.timeoutOrElse({
-                          duration: "15 seconds",
-                          orElse: () =>
-                            Effect.fail(
-                              new FalhaFronteiraTutor({
-                                fronteira: "retencao",
-                                causa: new Error(
-                                  "Prazo do cancelamento esgotado",
-                                ),
-                              }),
-                            ),
-                        }),
-                        Effect.matchEffect({
-                          onFailure: (causa) =>
-                            dependencias
-                              .relatarFalhaCancelamento(causa)
-                              .pipe(Effect.as({ agenda: "falhou" as const })),
-                          onSuccess: () =>
-                            Effect.succeed({ agenda: "cancelada" as const }),
-                        }),
-                      ),
-                  ),
+                  Effect.as({ agenda: "cancelada" as const }),
                   Effect.timeout("35 seconds"),
                   Effect.mapError((causa) =>
                     causa._tag === "ConversaTutorNaoEncontrada"

@@ -142,7 +142,7 @@ interface OperacoesTransacao {
   ) => Effect.Effect<void, ErroBanco>;
   readonly cancelarRetencao: (
     conversaId: ConversaTutorId,
-  ) => Effect.Effect<void, ErroBanco>;
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly coordenarEntregas: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
@@ -157,6 +157,10 @@ interface OperacoesTransacao {
   readonly registrarEvento: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
+  readonly recebimentoConfirmado: (
+    evento: EventoDominio,
+    consumidor: ConsumidorRecebimento,
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly recebimentoPendente: (
     evento: EventoDominio,
     consumidor: ConsumidorRecebimento,
@@ -227,6 +231,9 @@ class TransacaoContextualizada {
     return this.#operacoes.registrarEvento;
   }
 
+  get recebimentoConfirmado() {
+    return this.#operacoes.recebimentoConfirmado;
+  }
   get recebimentoPendente() {
     return this.#operacoes.recebimentoPendente;
   }
@@ -559,7 +566,8 @@ export const criarServicoBanco = (
                           eq(coordenacoes.usuarioId, contexto.usuarioId),
                         ),
                       )
-                      .pipe(Effect.asVoid),
+                      .returning({ geracao: coordenacoes.geracao })
+                      .pipe(Effect.map((canceladas) => canceladas.length === 1)),
               admitirEntregas: (eventoId) =>
                 Effect.gen(function* () {
                   const [plano] = yield* tx
@@ -648,6 +656,17 @@ export const criarServicoBanco = (
                   }
                   yield* Ref.update(eventos, (atuais) => [...atuais, fato]);
                 }),
+              recebimentoConfirmado: (evento, consumidor) =>
+                tx
+                  .select({ id: eventosRecebidos.id })
+                  .from(eventosRecebidos)
+                  .where(
+                    and(
+                      eq(eventosRecebidos.id, evento.id),
+                      eq(eventosRecebidos.consumidor, consumidor),
+                    ),
+                  )
+                  .pipe(Effect.map((linhas) => linhas.length === 1)),
               recebimentoPendente: (evento, consumidor) =>
                 tx
                   .select({ id: obrigacoesEvento.eventoId })

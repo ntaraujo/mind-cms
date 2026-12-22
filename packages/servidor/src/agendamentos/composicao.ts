@@ -2,7 +2,6 @@ import type {
   DespertarCoordenacao,
   AgendamentoDuravel,
   EventoDominio,
-  TutorExpiracao,
   TarefaWebhook,
 } from "@mind/contrato";
 import { usuarioIdSchema } from "@mind/contrato";
@@ -41,7 +40,7 @@ interface AmbienteAgendaMind {
   readonly AGENDA: AgendaCoordenacao;
 }
 
-export type AcaoAgendadaMind = DespertarCoordenacao | TutorExpiracao;
+export type AcaoAgendadaMind = DespertarCoordenacao;
 
 export class AgendaMind extends AgendaDuravel<
   AmbienteAgendaMind,
@@ -191,7 +190,7 @@ export class AgendaMind extends AgendaDuravel<
                             if (tarefa.tipo === "tutor.expirar") {
                               yield* apagarConversaExpirada(filho, {
                                 ...tarefa,
-                                expiraEm: executarEm,
+                                expiraEm: registro.executarEm,
                               });
                             } else {
                               yield* expurgarMarcador(
@@ -223,17 +222,6 @@ export class AgendaMind extends AgendaDuravel<
               console.error("FalhaExecucaoAgenda", { geracao: ref.geracao });
             return;
           }
-          case "tutor.expirar":
-            yield* banco.executar(
-              { empresaId: acao.empresaId, usuarioId: sistema },
-              (tx) =>
-                apagarConversaExpirada(tx, {
-                  empresaId: acao.empresaId,
-                  usuarioId: acao.usuarioId,
-                  conversaId: acao.conversaId,
-                  expiraEm: executarEm,
-                }),
-            );
         }
       }),
     ).pipe(Effect.ensuring(Effect.sync(receptor.decidir)));

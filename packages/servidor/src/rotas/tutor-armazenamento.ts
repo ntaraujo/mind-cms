@@ -1,13 +1,14 @@
 import { Effect, Layer } from "effect";
 
 import { camadaArmazenamentoTutor } from "../../modulos/tutor/armazenamento";
-import { ArmazenamentoTutor } from "../../modulos/tutor/portas";
+import { ArmazenamentoTutor, type VerificarTitularTutor } from "../../modulos/tutor/portas";
 import { ServicoBanco, type criarServicoBanco } from "../banco/servico";
 
 export const criarArmazenamentoTutor = (
   abrirBanco: ReturnType<typeof criarServicoBanco>,
+  verificar: VerificarTitularTutor,
 ) => {
-  const camada = camadaArmazenamentoTutor.pipe(
+  const camada = camadaArmazenamentoTutor(verificar).pipe(
     Layer.provide(Layer.effect(ServicoBanco, abrirBanco)),
   );
   return ArmazenamentoTutor.of({

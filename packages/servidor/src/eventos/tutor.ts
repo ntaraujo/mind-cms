@@ -1,5 +1,8 @@
 import type { EventoDominio } from "@mind/contrato";
 import { Data, Effect, Redacted } from "effect";
+import { and, eq } from "drizzle-orm";
+import { coordenacoes } from "../banco/schema";
+import { excluirConversasTitular } from "../../modulos/tutor/repositorio";
 
 import {
   confirmarPublicacaoTutor,
@@ -60,6 +63,25 @@ export const criarConsumidorIndexacaoTutor = (
     vincular: (tx: TransacaoComContexto) => ExecutarComoServico,
   ) =>
     Effect.gen(function* () {
+      if (evento.tipo === "privacidade.exclusao_solicitada") {
+        return (tx: TransacaoComContexto) =>
+          Effect.gen(function* () {
+            const geracoes = yield* tx.consultas
+              .select({ geracao: coordenacoes.geracao })
+              .from(coordenacoes)
+              .where(and(
+                eq(coordenacoes.tipo, "tutor.expirar"),
+                eq(coordenacoes.empresaId, evento.empresa),
+                eq(coordenacoes.usuarioId, evento.payload.usuarioId),
+                eq(coordenacoes.estado, "armada"),
+              ))
+              .orderBy(coordenacoes.geracao)
+              .for("update");
+            for (const { geracao } of geracoes)
+              yield* tx.cancelarAgendamento(geracao);
+            yield* excluirConversasTitular(tx, evento);
+          });
+      }
       if (
         evento.tipo !== "aula.publicada" &&
         evento.tipo !== "documento_apoio.publicado"
