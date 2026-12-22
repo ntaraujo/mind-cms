@@ -411,6 +411,7 @@ export const criarRouter = (
         () => null,
         (context) =>
           createRouterClient(empresas.pacoteVigentePorFato, { context }),
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       conteudoPublicacaoServico,
       integracoes: criarRotasIntegracoes(
