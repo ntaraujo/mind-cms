@@ -6,6 +6,7 @@ import {
   type FatoDoConsumidor,
   type FalhaConsumoEventoMock,
   type PerfilAluno,
+  type RecomendacaoCalculada,
   type RegraRecomendacao,
   type SinalRecomendacao,
   type UsuarioId,
@@ -15,6 +16,14 @@ import { Data, Effect, Semaphore } from "effect";
 import type { SaidaEventos } from "./saida";
 
 type FatoIndividual = FatoDoConsumidor<"assincronas", "recomendacao">;
+
+export class TentativaRecomendacaoRecusadaMock extends Data.TaggedError(
+  "TentativaRecomendacaoRecusadaMock",
+)<{
+  readonly eventoId: FatoIndividual["id"];
+  readonly motivo: "abortada" | "nao_autorizada";
+  readonly cause: unknown;
+}> {}
 
 /** O titular foi removido enquanto a recomendação dele era calculada. */
 export class TitularRemovidoDuranteRecomendacaoMock extends Data.TaggedError(
@@ -45,7 +54,14 @@ export const criarConsumoRecomendacaoMock = (
     empresaId: EmpresaId,
   ) => Effect.Effect<readonly RegraRecomendacao[], FalhaConsumoEventoMock>,
 ) => {
-  const celula = saida.criarCelulaRecomendacao();
+  const titulares = new Map<
+    string,
+    {
+      readonly decisao: RecomendacaoCalculada | null;
+      readonly sinais: readonly SinalRecomendacao[];
+      readonly recebidos: ReadonlySet<FatoIndividual["id"]>;
+    }
+  >();
   // Uma fila por titular: os fatos de um mesmo titular são consumidos em ordem.
   const filas = new Map<string, Semaphore.Semaphore>();
   const filaDe = (chave: string) => {
@@ -78,7 +94,7 @@ export const criarConsumoRecomendacaoMock = (
   };
 
   const sinais = (empresaId: EmpresaId, usuarioId: UsuarioId) => {
-    const registro = celula.ler(empresaId, usuarioId);
+    const registro = titulares.get(JSON.stringify([empresaId, usuarioId]));
     return registro === undefined
       ? sinaisIniciais(empresaId, usuarioId)
       : registro.sinais;
@@ -114,7 +130,7 @@ export const criarConsumoRecomendacaoMock = (
       yield* filaDe(chave).withPermits(1)(
         Effect.gen(function* () {
           yield* abortada(fato, signal);
-          const registro = celula.ler(fato.empresa, usuarioId);
+          const registro = titulares.get(chave);
           if (registro?.recebidos.has(fato.id)) return;
           yield* lerFontes(fato, signal, (fontes) =>
             Effect.gen(function* () {
@@ -152,33 +168,67 @@ export const criarConsumoRecomendacaoMock = (
                 registro === undefined ? [] : registro.recebidos,
               );
               recebidos.add(fato.id);
-              yield* saida
-                .confirmarRecomendacao(
-                  celula,
-                  fato,
+              if (!saida.tentativaVigente(fato, signal))
+                return yield* Effect.fail(
+                  falhaConsumo(
+                    new TentativaRecomendacaoRecusadaMock({
+                      eventoId: fato.id,
+                      motivo: signal.aborted ? "abortada" : "nao_autorizada",
+                      cause: signal.aborted ? signal.reason : null,
+                    }),
+                  ),
+                );
+              const anterior = registro?.decisao;
+              const prioridade = decisao.prioridade;
+              const confirmar = (): undefined => {
+                titulares.set(chave, {
+                  decisao: prioridade,
+                  sinais: novosSinais,
+                  recebidos,
+                });
+              };
+              if (
+                prioridade !== null &&
+                (anterior === undefined ||
+                  anterior === null ||
+                  anterior.cursoId !== prioridade.cursoId ||
+                  anterior.jornadaId !== prioridade.jornadaId ||
+                  anterior.origem.textoVisivel !==
+                    prioridade.origem.textoVisivel)
+              ) {
+                saida.registrarComFato(
+                  fato.empresa,
                   {
-                    decisao: decisao.prioridade,
-                    sinais: novosSinais,
-                    recebidos,
+                    tipo: "prioridade.definida",
+                    payload: {
+                      usuarioId,
+                      cursoId: prioridade.cursoId,
+                      jornadaId: prioridade.jornadaId,
+                      textoVisivel: prioridade.origem.textoVisivel,
+                    },
                   },
-                  signal,
-                )
-                .pipe(Effect.mapError(falhaConsumo));
+                  confirmar,
+                );
+              } else confirmar();
             }),
           );
         }),
       );
     });
 
-  const excluir = (evento: FatoDoConsumidor<"sincronas", "recomendacao">): undefined => {
-      geracoes.set(
-        JSON.stringify([evento.empresa, evento.payload.usuarioId]),
-        {},
-      );
-      historico.delete(
-        JSON.stringify([evento.empresa, evento.payload.usuarioId]),
-      );
-      celula.excluir(evento.empresa, evento.payload.usuarioId);
+  const excluir = (
+    evento: FatoDoConsumidor<"sincronas", "recomendacao">,
+  ): undefined => {
+    geracoes.set(
+      JSON.stringify([evento.empresa, evento.payload.usuarioId]),
+      {},
+    );
+    historico.delete(
+      JSON.stringify([evento.empresa, evento.payload.usuarioId]),
+    );
+    titulares.delete(
+      JSON.stringify([evento.empresa, evento.payload.usuarioId]),
+    );
   };
 
   return { consumir, sinais, excluir };
