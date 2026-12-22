@@ -11,13 +11,14 @@ import { Cause, Effect, Result } from "effect";
 import type { criarServicoBanco, ServicoBanco } from "../../src/banco/servico";
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import {
-  criarDefinidores,
+  criarDefinidoresInternos,
   exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
 import { registrarAuditoriaServico } from "./auditoria-servico";
 import {
   AcessoNegado,
+  auditarRecusaTitularRemovido,
   EscopoAuditoriaNaoEncontrado,
   lerAuditoria,
   type ConsultarEmpresaParaAuditoria,
@@ -37,7 +38,7 @@ export const criarRotaAuditoriaServico = (
   resolver: ResolvedorContextos,
   executar: ExecutarPrivacidade,
 ) =>
-  criarDefinidores(resolver)
+  criarDefinidoresInternos(resolver)
     .comServico(contrato.privacidade.registrarAuditoriaServico)
     .handler(({ context, input, errors }) =>
       Effect.runPromise(
@@ -85,7 +86,9 @@ export const criarRotasPrivacidade = (
   removerTitular: RemoverTitularCliente,
   empresaExiste: ConsultarEmpresaParaAuditoria,
 ) => {
-  const rotas = implement(contrato.privacidade).use(exigirSessao(resolver));
+  const rotas = implement(
+    contrato.privacidade satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(exigirSessao(resolver));
   return {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver, executar),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
@@ -97,7 +100,11 @@ export const criarRotasPrivacidade = (
           executar(
             registrarConsentimento(context, input).pipe(
               Effect.catchTag("TitularRemovido", (cause) =>
-                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+                auditarRecusaTitularRemovido(
+                  context,
+                  "privacidade.registrarConsentimento",
+                  errors.SEM_PERMISSAO({ cause }),
+                ),
               ),
             ),
           ),
@@ -109,7 +116,11 @@ export const criarRotasPrivacidade = (
           executar(
             criarPedidoTitular(context, input, prazos).pipe(
               Effect.catchTag("TitularRemovido", (cause) =>
-                Effect.fail(errors.SEM_PERMISSAO({ cause })),
+                auditarRecusaTitularRemovido(
+                  context,
+                  "privacidade.criarPedidoTitular",
+                  errors.SEM_PERMISSAO({ cause }),
+                ),
               ),
             ),
           ),

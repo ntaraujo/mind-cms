@@ -1,8 +1,4 @@
-import {
-  contrato,
-  type ArquivoMidiaId,
-  type ContextoAutenticado,
-} from "@mind/contrato";
+import { contrato, type ContextoAutenticado } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type {
@@ -29,8 +25,7 @@ export interface DependenciasConteudo {
   readonly resolverPacote: ResolverPacoteConteudo;
   readonly lerMidia: (
     contexto: ContextoAutenticado,
-    arquivoId: ArquivoMidiaId,
-  ) => Effect.Effect<string, unknown>;
+  ) => Parameters<typeof apresentarAula>[1];
 }
 
 interface ErrosConteudo {
@@ -124,25 +119,53 @@ export const criarRotasConteudo = (
             op.jornadaParaConclusao(input.jornadaId),
           ),
       ),
-      curso: autenticada(a.curso).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) => op.curso(input.cursoId)),
+      curso: autenticada(a.curso).handler(
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).curso(input),
+            ).pipe(Effect.timeout("10 seconds")),
+            { signal },
+          ),
       ),
-      aula: autenticada(a.aula).handler(({ context, errors, input }) =>
+      aula: autenticada(a.aula).handler(({ context, errors, input, signal }) =>
         Effect.runPromise(
           executarEfeito(context, errors, "leitura", (tx) =>
             leitura(tx).aula(input.aulaId),
           ).pipe(
-            Effect.flatMap((resultado) =>
-              apresentarAula(resultado.aula, (id) =>
-                lerMidia(context, id),
-              ).pipe(Effect.map((aula) => ({ ...resultado, aula }))),
+            Effect.timeout("10 seconds"),
+            Effect.flatMap(({ aula, curso, modulo, anterior, proxima }) =>
+              apresentarAula(aula, lerMidia(context)).pipe(
+                Effect.map((apresentada) => ({
+                  aula: apresentada,
+                  curso,
+                  modulo,
+                  anterior,
+                  proxima,
+                })),
+              ),
             ),
           ),
+          { signal },
         ),
       ),
+      atividades: autenticada(a.atividades).handler(
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).atividades(input.aulasIds),
+            ).pipe(Effect.timeout("10 seconds")),
+            { signal },
+          ),
+      ),
       autorizarMidia: autenticada(a.autorizarMidia).handler(
-        ({ context, errors, input }) =>
-          ler(context, errors, (op) => op.autorizarMidia(input.arquivosIds)),
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).autorizarMidia(input.arquivosIds),
+            ).pipe(Effect.timeout("10 seconds")),
+            { signal },
+          ),
       ),
     },
     conteudoGestao: {

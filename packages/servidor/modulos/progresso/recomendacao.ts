@@ -11,12 +11,6 @@ export const criarLerProgressoRecomendacao =
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {

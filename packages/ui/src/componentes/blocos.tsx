@@ -21,6 +21,7 @@ import { motivoDe } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
 import { useFiltroPrivacidade } from "@/privacidade/filtro";
 import { corDoPilar } from "./pilar";
+import { TextoComTarjas } from "./tarja";
 
 type Bloco<T extends BlocoAula["tipo"]> = Extract<BlocoAula, { tipo: T }>;
 
@@ -235,7 +236,7 @@ export function BlocoReflita({
               <span className="text-sm text-cinza-100">
                 Você escreveu em {formatarDataLonga(reflexao.enviadaEm)}
               </span>
-              <p className="text-corpo">{reflexao.texto}</p>
+              <TextoComTarjas className="text-corpo" texto={reflexao.texto} />
             </li>
           ))}
         </ul>
@@ -246,6 +247,7 @@ export function BlocoReflita({
         </Label>
         <textarea
           id={idCampo}
+          disabled={enviando}
           value={texto}
           onChange={(evento) => setTexto(evento.target.value)}
           rows={4}
@@ -263,7 +265,7 @@ export function BlocoReflita({
           Privado. Vai para o seu diário; a sua empresa nunca lê o texto.
         </p>
         <p role="alert" className="min-h-5 text-sm font-bold text-coral">
-          {erro}
+          {estado.fase === "falhou" ? estado.motivo : erro}
         </p>
         {estado.fase === "falhou" ? (
           <Button
@@ -278,7 +280,7 @@ export function BlocoReflita({
         <Button
           type="submit"
           variant="secondary"
-          disabled={enviando}
+          disabled={enviando || estado.fase === "falhou"}
           className="w-full sm:w-fit"
         >
           {enviando ? (

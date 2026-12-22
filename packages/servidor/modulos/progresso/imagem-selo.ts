@@ -2,7 +2,7 @@ import interForte from "@expo-google-fonts/inter/900Black/Inter_900Black.ttf";
 import interMedia from "@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf";
 import type { SeloPublico } from "@mind/contrato";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { Data, Effect, Semaphore } from "effect";
+import { Data, Effect, Result, Semaphore } from "effect";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
 
 import { LARGURA_IMAGEM_SELO, svgDoSelo } from "./desenho-selo";
@@ -15,23 +15,22 @@ export class FalhaResvg extends Data.TaggedError("FalhaResvg")<{
 // O WebAssembly do resvg sobe uma vez por instância do Worker; se falhar, a
 // próxima imagem tenta de novo. O semáforo faz as imagens simultâneas
 // esperarem a mesma subida.
-let resvgPronto = false;
+let inicializacao: ReturnType<typeof initWasm> | null = null;
 const subidaResvg = Semaphore.makeUnsafe(1);
 const prepararResvg = Semaphore.withPermit(
   subidaResvg,
-  Effect.suspend(() =>
-    resvgPronto
-      ? Effect.void
-      : Effect.tryPromise({
-          try: () => initWasm(resvgWasm),
-          catch: (causa) => new FalhaResvg({ causa }),
-        }).pipe(
-          Effect.andThen(
-            Effect.sync(() => {
-              resvgPronto = true;
-            }),
-          ),
-        ),
+  Effect.tryPromise({
+    try: () => {
+      if (inicializacao === null) inicializacao = initWasm(resvgWasm);
+      return inicializacao;
+    },
+    catch: (causa) => new FalhaResvg({ causa }),
+  }).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        inicializacao = null;
+      }),
+    ),
   ),
 );
 
@@ -44,8 +43,9 @@ export class FalhaDesenhoSelo extends Data.TaggedError("FalhaDesenhoSelo")<{
 export const pngDoSelo = (selo: SeloPublico) =>
   prepararResvg.pipe(
     Effect.andThen(
-      Effect.try({
-        try: () => {
+      Effect.gen(function* () {
+        const liberar: (() => void)[] = [];
+        const renderizar = Effect.try(() => {
           const desenho = new Resvg(svgDoSelo(selo), {
             fitTo: { mode: "width", value: LARGURA_IMAGEM_SELO },
             font: {
@@ -57,13 +57,22 @@ export const pngDoSelo = (selo: SeloPublico) =>
               loadSystemFonts: false,
             },
           });
+          liberar.push(() => desenho.free());
           const imagem = desenho.render();
-          const png = imagem.asPng();
-          imagem.free();
-          desenho.free();
-          return png;
-        },
-        catch: (causa) => new FalhaDesenhoSelo({ causa }),
-      }),
+          liberar.push(() => imagem.free());
+          return imagem.asPng();
+        });
+        const png = yield* Effect.result(renderizar);
+        const falhas = Result.isFailure(png) ? [png.failure] : [];
+        for (const liberarRecurso of liberar.reverse()) {
+          const resultado = yield* Effect.result(Effect.try(liberarRecurso));
+          if (Result.isFailure(resultado)) falhas.push(resultado.failure);
+        }
+        if (Result.isFailure(png) || falhas.length > 0)
+          return yield* new FalhaDesenhoSelo({
+            causa: new AggregateError(falhas, "Falha ao gerar o PNG do selo"),
+          });
+        return png.success;
+      }).pipe(Effect.uninterruptible),
     ),
   );

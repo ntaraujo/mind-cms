@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Link,
   createFileRoute,
@@ -15,6 +15,7 @@ import { PercursoEntrada } from "@/componentes/percurso-entrada";
 import { chamar } from "../contrato/erros";
 import { useInstalacao } from "@/lib/instalacao";
 import { destinoDaConta } from "@/lib/papeis";
+import { comPrazo } from "@/lib/prazo";
 
 /** Só caminhos internos: nada de redirecionar para outro site. */
 const caminhoInterno = (valor: unknown): string | null =>
@@ -73,6 +74,17 @@ function FormularioEntrar() {
   const [erro, setErro] = useState<string | null>(null);
   const [tokenRedefinicao, setTokenRedefinicao] = useState<string | null>(null);
   const [senhaRedefinida, setSenhaRedefinida] = useState(false);
+  const envio = useRef<AbortController | null>(null);
+
+  useEffect(() => () => envio.current?.abort(), []);
+
+  const iniciarEnvio = () => {
+    envio.current?.abort();
+    envio.current = new AbortController();
+    setEnviando(true);
+    setErro(null);
+    return envio.current.signal;
+  };
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.hash.slice(1)).get(
@@ -89,11 +101,17 @@ function FormularioEntrar() {
     const novaSenha = String(
       new FormData(evento.currentTarget).get("novaSenha"),
     );
-    setEnviando(true);
-    setErro(null);
+    const cancelamento = iniciarEnvio();
     const resultado = await chamar(
-      cliente.identidade.redefinirSenha({ token: tokenRedefinicao, novaSenha }),
+      comPrazo(40_000, "Prazo excedido ao redefinir a senha.", (prazo) =>
+        cliente.identidade.redefinirSenha(
+          { token: tokenRedefinicao, novaSenha },
+          { signal: AbortSignal.any([prazo, cancelamento]) },
+        ),
+      ),
     );
+    if (cancelamento.aborted) return;
+    envio.current = null;
     setEnviando(false);
     if (!resultado.ok) {
       setErro(resultado.mensagem);
@@ -120,11 +138,17 @@ function FormularioEntrar() {
       setErro("Preencha o e-mail e a senha para entrar.");
       return;
     }
-    setEnviando(true);
-    setErro(null);
+    const cancelamento = iniciarEnvio();
     const resultado = await chamar(
-      cliente.identidade.entrar({ email: emailDigitado, senha: senhaDigitada }),
+      comPrazo(40_000, "Prazo excedido ao entrar.", (prazo) =>
+        cliente.identidade.entrar(
+          { email: emailDigitado, senha: senhaDigitada },
+          { signal: AbortSignal.any([prazo, cancelamento]) },
+        ),
+      ),
     );
+    if (cancelamento.aborted) return;
+    envio.current = null;
     setEnviando(false);
     if (!resultado.ok) {
       setErro(

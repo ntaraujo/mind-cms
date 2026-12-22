@@ -1,55 +1,31 @@
 import { Effect } from "effect";
 
-import {
-  consumirRecomendacaoPorAluno,
-  type FatoRecomendacao,
-} from "../../modulos/recomendacao/consumidor";
-import { FatoColetivoRecomendacaoNaoImplementado } from "../../modulos/recomendacao/erros";
+import { consumirRecomendacaoPorAluno } from "../../modulos/recomendacao/consumidor";
 import { excluirTitularRecomendacao } from "../../modulos/recomendacao/exclusao";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
-import { projetarFontesRecomendacao, type EventoDominio } from "@mind/contrato";
+import {
+  leiturasConsumidor,
+  titularDoFato,
+  type FatoDoConsumidor,
+  projetarFontesRecomendacao,
+  type EventoDominio,
+} from "@mind/contrato";
 import type { ConsumidorEvento } from "./consumidor";
 
 type FatoConsumidoRecomendacao =
-  | FatoRecomendacao
+  | FatoDoConsumidor<"worker", "recomendacao">
   | Extract<
       EventoDominio,
       { tipo: "usuario.removido" | "privacidade.exclusao_solicitada" }
     >;
 
-const tiposConsumidos = {
-  "usuario.removido": true,
-  "privacidade.exclusao_solicitada": true,
-  "matricula.criada": true,
-  "aula.concluida": true,
-  "curso.concluido": true,
-  "trilha.concluida": true,
-  "sinal.recebido": true,
-  "evento.agendado": true,
-  "configuracao.alterada": true,
-} satisfies Record<FatoConsumidoRecomendacao["tipo"], true>;
-
-const ehFatoConsumido = (
-  evento: EventoDominio,
-): evento is FatoConsumidoRecomendacao =>
-  Object.hasOwn(tiposConsumidos, evento.tipo);
-
 export const criarConsumidorRecomendacao = (
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
-): ConsumidorEvento => ({
+): ConsumidorEvento<"recomendacao"> => ({
   nome: "recomendacao",
-  consumir: (tx, evento, executarComoServico) => {
-    if (!ehFatoConsumido(evento)) return Effect.void;
+  consumir: (tx, evento: FatoConsumidoRecomendacao, executarComoServico) => {
     switch (evento.tipo) {
-      case "evento.agendado":
-      case "configuracao.alterada":
-        return Effect.fail(
-          new FatoColetivoRecomendacaoNaoImplementado({
-            eventoId: evento.id,
-            tipo: evento.tipo,
-          }),
-        );
       case "usuario.removido":
       case "privacidade.exclusao_solicitada":
       case "matricula.criada":
@@ -57,6 +33,7 @@ export const criarConsumidorRecomendacao = (
       case "curso.concluido":
       case "trilha.concluida":
       case "sinal.recebido":
+      case "configuracao.alterada":
         return executarComoServico("recomendacao", (autorizacao) => {
           const clientes = criarClientesServicoDaTentativa(
             autorizacao,
@@ -78,9 +55,24 @@ export const criarConsumidorRecomendacao = (
               evento,
               {
                 empresaId: evento.empresa,
-                usuarioId: evento.payload.usuarioId,
+                usuarioId: titularDoFato(evento),
               },
               {
+                auditarLeitura: Effect.gen(function* () {
+                  yield* Effect.tryPromise((signal) =>
+                    clientes.auditoria(leiturasConsumidor.dadosDoAluno, {
+                      signal,
+                    }),
+                  ).pipe(Effect.timeout("5 seconds"));
+                  const capacidade = autorizacao.contexto.capacidadeServico;
+                  if (
+                    capacidade === null ||
+                    autorizacao.transacaoDaCapacidade(capacidade) !== tx
+                  )
+                    return yield* Effect.fail(
+                      new Error("Tentativa de recomendação encerrada"),
+                    );
+                }),
                 lerFontes: () =>
                   Effect.gen(function* () {
                     const catalogo = yield* Effect.tryPromise((signal) =>

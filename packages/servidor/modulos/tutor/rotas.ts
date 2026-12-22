@@ -1,5 +1,6 @@
 import {
   contrato,
+  marcaAuditoria,
   type ClienteContrato,
   type ContextoAutenticado,
   type ConversaTutor,
@@ -9,7 +10,10 @@ import {
 import { ORPCError, streamToEventIterator } from "@orpc/server";
 import { Data, Effect, Layer, Stream } from "effect";
 
-import { exigir, type criarDefinidores } from "../../src/rotas/contexto";
+import type {
+  AutorizarAcesso,
+  criarDefinidores,
+} from "../../src/rotas/contexto";
 import { buscarCursosTutor } from "./busca-cursos";
 import {
   FalhaFronteiraTutor,
@@ -80,16 +84,7 @@ export interface DependenciasRotasTutor {
   readonly aplicarLimite: Fronteiras["aplicarLimite"];
   readonly fontesAutorizadas: Fronteiras["fontesAutorizadas"];
   readonly retencaoMs: Fronteiras["retencaoMs"];
-  readonly agendarRetencao: Fronteiras["agendarRetencao"];
   readonly relatarFalhaPergunta: Fronteiras["relatarFalhaPergunta"];
-  readonly relatarFalhaAgendamento: Fronteiras["relatarFalhaAgendamento"];
-  readonly relatarFalhaCancelamento: (
-    causa: FalhaFronteiraTutor,
-  ) => Effect.Effect<void>;
-  readonly cancelarRetencao: (
-    contexto: ContextoAutenticado,
-    conversaId: Parameters<ArmazenamentoTutorPorta["apagarConversa"]>[1],
-  ) => Effect.Effect<void, FalhaFronteiraTutor>;
 }
 
 const erroServidor = (cause: unknown) =>
@@ -100,6 +95,7 @@ const erroServidor = (cause: unknown) =>
 
 export const criarRotasTutor = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
+  autorizar: AutorizarAcesso,
   dependencias: DependenciasRotasTutor,
 ) => {
   const fronteiras = Layer.succeed(FronteirasTutor, {
@@ -117,9 +113,7 @@ export const criarRotasTutor = (
     aplicarLimite: dependencias.aplicarLimite,
     fontesAutorizadas: dependencias.fontesAutorizadas,
     retencaoMs: dependencias.retencaoMs,
-    agendarRetencao: dependencias.agendarRetencao,
     relatarFalhaPergunta: dependencias.relatarFalhaPergunta,
-    relatarFalhaAgendamento: dependencias.relatarFalhaAgendamento,
   });
   const camadas = Layer.mergeAll(
     fronteiras,
@@ -129,10 +123,12 @@ export const criarRotasTutor = (
 
   return {
     buscarCursos: autenticada(contrato.tutor.buscarCursos).handler(
-      ({ input, context, errors, signal }) => {
+      ({ input, context, signal }) => {
         return Effect.runPromise(
-          exigir(context.papeis.includes("aluno"), () =>
-            errors.SEM_PERMISSAO(),
+          autorizar(
+            context,
+            contrato.tutor.buscarCursos[marcaAuditoria],
+            context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
               buscarCursosTutor(context, input.consulta).pipe(
@@ -151,10 +147,11 @@ export const criarRotasTutor = (
       const autorizacao = autorizarConfirmacaoIndexacaoTutor(context);
       return Effect.runPromise(
         autorizacao === null
-          ? Effect.fail<
-              | ReturnType<typeof errors.SEM_PERMISSAO>
-              | ReturnType<typeof erroServidor>
-            >(errors.SEM_PERMISSAO())
+          ? autorizar(
+              context,
+              contrato.tutor.situacaoIndexacaoAula[marcaAuditoria],
+              false,
+            ).pipe(Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())))
           : dependencias.armazenamento
               .confirmarIndexacaoAula(autorizacao, input)
               .pipe(
@@ -165,10 +162,12 @@ export const criarRotasTutor = (
       );
     }),
     perguntar: autenticada(contrato.tutor.perguntar).handler(
-      ({ input, context, errors }) => {
+      ({ input, context }) => {
         return Effect.runPromise(
-          exigir(context.papeis.includes("aluno"), () =>
-            errors.SEM_PERMISSAO(),
+          autorizar(
+            context,
+            contrato.tutor.perguntar[marcaAuditoria],
+            context.papeis.includes("aluno"),
           ).pipe(
             Effect.map(() =>
               streamToEventIterator(
@@ -182,10 +181,12 @@ export const criarRotasTutor = (
       },
     ),
     historico: autenticada(contrato.tutor.historico).handler(
-      ({ context, errors, input, signal }) => {
+      ({ context, input, signal }) => {
         return Effect.runPromise(
-          exigir(context.papeis.includes("aluno"), () =>
-            errors.SEM_PERMISSAO(),
+          autorizar(
+            context,
+            contrato.tutor.historico[marcaAuditoria],
+            context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
               dependencias.armazenamento.historico(context).pipe(
@@ -204,8 +205,10 @@ export const criarRotasTutor = (
     avaliarResposta: autenticada(contrato.tutor.avaliarResposta).handler(
       ({ context, input, errors, signal }) => {
         return Effect.runPromise(
-          exigir(context.papeis.includes("aluno"), () =>
-            errors.SEM_PERMISSAO(),
+          autorizar(
+            context,
+            contrato.tutor.avaliarResposta[marcaAuditoria],
+            context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
               dependencias.armazenamento
@@ -227,39 +230,16 @@ export const criarRotasTutor = (
     apagarConversa: autenticada(contrato.tutor.apagarConversa).handler(
       ({ context, input, errors, signal }) => {
         return Effect.runPromise(
-          exigir(context.papeis.includes("aluno"), () =>
-            errors.SEM_PERMISSAO(),
+          autorizar(
+            context,
+            contrato.tutor.apagarConversa[marcaAuditoria],
+            context.papeis.includes("aluno"),
           ).pipe(
             Effect.andThen(
               dependencias.armazenamento
                 .apagarConversa(context, input.conversaId)
                 .pipe(
-                  Effect.flatMap(() =>
-                    dependencias
-                      .cancelarRetencao(context, input.conversaId)
-                      .pipe(
-                        Effect.timeoutOrElse({
-                          duration: "15 seconds",
-                          orElse: () =>
-                            Effect.fail(
-                              new FalhaFronteiraTutor({
-                                fronteira: "retencao",
-                                causa: new Error(
-                                  "Prazo do cancelamento esgotado",
-                                ),
-                              }),
-                            ),
-                        }),
-                        Effect.matchEffect({
-                          onFailure: (causa) =>
-                            dependencias
-                              .relatarFalhaCancelamento(causa)
-                              .pipe(Effect.as({ agenda: "falhou" as const })),
-                          onSuccess: () =>
-                            Effect.succeed({ agenda: "cancelada" as const }),
-                        }),
-                      ),
-                  ),
+                  Effect.as({ agenda: "cancelada" as const }),
                   Effect.timeout("35 seconds"),
                   Effect.mapError((causa) =>
                     causa._tag === "ConversaTutorNaoEncontrada"

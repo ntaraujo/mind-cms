@@ -2,6 +2,7 @@ import {
   arquivoMidiaIdSchema,
   contrato,
   type ArquivoMidiaId,
+  type AutorizacaoCatalogoIndisponivel,
   type EmpresaId,
   type ContextoAutenticado,
   type DecisaoCatalogoMidia,
@@ -116,16 +117,11 @@ const montarUrlAssinada = (
 export type AutorizarCatalogoMock = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => Effect.Effect<DecisaoCatalogoMidia, unknown>;
+) => Effect.Effect<DecisaoCatalogoMidia, AutorizacaoCatalogoIndisponivel>;
 
 /** A leitura de empresas pelo cliente do contrato falhou. */
 export class FalhaLeituraEmpresaMidia extends Data.TaggedError(
   "FalhaLeituraEmpresaMidia",
-)<{ readonly causa: unknown }> {}
-
-/** A autorização de catálogo pelo cliente do Conteúdo falhou. */
-export class FalhaAutorizacaoCatalogoMidia extends Data.TaggedError(
-  "FalhaAutorizacaoCatalogoMidia",
 )<{ readonly causa: unknown }> {}
 
 /** O arquivo do acervo não pôde ser lido; `causa` traz o motivo. */
@@ -468,7 +464,7 @@ export const criarMidiaMock = (
     ),
 
     pedirUrlLeitura: autenticada(contrato.midia.pedirUrlLeitura).handler(
-      ({ context, input, errors }) =>
+      ({ context, input, errors, signal }) =>
         Effect.runPromise(
           Effect.gen(function* () {
             if (context.papeis.length === 0)
@@ -488,14 +484,10 @@ export const criarMidiaMock = (
                 context,
                 input.arquivoId,
               ).pipe(
-                Effect.mapError(
-                  (causa) => new FalhaAutorizacaoCatalogoMidia({ causa }),
+                Effect.mapError((cause) =>
+                  errors.AUTORIZACAO_CATALOGO_INDISPONIVEL({ cause }),
                 ),
               );
-              if (decisao === "indisponivel")
-                return yield* Effect.fail(
-                  errors.AUTORIZACAO_CATALOGO_INDISPONIVEL(),
-                );
               if (decisao === "negada")
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
             }
@@ -504,7 +496,7 @@ export const criarMidiaMock = (
             if ("caminho" in registro || "conteudo" in registro) {
               const conteudo =
                 "caminho" in registro
-                  ? yield* lerDoAcervo(registro.caminho, undefined)
+                  ? yield* lerDoAcervo(registro.caminho, signal)
                   : registro.conteudo;
               const restanteMs = expiraEmMs - Date.now();
               if (restanteMs <= 0)
@@ -538,6 +530,7 @@ export const criarMidiaMock = (
               expiraEm,
             };
           }),
+          { signal },
         ),
     ),
   });

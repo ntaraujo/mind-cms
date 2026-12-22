@@ -48,7 +48,6 @@ export const criarOperacoesProgresso = (
   const acoes = criarAcoesProgresso({
     abrirBanco: dependencias.abrirBancoSerializable,
     origemAula: dependencias.origemAula,
-    curso: dependencias.curso,
     limiteVideo: dependencias.limiteVideo,
     conclusao: dependencias.conclusao,
   });

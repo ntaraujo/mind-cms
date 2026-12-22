@@ -6,28 +6,22 @@ import type {
 import { Effect } from "effect";
 
 import type { EventoIndexacaoTutorMock } from "./indice-tutor";
-import type { SaidaEventos } from "./saida";
 
-export const criarCapacidadeIndexacaoMock = (saida: SaidaEventos) => {
+export const criarCapacidadeIndexacaoMock = () => {
   const capacidades = new Map<object, ContextoServico>();
   const autenticar = (capacidade: object) => {
     const contexto = capacidades.get(capacidade);
     return contexto === undefined ? null : contexto;
   };
-  const registrar = (
-    consumir: (
-      evento: EventoIndexacaoTutorMock,
-      contexto: ContextoInicialServico,
-      signal: AbortSignal,
-    ) => Effect.Effect<void, FalhaConsumoEventoMock>,
-  ) =>
-    saida.ouvirAssincrono((evento, signal) => {
-      if (
-        evento.tipo !== "aula.publicada" &&
-        evento.tipo !== "documento_apoio.publicado"
-      ) {
-        return Effect.void;
-      }
+  const vincular =
+    (
+      consumir: (
+        evento: EventoIndexacaoTutorMock,
+        contexto: ContextoInicialServico,
+        signal: AbortSignal,
+      ) => Effect.Effect<void, FalhaConsumoEventoMock>,
+    ) =>
+    (evento: EventoIndexacaoTutorMock, signal: AbortSignal) => {
       return Effect.suspend(() => {
         if (signal.aborted) return Effect.interrupt;
         const capacidadeServico = {};
@@ -47,6 +41,6 @@ export const criarCapacidadeIndexacaoMock = (saida: SaidaEventos) => {
           ),
         );
       });
-    });
-  return { autenticar, registrar };
+    };
+  return { autenticar, vincular };
 };

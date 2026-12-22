@@ -73,20 +73,32 @@ export const cadastroAlunoSchema = credenciaisSchema.extend({
 export type CadastroAluno = z.infer<typeof cadastroAlunoSchema>;
 
 const modoAlunoSchema = z.strictObject({ ativo: z.boolean() });
-export const removerTitularContrato = rotaAutenticada((base) =>
-  base
-    .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
-    .output(z.null()),
+export const removerTitularContrato = rotaAutenticada(
+  {
+    recurso: "identidade.removerTitular",
+    negativa: "dominio",
+    leitura: "nao-sensivel",
+  },
+  (base) =>
+    base
+      .input(z.strictObject({ pedidoId: pedidoTitularIdSchema }))
+      .output(z.null()),
 );
 
 export type RemoverTitularCliente = ContractRouterClient<
   typeof removerTitularContrato
 >;
 
-export const alunoPertenceAMinhaEmpresaContrato = rotaAutenticada((base) =>
-  base
-    .input(z.strictObject({ usuarioId: usuarioIdSchema }))
-    .output(z.boolean()),
+export const alunoPertenceAMinhaEmpresaContrato = rotaAutenticada(
+  {
+    recurso: "identidade.alunoPertenceAMinhaEmpresa",
+    negativa: "dominio",
+    leitura: "autorizacao",
+  },
+  (base) =>
+    base
+      .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+      .output(z.boolean()),
 );
 export type AlunoPertenceAMinhaEmpresaCliente = ContractRouterClient<
   typeof alunoPertenceAMinhaEmpresaContrato
@@ -167,66 +179,147 @@ export type ChaveApiCriada = z.infer<typeof chaveApiCriadaSchema>;
 export const identidadeContrato = {
   vinculoPorFato: vinculoPorFatoContrato,
   alunoPertenceAMinhaEmpresa: alunoPertenceAMinhaEmpresaContrato,
-  nomeParaSelo: rotaAutenticada((base) => base.output(z.string().min(1))),
-  cadastrarAluno: rotaAutenticada((base) =>
-    base
-      .input(cadastroAlunoSchema)
-      .output(z.strictObject({ usuarioId: usuarioIdSchema })),
+  nomeParaSelo: rotaAutenticada(
+    {
+      recurso: "identidade.nomeParaSelo",
+      negativa: "dominio",
+      leitura: "autorizacao",
+    },
+    (base) => base.output(z.string().min(1)),
+  ),
+  cadastrarAluno: rotaAutenticada(
+    {
+      recurso: "identidade.cadastrarAluno",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(cadastroAlunoSchema)
+        .output(z.strictObject({ usuarioId: usuarioIdSchema })),
   ),
   removerTitular: removerTitularContrato,
-  membrosDaEmpresa: rotaAutenticada((base) =>
-    base.output(z.array(membroDaEmpresaSchema).readonly()),
+  membrosDaEmpresa: rotaAutenticada(
+    {
+      recurso: "identidade.membrosDaEmpresa",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.output(z.array(membroDaEmpresaSchema).readonly()),
   ),
   chavesApi: {
-    listar: rotaAutenticada((base) =>
-      base.output(z.array(chaveApiSchema).readonly()),
+    listar: rotaAutenticada(
+      {
+        recurso: "identidade.chavesApi.listar",
+        negativa: "dominio",
+        leitura: "autorizacao",
+      },
+      (base) => base.output(z.array(chaveApiSchema).readonly()),
     ),
-    criar: rotaAutenticada((base) =>
-      base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
+    criar: rotaAutenticada(
+      {
+        recurso: "identidade.chavesApi.criar",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (base) => base.input(entradaChaveApiSchema).output(chaveApiCriadaSchema),
     ),
-    revogar: rotaAutenticada((base) =>
-      base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
+    revogar: rotaAutenticada(
+      {
+        recurso: "identidade.chavesApi.revogar",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (base) =>
+        base.input(z.strictObject({ id: chaveApiIdSchema })).output(z.null()),
     ),
   },
-  entrar: rotaPublica((base) =>
-    base.input(credenciaisSchema).output(sessaoAtualSchema),
+  entrar: rotaPublica(
+    {
+      recurso: "identidade.entrar",
+      negativa: "sem-credencial",
+      leitura: "publica",
+    },
+    (base) => base.input(credenciaisSchema).output(sessaoAtualSchema),
   ),
-  sair: rotaAutenticada((base) => base.output(z.null())),
-  sessaoAtual: rotaAutenticada((base) => base.output(sessaoAtualSchema)),
-  trocarSenha: rotaAutenticada((base) =>
-    base.input(trocaSenhaSchema).output(z.null()),
+  sair: rotaAutenticada(
+    { recurso: "identidade.sair", negativa: "borda", leitura: "nao-sensivel" },
+    (base) => base.output(z.null()),
   ),
-  modoAlunoAtual: rotaAutenticada((base) => base.output(modoAlunoSchema)),
-  verComoAluno: rotaAutenticada((base) =>
-    base.input(modoAlunoSchema).output(modoAlunoSchema),
+  sessaoAtual: rotaAutenticada(
+    {
+      recurso: "identidade.sessaoAtual",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(sessaoAtualSchema),
   ),
-  perfil: rotaAutenticada((base) => base.output(perfilSchema)),
+  trocarSenha: rotaAutenticada(
+    {
+      recurso: "identidade.trocarSenha",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(trocaSenhaSchema).output(z.null()),
+  ),
+  modoAlunoAtual: rotaAutenticada(
+    {
+      recurso: "identidade.modoAlunoAtual",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(modoAlunoSchema),
+  ),
+  verComoAluno: rotaAutenticada(
+    {
+      recurso: "identidade.verComoAluno",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(modoAlunoSchema).output(modoAlunoSchema),
+  ),
+  perfil: rotaAutenticada(
+    { recurso: "identidade.perfil", negativa: "borda", leitura: "borda" },
+    (base) => base.output(perfilSchema),
+  ),
   /** A resposta não revela se a conta existe. */
-  pedirRedefinicaoSenha: rotaPublica((base) =>
-    base
-      .errors({
-        ENTREGA_INDISPONIVEL: {
-          status: 503,
-          message: "A entrega de links de redefinição está indisponível",
-        },
-      })
-      .input(z.strictObject({ email: z.email() }))
-      .output(z.null()),
+  pedirRedefinicaoSenha: rotaPublica(
+    {
+      recurso: "identidade.pedirRedefinicaoSenha",
+      negativa: "sem-credencial",
+      leitura: "publica",
+    },
+    (base) =>
+      base
+        .errors({
+          ENTREGA_INDISPONIVEL: {
+            status: 503,
+            message: "A entrega de links de redefinição está indisponível",
+          },
+        })
+        .input(z.strictObject({ email: z.email() }))
+        .output(z.null()),
   ),
-  redefinirSenha: rotaPublica((base) =>
-    base
-      .errors({
-        ENTREGA_INDISPONIVEL: {
-          status: 503,
-          message: "A entrega de links de redefinição está indisponível",
-        },
-      })
-      .input(
-        z.strictObject({
-          token: z.string().min(1),
-          novaSenha: trocaSenhaSchema.shape.novaSenha,
-        }),
-      )
-      .output(z.null()),
+  redefinirSenha: rotaPublica(
+    {
+      recurso: "identidade.redefinirSenha",
+      negativa: "sem-credencial",
+      leitura: "publica",
+    },
+    (base) =>
+      base
+        .errors({
+          ENTREGA_INDISPONIVEL: {
+            status: 503,
+            message: "A entrega de links de redefinição está indisponível",
+          },
+        })
+        .input(
+          z.strictObject({
+            token: z.string().min(1),
+            novaSenha: trocaSenhaSchema.shape.novaSenha,
+          }),
+        )
+        .output(z.null()),
   ),
 };

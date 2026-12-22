@@ -14,6 +14,10 @@ export const respostaEmbeddingRestSchema = z.object({
   result: embeddingTutorSchema,
 });
 
+export const embeddingConsultaTutorSchema = embeddingTutorSchema.extend({
+  data: z.tuple([embeddingTutorSchema.shape.data.element]),
+});
+
 export const rerankingTutorSchema = z.object({
   response: z.array(z.object({ id: z.int().nonnegative(), score: z.number() })),
 });

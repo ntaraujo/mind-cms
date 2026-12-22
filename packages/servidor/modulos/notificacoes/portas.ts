@@ -12,11 +12,16 @@ import type {
   NotificacaoId,
   PaginaEntrada,
   PreferenciasNotificacao,
-  TipoNotificacao,
   UsuarioId,
 } from "@mind/contrato";
 import type { Effect } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
+import type { preferenciasNotificacao } from "./schema";
+
+type DonoBloqueado = Pick<
+  typeof preferenciasNotificacao.$inferSelect,
+  "usuarioId" | "preferencias" | "sequencia"
+>;
 
 export interface RepositorioNotificacoes {
   readonly registrarAgenda: (
@@ -27,7 +32,7 @@ export interface RepositorioNotificacoes {
     transacao: TransacaoComContexto,
     evento: EventoDaEmpresa,
     usuarioId: UsuarioId,
-  ) => Effect.Effect<boolean, Error>;
+  ) => Effect.Effect<DonoBloqueado | null, Error>;
   readonly registrarAparelho: (
     contexto: ContextoAutenticado,
     inscricao: InscricaoPush,
@@ -64,15 +69,9 @@ export interface RepositorioNotificacoes {
   readonly criar: (
     transacao: TransacaoComContexto,
     evento: EventoDaEmpresa,
-    usuarioId: UsuarioId,
+    dono: DonoBloqueado,
     dados: Omit<Notificacao, "id" | "criadaEm" | "lidaEm">,
   ) => Effect.Effect<void, Error>;
-  readonly aceita: (
-    transacao: TransacaoComContexto,
-    empresaId: EmpresaId,
-    usuarioId: UsuarioId,
-    tipo: TipoNotificacao,
-  ) => Effect.Effect<boolean, Error>;
   readonly confirmarInscricao: (
     transacao: TransacaoComContexto,
     empresaId: EmpresaId,

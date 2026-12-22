@@ -1,22 +1,22 @@
 import { z } from "zod";
 
-import type { EventoDominio } from "./eventos";
+import type { TopicosDoConsumidor } from "./assinaturas";
 import { empresaIdSchema, eventoDominioIdSchema } from "./ids";
 import { receberSinalIntegracaoSchema } from "./recomendacao";
 import { rotaAutenticada, rotaChaveApi, rotaSessaoOuChaveApi } from "./rota";
 
 /** Só tópicos de saída documentados; nunca o evento individual do Tutor. */
-export const tipoEventoSaidaSchema = z.enum([
-  "aula.publicada",
-  "matricula.criada",
-  "aula.iniciada",
-  "aula.concluida",
-  "trilha.concluida",
-  "reflexao.enviada",
-  "presenca.registrada",
-  "checkin.respondido",
-] satisfies readonly EventoDominio["tipo"][]);
-export type TipoEventoSaida = z.infer<typeof tipoEventoSaidaSchema>;
+export type TipoEventoSaida = TopicosDoConsumidor<"worker", "integracoes">;
+export const tipoEventoSaidaSchema = z.enum({
+  "aula.publicada": "aula.publicada",
+  "matricula.criada": "matricula.criada",
+  "aula.iniciada": "aula.iniciada",
+  "aula.concluida": "aula.concluida",
+  "trilha.concluida": "trilha.concluida",
+  "reflexao.enviada": "reflexao.enviada",
+  "presenca.registrada": "presenca.registrada",
+  "checkin.respondido": "checkin.respondido",
+} satisfies { [T in TipoEventoSaida]: T });
 
 export const destinoWebhookIdSchema = z.uuid().brand<"DestinoWebhookId">();
 export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
@@ -25,6 +25,7 @@ export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
 export const tipoTarefaWebhook = "integracoes.webhook_entregar";
 export const tarefaWebhookSchema = z.strictObject({
   tipo: z.literal(tipoTarefaWebhook),
+  publicacaoId: z.uuid(),
   entregaId: entregaWebhookIdSchema,
   empresaId: empresaIdSchema,
 });
@@ -131,39 +132,79 @@ export const errosSegredoWebhook = {
 } as const;
 
 export const integracoesContrato = {
-  receberSinal: rotaChaveApi((r) =>
-    r
-      .input(receberSinalIntegracaoSchema)
-      .output(z.strictObject({ eventoId: eventoDominioIdSchema })),
+  receberSinal: rotaChaveApi(
+    {
+      recurso: "integracoes.receberSinal",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .input(receberSinalIntegracaoSchema)
+        .output(z.strictObject({ eventoId: eventoDominioIdSchema })),
   ),
   destinos: {
-    listar: rotaSessaoOuChaveApi((r) =>
-      r
-        .input(z.strictObject({}))
-        .output(z.array(destinoWebhookSchema).readonly()),
+    listar: rotaSessaoOuChaveApi(
+      {
+        recurso: "integracoes.destinos.listar",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (r) =>
+        r
+          .input(z.strictObject({}))
+          .output(z.array(destinoWebhookSchema).readonly()),
     ),
-    cadastrar: rotaAutenticada((r) =>
-      r
-        .errors(errosSegredoWebhook)
-        .input(cadastrarDestinoWebhookSchema)
-        .output(destinoWebhookSchema),
+    cadastrar: rotaAutenticada(
+      {
+        recurso: "integracoes.destinos.cadastrar",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (r) =>
+        r
+          .errors(errosSegredoWebhook)
+          .input(cadastrarDestinoWebhookSchema)
+          .output(destinoWebhookSchema),
     ),
-    rotacionarSegredo: rotaAutenticada((r) =>
-      r
-        .errors(errosSegredoWebhook)
-        .input(porDestino.extend({ segredo: chaveWebhookSchema }))
-        .output(destinoWebhookSchema),
+    rotacionarSegredo: rotaAutenticada(
+      {
+        recurso: "integracoes.destinos.rotacionarSegredo",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (r) =>
+        r
+          .errors(errosSegredoWebhook)
+          .input(porDestino.extend({ segredo: chaveWebhookSchema }))
+          .output(destinoWebhookSchema),
     ),
-    alterarEventos: rotaSessaoOuChaveApi((r) =>
-      r
-        .input(porDestino.extend({ eventos: eventosEscolhidos }))
-        .output(destinoWebhookSchema),
+    alterarEventos: rotaSessaoOuChaveApi(
+      {
+        recurso: "integracoes.destinos.alterarEventos",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (r) =>
+        r
+          .input(porDestino.extend({ eventos: eventosEscolhidos }))
+          .output(destinoWebhookSchema),
     ),
-    remover: rotaSessaoOuChaveApi((r) =>
-      r.input(porDestino).output(destinoWebhookSchema),
+    remover: rotaSessaoOuChaveApi(
+      {
+        recurso: "integracoes.destinos.remover",
+        negativa: "dominio",
+        leitura: "nao-sensivel",
+      },
+      (r) => r.input(porDestino).output(destinoWebhookSchema),
     ),
   },
-  entregas: rotaSessaoOuChaveApi((r) =>
-    r.input(porDestino).output(z.array(entregaWebhookSchema).readonly()),
+  entregas: rotaSessaoOuChaveApi(
+    {
+      recurso: "integracoes.entregas",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (r) => r.input(porDestino).output(z.array(entregaWebhookSchema).readonly()),
   ),
 };

@@ -7,6 +7,7 @@ import {
 import { ArrowLeft } from "lucide-react";
 
 import { buttonVariants } from "@/componentes/ui/button";
+import { comPrazo } from "@/lib/prazo";
 import { cn } from "@/lib/utils";
 
 import { TelaErro } from "@/componentes/estados";
@@ -18,7 +19,9 @@ export const Route = createFileRoute("/_aluno/tutor")({
   loader: async ({ context: { cliente } }) => {
     // A conversa mais recente continua; as outras seguem até o prazo de guarda.
     const historico = await chamar(
-      cliente.tutor.historico({ limite: 1, cursor: null }),
+      comPrazo(30_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+        cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
+      ),
     );
     // A falha da leitura chega à tela como valor, com a causa.
     if (!historico.ok) return { ok: false, erro: historico.erro } as const;

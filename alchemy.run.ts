@@ -13,6 +13,7 @@ import {
 import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sala";
 import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
 import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
+import { maxRetriesFilaEventos } from "./packages/servidor/src/eventos/configuracao";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
 import type { NotificacoesDaEmpresa } from "./packages/servidor/modulos/notificacoes/canal-tempo-real";
 
@@ -84,6 +85,16 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
   },
   env: {
     VITE_CONTRATO: "servidor",
+    DATABASE_URL_DISPATCHER: Effect.gen(function* () {
+      if (yield* Alchemy.ALCHEMY_DEV) {
+        const issue = yield* Config.String("MIND_ISSUE");
+        const banco = yield* nomeBancoDaIssue(issue);
+        return Redacted.make(
+          `postgres://mind_dispatcher_vinculo@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`,
+        );
+      }
+      return yield* Config.Redacted("DATABASE_URL_DISPATCHER");
+    }),
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
@@ -100,6 +111,7 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
     }),
     PRAZOS_TITULAR: configurarPrazosTitular,
     FILA_EVENTOS: FilaEventos,
+    NOME_FILA_MORTA: Effect.map(FilaEventosMorta, (fila) => fila.queueName),
     INTEGRACOES_CHAVE_PROTECAO: Config.Redacted("INTEGRACOES_CHAVE_PROTECAO"),
     MIDIA: Midia,
     SEGREDO_IDENTIDADE: Config.Redacted("BETTER_AUTH_SECRET"),
@@ -144,7 +156,12 @@ export default Alchemy.Stack(
       queueId: fila.queueId,
       scriptName: worker.workerName,
       deadLetterQueue: filaMorta.queueName,
-      settings: { batchSize: 1, maxRetries: 3 },
+      settings: { batchSize: 1, maxRetries: maxRetriesFilaEventos },
+    });
+    yield* Cloudflare.Queues.Consumer("ConsumidorEventosMortos", {
+      queueId: filaMorta.queueId,
+      scriptName: worker.workerName,
+      settings: { batchSize: 1, maxRetries: maxRetriesFilaEventos },
     });
     return {
       url: worker.url,

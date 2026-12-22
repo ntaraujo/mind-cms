@@ -3,6 +3,7 @@ import {
   type ContextoAutenticado,
   type EmpresaId,
   type EventoDominio,
+  type FalhaNegacaoAuditada,
   type RegistroAuditoriaPlataforma,
   type OrigemAuditoria,
   type RegistroAuditoria,
@@ -19,6 +20,32 @@ import { vincularAtorAuditoria } from "./exclusao";
 import { registrosAuditoria } from "./schema";
 
 export class AcessoNegado extends Data.TaggedError("AcessoNegado") {}
+
+export const auditarRecusaTitularRemovido = (
+  contexto: ContextoAutenticado,
+  recurso:
+    "privacidade.registrarConsentimento" | "privacidade.criarPedidoTitular",
+  negacao: FalhaNegacaoAuditada["negacao"],
+) =>
+  Effect.gen(function* () {
+    const banco = yield* ServicoBanco;
+    const ator = { empresaId: contexto.empresaId, usuarioId: null };
+    yield* banco.executar(ator, (tx) =>
+      gravarAuditoria(
+        tx,
+        ator,
+        { acao: "acesso_negado", recurso },
+        new Date(),
+        "rota_privacidade",
+      ),
+    );
+  }).pipe(
+    Effect.mapError(
+      (erro) =>
+        new AggregateError([negacao, erro], "Falha ao auditar acesso negado"),
+    ),
+    Effect.andThen(Effect.fail(negacao)),
+  );
 
 export const gravarAuditoria = (
   transacao: TransacaoComContexto,
@@ -69,16 +96,27 @@ export const exigirPlataforma = (
   Effect.gen(function* () {
     if (contexto.papeis.includes("plataforma")) return;
     const banco = yield* ServicoBanco;
-    yield* banco.executar(contexto, (transacao) =>
-      gravarAuditoria(
-        transacao,
-        contexto,
-        { acao: "acesso_negado", recurso },
-        new Date(),
-        origem,
-      ),
-    );
-    return yield* new AcessoNegado();
+    const negacao = new AcessoNegado();
+    yield* banco
+      .executar(contexto, (transacao) =>
+        gravarAuditoria(
+          transacao,
+          contexto,
+          { acao: "acesso_negado", recurso },
+          new Date(),
+          origem,
+        ),
+      )
+      .pipe(
+        Effect.mapError(
+          (erro) =>
+            new AggregateError(
+              [negacao, erro],
+              "Falha ao auditar acesso negado",
+            ),
+        ),
+      );
+    return yield* negacao;
   });
 
 export class EscopoAuditoriaNaoEncontrado extends Data.TaggedError(
@@ -102,16 +140,27 @@ export const lerAuditoria = (
     );
     const banco = yield* ServicoBanco;
     if (!existe) {
-      yield* banco.executar(contexto, (tx) =>
-        gravarAuditoria(
-          tx,
-          contexto,
-          { acao: "acesso_negado", recurso },
-          new Date(),
-          "rota_privacidade",
-        ),
-      );
-      return yield* new EscopoAuditoriaNaoEncontrado();
+      const negacao = new EscopoAuditoriaNaoEncontrado();
+      yield* banco
+        .executar(contexto, (tx) =>
+          gravarAuditoria(
+            tx,
+            contexto,
+            { acao: "acesso_negado", recurso },
+            new Date(),
+            "rota_privacidade",
+          ),
+        )
+        .pipe(
+          Effect.mapError(
+            (erro) =>
+              new AggregateError(
+                [negacao, erro],
+                "Falha ao auditar acesso negado",
+              ),
+          ),
+        );
+      return yield* negacao;
     }
     const escopo = { empresaId, usuarioId: contexto.usuarioId };
     return yield* banco.executar(escopo, (transacao) =>

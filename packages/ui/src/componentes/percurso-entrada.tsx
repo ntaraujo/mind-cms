@@ -100,7 +100,7 @@ const etapas = [
   },
 ] as const;
 
-/** Mesma luz que segue o ponteiro no cartão grande e nos pequenos. */
+/** Luz que segue o ponteiro no cartão grande e nos pequenos. */
 const luz = cn(
   "pointer-events-none absolute -inset-px opacity-0 transition-opacity duration-300 ease-mind",
   "bg-[radial-gradient(circle_at_var(--luz-x,50%)_var(--luz-y,50%),color-mix(in_srgb,var(--color-light)_12%,transparent),transparent_55%)]",
@@ -120,22 +120,13 @@ const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
 };
 
 /**
- * O mesmo 3D do cartão grande e dos pequenos. Cada cartão tem a própria
- * perspectiva, centrada nele, para a inclinação ir sempre para o mesmo lado.
+ * 3D exclusivo do cartão grande, com perspectiva centrada nele.
  */
 const inclinavel = cn(
   "transition-[transform,background-color] duration-300 ease-mind",
   "motion-safe:[transform:perspective(800px)_translate3d(var(--puxar-x,0px),var(--puxar-y,0px),var(--afundar,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
 );
 
-/**
- * O mouse é um dedo afundando um tecido que passa por baixo dos cartões: o
- * lado de cada cartão mais perto do mouse afunda e o tecido puxa o cartão na
- * direção do dedo, mesmo com o mouse fora do cartão, e menos quanto mais
- * longe. Entre dois cartões, os dois afundam e as bordas se aproximam.
- * Afundar encolhe o lado de perto na perspectiva, então o puxão tem de ser
- * maior que esse encolhimento para as bordas ainda chegarem mais perto.
- */
 /** Até onde, em pixels, a pressão alcança um cartão. */
 const ALCANCE = 150;
 /** Quanto afunda, em pixels, o ponto do cartão mais perto do mouse. */
@@ -213,18 +204,13 @@ export function PercursoEntrada() {
   const [pilar, setPilar] = useState<Pilar>("flow");
   const [fixada, setFixada] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
-  const pequenos = useRef(new Map<Pilar, HTMLLIElement>());
 
-  // O mouse é ouvido na página toda, para o aperto chegar aos cartões antes
-  // de o mouse entrar neles. Só mouse: no toque nada se inclina.
+  // O mouse é ouvido na página toda para o cartão grande responder antes da
+  // entrada do ponteiro. Os cartões pequenos usam apenas iluminação plana.
   useEffect(() => {
     const movimentoReduzido = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     );
-    const todos = () =>
-      [cartao.current, ...pequenos.current.values()].flatMap((alvo) =>
-        alvo === null ? [] : [alvo],
-      );
     let quadro: number | null = null;
     const cancelarQuadro = () => {
       if (quadro !== null) cancelAnimationFrame(quadro);
@@ -237,12 +223,14 @@ export function PercursoEntrada() {
       // Aplicado uma vez por quadro de animação.
       quadro = requestAnimationFrame(() => {
         quadro = null;
-        for (const alvo of todos()) apertar(alvo, clientX, clientY);
+        if (cartao.current !== null) {
+          apertar(cartao.current, clientX, clientY);
+        }
       });
     };
     const aoSair = () => {
       cancelarQuadro();
-      for (const alvo of todos()) soltar(alvo);
+      if (cartao.current !== null) soltar(cartao.current);
     };
     window.addEventListener("pointermove", aoMover);
     document.documentElement.addEventListener("mouseleave", aoSair);
@@ -307,14 +295,16 @@ export function PercursoEntrada() {
                 setPilar(chave);
                 setFixada(true);
               }}
-              ref={(no) => {
-                if (no === null) pequenos.current.delete(chave);
-                else pequenos.current.set(chave, no);
-              }}
+              onPointerMove={(evento) =>
+                posicionarLuz(
+                  evento.currentTarget,
+                  evento.clientX,
+                  evento.clientY,
+                )
+              }
               onPointerLeave={() => setFixada(false)}
               className={cn(
                 "group relative flex items-center gap-4 overflow-hidden rounded-quadro p-4 baixa:flex-col baixa:items-start baixa:gap-2 baixa:p-3",
-                inclinavel,
                 ativa ? "bg-cinza-300" : "bg-cinza-300/50",
               )}
             >

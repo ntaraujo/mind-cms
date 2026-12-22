@@ -176,6 +176,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz)**: "Configura o CI então para que tudo que cair na main seja publicado."
 - **Saída**: `.github/workflows/deploy.yml` (typecheck e `alchemy deploy` no stage do deploy manual, um por vez, segredos do GitHub), seção 8 do `docs/deploy.md` e a regra de CI do `AGENTS.md` atualizada. Migrations seguem manuais.
 
+## 2026-12-22 · Justificativa de curso obrigatório (#256)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: retirar a atribuição presumida à empresa quando falta texto visível.
+- **Saída**: o motivo apresenta o prazo e o texto escolhido quando disponível.
+
 ## 2026-12-21 · Ajustes da plataforma revisando o mock
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com Nathan revisando o mock por voz.
@@ -183,11 +189,23 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
 - **Saída**: PR único contra a main com a lista de ajustes.
 
+## 2026-12-22 · Busca do Tutor (#257)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: preservar na saída do adaptador as garantias da busca e manter a geração do Tutor independente do ajuste.
+- **Saída**: o adaptador entrega o vetor único da consulta e os candidatos já ordenados aos consumidores.
+
 ## 2026-12-21 · Revisão da tela de cursos e jornadas
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
 - **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
 - **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
+
+## 2026-12-22 · Paginação das reflexões (#258)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: corrigir a validação repetida do cursor e a segunda definição da página de reflexões.
+- **Saída**: o contrato identifica a reflexão no cursor de entrada e de saída e define a página usada pelo servidor.
 
 ## 2026-12-22 · Selo da demonstração e curso novo na lista
 
@@ -205,3 +223,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Prompt do coordenador**: “vamos tirar o clef da busca da ia. deixa só o postgres e reranking. desativa o clef, deixa só pra risco de suicídio e etc”.
 - **Ajuste do coordenador**: preservar o contexto de “esta aula” com o título autorizado e mascarado na consulta vetorial e no reranqueamento. Identificar as evidências da aula na geração e manter a busca de cursos independente, sem bônus de posição.
+
+## 2026-12-22 — Relevância das evidências do Tutor (#268)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Decisão do coordenador**: preservar as pontuações do BGE, calibrar manualmente com candidatos reais do pgvector, descartar trechos abaixo do limiar e manter até cinco. Recusar por código antes do Gemma se nenhum passar. Manter uma única chamada de reranqueamento e o Clef restrito à segurança.

@@ -1,4 +1,9 @@
-import { contrato, type MembroDaEmpresa } from "@mind/contrato";
+import {
+  contrato,
+  marcaAuditoria,
+  cargosAdministrativosContrato,
+  type MembroDaEmpresa,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { Definidores } from "./contexto";
@@ -22,7 +27,8 @@ export const criarRotaMembrosDaEmpresaMock = (
               payload: {
                 usuarioId: context.usuarioId,
                 acao,
-                recurso: "identidade.membrosDaEmpresa",
+                recurso:
+                  contrato.identidade.membrosDaEmpresa[marcaAuditoria].recurso,
               },
             });
           if (!context.papeis.includes("admin")) {
@@ -30,6 +36,15 @@ export const criarRotaMembrosDaEmpresaMock = (
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           }
 
+          registrar("leitura_sensivel");
+          saida.registrar(context.empresaId, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId: context.usuarioId,
+              acao: "leitura_sensivel",
+              recurso: cargosAdministrativosContrato[marcaAuditoria].recurso,
+            },
+          });
           const membros: MembroDaEmpresa[] = [];
           for (const usuario of listarPessoas()) {
             const vinculo = vinculosDaPessoa(usuario).find(
@@ -40,7 +55,7 @@ export const criarRotaMembrosDaEmpresaMock = (
               (papel) => papel !== "plataforma",
             );
             if (papeis.length === 0) continue;
-            const perfil = lerPerfil(usuario.id);
+            const perfil = lerPerfil(context.empresaId, usuario.id);
             membros.push({
               usuarioId: usuario.id,
               nome: usuario.nome,
@@ -50,7 +65,6 @@ export const criarRotaMembrosDaEmpresaMock = (
                 perfil.estado === "respondido" ? perfil.perfil.cargo : null,
             });
           }
-          registrar("leitura_sensivel");
           return membros;
         }),
       ),

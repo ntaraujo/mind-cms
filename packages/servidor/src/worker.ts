@@ -1,25 +1,36 @@
-import {
-  errosBase,
-  eventoDominioIdSchema,
-  type EventoDominio,
-  type SeloPublico,
-} from "@mind/contrato";
-import { createRouterClient, ORPCError } from "@orpc/server";
+import type { SeloPublico } from "@mind/contrato";
+import { createRouterClient } from "@orpc/server";
 import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-servico";
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
-import { criarDefinidores } from "./rotas/contexto";
+import {
+  criarAutorizacao,
+  criarDefinidoresInternos,
+  criarNegacaoIndexacao,
+} from "./rotas/contexto";
+import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
+import { verificarTitularAtivo } from "../modulos/privacidade/rotas-transacionais";
+import { consumirEventoBemEstar } from "../modulos/bem-estar/consumidor";
+import { excluirParticipacao } from "../modulos/eventos-ao-vivo/exclusao";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
+import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
+import { criarConsumidorRecomendacao } from "./eventos/recomendacao";
 import {
   criarOperacoesIdentidade,
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Cause, Data, Effect, Option, Redacted } from "effect";
+import { Cause, Console, Data, Effect, Option, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
+import { gravarEntregasDoEvento } from "../modulos/integracoes/consumidor";
+import {
+  assinarTutor,
+  assinarWorker,
+  type ConsumidorEvento,
+} from "./eventos/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
@@ -33,6 +44,8 @@ import {
   transmitirPorFetch,
 } from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
+import { consumirMorta } from "./eventos/fila-morta";
+import { criarDespertador } from "./agendamentos/coordenacao";
 import {
   criarReceptorDesfechos,
   type ReceptorDesfecho,
@@ -43,7 +56,6 @@ import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 import { pngDoSelo } from "../modulos/progresso/imagem-selo";
 import { FalhaProgresso } from "../modulos/progresso/portas";
 import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
-import { criarLerSelo } from "../modulos/progresso/selo";
 import {
   criarModelosWorkersAI,
   FalhaStreamGemma,
@@ -52,7 +64,6 @@ import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
 import { criarModeloRecomendacao } from "./rotas/recomendacao-modelo";
-import { criarAgendaRetencaoTutor } from "./rotas/tutor-retencao";
 import { operacoesHashSenhaRemotas } from "./hash-senha";
 
 export { HashSenha } from "./hash-senha";
@@ -61,36 +72,12 @@ export { AgendaMind } from "./agendamentos/composicao";
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 export { NotificacoesDaEmpresa } from "../modulos/notificacoes/canal-tempo-real";
 
-const agendarExpurgoPrivacidade = (
-  env: WorkerEnv,
-  evento: Extract<
-    EventoDominio,
-    { tipo: "privacidade.marcador_expurgo_agendado" }
-  >,
-) =>
-  Effect.tryPromise({
-    try: () => {
-      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
-      const tarefa = env.AGENDA.getByName(evento.id);
-      return tarefa.agendar({
-        executarEm: expurgarEm,
-        acao: {
-          tipo: "privacidade.expurgar_marcador",
-          empresaId: evento.empresa,
-          usuarioId,
-          removidoEm,
-        },
-      });
-    },
-    catch: (cause) =>
-      new Error("Falha ao agendar expurgo do marcador", { cause }),
-  }).pipe(Effect.timeout("30 seconds"));
-
 const criarBancoWorker = (env: WorkerEnv, receber: ReceptorDesfecho) =>
   criarServicoBanco(
     env.CONEXAO_BANCO.connectionString,
     criarPublicadorFila(env.FILA_EVENTOS),
     receber,
+    criarDespertador(env.AGENDA),
   );
 
 const protecaoWebhookWorker = (env: WorkerEnv) =>
@@ -104,97 +91,135 @@ const consumirMensagem = (
     const receptor = criarReceptorDesfechos();
     const abrirBanco = criarBancoWorker(env, receptor.receber);
     const banco = yield* abrirBanco;
-    const { acordar } = criarDependenciasNotificacoes(
+    const { acordar, repositorio } = criarDependenciasNotificacoes(
       abrirBanco,
       env.NOTIFICACOES,
     );
     const protecao = protecaoWebhookWorker(env);
     const modelos = criarModelosWorkersAI(env.IA_TUTOR);
+    const resolverServico = {
+      autenticado: () => Effect.succeed(null),
+      chaveApi: () => Effect.succeed(null),
+      servico: () => null,
+    };
+    const auditar: Parameters<typeof criarConsumidorProgresso>[1] = (
+      operacao,
+    ) =>
+      operacao.pipe(Effect.provideService(ServicoBanco, banco), Effect.scoped);
+    const progresso = criarConsumidorProgresso(resolverServico, auditar);
+    const recomendacao = criarConsumidorRecomendacao(resolverServico, auditar);
+    const notificacoes = criarConsumidorNotificacoes(
+      repositorio,
+      resolverServico,
+      auditar,
+      verificarTitularAtivo,
+    );
+    const metricas: ConsumidorEvento<"metricas">["consumir"] = (tx, evento) =>
+      projetarEvento(tx.consultas, evento);
+    const tutor = criarConsumidorIndexacaoTutor(
+      modelos,
+      (transacao, tentativa) => {
+        const resolver = {
+          autenticado: () => Effect.succeed(null),
+          chaveApi: () => Effect.succeed(null),
+          servico: tentativa.autenticar,
+        };
+        const { comServico } = criarDefinidoresInternos(resolver);
+        const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
+          operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+        );
+        const negar = criarNegacaoIndexacao((context) =>
+          createRouterClient(auditoria, { context }),
+        );
+        const publicacao = createRouterClient(
+          criarRotasPublicacaoServico(comServico, transacao, negar),
+          {
+            context: tentativa.contexto,
+          },
+        );
+        const midia = createRouterClient(
+          criarRotasMidiaTutorServico(
+            comServico,
+            transacao,
+            Effect.tryPromise({
+              try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+              catch: (causa) => causa,
+            }),
+            env.MIDIA,
+            negar,
+          ),
+          { context: tentativa.contexto },
+        );
+        return {
+          aulaAtual: publicacao.aulaAtual,
+          documentoAtual: publicacao.documentoAtual,
+          lerLegenda: midia.lerLegenda,
+        };
+      },
+    );
     const consumir = criarConsumidorFilaCompartilhada({
+      conexaoDispatcher: Redacted.make(env.DATABASE_URL_DISPATCHER),
       banco,
       falhasPublicacao: receptor.falhas,
       despertar: (evento) => acordar(evento.empresa, evento.payload.usuarioId),
       fila: env.FILA_EVENTOS,
-      consumidores: [
-        { nome: "privacidade", consumir: consumirEventoPrivacidade },
-        criarConsumidorProgresso(
-          {
-            autenticado: () => Effect.succeed(null),
-            chaveApi: () => Effect.succeed(null),
-            servico: () => null,
-          },
-          (operacao) =>
-            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-        ),
-        {
-          nome: "metricas",
-          consumir: (tx, evento) => projetarEvento(tx.consultas, evento),
-        },
-        {
-          nome: "tutor",
-          consumir: (transacao, evento, executarComoServico) =>
-            Effect.gen(function* () {
-              if (
-                evento.tipo === "aula.publicada" ||
-                evento.tipo === "documento_apoio.publicado"
-              ) {
-                const indexar = criarConsumidorIndexacaoTutor(
-                  modelos,
-                  (tentativa) => {
-                    const { comServico } = criarDefinidores({
-                      autenticado: () => Effect.succeed(null),
-                      chaveApi: () => Effect.succeed(null),
-                      servico: tentativa.autenticar,
-                    });
-                    const publicacao = createRouterClient(
-                      criarRotasPublicacaoServico(comServico, transacao),
-                      {
-                        context: tentativa.contexto,
-                      },
-                    );
-                    const midia = createRouterClient(
-                      criarRotasMidiaTutorServico(
-                        comServico,
-                        transacao,
-                        Effect.tryPromise({
-                          try: (signal) =>
-                            publicacao.aulaAtual(undefined, { signal }),
-                          catch: (causa) => causa,
-                        }),
-                        env.MIDIA,
-                      ),
-                      { context: tentativa.contexto },
-                    );
-                    return {
-                      aulaAtual: publicacao.aulaAtual,
-                      documentoAtual: publicacao.documentoAtual,
-                      lerLegenda: midia.lerLegenda,
-                    };
-                  },
-                );
-                const indice = yield* executarComoServico(
-                  "tutor",
-                  (tentativa) => indexar(transacao, evento, tentativa),
-                );
-                if (indice.falhaTranscricao !== null) {
-                  return {
-                    tipo: "falha_transcricao_tutor" as const,
-                    falha: Redacted.make(indice.falhaTranscricao),
-                  };
-                }
-              }
-              return undefined;
-            }),
-        },
-      ],
-      aposCommit: (evento, concluidos) =>
-        Effect.gen(function* () {
-          if (
-            concluidos.includes("privacidade") &&
-            evento.tipo === "privacidade.marcador_expurgo_agendado"
-          )
-            yield* agendarExpurgoPrivacidade(env, evento);
+      consumidores: Object.freeze({
+        privacidade: assinarWorker("privacidade", {
+          "usuario.removido": consumirEventoPrivacidade,
+          "auditoria.registro_solicitado": consumirEventoPrivacidade,
         }),
+        progresso: assinarWorker("progresso", {
+          "presenca.registrada": progresso.consumir,
+          "privacidade.exclusao_solicitada": progresso.consumir,
+        }),
+        eventosAoVivo: assinarWorker("eventosAoVivo", {
+          "privacidade.exclusao_solicitada": excluirParticipacao,
+        }),
+        bemEstar: assinarWorker("bemEstar", {
+          "usuario.removido": consumirEventoBemEstar,
+          "privacidade.exclusao_solicitada": consumirEventoBemEstar,
+        }),
+        recomendacao: assinarWorker("recomendacao", {
+          "usuario.removido": recomendacao.consumir,
+          "privacidade.exclusao_solicitada": recomendacao.consumir,
+          "configuracao.alterada": recomendacao.consumir,
+          "matricula.criada": recomendacao.consumir,
+          "aula.concluida": recomendacao.consumir,
+          "curso.concluido": recomendacao.consumir,
+          "trilha.concluida": recomendacao.consumir,
+          "sinal.recebido": recomendacao.consumir,
+        }),
+        notificacoes: assinarWorker("notificacoes", {
+          "privacidade.exclusao_solicitada": notificacoes.consumir,
+          "prioridade.definida": notificacoes.consumir,
+          "inscricao.confirmada": notificacoes.consumir,
+          "aula.concluida": notificacoes.consumir,
+        }),
+        metricas: assinarWorker("metricas", {
+          "matricula.criada": metricas,
+          "aula.iniciada": metricas,
+          "aula.concluida": metricas,
+          "curso.concluido": metricas,
+          "presenca.registrada": metricas,
+          "inscricao.confirmada": metricas,
+          "tutor.respondido": metricas,
+        }),
+        tutor: assinarTutor({
+          "privacidade.exclusao_solicitada": tutor,
+          "aula.publicada": tutor,
+          "documento_apoio.publicado": tutor,
+        }),
+        integracoes: assinarWorker("integracoes", {
+          "aula.publicada": gravarEntregasDoEvento,
+          "matricula.criada": gravarEntregasDoEvento,
+          "aula.iniciada": gravarEntregasDoEvento,
+          "aula.concluida": gravarEntregasDoEvento,
+          "trilha.concluida": gravarEntregasDoEvento,
+          "reflexao.enviada": gravarEntregasDoEvento,
+          "presenca.registrada": gravarEntregasDoEvento,
+          "checkin.respondido": gravarEntregasDoEvento,
+        }),
+      }),
       enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
@@ -231,6 +256,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     env.SEGREDO_IDENTIDADE,
     hashSenha,
     request.headers,
+    criarDespertador(env.AGENDA),
   );
   const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
   const redefinicaoSenha = criarRedefinicaoSenha(
@@ -248,16 +274,18 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     abrirBanco,
     abrirBancoSerializable: abrirBanco,
     selo: {
-      lerSeloPublico: (codigoSelo) =>
-        Effect.scoped(
-          abrirBanco.pipe(
-            Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
-          ),
-        ),
+      lerSeloPublico: (codigoSelo) => lerSeloNoBanco(abrirBanco, codigoSelo),
     },
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
     abrirBanco,
+    verificarTitularAtivo,
+    sessaoVigente: () =>
+      operacoes
+        .sessaoAtual()
+        .pipe(
+          Effect.map((sessao) => (sessao === null ? null : sessao.contexto)),
+        ),
     modelo: criarModeloRecomendacao(env.IA_TUTOR),
   };
   const { repositorio, acompanhar } = criarDependenciasNotificacoes(
@@ -268,9 +296,8 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     repositorio,
     acompanhar,
   } satisfies Parameters<typeof criarRouter>[10]["notificacoes"];
-  const agendaTutor = criarAgendaRetencaoTutor(env.AGENDA);
   const tutor = {
-    armazenamento: criarArmazenamentoTutor(abrirBanco),
+    armazenamento: criarArmazenamentoTutor(abrirBanco, verificarTitularAtivo),
     modelos: criarModelosWorkersAI(env.IA_TUTOR),
     aplicarLimite: criarLimiteTutor(env.LIMITE_TUTOR),
     relatarFalhaPergunta: (fase, causa) =>
@@ -283,20 +310,6 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
             : erro.value._tag;
         console.error("Falha na pergunta do Tutor", { fase, categoria });
       }),
-    relatarFalhaCancelamento: (falha) =>
-      Effect.sync(() =>
-        console.error("Falha no cancelamento da retenção do Tutor", {
-          fronteira: falha.fronteira,
-        }),
-      ),
-    relatarFalhaAgendamento: (_registro, falha) =>
-      Effect.sync(() =>
-        console.error("Falha no agendamento da retenção do Tutor", {
-          fronteira: falha.fronteira,
-        }),
-      ),
-    agendarRetencao: agendaTutor.agendarAposConfirmacao,
-    cancelarRetencao: agendaTutor.cancelarRetencao,
   } satisfies Parameters<typeof criarRouter>[10]["tutor"];
   const rpcHandler = new RPCHandler(
     criarRouter(
@@ -304,38 +317,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
       redefinicaoSenha,
       publicador,
       receptor.receber,
-      (contexto, recurso, permitido) =>
-        permitido
-          ? Effect.void
-          : Effect.scoped(
-              Effect.gen(function* () {
-                const banco = yield* abrirBanco;
-                yield* banco.executar(contexto, (tx) =>
-                  tx.registrarEvento({
-                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                    tipo: "auditoria.registro_solicitado",
-                    versao: 1,
-                    empresa: contexto.empresaId,
-                    ocorridoEm: new Date().toISOString(),
-                    payload: {
-                      usuarioId: contexto.usuarioId,
-                      acao: "acesso_negado",
-                      recurso,
-                    },
-                  }),
-                );
-              }),
-            ).pipe(
-              // A falha do registro sobe com a causa original.
-              Effect.mapError(
-                (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
-              ),
-              Effect.andThen(
-                Effect.fail(
-                  new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO),
-                ),
-              ),
-            ),
+      criarAutorizacao(abrirBanco),
       (operacao) =>
         Effect.scoped(
           Effect.flatMap(abrirBanco, (banco) =>
@@ -407,25 +389,19 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   );
 };
 
-/** A leitura pública do selo, pelo código, sem sessão. */
-const lerSeloPublico = (env: WorkerEnv) =>
-  criarLerSelo({
-    lerSeloPublico: (codigoSelo) =>
-      Effect.scoped(
-        Effect.flatMap(
-          criarBancoWorker(env, criarReceptorDesfechos().receber),
-          (banco) => banco.lerSeloPublico(codigoSelo),
-        ),
-      ).pipe(
-        // Abrir o banco e ler o selo tem prazo; ao vencer, a leitura falha.
-        Effect.timeout("10 seconds"),
-        Effect.mapError((causa) =>
-          causa instanceof FalhaProgresso
-            ? causa
-            : new FalhaProgresso({ tipo: "interno", causa }),
-        ),
+const lerSeloNoBanco = (
+  abrirBanco: ReturnType<typeof criarBancoWorker>,
+  codigoSelo: string,
+) =>
+  Effect.scoped(
+    abrirBanco.pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError(
+        (causa) => new FalhaProgresso({ tipo: "interno", causa }),
       ),
-  });
+      Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
+    ),
+  );
 
 type LeituraSelo =
   | { readonly tipo: "encontrado"; readonly selo: SeloPublico }
@@ -433,7 +409,10 @@ type LeituraSelo =
   | { readonly tipo: "falhou"; readonly causa: FalhaProgresso };
 
 const buscarSelo = (env: WorkerEnv, codigoSelo: string) =>
-  lerSeloPublico(env)(codigoSelo).pipe(
+  lerSeloNoBanco(
+    criarBancoWorker(env, criarReceptorDesfechos().receber),
+    codigoSelo,
+  ).pipe(
     Effect.match({
       onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
       onFailure: (causa): LeituraSelo =>
@@ -448,6 +427,14 @@ class FalhaDocumentoSelo extends Data.TaggedError("FalhaDocumentoSelo")<{
   readonly causa: unknown;
 }> {}
 
+const responderFalhaSelo = (
+  etapa: "documento" | "imagem" | "leitura",
+  prazo: boolean,
+) =>
+  Console.error("Falha ao servir selo", { etapa, prazo }).pipe(
+    Effect.as(new Response(null, { status: prazo ? 504 : 503 })),
+  );
+
 /**
  * A página pública do selo com a prévia para LinkedIn e afins: o documento
  * da interface ganha as tags com os dados do selo. Se a leitura falhar, o
@@ -458,64 +445,110 @@ export const atenderPreviaSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  documento: () => Response | Promise<Response>,
+  documento: (pedido: Request) => Response | Promise<Response>,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const [leitura, pagina] = yield* Effect.all(
         [
           buscarSelo(env, codigoSelo),
-          Effect.tryPromise({
-            try: () => Promise.resolve(documento()),
-            catch: (causa) => new FalhaDocumentoSelo({ causa }),
-          }).pipe(Effect.timeout("30 seconds")),
+          Effect.tryPromise((signal) =>
+            Promise.resolve(documento(new Request(request, { signal }))),
+          ).pipe(
+            Effect.timeout("30 seconds"),
+            Effect.mapError((causa) => new FalhaDocumentoSelo({ causa })),
+          ),
         ],
         { concurrency: 2 },
       );
       if (leitura.tipo === "falhou") {
-        console.error("Prévia do selo sem dados", leitura.causa);
+        yield* Console.error("Prévia do selo sem dados", {
+          tipo: leitura.causa.tipo,
+          prazo: Cause.isTimeoutError(leitura.causa.causa),
+        });
         return pagina;
       }
-      return comPreviaDoSelo(
-        pagina,
-        new URL(request.url),
-        leitura.tipo === "encontrado" ? leitura.selo : null,
+      if (pagina.status !== 200) return pagina;
+      return yield* Effect.try({
+        try: () =>
+          comPreviaDoSelo(
+            pagina,
+            new URL(request.url),
+            leitura.tipo === "encontrado" ? leitura.selo : null,
+          ),
+        catch: (causa) => new FalhaDocumentoSelo({ causa }),
+      }).pipe(
+        Effect.catchIf(
+          () => !pagina.bodyUsed && pagina.body?.locked !== true,
+          ({ causa }) =>
+            Console.error("Falha ao inserir a prévia do selo", {
+              erroDeTipo: causa instanceof TypeError,
+            }).pipe(Effect.as(pagina)),
+        ),
       );
-    }),
+    }).pipe(
+      Effect.catch(({ causa }) =>
+        responderFalhaSelo("documento", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 /** O cache da borda (fronteira em Promise) falhou. */
 class FalhaCacheSelo extends Data.TaggedError("FalhaCacheSelo")<{
+  readonly etapa: "abrir" | "consultar" | "gravar";
   readonly causa: unknown;
 }> {}
+
+const registrarFalhaCache = ({ etapa, causa }: FalhaCacheSelo) =>
+  Console.error("Falha no cache do selo", {
+    etapa,
+    prazo: Cause.isTimeoutError(causa),
+  });
+
+const consultarCacheSelo = (request: Request) =>
+  Effect.gen(function* () {
+    const cache = yield* Effect.tryPromise(() => caches.open("selos")).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError((causa) => new FalhaCacheSelo({ etapa: "abrir", causa })),
+    );
+    const guardada = yield* Effect.tryPromise(() => cache.match(request)).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError(
+        (causa) => new FalhaCacheSelo({ etapa: "consultar", causa }),
+      ),
+    );
+    return { cache, guardada };
+  }).pipe(Effect.tapError(registrarFalhaCache), Effect.result);
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
 export const atenderImagemSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  aoTerminar: (tarefa: Effect.Effect<void, FalhaCacheSelo>) => void,
+  aoTerminar: (tarefa: Effect.Effect<void>) => void,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const cache = yield* Effect.tryPromise({
-        try: () => caches.open("selos"),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      const guardada = yield* Effect.tryPromise({
-        try: () => cache.match(request),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      if (guardada !== undefined) return guardada;
+      const consulta = yield* consultarCacheSelo(request);
+      if (
+        consulta._tag === "Success" &&
+        consulta.success.guardada !== undefined
+      )
+        return consulta.success.guardada;
       const leitura = yield* buscarSelo(env, codigoSelo);
       if (leitura.tipo === "nao_encontrado") {
         return new Response(null, { status: 404 });
       }
       if (leitura.tipo === "falhou") {
-        console.error("Imagem do selo sem dados", leitura.causa);
-        return new Response(null, { status: 503 });
+        return yield* responderFalhaSelo(
+          "leitura",
+          Cause.isTimeoutError(leitura.causa.causa),
+        );
       }
-      const png = yield* pngDoSelo(leitura.selo);
+      const png = yield* pngDoSelo(leitura.selo).pipe(
+        Effect.timeout("10 seconds"),
+      );
       // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
       const resposta = new Response(new Uint8Array(png), {
         headers: {
@@ -524,22 +557,27 @@ export const atenderImagemSelo = (
         },
       });
       // Guardar no cache é efeito secundário: segue depois da resposta.
-      const copia = resposta.clone();
-      aoTerminar(
-        Effect.tryPromise({
-          try: () => cache.put(request, copia),
-          catch: (causa) => new FalhaCacheSelo({ causa }),
-        }).pipe(
-          Effect.timeout("30 seconds"),
-          Effect.mapError((causa) =>
-            causa instanceof FalhaCacheSelo
-              ? causa
-              : new FalhaCacheSelo({ causa }),
+      if (consulta._tag === "Success") {
+        const copia = resposta.clone();
+        aoTerminar(
+          Effect.tryPromise(() =>
+            consulta.success.cache.put(request, copia),
+          ).pipe(
+            Effect.timeout("5 seconds"),
+            Effect.mapError(
+              (causa) => new FalhaCacheSelo({ etapa: "gravar", causa }),
+            ),
+            Effect.catch(registrarFalhaCache),
           ),
-        ),
-      );
+        );
+      }
       return resposta;
-    }).pipe(Effect.timeout("30 seconds")),
+    }).pipe(
+      Effect.catch((causa) =>
+        responderFalhaSelo("imagem", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.
@@ -570,6 +608,15 @@ const consumirLote = (
         quantidade: batch.messages.length,
       });
     }
+    if (batch.queue === env.NOME_FILA_MORTA) {
+      const receptor = criarReceptorDesfechos();
+      return yield* Effect.scoped(
+        criarBancoWorker(env, receptor.receber).pipe(
+          Effect.flatMap((banco) => consumirMorta(banco, mensagem)),
+          Effect.ensuring(Effect.sync(receptor.decidir)),
+        ),
+      );
+    }
     const resultado = yield* Effect.scoped(consumirMensagem(mensagem, env));
     for (const secundario of resultado.secundarios) {
       switch (secundario.resultado.tipo) {
@@ -580,6 +627,10 @@ const consumirLote = (
           });
           break;
       }
+    }
+    if (resultado.estado === "exclusao_esgotada") {
+      for (const { eventoId, consumidor } of resultado.esgotadas)
+        console.error("Exclusão esgotada", { eventoId, consumidor });
     }
     if (resultado.estado === "nova_tentativa") {
       console.warn("Nova tentativa de mensagem da fila", {

@@ -27,7 +27,6 @@ import {
   ArmazenamentoTutor,
   ConversaTutorNaoEncontrada,
   FalhaArmazenamentoTutor,
-  type AgendamentoRetencaoTutor,
   type AutorizacaoIndiceTutor,
 } from "./portas";
 
@@ -73,16 +72,9 @@ export interface Fronteiras {
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
-  readonly agendarRetencao: (
-    registro: AgendamentoRetencaoTutor,
-  ) => Effect.Effect<void, FalhaFronteiraTutor>;
   readonly relatarFalhaPergunta: (
     fase: Etapa,
     causa: Cause.Cause<ErroPerguntaTutor>,
-  ) => Effect.Effect<void>;
-  readonly relatarFalhaAgendamento: (
-    registro: AgendamentoRetencaoTutor,
-    causa: FalhaFronteiraTutor,
   ) => Effect.Effect<void>;
 }
 
@@ -124,7 +116,7 @@ const emitirRespostaFixa = (
     return { desfecho, trechos: [trecho] } satisfies ResultadoResposta;
   });
 
-/** Pela busca vetorial, só os primeiros depois do reranqueamento seguem. */
+const limiarRelevanciaChat = 0.21;
 const mantidosPelaBusca = 5;
 
 const semBase = (
@@ -193,15 +185,7 @@ const escolherContexto = (
       mensagem:
         "Buscando os trechos mais próximos da pergunta nas fontes liberadas.",
     });
-    const [vetor] = yield* modelos.embeddings([pergunta]);
-    if (vetor === undefined) {
-      return yield* Effect.fail(
-        new FalhaModeloTutor({
-          operacao: "embedding",
-          causa: new Error("O modelo não retornou o vetor da pergunta"),
-        }),
-      );
-    }
+    const vetor = yield* modelos.vetorConsulta(pergunta);
     const encontradas = yield* armazenamento.buscarTrechos(
       contexto,
       autorizadas,
@@ -215,27 +199,18 @@ const escolherContexto = (
       mensagem: `A busca encontrou ${proximos.candidatos.length} trechos.`,
     });
     yield* marcar("reranqueamento");
-    const ordem = yield* modelos.reordenar(pergunta, proximos.candidatos);
-    const catalogoProximo = new Map(
-      proximos.candidatos.map((candidato) => [candidato.chave, candidato]),
-    );
-    const ordenados = yield* Effect.forEach(ordem, (chave) => {
-      const candidato = catalogoProximo.get(chave);
-      return candidato === undefined
-        ? Effect.fail(
-            new ModeloSemFonteTutor({
-              causa: new Error("Posição ordenada sem fonte"),
-            }),
-          )
-        : Effect.succeed(candidato);
-    });
+    const ordenados = yield* modelos.reordenar(pergunta, proximos.candidatos);
+    const mantidos = ordenados
+      .filter(({ score }) => score >= limiarRelevanciaChat)
+      .slice(0, mantidosPelaBusca)
+      .map(({ candidato }) => candidato);
     yield* publicar({
       tipo: "etapa",
       fase: "reranqueamento",
-      mensagem: `Ordenei os trechos por relevância e fiquei com os ${Math.min(mantidosPelaBusca, ordenados.length)} primeiros.`,
+      mensagem: `Ordenei os trechos por relevância. Trechos selecionados: ${mantidos.length}.`,
     });
     return {
-      mantidos: ordenados.slice(0, mantidosPelaBusca),
+      mantidos,
       porChave: proximos.porChave,
     };
   });
@@ -431,7 +406,6 @@ export const perguntarTutor = (
             ? {
                 tipo: "nova" as const,
                 retencaoMs: yield* fronteiras.retencaoMs(contexto),
-                agendar: fronteiras.agendarRetencao,
               }
             : { tipo: "existente" as const, conversaId: entrada.conversaId };
         const gravada = yield* armazenamento.gravarResposta(
@@ -443,12 +417,6 @@ export const perguntarTutor = (
           },
           retencao,
         );
-        if (gravada.agenda.situacao === "falhou") {
-          yield* fronteiras.relatarFalhaAgendamento(
-            gravada.agenda.registro,
-            gravada.agenda.causa,
-          );
-        }
         yield* publicar({
           tipo: "concluida",
           conversaId: gravada.conversaId,

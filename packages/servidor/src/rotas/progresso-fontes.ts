@@ -1,4 +1,4 @@
-import type { AulaId, AulaPublicada, ClienteContrato } from "@mind/contrato";
+import type { ClienteContrato, FiltroCurso } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -6,26 +6,12 @@ import type { DependenciasComposicaoProgresso } from "../../modulos/progresso/co
 import { FalhaProgresso } from "../../modulos/progresso/portas";
 
 export const criarFontesProgresso = (
-  conteudo: Pick<ClienteContrato["conteudo"], "aula" | "curso">,
+  conteudo: Pick<ClienteContrato["conteudo"], "curso">,
   identidade: Pick<ClienteContrato["identidade"], "alunoPertenceAMinhaEmpresa">,
 ) => {
-  const projetarAula = (aula: AulaPublicada) => {
-    const { id, tipo, duracaoMinutos } = aula;
-    if (tipo !== "video") return { id, tipo, duracaoMinutos };
-    const videos = aula.blocos.filter((bloco) => bloco.tipo === "video");
-    return {
-      id,
-      tipo,
-      duracaoMinutos,
-      duracaoSegundos:
-        videos.length === 0
-          ? null
-          : videos.reduce((total, video) => total + video.duracaoSegundos, 0),
-    };
-  };
-  const lerAula = (aulaId: AulaId) =>
+  const lerCurso = (filtro: FiltroCurso) =>
     Effect.tryPromise({
-      try: (signal) => conteudo.aula({ aulaId }, { signal }),
+      try: (signal) => conteudo.curso(filtro, { signal }),
       catch: (causa) =>
         new FalhaProgresso({
           tipo:
@@ -34,31 +20,12 @@ export const criarFontesProgresso = (
               : causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO"
                 ? "nao_encontrado"
                 : "interno",
-          causa: new Error("Falha na leitura da aula publicada", {
+          causa: new Error("Falha na leitura do curso publicado", {
             cause: causa,
           }),
         }),
-    }).pipe(Effect.map(({ aula }) => projetarAula(aula)));
-  return {
-    aulaPublicada: (_contexto, aulaId) => lerAula(aulaId),
-    curso: (_contexto, cursoId) =>
-      Effect.gen(function* () {
-        const { curso } = yield* Effect.tryPromise({
-          try: (signal) => conteudo.curso({ cursoId }, { signal }),
-          catch: (causa) =>
-            new FalhaProgresso({
-              tipo:
-                causa instanceof ORPCError && causa.code === "SEM_PERMISSAO"
-                  ? "sem_permissao"
-                  : causa instanceof ORPCError &&
-                      causa.code === "NAO_ENCONTRADO"
-                    ? "nao_encontrado"
-                    : "interno",
-              causa: new Error("Falha na leitura do curso publicado", {
-                cause: causa,
-              }),
-            }),
-        });
+    }).pipe(
+      Effect.map(({ curso }) => {
         const aulas = curso.modulos.flatMap((modulo) =>
           modulo.aulas.map(({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
             tipo === "video"
@@ -73,22 +40,21 @@ export const criarFontesProgresso = (
           aulas,
         };
       }),
-    origemAula: (_contexto, aulaId) =>
-      Effect.tryPromise({
-        try: (signal) => conteudo.aula({ aulaId }, { signal }),
-        catch: (causa) =>
-          new FalhaProgresso({
-            tipo:
-              causa instanceof ORPCError && causa.code === "SEM_PERMISSAO"
-                ? "sem_permissao"
-                : causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO"
-                  ? "nao_encontrado"
-                  : "interno",
-            causa: new Error("Falha na leitura da origem da aula", {
-              cause: causa,
-            }),
-          }),
-      }).pipe(Effect.map(({ curso }) => ({ cursoId: curso.id }))),
+    );
+  return {
+    curso: (_contexto, cursoId) => lerCurso({ cursoId }),
+    origemAula: (_contexto, aulaId) => lerCurso({ aulaId }),
+    aulaPublicada: (_contexto, aulaId) =>
+      Effect.gen(function* () {
+        const curso = yield* lerCurso({ aulaId });
+        const aula = curso.aulas.find(({ id }) => id === aulaId);
+        if (aula === undefined)
+          return yield* new FalhaProgresso({
+            tipo: "nao_encontrado",
+            causa: new Error("Aula publicada não encontrada"),
+          });
+        return aula;
+      }),
     verificarVinculo: (_contexto, usuarioId) =>
       Effect.tryPromise({
         try: (signal) =>

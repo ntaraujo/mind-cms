@@ -1,8 +1,9 @@
+import { auditarLeituraProgresso } from "./auditoria";
 import type {
   AulaId,
   Certificado,
   ContextoAutenticado,
-  PaginaEntrada,
+  PaginacaoReflexoes,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -22,12 +23,6 @@ export const criarLerMeuProgresso =
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
         const limite = yield* limiteVideo(contexto).pipe(
           Effect.timeout("5 seconds"),
         );
@@ -155,17 +150,24 @@ export const criarLerMinhasReflexoes =
   (
     contexto: ContextoAutenticado,
     aulaId: AulaId | null,
-    pagina: PaginaEntrada,
+    pagina: PaginacaoReflexoes,
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
+        const permitido = contexto.papeis.includes("aluno");
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
+        const negacao = permitido
+          ? null
+          : new FalhaProgresso({
+              tipo: "sem_permissao",
+              causa: new Error("A leitura pertence ao aluno"),
+            });
+        yield* auditarLeituraProgresso(
+          banco,
+          contexto,
+          "minhasReflexoes",
+          negacao,
+        );
         const linhas = yield* banco.executar(contexto, (tx) =>
           criarRepositorioProgresso(tx, contexto).paginarReflexoes(
             aulaId,

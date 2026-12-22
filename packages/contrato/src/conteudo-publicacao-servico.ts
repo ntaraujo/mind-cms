@@ -5,10 +5,20 @@ import {
 import { rotaServico } from "./rota";
 
 export const conteudoPublicacaoServicoContrato = {
-  aulaAtual: rotaServico((base) =>
-    base.output(publicacaoAtualAulaParaIndiceSchema),
+  aulaAtual: rotaServico(
+    {
+      recurso: "conteudoPublicacaoServico.aulaAtual",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(publicacaoAtualAulaParaIndiceSchema),
   ),
-  documentoAtual: rotaServico((base) =>
-    base.output(publicacaoAtualDocumentoParaIndiceSchema),
+  documentoAtual: rotaServico(
+    {
+      recurso: "conteudoPublicacaoServico.documentoAtual",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(publicacaoAtualDocumentoParaIndiceSchema),
   ),
 };

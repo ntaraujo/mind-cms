@@ -220,7 +220,10 @@ function Eventos({ empresas, jornadas, empresaDaConta, alvo }: Leitura) {
             Empresa
           </p>
           {empresas.length === 0 ? (
-            <p className="font-bold">Nenhuma empresa cadastrada.</p>
+            <p className="text-sm text-muted-foreground">
+              Nenhuma empresa cadastrada. Cadastre a primeira em Empresas para
+              marcar um evento.
+            </p>
           ) : (
             <EscolhaEmpresa
               empresas={empresas}
@@ -242,11 +245,10 @@ function Eventos({ empresas, jornadas, empresaDaConta, alvo }: Leitura) {
         )}
       </section>
 
-      {alvo.tipo === "sem_empresa" ? (
+      {empresas.length === 0 ? null : alvo.tipo === "sem_empresa" ? (
         <EstadoVazio titulo="Escolha uma empresa" nivel="h2">
-          {empresas.length === 0
-            ? "Os eventos são de cada empresa cliente. Cadastre uma empresa para marcar o primeiro evento."
-            : "Os eventos são de cada empresa cliente. Escolha uma acima para ver a agenda dela."}
+          Os eventos são de cada empresa cliente. Escolha uma acima para ver a
+          agenda dela.
         </EstadoVazio>
       ) : alvo.tipo === "nao_encontrada" ? (
         <EstadoVazio titulo="Esta empresa não está mais cadastrada" nivel="h2">
