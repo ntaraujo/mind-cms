@@ -16,6 +16,7 @@ import { Data, Effect } from "effect";
 
 import {
   carregarCatalogo,
+  resumoNoModulo,
   type ArquivosConteudo,
   type AulaCatalogo,
   type Catalogo,
@@ -242,7 +243,7 @@ const montarAcervoMock = (
       const listaModulos: CursoCatalogo["base"]["modulos"][number][] = [];
 
       for (const { modulo, aulas: membros } of topologia) {
-        const resumos: AulaCatalogo["resumo"][] = [];
+        const resumos: ReturnType<typeof resumoNoModulo>[] = [];
         // Cada membro do retrato entra com a publicação atual que existe para
         // ele; aula ainda não publicada fica de fora.
         const publicadas = membros.flatMap(({ id: membroId }) =>
@@ -285,7 +286,7 @@ const montarAcervoMock = (
           };
           listaAulas.push(projetada);
           aulasPublicadas.set(id, projetada);
-          resumos.push(resumo);
+          resumos.push(resumoNoModulo(projetada));
         }
         if (resumos.length > 0) {
           listaModulos.push({
