@@ -11,12 +11,6 @@ export const criarDefinirMetaSemanal =
   (contexto: ContextoAutenticado, aulasPorSemana: number) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("Apenas alunos escolhem a própria meta"),
-          });
-        }
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {

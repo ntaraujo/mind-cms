@@ -322,6 +322,7 @@ export const criarRouter = (
   const jornadaConclusao = criarJornadaConclusao(clienteConteudo);
   const progresso = criarRotasProgresso(
     definidores,
+    autorizar,
     criarOperacoesProgresso({
       ...familias.progresso,
       ...configuracaoProgresso,

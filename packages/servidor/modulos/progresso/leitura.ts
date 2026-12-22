@@ -62,12 +62,6 @@ export const criarLerAula =
   (contexto: ContextoAutenticado, aulaId: AulaId) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
         const publicada = yield* aula(contexto, aulaId).pipe(
           Effect.timeout("5 seconds"),
         );
@@ -140,12 +134,6 @@ export const criarLerCurso =
   (contexto: ContextoAutenticado, cursoId: CursoId) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
         const publicado = yield* curso(contexto, cursoId).pipe(
           Effect.timeout("5 seconds"),
         );

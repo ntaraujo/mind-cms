@@ -23,12 +23,6 @@ export const criarLerMeuProgresso =
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura pertence ao aluno"),
-          });
-        }
         const limite = yield* limiteVideo(contexto).pipe(
           Effect.timeout("5 seconds"),
         );

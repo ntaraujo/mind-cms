@@ -22,12 +22,6 @@ export const criarMatricular =
   (contexto: ContextoAutenticado, cursoId: CursoId) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A matrícula pertence ao aluno"),
-          });
-        }
         const publicado = yield* curso(contexto, cursoId).pipe(
           Effect.timeout("5 seconds"),
         );
