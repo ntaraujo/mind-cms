@@ -99,11 +99,14 @@ export const Route = createFileRoute("/_aluno/inicio")({
       proximoEvento === null
         ? null
         : await chamar(
-            comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
-              cliente.eventosAoVivo.ingresso(
-                { eventoId: proximoEvento.evento.id },
-                { signal },
-              ),
+            comPrazo(
+              40_000,
+              "Prazo excedido ao carregar o ingresso",
+              (signal) =>
+                cliente.eventosAoVivo.ingresso(
+                  { eventoId: proximoEvento.evento.id },
+                  { signal },
+                ),
             ),
           );
     // Sem presença confirmada, o Eventos ao vivo responde que não há
@@ -125,24 +128,41 @@ export const Route = createFileRoute("/_aluno/inicio")({
       Promise.all([
         pedidoContinuar === null
           ? null
-          : comPrazo(40_000, "Prazo excedido ao carregar a aula em andamento", (signal) => Promise.all([
-              cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }, { signal }),
-              cliente.progresso.daAula({
-                aulaId: pedidoContinuar.aulaId,
-                titular: {
-                  usuarioId: sessao.usuarioId,
-                  empresaId: sessao.empresaId,
-                },
-              }, { signal }),
-            ])).then(([aula, progressoAula]) => ({
+          : comPrazo(
+              40_000,
+              "Prazo excedido ao carregar a aula em andamento",
+              (signal) =>
+                Promise.all([
+                  cliente.conteudo.aula(
+                    { aulaId: pedidoContinuar.aulaId },
+                    { signal },
+                  ),
+                  cliente.progresso.daAula(
+                    {
+                      aulaId: pedidoContinuar.aulaId,
+                      titular: {
+                        usuarioId: sessao.usuarioId,
+                        empresaId: sessao.empresaId,
+                      },
+                    },
+                    { signal },
+                  ),
+                ]),
+            ).then(([aula, progressoAula]) => ({
               aula,
               progressoAula,
               origem: pedidoContinuar.origem,
             })),
         pedidoLembrete === null
           ? null
-          : comPrazo(40_000, "Prazo excedido ao carregar o lembrete de reflexão", (signal) =>
-              cliente.conteudo.aula({ aulaId: pedidoLembrete.aulaId }, { signal }),
+          : comPrazo(
+              40_000,
+              "Prazo excedido ao carregar o lembrete de reflexão",
+              (signal) =>
+                cliente.conteudo.aula(
+                  { aulaId: pedidoLembrete.aulaId },
+                  { signal },
+                ),
             ),
       ]),
     );
@@ -292,7 +312,9 @@ const motivoObrigatorio = (
   textoVisivel: string | null,
   prazo: string,
 ): string =>
-  `${textoVisivel === null ? "Sua empresa marcou este curso como obrigatório para você." : textoVisivel} O prazo é ${formatarDataLonga(prazo)}.`;
+  [textoVisivel, `O prazo é ${formatarDataLonga(prazo)}.`]
+    .filter((texto) => texto !== null)
+    .join(" ");
 
 const textoAndamento = (progresso: ProgressoAula): string => {
   switch (progresso.tipo) {
