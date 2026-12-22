@@ -41,8 +41,9 @@ export const criarFontesProgresso = (
     }).pipe(Effect.map(({ aula }) => projetarAula(aula)));
   return {
     aulaPublicada: (_contexto, aulaId) => lerAula(aulaId),
-    curso: (_contexto, cursoId) =>
+    curso: (_contexto, origem) =>
       Effect.gen(function* () {
+        const cursoId = typeof origem === "string" ? origem : origem.cursoId;
         const { curso } = yield* Effect.tryPromise({
           try: (signal) => conteudo.curso({ cursoId }, { signal }),
           catch: (causa) =>
@@ -67,6 +68,12 @@ export const criarFontesProgresso = (
                 const { id, tipo, duracaoMinutos } = resumo;
                 return { id, tipo, duracaoMinutos };
               }
+              if (
+                typeof origem !== "string" &&
+                origem.aula.id === resumo.id &&
+                origem.aula.tipo === "video"
+              )
+                return origem.aula;
               return yield* lerAula(resumo.id);
             }),
           { concurrency: "unbounded" },
@@ -93,7 +100,12 @@ export const criarFontesProgresso = (
               cause: causa,
             }),
           }),
-      }).pipe(Effect.map(({ curso }) => ({ cursoId: curso.id }))),
+      }).pipe(
+        Effect.map(({ curso, aula }) => ({
+          cursoId: curso.id,
+          aula: projetarAula(aula),
+        })),
+      ),
     verificarVinculo: (_contexto, usuarioId) =>
       Effect.tryPromise({
         try: (signal) =>
