@@ -33,6 +33,15 @@ export const criarArmazenamentoTutor = (
           Effect.provide(camada),
         ),
       ),
+    tituloDaAulaAberta: (contexto, autorizacao, aulaId) =>
+      Effect.scoped(
+        ArmazenamentoTutor.pipe(
+          Effect.flatMap((armazenamento) =>
+            armazenamento.tituloDaAulaAberta(contexto, autorizacao, aulaId),
+          ),
+          Effect.provide(camada),
+        ),
+      ),
     buscarTrechos: (contexto, autorizacao, vetor) =>
       Effect.scoped(
         ArmazenamentoTutor.pipe(
