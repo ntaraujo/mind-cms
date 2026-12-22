@@ -15,23 +15,22 @@ export class FalhaResvg extends Data.TaggedError("FalhaResvg")<{
 // O WebAssembly do resvg sobe uma vez por instância do Worker; se falhar, a
 // próxima imagem tenta de novo. O semáforo faz as imagens simultâneas
 // esperarem a mesma subida.
-let resvgPronto = false;
+let inicializacao: ReturnType<typeof initWasm> | null = null;
 const subidaResvg = Semaphore.makeUnsafe(1);
 const prepararResvg = Semaphore.withPermit(
   subidaResvg,
-  Effect.suspend(() =>
-    resvgPronto
-      ? Effect.void
-      : Effect.tryPromise({
-          try: () => initWasm(resvgWasm),
-          catch: (causa) => new FalhaResvg({ causa }),
-        }).pipe(
-          Effect.andThen(
-            Effect.sync(() => {
-              resvgPronto = true;
-            }),
-          ),
-        ),
+  Effect.tryPromise({
+    try: () => {
+      if (inicializacao === null) inicializacao = initWasm(resvgWasm);
+      return inicializacao;
+    },
+    catch: (causa) => new FalhaResvg({ causa }),
+  }).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        inicializacao = null;
+      }),
+    ),
   ),
 );
 

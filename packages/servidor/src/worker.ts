@@ -468,11 +468,15 @@ export const atenderPreviaSelo = (
         });
         return pagina;
       }
-      return comPreviaDoSelo(
-        pagina,
-        new URL(request.url),
-        leitura.tipo === "encontrado" ? leitura.selo : null,
-      );
+      return yield* Effect.try({
+        try: () =>
+          comPreviaDoSelo(
+            pagina,
+            new URL(request.url),
+            leitura.tipo === "encontrado" ? leitura.selo : null,
+          ),
+        catch: (causa) => new FalhaDocumentoSelo({ causa }),
+      });
     }).pipe(
       Effect.catch(({ causa }) =>
         responderFalhaSelo("documento", Cause.isTimeoutError(causa)),
