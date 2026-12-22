@@ -157,6 +157,7 @@ export const criarRouter = (
       borda.resolver,
       () => null,
       executar,
+      () => null,
     ),
   };
   const clienteIdentidade = createRouterClient(identidade, {

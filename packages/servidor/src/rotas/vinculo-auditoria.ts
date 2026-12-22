@@ -9,11 +9,13 @@ export const criarRotaVinculoAuditada = (
   resolver: ResolvedorContextos,
   transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
   executarAuditoria: Parameters<typeof criarRotaAuditoriaServico>[1],
+  provaVinculo: Parameters<typeof criarRotaVinculoReal>[3],
 ) => {
   const auditoria = criarRotaAuditoriaServico(resolver, executarAuditoria);
   return criarRotaVinculoReal(
     criarDefinidoresInternos(resolver),
     transacaoDaCapacidade,
     (contexto) => createRouterClient(auditoria, { context: contexto }),
+    provaVinculo,
   );
 };

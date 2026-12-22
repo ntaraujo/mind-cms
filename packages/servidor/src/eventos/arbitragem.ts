@@ -3,7 +3,7 @@ import type {
   EventoDominio,
   EventoDominioId,
 } from "@mind/contrato";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import { obrigacoesEvento } from "../banco/schema";
@@ -26,17 +26,29 @@ export const arbitrarRecebimento = (
   tx: TransacaoComContexto,
   evento: EventoDominio,
   consumidor: ConsumidorRecebimento,
-  destino: Destino,
+  decisao:
+    { destino: "confirmada"; resumo: string | null } | { destino: "esgotada" },
 ) =>
   Effect.gen(function* () {
+    const { destino } = decisao;
     const chave = and(
       eq(obrigacoesEvento.eventoId, evento.id),
       eq(obrigacoesEvento.consumidor, consumidor),
     );
+    const pendente = and(chave, eq(obrigacoesEvento.estado, "pendente"));
     const [alterada] = yield* tx.consultas
       .update(obrigacoesEvento)
       .set({ estado: destino })
-      .where(and(chave, eq(obrigacoesEvento.estado, "pendente")))
+      .where(
+        decisao.destino === "esgotada"
+          ? pendente
+          : and(
+              pendente,
+              decisao.resumo === null
+                ? isNull(obrigacoesEvento.provaVinculo)
+                : eq(obrigacoesEvento.provaVinculo, decisao.resumo),
+            ),
+      )
       .returning({ eventoId: obrigacoesEvento.eventoId });
     if (alterada !== undefined) return "venceu" as const;
 
