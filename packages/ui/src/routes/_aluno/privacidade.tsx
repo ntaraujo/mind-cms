@@ -23,6 +23,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
@@ -34,17 +35,19 @@ export const Route = createFileRoute("/_aluno/privacidade")({
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
-      await Promise.all([
-        cliente.privacidade.minhaPrivacidade(),
-        cliente.privacidade.meusPedidos({
-          limite: TAMANHO_PAGINA,
-          cursor: null,
-        }),
-        cliente.recomendacao.perfilInicial(),
-        cliente.notificacoes.preferencias(),
-        cliente.recomendacao.inicio(),
-        cliente.conteudo.catalogo(),
-      ]);
+      await comPrazo(40_000, "Prazo excedido ao carregar a privacidade", (signal) =>
+        Promise.all([
+          cliente.privacidade.minhaPrivacidade(undefined, { signal }),
+          cliente.privacidade.meusPedidos(
+            { limite: TAMANHO_PAGINA, cursor: null },
+            { signal },
+          ),
+          cliente.recomendacao.perfilInicial(undefined, { signal }),
+          cliente.notificacoes.preferencias(undefined, { signal }),
+          cliente.recomendacao.inicio(undefined, { signal }),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+      );
     return {
       ok: true,
       perfil: acesso.perfil,
@@ -168,7 +171,9 @@ function PrivacidadeCarregada({
   } = carga;
   const { cliente } = Route.useRouteContext();
   const listaPedidos = usePaginas(pedidos, (cursor) =>
-    cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }),
+    comPrazo(40_000, "Prazo excedido ao carregar pedidos", (signal) =>
+      cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }, { signal }),
+    ),
   );
   const router = useRouter();
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -199,10 +204,15 @@ function PrivacidadeCarregada({
       `consentimento:${consentimento.finalidade}`,
       async () => {
         const resultado = await chamar(
-          cliente.privacidade.registrarConsentimento({
-            finalidade: consentimento.finalidade,
-            decisao: valor ? "concedido" : "revogado",
-          }),
+          comPrazo(40_000, "Prazo excedido ao registrar consentimento", (signal) =>
+            cliente.privacidade.registrarConsentimento(
+              {
+                finalidade: consentimento.finalidade,
+                decisao: valor ? "concedido" : "revogado",
+              },
+              { signal },
+            ),
+          ),
         );
         return resultado.ok
           ? { ok: true }
@@ -224,10 +234,12 @@ function PrivacidadeCarregada({
       `preferencia:${chave}`,
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.ajustarPreferencias({
-            ...preferencias,
-            [chave]: valor,
-          }),
+          comPrazo(40_000, "Prazo excedido ao salvar preferências", (signal) =>
+            cliente.notificacoes.ajustarPreferencias(
+              { ...preferencias, [chave]: valor },
+              { signal },
+            ),
+          ),
         );
         return resultado.ok
           ? { ok: true }
@@ -244,7 +256,9 @@ function PrivacidadeCarregada({
       `pedido:${tipo}`,
       async () => {
         const resultado = await chamar(
-          cliente.privacidade.criarPedidoTitular({ tipo }),
+          comPrazo(40_000, "Prazo excedido ao registrar o pedido", (signal) =>
+            cliente.privacidade.criarPedidoTitular({ tipo }, { signal }),
+          ),
         );
         return resultado.ok
           ? { ok: true }

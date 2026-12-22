@@ -22,6 +22,7 @@ import { Label } from "@/componentes/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { marcarPerfilInicialPulado } from "@/lib/perfil-inicial-pulado";
 import { cn } from "@/lib/utils";
@@ -31,10 +32,15 @@ export const Route = createFileRoute("/_foco/perfil-inicial")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const [perfilInicial, catalogo] = await Promise.all([
-      cliente.recomendacao.perfilInicial(),
-      cliente.conteudo.catalogo(),
-    ]);
+    const [perfilInicial, catalogo] = await comPrazo(
+      40_000,
+      "Prazo excedido ao carregar o perfil",
+      (signal) =>
+        Promise.all([
+          cliente.recomendacao.perfilInicial(undefined, { signal }),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+    );
     return {
       ok: true,
       sessao: acesso.sessao,
@@ -309,7 +315,9 @@ function PerfilInicialCarregado({ dados }: { dados: DadosPerfilInicial }) {
     setEnviando(true);
     setErro(null);
     const meta = await chamar(
-      cliente.progresso.definirMetaSemanal({ aulasPorSemana }),
+      comPrazo(40_000, "Prazo excedido ao salvar a meta semanal", (signal) =>
+        cliente.progresso.definirMetaSemanal({ aulasPorSemana }, { signal }),
+      ),
     );
     if (!meta.ok) {
       setEnviando(false);
@@ -317,12 +325,12 @@ function PerfilInicialCarregado({ dados }: { dados: DadosPerfilInicial }) {
       return;
     }
     const perfil = await chamar(
-      cliente.recomendacao.responderPerfilInicial({
-        cargo: cargo.trim(),
-        lidera,
-        objetivos,
-        desafio: textoDesafio,
-      }),
+      comPrazo(40_000, "Prazo excedido ao salvar o perfil", (signal) =>
+        cliente.recomendacao.responderPerfilInicial(
+          { cargo: cargo.trim(), lidera, objetivos, desafio: textoDesafio },
+          { signal },
+        ),
+      ),
     );
     setEnviando(false);
     if (!perfil.ok) {

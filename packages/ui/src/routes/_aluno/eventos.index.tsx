@@ -11,17 +11,23 @@ import { rotuloModalidade, situacaoDoEvento } from "@/lib/eventos";
 import { ehHoje, formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { EsqueletoEventos } from "@/componentes/esqueletos";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
+import { comPrazo } from "@/lib/prazo";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
-    const [agenda, encerrados, catalogo] = await Promise.all([
-      cliente.eventosAoVivo.agenda({}),
-      cliente.eventosAoVivo.encerrados({
-        limite: TAMANHO_PAGINA,
-        cursor: null,
-      }),
-      cliente.conteudo.catalogo(),
-    ]);
+    const [agenda, encerrados, catalogo] = await comPrazo(
+      40_000,
+      "Prazo excedido ao carregar os eventos",
+      (signal) =>
+        Promise.all([
+          cliente.eventosAoVivo.agenda({}, { signal }),
+          cliente.eventosAoVivo.encerrados(
+            { limite: TAMANHO_PAGINA, cursor: null },
+            { signal },
+          ),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+    );
     return {
       agenda,
       encerrados,
@@ -85,7 +91,9 @@ function TelaAgenda() {
   const { cliente } = Route.useRouteContext();
   // A agenda traz o que ainda não terminou; os que já passaram vêm em páginas.
   const passados = usePaginas(encerrados, (cursor) =>
-    cliente.eventosAoVivo.encerrados({ limite: TAMANHO_PAGINA, cursor }),
+    comPrazo(40_000, "Prazo excedido ao carregar eventos passados", (signal) =>
+      cliente.eventosAoVivo.encerrados({ limite: TAMANHO_PAGINA, cursor }, { signal }),
+    ),
   );
   const agora = new Date();
   const jornadaDe = (evento: EventoAoVivoResumo) =>

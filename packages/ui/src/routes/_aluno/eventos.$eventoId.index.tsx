@@ -33,6 +33,7 @@ import {
 } from "@/lib/eventos";
 import { formatarDiaEHora, formatarDuracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { comPrazo } from "@/lib/prazo";
 import { EsqueletoEvento } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
 
@@ -45,13 +46,21 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
   },
   loader: async ({ context: { cliente }, params }) => {
     const detalhe = await chamar(
-      cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }),
+      comPrazo(40_000, "Prazo excedido ao carregar o evento", (signal) =>
+        cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }, { signal }),
+      ),
     );
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
     const [ingresso, catalogo] = await Promise.all([
-      chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
-      cliente.conteudo.catalogo(),
+      chamar(
+        comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
+          cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId }, { signal }),
+        ),
+      ),
+      comPrazo(40_000, "Prazo excedido ao carregar o catálogo", (signal) =>
+        cliente.conteudo.catalogo(undefined, { signal }),
+      ),
     ]);
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
       return { ok: false, erro: ingresso.erro } as const;
@@ -115,7 +124,9 @@ function EventoCarregado({
     setConfirmando(true);
     setErro(null);
     const resultado = await chamar(
-      cliente.eventosAoVivo.inscrever({ eventoId: evento.id }),
+      comPrazo(40_000, "Prazo excedido ao confirmar presença", (signal) =>
+        cliente.eventosAoVivo.inscrever({ eventoId: evento.id }, { signal }),
+      ),
     );
     setConfirmando(false);
     if (!resultado.ok) {
@@ -134,7 +145,9 @@ function EventoCarregado({
     // A janela abre antes da resposta para o navegador não bloquear o pop-up.
     const janela = window.open("about:blank", "_blank");
     const resultado = await chamar(
-      cliente.eventosAoVivo.abrirLink({ sessaoId: sessao.id }),
+      comPrazo(40_000, "Prazo excedido ao entrar na sessão", (signal) =>
+        cliente.eventosAoVivo.abrirLink({ sessaoId: sessao.id }, { signal }),
+      ),
     );
     setEntrando(null);
     if (!resultado.ok) {
