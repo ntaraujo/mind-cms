@@ -41,6 +41,7 @@ export const criarRotasProgresso = (
     recurso: keyof typeof contrato.progresso,
     titular: Pick<ContextoAutenticado, "usuarioId" | "empresaId"> | null,
     operacao: Effect.Effect<A, FalhaProgresso>,
+    signal: AbortSignal | undefined,
   ) =>
     Effect.runPromise(
       autorizar(
@@ -51,62 +52,68 @@ export const criarRotasProgresso = (
             (titular.usuarioId === context.usuarioId &&
               titular.empresaId === context.empresaId)),
       ).pipe(Effect.andThen(noContrato(operacao))),
+      { signal },
     );
   const p = contrato.progresso;
   return {
-    matricular: autenticada(p.matricular).handler(({ context, input }) =>
+    matricular: autenticada(p.matricular).handler(({ context, input, signal }) =>
       doAluno(
         context,
         "matricular",
         null,
         operacoes.matricular(context, input.cursoId),
+        signal,
       ),
     ),
-    meu: autenticada(p.meu).handler(({ context }) =>
-      doAluno(context, "meu", null, operacoes.meu(context)),
+    meu: autenticada(p.meu).handler(({ context, signal }) =>
+      doAluno(context, "meu", null, operacoes.meu(context), signal),
     ),
     minhasReflexoes: autenticada(p.minhasReflexoes).handler(
       ({ context, input: { aulaId, ...pagina } }) =>
         executar(operacoes.minhasReflexoes(context, aulaId, pagina)),
     ),
-    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context }) =>
+    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context, signal }) =>
       doAluno(
         context,
         "paraRecomendacao",
         null,
         operacoes.paraRecomendacao(context),
+        signal,
       ),
     ),
     doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
       executar(operacoes.doAluno(context, input.usuarioId)),
     ),
-    doCurso: autenticada(p.doCurso).handler(({ context, input }) =>
+    doCurso: autenticada(p.doCurso).handler(({ context, input, signal }) =>
       doAluno(
         context,
         "doCurso",
         null,
         operacoes.doCurso(context, input.cursoId),
+        signal,
       ),
     ),
-    daAula: autenticada(p.daAula).handler(({ context, input }) =>
+    daAula: autenticada(p.daAula).handler(({ context, input, signal }) =>
       doAluno(
         context,
         "daAula",
         input.titular,
         operacoes.daAula(context, input.aulaId),
+        signal,
       ),
     ),
     concluirAulaTexto: autenticada(p.concluirAulaTexto).handler(
-      ({ context, input }) =>
+      ({ context, input, signal }) =>
         doAluno(
           context,
           "concluirAulaTexto",
           null,
           operacoes.concluirAulaTexto(context, input.aulaId),
+          signal,
         ),
     ),
     registrarAvancoVideo: autenticada(p.registrarAvancoVideo).handler(
-      ({ context, input }) =>
+      ({ context, input, signal }) =>
         doAluno(
           context,
           "registrarAvancoVideo",
@@ -117,28 +124,31 @@ export const criarRotasProgresso = (
             input.posicaoSegundos,
             input.trechos,
           ),
+          signal,
         ),
     ),
     enviarReflexao: autenticada(p.enviarReflexao).handler(
-      ({ context, input }) =>
+      ({ context, input, signal }) =>
         doAluno(
           context,
           "enviarReflexao",
           null,
           operacoes.enviarReflexao(context, input.aulaId, input.texto),
+          signal,
         ),
     ),
     definirMetaSemanal: autenticada(p.definirMetaSemanal).handler(
-      ({ context, input }) =>
+      ({ context, input, signal }) =>
         doAluno(
           context,
           "definirMetaSemanal",
           null,
           operacoes.definirMetaSemanal(context, input.aulasPorSemana),
+          signal,
         ),
     ),
-    selo: publica(p.selo).handler(({ input }) =>
-      executar(operacoes.selo(input.codigoSelo)),
+    selo: publica(p.selo).handler(({ input, signal }) =>
+      Effect.runPromise(noContrato(operacoes.selo(input.codigoSelo)), { signal }),
     ),
   };
 };
