@@ -118,7 +118,10 @@ export const criarMockNotificacoes = (
   const caixas = new Map<string, CaixaDoAluno>();
   const removidos = new Set<string>();
   const processados = new Set<EventoDominioId>();
-  const instantes = new Map<EventoDominioId, Date>();
+  const pendentes = new Map<
+    EventoDominioId,
+    { empresaId: EmpresaId; instante: Date }
+  >();
   const destinatariosAgenda = new Map<EventoDominioId, readonly UsuarioId[]>();
   const concluidosAgenda = new Map<EventoDominioId, Set<UsuarioId>>();
   const entregas = new Map<
@@ -283,6 +286,17 @@ export const criarMockNotificacoes = (
     const chave = JSON.stringify([evento.empresa, usuarioId]);
     removidos.add(chave);
     caixas.delete(chave);
+    for (const [id, pendente] of pendentes) {
+      if (pendente.empresaId !== evento.empresa) continue;
+      entregas.get(id)?.delete(usuarioId);
+      concluidosAgenda.get(id)?.delete(usuarioId);
+      const destinatarios = destinatariosAgenda.get(id);
+      if (destinatarios !== undefined)
+        destinatariosAgenda.set(
+          id,
+          destinatarios.filter((aluno) => aluno !== usuarioId),
+        );
+    }
     for (const [id, registro] of inscricoes) {
       if (
         registro.empresaId === evento.empresa &&
@@ -435,19 +449,19 @@ export const criarMockNotificacoes = (
   const consumir = (evento: FatoEntrega, signal: AbortSignal) =>
     Effect.suspend(() => {
       if (processados.has(evento.id)) return Effect.void;
-      let agora = instantes.get(evento.id);
-      if (agora === undefined) {
-        agora = new Date();
-        instantes.set(evento.id, agora);
+      let pendente = pendentes.get(evento.id);
+      if (pendente === undefined) {
+        pendente = { empresaId: evento.empresa, instante: new Date() };
+        pendentes.set(evento.id, pendente);
       }
-      const instante = agora;
+      const { instante } = pendente;
       return comDadosDeEntrega(evento, signal, (ler) =>
         processar(evento, instante, ler, signal),
       ).pipe(
         Effect.tap(() =>
           Effect.sync(() => {
             processados.add(evento.id);
-            instantes.delete(evento.id);
+            pendentes.delete(evento.id);
             entregas.delete(evento.id);
             destinatariosAgenda.delete(evento.id);
             concluidosAgenda.delete(evento.id);
