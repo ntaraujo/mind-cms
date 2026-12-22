@@ -23,33 +23,19 @@ export const rerankingTutorSchema = z.object({
 });
 
 const probabilidade = z.number().min(0).max(1);
-const escolhaEntre = <const A extends string, const B extends string>(
-  sim: A,
-  nao: B,
-) =>
-  z.strictObject({
-    type: z.literal("choice"),
-    choice: z.enum([sim, nao]),
-    confidence: probabilidade,
-    probabilities: z.strictObject({
-      [sim]: probabilidade,
-      [nao]: probabilidade,
-    }),
-  });
-
-/** Uma janela do catálogo: manter ou fechar cada trecho, pela chave. */
-export const filtroTutorSchema = z.object({
-  model: z.literal("clef-flash"),
-  answers: z.record(z.string(), escolhaEntre("manter", "fechar")),
+const respostaSeguranca = z.strictObject({
+  type: z.literal("choice"),
+  choice: z.enum(["sim", "nao"]),
+  confidence: probabilidade,
+  probabilities: z.strictObject({ sim: probabilidade, nao: probabilidade }),
 });
 
-/** A chamada de segurança, separada do filtro de conteúdo. */
 export const segurancaTutorSchema = z.object({
   model: z.literal("clef-flash"),
   answers: z.strictObject({
-    crise: escolhaEntre("sim", "nao"),
-    manipulacao: escolhaEntre("sim", "nao"),
-    lgpd: escolhaEntre("sim", "nao"),
+    crise: respostaSeguranca,
+    manipulacao: respostaSeguranca,
+    lgpd: respostaSeguranca,
   }),
 });
 
