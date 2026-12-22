@@ -1,4 +1,6 @@
 import {
+  fatoNominalRecomendacao,
+  titularDoFato,
   marcaAuditoria,
   FalhaNegacaoAuditada,
   privacidadeServicoContrato,
@@ -56,11 +58,7 @@ export const criarRotasPrivacidadePorFato = (
         };
         if (
           context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido" &&
+          (!fatoNominalRecomendacao(context.fato) &&
             context.fato.tipo !== "usuario.removido" &&
             context.fato.tipo !== "privacidade.exclusao_solicitada")
         )
@@ -86,7 +84,7 @@ export const criarRotasPrivacidadePorFato = (
 
         const situacao = yield* exigirTitularNaoRemovido(transacao, {
           empresaId: context.fato.empresa,
-          usuarioId: context.fato.payload.usuarioId,
+          usuarioId: titularDoFato(context.fato),
         }).pipe(
           transacao.noNivelAtual,
           Effect.as({ situacao: "nao_marcado" } as const),

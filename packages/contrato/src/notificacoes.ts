@@ -1,4 +1,6 @@
 import type { EmpresaId, UsuarioId } from "./ids";
+import type { EventoAoVivoResumo } from "./eventos-ao-vivo";
+import type { Effect } from "effect";
 import { eventIterator } from "@orpc/contract";
 import { z } from "zod";
 
@@ -185,5 +187,8 @@ export const notificacoesContrato = {
 
 /** Projeções mínimas dos módulos proprietários para consumo ordenado da saída. */
 export interface LeiturasNotificacoes {
-  readonly alunosDaEmpresa: (empresaId: EmpresaId) => readonly UsuarioId[];
+  readonly alunosElegiveis: (
+    empresaId: EmpresaId,
+    evento: EventoAoVivoResumo,
+  ) => Effect.Effect<readonly UsuarioId[], Error>;
 }
