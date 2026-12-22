@@ -69,6 +69,7 @@ export const criarFontesProgresso = (
               }
               return yield* lerAula(resumo.id);
             }),
+          { concurrency: "unbounded" },
         );
         return {
           id: curso.id,
