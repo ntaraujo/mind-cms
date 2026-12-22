@@ -175,16 +175,9 @@ const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
       correspondencias.add(prefixo);
     }
     // O título não basta: a âncora precisa estar no próprio trecho.
-    return correspondencias.size === 0
-      ? []
-      : [
-          {
-            fonte,
-            evidencia,
-            ancora,
-            temBase: ancora > 0 || correspondencias.size >= 2,
-          },
-        ];
+    return ancora > 0 || correspondencias.size >= 2
+      ? [{ fonte, evidencia, ancora }]
+      : [];
   });
 };
 
@@ -196,9 +189,7 @@ const reordenar = (
     const pontuar = (c: (typeof candidatos)[number]) =>
       c.evidencia +
       c.ancora * 2 +
-      (c.temBase && c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId
-        ? 1
-        : 0);
+      (c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId ? 1 : 0);
     return pontuar(b) - pontuar(a);
   });
 
@@ -470,7 +461,9 @@ export const criarRotasTutorMock = (
           const candidatas = buscar(
             consulta,
             resultadoBusca.fontes.map(mascararFonteTutorMock),
-          );
+          )
+            .toSorted((a, b) => b.evidencia - a.evidencia)
+            .slice(0, 8);
           yield* verificar(sessao);
           yield* emitir({
             tipo: "etapa",
@@ -483,15 +476,14 @@ export const criarRotasTutorMock = (
           let fonte: FonteTutor | undefined;
           if (candidatas.length > 0) {
             estado.fase = "reranqueamento";
-            const ordenadas = reordenar(candidatas, entrada.aulaId);
+            const ordenadas = reordenar(candidatas, entrada.aulaId).slice(0, 5);
             yield* verificar(sessao);
             yield* emitir({
               tipo: "etapa",
               fase: estado.fase,
               mensagem: "Ordenei os trechos relacionados.",
             });
-            estado.fase = "decisao";
-            fonte = ordenadas.find(({ temBase }) => temBase)?.fonte;
+            fonte = ordenadas[0]?.fonte;
             yield* verificar(sessao);
             yield* emitir({
               tipo: "etapa",
