@@ -11,6 +11,7 @@ import {
   contrato,
   marcaAuditoria,
   verificarConsentimentoCheckinTransacional,
+  verificarTitularAtivoTransacional,
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
@@ -90,7 +91,14 @@ import {
 } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
 import { carregarRegrasRecomendacao } from "./regras-recomendacao";
-import { assinarSincrono, assinarAssincrono, criarCoordenacaoTitularMock, SaidaEventos, type ConsumidoresMock } from "./saida";
+import {
+  assinarSincrono,
+  assinarAssincrono,
+  CapacidadeTitularInvalidaMock,
+  criarCoordenacaoTitularMock,
+  SaidaEventos,
+  type ConsumidoresMock,
+} from "./saida";
 import { criarRotasTutorMock } from "./tutor";
 import { criarMockQualidadeTutor } from "./qualidade-tutor";
 import { criarRotasConteudoPorFatoMock } from "./conteudo-fato-servico";
@@ -1331,7 +1339,25 @@ export const criarMockComUpload = (
         definidores,
         {
           saida,
-          alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
+          alunosElegiveis: (empresaId, evento) =>
+            Effect.gen(function* () {
+              const pacote = lerPacoteDaEmpresa(empresaId);
+              if (pacote === undefined)
+                return yield* Effect.fail(
+                  new ORPCError("NAO_ENCONTRADO", {
+                    ...errosBase.NAO_ENCONTRADO,
+                    defined: true,
+                  }),
+                );
+              const sessoes = historiaEventos.sessoes.flatMap((item) =>
+                item.empresaId === empresaId && item.sessao.eventoId === evento.id
+                  ? [item.sessao]
+                  : [],
+              );
+              return eventoNoPacote(pacote, evento, sessoes)
+                ? mockIdentidade.alunosDaEmpresa(empresaId)
+                : [];
+            }),
           comDadosDeEntrega: (evento, signal, consumir) =>
             Effect.gen(function* () {
               yield* exigirAtivo(signal);
@@ -1869,6 +1895,43 @@ export const criarMockComUpload = (
       },
     };
     const { tutor, bemEstar, notificacoes, ...rotas } = composicao;
+    const titularAtivo = privacidade.criarRotaTitularAtivo(autenticarTitular);
+    const consumirConclusao = (
+      evento: FatoDoConsumidor<"assincronas", "bemEstar">,
+      signal: AbortSignal,
+    ) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* exigirAtivo(signal);
+          const { usuarioId } = evento.payload;
+          const capacidade = yield* iniciarTitular(usuarioId, evento.empresa);
+          yield* exigirAtivo(signal);
+          const auditoria = saida.registrar(evento.empresa, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId,
+              acao: "leitura_sensivel",
+              recurso: verificarTitularAtivoTransacional[marcaAuditoria].recurso,
+            },
+          });
+          const registro = yield* auditoria.conclusao;
+          if (registro.estado === "falha_de_consumidor")
+            return yield* Effect.fail(registro.falhas);
+          const verificar = createRouterClient(titularAtivo, {
+            context: { capacidadeTransacao: capacidade },
+          });
+          const ativo = yield* chamar(() => verificar(undefined, { signal }));
+          yield* exigirAtivo(signal);
+          if (!consumirTitular(capacidade))
+            return yield* new CapacidadeTitularInvalidaMock({ usuarioId });
+          if (ativo) bemEstar.consumir(evento);
+        }),
+      ).pipe(
+        Effect.mapError((causa): FalhaConsumoEventoMock => ({
+          _tag: "FalhaConclusaoBemEstarMock",
+          causa,
+        })),
+      );
     const consumidores: ConsumidoresMock = Object.freeze({
       sincronas: Object.freeze({
         progresso: assinarSincrono("progresso", {
@@ -1890,7 +1953,6 @@ export const criarMockComUpload = (
           "privacidade.exclusao_solicitada": tutor.excluir,
         }),
         bemEstar: assinarSincrono("bemEstar", {
-          "trilha.concluida": bemEstar.consumir,
           "privacidade.exclusao_solicitada": bemEstar.consumir,
           "usuario.removido": bemEstar.consumir,
         }),
@@ -1899,7 +1961,11 @@ export const criarMockComUpload = (
         }),
       }),
       assincronas: Object.freeze({
+        bemEstar: assinarAssincrono("bemEstar", {
+          "trilha.concluida": consumirConclusao,
+        }),
         recomendacao: assinarAssincrono("recomendacao", {
+          "configuracao.alterada": recomendacaoMock.consumir,
           "matricula.criada": recomendacaoMock.consumir,
           "aula.concluida": recomendacaoMock.consumir,
           "curso.concluido": recomendacaoMock.consumir,
@@ -1921,6 +1987,21 @@ export const criarMockComUpload = (
         }),
       }),
     });
+    for (const evento of saida.eventos) {
+      const sincrona = consumidores.sincronas.bemEstar.selecionar(evento);
+      if (sincrona !== null) {
+        const efeito = sincrona();
+        if (efeito !== undefined) yield* efeito;
+      }
+      const assincrona = consumidores.assincronas.bemEstar.selecionar(evento);
+      if (assincrona !== null) {
+        const tentativa = new AbortController();
+        yield* assincrona.consumir(tentativa.signal).pipe(
+          Effect.timeout("8 seconds"),
+          Effect.ensuring(Effect.sync(() => tentativa.abort())),
+        );
+      }
+    }
     const roteador = {
       ...rotas,
       tutor: tutor.router,

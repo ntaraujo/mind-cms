@@ -1,5 +1,7 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
+  titularDoFato,
   aplicarMascaramento,
   categoriaDadoPessoalSchema,
   consentimentoIdSchema,
@@ -474,11 +476,7 @@ export const criarMockPrivacidade = (
             };
             if (
               context.servico !== "recomendacao" ||
-              (context.fato.tipo !== "matricula.criada" &&
-                context.fato.tipo !== "aula.concluida" &&
-                context.fato.tipo !== "curso.concluido" &&
-                context.fato.tipo !== "trilha.concluida" &&
-                context.fato.tipo !== "sinal.recebido" &&
+              (!fatoNominalRecomendacao(context.fato) &&
                 context.fato.tipo !== "usuario.removido" &&
                 context.fato.tipo !== "privacidade.exclusao_solicitada")
             )
@@ -495,7 +493,7 @@ export const criarMockPrivacidade = (
               return yield* negar();
             return removidos
               .get(context.fato.empresa)
-              ?.has(context.fato.payload.usuarioId)
+              ?.has(titularDoFato(context.fato))
               ? { situacao: "marcado" as const }
               : { situacao: "nao_marcado" as const };
           }),

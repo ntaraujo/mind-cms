@@ -1,5 +1,6 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
   configuracaoServicoContrato,
   FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
@@ -53,11 +54,7 @@ export const criarRotasConfiguracaoPorFatoMock = (
       Effect.gen(function* () {
         if (
           context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido")
+          !fatoNominalRecomendacao(context.fato)
         )
           return yield* negar();
         // Fronteira com o cliente oRPC do vínculo: a falha sobe com a causa.

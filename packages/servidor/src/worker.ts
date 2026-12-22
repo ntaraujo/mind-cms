@@ -103,7 +103,12 @@ const consumirMensagem = (
       operacao.pipe(Effect.provideService(ServicoBanco, banco), Effect.scoped);
     const progresso = criarConsumidorProgresso(resolverServico, auditar);
     const recomendacao = criarConsumidorRecomendacao(resolverServico, auditar);
-    const notificacoes = criarConsumidorNotificacoes(repositorio, resolverServico, auditar);
+    const notificacoes = criarConsumidorNotificacoes(
+      repositorio,
+      resolverServico,
+      auditar,
+      verificarTitularAtivo,
+    );
     const metricas: ConsumidorEvento<"metricas">["consumir"] = (tx, evento) =>
       projetarEvento(tx.consultas, evento);
     const tutor = criarConsumidorIndexacaoTutor(modelos, (transacao, tentativa) => {
@@ -168,6 +173,7 @@ const consumirMensagem = (
         recomendacao: assinarWorker("recomendacao", {
           "usuario.removido": recomendacao.consumir,
           "privacidade.exclusao_solicitada": recomendacao.consumir,
+          "configuracao.alterada": recomendacao.consumir,
           "matricula.criada": recomendacao.consumir,
           "aula.concluida": recomendacao.consumir,
           "curso.concluido": recomendacao.consumir,

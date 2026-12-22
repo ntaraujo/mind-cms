@@ -1,3 +1,4 @@
+import { fatoNominalRecomendacao, titularDoFato } from "@mind/contrato";
 import type { ContextoServico, EmpresaId, UsuarioId } from "@mind/contrato";
 
 type AlvoVinculo =
@@ -20,18 +21,12 @@ export const alvoVinculoPorFato = ({ servico, fato }: ContextoServico) => {
       }
       break;
     case "recomendacao":
-      switch (fato.tipo) {
-        case "matricula.criada":
-        case "aula.concluida":
-        case "curso.concluido":
-        case "trilha.concluida":
-        case "sinal.recebido":
-          return {
-            situacao: "autorizado",
-            empresaId: fato.empresa,
-            usuarioId: fato.payload.usuarioId,
-          } satisfies AlvoVinculo;
-      }
+      if (fatoNominalRecomendacao(fato))
+        return {
+          situacao: "autorizado",
+          empresaId: fato.empresa,
+          usuarioId: titularDoFato(fato),
+        } satisfies AlvoVinculo;
       break;
     case "notificacoes":
       if (fato.tipo === "aula.concluida") {

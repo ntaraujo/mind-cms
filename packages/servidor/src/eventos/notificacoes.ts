@@ -8,6 +8,7 @@ import {
 import type { RepositorioNotificacoes } from "../../modulos/notificacoes/portas";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
 import type { ConsumidorEvento } from "./consumidor";
+import type { verificarTitularAtivo } from "../../modulos/privacidade/rotas-transacionais";
 
 export class AutorizacaoNotificacoesInvalida extends Data.TaggedError(
   "AutorizacaoNotificacoesInvalida",
@@ -17,6 +18,7 @@ export const criarConsumidorNotificacoes = (
   repositorio: RepositorioNotificacoes,
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
+  titularAtivo: typeof verificarTitularAtivo,
 ): ConsumidorEvento<"notificacoes"> => ({
   nome: "notificacoes",
   consumir: (transacao, evento, executarComoServico) => {
@@ -45,6 +47,10 @@ export const criarConsumidorNotificacoes = (
         ).pipe(Effect.timeout("5 seconds"));
         if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
           return yield* new AutorizacaoNotificacoesInvalida();
+        const ativo = yield* titularAtivo(transacao).pipe(Effect.timeout("5 seconds"));
+        if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
+          return yield* new AutorizacaoNotificacoesInvalida();
+        if (!ativo) return;
         return yield* consumirNotificacao(transacao, evento, repositorio, {
           lembreteDaAula: () =>
             Effect.tryPromise((signal) =>

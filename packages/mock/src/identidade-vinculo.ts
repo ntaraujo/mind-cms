@@ -1,4 +1,6 @@
 import {
+  fatoNominalRecomendacao,
+  titularDoFato,
   marcaAuditoria,
   contrato,
   FalhaNegacaoAuditada,
@@ -19,14 +21,7 @@ const alvoVinculo = ({ servico, fato }: ContextoServico) => {
       if (fato.tipo === "presenca.registrada") return fato;
       break;
     case "recomendacao":
-      switch (fato.tipo) {
-        case "matricula.criada":
-        case "aula.concluida":
-        case "curso.concluido":
-        case "trilha.concluida":
-        case "sinal.recebido":
-          return fato;
-      }
+      if (fatoNominalRecomendacao(fato)) return fato;
       break;
     case "notificacoes":
       if (fato.tipo === "aula.concluida") return fato;
@@ -91,7 +86,8 @@ export const criarRotaVinculoMock = (
             atual.fato !== fato
           )
             return yield* negar();
-          if (!alunoAtivo(fato.empresa, fato.payload.usuarioId)) {
+          const usuarioId = titularDoFato(fato);
+          if (!alunoAtivo(fato.empresa, usuarioId)) {
             const ausente: { readonly situacao: "ausente" } = {
               situacao: "ausente",
             };
@@ -100,7 +96,7 @@ export const criarRotaVinculoMock = (
           return {
             situacao: "ativo",
             empresaId: fato.empresa,
-            usuarioId: fato.payload.usuarioId,
+            usuarioId,
           } as const;
         }),
       ),

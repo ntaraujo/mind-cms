@@ -1,7 +1,9 @@
 import {
-  assinaturasEventos,
+  assinaturaDoEvento,
+  titularDoFato,
+  type FatoDoConsumidor,
   type ConsumidorDoCanal,
-  type EventoPorTopico,
+  type FatoAssinadoPorTopico,
   type TopicosDoConsumidor,
   eventoDominioIdSchema,
   type Empresa,
@@ -166,12 +168,12 @@ type OuvinteAssincrono = {
   readonly consumir: (signal: AbortSignal) => Effect.Effect<void, FalhaConsumoEventoMock>;
 };
 
-const selecionarSincrono = <T extends keyof EventoPorTopico>(
+const selecionarSincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"sincronas">,
-  operacoes: { readonly [K in T]: (evento: EventoPorTopico[K]) => ReturnType<Ouvinte> },
+  operacoes: { readonly [K in T]: (evento: FatoAssinadoPorTopico[K]) => ReturnType<Ouvinte> },
 ) => {
-  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
-    assinaturasEventos[evento.tipo].sincronas.some((assinante) => assinante === nome);
+  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
+    assinaturaDoEvento(evento).sincronas.some((assinante) => assinante === nome);
   return (evento: EventoDominio) =>
     assina(evento) ? () => operacoes[evento.tipo](structuredClone(evento)) : null;
 };
@@ -183,14 +185,14 @@ const congelar = (objeto: object): undefined => {
   Object.freeze(objeto);
 };
 
-const selecionarAssincrono = <T extends keyof EventoPorTopico>(
+const selecionarAssincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"assincronas">,
   operacoes: {
-    readonly [K in T]: (evento: EventoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
+    readonly [K in T]: (evento: FatoAssinadoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
   },
 ) => {
-  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
-    assinaturasEventos[evento.tipo].assincronas.some((assinante) => assinante === nome);
+  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
+    assinaturaDoEvento(evento).assincronas.some((assinante) => assinante === nome);
   return (evento: EventoDominio) => {
     if (!assina(evento)) return null;
     const fato = structuredClone(evento);
@@ -206,7 +208,7 @@ export const assinarSincrono = <N extends ConsumidorDoCanal<"sincronas">>(
   nome: N,
   operacoes: {
     readonly [T in TopicosDoConsumidor<"sincronas", N>]: (
-      evento: EventoPorTopico[T],
+      evento: FatoAssinadoPorTopico[T],
     ) => ReturnType<Ouvinte>;
   },
 ) => {
@@ -221,7 +223,7 @@ export const assinarAssincrono = <N extends ConsumidorDoCanal<"assincronas">>(
   nome: N,
   operacoes: {
     readonly [T in TopicosDoConsumidor<"assincronas", N>]: (
-      evento: EventoPorTopico[T],
+      evento: FatoAssinadoPorTopico[T],
       signal: AbortSignal,
     ) => ReturnType<OuvinteAssincrono["consumir"]>;
   },
@@ -441,17 +443,7 @@ class CelulaPresencasMock {
 
 const trocarPresencas = CelulaPresencasMock.trocar;
 
-type FatoRecomendacaoMock = Extract<
-  EventoDominio,
-  {
-    tipo:
-      | "matricula.criada"
-      | "aula.concluida"
-      | "curso.concluido"
-      | "trilha.concluida"
-      | "sinal.recebido";
-  }
->;
+type FatoRecomendacaoMock = FatoDoConsumidor<"assincronas", "recomendacao">;
 
 type RegistroRecomendacaoMock = {
   readonly decisao: RecomendacaoCalculada | null;
@@ -476,7 +468,7 @@ class CelulaRecomendacaoMock {
     registro: RegistroRecomendacaoMock,
   ) {
     celula.#titulares.set(
-      JSON.stringify([fato.empresa, fato.payload.usuarioId]),
+        JSON.stringify([fato.empresa, titularDoFato(fato)]),
       registro,
     );
   }
@@ -676,7 +668,7 @@ export class SaidaEventos {
             cause: null,
           }),
         );
-      const anterior = celula.ler(fato.empresa, fato.payload.usuarioId);
+      const anterior = celula.ler(fato.empresa, titularDoFato(fato));
       if (anterior?.recebidos.has(fato.id)) return Effect.void;
       const decisao = registro.decisao;
       const anteriorDecisao = anterior?.decisao;
@@ -694,7 +686,7 @@ export class SaidaEventos {
               empresa: fato.empresa,
               tipo: "prioridade.definida",
               payload: {
-                usuarioId: fato.payload.usuarioId,
+                usuarioId: titularDoFato(fato),
                 cursoId: decisao.cursoId,
                 jornadaId: decisao.jornadaId,
                 textoVisivel: decisao.origem.textoVisivel,

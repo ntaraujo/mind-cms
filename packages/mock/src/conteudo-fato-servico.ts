@@ -1,5 +1,6 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
   conteudoFatoServicoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -170,13 +171,7 @@ export const criarRotasConteudoPorFatoMock = (
               );
             if (
               context.servico !== "recomendacao" ||
-              ![
-                "matricula.criada",
-                "aula.concluida",
-                "curso.concluido",
-                "trilha.concluida",
-                "sinal.recebido",
-              ].includes(context.fato.tipo)
+              !fatoNominalRecomendacao(context.fato)
             )
               return yield* negar();
             const pacote = yield* lerPacote(context.capacidadeServico, signal);
