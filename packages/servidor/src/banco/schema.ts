@@ -20,9 +20,9 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-import { papelAplicacao } from "./papel";
+import { emissorVinculo, leitorVinculo, papelAplicacao } from "./papel";
 
-export { papelAplicacao };
+export { emissorVinculo, leitorVinculo, papelAplicacao };
 export { sobrescritasConfiguracao } from "../../modulos/configuracao/banco";
 export * from "../../modulos/privacidade/schema";
 export * from "../../modulos/metricas/schema";
@@ -125,6 +125,11 @@ export const eventosSaida = pgTable.withRLS(
       foreignColumns: [eventosRecebidos.id, eventosRecebidos.consumidor],
     }),
     ...isolamentoEvento("eventos_saida", tabela),
+    pgPolicy("saida_vinculo", {
+      for: "select",
+      to: leitorVinculo,
+      using: sql`${tabela.id} = current_setting('app.vinculo_evento', true) and ${tabela.empresaId} = current_setting('app.empresa_id', true)`,
+    }),
   ],
 );
 
@@ -139,6 +144,7 @@ export const obrigacoesEvento = pgTable.withRLS(
       .$type<EventoDominioId>()
       .references(() => eventosSaida.id),
     consumidor: text("consumidor").notNull().$type<ConsumidorRecebimento>(),
+    provaVinculo: text("prova_vinculo"),
     tipo: text("tipo").notNull(),
     empresaId: text("empresa_id").$type<EmpresaId>(),
     estado: text("estado", {
@@ -148,6 +154,29 @@ export const obrigacoesEvento = pgTable.withRLS(
   (tabela) => [
     primaryKey({ columns: [tabela.eventoId, tabela.consumidor] }),
     ...isolamentoEvento("obrigacoes_evento", tabela),
+    pgPolicy("obrigacao_sem_prova_na_criacao", {
+      as: "restrictive",
+      for: "insert",
+      to: papelAplicacao,
+      withCheck: sql`${tabela.provaVinculo} is null`,
+    }),
+    pgPolicy("obrigacao_transicao_unica", {
+      as: "restrictive",
+      for: "update",
+      to: papelAplicacao,
+      using: sql`${tabela.estado} = 'pendente'`,
+      withCheck: sql`${tabela.estado} in ('confirmada', 'esgotada')`,
+    }),
+    pgPolicy("obrigacao_emitir_vinculo", {
+      for: "all",
+      to: emissorVinculo,
+      using: sql`${tabela.empresaId} = current_setting('app.empresa_id', true) and ${tabela.eventoId} = current_setting('app.vinculo_evento', true) and ${tabela.consumidor} = current_setting('app.vinculo_consumidor', true) and ${tabela.estado} = 'pendente'`,
+    }),
+    pgPolicy("obrigacao_ler_vinculo", {
+      for: "select",
+      to: leitorVinculo,
+      using: sql`${tabela.empresaId} = current_setting('app.empresa_id', true) and ${tabela.eventoId} = current_setting('app.vinculo_evento', true) and ${tabela.consumidor} = current_setting('app.vinculo_consumidor', true)`,
+    }),
   ],
 );
 
@@ -167,6 +196,11 @@ export const eventosRecebidos = pgTable.withRLS(
   },
   (tabela) => [
     primaryKey({ columns: [tabela.id, tabela.consumidor] }),
+    pgPolicy("recibo_ler_vinculo", {
+      for: "select",
+      to: leitorVinculo,
+      using: sql`${tabela.empresaId} = current_setting('app.empresa_id', true) and ${tabela.id} = current_setting('app.vinculo_evento', true) and ${tabela.consumidor} = current_setting('app.vinculo_consumidor', true)`,
+    }),
     check(
       "eventos_recebidos_global_so_configuracao",
       sql`${tabela.empresaId} is not null or ${tabela.tipo} = 'configuracao.alterada'`,

@@ -27,6 +27,7 @@ export const criarClientesServicoDaTentativa = (
     resolvedorTentativa,
     autorizacao.transacaoDaCapacidade,
     executarAuditoria,
+    autorizacao.provaVinculo,
   );
   const { comServico } = criarDefinidoresInternos(resolvedorTentativa);
   const privacidade = criarRotasPrivacidadePorFato(
