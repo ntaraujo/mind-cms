@@ -65,7 +65,6 @@ export class ConfiguracaoCargaInvalida extends Data.TaggedError(
   readonly mensagem:
     | "MIND_APP_ORIGEM inválida"
     | "MIND_DEMO_MIDIAS inválido"
-    | "MIDIA_UPLOAD inválido"
     | "DATABASE_URL_APP inválida";
   readonly causa: Redacted.Redacted<unknown>;
 }> {
