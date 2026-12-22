@@ -92,26 +92,20 @@ export const registrarConsentimento = (
   entrada: RegistrarConsentimentoEntrada,
 ) =>
   Effect.gen(function* () {
-    const registro = {
-      ...entrada,
-      id: consentimentoIdSchema.parse(crypto.randomUUID()),
-      usuarioId: contexto.usuarioId,
-      empresaId: contexto.empresaId,
-      registradoEm: new Date(),
-    };
+    const id = consentimentoIdSchema.parse(crypto.randomUUID());
+    const registradoEm = new Date();
     const banco = yield* ServicoBanco;
     yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
-        yield* gravarConsentimento(
-          transacao,
-          entrada,
-          registro.id,
-          registro.registradoEm,
-        );
+        yield* gravarConsentimento(transacao, entrada, id, registradoEm);
       }),
     );
     return {
-      ...registro,
-      registradoEm: registro.registradoEm.toISOString(),
+      id,
+      usuarioId: contexto.usuarioId,
+      empresaId: contexto.empresaId,
+      finalidade: entrada.finalidade,
+      decisao: entrada.decisao,
+      registradoEm: registradoEm.toISOString(),
     } satisfies Consentimento;
   });
