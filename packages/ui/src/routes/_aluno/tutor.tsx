@@ -7,6 +7,7 @@ import {
 import { ArrowLeft } from "lucide-react";
 
 import { buttonVariants } from "@/componentes/ui/button";
+import { comPrazo } from "@/lib/prazo";
 import { cn } from "@/lib/utils";
 
 import { PainelTutor } from "@/componentes/tutor";
@@ -17,7 +18,9 @@ export const Route = createFileRoute("/_aluno/tutor")({
     // A conversa mais recente continua; as outras seguem até o prazo de guarda.
     const {
       itens: [ultima],
-    } = await cliente.tutor.historico({ limite: 1, cursor: null });
+    } = await comPrazo(30_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+      cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
+    );
     return { conversa: ultima === undefined ? null : ultima };
   },
   head: () => ({ meta: [{ title: "Tutor · Trilhas" }] }),

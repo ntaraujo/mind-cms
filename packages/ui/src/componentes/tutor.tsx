@@ -34,6 +34,8 @@ import {
   type MensagemTutor,
   type RespostaTutorId,
   type TrechoRespostaTutor,
+  limitePerguntaTutor,
+  limiteRespostaHistoricoTutor,
   turnosHistoricoTutor,
 } from "@mind/contrato";
 
@@ -452,14 +454,26 @@ export function PainelTutor({
       return;
     }
     const protegido = protecao.valor.texto;
+    if (protegido.length > limitePerguntaTutor) {
+      setFase("livre");
+      setErro(
+        `A pergunta protegida passou de ${limitePerguntaTutor} caracteres. Encurte o texto para enviar.`,
+      );
+      return;
+    }
     // A conversa vive na memória da tela e vai junto com a pergunta; o
     // servidor mascara de novo antes de qualquer modelo ler.
     const historico = trocas
       .filter((troca) => troca.desfecho !== null && troca.trechos.length > 0)
       .slice(-turnosHistoricoTutor)
       .map((troca) => ({
-        pergunta: troca.pergunta,
-        resposta: troca.trechos.map(({ texto }) => texto).join("\n\n"),
+        pergunta: troca.pergunta.trim().slice(0, limitePerguntaTutor).toWellFormed(),
+        resposta: troca.trechos
+          .map(({ texto }) => texto)
+          .join("\n\n")
+          .trim()
+          .slice(0, limiteRespostaHistoricoTutor)
+          .toWellFormed(),
       }));
     const chave = crypto.randomUUID();
     setTexto("");
@@ -575,7 +589,9 @@ export function PainelTutor({
     avaliacao: AvaliacaoTutor,
   ) => {
     const resultado = await chamar(
-      cliente.tutor.avaliarResposta({ respostaId, avaliacao }),
+      comPrazo(30_000, "Prazo da avaliação excedido", (signal) =>
+        cliente.tutor.avaliarResposta({ respostaId, avaliacao }, { signal }),
+      ),
     );
     if (!resultado.ok) {
       setErro(`Não conseguimos guardar a avaliação: ${resultado.mensagem}`);
@@ -595,7 +611,7 @@ export function PainelTutor({
     setFalhaApagamento(null);
     // A exclusão tem prazo: ao vencer, a tela diz que não foi confirmada.
     const exclusao = await resultadoDe(() =>
-      comPrazo(20_000, "Prazo da exclusão da conversa excedido", (signal) =>
+      comPrazo(45_000, "Prazo da exclusão da conversa excedido", (signal) =>
         cliente.tutor.apagarConversa({ conversaId }, { signal }),
       ),
     );
@@ -803,7 +819,7 @@ export function PainelTutor({
           <textarea
             id={idCampo}
             value={texto}
-            maxLength={4000}
+            maxLength={limitePerguntaTutor}
             rows={1}
             onChange={(evento) => setTexto(evento.target.value)}
             onKeyDown={(evento) => {
