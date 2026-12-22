@@ -769,16 +769,9 @@ export const criarMockComUpload = (
             );
           yield* exigirAtivo(signal);
           const auditar = tentativa.criarAuditoria(tentativa.contexto);
-          yield* estado.aplicarPresenca(
-            evento,
+          yield* estado.aplicarPresenca(evento, (recurso) =>
             Effect.tryPromise(() =>
-              auditar(
-                {
-                  acao: "leitura_sensivel",
-                  recurso: "identidade.nomeParaCertificado",
-                },
-                { signal },
-              ),
+              auditar({ acao: "leitura_sensivel", recurso }, { signal }),
             ).pipe(Effect.andThen(() => exigirAtivo(signal))),
           );
         }).pipe(Effect.ensuring(tentativa.encerrar));

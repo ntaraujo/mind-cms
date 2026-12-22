@@ -71,28 +71,34 @@ export const criarConsumidorProgresso = (
               (causa) => new FalhaProgresso({ tipo: "interno", causa }),
             ),
           );
-          yield* verificarTentativa();
+          const auditarLeitura = (
+            recurso:
+              | "progresso.dadosDaPresenca"
+              | "identidade.nomeParaCertificado",
+          ) =>
+            Effect.gen(function* () {
+              yield* verificarTentativa();
+              yield* Effect.tryPromise((signal) =>
+                clientes.auditoria(
+                  { acao: "leitura_sensivel", recurso },
+                  { signal },
+                ),
+              ).pipe(
+                Effect.timeout("5 seconds"),
+                Effect.mapError(
+                  (causa) => new FalhaProgresso({ tipo: "interno", causa }),
+                ),
+              );
+              yield* verificarTentativa();
+            });
+          yield* auditarLeitura("progresso.dadosDaPresenca");
           const aplicar = criarAplicarPresenca({
             verificarVinculo: () => Effect.succeed(true),
             curso: () => Effect.succeed(publicacao.curso),
             jornada: () => Effect.succeed(publicacao.jornada),
             nome: () =>
               Effect.gen(function* () {
-                yield* verificarTentativa();
-                yield* Effect.tryPromise((signal) =>
-                  clientes.auditoria(
-                    {
-                      acao: "leitura_sensivel",
-                      recurso: "identidade.nomeParaCertificado",
-                    },
-                    { signal },
-                  ),
-                ).pipe(
-                  Effect.mapError(
-                    (causa) => new FalhaProgresso({ tipo: "interno", causa }),
-                  ),
-                );
-                yield* verificarTentativa();
+                yield* auditarLeitura("identidade.nomeParaCertificado");
                 const resultado = yield* criarLeituraNomeCertificadoNaTentativa(
                   autorizacao,
                 )().pipe(
