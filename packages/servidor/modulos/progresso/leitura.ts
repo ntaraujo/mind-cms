@@ -14,16 +14,11 @@ import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 import type { aulas, matriculas } from "./schema";
 
-export interface OrigemAula {
-  readonly cursoId: CursoId;
-  readonly aula: AulaPublicadaProgresso;
-}
-
 export interface DependenciasLeituraProgresso {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly curso: (
     contexto: ContextoAutenticado,
-    origem: CursoId | OrigemAula,
+    cursoId: CursoId,
   ) => Effect.Effect<CursoPublicadoProgresso, FalhaProgresso>;
   readonly limiteVideo: (
     contexto: ContextoAutenticado,

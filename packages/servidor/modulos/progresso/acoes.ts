@@ -1,8 +1,13 @@
-import type { AulaId, ContextoAutenticado, TrechoAssistido } from "@mind/contrato";
+import type {
+  AulaId,
+  ContextoAutenticado,
+  CursoId,
+  TrechoAssistido,
+} from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
-import type { DependenciasLeituraProgresso, OrigemAula } from "./leitura";
+import type { DependenciasLeituraProgresso } from "./leitura";
 import {
   persistirAcaoAula,
   type AcaoAulaProgresso,
@@ -17,7 +22,7 @@ export interface DependenciasAcoesProgresso {
   readonly origemAula: (
     contexto: ContextoAutenticado,
     aulaId: AulaId,
-  ) => Effect.Effect<OrigemAula, FalhaProgresso>;
+  ) => Effect.Effect<CursoId, FalhaProgresso>;
   readonly curso: DependenciasLeituraProgresso["curso"];
   readonly limiteVideo: DependenciasLeituraProgresso["limiteVideo"];
   readonly conclusao: (
@@ -51,10 +56,10 @@ export const criarAcoesProgresso = ({
             causa: new Error("O avanço pertence ao aluno"),
           });
         }
-        const origem = yield* origemAula(contexto, aulaId).pipe(
+        const cursoId = yield* origemAula(contexto, aulaId).pipe(
           Effect.timeout("5 seconds"),
         );
-        const publicado = yield* curso(contexto, origem).pipe(
+        const publicado = yield* curso(contexto, cursoId).pipe(
           Effect.timeout("5 seconds"),
         );
         const limite = yield* limiteVideo(contexto).pipe(
