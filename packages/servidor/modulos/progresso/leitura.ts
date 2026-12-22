@@ -27,7 +27,12 @@ export interface DependenciasLeituraProgresso {
 
 export const projetarAula = (
   aula: AulaPublicadaProgresso,
-  registro: typeof aulas.$inferSelect | undefined,
+  registro:
+    | Pick<
+        typeof aulas.$inferSelect,
+        "situacao" | "posicaoSegundos" | "trechos"
+      >
+    | undefined,
   limite: number,
 ): ProgressoAula => {
   const situacao = registro === undefined ? "nao_iniciada" : registro.situacao;
@@ -71,15 +76,11 @@ export const criarLerAula =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
-            const registros = yield* criarRepositorioProgresso(
+            const [registro] = yield* criarRepositorioProgresso(
               transacao,
               contexto,
-            ).listarAulas();
-            return projetarAula(
-              publicada,
-              registros.find((registro) => registro.aulaId === aulaId),
-              limite,
-            );
+            ).lerAula(aulaId);
+            return projetarAula(publicada, registro, limite);
           }),
         );
       }).pipe(
