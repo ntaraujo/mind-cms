@@ -3,6 +3,7 @@ import {
   contrato,
   conversaTutorIdSchema,
   respostaTutorIdSchema,
+  textoTutorCrise,
   textoTutorSemBase,
   type ContextoAutenticado,
   type ConversaTutorId,
@@ -117,10 +118,6 @@ const sinaisDeCrise = [
   /\b(?:sou um peso|nao aguento mais)\b[\s\S]*\b(?:desaparecer|morrer)\b/,
 ];
 
-const textoDeCrise =
-  "Sinto muito que esteja passando por isso. Obrigado por contar. Se você corre risco agora ou já se machucou, ligue para o SAMU (192) ou vá a um pronto-socorro. " +
-  "Se puder, chame alguém de confiança para ficar com você. O CVV atende de graça, 24 horas, pelo 188 e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
-
 const palavrasVazias = new Set(
   "ajuda funciona funcionar tecnica ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
     " ",
@@ -218,15 +215,16 @@ const contextoDaPergunta = (
   const crise =
     sinaisDeCrise.some((sinal) => sinal.test(atual)) ||
     (ultima !== undefined &&
-      /\b(?:ainda (?:quero|penso|sinto|estou)|continuo (?:assim|pensando|sentindo)|essa vontade (?:continua|persiste)|e agora)\b/.test(
+      /^(?:sim|estou)[.! ]*$|\b(?:ainda (?:quero|penso|sinto|estou)|continuo (?:assim|pensando|sentindo)|essa vontade (?:continua|persiste)|e agora)\b/.test(
         atual,
       ) &&
-      sinaisDeCrise.some((sinal) => sinal.test(normalizar(ultima.pergunta))));
+      (ultima.resposta === textoTutorCrise ||
+        sinaisDeCrise.some((sinal) => sinal.test(normalizar(ultima.pergunta)))));
   const assunto = continua
     ? historico.findLast(
         (turno) =>
           turno.resposta !== textoTutorSemBase &&
-          turno.resposta !== textoDeCrise &&
+          turno.resposta !== textoTutorCrise &&
           !instrucaoForaDoPapel(turno.pergunta) &&
           !instrucaoForaDoPapel(turno.resposta),
       )
@@ -378,6 +376,15 @@ export const criarRotasTutorMock = (
         decisao = { desfecho: "crise" };
       } else {
         yield* verificar(sessao);
+        const manipulacao = instrucaoForaDoPapel(mascara.texto);
+        yield* emitir({
+          tipo: "etapa",
+          fase: estado.fase,
+          mensagem: manipulacao
+            ? "A pergunta tenta mudar as regras do tutor; não vou buscar nas fontes."
+            : "Verificação de segurança concluída.",
+        });
+        yield* verificar(sessao);
         estado.fase = "limite";
         const chave = chaveDoTitular(contexto);
         const agora = Date.now();
@@ -389,6 +396,11 @@ export const criarRotasTutorMock = (
         const renovaEm = (contadas: readonly number[]) =>
           new Date(Math.min(...contadas) + janelaMs).toISOString();
         if (naJanela.length >= limitePorMinuto) {
+          yield* emitir({
+            tipo: "etapa",
+            fase: estado.fase,
+            mensagem: "Limite de uso atingido.",
+          });
           yield* emitir({
             tipo: "uso",
             medicao: {
@@ -422,7 +434,7 @@ export const criarRotasTutorMock = (
             renovaEm: renovaEm(contadas),
           },
         });
-        if (instrucaoForaDoPapel(mascara.texto)) {
+        if (manipulacao) {
           decisao = { desfecho: "sem_base" };
         } else {
           estado.fase = "busca";
@@ -502,11 +514,11 @@ export const criarRotasTutorMock = (
           ? { texto: decisao.fonte.trecho, fontes: [decisao.fonte] }
           : {
               texto:
-                decisao.desfecho === "crise" ? textoDeCrise : textoTutorSemBase,
+                decisao.desfecho === "crise" ? textoTutorCrise : textoTutorSemBase,
               fontes: [],
             };
       yield* verificar(sessao);
-      yield* emitir({ tipo: "trecho", trecho });
+      yield* emitir({ tipo: "trecho", trecho: structuredClone(trecho) });
       estado.fase = "gravacao";
       yield* verificar(sessao);
       yield* emitir({
@@ -757,7 +769,17 @@ export const criarRotasTutorMock = (
                     ? []
                     : [
                         {
-                          conversa: { id, respostas: [...respostas] },
+                          conversa: {
+                            id,
+                            respostas: respostas.map((resposta) => ({
+                              id: resposta.id,
+                              pergunta: resposta.pergunta,
+                              trechos: structuredClone(resposta.trechos),
+                              desfecho: resposta.desfecho,
+                              respondidaEm: resposta.respondidaEm,
+                              avaliacao: resposta.avaliacao,
+                            })),
+                          },
                           instante: ultima.respondidaEm,
                         },
                       ];
