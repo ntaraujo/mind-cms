@@ -6,7 +6,10 @@ import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import type {
+  criarDefinidores,
+  criarNegacaoIndexacao,
+} from "../../src/rotas/contexto";
 import { arquivosMidia } from "./schema";
 import { lerLegendaR2, MidiaNaoEncontrada } from "./servico";
 
@@ -16,6 +19,7 @@ export const criarRotasMidiaTutorServico = (
   /** A publicação atual da aula do fato; a falha sobe com a causa. */
   lerPublicacaoAtual: Effect.Effect<PublicacaoAtualAulaParaIndice, unknown>,
   bucket: R2Bucket,
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
   lerLegenda: comServico(midiaTutorServicoContrato.lerLegenda).handler(
     ({ context, input, errors, signal }) =>
@@ -26,7 +30,11 @@ export const criarRotasMidiaTutorServico = (
             context.servico !== "tutor" ||
             context.fato.tipo !== "aula.publicada"
           )
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar(
+              context,
+              "midiaTutorServico.lerLegenda",
+              errors.SEM_PERMISSAO(),
+            );
           const { aula, versaoId } = yield* lerPublicacaoAtual;
           if (versaoId !== input.versaoId)
             return yield* Effect.fail(errors.CONFLITO());

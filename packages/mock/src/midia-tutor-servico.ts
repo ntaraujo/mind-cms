@@ -5,7 +5,7 @@ import {
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
-import type { Definidores } from "./contexto";
+import type { criarNegacaoIndexacao, Definidores } from "./contexto";
 import type { criarMidiaMock } from "./midia";
 
 /** A leitura da publicação atual pelo cliente do Conteúdo falhou. */
@@ -31,6 +31,7 @@ export const criarRotasMidiaTutorServicoMock = (
     signal: AbortSignal | undefined,
   ) => Promise<PublicacaoAtualAulaParaIndice>,
   lerArquivoTutor: ReturnType<typeof criarMidiaMock>["lerArquivoTutor"],
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
   lerLegenda: comServico(midiaTutorServicoContrato.lerLegenda).handler(
     ({ context, input, errors, signal }) =>
@@ -40,7 +41,11 @@ export const criarRotasMidiaTutorServicoMock = (
             context.servico !== "tutor" ||
             context.fato.tipo !== "aula.publicada"
           )
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar(
+              context,
+              "midiaTutorServico.lerLegenda",
+              errors.SEM_PERMISSAO(),
+            );
           const { aula, versaoId } = yield* Effect.tryPromise({
             try: () =>
               lerPublicacaoAtual(

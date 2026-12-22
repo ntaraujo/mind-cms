@@ -70,6 +70,7 @@ import type {
 import {
   criarDefinidores,
   criarDefinidoresAuditados,
+  criarNegacaoIndexacao,
   type AutorizarAcesso,
 } from "./contexto";
 import { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
@@ -369,9 +370,13 @@ export const criarRouter = (
     criarLeitorAtribuicoesRecomendacao(midia.abrirBanco),
     clienteEmpresas,
   );
+  const negarIndexacao = criarNegacaoIndexacao((context) =>
+    createRouterClient(auditoriaServico, { context }),
+  );
   const conteudoPublicacaoServico = criarRotasPublicacaoServico(
     definidores.comServico,
     null,
+    negarIndexacao,
   );
   const publicacao = createRouterClient(conteudoPublicacaoServico, {
     context: { capacidadeServico: null },
@@ -399,6 +404,7 @@ export const criarRouter = (
           catch: (causa) => causa,
         }),
         midia.bucket,
+        negarIndexacao,
       ),
       configuracaoServico: criarRotasConfiguracaoPorFato(
         definidores.comServico,

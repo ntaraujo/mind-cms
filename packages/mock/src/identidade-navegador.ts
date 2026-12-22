@@ -162,6 +162,7 @@ export const criarIdentidadeNavegador = (
       criarDefinidores({ ...resolver, servico: autenticar }),
       alunoAtivo,
       criarClienteAuditoria,
+      autenticar,
     );
   const revogarSessoes = (usuarioId: UsuarioId, preservar: string | null) =>
     Effect.gen(function* () {
@@ -206,6 +207,7 @@ export const criarIdentidadeNavegador = (
         definidores,
         alunoAtivo,
         criarClienteAuditoria,
+        resolver.servico,
       ),
       nomeParaSelo: autenticada(rotas.nomeParaSelo).handler(
         ({ context, errors }) =>
