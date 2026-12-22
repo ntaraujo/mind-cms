@@ -58,6 +58,25 @@ export const lerPerfil = (tx: TransacaoComContexto, alvo: AlvoRecomendacao) =>
       }),
     );
 
+export const lerRevisaoPerfil = (
+  tx: TransacaoComContexto,
+  alvo: AlvoRecomendacao,
+) =>
+  tx.consultas
+    .select({ respondidoEm: recomendacaoPerfis.respondidoEm })
+    .from(recomendacaoPerfis)
+    .where(
+      and(
+        eq(recomendacaoPerfis.empresaId, alvo.empresaId),
+        eq(recomendacaoPerfis.usuarioId, alvo.usuarioId),
+      ),
+    )
+    .pipe(
+      Effect.map(([linha]) =>
+        linha === undefined ? null : linha.respondidoEm,
+      ),
+    );
+
 export const gravarPerfil = (
   tx: TransacaoComContexto,
   alvo: AlvoRecomendacao,
