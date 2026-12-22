@@ -381,10 +381,15 @@ export const criarRotasTutorMock = (
             });
             return;
           }
-          const candidatas = buscar(
-            mascara.texto,
-            resultadoBusca.fontes.map(mascararFonteTutorMock),
-          )
+          const fontes = resultadoBusca.fontes.map(mascararFonteTutorMock);
+          const aulaAberta = fontes.find(
+            (fonte) => fonte.tipo === "aula" && fonte.aulaId === entrada.aulaId,
+          );
+          const consulta =
+            aulaAberta === undefined
+              ? mascara.texto
+              : `${mascara.texto}\n${aulaAberta.titulo}`;
+          const candidatas = buscar(consulta, fontes)
             .filter(({ temBase }) => temBase)
             .toSorted((a, b) => b.evidencia - a.evidencia)
             .slice(0, 8);
