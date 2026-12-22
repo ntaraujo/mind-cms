@@ -401,7 +401,7 @@ export const criarMockComUpload = (
         });
       }
       if (evento.tipo === "privacidade.exclusao_solicitada") {
-        estado.excluirUsuario(evento.payload.usuarioId);
+        estado.excluirUsuario(evento.empresa, evento.payload.usuarioId);
         perfis.excluir(evento.empresa, evento.payload.usuarioId);
       }
       return undefined;
