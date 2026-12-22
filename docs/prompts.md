@@ -192,3 +192,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, pela autorização do Nathan para mesclar melhorias.
 - **Prompt do coordenador (resumo fiel)**: corrigir o cartão do certificado que estoura a largura no Progresso em 375, conferindo se o código do selo vem mal formado na origem, e garantir que um curso recém-criado apareça na lista mesmo numa jornada com mais de 12 cursos.
 - **Saída**: o mock e o seed passam a gerar selos de demonstração no formato curto (`TRL-DEMO-…`, derivado da chave de antes), o texto do selo quebra em qualquer ponto, e a lista de cursos lê as páginas da jornada até achar os cursos criados na aba.
+
+## 2026-12-22 · Geração do Tutor (#252)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador (resumo)**: usar Gemma 4 26B A4B da Google pelo Workers AI para gerar respostas do Tutor, sem raciocínio exposto, mantendo citações, recusas, formatação, streaming e juiz GPT-OSS.
