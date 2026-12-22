@@ -42,30 +42,69 @@ const alterarRetencaoSchema = z.strictObject({
 });
 
 export const empresasContrato = {
-  pacoteVigentePorFato: rotaServico((base) =>
-    base.input(z.undefined()).output(pacoteContratadoSchema),
+  pacoteVigentePorFato: rotaServico(
+    {
+      recurso: "empresas.pacoteVigentePorFato",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.input(z.undefined()).output(pacoteContratadoSchema),
   ),
-  existe: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ empresaId: empresaIdSchema }))
-      .output(z.boolean()),
+  existe: rotaAutenticada(
+    {
+      recurso: "empresas.existe",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ empresaId: empresaIdSchema }))
+        .output(z.boolean()),
   ),
-  listar: rotaAutenticada((base) =>
-    base.output(z.array(empresaSchema).readonly()),
+  listar: rotaAutenticada(
+    {
+      recurso: "empresas.listar",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(z.array(empresaSchema).readonly()),
   ),
-  criar: rotaAutenticada((base) =>
-    base.input(novaEmpresaSchema).output(empresaSchema),
+  criar: rotaAutenticada(
+    { recurso: "empresas.criar", negativa: "dominio", leitura: "nao-sensivel" },
+    (base) => base.input(novaEmpresaSchema).output(empresaSchema),
   ),
-  alterarPacote: rotaAutenticada((base) =>
-    base.input(alterarPacoteSchema).output(pacoteContratadoSchema),
+  alterarPacote: rotaAutenticada(
+    {
+      recurso: "empresas.alterarPacote",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(alterarPacoteSchema).output(pacoteContratadoSchema),
   ),
-  alterarRetencao: rotaAutenticada((base) =>
-    base.input(alterarRetencaoSchema).output(retencaoEmpresaSchema),
+  alterarRetencao: rotaAutenticada(
+    {
+      recurso: "empresas.alterarRetencao",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(alterarRetencaoSchema).output(retencaoEmpresaSchema),
   ),
-  configuracao: rotaAutenticada((base) =>
-    base.input(z.undefined()).output(configuracaoEmpresaSchema),
+  configuracao: rotaAutenticada(
+    {
+      recurso: "empresas.configuracao",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(z.undefined()).output(configuracaoEmpresaSchema),
   ),
-  propria: rotaAutenticada((base) => base.output(empresaSchema)),
+  propria: rotaAutenticada(
+    {
+      recurso: "empresas.propria",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(empresaSchema),
+  ),
 };
 
 export const empresaCriadaPayloadSchema = empresaSchema;

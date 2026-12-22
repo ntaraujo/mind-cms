@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -37,7 +38,7 @@ const alvoVinculo = ({ servico, fato }: ContextoServico) => {
 };
 
 export const criarRotaVinculoMock = (
-  definidores: Definidores,
+  definidores: Pick<Definidores, "comServico">,
   alunoAtivo: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
@@ -59,7 +60,8 @@ export const criarRotaVinculoMock = (
               try: () =>
                 auditar({
                   acao: "acesso_negado",
-                  recurso: "identidade.vinculoPorFato",
+                  recurso:
+                    contrato.identidade.vinculoPorFato[marcaAuditoria].recurso,
                 }),
               catch: (causa) =>
                 new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -77,7 +79,8 @@ export const criarRotaVinculoMock = (
             try: () =>
               auditar({
                 acao: "leitura_sensivel",
-                recurso: "identidade.vinculoPorFato",
+                recurso:
+                  contrato.identidade.vinculoPorFato[marcaAuditoria].recurso,
               }),
             catch: (causa) => causa,
           });

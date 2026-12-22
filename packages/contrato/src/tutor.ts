@@ -67,7 +67,10 @@ export const trechoRespostaTutorSchema = z.strictObject({
 });
 export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
 
-export const apresentarTrechoTutor = ({ texto, fontes }: TrechoRespostaTutor) => ({
+export const apresentarTrechoTutor = ({
+  texto,
+  fontes,
+}: TrechoRespostaTutor) => ({
   texto,
   fontes: fontes.map((fonte) => {
     const { titulo, trecho } = fonte;
@@ -211,45 +214,79 @@ export const situacaoIndexacaoAulaSchema = z.strictObject({
 export type SituacaoIndexacaoAula = z.infer<typeof situacaoIndexacaoAulaSchema>;
 
 export const tutorContrato = {
-  buscarCursos: rotaAutenticada((rota) =>
-    rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
-      z.strictObject({
-        cursoIds: z
-          .array(cursoIdSchema)
-          .refine((ids) => new Set(ids).size === ids.length)
-          .readonly(),
-        cobertura: z.strictObject({
-          aulasAutorizadas: z.int().nonnegative(),
-          aulasComTrechosVisiveis: z.int().nonnegative(),
-        }),
-      }),
-    ),
-  ),
-  situacaoIndexacaoAula: rotaAutenticada((rota) =>
-    rota
-      .input(versaoAulaPublicadaRefSchema)
-      .output(situacaoIndexacaoAulaSchema),
-  ),
-  perguntar: rotaAutenticada((rota) =>
-    rota.input(perguntarTutorSchema).output(eventIterator(mensagemTutorSchema)),
-  ),
-  avaliarResposta: rotaAutenticada((rota) =>
-    rota
-      .input(
+  buscarCursos: rotaAutenticada(
+    {
+      recurso: "tutor.buscarCursos",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota.input(z.strictObject({ consulta: z.string().trim().min(1) })).output(
         z.strictObject({
-          respostaId: respostaTutorIdSchema,
-          avaliacao: avaliacaoTutorSchema,
+          cursoIds: z
+            .array(cursoIdSchema)
+            .refine((ids) => new Set(ids).size === ids.length)
+            .readonly(),
+          cobertura: z.strictObject({
+            aulasAutorizadas: z.int().nonnegative(),
+            aulasComTrechosVisiveis: z.int().nonnegative(),
+          }),
         }),
-      )
-      .output(z.void()),
+      ),
   ),
-  apagarConversa: rotaAutenticada((rota) =>
-    rota
-      .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
-      .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
+  situacaoIndexacaoAula: rotaAutenticada(
+    {
+      recurso: "tutor.situacaoIndexacaoAula",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(versaoAulaPublicadaRefSchema)
+        .output(situacaoIndexacaoAulaSchema),
+  ),
+  perguntar: rotaAutenticada(
+    {
+      recurso: "tutor.perguntar",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(perguntarTutorSchema)
+        .output(eventIterator(mensagemTutorSchema)),
+  ),
+  avaliarResposta: rotaAutenticada(
+    {
+      recurso: "tutor.avaliarResposta",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(
+          z.strictObject({
+            respostaId: respostaTutorIdSchema,
+            avaliacao: avaliacaoTutorSchema,
+          }),
+        )
+        .output(z.void()),
+  ),
+  apagarConversa: rotaAutenticada(
+    {
+      recurso: "tutor.apagarConversa",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (rota) =>
+      rota
+        .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
+        .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
   ),
   /** Conversas da mais recente para a mais antiga, pela última resposta. */
-  historico: rotaAutenticada((rota) =>
-    rota.input(paginaEntradaSchema).output(paginaSchema(conversaTutorSchema)),
+  historico: rotaAutenticada(
+    { recurso: "tutor.historico", negativa: "dominio", leitura: "dominio" },
+    (rota) =>
+      rota.input(paginaEntradaSchema).output(paginaSchema(conversaTutorSchema)),
   ),
 };

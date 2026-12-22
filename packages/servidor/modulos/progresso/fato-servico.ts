@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   FalhaNegacaoAuditada,
   progressoServicoContrato,
   type ClienteContrato,
@@ -38,7 +39,13 @@ export const criarRotasProgressoPorFato = (
         const auditar = (acao: "acesso_negado" | "leitura_sensivel") =>
           Effect.tryPromise({
             try: () =>
-              registrar({ acao, recurso: "progresso.matriculasRecomendacao" }),
+              registrar({
+                acao,
+                recurso:
+                  progressoServicoContrato.matriculasRecomendacao[
+                    marcaAuditoria
+                  ].recurso,
+              }),
             catch: (causa) => causa,
           });
         const negar = () => {

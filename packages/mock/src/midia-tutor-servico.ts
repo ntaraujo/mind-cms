@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   midiaTutorServicoContrato,
   type ContextoInicialServico,
   type PublicacaoAtualAulaParaIndice,
@@ -24,7 +25,7 @@ export class FalhaLeituraTextoLegenda extends Data.TaggedError(
 )<{ readonly causa: unknown }> {}
 
 export const criarRotasMidiaTutorServicoMock = (
-  { comServico }: Definidores,
+  { comServico }: Pick<Definidores, "comServico">,
   /** Chamada ao cliente do contrato do Conteúdo. */
   lerPublicacaoAtual: (
     contexto: ContextoInicialServico,
@@ -43,7 +44,7 @@ export const criarRotasMidiaTutorServicoMock = (
           )
             return yield* negar(
               context,
-              "midiaTutorServico.lerLegenda",
+              midiaTutorServicoContrato.lerLegenda[marcaAuditoria].recurso,
               errors.SEM_PERMISSAO(),
             );
           const { aula, versaoId } = yield* Effect.tryPromise({

@@ -13,13 +13,16 @@ import {
   type ContextoGlobalConfiguracao,
   type criarServicoBanco,
 } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import {
+  recusarComAuditoria,
+  type criarDefinidores,
+} from "../../src/rotas/contexto";
 import {
   gravarSobrescrita,
   lerConfiguracao,
   lerMinhaConfiguracao,
   listarSobrescritas,
-  registrarNegacaoMinhaConfiguracao,
+  registrarAuditoriaMinhaConfiguracao,
   removerSobrescrita,
 } from "./servico";
 
@@ -102,11 +105,18 @@ export const criarRotasConfiguracao = (
       configuracaoContrato.minhaConfiguracao,
     ).handler(({ context, errors }) =>
       rodar(
-        context.papeis.includes("aluno")
-          ? lerMinhaConfiguracao(context)
-          : registrarNegacaoMinhaConfiguracao(context).pipe(
-              Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
-            ),
+        Effect.gen(function* () {
+          if (!context.papeis.includes("aluno"))
+            return yield* recusarComAuditoria(
+              errors.SEM_PERMISSAO(),
+              registrarAuditoriaMinhaConfiguracao("acesso_negado", context),
+            );
+          yield* registrarAuditoriaMinhaConfiguracao(
+            "leitura_sensivel",
+            context,
+          );
+          return yield* lerMinhaConfiguracao(context);
+        }),
       ),
     ),
     cadeia: comSessaoOuChaveApi(configuracaoContrato.cadeia).handler(

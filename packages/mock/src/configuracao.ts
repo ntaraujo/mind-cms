@@ -163,34 +163,22 @@ export const criarMockConfiguracao = (
     });
   };
 
-  const registrarNegacao = (
-    credencial: CredencialGestao,
-    rota: keyof typeof configuracaoContrato,
-  ) => {
-    if (credencial.tipo !== "sessao") return;
-    saida.registrar(credencial.contexto.empresaId, new Date(), {
-      tipo: "auditoria.registro_solicitado",
-      payload: {
-        usuarioId: credencial.contexto.usuarioId,
-        acao: "acesso_negado",
-        recurso: `configuracao.${rota}`,
-      },
-    });
-  };
-
   const router = {
     minhaConfiguracao: autenticada(
       configuracaoContrato.minhaConfiguracao,
     ).handler(({ context, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("aluno")) {
-            registrarNegacao(
-              { tipo: "sessao", contexto: context },
-              "minhaConfiguracao",
-            );
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
-          }
+          const permitido = context.papeis.includes("aluno");
+          saida.registrar(context.empresaId, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId: context.usuarioId,
+              acao: permitido ? "leitura_sensivel" : "acesso_negado",
+              recurso: "configuracao.minhaConfiguracao",
+            },
+          });
+          if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
           return resolverMinhaConfiguracao(
             candidatos(contextoMinhaConfiguracao(context)),
             Date.now(),
@@ -216,7 +204,6 @@ export const criarMockConfiguracao = (
             if (
               autorizar(credencial, "ler", leitura.contexto.empresaId) === null
             ) {
-              registrarNegacao(credencial, "cadeia");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             }
             return resolver(leitura, Date.now());
@@ -236,7 +223,6 @@ export const criarMockConfiguracao = (
                 ? null
                 : alvo.empresaId;
           if (autorizar(credencial, "ler", empresaId) === null) {
-            registrarNegacao(credencial, "sobrescritas");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           }
           return [...registros.values()].filter(
@@ -262,7 +248,6 @@ export const criarMockConfiguracao = (
             alvo.camada === "global" ? null : alvo.empresaId,
           );
           if (origem === null) {
-            registrarNegacao(credencial, "gravarSobrescrita");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           }
           const chave = indexar(input);
@@ -305,7 +290,6 @@ export const criarMockConfiguracao = (
                 ? null
                 : alvo.empresaId;
           if (autorizar(credencial, "alterar", empresaId) === null) {
-            registrarNegacao(credencial, "removerSobrescrita");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           }
           const reg = registros.get(input.id);

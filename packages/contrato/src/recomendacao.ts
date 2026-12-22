@@ -317,32 +317,61 @@ export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
 
 export const recomendacaoContrato = {
-  inicio: rotaAutenticada((base) =>
-    base.errors(errosLeituraRecomendacao).output(inicioAlunoSchema),
+  inicio: rotaAutenticada(
+    { recurso: "recomendacao.inicio", negativa: "dominio", leitura: "dominio" },
+    (base) => base.errors(errosLeituraRecomendacao).output(inicioAlunoSchema),
   ),
-  ordemCatalogo: rotaAutenticada((base) =>
-    base.errors(errosLeituraRecomendacao).output(ordemCatalogoSchema),
+  ordemCatalogo: rotaAutenticada(
+    {
+      recurso: "recomendacao.ordemCatalogo",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.errors(errosLeituraRecomendacao).output(ordemCatalogoSchema),
   ),
   /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
-  inicioDoAluno: rotaAutenticada((base) =>
-    base
-      .errors(errosLeituraRecomendacao)
-      .input(visaoAlunoSchema)
-      .output(inicioAdministrativoSchema),
+  inicioDoAluno: rotaAutenticada(
+    {
+      recurso: "recomendacao.inicioDoAluno",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .errors(errosLeituraRecomendacao)
+        .input(visaoAlunoSchema)
+        .output(inicioAdministrativoSchema),
   ),
-  ordemCatalogoDoAluno: rotaAutenticada((base) =>
-    base
-      .errors(errosLeituraRecomendacao)
-      .input(visaoAlunoSchema)
-      .output(ordemCatalogoSchema),
+  ordemCatalogoDoAluno: rotaAutenticada(
+    {
+      recurso: "recomendacao.ordemCatalogoDoAluno",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .errors(errosLeituraRecomendacao)
+        .input(visaoAlunoSchema)
+        .output(ordemCatalogoSchema),
   ),
-  perfilInicial: rotaAutenticada((base) =>
-    base.errors(erroBloqueioRecomendacao).output(perfilInicialSchema),
+  perfilInicial: rotaAutenticada(
+    {
+      recurso: "recomendacao.perfilInicial",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.errors(erroBloqueioRecomendacao).output(perfilInicialSchema),
   ),
-  responderPerfilInicial: rotaAutenticada((base) =>
-    base
-      .errors(errosRecomendacao)
-      .input(responderPerfilInicialSchema)
-      .output(resultadoPerfilInicialSchema),
+  responderPerfilInicial: rotaAutenticada(
+    {
+      recurso: "recomendacao.responderPerfilInicial",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .errors(errosRecomendacao)
+        .input(responderPerfilInicialSchema)
+        .output(resultadoPerfilInicialSchema),
   ),
 };

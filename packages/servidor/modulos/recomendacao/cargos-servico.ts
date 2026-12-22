@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { cargosAdministrativosContrato } from "@mind/contrato";
+import { cargosAdministrativosContrato, marcaAuditoria } from "@mind/contrato";
 import type { BancoComContexto } from "../../src/banco/servico";
 import {
   criarDefinidores,
@@ -15,7 +15,7 @@ export const criarRotaCargosAdministrativos = (
   abrirBanco: Effect.Effect<BancoComContexto>,
   autorizar: AutorizarAcesso,
 ) =>
-  criarDefinidores(resolver)
+  criarDefinidores(resolver, abrirBanco)
     .autenticada(cargosAdministrativosContrato)
     .handler(({ context, input, signal }) =>
       Effect.runPromise(
@@ -23,7 +23,7 @@ export const criarRotaCargosAdministrativos = (
           Effect.gen(function* () {
             yield* autorizar(
               context,
-              "recomendacao.cargosAdministrativos",
+              cargosAdministrativosContrato[marcaAuditoria],
               context.papeis.includes("admin"),
             );
             const banco = yield* abrirBanco;
