@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Download, LoaderCircle, PencilLine, Trash2 } from "lucide-react";
 
 import {
@@ -165,7 +165,7 @@ function PrivacidadeCarregada({
     dados,
     pedidos,
     perfilInicial,
-    preferencias,
+    preferencias: preferenciasIniciais,
     inicio,
     catalogo,
   } = carga;
@@ -175,7 +175,10 @@ function PrivacidadeCarregada({
       cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }, { signal }),
     ),
   );
-  const router = useRouter();
+  const [preferencias, setPreferencias] = useState(preferenciasIniciais);
+  const [consentimentos, setConsentimentos] = useState(dados.consentimentos);
+  useEffect(() => setPreferencias(preferenciasIniciais), [preferenciasIniciais]);
+  useEffect(() => setConsentimentos(dados.consentimentos), [dados.consentimentos]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -196,7 +199,6 @@ function PrivacidadeCarregada({
       return;
     }
     setAviso(sucesso);
-    await router.invalidate();
   };
 
   const mudarConsentimento = (consentimento: Consentimento, valor: boolean) =>
@@ -214,12 +216,17 @@ function PrivacidadeCarregada({
             ),
           ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos registrar: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos registrar: ${resultado.mensagem}`,
+          };
+        setConsentimentos((atuais) =>
+          atuais.map((item) =>
+            item.finalidade === resultado.valor.finalidade ? resultado.valor : item,
+          ),
+        );
+        return { ok: true };
       },
       valor
         ? `Consentimento para ${nomeDaFinalidade(consentimento.finalidade)} concedido.`
@@ -241,12 +248,13 @@ function PrivacidadeCarregada({
             ),
           ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos salvar: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos salvar: ${resultado.mensagem}`,
+          };
+        setPreferencias(resultado.valor);
+        return { ok: true };
       },
       "Preferências de aviso salvas.",
     );
@@ -260,12 +268,16 @@ function PrivacidadeCarregada({
             cliente.privacidade.criarPedidoTitular({ tipo }, { signal }),
           ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos abrir o pedido: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos abrir o pedido: ${resultado.mensagem}`,
+          };
+        listaPedidos.setItens((atuais) => [
+          resultado.valor,
+          ...atuais.filter((pedido) => pedido.id !== resultado.valor.id),
+        ]);
+        return { ok: true };
       },
       `Pedido aberto: ${rotuloPedido[tipo]}. O prazo aparece na lista abaixo.`,
     );
@@ -413,13 +425,13 @@ function PrivacidadeCarregada({
         descricao="Dados sensíveis só são guardados com a sua autorização. Desligar para de guardar as respostas novas."
       >
         <Card className="gap-0 py-2">
-          {dados.consentimentos.length === 0 ? (
+          {consentimentos.length === 0 ? (
             <p className="py-3">
               Nada autorizado por enquanto. O check-in de bem-estar pede a sua
               autorização quando você responde.
             </p>
           ) : (
-            dados.consentimentos.map((consentimento) => (
+            consentimentos.map((consentimento) => (
               <LinhaInterruptor
                 key={consentimento.finalidade}
                 titulo={nomeDaFinalidade(consentimento.finalidade)}
