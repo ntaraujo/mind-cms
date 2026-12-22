@@ -6,14 +6,15 @@ import type { DependenciasComposicaoProgresso } from "../../modulos/progresso/co
 import { FalhaProgresso } from "../../modulos/progresso/portas";
 
 export const criarPortasReflexaoProgresso = (
-  conteudo: Pick<ClienteContrato["conteudo"], "curso">,
+  conteudo: Pick<ClienteContrato["conteudo"], "atividades">,
   privacidade: Pick<ClienteContrato["privacidade"], "mascararTexto">,
 ) =>
   ({
     aulaReflexao: (_contexto, aulaId) =>
       Effect.gen(function* () {
-        const { curso } = yield* Effect.tryPromise({
-          try: (signal) => conteudo.curso({ aulaId }, { signal }),
+        const [aula] = yield* Effect.tryPromise({
+          try: (signal) =>
+            conteudo.atividades({ aulasIds: [aulaId] }, { signal }),
           catch: (causa) =>
             new FalhaProgresso({
               tipo:
@@ -23,14 +24,11 @@ export const criarPortasReflexaoProgresso = (
                       causa.code === "NAO_ENCONTRADO"
                     ? "nao_encontrado"
                     : "interno",
-              causa: new Error("Falha na leitura do curso publicado", {
+              causa: new Error("Falha na leitura da atividade publicada", {
                 cause: causa,
               }),
             }),
         });
-        const aula = curso.modulos
-          .flatMap(({ aulas }) => aulas)
-          .find(({ id }) => id === aulaId);
         if (aula === undefined) {
           return yield* new FalhaProgresso({
             tipo: "nao_encontrado",
@@ -43,7 +41,7 @@ export const criarPortasReflexaoProgresso = (
             causa: new Error("Aula publicada sem pergunta de reflexão"),
           });
         }
-        return { cursoId: curso.id, pergunta: aula.perguntaReflexao };
+        return { cursoId: aula.cursoId, pergunta: aula.perguntaReflexao };
       }),
     mascarar: (_contexto, texto) =>
       Effect.tryPromise({

@@ -57,8 +57,6 @@ export const moduloCursoSchema = z.strictObject({
     .array(
       aulaResumoSchema.extend({
         duracaoSegundos: z.int().positive().nullable(),
-        perguntaReflexao: z.string().min(1).nullable(),
-        paragrafoAplicacao: z.string().min(1).nullable(),
       }),
     )
     .min(1)
@@ -268,6 +266,20 @@ export const conteudoContrato = {
     base
       .input(z.strictObject({ aulaId: aulaIdSchema }))
       .output(aulaComContextoSchema),
+  ),
+  atividades: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ aulasIds: z.array(aulaIdSchema).min(1).readonly() }))
+      .output(
+        z.array(
+          z.strictObject({
+            aulaId: aulaIdSchema,
+            cursoId: cursoIdSchema,
+            perguntaReflexao: blocoReflita.shape.pergunta.nullable(),
+            paragrafoAplicacao: z.string().min(1).nullable(),
+          }),
+        ).readonly(),
+      ),
   ),
   autorizarMidia: rotaAutenticada((base) =>
     base

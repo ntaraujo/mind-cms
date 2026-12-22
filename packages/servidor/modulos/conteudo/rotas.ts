@@ -152,6 +152,15 @@ export const criarRotasConteudo = (
           { signal },
         ),
       ),
+      atividades: autenticada(a.atividades).handler(
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).atividades(input.aulasIds),
+            ).pipe(Effect.timeout("10 seconds")),
+            { signal },
+          ),
+      ),
       autorizarMidia: autenticada(a.autorizarMidia).handler(
         ({ context, errors, input, signal }) =>
           Effect.runPromise(

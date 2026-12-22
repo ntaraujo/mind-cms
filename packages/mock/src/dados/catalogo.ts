@@ -62,20 +62,11 @@ export interface AulaCatalogo {
 
 export const resumoNoModulo = ({ publicada }: AulaCatalogo) => {
   const videos = publicada.blocos.filter((bloco) => bloco.tipo === "video");
-  const reflexao = publicada.blocos.find((bloco) => bloco.tipo === "reflita");
-  const paragrafo = publicada.blocos
-    .find((bloco) => bloco.tipo === "aplique")
-    ?.conteudo.find((no) => no.tipo === "paragrafo");
   return {
     id: publicada.id,
     titulo: publicada.titulo,
     tipo: publicada.tipo,
     duracaoMinutos: publicada.duracaoMinutos,
-    perguntaReflexao: reflexao === undefined ? null : reflexao.pergunta,
-    paragrafoAplicacao:
-      paragrafo === undefined
-        ? null
-        : paragrafo.trechos.map(({ texto }) => texto).join(""),
     duracaoSegundos:
       publicada.tipo !== "video" || videos.length === 0
         ? null

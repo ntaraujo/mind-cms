@@ -193,6 +193,40 @@ export const criarLeiturasMockConteudo = (
         { signal },
       ),
     ),
+    atividades: autenticada(rotas.atividades).handler(
+      ({ input, context, errors, signal }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const cursos = yield* cursosVisiveis(context, errors);
+            const jornadas = new Set(catalogo.jornadas.map(({ id }) => id));
+            const visiveis = new Set(
+              cursos
+                .filter(({ base }) => jornadas.has(base.jornadaId))
+                .map(({ base }) => base.id),
+            );
+            return [...new Set(input.aulasIds)].flatMap((aulaId) => {
+              const aula = catalogo.aulas.get(aulaId);
+              if (aula === undefined || !visiveis.has(aula.cursoId)) return [];
+              const { blocos } = aula.publicada;
+              const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
+              const paragrafo = blocos
+                .find((bloco) => bloco.tipo === "aplique")
+                ?.conteudo.find((no) => no.tipo === "paragrafo");
+              return [{
+                aulaId,
+                cursoId: aula.cursoId,
+                perguntaReflexao:
+                  reflexao === undefined ? null : reflexao.pergunta,
+                paragrafoAplicacao:
+                  paragrafo === undefined
+                    ? null
+                    : paragrafo.trechos.map(({ texto }) => texto).join(""),
+              }];
+            });
+          }).pipe(Effect.timeout("10 seconds")),
+          { signal },
+        ),
+    ),
     autorizarMidia: autenticada(rotas.autorizarMidia).handler(
       ({ input, context, errors, signal }) =>
         Effect.runPromise(
