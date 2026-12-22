@@ -365,11 +365,10 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
   const situacaoRef = useRef<HTMLParagraphElement>(null);
   const aulaAtual = useRef(aula.id);
   aulaAtual.current = aula.id;
-  const { estado, atualizar } = useConclusaoAula(
-    conclusoesAula,
-    { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
-    aula.id,
-  );
+  const { estadoDe, atualizar } = useConclusaoAula(conclusoesAula, {
+    usuarioId: sessao.usuarioId,
+    empresaId: sessao.empresaId,
+  });
 
   const aoEmitir = (emitidos: readonly Certificado[]) => {
     if (emitidos.length > 0)
@@ -418,7 +417,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     <ConteudoAula
       key={aula.id}
       dados={dados}
-      estado={estado}
+      estadoDe={estadoDe}
       situacaoRef={situacaoRef}
       concluirTexto={concluirTexto}
       aoEmitir={aoEmitir}
@@ -444,14 +443,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
 
 function ConteudoAula({
   dados,
-  estado: {
-    concluindo,
-    confirmada,
-    erro,
-    certificados,
-    falhasAvanco,
-    projecoes,
-  },
+  estadoDe,
   situacaoRef,
   concluirTexto,
   aoEmitir,
@@ -459,7 +451,7 @@ function ConteudoAula({
   aoProjetar,
 }: {
   dados: DadosAula;
-  estado: EstadoConclusao;
+  estadoDe: ReturnType<typeof useConclusaoAula>["estadoDe"];
   situacaoRef: RefObject<HTMLParagraphElement | null>;
   concluirTexto: () => Promise<void>;
   aoEmitir: (emitidos: readonly Certificado[]) => void;
@@ -481,6 +473,14 @@ function ConteudoAula({
     sessao,
   } = dados;
   const { cliente, filaProgressoVideo } = Route.useRouteContext();
+  const {
+    concluindo,
+    confirmada,
+    erro,
+    certificados,
+    falhasAvanco,
+    projecoes,
+  } = estadoDe(aula.id);
   const router = useRouter();
   const projecao = projecoes.get(progressoLoader.origem);
   const progresso =
@@ -529,6 +529,15 @@ function ConteudoAula({
       .map((aula) => aula.aulaId),
   );
   if (concluida) aulasConcluidas.add(aula.id);
+  for (const modulo of detalhe.curso.modulos) {
+    for (const { id } of modulo.aulas) {
+      if (id === aula.id) continue;
+      const estado = estadoDe(id);
+      const video = estado.projecoes.get(progressoLoader.origem);
+      if (estado.confirmada || video?.progresso.situacao === "concluida")
+        aulasConcluidas.add(id);
+    }
+  }
   // A tela é montada de novo a cada aula: guardar como ela abriu diz se a
   // conclusão aconteceu agora, para a comemoração aparecer uma vez só.
   const concluidaAoAbrir = useRef(concluida);

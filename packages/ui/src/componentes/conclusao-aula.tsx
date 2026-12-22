@@ -68,16 +68,17 @@ export type ConclusoesAula = ReturnType<typeof criarConclusoesAula>;
 export function useConclusaoAula(
   conclusoes: ConclusoesAula,
   titular: TitularProgresso,
-  id: AulaId,
 ) {
   const estados = useSyncExternalStore(
     conclusoes.assinar,
     conclusoes.estados,
     conclusoes.estados,
   );
-  const salvo = estados.get(conclusoes.chaveDe(titular, id));
   return {
-    estado: salvo === undefined ? estadoInicial : salvo,
+    estadoDe: (id: AulaId) => {
+      const salvo = estados.get(conclusoes.chaveDe(titular, id));
+      return salvo === undefined ? estadoInicial : salvo;
+    },
     atualizar: (
       aulaId: AulaId,
       alterar: (atual: EstadoConclusao) => EstadoConclusao,
