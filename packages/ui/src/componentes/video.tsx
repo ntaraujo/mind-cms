@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -18,6 +19,7 @@ import type {
 } from "@mind/contrato";
 
 import { porcentagem } from "@/lib/formato";
+import { SaidaVideo } from "@/lib/progresso-video";
 import { cn } from "@/lib/utils";
 
 type ProgressoVideo = Extract<ProgressoAula, { tipo: "video" }>;
@@ -71,6 +73,8 @@ export function PlayerAula({
     trechosPreparados: Promise<readonly TrechoAssistido[]>,
   ) => Promise<boolean>;
 }) {
+  const saida = useContext(SaidaVideo);
+  if (saida === null) throw new Error("Player fora da estrutura do aluno");
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
   const elemento = useRef<HTMLVideoElement>(null);
   const associarPlayer = useCallback((video: HTMLVideoElement | null) => {
@@ -216,7 +220,7 @@ export function PlayerAula({
       inicioReproducao = player.currentTime;
     };
 
-    const enviar = (somentePosicao = false) => {
+    const enviarPendentes = (somentePosicao: boolean) => {
       coletar();
       const trechos = pendentes;
       pendentes = [];
@@ -256,10 +260,18 @@ export function PlayerAula({
           }
           return false;
         });
-      envios.set(id, envio);
+      envios.set(id, saida.acompanhar(envio));
+    };
+
+    const enviar = (somentePosicao = false) => {
+      if (!saida.saindo()) enviarPendentes(somentePosicao);
     };
 
     const aoTocar = () => {
+      if (saida.saindo()) {
+        player.pause();
+        return;
+      }
       intencao.current = !player.paused;
       if (troca.current === null) interagiu.current = true;
       inicioReproducao = player.currentTime;
@@ -327,6 +339,11 @@ export function PlayerAula({
     };
 
     enviarAntesDaTroca.current = enviar;
+    const desassociar = saida.associar(() => {
+      player.pause();
+      enviarPendentes(false);
+      inicioReproducao = null;
+    });
     player.addEventListener("play", aoTocar);
     player.addEventListener("timeupdate", aoAvancar);
     player.addEventListener("pause", aoPausar);
@@ -338,6 +355,7 @@ export function PlayerAula({
     const aoSair = () => enviar();
     window.addEventListener("pagehide", aoSair);
     return () => {
+      desassociar();
       enviar();
       if (troca.current !== null) player.pause();
       troca.current = null;
@@ -352,7 +370,14 @@ export function PlayerAula({
       document.removeEventListener("visibilitychange", aoEsconder);
       window.removeEventListener("pagehide", aoSair);
     };
-  }, [player, instancia, video.id, deslocamentoSegundos, fonteVideo.situacao]);
+  }, [
+    player,
+    instancia,
+    video.id,
+    deslocamentoSegundos,
+    fonteVideo.situacao,
+    saida,
+  ]);
 
   useLayoutEffect(() => {
     const player = elemento.current;

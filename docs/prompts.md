@@ -252,3 +252,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Direção do coordenador (resumo)**: permitir que o avaliador escolha uma senha descartável para uma instância efêmera do mock e entre normalmente nos três perfis. Preservar todas as credenciais existentes, a demonstração hospedada e os controles de acesso.
 - **Resultado**: `bun run demo:local` solicita a senha no terminal e fornece ao mock os hashes por e-mail. O README e o guia de deploy passam a orientar o acesso local independente de envio de credenciais.
+
+## 2026-12-22 - Avanço de vídeo ao sair (#288)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Direção do coordenador (resumo)**: registrar o trecho final antes de sair da conta, preservar a saída em caso de falha ou prazo e manter a causa junto à aula do titular. Coordenar com a #286, que trata da apresentação após a confirmação. QA manual com o coordenador.

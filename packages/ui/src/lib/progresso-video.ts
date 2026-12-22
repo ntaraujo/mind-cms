@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import type {
   AulaId,
   ClienteContrato,
@@ -8,6 +9,39 @@ import type {
 import { comPrazo } from "./prazo";
 
 const prazoMs = 120_000;
+
+export const criarSaidaVideo = () => {
+  const players = new Set<() => void>();
+  const envios = new Set<Promise<boolean>>();
+  let saindo = false;
+  return {
+    saindo: () => saindo,
+    associar: (pausar: () => void) => {
+      players.add(pausar);
+      if (saindo) pausar();
+      return () => players.delete(pausar);
+    },
+    acompanhar: (envio: Promise<boolean>) => {
+      envios.add(envio);
+      return envio.finally(() => envios.delete(envio));
+    },
+    preparar: async () => {
+      saindo = true;
+      for (const pausar of players) pausar();
+      const resultados = await Promise.allSettled(envios);
+      for (const resultado of resultados) {
+        if (resultado.status === "rejected") throw resultado.reason;
+      }
+    },
+    liberar: () => {
+      saindo = false;
+    },
+  };
+};
+
+export const SaidaVideo = createContext<ReturnType<
+  typeof criarSaidaVideo
+> | null>(null);
 
 export const criarFilaProgressoVideo = () => {
   const origem = crypto.randomUUID();
@@ -56,24 +90,24 @@ export const criarFilaProgressoVideo = () => {
       trechos: Promise<readonly TrechoAssistido[]>,
     ) => {
       const atual = estado(titular, aulaId);
-      const operacao = atual.fila.then(async () => {
-        const trechosPreparados = await trechos;
-        const resultado = await comPrazo(
-          prazoMs,
-          "Prazo esgotado ao registrar o avanço",
-          (signal) =>
-            cliente.progresso.registrarAvancoVideo(
-              { aulaId, titular, posicaoSegundos, trechos: trechosPreparados },
-              { signal },
-            ),
-        );
+      const anterior = atual.fila;
+      const operacao = comPrazo(
+        prazoMs,
+        "Prazo esgotado ao registrar o avanço",
+        async (signal) => {
+          await anterior;
+          const trechosPreparados = await trechos;
+          signal.throwIfAborted();
+          return cliente.progresso.registrarAvancoVideo(
+            { aulaId, titular, posicaoSegundos, trechos: trechosPreparados },
+            { signal },
+          );
+        },
+      ).then((resultado) => {
         atual.sequencia += 1;
         return { resultado, origem, sequencia: atual.sequencia };
       });
-      atual.fila = operacao.then(
-        () => {},
-        () => {},
-      );
+      atual.fila = Promise.allSettled([anterior, operacao]).then(() => {});
       return operacao;
     },
   };
