@@ -127,6 +127,10 @@ interface OperacoesTransacao {
   readonly registrarEvento: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
+  readonly recebimentoConfirmado: (
+    evento: EventoDominio,
+    consumidor: ConsumidorRecebimento,
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly registrarRecebimento: (
     evento: EventoDominio,
     consumidor: ConsumidorRecebimento,
@@ -191,6 +195,10 @@ class TransacaoContextualizada {
 
   get registrarEvento() {
     return this.#operacoes.registrarEvento;
+  }
+
+  get recebimentoConfirmado() {
+    return this.#operacoes.recebimentoConfirmado;
   }
 
   get registrarRecebimento() {
@@ -454,6 +462,17 @@ export const criarServicoBanco = (
                   });
                   yield* Ref.update(eventos, (atuais) => [...atuais, fato]);
                 }),
+              recebimentoConfirmado: (evento, consumidor) =>
+                tx
+                  .select({ id: eventosRecebidos.id })
+                  .from(eventosRecebidos)
+                  .where(
+                    and(
+                      eq(eventosRecebidos.id, evento.id),
+                      eq(eventosRecebidos.consumidor, consumidor),
+                    ),
+                  )
+                  .pipe(Effect.map((linhas) => linhas.length === 1)),
               registrarRecebimento: (evento, consumidor) =>
                 Effect.gen(function* () {
                   const inseridos = yield* tx
