@@ -345,8 +345,13 @@ export const criarMockNotificacoes = (
         }
         case "evento.agendado": {
           const resumo = evento.payload;
-          if (terminou(resumo, agora)) return;
+          const instanteAgenda = new Date();
+          if (terminou(resumo, instanteAgenda)) return;
           const elegiveis = yield* alunosElegiveis(evento.empresa, resumo);
+          if (signal.aborted)
+            return yield* Effect.fail(
+              new Error("Entrega interrompida", { cause: signal.reason }),
+            );
           let destinatarios = destinatariosAgenda.get(evento.id);
           if (destinatarios === undefined) {
             destinatarios = elegiveis;
@@ -376,7 +381,7 @@ export const criarMockNotificacoes = (
                   evento,
                   usuarioId,
                   dadosDoEncontro(resumo, inscrito),
-                  agora,
+                  instanteAgenda,
                 );
                 concluidosDoEvento.add(usuarioId);
               },
