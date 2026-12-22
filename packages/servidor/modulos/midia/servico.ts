@@ -18,7 +18,7 @@ import {
   type VerificarGravacao,
 } from "@mind/contrato";
 import { and, eq, or, sql } from "drizzle-orm";
-import type { presign } from "@distilled.cloud/aws4signer";
+import type { assinarRequisicaoCarga } from "./r2-carga";
 import { Cause, Data, Effect, Redacted } from "effect";
 
 import type {
@@ -52,7 +52,7 @@ export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
     | {
         readonly origem: "assinatura";
         readonly causa: Redacted.Redacted<
-          Effect.Error<ReturnType<typeof presign>>
+          Effect.Error<ReturnType<typeof assinarRequisicaoCarga>>
         >;
       };
 }> {}

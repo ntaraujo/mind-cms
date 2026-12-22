@@ -4,11 +4,12 @@ import type {
   EntradaCargaMidiaLocal,
   SaidaCargaMidiaLocal,
 } from "@mind/contrato";
-import { Data, Effect } from "effect";
+import { Data, Effect, Redacted } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
 import { arquivosMidia } from "./schema";
 import {
+  FalhaR2,
   MetadadosMidiaInvalidos,
   MidiaNaoEncontrada,
   chaveDoArquivo,
@@ -26,7 +27,17 @@ const inspecionarMidiaDemonstracao = (
 ) =>
   Effect.gen(function* () {
     const { nome, ...dados } = arquivo;
-    const chaveR2 = chaveDoArquivo(null, arquivo.id, nome);
+    const chaveR2 = yield* Effect.try(() =>
+      chaveDoArquivo(null, arquivo.id, nome),
+    ).pipe(
+      Effect.mapError(
+        (causa) =>
+          new FalhaR2({
+            operacao: "inspecionar",
+            detalhe: { origem: "metadados", causa: Redacted.make(causa) },
+          }),
+      ),
+    );
     const objeto = yield* armazenamento.inspecionar(chaveR2);
     if (objeto === null) return yield* new MidiaNaoEncontrada();
 
