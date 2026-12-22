@@ -663,6 +663,7 @@ export const criarMockComUpload = (
               estado,
               autenticar,
               tentativa.criarVinculo,
+              tentativa.criarAuditoria,
             ),
             { context: contexto },
           );
@@ -1183,6 +1184,8 @@ export const criarMockComUpload = (
         estado,
         resolver.servico,
         (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+        (context) =>
+          privacidade.criarClienteAuditoriaServico(resolver.servico, context),
       ),
       configuracaoServico: criarRotasConfiguracaoPorFatoMock(
         definidores.comServico,

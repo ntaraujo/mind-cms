@@ -388,6 +388,7 @@ export const criarRouter = (
         definidores.comServico,
         () => null,
         (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       midiaTutorServico: criarRotasMidiaTutorServico(
         definidores.comServico,
