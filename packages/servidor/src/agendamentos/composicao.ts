@@ -27,6 +27,7 @@ import {
 import { criarPublicadorFila } from "../eventos/fila";
 import {
   criarReceptorDesfechos,
+  diagnosticarCausa,
   publicarEventosPosCommit,
 } from "../eventos/publicador";
 import { AgendaDuravel } from "./agenda";
@@ -129,6 +130,12 @@ export class AgendaMind extends AgendaDuravel<
               eventoId,
               "alarme",
             ).pipe(Effect.timeout("30 seconds"), Effect.result);
+            if (Result.isFailure(resultado))
+              console.error("FalhaDespertarEntrega", {
+                eventoId,
+                geracao: ref.geracao,
+                causa: diagnosticarCausa(resultado.failure),
+              });
             const pendente = yield* banco.executar(
               { empresaId, usuarioId: null },
               (tx) =>
@@ -152,8 +159,6 @@ export class AgendaMind extends AgendaDuravel<
                   return false;
                 }),
             );
-            if (Result.isFailure(resultado))
-              console.error("FalhaDespertarEntrega", { eventoId });
             if (pendente) yield* agendarLimite(new Date(limite).toISOString());
             return;
           }
@@ -163,7 +168,7 @@ export class AgendaMind extends AgendaDuravel<
               return yield* new FalhaCoordenacao({
                 causa: new Error("Agendamento de domínio sem empresa"),
               });
-            const resultado = yield* banco.executar(
+            yield* banco.executar(
               { empresaId: ref.empresaId, usuarioId: sistema },
               (tx) =>
                 Effect.gen(function* () {
@@ -202,6 +207,12 @@ export class AgendaMind extends AgendaDuravel<
                           }).pipe(Effect.timeout(restante)),
                         )
                   ).pipe(Effect.result);
+                  if (Result.isFailure(execucao))
+                    console.error("FalhaExecucaoAgenda", {
+                      geracao: ref.geracao,
+                      operacao: ref.tipo,
+                      causa: diagnosticarCausa(execucao.failure),
+                    });
                   yield* tx.consultas
                     .update(coordenacoes)
                     .set({
@@ -215,11 +226,8 @@ export class AgendaMind extends AgendaDuravel<
                       conversaId: null,
                     })
                     .where(eq(coordenacoes.geracao, ref.geracao));
-                  return execucao;
                 }),
             );
-            if (resultado !== undefined && Result.isFailure(resultado))
-              console.error("FalhaExecucaoAgenda", { geracao: ref.geracao });
             return;
           }
         }
