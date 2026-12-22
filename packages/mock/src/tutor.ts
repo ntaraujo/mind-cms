@@ -22,7 +22,10 @@ import { Data, Effect, Queue, Result, Stream } from "effect";
 
 import { paginar } from "./paginacao";
 import type { criarDefinidores } from "./contexto";
-import type { criarIndiceTutorMock } from "./indice-tutor";
+import {
+  IndiceTutorMockIndisponivel,
+  type criarIndiceTutorMock,
+} from "./indice-tutor";
 import type { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
 import { mascararFonteTutorMock } from "./tutor-fontes";
 
@@ -663,11 +666,20 @@ export const criarRotasTutorMock = (
             const resultado = yield* executarAteOPrazo(sessao.buscarAulas);
             if (resultado.tipo === "falha")
               return yield* Effect.fail(resultado.causa);
+            const aulasAutorizadas = new Set(
+              resultado.aulasAutorizadas.map(({ aulaId }) => aulaId),
+            ).size;
             const aulasComTrechosVisiveis = new Set(
               resultado.fontes.flatMap((fonte) =>
                 fonte.tipo === "aula" ? [fonte.aulaId] : [],
               ),
-            );
+            ).size;
+            if (aulasAutorizadas > 0 && aulasComTrechosVisiveis === 0)
+              return yield* Effect.fail(
+                new IndiceTutorMockIndisponivel({
+                  quantidadePublicacoes: aulasAutorizadas,
+                }),
+              );
             const candidatas = reordenar(
               buscar(
                 mascara.texto,
@@ -696,12 +708,7 @@ export const criarRotasTutorMock = (
             yield* verificar(sessao);
             return {
               cursoIds: [...cursoIds],
-              cobertura: {
-                aulasAutorizadas: new Set(
-                  resultado.aulasAutorizadas.map(({ aulaId }) => aulaId),
-                ).size,
-                aulasComTrechosVisiveis: aulasComTrechosVisiveis.size,
-              },
+              cobertura: { aulasAutorizadas, aulasComTrechosVisiveis },
             };
           }),
         ),
