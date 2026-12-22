@@ -20,7 +20,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Cause, Console, Data, Effect, Redacted } from "effect";
+import { Cause, Console, Data, Effect, Option, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -56,7 +56,10 @@ import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 import { pngDoSelo } from "../modulos/progresso/imagem-selo";
 import { FalhaProgresso } from "../modulos/progresso/portas";
 import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
-import { criarModelosWorkersAI } from "../modulos/tutor/modelos";
+import {
+  criarModelosWorkersAI,
+  FalhaStreamGemma,
+} from "../modulos/tutor/modelos";
 import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
@@ -296,8 +299,16 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     armazenamento: criarArmazenamentoTutor(abrirBanco, verificarTitularAtivo),
     modelos: criarModelosWorkersAI(env.IA_TUTOR),
     aplicarLimite: criarLimiteTutor(env.LIMITE_TUTOR),
-    relatarFalhaPergunta: (fase) =>
-      Effect.sync(() => console.error("Falha na pergunta do Tutor", { fase })),
+    relatarFalhaPergunta: (fase, causa) =>
+      Effect.sync(() => {
+        const erro = Cause.findErrorOption(causa);
+        const categoria = Option.isNone(erro)
+          ? "defeito"
+          : erro.value instanceof FalhaStreamGemma
+            ? erro.value.etapa
+            : erro.value._tag;
+        console.error("Falha na pergunta do Tutor", { fase, categoria });
+      }),
   } satisfies Parameters<typeof criarRouter>[10]["tutor"];
   const rpcHandler = new RPCHandler(
     criarRouter(

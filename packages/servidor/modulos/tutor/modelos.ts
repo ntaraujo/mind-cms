@@ -16,6 +16,15 @@ export class FalhaModeloTutor extends Data.TaggedError("FalhaModeloTutor")<{
   readonly causa: unknown;
 }> {}
 
+export class FalhaStreamGemma extends FalhaModeloTutor {
+  constructor(
+    readonly etapa: "leitura" | "json" | "contrato" | "sentinela" | "prazo",
+    causa: FalhaModeloTutor["causa"],
+  ) {
+    super({ operacao: "resposta", causa });
+  }
+}
+
 export interface CandidatoTutor {
   readonly chave: string;
   readonly titulo: string;
@@ -49,7 +58,7 @@ const chamar = <A>(
 const lerJsonResposta = (json: string) =>
   Effect.try({
     try: (): unknown => JSON.parse(json),
-    catch: (causa) => falha("resposta", causa),
+    catch: (causa) => new FalhaStreamGemma("json", causa),
   });
 
 const semSentinela = Symbol("stream do Workers AI encerrado sem [DONE]");
@@ -57,7 +66,7 @@ const semSentinela = Symbol("stream do Workers AI encerrado sem [DONE]");
 const lerResposta = (stream: ReadableStream<Uint8Array>) =>
   Stream.fromReadableStream({
     evaluate: () => stream,
-    onError: (causa) => falha("resposta", causa),
+    onError: (causa) => new FalhaStreamGemma("leitura", causa),
   }).pipe(
     (origem) => Stream.decodeText(origem),
     Stream.splitLines,
@@ -70,13 +79,15 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
       Effect.gen(function* () {
         if (typeof dado !== "string") {
           return yield* Effect.fail(
-            falha("resposta", new Error(dado.description)),
+            new FalhaStreamGemma("sentinela", new Error(dado.description)),
           );
         }
         const bruto = yield* lerJsonResposta(dado);
         const evento = eventoModeloTutorSchema.safeParse(bruto);
         if (!evento.success) {
-          return yield* Effect.fail(falha("resposta", evento.error));
+          return yield* Effect.fail(
+            new FalhaStreamGemma("contrato", evento.error),
+          );
         }
         return evento.data.texto;
       }),
@@ -85,7 +96,10 @@ const lerResposta = (stream: ReadableStream<Uint8Array>) =>
       duration: "20 seconds",
       orElse: () =>
         Stream.fail(
-          falha("resposta", new Error("Prazo do fluxo do modelo esgotado")),
+          new FalhaStreamGemma(
+            "prazo",
+            new Error("Prazo do fluxo do modelo esgotado"),
+          ),
         ),
     }),
   );
