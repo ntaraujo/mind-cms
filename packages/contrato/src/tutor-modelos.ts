@@ -49,10 +49,13 @@ export const segurancaTutorSchema = z.object({
   }),
 });
 
-const deltaChatSchema = z.strictObject({
-  role: z.literal("assistant").optional(),
-  content: z.string().nullable().optional(),
-});
+const deltaChatSchema = z
+  .strictObject({
+    role: z.literal("assistant"),
+    content: z.string().nullable(),
+    reasoning_content: z.null(),
+  })
+  .partial();
 
 const escolhaChatSchema = z
   .object({
@@ -77,22 +80,31 @@ const usoChatSchema = z.object({
   total_tokens: z.int().nonnegative(),
 });
 
+const quadroChatSchema = z
+  .object({
+    object: z.literal("chat.completion.chunk"),
+    error: z.never(),
+    response: z.never(),
+  })
+  .partial({ error: true, response: true });
+
 export const eventoModeloTutorSchema = z.union([
-  z
-    .object({
-      object: z.literal("chat.completion.chunk"),
+  quadroChatSchema
+    .extend({
       choices: z.tuple([escolhaChatSchema]),
     })
     .transform(({ choices: [{ delta }] }) => ({
       texto: typeof delta.content === "string" ? delta.content : "",
     })),
   // Chat completions pode enviar o uso no fim, com choices vazio.
-  z
-    .object({
-      object: z.literal("chat.completion.chunk"),
+  quadroChatSchema
+    .extend({
       choices: z.tuple([]),
       usage: usoChatSchema,
     })
     .transform(() => ({ texto: "" })),
-  z.strictObject({ usage: usoChatSchema }).transform(() => ({ texto: "" })),
+  z
+    .strictObject({ usage: usoChatSchema, response: z.literal("") })
+    .partial({ response: true })
+    .transform(() => ({ texto: "" })),
 ]);
