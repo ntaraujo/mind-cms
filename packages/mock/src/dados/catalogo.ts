@@ -60,10 +60,13 @@ export interface AulaCatalogo {
   readonly roteiro: readonly string[];
 }
 
-export const resumoNoModulo = ({ publicada, resumo }: AulaCatalogo) => {
+export const resumoNoModulo = ({ publicada }: AulaCatalogo) => {
   const videos = publicada.blocos.filter((bloco) => bloco.tipo === "video");
   return {
-    ...resumo,
+    id: publicada.id,
+    titulo: publicada.titulo,
+    tipo: publicada.tipo,
+    duracaoMinutos: publicada.duracaoMinutos,
     duracaoSegundos:
       publicada.tipo !== "video" || videos.length === 0
         ? null
