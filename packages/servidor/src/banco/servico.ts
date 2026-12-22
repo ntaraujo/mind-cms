@@ -18,7 +18,7 @@ import {
   type SqlError,
 } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
-import { and, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import { criarLeituraPublicaSelo } from "../../modulos/progresso/selo";
@@ -417,6 +417,13 @@ export const montarServicoBanco = (
           : sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
       );
 
+    /**
+     * Tentativas cuja preparação já entrou na transação do fato: o prazo do
+     * envio é o mesmo do alarme, gravado antes do commit. Uma transação a
+     * menos por evento na publicação logo após o commit.
+     */
+    const preparadasNoCommit = new Map<string, string>();
+
     const vincularFato =
       (contexto: ContextoExecucaoBanco) =>
       (evento: EventoDominio, tentativaPublicacaoId: string) => {
@@ -426,8 +433,13 @@ export const montarServicoBanco = (
         const empresaOrigem = global ? null : contexto.empresaId;
         return new FatoParaPublicacao(evento, (eventoId) => ({
           tentativaPublicacaoId,
-          preparar: (expiraEm) =>
-            foraDeOutraTransacao(
+          preparar: (expiraEm) => {
+            const preparadaEm = preparadasNoCommit.get(tentativaPublicacaoId);
+            preparadasNoCommit.delete(tentativaPublicacaoId);
+            if (preparadaEm === expiraEm) {
+              return Effect.succeed("preparada" as const);
+            }
+            return foraDeOutraTransacao(
               db
                 .transaction((preparacaoTx) =>
                   Effect.gen(function* () {
@@ -452,7 +464,12 @@ export const montarServicoBanco = (
                             tentativaPublicacaoId,
                           ),
                           isNull(eventosSaida.desfechoPublicacao),
-                          isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                          preparadaEm === undefined
+                            ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
+                            : eq(
+                                eventosSaida.tentativaPublicacaoExpiraEm,
+                                preparadaEm,
+                              ),
                         ),
                       )
                       .returning({ id: eventosSaida.id });
@@ -501,7 +518,8 @@ export const montarServicoBanco = (
                     (causa) => new FalhaPreparacaoPublicacao({ causa }),
                   ),
                 ),
-            ),
+            );
+          },
           registrarDesfecho: ({ etapa, desfecho }) =>
             foraDeOutraTransacao(
               db
@@ -1046,6 +1064,29 @@ export const montarServicoBanco = (
                       }
                       const plano = coordenarPublicacao(resultado.eventos);
                       yield* tx.insert(coordenacoes).values(plano.registros);
+                      const preparados = yield* tx
+                        .update(eventosSaida)
+                        .set({
+                          tentativaPublicacaoExpiraEm: plano.alarme.executarEm,
+                        })
+                        .where(
+                          and(
+                            inArray(
+                              eventosSaida.tentativaPublicacaoId,
+                              resultado.eventos.map(
+                                (fato) => fato.tentativaPublicacaoId,
+                              ),
+                            ),
+                            isNull(eventosSaida.desfechoPublicacao),
+                            isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                          ),
+                        )
+                        .returning({ id: eventosSaida.id });
+                      if (preparados.length !== resultado.eventos.length) {
+                        return yield* new FalhaCoordenacao({
+                          causa: new EventoSaidaNaoAtualizado(),
+                        });
+                      }
                       yield* armar(plano.alarme);
                       return {
                         ...resultado,
@@ -1059,6 +1100,12 @@ export const montarServicoBanco = (
                 .pipe(Effect.mapError(classificarErroBanco));
               if (resultado.despertarEm === null) {
                 return { valor: resultado.valor, publicacoes: [] };
+              }
+              for (const fato of resultado.eventos) {
+                preparadasNoCommit.set(
+                  fato.tentativaPublicacaoId,
+                  resultado.despertarEm,
+                );
               }
               const publicacoes = yield* publicarEventosPosCommit(
                 publicador,
