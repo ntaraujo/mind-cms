@@ -166,6 +166,7 @@ export type MensagemTutor = z.infer<typeof mensagemTutorSchema>;
 
 /** Quantas trocas anteriores da conversa vão junto com a pergunta. */
 export const turnosHistoricoTutor = 6;
+export const perguntasTutorPorMinuto = 10;
 export const limitePerguntaTutor = 4_000;
 export const limiteRespostaHistoricoTutor = 8_000;
 
