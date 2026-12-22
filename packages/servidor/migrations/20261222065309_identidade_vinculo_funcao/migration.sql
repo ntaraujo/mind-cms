@@ -20,19 +20,21 @@ BEGIN
     LANGUAGE plpgsql
     SECURITY DEFINER
     SET search_path = pg_catalog, pg_temp
-    SET app.vinculo_evento = ''
-    SET app.vinculo_consumidor = ''
-    SET app.vinculo_usuario = ''
     AS $body$
     DECLARE
+      evento_anterior CONSTANT text := current_setting('app.vinculo_evento', true);
+      consumidor_anterior CONSTANT text := current_setting('app.vinculo_consumidor', true);
+      usuario_anterior CONSTANT text := current_setting('app.vinculo_usuario', true);
       empresa text;
       aluno text;
       topico text;
       resumo text;
       esperado text;
+      ativo boolean;
     BEGIN
       PERFORM set_config('app.vinculo_evento', evento, true);
       PERFORM set_config('app.vinculo_consumidor', consumidor_fato, true);
+      PERFORM set_config('app.vinculo_usuario', '', true);
       SELECT s.empresa_id, s.tipo, o.prova_vinculo,
         CASE WHEN s.tipo = 'configuracao.alterada'
           THEN s.payload #>> '{alvo,alunoId}'
@@ -65,12 +67,18 @@ BEGIN
         RAISE EXCEPTION 'Tentativa de vínculo não autorizada' USING ERRCODE = '42501';
       END IF;
       PERFORM set_config('app.vinculo_usuario', aluno, true);
-      RETURN EXISTS (
+      ativo := EXISTS (
         SELECT 1 FROM public.identidade_membro m
         JOIN public.identidade_usuario u ON u.id = m.usuario_id
         WHERE m.empresa_id = empresa AND m.usuario_id = aluno
           AND m.papel = 'aluno' AND u.banido IS DISTINCT FROM true
       );
+      PERFORM set_config('app.vinculo_usuario', usuario_anterior, true);
+      PERFORM set_config('app.vinculo_consumidor', consumidor_anterior, true);
+      PERFORM set_config('app.vinculo_evento', evento_anterior, true);
+      RETURN ativo;
+    EXCEPTION
+      WHEN OTHERS THEN RAISE;
     END;
     $body$
   $function$;
