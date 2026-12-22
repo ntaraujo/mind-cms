@@ -312,7 +312,9 @@ const motivoObrigatorio = (
   textoVisivel: string | null,
   prazo: string,
 ): string =>
-  `${textoVisivel === null ? "Sua empresa marcou este curso como obrigatório para você." : textoVisivel} O prazo é ${formatarDataLonga(prazo)}.`;
+  [textoVisivel, `O prazo é ${formatarDataLonga(prazo)}.`]
+    .filter((texto) => texto !== null)
+    .join(" ");
 
 const textoAndamento = (progresso: ProgressoAula): string => {
   switch (progresso.tipo) {
