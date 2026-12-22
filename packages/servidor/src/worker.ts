@@ -20,7 +20,16 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Cause, Console, Data, Effect, Option, Redacted } from "effect";
+import {
+  Cause,
+  Console,
+  Data,
+  Effect,
+  Exit,
+  Option,
+  Redacted,
+  Scope,
+} from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -33,7 +42,12 @@ import {
 } from "./eventos/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
-import { criarServicoBanco, ServicoBanco } from "./banco/servico";
+import {
+  abrirConexoesBanco,
+  criarServicoBanco,
+  montarServicoBanco,
+  ServicoBanco,
+} from "./banco/servico";
 import {
   criarConsumidorFilaCompartilhada,
   type CorpoFilaCompartilhada,
@@ -269,7 +283,26 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   );
   const publicador = criarPublicadorFila(env.FILA_EVENTOS);
   const receptor = criarReceptorDesfechos();
-  const abrirBanco = criarBancoWorker(env, receptor.receber);
+  // Um pool por requisição, aberto na primeira transação: cada serviço de
+  // banco montado sobre ele mantém a transação própria, mas as conexões já
+  // abertas são reaproveitadas em vez de uma conexão nova por transação.
+  const escopoBanco = Scope.makeUnsafe();
+  const conexoes = Effect.runSync(
+    Effect.cached(
+      abrirConexoesBanco(env.CONEXAO_BANCO.connectionString).pipe(
+        Scope.provide(escopoBanco),
+      ),
+    ),
+  );
+  const abrirBanco = Effect.flatMap(conexoes, (db) =>
+    montarServicoBanco(
+      db,
+      escopoBanco,
+      criarPublicadorFila(env.FILA_EVENTOS),
+      receptor.receber,
+      criarDespertador(env.AGENDA),
+    ),
+  );
   const progresso = {
     abrirBanco,
     abrirBancoSerializable: abrirBanco,
@@ -386,8 +419,41 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
       }
       return new Response("Not Found", { status: 404 });
     }),
+    Effect.onError((causa) => Scope.close(escopoBanco, Exit.failCause(causa))),
+    Effect.flatMap(liberarBancoAoTerminar(escopoBanco)),
   );
 };
+
+/**
+ * Fecha o pool da requisição quando a resposta não precisa mais dele: logo,
+ * se o corpo já está pronto; ao fim do fluxo, se a resposta é um fluxo de
+ * eventos (Tutor, notificações), que ainda consulta o banco enquanto corre.
+ */
+const liberarBancoAoTerminar =
+  (escopo: Scope.Closeable) => (resposta: Response) => {
+    const corpo = resposta.body;
+    const fluxo =
+      resposta.headers.get("content-type")?.startsWith("text/event-stream") ===
+      true;
+    if (corpo === null || !fluxo) {
+      return Scope.close(escopo, Exit.void).pipe(Effect.as(resposta));
+    }
+    const { readable, writable } = new TransformStream();
+    // Fronteira com o fluxo da resposta: a saída do fluxo fecha o pool.
+    return Effect.forkDetach(
+      Effect.tryPromise(() => corpo.pipeTo(writable)).pipe(
+        Effect.exit,
+        Effect.flatMap((saida) => Scope.close(escopo, saida)),
+      ),
+    ).pipe(
+      Effect.as(
+        new Response(readable, {
+          status: resposta.status,
+          headers: resposta.headers,
+        }),
+      ),
+    );
+  };
 
 const lerSeloNoBanco = (
   abrirBanco: ReturnType<typeof criarBancoWorker>,
