@@ -81,6 +81,25 @@ export const criarConsumidorRecomendacao = (
                 usuarioId: evento.payload.usuarioId,
               },
               {
+                auditarLeitura: Effect.gen(function* () {
+                  yield* Effect.tryPromise((signal) =>
+                    clientes.auditoria(
+                      {
+                        acao: "leitura_sensivel",
+                        recurso: "recomendacao.dadosDoAluno",
+                      },
+                      { signal },
+                    ),
+                  ).pipe(Effect.timeout("5 seconds"));
+                  const capacidade = autorizacao.contexto.capacidadeServico;
+                  if (
+                    capacidade === null ||
+                    autorizacao.transacaoDaCapacidade(capacidade) !== tx
+                  )
+                    return yield* Effect.fail(
+                      new Error("Tentativa de recomendação encerrada"),
+                    );
+                }),
                 lerFontes: () =>
                   Effect.gen(function* () {
                     const catalogo = yield* Effect.tryPromise((signal) =>

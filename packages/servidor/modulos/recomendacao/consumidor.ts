@@ -33,6 +33,7 @@ export type FatoRecomendacao = Extract<
 >;
 
 export interface PortasConsumoRecomendacao {
+  readonly auditarLeitura: Effect.Effect<void, Error>;
   readonly lerFontes: (
     fato: FatoRecomendacao,
     alvo: AlvoRecomendacao,
@@ -54,6 +55,7 @@ export const consumirRecomendacaoPorAluno = (
   Effect.gen(function* () {
     const recebimento = yield* receberRecomendacao(tx, fato, alvo);
     if (recebimento.estado === "reentregue") return recebimento;
+    yield* portas.auditarLeitura;
     yield* bloquearPrioridade(tx, alvo, new Date().toISOString());
     const agora = new Date().toISOString();
     if (fato.tipo === "sinal.recebido") yield* gravarSinal(tx, fato);
