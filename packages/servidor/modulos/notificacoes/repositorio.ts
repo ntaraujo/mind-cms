@@ -106,6 +106,7 @@ const bloquearDono = (
         set: { usuarioId },
       })
       .returning({
+        usuarioId: preferenciasNotificacao.usuarioId,
         preferencias: preferenciasNotificacao.preferencias,
         sequencia: preferenciasNotificacao.sequencia,
       });
@@ -135,13 +136,16 @@ export const criarRepositorioNotificacoes = (
         (linhas) => linhas.length === 1,
       ),
     registrarFato: (tx, evento, usuarioId) =>
-      Effect.map(
+      Effect.flatMap(
         tx.consultas
           .insert(fatosProcessadosNotificacao)
           .values({ empresaId: evento.empresa, usuarioId, eventoId: evento.id })
           .onConflictDoNothing()
           .returning({ eventoId: fatosProcessadosNotificacao.eventoId }),
-        (linhas) => linhas.length === 1,
+        (linhas) =>
+          linhas.length === 1
+            ? bloquearDono(tx, evento.empresa, usuarioId)
+            : Effect.succeed(null),
       ),
     registrarAparelho: (contexto, inscricao) =>
       executar(contexto, (tx) =>
@@ -314,11 +318,6 @@ export const criarRepositorioNotificacoes = (
           return preferencias;
         }),
       ),
-    aceita: (tx, empresaId, usuarioId, tipo) =>
-      Effect.gen(function* () {
-        const linha = yield* bloquearDono(tx, empresaId, usuarioId);
-        return linha.preferencias[tipo];
-      }),
     inscrito: (tx, empresaId, usuarioId, eventoId) =>
       Effect.map(
         tx.consultas
@@ -335,7 +334,6 @@ export const criarRepositorioNotificacoes = (
       ),
     confirmarInscricao: (tx, empresaId, usuarioId, eventoId) =>
       Effect.gen(function* () {
-        yield* bloquearDono(tx, empresaId, usuarioId);
         yield* tx.consultas
           .insert(encontrosConfirmadosNotificacao)
           .values({ empresaId, usuarioId, eventoId })
@@ -350,11 +348,10 @@ export const criarRepositorioNotificacoes = (
             ),
           );
       }),
-    criar: (tx, evento, usuarioId, dados) =>
+    criar: (tx, evento, dono, dados) =>
       Effect.gen(function* () {
         const empresaId = evento.empresa;
-        const preferencia = yield* bloquearDono(tx, empresaId, usuarioId);
-        if (!preferencia.preferencias[dados.tipo]) return;
+        const { usuarioId } = dono;
         const [existente] = yield* tx.consultas
           .select({ id: notificacoesEnviadas.id })
           .from(notificacoesEnviadas)
@@ -365,7 +362,7 @@ export const criarRepositorioNotificacoes = (
             ),
           );
         if (existente !== undefined) return;
-        const sequencia = preferencia.sequencia + 1n;
+        const sequencia = dono.sequencia + 1n;
         yield* tx.consultas
           .update(preferenciasNotificacao)
           .set({ sequencia })

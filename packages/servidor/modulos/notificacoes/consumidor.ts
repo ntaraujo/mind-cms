@@ -18,9 +18,9 @@ export const consumirPrioridadeDefinida = (
 ) =>
   Effect.gen(function* () {
     const { usuarioId, cursoId, textoVisivel } = evento.payload;
-    if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-      return;
-    yield* repositorio.criar(transacao, evento, usuarioId, {
+    const dono = yield* repositorio.registrarFato(transacao, evento, usuarioId);
+    if (dono === null || !dono.preferencias.prioridade) return;
+    yield* repositorio.criar(transacao, evento, dono, {
       tipo: "prioridade",
       titulo: "Uma prioridade para você",
       texto:
@@ -42,15 +42,16 @@ export const consumirInscricaoConfirmada = (
 ) =>
   Effect.gen(function* () {
     const { usuarioId, eventoId } = evento.payload;
-    if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-      return;
+    const dono = yield* repositorio.registrarFato(transacao, evento, usuarioId);
+    if (dono === null) return;
     yield* repositorio.confirmarInscricao(
       transacao,
       evento.empresa,
       usuarioId,
       eventoId,
     );
-    yield* repositorio.criar(transacao, evento, usuarioId, {
+    if (!dono.preferencias.evento) return;
+    yield* repositorio.criar(transacao, evento, dono, {
       tipo: "evento",
       titulo: "Presença confirmada",
       texto: "Seu ingresso para o encontro está pronto.",
@@ -106,26 +107,17 @@ export const consumirNotificacao = (
           repositorio,
         );
       case "aula.concluida": {
-        if (
-          !(yield* repositorio.registrarFato(
-            transacao,
-            evento,
-            evento.payload.usuarioId,
-          ))
-        )
-          return;
-        const aceita = yield* repositorio.aceita(
+        const dono = yield* repositorio.registrarFato(
           transacao,
-          evento.empresa,
+          evento,
           evento.payload.usuarioId,
-          "lembrete_reflexao",
         );
-        if (!aceita) return;
+        if (dono === null || !dono.preferencias.lembrete_reflexao) return;
         const lembrete = yield* fontes
           .lembreteDaAula(evento)
           .pipe(Effect.timeout("30 seconds"));
         if (lembrete === null) return;
-        yield* repositorio.criar(transacao, evento, evento.payload.usuarioId, {
+        yield* repositorio.criar(transacao, evento, dono, {
           tipo: "lembrete_reflexao",
           titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
           texto: lembrete.acao,
@@ -155,22 +147,19 @@ export const consumirAgenda = (
       Effect.timeout("30 seconds"),
     );
     for (const usuarioId of [...new Set(usuarios)].sort()) {
-      if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-        continue;
-      const aceita = yield* repositorio.aceita(
+      const dono = yield* repositorio.registrarFato(
         transacao,
-        evento.empresa,
+        evento,
         usuarioId,
-        "evento",
       );
-      if (!aceita) continue;
+      if (dono === null || !dono.preferencias.evento) continue;
       const inscrito = yield* repositorio.inscrito(
         transacao,
         evento.empresa,
         usuarioId,
         resumo.id,
       );
-      yield* repositorio.criar(transacao, evento, usuarioId, {
+      yield* repositorio.criar(transacao, evento, dono, {
         tipo: "evento",
         titulo: `Novo encontro: ${resumo.titulo}`,
         texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
