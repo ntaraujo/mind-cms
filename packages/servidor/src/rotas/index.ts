@@ -234,7 +234,15 @@ export const criarRouter = (
           { signal },
         ),
       catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
-    }).pipe(Effect.map(({ urlLeitura }) => urlLeitura));
+    }).pipe(
+      Effect.timeout("3 seconds"),
+      Effect.mapError((causa) =>
+        causa instanceof FalhaEmissaoMidia
+          ? causa
+          : new FalhaEmissaoMidia({ arquivoId, causa }),
+      ),
+      Effect.map(({ urlLeitura }) => urlLeitura),
+    );
   };
   const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
     contexto,

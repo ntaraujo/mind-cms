@@ -131,10 +131,16 @@ export const criarRotasConteudo = (
           executarEfeito(context, errors, "leitura", (tx) =>
             leitura(tx).aula(input.aulaId),
           ).pipe(
-            Effect.flatMap((resultado) =>
-              apresentarAula(resultado.aula, (id) =>
-                lerMidia(context, id),
-              ).pipe(Effect.map((aula) => ({ ...resultado, aula }))),
+            Effect.flatMap(({ aula, curso, modulo, anterior, proxima }) =>
+              apresentarAula(aula, (id) => lerMidia(context, id)).pipe(
+                Effect.map((apresentada) => ({
+                  aula: apresentada,
+                  curso,
+                  modulo,
+                  anterior,
+                  proxima,
+                })),
+              ),
             ),
           ),
         ),

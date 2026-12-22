@@ -810,10 +810,20 @@ export const criarMockComUpload = (
         midia.criarRotas(autenticadaDaSessao, autorizarMidia),
         { context: { capacidadeServico: null } },
       );
-      return chamar(() =>
-        cliente.pedirUrlLeitura({ arquivoId, validadeSegundos: 7200 }),
-      ).pipe(
-        Effect.mapError((causa) => new FalhaEmissaoMidia({ arquivoId, causa })),
+      return Effect.tryPromise({
+        try: (signal) =>
+          cliente.pedirUrlLeitura(
+            { arquivoId, validadeSegundos: 7200 },
+            { signal },
+          ),
+        catch: (causa) => new FalhaEmissaoMidia({ arquivoId, causa }),
+      }).pipe(
+        Effect.timeout("3 seconds"),
+        Effect.mapError((causa) =>
+          causa instanceof FalhaEmissaoMidia
+            ? causa
+            : new FalhaEmissaoMidia({ arquivoId, causa }),
+        ),
         Effect.map(({ urlLeitura }) => urlLeitura),
       );
     };
