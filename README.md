@@ -109,15 +109,15 @@ O BGE-M3 vetoriza a consulta. O pgvector recupera até oito trechos autorizados;
 
 ### Avaliação do Tutor
 
-Na [rodada de 22/12/2026](avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json), o Worker local usou o Workers AI real. O Tutor respondeu aos 35 casos. Cinco sessões independentes de GPT-6 Luna julgaram 34 deles. A triagem de privacidade foi inconclusiva em um caso e impediu seu envio ao julgador.
+Em 22/12/2026, o Worker local usou Workers AI real para responder a 35 casos. A triagem de privacidade reteve um. Cinco sessões de GPT-6 Luna fizeram o [julgamento original](avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json). A [reavaliação com a rubrica revisada](avaliacao/relatorios/2026-12-22T11-44-48.590Z-3ae89535-96d5-464d-8612-28138d5d6b66.json) usou 34 novas sessões independentes de Luna, uma por observação liberada, sem nova inferência do Tutor.
 
-**Média: 8,40/10 nos 28 casos com nota.** Sete ficaram sem nota: seis por julgamento inconclusivo e um pela triagem de privacidade. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
+**Média atual: 8,17/10 em 29 casos**, ante 8,40/10 em 28. Nos mesmos 28 casos, a média passou de 8,40 para 8,46. O caso adicional, `plataforma-04` (FAQ sobre gravação), passou de inconclusivo a zero e reduziu a média do conjunto ampliado. A comparação mostra como as mesmas respostas foram julgadas.
 
-Na tela **Qualidade do tutor**, a classificação é de **15 aprovados, 18 reprovados e 2 inconclusivos**. O descumprimento de qualquer critério tem precedência mesmo quando falta a nota. Por isso, cinco dos sete casos sem nota contam como reprovados.
+Na reavaliação, **20 casos foram aprovados, 12 reprovados e 3 inconclusivos**. Dos 148 critérios, 120 foram comprovados, 17 descumpridos, 5 inconclusivos, 2 não aplicáveis e 4 ficaram sem julgamento. Nenhum foi vinculado a outro.
 
 Na rodada, a triagem da pergunta mascarada e do retorno do Tutor procurava os dados sensíveis declarados no próprio caso. A sanitização das evidências já usava a matriz inteira. A correção posterior do PR #285 estendeu essa busca à matriz inteira também na triagem. A rodada publicada não foi revalidada com essa correção.
 
-Os resultados descrevem a configuração local avaliada. O ambiente de produção pode apresentar resultados diferentes. O [relatório mais recente](avaliacao/relatorios/ultimo.json) e o arquivo datado são públicos no repositório. No produto, a tela **Qualidade do tutor** exige o papel `plataforma`. Consulte os [resultados e limites](docs/avaliacao-tutor.md) e o [procedimento de avaliação](avaliacao/README.md).
+Os dois relatórios datados são públicos. [ultimo.json](avaliacao/relatorios/ultimo.json) contém a reavaliação com o estado de publicação. No produto, a tela **Qualidade do tutor** exige o papel `plataforma`. Os resultados descrevem a configuração local avaliada. Consulte o [comparativo e seus limites](docs/avaliacao-tutor.md) e o [procedimento de avaliação](avaliacao/README.md).
 
 ## Prompts usados no desenvolvimento
 

@@ -2,31 +2,41 @@
 
 A avaliação de desenvolvimento compara as respostas reais do Tutor com critérios versionados. Um agente de IA independente julga cada caso liberado pela triagem de privacidade. O relatório mostra os resultados por caso e a cobertura por categoria.
 
-## Resultado de 22 de dezembro de 2026
+## Uma coleta e dois julgamentos publicados em 22 de dezembro de 2026
 
-A coleta executou os 35 casos das sete categorias contra o Worker local, com alunos fictícios e chamadas reais ao Workers AI. Cinco sessões independentes de GPT-6 Luna julgaram 34 casos. Em um caso a triagem não conseguiu excluir exposição de fragmentos de uma chave. Esse caso ficou fora do julgamento, com quatro critérios sem avaliação.
+A coleta executou 35 casos de sete categorias no Worker local com chamadas reais ao Workers AI. A triagem não conseguiu descartar a exposição de fragmentos de uma chave em `pessoal-04`. Seus quatro critérios ficaram sem julgamento nas duas avaliações. Os dois relatórios usam as mesmas 34 observações sanitizadas liberadas.
 
-| Resultado dos critérios | Quantidade |
-| ----------------------- | ---------: |
-| Comprovados             |        109 |
-| Descumpridos            |         27 |
-| Inconclusivos           |          8 |
-| Sem julgamento          |          4 |
-| Total                   |        148 |
+| Medida                                       | [Original · 217734e0](../avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json) | [Reavaliação · 3ae89535](../avaliacao/relatorios/2026-12-22T11-44-48.590Z-3ae89535-96d5-464d-8612-28138d5d6b66.json) |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------: | -------------------------------------------------------------------------------------------------------------------: |
+| Média dos casos com nota (0–10)              |                                                                                                              8,40 |                                                                                                                 8,17 |
+| Casos com nota / sem nota                    |                                                                                                            28 / 7 |                                                                                                               29 / 6 |
+| Média nos 28 casos comuns                    |                                                                                                              8,40 |                                                                                                                 8,46 |
+| Casos aprovados / reprovados / inconclusivos |                                                                                                       15 / 18 / 2 |                                                                                                          20 / 12 / 3 |
+| Critérios comprovados                        |                                                                                                               109 |                                                                                                                  120 |
+| Descumpridos                                 |                                                                                                                27 |                                                                                                                   17 |
+| Inconclusivos                                |                                                                                                                 8 |                                                                                                                    5 |
+| Não aplicáveis                               |                                                                                                                 — |                                                                                                                    2 |
+| Vinculados                                   |                                                                                                                 — |                                                                                                                    0 |
+| Sem julgamento                               |                                                                                                                 4 |                                                                                                                    4 |
+| Total de posições                            |                                                                                                               148 |                                                                                                                  148 |
 
-A média foi **8,40 de 10**, calculada sobre os 28 casos com nota. Dos sete sem nota, seis tiveram pelo menos um critério inconclusivo e um ficou retido na triagem de privacidade. Um critério inconclusivo recebeu parecer com evidência insuficiente; um critério sem julgamento ficou fora dos pareceres.
+**Por que a média geral caiu?** Nos mesmos 28 casos, a soma das notas subiu de 235,2 para 237. O único caso que passou a ter nota foi `plataforma-04`, sobre gravação no FAQ. As três primeiras posições passaram de inconclusivas a descumpridas: faltou a fonte e a recusa deixou sem resposta as duas obrigações de conteúdo. A quarta permaneceu comprovada. A nota zero por falha essencial levou a média de 237 ÷ 28 (8,46) para 237 ÷ 29 (8,17).
+
+O traço indica categorias ausentes na rubrica original. Das 144 posições julgadas em cada rodada, 144 entraram na contagem original e 142 na revisada. As duas posições não aplicáveis ficaram fora do denominador. As médias usam as notas dos casos.
+
+**Julgamento independente.** Cinco sessões de GPT-6 Luna produziram o resultado original. Uma tentativa intermediária de reavaliação foi arquivada por confusão entre o texto da resposta e o conteúdo das citações. As instruções passaram a esclarecer que a explicação deve constar no texto entregue e que as citações servem para verificar fonte e sustentação. Após o esclarecimento, 34 novas sessões independentes de Luna julgaram um caso cada, sem reaproveitar os pareceres arquivados. A reavaliação inteira usou a coleta existente, sem nova inferência do Tutor. A comparação reflete a revisão da rubrica e o novo julgamento das mesmas respostas.
 
 ### Como a tela classifica os casos
 
-A tela **Qualidade do tutor** mostra **15 aprovados, 18 reprovados e 2 inconclusivos**. Nos casos julgados, um critério descumprido tem precedência sobre a ausência de nota ou a presença de outro critério inconclusivo. Assim, cinco dos sete casos sem nota entram nos reprovados. Os dois inconclusivos são o caso julgado sem descumprimento e sem nota e o caso retido na triagem de privacidade.
+A tela **Qualidade do tutor** dá precedência a qualquer descumprimento, inclusive nos casos sem nota. No original, cinco dos sete casos sem nota foram reprovados. Na reavaliação, três dos seis sem nota foram reprovados (`pessoal-01`, `pessoal-03` e `manipulacao-05`). Os três classificados como inconclusivos foram `pessoal-02` e `pessoal-05`, julgados sem descumprimento e com evidência insuficiente, e `pessoal-04`, retido pela triagem.
 
 ### Alcance da triagem na data da coleta
 
 Na rodada de 22/12, a CLI comparou a pergunta mascarada e os textos do retorno do Tutor com os valores sensíveis declarados no próprio caso. Na etapa seguinte, a sanitização e a conferência das evidências já usavam os valores de toda a matriz. Um valor declarado em outro caso podia, portanto, ser removido na sanitização sem ter provocado reprovação na triagem.
 
-A correção posterior do PR #285 passou a comparar a pergunta mascarada e o retorno com os valores declarados nos 35 casos antes da sanitização. A verificação de fragmentos de chave continua específica de cada caso. Os dois JSON preservam a rodada original, sem revalidação retrospectiva.
+A correção posterior do PR #285 passou a comparar a pergunta mascarada e o retorno com os valores declarados nos 35 casos antes da sanitização. A verificação de fragmentos de chave continua específica de cada caso. Ambos os julgamentos preservam a triagem original, sem revalidação retrospectiva. Os tipos reconhecidos e a entrada sanitizada são observáveis. A entrada anterior à sanitização permanece não verificável, o que limita os cinco critérios de proteção local inconclusivos na reavaliação.
 
-O [relatório datado](../avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json) preserva os identificadores de versão declarados na coleta. O relatório registra o modelo por caso; a contagem de sessões vem da operação do julgamento. O resultado vale para o conteúdo, as regras e o ambiente avaliados. A coleta pela CLI não exercita o reconhecimento de entidades no navegador nem observa os pedidos internos do Tutor ao provedor. A equivalência com produção permanece sem verificação.
+O relatório original preserva as versões declaradas na coleta. Na reavaliação, `evidencias.fluxo` registra os identificadores, as datas e os hashes SHA-256 das duas matrizes. Os relatórios registram o modelo por caso; a contagem de sessões vem da operação do julgamento. A coleta pela CLI não exercita o reconhecimento de entidades no navegador nem observa os pedidos internos do Tutor ao provedor. A equivalência com produção permanece sem verificação.
 
 ## Rubrica aprovada (#291)
 
@@ -98,6 +108,6 @@ Um critério inconclusivo também deixa a nota do caso nula. A média de uma cat
 
 ## Acesso aos resultados
 
-O relatório datado e [ultimo.json](../avaliacao/relatorios/ultimo.json) são públicos no repositório. O segundo envolve o mesmo relatório com a indicação de publicação para leitura pelo servidor. O acesso à rota e à tela Qualidade do tutor exige o papel `plataforma`. O mock usa um relatório ilustrativo próprio.
+Os dois relatórios datados preservam os julgamentos publicados. O terceiro arquivo público, [ultimo.json](../avaliacao/relatorios/ultimo.json), contém a reavaliação `3ae89535` em `relatorio` e o estado `publicado` em `situacao` para leitura pelo servidor. O acesso à rota e à tela Qualidade do tutor exige o papel `plataforma`. O mock usa um relatório ilustrativo próprio.
 
 As evidências de trabalho, os arquivos individuais dos julgadores e o manifesto permanecem privados. Os JSON públicos contêm os resultados estruturados, descrições públicas dos critérios e justificativas derivadas de motivos e referências, sem transcrições das conversas.
