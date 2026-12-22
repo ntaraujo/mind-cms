@@ -18,11 +18,15 @@ import { Label } from "@/componentes/ui/label";
 import { Progress } from "@/componentes/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 
 export const Route = createFileRoute("/_foco/checkin")({
-  // A falha da leitura chega à tela como valor, com a causa.
   loader: ({ context: { cliente } }) =>
-    chamar(cliente.bemEstar.questionarioAtivo()),
+    chamar(
+      comPrazo(40_000, "Prazo excedido ao carregar o check-in", (signal) =>
+        cliente.bemEstar.questionarioAtivo(undefined, { signal }),
+      ),
+    ),
   head: () => ({ meta: [{ title: "Check-in de bem-estar · Trilhas" }] }),
   component: TelaCheckin,
 });
@@ -187,10 +191,12 @@ function Formulario({
     setEnviando(true);
     setErro(null);
     const consentimento = await chamar(
-      cliente.privacidade.registrarConsentimento({
-        finalidade: finalidadeCheckinBemEstar,
-        decisao: "concedido",
-      }),
+      comPrazo(40_000, "Prazo excedido ao registrar consentimento", (signal) =>
+        cliente.privacidade.registrarConsentimento(
+          { finalidade: finalidadeCheckinBemEstar, decisao: "concedido" },
+          { signal },
+        ),
+      ),
     );
     if (!consentimento.ok) {
       setEnviando(false);
@@ -200,16 +206,21 @@ function Formulario({
       return;
     }
     const checkin = await chamar(
-      cliente.bemEstar.responderCheckin({
-        questionarioId: questionario.questionario.id,
-        consentimentoId: consentimento.valor.id,
-        respostas: perguntas.flatMap((pergunta) => {
-          const valor = respostas.get(pergunta.id);
-          return valor === undefined
-            ? []
-            : [{ perguntaId: pergunta.id, valor }];
-        }),
-      }),
+      comPrazo(40_000, "Prazo excedido ao enviar o check-in", (signal) =>
+        cliente.bemEstar.responderCheckin(
+          {
+            questionarioId: questionario.questionario.id,
+            consentimentoId: consentimento.valor.id,
+            respostas: perguntas.flatMap((pergunta) => {
+              const valor = respostas.get(pergunta.id);
+              return valor === undefined
+                ? []
+                : [{ perguntaId: pergunta.id, valor }];
+            }),
+          },
+          { signal },
+        ),
+      ),
     );
     setEnviando(false);
     if (!checkin.ok) {

@@ -18,6 +18,7 @@ import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
+import { comPrazo } from "@/lib/prazo";
 import { EsqueletoIngresso } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
 
@@ -32,8 +33,16 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
   },
   loader: async ({ context: { cliente }, params }) => {
     const [detalhe, ingresso] = await Promise.all([
-      chamar(cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId })),
-      chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
+      chamar(
+        comPrazo(40_000, "Prazo excedido ao carregar o evento", (signal) =>
+          cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }, { signal }),
+        ),
+      ),
+      chamar(
+        comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
+          cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId }, { signal }),
+        ),
+      ),
     ]);
     if (!detalhe.ok && detalhe.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
@@ -121,10 +130,12 @@ function LeitorQrSala({ sessao }: { sessao: SessaoAoVivo }) {
     // Toda falha do registro termina a leitura em "falhou" com a causa, em
     // vez de deixar a tela em "lendo" (§2.5).
     const resultado = await chamar(
-      cliente.eventosAoVivo.registrarPresencaQr({
-        sessaoId: sessao.id,
-        codigoQr: codigo.data,
-      }),
+      comPrazo(40_000, "Prazo excedido ao registrar presença", (signal) =>
+        cliente.eventosAoVivo.registrarPresencaQr(
+          { sessaoId: sessao.id, codigoQr: codigo.data },
+          { signal },
+        ),
+      ),
     );
     setLeitura(
       resultado.ok

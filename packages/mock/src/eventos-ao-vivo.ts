@@ -43,6 +43,44 @@ import {
 const MINUTO = 60_000;
 const PERIODO_QR = 3 * MINUTO;
 
+const apresentarEvento = (evento: EventoMock["resumo"]) => ({
+  id: evento.id,
+  jornadaId: evento.jornadaId,
+  titulo: evento.titulo,
+  inicio: evento.inicio,
+  duracaoMinutos: evento.duracaoMinutos,
+  modalidade: evento.modalidade,
+  local: evento.local,
+});
+
+const apresentarSessao = (sessao: SessaoAoVivo) => ({
+  id: sessao.id,
+  eventoId: sessao.eventoId,
+  titulo: sessao.titulo,
+  inicio: sessao.inicio,
+  fim: sessao.fim,
+  jornadaId: sessao.jornadaId,
+  cursoId: sessao.cursoId,
+  aulaId: sessao.aulaId,
+  modalidade: sessao.modalidade,
+  sala: sessao.sala,
+  gravacaoId: sessao.gravacaoId,
+});
+
+const apresentarIngresso = (ingresso: IngressoAoVivo) => ({
+  eventoId: ingresso.eventoId,
+  codigoQr: ingresso.codigoQr,
+  confirmadoEm: ingresso.confirmadoEm,
+  credenciadoEm: ingresso.credenciadoEm,
+});
+
+const apresentarPresenca = (presenca: PresencaAoVivo) => ({
+  sessaoId: presenca.sessaoId,
+  registradaEm: presenca.registradaEm,
+  origem: presenca.origem,
+  duracaoSegundos: presenca.duracaoSegundos,
+});
+
 export type FatoEventosAoVivo =
   | {
       tipo: "evento.agendado";
@@ -242,7 +280,7 @@ export const criarMockEventosAoVivo = (
       ) {
         atual.presenca = { ...atual.presenca, duracaoSegundos };
       }
-      return atual.presenca;
+      return apresentarPresenca(atual.presenca);
     }
     const presenca: PresencaAoVivo = {
       sessaoId: sessao.id,
@@ -257,7 +295,7 @@ export const criarMockEventosAoVivo = (
       agora,
       { eventoId, jornadaId, cursoId, aulaId, usuarioId },
     );
-    return presenca;
+    return apresentarPresenca(presenca);
   };
 
   const qrDaSala = (
@@ -303,7 +341,7 @@ export const criarMockEventosAoVivo = (
             yield* autorizarAlvo(context, input.empresaId, errors);
             return eventos
               .filter(({ empresaId }) => empresaId === input.empresaId)
-              .map(({ resumo }) => resumo)
+              .map(({ resumo }) => apresentarEvento(resumo))
               .filter((resumo) => !eventoEncerrado(resumo, agoraMs))
               .sort(ordenar);
           }
@@ -315,7 +353,7 @@ export const criarMockEventosAoVivo = (
             errors.NAO_ENCONTRADO,
           );
           return visiveis
-            .map(({ evento }) => evento.resumo)
+            .map(({ evento }) => apresentarEvento(evento.resumo))
             .filter((resumo) => !eventoEncerrado(resumo, agoraMs))
             .sort(ordenar);
         }),
@@ -335,7 +373,7 @@ export const criarMockEventosAoVivo = (
             );
             return paginar(
               visiveis
-                .map(({ evento }) => evento.resumo)
+                .map(({ evento }) => apresentarEvento(evento.resumo))
                 .filter((resumo) => eventoEncerrado(resumo, agoraMs)),
               (resumo) => ({ instante: resumo.inicio, id: resumo.id }),
               input,
@@ -350,7 +388,7 @@ export const criarMockEventosAoVivo = (
             return yield* Effect.fail(errors.SEM_PERMISSAO());
           return eventos
             .filter(({ empresaId }) => empresaId === context.empresaId)
-            .map(({ resumo }) => resumo)
+            .map(({ resumo }) => apresentarEvento(resumo))
             .sort(ordenar);
         }),
       ),
@@ -382,8 +420,10 @@ export const criarMockEventosAoVivo = (
           if (dados === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());
           return {
-            ...dados.evento.resumo,
-            sessoes: dados.sessoes.map(({ sessao }) => sessao).sort(ordenar),
+            ...apresentarEvento(dados.evento.resumo),
+            sessoes: dados.sessoes
+              .map(({ sessao }) => apresentarSessao(sessao))
+              .sort(ordenar),
           };
         }),
       ),
@@ -403,7 +443,7 @@ export const criarMockEventosAoVivo = (
               tipo: "evento.agendado",
               payload: resumo,
             });
-            return resumo;
+            return apresentarEvento(resumo);
           }),
         ),
     ),
@@ -421,7 +461,7 @@ export const criarMockEventosAoVivo = (
               gravacaoId: null,
             };
             sessoes.push({ empresaId, sessao, link });
-            return sessao;
+            return apresentarSessao(sessao);
           }),
         ),
     ),
@@ -442,7 +482,7 @@ export const criarMockEventosAoVivo = (
             if (dados === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             const existente = ingressoDe(context, eventoId);
-            if (existente !== undefined) return existente;
+            if (existente !== undefined) return apresentarIngresso(existente);
             const agora = new Date();
             const { jornadaId } = dados.evento.resumo;
             if (eventoEncerrado(dados.evento.resumo, agora.getTime()))
@@ -461,7 +501,7 @@ export const criarMockEventosAoVivo = (
               tipo: "inscricao.confirmada",
               payload: { eventoId, jornadaId, usuarioId },
             });
-            return ingresso;
+            return apresentarIngresso(ingresso);
           }),
         ),
     ),
@@ -482,7 +522,7 @@ export const criarMockEventosAoVivo = (
             const ingresso = ingressoDe(context, input.eventoId);
             if (ingresso === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
-            return ingresso;
+            return apresentarIngresso(ingresso);
           }),
         ),
     ),
@@ -505,7 +545,7 @@ export const criarMockEventosAoVivo = (
                 credenciadoEm: new Date().toISOString(),
               };
             }
-            return registro.ingresso;
+            return apresentarIngresso(registro.ingresso);
           }),
         ),
     ),
@@ -642,7 +682,8 @@ export const criarMockEventosAoVivo = (
             const item = sessaoDaEmpresa(input.empresaId, input.sessaoId);
             if (item === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
-            if (item.sessao.gravacaoId === input.arquivoId) return item.sessao;
+            if (item.sessao.gravacaoId === input.arquivoId)
+              return apresentarSessao(item.sessao);
             const sessao = { ...item.sessao, gravacaoId: input.arquivoId };
             item.sessao = sessao;
             const {
@@ -665,7 +706,7 @@ export const criarMockEventosAoVivo = (
                 arquivoId: input.arquivoId,
               },
             });
-            return sessao;
+            return apresentarSessao(sessao);
           }),
         ),
     ),

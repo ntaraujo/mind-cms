@@ -16,14 +16,14 @@ import type {
 } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
-import {
-  primeiraPaginaAvisos,
-  type OperacaoAviso,
-  type ProjecaoNotificacoes,
+import type {
+  OperacaoAviso,
+  ProjecaoNotificacoes,
 } from "@/componentes/projecao-notificacoes";
 import { chamar } from "@/contrato/erros";
 import { formatarDataCurta } from "@/lib/formato";
 import { executarNaTela, motivoDe } from "@/lib/operacao-tela";
+import { comPrazo } from "@/lib/prazo";
 
 const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 
@@ -57,7 +57,7 @@ export const useAvisos = (
   const {
     projecao,
     receber,
-    receberCaixa,
+    tentarNovamente,
     registrarFalhaAcao,
     iniciarOperacao,
     finalizarOperacao,
@@ -75,7 +75,12 @@ export const useAvisos = (
     await executarNaTela(
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
+          comPrazo(40_000, "Prazo excedido ao marcar o aviso", (signal) =>
+            cliente.notificacoes.marcarLida(
+              { notificacaoId: notificacao.id },
+              { signal },
+            ),
+          ),
         );
         if (!resultado.ok) {
           registrarFalhaAcao(
@@ -83,7 +88,7 @@ export const useAvisos = (
           );
           return;
         }
-        receber(resultado.valor);
+        receber(resultado.valor, "acao");
       },
       (falha) =>
         registrarFalhaAcao(
@@ -102,7 +107,12 @@ export const useAvisos = (
     await executarNaTela(
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
+          comPrazo(100_000, "Prazo excedido ao confirmar presença", (signal) =>
+            cliente.notificacoes.acaoRapida(
+              { notificacaoId: notificacao.id },
+              { signal },
+            ),
+          ),
         );
         if (!resultado.ok) {
           registrarFalhaAcao(
@@ -110,7 +120,7 @@ export const useAvisos = (
           );
           return;
         }
-        receber(resultado.valor);
+        receber(resultado.valor, "acao");
       },
       (falha) =>
         registrarFalhaAcao(
@@ -125,23 +135,18 @@ export const useAvisos = (
     if (!iniciarOperacao(operacao)) return;
     await executarNaTela(
       async () => {
-        const resultado = await chamar(cliente.notificacoes.marcarTodasLidas());
+        const resultado = await chamar(
+          comPrazo(30_000, "Prazo excedido ao marcar avisos", (signal) =>
+            cliente.notificacoes.marcarTodasLidas(undefined, { signal }),
+          ),
+        );
         if (!resultado.ok) {
           registrarFalhaAcao(
             `Não conseguimos marcar como lidos: ${resultado.mensagem}`,
           );
           return;
         }
-        const caixa = await chamar(
-          cliente.notificacoes.caixa(primeiraPaginaAvisos),
-        );
-        if (!caixa.ok) {
-          registrarFalhaAcao(
-            `Marcamos tudo como lido, mas não conseguimos reler a lista: ${caixa.mensagem}`,
-          );
-          return;
-        }
-        receberCaixa(caixa.valor);
+        tentarNovamente();
       },
       (falha) =>
         registrarFalhaAcao(

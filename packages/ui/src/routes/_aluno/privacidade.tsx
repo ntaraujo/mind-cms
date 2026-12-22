@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Download, LoaderCircle, PencilLine, Trash2 } from "lucide-react";
 
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/componentes/ui/dialog";
 import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
 import { executar as executarChamada } from "@/lib/chamada";
@@ -35,23 +36,23 @@ export const Route = createFileRoute("/_aluno/privacidade")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    // A falha de qualquer leitura chega à tela como valor, com a causa.
     const leitura = await resultadoDe(() =>
-      Promise.all([
-        cliente.privacidade.minhaPrivacidade(),
-        cliente.privacidade.meusPedidos({
-          limite: TAMANHO_PAGINA,
-          cursor: null,
-        }),
-        cliente.recomendacao.perfilInicial(),
-        cliente.notificacoes.preferencias(),
-        cliente.recomendacao.inicio(),
-        cliente.conteudo.catalogo(),
-      ]),
+      comPrazo(40_000, "Prazo excedido ao carregar a privacidade", (signal) =>
+        Promise.all([
+          cliente.privacidade.minhaPrivacidade(undefined, { signal }),
+          cliente.privacidade.meusPedidos(
+            { limite: TAMANHO_PAGINA, cursor: null },
+            { signal },
+          ),
+          cliente.recomendacao.perfilInicial(undefined, { signal }),
+          cliente.notificacoes.preferencias(undefined, { signal }),
+          cliente.recomendacao.inicio(undefined, { signal }),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+      ),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
-    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
-      leitura.valor;
+    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] = leitura.valor;
     return {
       ok: true,
       perfil: acesso.perfil,
@@ -169,7 +170,7 @@ function PrivacidadeCarregada({
     dados,
     pedidos,
     perfilInicial,
-    preferencias,
+    preferencias: preferenciasIniciais,
     inicio,
     catalogo,
   } = carga;
@@ -182,7 +183,10 @@ function PrivacidadeCarregada({
       ),
     ),
   );
-  const router = useRouter();
+  const [preferencias, setPreferencias] = useState(preferenciasIniciais);
+  const [consentimentos, setConsentimentos] = useState(dados.consentimentos);
+  useEffect(() => setPreferencias(preferenciasIniciais), [preferenciasIniciais]);
+  useEffect(() => setConsentimentos(dados.consentimentos), [dados.consentimentos]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -203,7 +207,6 @@ function PrivacidadeCarregada({
       return;
     }
     setAviso(sucesso);
-    await router.invalidate();
   };
 
   const mudarConsentimento = (consentimento: Consentimento, valor: boolean) =>
@@ -211,17 +214,27 @@ function PrivacidadeCarregada({
       `consentimento:${consentimento.finalidade}`,
       async () => {
         const resultado = await chamar(
-          cliente.privacidade.registrarConsentimento({
-            finalidade: consentimento.finalidade,
-            decisao: valor ? "concedido" : "revogado",
-          }),
+          comPrazo(40_000, "Prazo excedido ao registrar consentimento", (signal) =>
+            cliente.privacidade.registrarConsentimento(
+              {
+                finalidade: consentimento.finalidade,
+                decisao: valor ? "concedido" : "revogado",
+              },
+              { signal },
+            ),
+          ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos registrar: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos registrar: ${resultado.mensagem}`,
+          };
+        setConsentimentos((atuais) =>
+          atuais.map((item) =>
+            item.finalidade === resultado.valor.finalidade ? resultado.valor : item,
+          ),
+        );
+        return { ok: true };
       },
       valor
         ? `Consentimento para ${nomeDaFinalidade(consentimento.finalidade)} concedido.`
@@ -236,17 +249,20 @@ function PrivacidadeCarregada({
       `preferencia:${chave}`,
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.ajustarPreferencias({
-            ...preferencias,
-            [chave]: valor,
-          }),
+          comPrazo(40_000, "Prazo excedido ao salvar preferências", (signal) =>
+            cliente.notificacoes.ajustarPreferencias(
+              { ...preferencias, [chave]: valor },
+              { signal },
+            ),
+          ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos salvar: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos salvar: ${resultado.mensagem}`,
+          };
+        setPreferencias(resultado.valor);
+        return { ok: true };
       },
       "Preferências de aviso salvas.",
     );
@@ -256,14 +272,20 @@ function PrivacidadeCarregada({
       `pedido:${tipo}`,
       async () => {
         const resultado = await chamar(
-          cliente.privacidade.criarPedidoTitular({ tipo }),
+          comPrazo(40_000, "Prazo excedido ao registrar o pedido", (signal) =>
+            cliente.privacidade.criarPedidoTitular({ tipo }, { signal }),
+          ),
         );
-        return resultado.ok
-          ? { ok: true }
-          : {
-              ok: false,
-              mensagem: `Não conseguimos abrir o pedido: ${resultado.mensagem}`,
-            };
+        if (!resultado.ok)
+          return {
+            ok: false,
+            mensagem: `Não conseguimos abrir o pedido: ${resultado.mensagem}`,
+          };
+        listaPedidos.setItens((atuais) => [
+          resultado.valor,
+          ...atuais.filter((pedido) => pedido.id !== resultado.valor.id),
+        ]);
+        return { ok: true };
       },
       `Pedido aberto: ${rotuloPedido[tipo]}. O prazo aparece na lista abaixo.`,
     );
@@ -411,13 +433,13 @@ function PrivacidadeCarregada({
         descricao="Dados sensíveis só são guardados com a sua autorização. Desligar para de guardar as respostas novas."
       >
         <Card className="gap-0 py-2">
-          {dados.consentimentos.length === 0 ? (
+          {consentimentos.length === 0 ? (
             <p className="py-3">
               Nada autorizado por enquanto. O check-in de bem-estar pede a sua
               autorização quando você responde.
             </p>
           ) : (
-            dados.consentimentos.map((consentimento) => (
+            consentimentos.map((consentimento) => (
               <LinhaInterruptor
                 key={consentimento.finalidade}
                 titulo={nomeDaFinalidade(consentimento.finalidade)}

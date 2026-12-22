@@ -12,13 +12,20 @@ export const mascararFonteTutorMock = (fonte: FonteTutor): FonteTutor => {
   const trecho = aplicarMascaramento(fonte.trecho).saida.texto;
   if (fonte.tipo === "documento") {
     return {
-      ...fonte,
+      tipo: fonte.tipo,
+      documentoId: fonte.documentoId,
       titulo,
       trecho,
       secao: aplicarMascaramento(fonte.secao).saida.texto,
     };
   }
-  return { ...fonte, titulo, trecho };
+  return {
+    tipo: fonte.tipo,
+    aulaId: fonte.aulaId,
+    href: fonte.href,
+    titulo,
+    trecho,
+  };
 };
 
 const linhas = (no: NoTexto) =>

@@ -496,6 +496,19 @@ export const criarMockPrivacidade = (
           }),
         ),
       );
+
+  const apresentarPedido = (pedido: PedidoTitular) => ({
+    id: pedido.id,
+    empresaId: pedido.empresaId,
+    usuarioId: pedido.usuarioId,
+    tipo: pedido.tipo,
+    estado: pedido.estado,
+    criadoEm: pedido.criadoEm,
+    prazoEm: pedido.prazoEm,
+    atendidoEm: pedido.atendidoEm,
+    atendidoPor: pedido.atendidoPor,
+  });
+
   const router = {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver.servico),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
@@ -571,7 +584,7 @@ export const criarMockPrivacidade = (
             prazoEm: pedido.prazoEm,
           },
         });
-        return pedido;
+        return apresentarPedido(pedido);
       },
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
@@ -712,7 +725,7 @@ export const criarMockPrivacidade = (
                 confirmado.atendidoEm === null
               )
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return confirmado;
+              return apresentarPedido(confirmado);
             }
             const atual = pedidos().get(input.pedidoId);
             if (atual === undefined)
@@ -737,7 +750,7 @@ export const criarMockPrivacidade = (
                 atendidoEm: novo.atendidoEm,
               },
             });
-            return novo;
+            return apresentarPedido(novo);
           }),
         ),
     ),
@@ -888,16 +901,20 @@ export const criarMockPrivacidade = (
         if (ultimas.has(decisao.finalidade)) continue;
         ultimas.set(decisao.finalidade, projetarConsentimento(decisao));
       }
-      return { consentimentos: [...ultimas.values()] };
+      return {
+        consentimentos: [...ultimas.values()].map(projetarConsentimento),
+      };
     }),
     meusPedidos: rotas.meusPedidos.handler(({ context, input }) => {
       auditar(context, "leitura_sensivel", "privacidade.meusPedidos");
       return paginar(
-        [...pedidos().values()].filter(
-          (item) =>
-            item.usuarioId === context.usuarioId &&
-            item.empresaId === context.empresaId,
-        ),
+        [...pedidos().values()]
+          .filter(
+            (item) =>
+              item.usuarioId === context.usuarioId &&
+              item.empresaId === context.empresaId,
+          )
+          .map(apresentarPedido),
         (pedido) => ({ instante: pedido.criadoEm, id: pedido.id }),
         input,
       );

@@ -67,11 +67,30 @@ export const trechoRespostaTutorSchema = z.strictObject({
 });
 export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
 
+export const apresentarTrechoTutor = ({ texto, fontes }: TrechoRespostaTutor) => ({
+  texto,
+  fontes: fontes.map((fonte) => {
+    const { titulo, trecho } = fonte;
+    if (fonte.tipo === "aula") {
+      const { aulaId, href } = fonte;
+      return { tipo: fonte.tipo, titulo, trecho, aulaId, href };
+    }
+    const { documentoId, secao } = fonte;
+    return { tipo: fonte.tipo, titulo, trecho, documentoId, secao };
+  }),
+});
+
 export const desfechoTutorSchema = z.enum(["resposta", "sem_base", "crise"]);
 export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
 
 export const textoTutorSemBase =
   "Não encontrei, nos trechos consultados das fontes liberadas para você, base para responder a essa pergunta.";
+
+export const textoTutorCrise =
+  "Sinto muito que esteja passando por isso. Obrigado por contar. Você está pensando em se machucar ou em morrer? " +
+  "Se você já se machucou ou corre risco agora, ligue para o SAMU (192) ou procure um pronto-socorro. " +
+  "Se puder, peça que alguém de confiança fique com você. O CVV atende pelo 188, gratuitamente, 24 horas por dia, " +
+  "e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
 
 export const faseTutorSchema = z.enum([
   "mascara",
@@ -147,19 +166,22 @@ export type MensagemTutor = z.infer<typeof mensagemTutorSchema>;
 
 /** Quantas trocas anteriores da conversa vão junto com a pergunta. */
 export const turnosHistoricoTutor = 6;
+export const perguntasTutorPorMinuto = 10;
+export const limitePerguntaTutor = 4_000;
+export const limiteRespostaHistoricoTutor = 8_000;
 
 /**
  * Uma troca anterior da conversa, guardada só na memória da tela e enviada
  * com a próxima pergunta. Vem do aparelho: o servidor mascara de novo.
  */
 export const turnoTutorSchema = z.strictObject({
-  pergunta: z.string().trim().min(1).max(4_000),
-  resposta: z.string().trim().min(1).max(8_000),
+  pergunta: z.string().trim().min(1).max(limitePerguntaTutor),
+  resposta: z.string().trim().min(1).max(limiteRespostaHistoricoTutor),
 });
 export type TurnoTutor = z.infer<typeof turnoTutorSchema>;
 
 export const perguntarTutorSchema = z.strictObject({
-  texto: z.string().trim().min(1).max(4_000),
+  texto: z.string().trim().min(1).max(limitePerguntaTutor),
   aulaId: aulaIdSchema.nullable(),
   conversaId: conversaTutorIdSchema.nullable(),
   /** Da troca mais antiga para a mais recente. */

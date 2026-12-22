@@ -22,6 +22,7 @@ import { Label } from "@/componentes/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { resultadoDe } from "@/lib/operacao-tela";
 import { marcarPerfilInicialPulado } from "@/lib/perfil-inicial-pulado";
@@ -32,13 +33,15 @@ export const Route = createFileRoute("/_foco/perfil-inicial")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    // A falha de qualquer leitura chega à tela como valor, com a causa.
-    const leitura = await resultadoDe(() =>
-      Promise.all([
-        cliente.recomendacao.perfilInicial(),
-        cliente.conteudo.catalogo(),
-      ]),
-    );
+    const leitura = await resultadoDe(() => comPrazo(
+      40_000,
+      "Prazo excedido ao carregar o perfil",
+      (signal) =>
+        Promise.all([
+          cliente.recomendacao.perfilInicial(undefined, { signal }),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+    ));
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const [perfilInicial, catalogo] = leitura.valor;
     return {
@@ -315,7 +318,9 @@ function PerfilInicialCarregado({ dados }: { dados: DadosPerfilInicial }) {
     setEnviando(true);
     setErro(null);
     const meta = await chamar(
-      cliente.progresso.definirMetaSemanal({ aulasPorSemana }),
+      comPrazo(40_000, "Prazo excedido ao salvar a meta semanal", (signal) =>
+        cliente.progresso.definirMetaSemanal({ aulasPorSemana }, { signal }),
+      ),
     );
     if (!meta.ok) {
       setEnviando(false);
@@ -323,12 +328,12 @@ function PerfilInicialCarregado({ dados }: { dados: DadosPerfilInicial }) {
       return;
     }
     const perfil = await chamar(
-      cliente.recomendacao.responderPerfilInicial({
-        cargo: cargo.trim(),
-        lidera,
-        objetivos,
-        desafio: textoDesafio,
-      }),
+      comPrazo(40_000, "Prazo excedido ao salvar o perfil", (signal) =>
+        cliente.recomendacao.responderPerfilInicial(
+          { cargo: cargo.trim(), lidera, objetivos, desafio: textoDesafio },
+          { signal },
+        ),
+      ),
     );
     setEnviando(false);
     if (!perfil.ok) {

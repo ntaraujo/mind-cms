@@ -178,9 +178,15 @@ export const criarMockBemEstar = (
               const checkin = meus.find(
                 (item) => item.registro.momento === momento,
               );
-              return checkin === undefined
-                ? null
-                : { ...checkin.registro, resultados: checkin.resultados };
+              if (checkin === undefined) return null;
+              const { id, respondidoEm } = checkin.registro;
+              const { flow, focus, mastery } = checkin.resultados;
+              return {
+                id,
+                momento,
+                respondidoEm,
+                resultados: { flow, focus, mastery },
+              };
             };
             return { inicial: ponto("inicial"), final: ponto("final") };
           }),
@@ -232,7 +238,21 @@ export const criarMockBemEstar = (
               ? ({ estado: "em_dia" } as const)
               : ({
                   estado: "pendente",
-                  questionario,
+                  questionario: {
+                    id: questionario.id,
+                    titulo: questionario.titulo,
+                    perguntas: questionario.perguntas.map((pergunta) => ({
+                      id: pergunta.id,
+                      texto: pergunta.texto,
+                      pilar: pergunta.pilar,
+                      escala: {
+                        minimo: pergunta.escala.minimo,
+                        maximo: pergunta.escala.maximo,
+                        rotuloMinimo: pergunta.escala.rotuloMinimo,
+                        rotuloMaximo: pergunta.escala.rotuloMaximo,
+                      },
+                    })),
+                  },
                   momento: pendente.momento,
                 } as const);
           }),
@@ -368,7 +388,8 @@ export const criarMockBemEstar = (
                 }),
               );
             }
-            return resultado.resultado;
+            const { id, momento, respondidoEm } = resultado.resultado;
+            return { id, momento, respondidoEm };
           }),
         ),
     ),

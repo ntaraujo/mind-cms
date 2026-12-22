@@ -492,6 +492,40 @@ export const criarMockNotificacoes = (
     return ultimo === undefined ? null : ultimo.id;
   };
 
+  const apresentarPreferencias = (preferencias: PreferenciasNotificacao) => ({
+    evento: preferencias.evento,
+    lembrete_reflexao: preferencias.lembrete_reflexao,
+    prioridade: preferencias.prioridade,
+  });
+
+  const apresentarDestino = (destino: Notificacao["destino"]) => {
+    switch (destino.tipo) {
+      case "evento":
+        return { tipo: destino.tipo, eventoId: destino.eventoId };
+      case "aula":
+        return { tipo: destino.tipo, aulaId: destino.aulaId };
+      case "curso":
+        return { tipo: destino.tipo, cursoId: destino.cursoId };
+    }
+  };
+
+  const apresentarAviso = (aviso: Notificacao) => ({
+    id: aviso.id,
+    tipo: aviso.tipo,
+    titulo: aviso.titulo,
+    texto: aviso.texto,
+    criadaEm: aviso.criadaEm,
+    lidaEm: aviso.lidaEm,
+    destino: apresentarDestino(aviso.destino),
+    acaoRapida:
+      aviso.acaoRapida === null
+        ? null
+        : {
+            tipo: aviso.acaoRapida.tipo,
+            eventoId: aviso.acaoRapida.eventoId,
+          },
+  });
+
   const marcar = (contexto: ContextoAutenticado, notificacao: Notificacao) => {
     const caixa = caixaDe(contexto.empresaId, contexto.usuarioId);
     const indice = caixa.itens.findIndex((item) => item.id === notificacao.id);
@@ -500,7 +534,7 @@ export const criarMockNotificacoes = (
         ? { ...notificacao, lidaEm: new Date().toISOString() }
         : notificacao;
     caixa.itens[indice] = atualizada;
-    return atualizada;
+    return apresentarAviso(atualizada);
   };
 
   const rotas = contrato.notificacoes;
@@ -535,15 +569,19 @@ export const criarMockNotificacoes = (
           return { aparelhoId: id };
         },
       ),
-      caixa: autenticada(rotas.caixa).handler(({ context, input }) => ({
-        naoLidas: naoLidas(context),
-        cursor: ultimoId(context),
-        ...paginar(
+      caixa: autenticada(rotas.caixa).handler(({ context, input }) => {
+        const pagina = paginar(
           caixaDe(context.empresaId, context.usuarioId).itens,
           (item) => ({ instante: item.criadaEm, id: item.id }),
           input,
-        ),
-      })),
+        );
+        return {
+          naoLidas: naoLidas(context),
+          cursor: ultimoId(context),
+          itens: pagina.itens.map(apresentarAviso),
+          proximoCursor: pagina.proximoCursor,
+        };
+      }),
       marcarLida: autenticada(rotas.marcarLida).handler(
         ({ context, input, errors }) =>
           Effect.runPromise(
@@ -599,17 +637,16 @@ export const criarMockNotificacoes = (
                     { signal: sinal },
                   ),
                 catch: (erro) => {
-                  if (
-                    erro instanceof ORPCError &&
-                    erro.code === "NAO_ENCONTRADO"
-                  )
+                  if (!(erro instanceof ORPCError))
+                    return new FalhaConfirmacaoPresenca({ causa: erro });
+                  if (erro.code === "NAO_ENCONTRADO")
                     return errors.NAO_ENCONTRADO({ cause: erro });
-                  if (erro instanceof ORPCError && erro.code === "CONFLITO")
+                  if (erro.code === "CONFLITO")
                     return errors.CONFLITO({
                       message: erro.message,
                       cause: erro,
                     });
-                  return new FalhaConfirmacaoPresenca({ causa: erro });
+                  return erro;
                 },
               }).pipe(
                 Effect.timeoutOrElse({
@@ -633,12 +670,15 @@ export const criarMockNotificacoes = (
       ),
       preferencias: autenticada(rotas.preferencias).handler(
         ({ context }) =>
-          caixaDe(context.empresaId, context.usuarioId).preferencias,
+          apresentarPreferencias(
+            caixaDe(context.empresaId, context.usuarioId).preferencias,
+          ),
       ),
       ajustarPreferencias: autenticada(rotas.ajustarPreferencias).handler(
         ({ context, input }) => {
-          caixaDe(context.empresaId, context.usuarioId).preferencias = input;
-          return input;
+          caixaDe(context.empresaId, context.usuarioId).preferencias =
+            apresentarPreferencias(input);
+          return apresentarPreferencias(input);
         },
       ),
       acompanhar: autenticada(rotas.acompanhar).handler(
@@ -655,7 +695,7 @@ export const criarMockNotificacoes = (
           >((fila) =>
             Effect.gen(function* () {
               const ouvinte = (notificacao: Notificacao) => {
-                Queue.offerUnsafe(fila, notificacao);
+                Queue.offerUnsafe(fila, apresentarAviso(notificacao));
               };
               yield* Effect.acquireRelease(
                 Effect.sync(() => {
@@ -692,7 +732,7 @@ export const criarMockNotificacoes = (
                   }),
                 );
               for (const item of itens.slice(indice + 1))
-                Queue.offerUnsafe(fila, item);
+                Queue.offerUnsafe(fila, apresentarAviso(item));
             }),
           );
           return streamToEventIterator(Stream.toReadableStream(avisos));

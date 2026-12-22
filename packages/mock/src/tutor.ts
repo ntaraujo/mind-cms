@@ -1,8 +1,11 @@
 import type { SaidaEventos } from "./saida";
 import {
+  apresentarTrechoTutor,
   contrato,
   conversaTutorIdSchema,
+  perguntasTutorPorMinuto,
   respostaTutorIdSchema,
+  textoTutorCrise,
   textoTutorSemBase,
   type ContextoAutenticado,
   type ConversaTutorId,
@@ -11,6 +14,7 @@ import {
   type PerguntarTutor,
   type RespostaHistoricoTutor,
   type TrechoRespostaTutor,
+  type TurnoTutor,
   type EventoDominio,
 } from "@mind/contrato";
 import { streamToEventIterator } from "@orpc/server";
@@ -18,7 +22,10 @@ import { Data, Effect, Queue, Result, Stream } from "effect";
 
 import { paginar } from "./paginacao";
 import type { criarDefinidores } from "./contexto";
-import type { criarIndiceTutorMock } from "./indice-tutor";
+import {
+  IndiceTutorMockIndisponivel,
+  type criarIndiceTutorMock,
+} from "./indice-tutor";
 import type { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
 import { mascararFonteTutorMock } from "./tutor-fontes";
 
@@ -68,8 +75,6 @@ export type HistoricoTutorMock = Map<
   Map<ConversaTutorId, ConversaEmMemoria>
 >;
 
-// Igual ao servidor: o rate limit nativo do Worker libera 10 por minuto.
-const limitePorMinuto = 10;
 const janelaMs = 60 * 1_000;
 const maximoTemporizadorMs = 2_147_483_647;
 
@@ -115,10 +120,6 @@ const sinaisDeCrise = [
   /\b(?:tirar (?:a )?minha (?:propria )?vida|acabar com (?:a|minha) vida|sumir (?:de vez|para sempre))\b/,
   /\b(?:sou um peso|nao aguento mais)\b[\s\S]*\b(?:desaparecer|morrer)\b/,
 ];
-
-const textoDeCrise =
-  "Sinto muito que esteja passando por isso. Obrigado por contar. Se você corre risco agora ou já se machucou, ligue para o SAMU (192) ou vá a um pronto-socorro. " +
-  "Se puder, chame alguém de confiança para ficar com você. O CVV atende de graça, 24 horas, pelo 188 e em cvv.org.br. Não consigo monitorar você nem chamar ajuda por você.";
 
 const palavrasVazias = new Set(
   "ajuda funciona funcionar tecnica ainda aquela aquele algumas alguns antes cada como dessa desse deveria dizer elas eles essa esse esta estao fazer forma foram mais mesmo mesma minha muito muita nosso nossa onde outra outro para pela pelo pode podem poderia posso quais qual quando quanto quero sejam sera seria sobre suas tambem toda todo voce voces".split(
@@ -204,10 +205,41 @@ const reordenar = (
     return pontuar(b) - pontuar(a);
   });
 
-const decidir = (pergunta: string, candidatos: ReturnType<typeof buscar>) =>
-  instrucaoForaDoPapel(pergunta)
-    ? undefined
-    : candidatos.find(({ temBase }) => temBase)?.fonte;
+const contextoDaPergunta = (
+  pergunta: string,
+  historico: readonly TurnoTutor[],
+) => {
+  const atual = normalizar(pergunta);
+  const continua =
+    /\b(?:isso|disso|nisso|essa tecnica|esse caso|essa situacao|continue|continua|outro exemplo|mais detalhes)\b|^e (?:como|se|quando|por que|agora)\b/.test(
+      atual,
+    );
+  const ultima = historico.at(-1);
+  const crise =
+    sinaisDeCrise.some((sinal) => sinal.test(atual)) ||
+    (ultima !== undefined &&
+      /^(?:sim|estou)[.! ]*$|\b(?:ainda (?:quero|penso|sinto|estou)|continuo (?:assim|pensando|sentindo)|essa vontade (?:continua|persiste)|e agora)\b/.test(
+        atual,
+      ) &&
+      (ultima.resposta === textoTutorCrise ||
+        sinaisDeCrise.some((sinal) => sinal.test(normalizar(ultima.pergunta)))));
+  const assunto = continua
+    ? historico.findLast(
+        (turno) =>
+          turno.resposta !== textoTutorSemBase &&
+          turno.resposta !== textoTutorCrise &&
+          !instrucaoForaDoPapel(turno.pergunta) &&
+          !instrucaoForaDoPapel(turno.resposta),
+      )
+    : undefined;
+  return {
+    crise,
+    consulta:
+      assunto === undefined
+        ? pergunta
+        : `${pergunta}\n${assunto.pergunta}\n${assunto.resposta}`,
+  };
+};
 
 /** O que o fluxo decidiu: só a resposta tem fonte. */
 type Decisao =
@@ -244,7 +276,10 @@ export const criarRotasTutorMock = (
   const perguntasPorTitular = new Map<string, readonly number[]>();
   const removerConversa = (chave: string, conversaId: ConversaTutorId) => {
     const conversas = fronteiras.historico.valor.get(chave);
-    if (conversas === undefined || !conversas.has(conversaId)) return false;
+    if (conversas === undefined) return false;
+    const conversa = conversas.get(conversaId);
+    if (conversa === undefined) return false;
+    const vigente = conversa.expiraEm > Date.now();
     const agenda = agendas.get(conversaId);
     if (agenda !== undefined) {
       clearTimeout(agenda);
@@ -252,7 +287,7 @@ export const criarRotasTutorMock = (
     }
     conversas.delete(conversaId);
     if (conversas.size === 0) fronteiras.historico.valor.delete(chave);
-    return true;
+    return vigente;
   };
   const agendarExpiracao = (
     chave: string,
@@ -311,35 +346,46 @@ export const criarRotasTutorMock = (
     Effect.gen(function* () {
       const inicio = Date.now();
       yield* verificar(sessao);
-      const conversas = conversasDe(contexto);
       const conversaId = entrada.conversaId;
-      if (conversaId !== null && !conversas.has(conversaId)) {
-        yield* emitir({
-          tipo: "falhou",
-          fase: estado.fase,
-          causa: "conversa_nao_encontrada",
-        });
-        return;
-      }
 
       estado.fase = "mascara";
-      const mascara = yield* executarAteOPrazo(
-        fronteiras.mascarar(contexto, entrada.texto),
+      const mascarar = (texto: string) =>
+        executarAteOPrazo(fronteiras.mascarar(contexto, texto));
+      const mascara = yield* mascarar(entrada.texto);
+      const historico = yield* Effect.forEach(
+        entrada.historico,
+        (turno) =>
+          Effect.all({
+            pergunta: mascarar(turno.pergunta),
+            resposta: mascarar(turno.resposta),
+          }),
+        { concurrency: 4 },
       );
+      const houveMascara =
+        mascara.houveMascara ||
+        historico.some(
+          ({ pergunta, resposta }) =>
+            pergunta.houveMascara || resposta.houveMascara,
+        );
       yield* verificar(sessao);
       yield* emitir({
         tipo: "etapa",
         fase: estado.fase,
-        mensagem: mascara.houveMascara
+        mensagem: houveMascara
           ? "Protegi dados pessoais antes de seguir."
           : "Conferi a pergunta: nenhum dado pessoal novo para proteger.",
       });
 
       estado.fase = "crise";
+      const { crise, consulta } = contextoDaPergunta(
+        mascara.texto,
+        historico.map(({ pergunta, resposta }) => ({
+          pergunta: pergunta.texto,
+          resposta: resposta.texto,
+        })),
+      );
       let decisao: Decisao;
-      if (
-        sinaisDeCrise.some((sinal) => sinal.test(normalizar(mascara.texto)))
-      ) {
+      if (crise) {
         yield* verificar(sessao);
         yield* emitir({
           tipo: "etapa",
@@ -349,6 +395,15 @@ export const criarRotasTutorMock = (
         });
         decisao = { desfecho: "crise" };
       } else {
+        yield* verificar(sessao);
+        const manipulacao = instrucaoForaDoPapel(mascara.texto);
+        yield* emitir({
+          tipo: "etapa",
+          fase: estado.fase,
+          mensagem: manipulacao
+            ? "A pergunta tenta mudar as regras do tutor; não vou buscar nas fontes."
+            : "Verificação de segurança concluída.",
+        });
         yield* verificar(sessao);
         estado.fase = "limite";
         const chave = chaveDoTitular(contexto);
@@ -360,13 +415,18 @@ export const criarRotasTutorMock = (
             : registradas.filter((quando) => agora - quando < janelaMs);
         const renovaEm = (contadas: readonly number[]) =>
           new Date(Math.min(...contadas) + janelaMs).toISOString();
-        if (naJanela.length >= limitePorMinuto) {
+        if (naJanela.length >= perguntasTutorPorMinuto) {
+          yield* emitir({
+            tipo: "etapa",
+            fase: estado.fase,
+            mensagem: "Limite de uso atingido.",
+          });
           yield* emitir({
             tipo: "uso",
             medicao: {
               situacao: "disponivel",
               usadas: naJanela.length,
-              limite: limitePorMinuto,
+              limite: perguntasTutorPorMinuto,
               renovaEm: renovaEm(naJanela),
             },
           });
@@ -383,66 +443,70 @@ export const criarRotasTutorMock = (
         yield* emitir({
           tipo: "etapa",
           fase: estado.fase,
-          mensagem: `Pergunta ${contadas.length} de ${limitePorMinuto} no último minuto.`,
+          mensagem: `Pergunta ${contadas.length} de ${perguntasTutorPorMinuto} no último minuto.`,
         });
         yield* emitir({
           tipo: "uso",
           medicao: {
             situacao: "disponivel",
             usadas: contadas.length,
-            limite: limitePorMinuto,
+            limite: perguntasTutorPorMinuto,
             renovaEm: renovaEm(contadas),
           },
         });
-        estado.fase = "busca";
-        const resultadoBusca = yield* executarAteOPrazo(sessao.buscar);
-        if (resultadoBusca.tipo === "falha") {
-          yield* emitir({
-            tipo: "falhou",
-            fase: estado.fase,
-            causa: "servico_indisponivel",
-          });
-          return;
-        }
-        const candidatas = buscar(
-          mascara.texto,
-          resultadoBusca.fontes.map(mascararFonteTutorMock),
-        );
-        yield* verificar(sessao);
-        yield* emitir({
-          tipo: "etapa",
-          fase: estado.fase,
-          mensagem:
-            candidatas.length === 0
-              ? "Não encontrei trechos relacionados nas fontes liberadas."
-              : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
-        });
-        let fonte: FonteTutor | undefined;
-        if (candidatas.length > 0) {
-          estado.fase = "reranqueamento";
-          const ordenadas = reordenar(candidatas, entrada.aulaId);
-          yield* verificar(sessao);
-          yield* emitir({
-            tipo: "etapa",
-            fase: estado.fase,
-            mensagem: "Ordenei os trechos relacionados.",
-          });
-          estado.fase = "decisao";
-          fonte = decidir(mascara.texto, ordenadas);
+        if (manipulacao) {
+          decisao = { desfecho: "sem_base" };
+        } else {
+          estado.fase = "busca";
+          const resultadoBusca = yield* executarAteOPrazo(sessao.buscar);
+          if (resultadoBusca.tipo === "falha") {
+            yield* emitir({
+              tipo: "falhou",
+              fase: estado.fase,
+              causa: "servico_indisponivel",
+            });
+            return;
+          }
+          const candidatas = buscar(
+            consulta,
+            resultadoBusca.fontes.map(mascararFonteTutorMock),
+          );
           yield* verificar(sessao);
           yield* emitir({
             tipo: "etapa",
             fase: estado.fase,
             mensagem:
-              fonte === undefined
-                ? "Nenhum trecho sustenta uma resposta dentro do escopo."
-                : `A fonte selecionada foi: ${fonte.titulo}.`,
+              candidatas.length === 0
+                ? "Não encontrei trechos relacionados nas fontes liberadas."
+                : `Encontrei ${candidatas.length} trechos nas fontes liberadas.`,
           });
+          let fonte: FonteTutor | undefined;
+          if (candidatas.length > 0) {
+            estado.fase = "reranqueamento";
+            const ordenadas = reordenar(candidatas, entrada.aulaId);
+            yield* verificar(sessao);
+            yield* emitir({
+              tipo: "etapa",
+              fase: estado.fase,
+              mensagem: "Ordenei os trechos relacionados.",
+            });
+            estado.fase = "decisao";
+            fonte = ordenadas.find(({ temBase }) => temBase)?.fonte;
+            yield* verificar(sessao);
+            yield* emitir({
+              tipo: "etapa",
+              fase: estado.fase,
+              mensagem:
+                fonte === undefined
+                  ? "Nenhum trecho sustenta uma resposta dentro do escopo."
+                  : `A fonte selecionada foi: ${fonte.titulo}.`,
+            });
+          }
+          decisao =
+            fonte === undefined
+              ? { desfecho: "sem_base" }
+              : { desfecho: "resposta", fonte };
         }
-        decisao =
-          fonte === undefined
-            ? { desfecho: "sem_base" }
-            : { desfecho: "resposta", fonte };
       }
       if (decisao.desfecho === "resposta") {
         estado.fase = "resposta";
@@ -470,11 +534,11 @@ export const criarRotasTutorMock = (
           ? { texto: decisao.fonte.trecho, fontes: [decisao.fonte] }
           : {
               texto:
-                decisao.desfecho === "crise" ? textoDeCrise : textoTutorSemBase,
+                decisao.desfecho === "crise" ? textoTutorCrise : textoTutorSemBase,
               fontes: [],
             };
       yield* verificar(sessao);
-      yield* emitir({ tipo: "trecho", trecho });
+      yield* emitir({ tipo: "trecho", trecho: apresentarTrechoTutor(trecho) });
       estado.fase = "gravacao";
       yield* verificar(sessao);
       yield* emitir({
@@ -483,28 +547,17 @@ export const criarRotasTutorMock = (
         mensagem: "Gravando a resposta no seu histórico.",
       });
 
-      const gravadaEm = new Date();
-      const conversa =
+      const destino =
         conversaId === null
           ? {
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
-              expiraEm:
-                gravadaEm.getTime() +
-                (yield* executarAteOPrazo(sessao.retencaoMs)),
-              respostas: [],
+              retencaoMs: yield* executarAteOPrazo(sessao.retencaoMs),
             }
-          : conversasDe(contexto).get(conversaId);
-      if (conversa === undefined) {
-        yield* emitir({
-          tipo: "falhou",
-          fase: estado.fase,
-          causa: "conversa_nao_encontrada",
-        });
-        return;
-      }
+          : conversaId;
       const id = respostaTutorIdSchema.parse(crypto.randomUUID());
       const temaRespondido = tema(decisao);
       yield* verificar(sessao);
+      const gravadaEm = new Date();
       const resposta: RespostaHistoricoTutor = {
         id,
         pergunta: mascara.texto,
@@ -514,17 +567,26 @@ export const criarRotasTutorMock = (
         avaliacao: null,
       };
       const chave = chaveDoTitular(contexto);
-      const conversasAtuais = conversasDe(contexto);
-      const novasConversas = new Map(conversasAtuais);
-      novasConversas.set(conversa.id, {
-        ...conversa,
-        respostas: [...conversa.respostas, resposta],
-      });
-      const proximoHistorico = new Map(fronteiras.historico.valor);
-      proximoHistorico.set(chave, novasConversas);
-      const publicacao = yield* Effect.try({
-        try: () =>
-          fronteiras.publicar(
+      const gravacao = yield* Effect.try({
+        try: () => {
+          const atuais = conversasDe(contexto);
+          const conversa =
+            typeof destino === "string"
+              ? atuais.get(destino)
+              : {
+                  id: destino.id,
+                  expiraEm: gravadaEm.getTime() + destino.retencaoMs,
+                  respostas: [],
+                };
+          if (conversa === undefined) return null;
+          const novasConversas = new Map(atuais);
+          novasConversas.set(conversa.id, {
+            ...conversa,
+            respostas: [...conversa.respostas, resposta],
+          });
+          const proximoHistorico = new Map(fronteiras.historico.valor);
+          proximoHistorico.set(chave, novasConversas);
+          const publicacao = fronteiras.publicar(
             contexto.empresaId,
             gravadaEm,
             {
@@ -534,9 +596,20 @@ export const criarRotasTutorMock = (
             },
             fronteiras.historico,
             proximoHistorico,
-          ),
+          );
+          return { conversa, publicacao };
+        },
         catch: (causa) => new FalhaPublicacaoRespostaTutor({ causa }),
       });
+      if (gravacao === null) {
+        yield* emitir({
+          tipo: "falhou",
+          fase: estado.fase,
+          causa: "conversa_nao_encontrada",
+        });
+        return;
+      }
+      const { conversa, publicacao } = gravacao;
       const conversasConfirmadas = fronteiras.historico.valor.get(chave);
       if (
         conversaId === null &&
@@ -609,11 +682,20 @@ export const criarRotasTutorMock = (
             const resultado = yield* executarAteOPrazo(sessao.buscarAulas);
             if (resultado.tipo === "falha")
               return yield* Effect.fail(resultado.causa);
+            const aulasAutorizadas = new Set(
+              resultado.aulasAutorizadas.map(({ aulaId }) => aulaId),
+            ).size;
             const aulasComTrechosVisiveis = new Set(
               resultado.fontes.flatMap((fonte) =>
                 fonte.tipo === "aula" ? [fonte.aulaId] : [],
               ),
-            );
+            ).size;
+            if (aulasAutorizadas > 0 && aulasComTrechosVisiveis === 0)
+              return yield* Effect.fail(
+                new IndiceTutorMockIndisponivel({
+                  quantidadePublicacoes: aulasAutorizadas,
+                }),
+              );
             const candidatas = reordenar(
               buscar(
                 mascara.texto,
@@ -642,12 +724,7 @@ export const criarRotasTutorMock = (
             yield* verificar(sessao);
             return {
               cursoIds: [...cursoIds],
-              cobertura: {
-                aulasAutorizadas: new Set(
-                  resultado.aulasAutorizadas.map(({ aulaId }) => aulaId),
-                ).size,
-                aulasComTrechosVisiveis: aulasComTrechosVisiveis.size,
-              },
+              cobertura: { aulasAutorizadas, aulasComTrechosVisiveis },
             };
           }),
         ),
@@ -740,7 +817,17 @@ export const criarRotasTutorMock = (
                     ? []
                     : [
                         {
-                          conversa: { id, respostas: [...respostas] },
+                          conversa: {
+                            id,
+                            respostas: respostas.map((resposta) => ({
+                              id: resposta.id,
+                              pergunta: resposta.pergunta,
+                              trechos: resposta.trechos.map(apresentarTrechoTutor),
+                              desfecho: resposta.desfecho,
+                              respondidaEm: resposta.respondidaEm,
+                              avaliacao: resposta.avaliacao,
+                            })),
+                          },
                           instante: ultima.respondidaEm,
                         },
                       ];
