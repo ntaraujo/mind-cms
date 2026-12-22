@@ -60,6 +60,7 @@ import { PlayerAula, type FalhaAvancoVideo } from "@/componentes/video";
 import { chamar } from "@/contrato/erros";
 import { motivoDe, resultadoDe } from "@/lib/operacao-tela";
 import { formatarDuracao } from "@/lib/formato";
+import { comPrazo } from "@/lib/prazo";
 import { cn } from "@/lib/utils";
 import { EsqueletoAula } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
@@ -361,7 +362,6 @@ function TelaAula() {
 function AulaCarregada({ dados }: { dados: DadosAula }) {
   const { aula, sessao } = dados;
   const { cliente, conclusoesAula } = Route.useRouteContext();
-  const router = useRouter();
   const situacaoRef = useRef<HTMLParagraphElement>(null);
   const aulaAtual = useRef(aula.id);
   aulaAtual.current = aula.id;
@@ -381,7 +381,9 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     const falhar = (erro: Error) =>
       atualizar(aula.id, (atual) => ({ ...atual, concluindo: false, erro }));
     const resultado = await chamar(
-      cliente.progresso.concluirAulaTexto({ aulaId: aula.id }),
+      comPrazo(120_000, "Prazo esgotado ao concluir a aula", (signal) =>
+        cliente.progresso.concluirAulaTexto({ aulaId: aula.id }, { signal }),
+      ),
     );
     // Fora dos códigos de negócio (a rede, o servidor), não se sabe se a
     // conclusão foi gravada: a tela pede para conferir antes de repetir.
@@ -402,19 +404,13 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
       );
       return;
     }
-    atualizar(aula.id, (atual) => ({ ...atual, confirmada: true }));
-    aoEmitir(resultado.valor.certificadosEmitidos);
-    const atualizacao = await resultadoDe(() => router.invalidate());
-    if (!atualizacao.ok) {
-      falhar(
-        new Error(
-          `A aula foi concluída, mas não conseguimos atualizar os dados: ${motivoDe(atualizacao.falha)}`,
-          { cause: atualizacao.falha },
-        ),
-      );
-      return;
-    }
-    atualizar(aula.id, (atual) => ({ ...atual, concluindo: false }));
+    const emitidos = resultado.valor.certificadosEmitidos;
+    atualizar(aula.id, (atual) => ({
+      ...atual,
+      confirmada: true,
+      concluindo: false,
+      certificados: emitidos.length > 0 ? emitidos : atual.certificados,
+    }));
     if (aulaAtual.current === aula.id) situacaoRef.current?.focus();
   };
 
@@ -520,8 +516,6 @@ function ConteudoAula({
       const { resultado, origem, sequencia } = resposta.valor;
       aoProjetar({ progresso: resultado.progresso, origem, sequencia });
       aoEmitir(resultado.certificadosEmitidos);
-      if (resultado.progresso.situacao !== progresso.situacao)
-        void router.invalidate();
       return true;
     };
     return resultadoDe(() => registro).then(tratar);
@@ -529,6 +523,12 @@ function ConteudoAula({
   const [falhasMidia, setFalhasMidia] = useState<readonly string[]>([]);
   const pilar = curso.jornada.pilar;
   const concluida = progresso.situacao === "concluida" || confirmada;
+  const aulasConcluidas = new Set(
+    progressoCurso.aulas
+      .filter((aula) => aula.situacao === "concluida")
+      .map((aula) => aula.aulaId),
+  );
+  if (concluida) aulasConcluidas.add(aula.id);
   // A tela é montada de novo a cada aula: guardar como ela abriu diz se a
   // conclusão aconteceu agora, para a comemoração aparecer uma vez só.
   const concluidaAoAbrir = useRef(concluida);
@@ -656,7 +656,7 @@ function ConteudoAula({
   const sumario = (
     <SumarioCurso
       curso={detalhe.curso}
-      progresso={progressoCurso}
+      aulasConcluidas={aulasConcluidas}
       aulaAtual={aula.id}
     />
   );
@@ -721,7 +721,7 @@ function ConteudoAula({
           <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @[52rem]/aula:top-6 @[52rem]/aula:h-auto @[52rem]/aula:items-start">
             <FaixaSumario
               curso={detalhe.curso}
-              progresso={progressoCurso}
+              aulasConcluidas={aulasConcluidas}
               aulaAtual={aula.id}
             />
             <div className="pointer-events-none absolute top-1/2 left-0 flex max-h-[80dvh] w-72 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-cartao bg-card p-3 opacity-0 shadow-flutuante transition-opacity duration-200 ease-mind group-hover/sumario:pointer-events-auto group-hover/sumario:opacity-100 group-has-[:focus-visible]/sumario:pointer-events-auto group-has-[:focus-visible]/sumario:opacity-100 @[52rem]/aula:pointer-events-auto @[52rem]/aula:static @[52rem]/aula:max-h-[calc(100dvh-3rem)] @[52rem]/aula:w-full @[52rem]/aula:translate-y-0 @[52rem]/aula:opacity-100 @[52rem]/aula:shadow-none">
