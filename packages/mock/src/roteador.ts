@@ -1987,11 +1987,15 @@ export const criarMockComUpload = (
       }),
     });
     for (const evento of saida.eventos) {
-      if (evento.tipo === "privacidade.exclusao_solicitada")
-        bemEstar.consumir(evento);
-      if (evento.tipo === "trilha.concluida") {
+      const sincrona = consumidores.sincronas.bemEstar.selecionar(evento);
+      if (sincrona !== null) {
+        const efeito = sincrona();
+        if (efeito !== undefined) yield* efeito;
+      }
+      const assincrona = consumidores.assincronas.bemEstar.selecionar(evento);
+      if (assincrona !== null) {
         const tentativa = new AbortController();
-        yield* consumirConclusao(evento, tentativa.signal).pipe(
+        yield* assincrona.consumir(tentativa.signal).pipe(
           Effect.timeout("8 seconds"),
           Effect.ensuring(Effect.sync(() => tentativa.abort())),
         );
