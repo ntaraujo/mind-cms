@@ -259,7 +259,10 @@ export const criarRotasTutorMock = (
   const perguntasPorTitular = new Map<string, readonly number[]>();
   const removerConversa = (chave: string, conversaId: ConversaTutorId) => {
     const conversas = fronteiras.historico.valor.get(chave);
-    if (conversas === undefined || !conversas.has(conversaId)) return false;
+    if (conversas === undefined) return false;
+    const conversa = conversas.get(conversaId);
+    if (conversa === undefined) return false;
+    const vigente = conversa.expiraEm > Date.now();
     const agenda = agendas.get(conversaId);
     if (agenda !== undefined) {
       clearTimeout(agenda);
@@ -267,7 +270,7 @@ export const criarRotasTutorMock = (
     }
     conversas.delete(conversaId);
     if (conversas.size === 0) fronteiras.historico.valor.delete(chave);
-    return true;
+    return vigente;
   };
   const agendarExpiracao = (
     chave: string,
