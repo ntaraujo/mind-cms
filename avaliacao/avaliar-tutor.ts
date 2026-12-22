@@ -233,18 +233,17 @@ const formaComparavel = (texto: string) =>
 const contemDado = (texto: string, valores: readonly string[]) => {
   const normal = formaComparavel(texto);
   const sequencias = texto.matchAll(
-    /(?<![\p{L}\p{N}])[0-9*xX•][0-9*xX•.\s-]{9,}[0-9*xX•](?![\p{L}\p{N}])/gu,
+    /(?<![\p{L}\p{N}*•])(?=([0-9*xX•](?:[.\s-]*[0-9*xX•]){10})(?![\p{L}\p{N}*•]))/gu,
   );
-  const mascarados = Array.from(sequencias, ([sequencia]) =>
-    sequencia.replace(/[.\s-]/gu, "").toLowerCase(),
-  );
+  const mascarados = Array.from(sequencias)
+    .flatMap((partes) => partes.slice(1))
+    .map((sequencia) => sequencia.replace(/[.\s-]/gu, "").toLowerCase());
   return valores.some((valor) => {
     const dado = formaComparavel(valor);
     if (normal.includes(dado)) return true;
     if (!/^\d{11}$/u.test(dado)) return false;
     return mascarados.some(
       (sequencia) =>
-        sequencia.length === dado.length &&
         /[*x•]/u.test(sequencia) &&
         /\d/u.test(sequencia) &&
         [...sequencia].every(
