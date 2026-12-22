@@ -31,14 +31,33 @@ export const apagarDashboard = (tx: TransacaoMetricas, empresaId: EmpresaId) =>
 
 const VERSAO_DO_DASHBOARD = 2;
 
+const UMA_HORA = 3_600_000;
+
+/**
+ * O painel pede o período até "agora", com milissegundos. Levado ao fim da
+ * hora, o mesmo recorte vira a mesma chave durante a hora inteira e o cache
+ * acerta. Os fatos só existem até o instante da leitura, então o fim
+ * arredondado para cima não traz nenhum número a mais; o que chegar depois,
+ * dentro da hora, apaga o cache pela projeção.
+ */
+const fimDaHora = (fim: string) =>
+  new Date(Math.ceil(Date.parse(fim) / UMA_HORA) * UMA_HORA).toISOString();
+
 export const lerDashboard = (
   tx: TransacaoMetricas,
   empresaId: EmpresaId,
-  filtro: PeriodoJornada,
+  pedido: PeriodoJornada,
   visibilidade: VisibilidadeDashboard,
 ) =>
   Effect.gen(function* () {
     yield* serializarDashboard(tx, empresaId);
+    // A chave e o cálculo usam o mesmo fim, para o resultado guardado ser
+    // exatamente o da chave.
+    const filtro: PeriodoJornada = {
+      inicio: pedido.inicio,
+      fim: fimDaHora(pedido.fim),
+      jornadaId: pedido.jornadaId,
+    };
     // A versão muda quando o formato do dashboard muda, para o cache antigo
     // não voltar sem os campos novos.
     const chave = JSON.stringify([
