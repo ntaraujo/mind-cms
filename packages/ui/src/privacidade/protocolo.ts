@@ -55,5 +55,7 @@ export type RespostaFiltro = z.infer<typeof respostaFiltroSchema>;
  * do contrato.
  */
 export const MODELO_FILTRO = "Xenova/bert-base-multilingual-cased-ner-hrl";
+export const REVISAO_FILTRO = "263e82c06569c8c2ac46238a7ae5107598934234";
+export const CAMINHO_FILTRO = `/modelo-filtro/${REVISAO_FILTRO}/`;
 /** Quantização em 8 bits: 179 MB, roda em WebAssembly em qualquer aparelho. */
 export const PRECISAO_FILTRO = "q8";
