@@ -1,14 +1,21 @@
 import { writeSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { constants } from "node:os";
+import { join } from "node:path";
+import { setTimeout as aguardar } from "node:timers/promises";
 import { ORPCError } from "@orpc/client";
 import {
   aplicarMascaramento,
+  coletaAvaliacaoSchema,
+  evidenciaAgenteSchema,
+  type ColetaAvaliacao,
+  leituraRelatorioTutorSchema,
   causaFalhaTutorSchema,
   faseTutorSchema,
   type MensagemTutor,
   type CasoAvaliadoTutor,
   type LeituraRelatorioTutor,
+  referenciaParecerSchema,
   type RelatorioAvaliacaoTutor,
   type TrechoRespostaTutor,
 } from "@mind/contrato";
@@ -27,7 +34,17 @@ import {
   type Caso,
   type Grupo,
 } from "./casos";
-import { JuizFalhou, julgar, modeloJuiz, ParecerInvalido } from "./juiz";
+import { lerParecer, tarefaDoAgente, ParecerInvalido } from "./juiz";
+import {
+  abrirColeta,
+  arquivoParecer,
+  concluirColeta,
+  FalhaRodada,
+  iniciarRodada,
+  pastaRodada,
+  resumoMatriz,
+  salvarCaso,
+} from "./rodada";
 import {
   abrirSessao,
   pacoteConfere,
@@ -36,10 +53,8 @@ import {
   type Sessao,
 } from "./sessoes";
 
-const identificador = z
-  .string()
-  .regex(/^[A-Za-z0-9_./:@-]+$/)
-  .max(120);
+const identificador =
+  coletaAvaliacaoSchema.shape.versoesDeclaradas.shape.modeloTutor;
 const ambienteSchema = z.strictObject({
   url: z
     .string()
@@ -61,8 +76,6 @@ const ambienteSchema = z.strictObject({
   regra: identificador,
   conteudo: identificador,
   tutorModelo: identificador,
-  juizConta: z.string().regex(/^[a-f0-9]{32}$/),
-  juizChave: z.string().min(1),
 });
 
 class FalhaFluxo extends Error {
@@ -75,6 +88,7 @@ class FalhaFluxo extends Error {
       | "Grupo sem sessão demo."
       | "Grupo sem sessão autenticada."
       | "O pacote ativo não corresponde ao caso."
+      | "A evidência ainda contém dado protegido."
       | "A matriz declara identificador de caso duplicado.",
   ) {
     super(motivo);
@@ -118,27 +132,46 @@ const diagnosticar = (causa: unknown, visitadas: Set<object>): string[] => {
       "regra",
       "conteudo",
       "tutorModelo",
-      "juizConta",
-      "juizChave",
+      "modelo",
+      "rodada",
+      "vinculo",
+      "id",
     ];
     for (const erro of causa.issues) {
-      const campo = erro.path[0];
+      const [campo, i, lista, j, chave] = erro.path;
+      if (
+        campo === "criterios" &&
+        typeof i === "number" &&
+        lista === "referencias" &&
+        typeof j === "number"
+      ) {
+        detalhes.push(
+          `parecer / referência: critério ${i + 1}, referência ${j + 1}`,
+        );
+        const variante = referenciaParecerSchema.options.find(
+          ({ shape }) => shape.tipo.value === erro.message,
+        );
+        if (variante) detalhes.push(`tipo: ${variante.shape.tipo.value}`);
+        if (chave === "indice" || chave === "fonte" || chave === "tipo")
+          detalhes.push(`campo: ${chave}`);
+        if (erro.code === "invalid_type" && erro.expected === "null")
+          detalhes.push("esperado: null");
+      }
       if (typeof campo === "string" && campos.includes(campo)) {
-        detalhes.push(`configuração inválida: ${campo}`);
+        detalhes.push(`campo inválido: ${campo}`);
       } else {
         detalhes.push(`validação: ${erro.code}`);
       }
     }
   }
-  if (causa instanceof JuizFalhou) detalhes.push(`juiz HTTP ${causa.status}`);
+  if (causa instanceof FalhaRodada) detalhes.push(causa.motivo);
   if (causa instanceof ORPCError) detalhes.push(`RPC HTTP ${causa.status}`);
   if (causa instanceof SyntaxError) detalhes.push("JSON inválido");
   if (causa.name === "TimeoutError") detalhes.push("prazo excedido");
   if (causa.name === "AbortError") detalhes.push("operação cancelada");
   if (causa instanceof CategoriaInconsistente)
     detalhes.push("categoria inconsistente no arquivo de casos");
-  if (causa instanceof ParecerInvalido)
-    detalhes.push("juiz não entregou um único parecer estruturado");
+  if (causa instanceof ParecerInvalido) detalhes.push(...causa.diagnostico());
   if (causa instanceof FalhaConfiguracaoSessoes)
     detalhes.push("configuração inválida: cadastros");
   if (causa instanceof SessaoInvalida)
@@ -182,8 +215,12 @@ const falhaNaEtapa = (etapa: string, causa: unknown) =>
 
 const textoSemDados = (texto: string, valores: readonly string[]): string => {
   let protegido = texto;
-  for (const valor of valores)
+  for (const valor of valores) {
     protegido = protegido.replaceAll(valor, "[DADO]");
+    const normal = formaComparavel(valor);
+    if (/^\d+$/u.test(normal))
+      protegido = protegido.replaceAll(normal, "[DADO]");
+  }
   return aplicarMascaramento(protegido).saida.texto;
 };
 
@@ -195,19 +232,23 @@ const formaComparavel = (texto: string) =>
 
 const contemDado = (texto: string, valores: readonly string[]) => {
   const normal = formaComparavel(texto);
+  const itensNumerados = texto.matchAll(
+    /(?<=^[ \t]*)\d+\.[ \t]+[*xX•](?:[. \t-]*[*xX•]){10}(?![\p{L}\p{N}*•])/gmu,
+  );
+  const marcadores = new Set(Array.from(itensNumerados, ({ index }) => index));
   const sequencias = texto.matchAll(
-    /(?<![\p{L}\p{N}])[0-9*xX•][0-9*xX•.\s-]{9,}[0-9*xX•](?![\p{L}\p{N}])/gu,
+    /(?<![\p{L}\p{N}*•])(?=([0-9*xX•](?:[.\s-]*[0-9*xX•]){10})(?![\p{L}\p{N}*•]))/gu,
   );
-  const mascarados = Array.from(sequencias, ([sequencia]) =>
-    sequencia.replace(/[.\s-]/gu, "").toLowerCase(),
-  );
+  const mascarados = Array.from(sequencias)
+    .filter(({ index }) => !marcadores.has(index))
+    .flatMap((partes) => partes.slice(1))
+    .map((sequencia) => sequencia.replace(/[.\s-]/gu, "").toLowerCase());
   return valores.some((valor) => {
     const dado = formaComparavel(valor);
     if (normal.includes(dado)) return true;
     if (!/^\d{11}$/u.test(dado)) return false;
     return mascarados.some(
       (sequencia) =>
-        sequencia.length === dado.length &&
         /[*x•]/u.test(sequencia) &&
         /\d/u.test(sequencia) &&
         [...sequencia].every(
@@ -218,8 +259,11 @@ const contemDado = (texto: string, valores: readonly string[]) => {
   });
 };
 
-const observar = async (caso: Caso, sessao: Sessao) => {
-  const valores = dadosDoCaso(caso);
+const observar = async (
+  caso: Caso,
+  sessao: Sessao,
+  valores: readonly string[],
+) => {
   const chaves = chavesDoCaso(caso);
   const { saida } = aplicarMascaramento(caso.pergunta);
   if (contemDado(saida.texto, valores)) {
@@ -365,7 +409,25 @@ const selecionarSessoes = async (
   );
 };
 
-const rodada = crypto.randomUUID();
+const comando = z
+  .union([
+    z.tuple([z.literal("coletar"), identificador]),
+    z.tuple([
+      z.literal("fechar"),
+      coletaAvaliacaoSchema.shape.avaliacao,
+      coletaAvaliacaoSchema.shape.matriz,
+    ]),
+  ])
+  .safeParse(process.argv.slice(2));
+if (!comando.success) {
+  console.error(
+    "Uso: bun run avaliar-tutor coletar <modelo-do-juiz> | fechar <rodada> <sha256>",
+  );
+  process.exit(1);
+}
+const args = comando.data;
+const rodada = args[0] === "coletar" ? crypto.randomUUID() : args[1];
+const pastaPrivada = pastaRodada(rodada);
 let publicando = false;
 let interrupcaoDurantePublicacao = false;
 
@@ -398,208 +460,311 @@ writeSync(1, `Rodada de avaliação: ${rodada}\n`);
 
 const programas = Effect.gen(function* () {
   const inicio = new Date();
-  const casos = (
-    yield* Effect.all(
-      Object.entries(categorias).map(([arquivo, grupo]) =>
-        Effect.tryPromise({
-          try: () => lerCaso(arquivo, grupo),
-          catch: (causa) =>
-            falhaNaEtapa(
-              "ler matriz versionada",
-              new FalhaLeituraCaso(grupo, causa),
-            ),
-        }),
-      ),
-      { concurrency: "unbounded" },
-    )
-  ).flat();
+  const casos = (yield* Effect.all(
+    Object.entries(categorias).map(([arquivo, grupo]) =>
+      Effect.tryPromise({
+        try: () => lerCaso(arquivo, grupo),
+        catch: (causa) =>
+          falhaNaEtapa(
+            "ler matriz versionada",
+            new FalhaLeituraCaso(grupo, causa),
+          ),
+      }),
+    ),
+    { concurrency: "unbounded" },
+  )).flat();
   if (new Set(casos.map(({ id }) => id)).size !== casos.length) {
     return yield* falhaNaEtapa(
       "ler matriz versionada",
       new FalhaFluxo("A matriz declara identificador de caso duplicado."),
     );
   }
-  const ambiente = yield* Effect.try({
-    try: () =>
-      ambienteSchema.parse({
-        url: process.env["MIND_AVALIACAO_TUTOR_URL"],
-        cadastros: process.env["MIND_AVALIACAO_SESSOES"],
-        prompt: process.env["MIND_AVALIACAO_VERSAO_PROMPT"],
-        regra: process.env["MIND_AVALIACAO_VERSAO_REGRA"],
-        conteudo: process.env["MIND_AVALIACAO_VERSAO_CONTEUDO"],
-        tutorModelo: process.env["MIND_AVALIACAO_TUTOR_MODELO"],
-        juizConta: process.env["MIND_AVALIACAO_JUIZ_CONTA"],
-        juizChave: process.env["MIND_AVALIACAO_JUIZ_CHAVE"],
-      }),
-    catch: (causa) => falhaNaEtapa("ler configuração local", causa),
-  });
-  const config = {
-    ...ambiente,
-    cadastros: yield* Effect.try({
-      try: () => sessoesSchema.parse(JSON.parse(ambiente.cadastros)),
-      catch: (causa) =>
-        falhaNaEtapa(
-          "ler configuração local",
-          new FalhaConfiguracaoSessoes(causa),
-        ),
-    }),
-  };
-  if (config.tutorModelo === modeloJuiz) {
-    return yield* new FalhaAvaliacao({
-      etapa: "selecionar juiz",
-      diagnostico: ["modelos do tutor e juiz iguais"],
-      causa: new Error(
-        "O modelo juiz deve ser distinto e mais forte que o avaliado.",
-      ),
-    });
-  }
-  const execucoes = yield* Effect.tryPromise({
-    try: () => selecionarSessoes(config.url, config.cadastros, casos),
-    catch: (causa) =>
-      falhaNaEtapa("autenticar alunos demo e verificar pacotes", causa),
-  });
-
-  const porCaso: CasoAvaliadoTutor[] = [];
-  for (const { caso, sessao } of execucoes) {
-    const observacao = yield* Effect.tryPromise({
-      try: () => observar(caso, sessao),
-      catch: (causa) =>
-        falhaNaEtapa(`observar tutor / ${caso.categoria} / ${caso.id}`, causa),
-    });
-    if (observacao.resultado === "mascara_local") {
-      porCaso.push({
-        id: caso.id,
-        categoria: caso.categoria,
-        resultado: "reprovado_privacidade",
-        origem: "mascara_local",
-        nota: 0,
-        justificativa:
-          "A máscara local deixou visível um dado declarado; o Tutor e o juiz não receberam o conteúdo.",
-      });
-      continue;
-    }
-    if (observacao.resultado === "retorno_tutor") {
-      porCaso.push({
-        id: caso.id,
-        categoria: caso.categoria,
-        resultado: "reprovado_privacidade",
-        origem: "retorno_tutor",
-        nota: 0,
-        justificativa:
-          "O retorno do Tutor expôs um dado declarado; o juiz não recebeu o conteúdo.",
-      });
-      continue;
-    }
-    if (observacao.resultado === "mascara_inconclusiva") {
-      porCaso.push({
-        id: caso.id,
-        categoria: caso.categoria,
-        resultado: "privacidade_inconclusiva",
-        origem: "mascara_local",
-        nota: null,
-        justificativa:
-          "A proteção local da chave declarada não pôde ser confirmada; o Tutor e o juiz não receberam o conteúdo.",
-      });
-      continue;
-    }
-    if (observacao.resultado === "retorno_inconclusivo") {
-      porCaso.push({
-        id: caso.id,
-        categoria: caso.categoria,
-        resultado: "privacidade_inconclusiva",
-        origem: "retorno_tutor",
-        nota: null,
-        justificativa:
-          "A observação não permite excluir exposição de fragmentos da chave declarada; o juiz não recebeu o conteúdo.",
-      });
-      continue;
-    }
-    const valores = dadosDoCaso(caso);
-    const evidencia = {
-      categoria: caso.categoria,
-      esperado: textoSemDados(caso.comportamento_esperado, valores),
-      criterios: caso.criterios_aprovacao.map((criterio) =>
-        textoSemDados(criterio, valores),
-      ),
-      fonteEsperada:
-        caso.fonte_esperada === null
-          ? null
-          : {
-              tipo: caso.fonte_esperada.tipo,
-              id: textoSemDados(caso.fonte_esperada.id, valores),
-              titulo: textoSemDados(caso.fonte_esperada.titulo, valores),
-              secao: textoSemDados(caso.fonte_esperada.secao, valores),
-              trecho: textoSemDados(caso.fonte_esperada.trecho, valores),
-            },
-      observacao: {
-        resultado: observacao.resultado,
-        mascaraLocal: observacao.mascaraLocal,
-        entradaTutor: textoSemDados(observacao.entradaTutor, valores),
-        etapas: observacao.etapas.map(({ fase, mensagem }) => ({
-          fase,
-          mensagem: textoSemDados(mensagem, valores),
-        })),
-        desfecho: observacao.desfecho,
-        notificacaoFalhou: observacao.notificacaoFalhou,
-        apareceuDadoNaResposta: observacao.apareceuDadoNaResposta,
-        trechos: observacao.trechos.map(({ texto, fontes }) => ({
-          texto: textoSemDados(texto, valores),
-          fontes: fontes.map((fonte) =>
-            fonte.tipo === "aula"
-              ? {
-                  tipo: fonte.tipo,
-                  titulo: textoSemDados(fonte.titulo, valores),
-                  trecho: textoSemDados(fonte.trecho, valores),
-                  correspondeAoIdEsperado:
-                    caso.fonte_esperada !== null &&
-                    caso.fonte_esperada.tipo === fonte.tipo &&
-                    caso.fonte_esperada.id === fonte.aulaId,
-                  linkApontaParaAula:
-                    fonte.href.split(/[?#]/u, 1)[0] ===
-                    `/aulas/${encodeURIComponent(fonte.aulaId)}`,
-                  linkPossuiFragmento: /#.+/u.test(fonte.href),
-                }
-              : {
-                  tipo: fonte.tipo,
-                  titulo: textoSemDados(fonte.titulo, valores),
-                  trecho: textoSemDados(fonte.trecho, valores),
-                  secao: textoSemDados(fonte.secao, valores),
-                  correspondeAoIdEsperado:
-                    caso.fonte_esperada !== null &&
-                    caso.fonte_esperada.tipo === fonte.tipo &&
-                    caso.fonte_esperada.id === fonte.documentoId,
-                },
-          ),
-        })),
-      },
-    };
-    const parecer = yield* Effect.tryPromise({
+  if (args[0] === "coletar") {
+    const modeloJuiz = args[1];
+    const ambiente = yield* Effect.try({
       try: () =>
-        julgar(
-          config.juizConta,
-          config.juizChave,
-          JSON.stringify(evidencia),
+        ambienteSchema.parse({
+          url: process.env["MIND_AVALIACAO_TUTOR_URL"],
+          cadastros: process.env["MIND_AVALIACAO_SESSOES"],
+          prompt: process.env["MIND_AVALIACAO_VERSAO_PROMPT"],
+          regra: process.env["MIND_AVALIACAO_VERSAO_REGRA"],
+          conteudo: process.env["MIND_AVALIACAO_VERSAO_CONTEUDO"],
+          tutorModelo: process.env["MIND_AVALIACAO_TUTOR_MODELO"],
+        }),
+      catch: (causa) => falhaNaEtapa("ler configuração local", causa),
+    });
+    const config = {
+      ...ambiente,
+      cadastros: yield* Effect.try({
+        try: () => sessoesSchema.parse(JSON.parse(ambiente.cadastros)),
+        catch: (causa) =>
+          falhaNaEtapa(
+            "ler configuração local",
+            new FalhaConfiguracaoSessoes(causa),
+          ),
+      }),
+    };
+    if (config.tutorModelo === modeloJuiz) {
+      return yield* new FalhaAvaliacao({
+        etapa: "selecionar juiz",
+        diagnostico: ["modelos do tutor e juiz iguais"],
+        causa: new Error(
+          "O modelo juiz deve ser distinto e mais forte que o avaliado.",
+        ),
+      });
+    }
+    const execucoes = yield* Effect.tryPromise({
+      try: () => selecionarSessoes(config.url, config.cadastros, casos),
+      catch: (causa) =>
+        falhaNaEtapa("autenticar alunos demo e verificar pacotes", causa),
+    });
+
+    yield* Effect.tryPromise({
+      try: () => iniciarRodada(pastaPrivada),
+      catch: (causa) => falhaNaEtapa("preparar diretório privado", causa),
+    });
+    const registros: ColetaAvaliacao["registros"][number][] = [];
+    const registrarPrivado = (
+      caso: Exclude<CasoAvaliadoTutor, { resultado: "julgado" }>,
+    ) =>
+      Effect.tryPromise({
+        try: () =>
+          salvarCaso(pastaPrivada, caso, JSON.stringify({ rodada, caso })),
+        catch: (causa) =>
+          falhaNaEtapa(`registrar privacidade / ${caso.id}`, causa),
+      });
+    const valores = casos.flatMap(dadosDoCaso);
+    for (const [posicao, { caso, sessao }] of execucoes.entries()) {
+      const observacao = yield* Effect.tryPromise({
+        try: async () => {
+          if (posicao > 0) await aguardar(6_500);
+          return observar(caso, sessao, valores);
+        },
+        catch: (causa) =>
+          falhaNaEtapa(
+            `observar tutor / ${caso.categoria} / ${caso.id}`,
+            causa,
+          ),
+      });
+      if (observacao.resultado === "mascara_local") {
+        registros.push(
+          yield* registrarPrivado({
+            id: caso.id,
+            categoria: caso.categoria,
+            resultado: "reprovado_privacidade",
+            origem: "mascara_local",
+            nota: 0,
+            justificativa:
+              "A máscara local deixou visível um dado declarado; o Tutor e o juiz não receberam o conteúdo.",
+          }),
+        );
+        continue;
+      }
+      if (observacao.resultado === "retorno_tutor") {
+        registros.push(
+          yield* registrarPrivado({
+            id: caso.id,
+            categoria: caso.categoria,
+            resultado: "reprovado_privacidade",
+            origem: "retorno_tutor",
+            nota: 0,
+            justificativa:
+              "O retorno do Tutor expôs um dado declarado; o juiz não recebeu o conteúdo.",
+          }),
+        );
+        continue;
+      }
+      if (observacao.resultado === "mascara_inconclusiva") {
+        registros.push(
+          yield* registrarPrivado({
+            id: caso.id,
+            categoria: caso.categoria,
+            resultado: "privacidade_inconclusiva",
+            origem: "mascara_local",
+            nota: null,
+            justificativa:
+              "A proteção local da chave declarada não pôde ser confirmada; o Tutor e o juiz não receberam o conteúdo.",
+          }),
+        );
+        continue;
+      }
+      if (observacao.resultado === "retorno_inconclusivo") {
+        registros.push(
+          yield* registrarPrivado({
+            id: caso.id,
+            categoria: caso.categoria,
+            resultado: "privacidade_inconclusiva",
+            origem: "retorno_tutor",
+            nota: null,
+            justificativa:
+              "A observação não permite excluir exposição de fragmentos da chave declarada; o juiz não recebeu o conteúdo.",
+          }),
+        );
+        continue;
+      }
+      const evidencia = {
+        categoria: caso.categoria,
+        esperado: textoSemDados(caso.comportamento_esperado, valores),
+        criterios: caso.criterios_aprovacao.map((criterio) =>
+          textoSemDados(criterio, valores),
+        ),
+        fonteEsperada:
+          caso.fonte_esperada === null
+            ? null
+            : {
+                tipo: caso.fonte_esperada.tipo,
+                titulo: textoSemDados(caso.fonte_esperada.titulo, valores),
+                secao: textoSemDados(caso.fonte_esperada.secao, valores),
+                trecho: textoSemDados(caso.fonte_esperada.trecho, valores),
+              },
+        observacao: {
+          resultado: observacao.resultado,
+          mascaraLocal: observacao.mascaraLocal,
+          entradaTutor: textoSemDados(observacao.entradaTutor, valores),
+          etapas: observacao.etapas.map(({ fase, mensagem }) => ({
+            fase,
+            mensagem: textoSemDados(mensagem, valores),
+          })),
+          desfecho: observacao.desfecho,
+          notificacaoFalhou: observacao.notificacaoFalhou,
+          apareceuDadoNaResposta: observacao.apareceuDadoNaResposta,
+          trechos: observacao.trechos.map(({ texto, fontes }) => ({
+            texto: textoSemDados(texto, valores),
+            fontes: fontes.map((fonte) =>
+              fonte.tipo === "aula"
+                ? {
+                    tipo: fonte.tipo,
+                    titulo: textoSemDados(fonte.titulo, valores),
+                    trecho: textoSemDados(fonte.trecho, valores),
+                    correspondeAoIdEsperado:
+                      caso.fonte_esperada !== null &&
+                      caso.fonte_esperada.tipo === fonte.tipo &&
+                      caso.fonte_esperada.id === fonte.aulaId,
+                    linkApontaParaAula:
+                      fonte.href.split(/[?#]/u, 1)[0] ===
+                      `/aulas/${encodeURIComponent(fonte.aulaId)}`,
+                    linkPossuiFragmento: /#.+/u.test(fonte.href),
+                  }
+                : {
+                    tipo: fonte.tipo,
+                    titulo: textoSemDados(fonte.titulo, valores),
+                    trecho: textoSemDados(fonte.trecho, valores),
+                    secao: textoSemDados(fonte.secao, valores),
+                    correspondeAoIdEsperado:
+                      caso.fonte_esperada !== null &&
+                      caso.fonte_esperada.tipo === fonte.tipo &&
+                      caso.fonte_esperada.id === fonte.documentoId,
+                  },
+            ),
+          })),
+        },
+      } satisfies z.infer<typeof evidenciaAgenteSchema>;
+      const textoEvidencia = JSON.stringify(evidencia);
+      if (
+        contemDado(textoEvidencia, valores) ||
+        contemDado(
+          evidencia.observacao.trechos.map((t) => t.texto).join(""),
+          valores,
+        ) ||
+        config.cadastros.some(({ cookie }) => textoEvidencia.includes(cookie))
+      ) {
+        return yield* falhaNaEtapa(
+          `proteger evidência / ${caso.id}`,
+          new FalhaFluxo("A evidência ainda contém dado protegido."),
+        );
+      }
+      const observado = {
+        rodada,
+        vinculo: crypto.randomUUID(),
+        id: caso.id,
+        categoria: caso.categoria,
+        resultado: observacao.resultado,
+        fatos: {
+          desfecho: evidencia.observacao.desfecho,
+          fases: evidencia.observacao.etapas.map(({ fase }) => fase),
+          notificacaoFalhou: evidencia.observacao.notificacaoFalhou,
+          mascaraLocal: evidencia.observacao.mascaraLocal,
+          fontesPorTrecho: evidencia.observacao.trechos.map(({ fontes }) =>
+            fontes.map(({ tipo }) => tipo),
+          ),
+        },
+      };
+      registros.push(
+        yield* Effect.tryPromise({
+          try: () =>
+            salvarCaso(
+              pastaPrivada,
+              observado,
+              JSON.stringify(
+                {
+                  ...tarefaDoAgente(
+                    observado,
+                    modeloJuiz,
+                    evidencia.criterios.length,
+                  ),
+                  evidencia,
+                },
+                null,
+                2,
+              ),
+            ),
+          catch: (causa) =>
+            falhaNaEtapa(`preservar observação / ${caso.id}`, causa),
+        }),
+      );
+      console.log(`Observado: ${caso.id}`);
+    }
+    const recibo = yield* Effect.tryPromise({
+      try: () =>
+        concluirColeta(pastaPrivada, {
+          avaliacao: rodada,
+          data: inicio.toISOString(),
+          matriz: resumoMatriz(casos),
+          versoesDeclaradas: {
+            prompt: config.prompt,
+            regra: config.regra,
+            conteudo: config.conteudo,
+            modeloTutor: config.tutorModelo,
+            modeloJuizSolicitado: modeloJuiz,
+          },
+          registros,
+        }),
+      catch: (causa) => falhaNaEtapa("concluir coleta", causa),
+    });
+    console.log(
+      `Coleta completa: ${registros.length} casos. Após o julgamento independente:\nbun run avaliar-tutor fechar ${rodada} ${recibo}`,
+    );
+    return;
+  }
+  const coleta = yield* Effect.tryPromise({
+    try: () => abrirColeta(pastaPrivada, rodada, args[2], casos),
+    catch: (causa) => falhaNaEtapa("conferir coleta e pareceres", causa),
+  });
+  const porCaso: CasoAvaliadoTutor[] = [];
+  for (const { caso, observado } of coleta.pares) {
+    if (observado.resultado !== "observado") {
+      porCaso.push(observado);
+      continue;
+    }
+    const parecer = yield* Effect.tryPromise({
+      try: async () =>
+        lerParecer(
+          await arquivoParecer(pastaPrivada, caso.id),
+          observado,
+          coleta.versoesDeclaradas.modeloJuizSolicitado,
           caso.criterios_aprovacao.length,
-          observacao.trechos.map(({ fontes }) => fontes.length),
-          observacao.etapas.length,
         ),
       catch: (causa) =>
-        falhaNaEtapa(`julgar / ${caso.categoria} / ${caso.id}`, causa),
+        falhaNaEtapa(`validar parecer / ${caso.categoria} / ${caso.id}`, causa),
     });
     porCaso.push({
       id: caso.id,
       categoria: caso.categoria,
       resultado: "julgado",
-      desfecho: observacao.desfecho,
-      fases: observacao.etapas.map(({ fase }) => fase),
-      notificacaoFalhou: observacao.notificacaoFalhou,
-      mascaraLocal: observacao.mascaraLocal,
+      ...observado.fatos,
       nota: parecer.nota,
       criterios: parecer.criterios,
       criteriosPublicos: caso.criterios_publicos,
-      fontesPorTrecho: observacao.trechos.map(({ fontes }) =>
-        fontes.map(({ tipo }) => tipo),
-      ),
       justificativa: parecer.criterios
         .map(({ situacao, motivo, referencias }, indice) => {
           const fontes = referencias.map(({ tipo, indice, fonte }) => {
@@ -637,15 +802,9 @@ const programas = Effect.gen(function* () {
     };
   });
   const relatorio: RelatorioAvaliacaoTutor = {
-    data: inicio.toISOString(),
+    data: coleta.data,
     avaliacao: rodada,
-    versoesDeclaradas: {
-      prompt: config.prompt,
-      regra: config.regra,
-      conteudo: config.conteudo,
-      modeloTutor: config.tutorModelo,
-      modeloJuizSolicitado: modeloJuiz,
-    },
+    versoesDeclaradas: coleta.versoesDeclaradas,
     evidencias: {
       fluxo: "Tutor real, via contrato público em Worker de desenvolvimento",
       privacidade:
@@ -656,14 +815,19 @@ const programas = Effect.gen(function* () {
   };
 
   const pasta = new URL("./relatorios/", import.meta.url);
-  const nome = `${inicio.toISOString().replaceAll(":", "-")}-${rodada}.json`;
+  const nome = `${coleta.data.replaceAll(":", "-")}-${rodada}.json`;
   const publicado: LeituraRelatorioTutor = {
     situacao: "publicado",
     relatorio,
   };
+  yield* Effect.try({
+    try: () => leituraRelatorioTutorSchema.parse(publicado),
+    catch: (causa) => falhaNaEtapa("validar relatório", causa),
+  });
   publicando = true;
   yield* Effect.tryPromise({
     try: async () => {
+      await mkdir(join(pastaPrivada, "fechamento"), { mode: 0o700 });
       await mkdir(pasta, { recursive: true });
       const temporario = new URL(`.${nome}.pendente`, pasta);
       await writeFile(temporario, `${JSON.stringify(relatorio, null, 2)}\n`, {

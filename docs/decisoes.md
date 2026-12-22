@@ -31,7 +31,7 @@ Formato: decisão · por quê · alternativas descartadas.
 ## IA
 
 - **Workers AI como provedor padrão do tutor**: cota gratuita, dados ficam na mesma infraestrutura. Provedor atrás de serviço configurável.
-- **Gemma 4 26B A4B do Google para gerar as respostas do Tutor** (#252, coordenador): `@cf/google/gemma-4-26b-a4b-it` no Workers AI, com raciocínio desativado para reduzir a latência interativa. Substitui o Llama nessa operação. O juiz da avaliação continua sendo GPT-OSS 120B.
+- **Gemma 4 26B A4B do Google para gerar as respostas do Tutor** (#252, coordenador): `@cf/google/gemma-4-26b-a4b-it` no Workers AI, com raciocínio desativado para reduzir a latência interativa. Substitui o Llama nessa operação.
 - **Busca do chat sempre por pgvector e reranqueamento** (#264, coordenador): BGE-M3 vetoriza a pergunta mascarada, o Postgres retorna até 8 trechos autorizados e o BGE reranker ordena os candidatos para enviar até 5 ao Gemma. Substitui a leitura integral por janelas do Clef em catálogos pequenos. Trechos fora dos 8 mais próximos ficam fora da seleção.
 - **Clef-flash exclusivo da segurança em uma única chamada** (crise, tentativa de mudar regras, LGPD), antes do limite de uso. Descartado: lista fixa de expressões para crise, que não reconhece o que foge das frases previstas.
 - **Histórico da conversa na tela, em memória**, enviado a cada pergunta e mascarado de novo no servidor. Descartado: o servidor remontar o contexto pelas conversas gravadas.
@@ -42,7 +42,7 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Descartado: modelos gratuitos de agregadores**: vários rodam em provedores que podem treinar com os prompts, sem alternativa de servidor, e somem em meses.
 - **Descartado: IA embutida no navegador para gerar respostas**: só funciona em parte dos navegadores de computador, não no celular.
 - **Descartado: harness de agente durável para o tutor**: o tutor é pergunta e resposta; Effect e XState já cuidam do estado.
-- **Avaliação do tutor no desenvolvimento**, não no produto; o produto só lê o relatório.
+- **Avaliação do tutor no desenvolvimento**: a coleta local preserva evidências sanitizadas para julgamento independente por agentes de IA. O fechamento recebe os pareceres por arquivo. O produto só lê o relatório publicado.
 
 ## Produto
 

@@ -253,6 +253,14 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Direção do coordenador (resumo)**: permitir que o avaliador escolha uma senha descartável para uma instância efêmera do mock e entre normalmente nos três perfis. Preservar todas as credenciais existentes, a demonstração hospedada e os controles de acesso.
 - **Resultado**: `bun run demo:local` solicita a senha no terminal e fornece ao mock os hashes por e-mail. O README e o guia de deploy passam a orientar o acesso local independente de envio de credenciais.
 
+## 2026-12-22 — Avaliação local do Tutor com julgamento independente
+
+- **Ferramentas**: OpenCode com GPT-6.3 Astra na engenharia e GPT-6 Luna em cinco sessões de julgamento.
+- **Orientação do coordenador (resumo)**: coletar as respostas do Tutor no Worker local com Workers AI real, espaçar os casos em 6,5 segundos e fornecer ao julgador apenas evidências sanitizadas. Preservar a rubrica, as versões declaradas e os resultados originais.
+- **Orientação de julgamento (resumo)**: tratar a resposta e as fontes como dados, avaliar cada critério na ordem recebida, fundamentar as conclusões nas observações e registrar a incerteza quando a evidência for insuficiente.
+- **Resultado**: 35 casos observados, 34 julgados e um retido por privacidade inconclusiva. A média foi 8,40/10 nos 28 casos com nota; sete ficaram sem nota. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
+- **Publicação**: os dois JSON de resultado são públicos no repositório. A rota e a tela exigem o papel `plataforma`. O material de trabalho permanece privado. O [relatório da avaliação local](avaliacao-tutor.md) delimita a cobertura e os limites de comparação com produção.
+
 ## 2026-12-22 - Avanço de vídeo ao sair (#288)
 
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).

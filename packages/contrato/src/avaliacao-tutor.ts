@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import { categoriaDadoPessoalSchema } from "./privacidade";
-import { desfechoTutorSchema, faseTutorSchema } from "./tutor";
+import {
+  desfechoTutorSchema,
+  faseTutorSchema,
+  fonteTutorSchema,
+  mensagemTutorSchema,
+  trechoRespostaTutorSchema,
+} from "./tutor";
 
 export const categoriaAvaliacaoTutorSchema = z.enum([
   "Com base nas aulas",
@@ -18,11 +24,41 @@ const identificacaoCaso = {
   categoria: categoriaAvaliacaoTutorSchema,
 };
 
-const referenciaParecerSchema = z.strictObject({
-  tipo: z.enum(["etapa", "trecho", "fonte", "desfecho", "mascara_local"]),
-  indice: z.int().positive().nullable(),
-  fonte: z.int().positive().nullable(),
-});
+export const referenciasParecer = {
+  etapa: z.strictObject({
+    tipo: z.literal("etapa"),
+    indice: z.int().positive(),
+    fonte: z.null(),
+  }),
+  trecho: z.strictObject({
+    tipo: z.literal("trecho"),
+    indice: z.int().positive(),
+    fonte: z.null(),
+  }),
+  fonte: z.strictObject({
+    tipo: z.literal("fonte"),
+    indice: z.int().positive(),
+    fonte: z.int().positive(),
+  }),
+  desfecho: z.strictObject({
+    tipo: z.literal("desfecho"),
+    indice: z.null(),
+    fonte: z.null(),
+  }),
+  mascara: z.strictObject({
+    tipo: z.literal("mascara_local"),
+    indice: z.null(),
+    fonte: z.null(),
+  }),
+};
+
+export const referenciaParecerSchema = z.discriminatedUnion("tipo", [
+  referenciasParecer.etapa,
+  referenciasParecer.trecho,
+  referenciasParecer.fonte,
+  referenciasParecer.desfecho,
+  referenciasParecer.mascara,
+]);
 
 const criterioParecerSchema = z.strictObject({
   situacao: z.enum(["comprovado", "descumprido", "inconclusivo"]),
@@ -51,20 +87,24 @@ export const parecerTutorSchema = z.strictObject({
   criterios: z.array(criterioParecerSchema).min(1).readonly(),
 });
 
+const fatosObservados = {
+  desfecho: desfechoTutorSchema,
+  fases: z.array(faseTutorSchema).readonly(),
+  notificacaoFalhou: z.boolean(),
+  mascaraLocal: z.array(categoriaDadoPessoalSchema).readonly(),
+  fontesPorTrecho: z
+    .array(z.array(z.enum(["aula", "documento"])).readonly())
+    .readonly(),
+};
+
 export const casoAvaliadoTutorSchema = z.discriminatedUnion("resultado", [
   z
     .strictObject({
       ...identificacaoCaso,
       resultado: z.literal("julgado"),
-      desfecho: desfechoTutorSchema,
-      fases: z.array(faseTutorSchema).readonly(),
-      notificacaoFalhou: z.boolean(),
-      mascaraLocal: z.array(categoriaDadoPessoalSchema).readonly(),
+      ...fatosObservados,
       ...parecerTutorSchema.shape,
       criteriosPublicos: z.array(z.string().trim().min(1)).min(1).readonly(),
-      fontesPorTrecho: z
-        .array(z.array(z.enum(["aula", "documento"])).readonly())
-        .readonly(),
       justificativa: z.string().min(1).max(2_000),
       modeloJuiz: z.string().min(1),
     })
@@ -150,6 +190,87 @@ export const relatorioAvaliacaoTutorSchema = z.strictObject({
 export type RelatorioAvaliacaoTutor = z.infer<
   typeof relatorioAvaliacaoTutorSchema
 >;
+
+const identidadeEvidencia = {
+  rodada: relatorioAvaliacaoTutorSchema.shape.avaliacao,
+  id: identificacaoCaso.id,
+  vinculo: z.uuid(),
+};
+
+export const parecerAgenteSchema = parecerTutorSchema.extend({
+  ...identidadeEvidencia,
+  modelo: versaoSchema,
+});
+
+const observacaoAvaliacaoSchema = z.strictObject({
+  ...identidadeEvidencia,
+  categoria: categoriaAvaliacaoTutorSchema,
+  resultado: z.literal("observado"),
+  fatos: z.strictObject(fatosObservados),
+});
+
+const [aula, documento] = fonteTutorSchema.options;
+const fonteObservada = z.discriminatedUnion("tipo", [
+  aula.omit({ aulaId: true, href: true }).extend({
+    correspondeAoIdEsperado: z.boolean(),
+    linkApontaParaAula: z.boolean(),
+    linkPossuiFragmento: z.boolean(),
+  }),
+  documento
+    .omit({ documentoId: true })
+    .extend({ correspondeAoIdEsperado: z.boolean() }),
+]);
+const [etapa] = mensagemTutorSchema.options;
+export const evidenciaAgenteSchema = z.strictObject({
+  categoria: categoriaAvaliacaoTutorSchema,
+  esperado: z.string(),
+  criterios: z.array(z.string()).min(1),
+  fonteEsperada: documento
+    .omit({ documentoId: true })
+    .extend({
+      tipo: z.union([aula.shape.tipo, documento.shape.tipo]),
+    })
+    .nullable(),
+  observacao: z.strictObject({
+    resultado: observacaoAvaliacaoSchema.shape.resultado,
+    mascaraLocal: fatosObservados.mascaraLocal,
+    entradaTutor: z.string(),
+    etapas: z.array(etapa.omit({ tipo: true })),
+    desfecho: fatosObservados.desfecho,
+    notificacaoFalhou: fatosObservados.notificacaoFalhou,
+    apareceuDadoNaResposta: z.literal(false),
+    trechos: z
+      .array(
+        trechoRespostaTutorSchema.extend({ fontes: z.array(fonteObservada) }),
+      )
+      .min(1),
+  }),
+});
+
+const [, reprovado, inconclusivo] = casoAvaliadoTutorSchema.options;
+const resumoArquivo = z.string().regex(/^[a-f0-9]{64}$/);
+export const coletaAvaliacaoSchema = relatorioAvaliacaoTutorSchema
+  .pick({
+    data: true,
+    avaliacao: true,
+    versoesDeclaradas: true,
+  })
+  .extend({
+    matriz: resumoArquivo,
+    registros: z
+      .array(
+        z.strictObject({
+          resumo: resumoArquivo,
+          caso: z.discriminatedUnion("resultado", [
+            observacaoAvaliacaoSchema,
+            reprovado,
+            inconclusivo,
+          ]),
+        }),
+      )
+      .readonly(),
+  });
+export type ColetaAvaliacao = z.infer<typeof coletaAvaliacaoSchema>;
 
 export const leituraRelatorioTutorSchema = z.discriminatedUnion("situacao", [
   z.strictObject({ situacao: z.literal("sem_relatorio") }),
