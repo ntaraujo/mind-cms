@@ -49,6 +49,7 @@ export * from "./duracoes-videos-demonstracao";
 export * from "./midias-publicas-demonstracao";
 export * from "./erros";
 export * from "./eventos";
+export * from "./assinaturas";
 export * from "./eventos-ao-vivo";
 export * from "./explicacao-privacidade";
 export * from "./falhas-consumo-eventos-mock";

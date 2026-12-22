@@ -243,7 +243,6 @@ export const criarMockPrivacidade = (
     });
   };
   for (const evento of saida.eventos) consumirAuditoria(evento);
-  saida.ouvir(consumirAuditoria);
 
   const auditar = (
     contexto: ContextoAutenticado,
@@ -358,8 +357,7 @@ export const criarMockPrivacidade = (
     };
   };
 
-  saida.ouvir((evento) => {
-    if (evento.tipo !== "usuario.removido") return;
+  const consumirRemocao = (evento: Extract<EventoDominio, { tipo: "usuario.removido" }>): undefined => {
     const { usuarioId } = evento.payload;
     const anteriores = removidos.get(evento.empresa);
     if (anteriores?.has(usuarioId)) return;
@@ -407,7 +405,7 @@ export const criarMockPrivacidade = (
       tipo: "privacidade.exclusao_solicitada",
       payload: { usuarioId },
     });
-  });
+  };
 
   const criarRotaAuditoriaServico = (servico: ResolvedorContextos["servico"]) =>
     criarDefinidores({ ...resolver, servico })
@@ -965,6 +963,8 @@ export const criarMockPrivacidade = (
       context: contexto,
     });
   return {
+    consumirAuditoria,
+    consumirRemocao,
     router,
     mascararNaEmpresa,
     resolverExclusao,

@@ -1,4 +1,8 @@
 import {
+  obrigacoesDoEvento,
+  type FatoDoConsumidor,
+  type EventoPorTopico,
+  type TopicosDoConsumidor,
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
@@ -11,7 +15,6 @@ import {
 import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
-import { ehNotificacaoIndividual } from "../../modulos/notificacoes/consumidor";
 import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
@@ -24,7 +27,7 @@ import {
   type TransacaoComContexto,
 } from "../banco/servico";
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
-import { ehFatoIndividualRecomendacao } from "./recomendacao";
+import { selecionarConsumidores } from "./despachante";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -191,34 +194,65 @@ export type ResultadoSecundarioConfirmado = {
   readonly resultado: ResultadoSecundarioConsumidor;
 };
 
-export type ConsumidorEvento =
-  | {
-      readonly nome: "tutor";
-      readonly consumir: (
-        transacao: TransacaoComContexto,
-        evento: EventoDominio,
-        executarComoServico: ExecutarComoServico,
-      ) => Effect.Effect<void | ResultadoSecundarioConsumidor, Error>;
-    }
-  | {
-      readonly nome: Exclude<ConsumidorRecebimento, "tutor">;
-      readonly consumir: (
-        transacao: TransacaoComContexto,
-        evento: EventoDominio,
-        executarComoServico: ExecutarComoServico,
-      ) => Effect.Effect<void, Error>;
-    };
+type Resultado<N extends ConsumidorRecebimento> = N extends "tutor"
+  ? void | ResultadoSecundarioConsumidor
+  : void;
+
+export type ConsumidorEvento<N extends ConsumidorRecebimento> = {
+  readonly nome: N;
+  readonly consumir: (
+    transacao: TransacaoComContexto,
+    evento: FatoDoConsumidor<"worker", N>,
+    executarComoServico: ExecutarComoServico,
+  ) => Effect.Effect<Resultado<N>, Error>;
+};
+
+type OperacoesWorker<N extends ConsumidorRecebimento, T extends keyof EventoPorTopico> = {
+  readonly [K in T]: (
+    transacao: TransacaoComContexto,
+    evento: EventoPorTopico[K],
+    executarComoServico: ExecutarComoServico,
+  ) => Effect.Effect<Resultado<N>, Error>;
+};
+
+const selecionarWorker = <N extends ConsumidorRecebimento, T extends keyof EventoPorTopico>(
+  nome: N,
+  operacoes: OperacoesWorker<N, T>,
+) => {
+  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & {tipo: T} =>
+    obrigacoesDoEvento(evento).some((assinante) => assinante === nome);
+  return (evento: EventoDominio) => assina(evento) ? Object.freeze({
+  nome,
+  consumir: (tx: TransacaoComContexto, executar: ExecutarComoServico) =>
+    operacoes[evento.tipo](tx, evento, executar),
+}) : null;
+};
+
+export const assinarWorker = <N extends ConsumidorRecebimento>(
+  nome: N,
+  operacoes: OperacoesWorker<N, TopicosDoConsumidor<"worker", N>>,
+) => {
+  Object.freeze(operacoes);
+  return Object.freeze({
+    nome,
+    selecionar: selecionarWorker<N, TopicosDoConsumidor<"worker", N>>(nome, operacoes),
+  });
+};
+
+export type ConsumidoresWorker = {
+  readonly [N in ConsumidorRecebimento]: ReturnType<typeof assinarWorker<N>>;
+};
 
 export const registrarRecebimentos = (
   corpos: ReadonlyArray<unknown>,
-  consumidores: readonly ConsumidorEvento[],
+  consumidores: ConsumidoresWorker,
   aposCommit: (
-    evento: EventoDominio,
-    concluidos: readonly ConsumidorRecebimento[],
+    evento: Extract<EventoDominio, { tipo: "privacidade.marcador_expurgo_agendado" }>,
   ) => Effect.Effect<void, Error>,
   despertar: (
     evento: Extract<EventoDominio, { tipo: "notificacao.enviada" }>,
   ) => Effect.Effect<void, Error>,
+  publicarIntegracoes: (evento: EventoDominio) => Effect.Effect<void, Error>,
 ) =>
   Effect.suspend(() => {
     const secundarios: ResultadoSecundarioConfirmado[] = [];
@@ -281,16 +315,15 @@ export const registrarRecebimentos = (
                   new FalhaRecebimento({ eventoId: envelope.id, causa }),
               ),
             );
-          const assinantes = consumidores.filter(
-            ({ nome }) =>
-              nome !== "recomendacao" || ehFatoIndividualRecomendacao(evento),
-          );
+          const assinantes = selecionarConsumidores(consumidores, evento);
           const { resultadosConsumidores, aviso } = yield* Effect.all(
             {
               aviso: Effect.suspend(() =>
                 evento.tipo === "notificacao.enviada"
                   ? despertar(evento)
-                  : Effect.void,
+                  : evento.tipo === "privacidade.marcador_expurgo_agendado"
+                    ? aposCommit(evento)
+                    : Effect.void,
               ).pipe(
                 Effect.mapError(
                   (causa) =>
@@ -306,10 +339,7 @@ export const registrarRecebimentos = (
                 ),
               ),
               resultadosConsumidores: Effect.forEach(
-                assinantes.filter(
-                  ({ nome }) =>
-                    nome !== "notificacoes" || ehNotificacaoIndividual(evento),
-                ),
+                assinantes,
                 ({ nome, consumir }) =>
                   Effect.gen(function* () {
                     let tentativaAtiva = true;
@@ -358,7 +388,6 @@ export const registrarRecebimentos = (
                                 (transacaoOrigem) =>
                                   consumir(
                                     transacaoOrigem,
-                                    evento,
                                     vincularServico(transacaoOrigem),
                                   ),
                               );
@@ -396,7 +425,9 @@ export const registrarRecebimentos = (
                         resultado: secundario,
                       });
                     }
-                    const apos = yield* aposCommit(evento, [nome]).pipe(
+                    const apos = yield* Effect.suspend(() =>
+                      nome === "integracoes" ? publicarIntegracoes(evento) : Effect.void,
+                    ).pipe(
                       Effect.mapError(
                         (causa) =>
                           new FalhaAposCommit({ eventoId: evento.id, causa }),

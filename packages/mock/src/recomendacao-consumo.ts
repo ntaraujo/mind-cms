@@ -2,7 +2,7 @@ import {
   decidirRecomendacao,
   projetarFontesRecomendacao,
   type EmpresaId,
-  type EventoDominio,
+  type FatoDoConsumidor,
   type FalhaConsumoEventoMock,
   type PerfilAluno,
   type RegraRecomendacao,
@@ -13,38 +13,7 @@ import { Data, Effect, Semaphore } from "effect";
 
 import type { SaidaEventos } from "./saida";
 
-type FatoIndividual = Extract<
-  EventoDominio,
-  {
-    tipo:
-      | "matricula.criada"
-      | "aula.concluida"
-      | "curso.concluido"
-      | "trilha.concluida"
-      | "sinal.recebido";
-  }
->;
-
-type FatoColetivo = Extract<
-  EventoDominio,
-  { tipo: "evento.agendado" | "configuracao.alterada" }
->;
-
-export class FatoColetivoRecomendacaoMockNaoImplementado extends Data.TaggedError(
-  "FatoColetivoRecomendacaoMockNaoImplementado",
-)<{
-  readonly eventoId: FatoColetivo["id"];
-  readonly tipo: FatoColetivo["tipo"];
-}> {}
-
-export const consumirFatoColetivoRecomendacaoMock = (fato: FatoColetivo) =>
-  Effect.fail({
-    _tag: "FalhaRecomendacaoMock",
-    causa: new FatoColetivoRecomendacaoMockNaoImplementado({
-      eventoId: fato.id,
-      tipo: fato.tipo,
-    }),
-  } satisfies FalhaConsumoEventoMock);
+type FatoIndividual = FatoDoConsumidor<"assincronas", "recomendacao">;
 
 /** O titular foi removido enquanto a recomendação dele era calculada. */
 export class TitularRemovidoDuranteRecomendacaoMock extends Data.TaggedError(
@@ -197,11 +166,7 @@ export const criarConsumoRecomendacaoMock = (
       );
     });
 
-  saida.ouvir((evento) => {
-    if (
-      evento.tipo === "privacidade.exclusao_solicitada" ||
-      evento.tipo === "usuario.removido"
-    ) {
+  const excluir = (evento: FatoDoConsumidor<"sincronas", "recomendacao">): undefined => {
       geracoes.set(
         JSON.stringify([evento.empresa, evento.payload.usuarioId]),
         {},
@@ -210,8 +175,7 @@ export const criarConsumoRecomendacaoMock = (
         JSON.stringify([evento.empresa, evento.payload.usuarioId]),
       );
       celula.excluir(evento.empresa, evento.payload.usuarioId);
-    }
-  });
+  };
 
-  return { consumir, sinais };
+  return { consumir, sinais, excluir };
 };

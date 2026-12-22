@@ -11,7 +11,7 @@ import type { ConsumidorEvento } from "./consumidor";
 export const criarConsumidorProgresso = (
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
-): ConsumidorEvento => ({
+): ConsumidorEvento<"progresso"> => ({
   nome: "progresso",
   consumir: (tx, evento, executarComoServico) =>
     criarConsumidorPresenca((transacao, presenca) =>
