@@ -19,24 +19,30 @@ import {
 } from "@/componentes/ui/select";
 import { cn } from "@/lib/utils";
 import { formatarDataCurta, plural } from "@/lib/formato";
+import { resultadoDe } from "@/lib/operacao-tela";
+import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/admin/alunos/")({
   loader: async ({ context: { cliente } }) => {
-    const membros = await cliente.identidade.membrosDaEmpresa();
-    const alunos = membros
-      .filter((membro) => membro.papeis.includes("aluno"))
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    // Progresso é dono do avanço de cada pessoa; uma leitura por aluno, que
-    // já volta junto da pessoa a que se refere.
-    const alunosComResumo = await Promise.all(
-      alunos.map(async (aluno) => ({
-        aluno,
-        resumo: resumir(
-          await cliente.progresso.doAluno({ usuarioId: aluno.usuarioId }),
-        ),
-      })),
-    );
-    return { alunos: alunosComResumo };
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(async () => {
+      const membros = await cliente.identidade.membrosDaEmpresa();
+      const alunos = membros
+        .filter((membro) => membro.papeis.includes("aluno"))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      // Progresso é dono do avanço de cada pessoa; uma leitura por aluno, que
+      // já volta junto da pessoa a que se refere.
+      return Promise.all(
+        alunos.map(async (aluno) => ({
+          aluno,
+          resumo: resumir(
+            await cliente.progresso.doAluno({ usuarioId: aluno.usuarioId }),
+          ),
+        })),
+      );
+    });
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    return { ok: true, alunos: leitura.valor } as const;
   },
   head: () => ({ meta: [{ title: "Alunos · Painel da empresa" }] }),
   component: TelaAlunos,
@@ -177,7 +183,19 @@ function LinhaAluno({
 }
 
 function TelaAlunos() {
-  const { alunos } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Alunos alunos={dados.alunos} />;
+}
+
+function Alunos({
+  alunos,
+}: {
+  alunos: Extract<
+    (typeof Route)["types"]["loaderData"],
+    { ok: true }
+  >["alunos"];
+}) {
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("nome");
   const [situacao, setSituacao] = useState<Situacao>("todos");

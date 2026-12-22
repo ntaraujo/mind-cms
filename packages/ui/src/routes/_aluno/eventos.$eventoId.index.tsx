@@ -38,9 +38,11 @@ import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
   params: {
-    parse: (params) => ({
-      eventoId: eventoAoVivoIdSchema.parse(params.eventoId),
-    }),
+    parse: (params) => {
+      const eventoId = eventoAoVivoIdSchema.safeParse(params.eventoId);
+      if (!eventoId.success) throw notFound();
+      return { eventoId: eventoId.data };
+    },
     stringify: (params) => ({ eventoId: params.eventoId }),
   },
   loader: async ({ context: { cliente }, params }) => {
@@ -51,17 +53,18 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/")({
     if (!detalhe.ok) return { ok: false, erro: detalhe.erro } as const;
     const [ingresso, catalogo] = await Promise.all([
       chamar(cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId })),
-      cliente.conteudo.catalogo(),
+      chamar(cliente.conteudo.catalogo()),
     ]);
     if (!ingresso.ok && ingresso.codigo !== "NAO_ENCONTRADO") {
       return { ok: false, erro: ingresso.erro } as const;
     }
+    if (!catalogo.ok) return { ok: false, erro: catalogo.erro } as const;
     return {
       ok: true,
       evento: detalhe.valor,
       // Sem presença confirmada, o Eventos ao vivo responde que não há ingresso.
       ingresso: ingresso.ok ? ingresso.valor : null,
-      jornada: catalogo.jornadas
+      jornada: catalogo.valor.jornadas
         .map((item) => item.jornada)
         .find((jornada) => jornada.id === detalhe.valor.jornadaId),
     } as const;

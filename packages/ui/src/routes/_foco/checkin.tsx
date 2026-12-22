@@ -9,6 +9,7 @@ import {
   type QuestionarioAtivo,
 } from "@mind/contrato";
 
+import { TelaErro } from "@/componentes/estados";
 import { TelaCheia } from "@/componentes/tela-cheia";
 import { Button, buttonVariants } from "@/componentes/ui/button";
 import { Card } from "@/componentes/ui/card";
@@ -19,7 +20,9 @@ import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { chamar } from "@/contrato/erros";
 
 export const Route = createFileRoute("/_foco/checkin")({
-  loader: ({ context: { cliente } }) => cliente.bemEstar.questionarioAtivo(),
+  // A falha da leitura chega à tela como valor, com a causa.
+  loader: ({ context: { cliente } }) =>
+    chamar(cliente.bemEstar.questionarioAtivo()),
   head: () => ({ meta: [{ title: "Check-in de bem-estar · Trilhas" }] }),
   component: TelaCheckin,
 });
@@ -86,7 +89,12 @@ const linkInicio = (rotulo: string) => (
 );
 
 function TelaCheckin() {
-  const questionario = Route.useLoaderData();
+  const leitura = Route.useLoaderData();
+  if (!leitura.ok) return <TelaErro error={leitura.erro} />;
+  return <Checkin questionario={leitura.valor} />;
+}
+
+function Checkin({ questionario }: { questionario: QuestionarioAtivo }) {
   const [respondido, setRespondido] = useState(false);
 
   if (respondido) {

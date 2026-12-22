@@ -406,6 +406,8 @@ const lerSeloPublico = (env: WorkerEnv) =>
           (banco) => banco.lerSeloPublico(codigoSelo),
         ),
       ).pipe(
+        // Abrir o banco e ler o selo tem prazo; ao vencer, a leitura falha.
+        Effect.timeout("10 seconds"),
         Effect.mapError((causa) =>
           causa instanceof FalhaProgresso
             ? causa
@@ -455,7 +457,7 @@ export const atenderPreviaSelo = (
           Effect.tryPromise({
             try: () => Promise.resolve(documento()),
             catch: (causa) => new FalhaDocumentoSelo({ causa }),
-          }),
+          }).pipe(Effect.timeout("30 seconds")),
         ],
         { concurrency: 2 },
       );
@@ -516,10 +518,17 @@ export const atenderImagemSelo = (
         Effect.tryPromise({
           try: () => cache.put(request, copia),
           catch: (causa) => new FalhaCacheSelo({ causa }),
-        }),
+        }).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.mapError((causa) =>
+            causa instanceof FalhaCacheSelo
+              ? causa
+              : new FalhaCacheSelo({ causa }),
+          ),
+        ),
       );
       return resposta;
-    }),
+    }).pipe(Effect.timeout("30 seconds")),
   );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.

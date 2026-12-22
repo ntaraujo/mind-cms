@@ -70,6 +70,8 @@ export const criarRotasConteudo = (
         );
       }),
     ).pipe(
+      // Prazo da operação inteira: ao vencer, falha por prazo (§2.5).
+      Effect.timeout("30 seconds"),
       Effect.catchIf(
         (erro) => erro instanceof SemPermissaoConteudo,
         (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),
@@ -272,6 +274,7 @@ export const criarRotasConteudo = (
         ({ context, errors }) =>
           Effect.runPromise(
             lerFontesAutorizadas(context).pipe(
+              Effect.timeout("30 seconds"),
               Effect.catchIf(
                 (erro) => erro instanceof SemPermissaoConteudo,
                 (cause) => Effect.fail(errors.SEM_PERMISSAO({ cause })),

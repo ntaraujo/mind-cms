@@ -5,9 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 
 import type {
   CursoId,
-  CursoResumo,
   EmpresaId,
   Jornada,
+  JornadaComCursos,
   ObjetoPrioridade,
   Pilar,
   Sobrescrita,
@@ -55,24 +55,30 @@ import {
   type NomesDeMembros,
 } from "@/lib/painel";
 import { cn } from "@/lib/utils";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/admin/atribuicoes")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem acesso ao painel, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     // Configuração guarda outras chaves também; esta tela lê só as duas dela.
-    const [obrigatorias, prioridades, catalogo, membros] = await Promise.all([
-      cliente.configuracao.sobrescritas({
-        chave: "trilhaObrigatoria",
-        alvo: null,
-      }),
-      cliente.configuracao.sobrescritas({
-        chave: "prioridadeTrilha",
-        alvo: null,
-      }),
-      cliente.conteudo.catalogo(),
-      cliente.identidade.membrosDaEmpresa(),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.configuracao.sobrescritas({
+          chave: "trilhaObrigatoria",
+          alvo: null,
+        }),
+        cliente.configuracao.sobrescritas({
+          chave: "prioridadeTrilha",
+          alvo: null,
+        }),
+        cliente.conteudo.catalogo(),
+        cliente.identidade.membrosDaEmpresa(),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [obrigatorias, prioridades, catalogo, membros] = leitura.valor;
     return {
       ok: true,
       empresaId: acesso.empresa.id,
@@ -110,10 +116,7 @@ interface Linha {
  */
 const juntarObjeto = (
   objeto: ObjetoPrioridade,
-  jornadas: readonly {
-    readonly jornada: Jornada;
-    readonly cursos: readonly CursoResumo[];
-  }[],
+  jornadas: readonly JornadaComCursos[],
 ): readonly { readonly titulo: string; readonly pilar: Pilar }[] =>
   objeto.tipo === "curso"
     ? juntarAoCatalogo([objeto], jornadas).map(({ curso, jornada }) => ({

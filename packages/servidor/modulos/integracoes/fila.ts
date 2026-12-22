@@ -3,9 +3,24 @@ import {
   type EventoDominio,
   type TarefaWebhook,
 } from "@mind/contrato";
-import { Effect, Result } from "effect";
+import { Cause, Data, Effect, Result } from "effect";
 import type { BancoComContexto } from "../../src/banco/servico";
 import { entregasPorPublicar, exportavel } from "./consumidor";
+
+export class FalhaNotificacaoEntregaWebhook extends Data.TaggedError(
+  "FalhaNotificacaoEntregaWebhook",
+)<{
+  readonly entregaId: TarefaWebhook["entregaId"];
+  readonly cause: unknown;
+}> {}
+
+export class FalhasPublicacaoEntregasWebhook extends Data.TaggedError(
+  "FalhasPublicacaoEntregasWebhook",
+)<{
+  readonly falhas: ReadonlyArray<
+    FalhaNotificacaoEntregaWebhook | Cause.TimeoutError
+  >;
+}> {}
 
 export const publicarEntregas = (
   banco: BancoComContexto,
@@ -24,7 +39,8 @@ export const publicarEntregas = (
         Effect.tryPromise({
           try: () => fila.send({ tipo: tipoTarefaWebhook, ...entrega }),
           catch: (causa) =>
-            new Error("Falha ao notificar uma entrega persistida", {
+            new FalhaNotificacaoEntregaWebhook({
+              entregaId: entrega.entregaId,
               cause: causa,
             }),
         }).pipe(Effect.timeout("10 seconds"), Effect.result),
@@ -34,7 +50,5 @@ export const publicarEntregas = (
       Result.isFailure(resultado) ? [resultado.failure] : [],
     );
     if (falhas.length !== 0)
-      yield* Effect.fail(
-        new AggregateError(falhas, "Falhas ao publicar entregas de webhooks"),
-      );
+      yield* new FalhasPublicacaoEntregasWebhook({ falhas });
   });

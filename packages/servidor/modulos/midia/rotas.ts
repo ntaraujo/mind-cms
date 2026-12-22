@@ -52,7 +52,7 @@ export const criarRotasMidia = (
                   ),
                 );
               }),
-            ),
+            ).pipe(Effect.timeout("30 seconds")),
           ),
         ),
       );
@@ -88,6 +88,7 @@ export const criarRotasMidia = (
                 Effect.flatMap((banco) =>
                   confirmarEnvio(banco, armazenamento, context, input),
                 ),
+                Effect.timeout("30 seconds"),
                 Effect.mapError((cause) => {
                   if (cause instanceof MidiaNaoEncontrada) {
                     return errors.NAO_ENCONTRADO({ cause });
@@ -126,6 +127,7 @@ export const criarRotasMidia = (
                     autorizarCatalogo,
                   ),
                 ),
+                Effect.timeout("30 seconds"),
                 Effect.mapError((cause) => {
                   if (cause instanceof AutorizacaoCatalogoIndisponivel) {
                     return new ORPCError("AUTORIZACAO_CATALOGO_INDISPONIVEL", {

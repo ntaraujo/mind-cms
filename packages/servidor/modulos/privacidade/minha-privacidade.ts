@@ -31,16 +31,28 @@ export const lerMinhaPrivacidade = (contexto: ContextoAutenticado) =>
           "rota_privacidade",
         );
         const decisoes = yield* transacao.consultas
-          .select()
+          .select({
+            id: consentimentos.id,
+            empresaId: consentimentos.empresaId,
+            usuarioId: consentimentos.usuarioId,
+            finalidade: consentimentos.finalidade,
+            decisao: consentimentos.decisao,
+            registradoEm: consentimentos.registradoEm,
+          })
           .from(consentimentos)
           .where(eq(consentimentos.usuarioId, contexto.usuarioId))
           .orderBy(desc(consentimentos.ordem));
         const ultimas = new Map<FinalidadeConsentimento, Consentimento>();
         for (const linha of decisoes) {
-          const registradoEm = linha.registradoEm.toISOString();
           if (!ultimas.has(linha.finalidade)) {
-            const { ordem, ...consentimento } = linha;
-            ultimas.set(linha.finalidade, { ...consentimento, registradoEm });
+            ultimas.set(linha.finalidade, {
+              id: linha.id,
+              empresaId: linha.empresaId,
+              usuarioId: linha.usuarioId,
+              finalidade: linha.finalidade,
+              decisao: linha.decisao,
+              registradoEm: linha.registradoEm.toISOString(),
+            });
           }
         }
         const saida: MinhaPrivacidade = {
