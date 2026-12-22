@@ -1892,6 +1892,7 @@ export const criarMockComUpload = (
         bemEstar: assinarSincrono("bemEstar", {
           "trilha.concluida": bemEstar.consumir,
           "privacidade.exclusao_solicitada": bemEstar.consumir,
+          "usuario.removido": bemEstar.consumir,
         }),
         notificacoes: assinarSincrono("notificacoes", {
           "privacidade.exclusao_solicitada": notificacoes.excluir,

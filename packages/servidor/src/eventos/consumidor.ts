@@ -39,6 +39,14 @@ export class FatoNaoConfirmado extends Data.TaggedError("FatoNaoConfirmado")<{
   readonly eventoId: EventoDominioId;
 }> {}
 
+export class ExclusaoNaoConfirmada extends Data.TaggedError(
+  "ExclusaoNaoConfirmada",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly consumidor: ConsumidorRecebimento;
+  readonly motivo: "esgotada" | "recibo_divergente";
+}> {}
+
 export class IdentidadeFatoDivergente extends Data.TaggedError(
   "IdentidadeFatoDivergente",
 )<{
@@ -287,6 +295,7 @@ export const registrarRecebimentos = (
 ) =>
   Effect.suspend(() => {
     const secundarios: ResultadoSecundarioConfirmado[] = [];
+    const esgotadas: ExclusaoNaoConfirmada[] = [];
     return Effect.gen(function* () {
       const banco = yield* ServicoBanco;
       const resultados = yield* Effect.forEach(corpos, (corpo) =>
@@ -347,6 +356,8 @@ export const registrarRecebimentos = (
               ),
             );
           const assinantes = selecionarConsumidores(consumidores, evento);
+          const exclusao = evento.tipo === "usuario.removido" ||
+            evento.tipo === "privacidade.exclusao_solicitada";
           const { resultadosConsumidores, aviso } = yield* Effect.all(
             {
               aviso: Effect.suspend(() =>
@@ -372,6 +383,12 @@ export const registrarRecebimentos = (
                 (assinante) =>
                   Effect.gen(function* () {
                     const { nome } = assinante;
+                    const contextoConsumo =
+                      (evento.tipo === "privacidade.exclusao_solicitada" &&
+                        (nome === "tutor" || nome === "progresso" || nome === "bemEstar")) ||
+                      (evento.tipo === "usuario.removido" && nome === "bemEstar")
+                        ? { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId }
+                        : contexto;
                     let tentativaAtiva = true;
                     const vincularServico =
                       (tx: TransacaoComContexto): ExecutarComoServico =>
@@ -407,7 +424,7 @@ export const registrarRecebimentos = (
                       const consumir = assinante.nome === "tutor"
                         ? yield* assinante.consumidor.prepararConsumo(
                             banco,
-                            contexto,
+                            contextoConsumo,
                             assinante.evento,
                             vincularServico,
                           ).pipe(
@@ -417,7 +434,7 @@ export const registrarRecebimentos = (
                             ),
                           )
                         : assinante.consumir;
-                      return yield* executor.executarComDesfechos(contexto, (transacao) =>
+                      return yield* executor.executarComDesfechos(contextoConsumo, (transacao) =>
                         Effect.gen(function* () {
                           const decisao = yield* arbitrarRecebimento(
                             transacao,
@@ -437,16 +454,27 @@ export const registrarRecebimentos = (
                               yield* transacao.consumirRecebimento(
                                 evento,
                                 nome,
-                                (transacaoOrigem) =>
-                                  Effect.gen(function* () {
+                                (transacaoOrigem) => {
+                                  const aplicar = Effect.gen(function* () {
                                     return yield* consumir(
                                       transacaoOrigem,
                                       vincularServico(transacaoOrigem),
                                     );
-                                  }),
+                                  });
+                                  return exclusao
+                                    ? aplicar.pipe(Effect.timeout("30 seconds"))
+                                    : aplicar;
+                                },
                               );
                             return { secundario, reentregas: [] };
                           }
+                          if (exclusao && (decisao === "venceu" ||
+                            !(yield* transacao.recebimentoConfirmado(evento, nome))))
+                            return yield* new ExclusaoNaoConfirmada({
+                              eventoId: evento.id,
+                              consumidor: nome,
+                              motivo: "recibo_divergente",
+                            });
                           return {
                             secundario: undefined,
                             reentregas: yield* transacao.reentregarRecebimento(
@@ -470,7 +498,15 @@ export const registrarRecebimentos = (
                           }),
                       ),
                     );
-                    if (resultadoBanco.valor === null) return;
+                    if (resultadoBanco.valor === null) {
+                      if (exclusao)
+                        esgotadas.push(new ExclusaoNaoConfirmada({
+                          eventoId: evento.id,
+                          consumidor: nome,
+                          motivo: "esgotada",
+                        }));
+                      return;
+                    }
                     const { secundario, reentregas: causas } =
                       resultadoBanco.valor;
                     if (secundario !== undefined) {
@@ -602,6 +638,6 @@ export const registrarRecebimentos = (
       }
     }).pipe(
       Effect.result,
-      Effect.map((resultado) => ({ resultado, secundarios })),
+      Effect.map((resultado) => ({ resultado, secundarios, esgotadas })),
     );
   });

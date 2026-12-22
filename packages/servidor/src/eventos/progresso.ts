@@ -4,6 +4,7 @@ import { Effect } from "effect";
 
 import { criarLeituraNomeCertificadoNaTentativa } from "../../modulos/identidade/leitura-nome-servico";
 import { criarConsumidorPresenca } from "../../modulos/progresso/consumidor";
+import { excluirProgresso } from "../../modulos/progresso/exclusao";
 import { FalhaProgresso } from "../../modulos/progresso/portas";
 import { criarAplicarPresenca } from "../../modulos/progresso/presenca";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
@@ -14,8 +15,10 @@ export const criarConsumidorProgresso = (
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
 ): ConsumidorEvento<"progresso"> => ({
   nome: "progresso",
-  consumir: (tx, evento, executarComoServico) =>
-    criarConsumidorPresenca((transacao, presenca) =>
+  consumir: (tx, evento, executarComoServico) => {
+    if (evento.tipo === "privacidade.exclusao_solicitada")
+      return excluirProgresso(tx, evento);
+    return criarConsumidorPresenca((transacao, presenca) =>
       executarComoServico("progresso", (autorizacao) =>
         Effect.gen(function* () {
           const verificarTentativa = () =>
@@ -118,5 +121,6 @@ export const criarConsumidorProgresso = (
           return yield* aplicar(transacao, presenca);
         }),
       ),
-    )(tx, evento),
+    )(tx, evento);
+  },
 });

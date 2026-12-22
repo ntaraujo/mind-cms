@@ -92,7 +92,7 @@ export const criarMockBemEstar = (
 
   const consumir = (evento: EventoDominio): undefined => {
     if (processados.has(evento.id)) return;
-    if (evento.tipo === "privacidade.exclusao_solicitada") {
+    if (evento.tipo === "privacidade.exclusao_solicitada" || evento.tipo === "usuario.removido") {
       processados.add(evento.id);
       const { usuarioId } = evento.payload;
       celula.removerTitular(evento.empresa, usuarioId);
