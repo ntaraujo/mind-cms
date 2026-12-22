@@ -3,7 +3,7 @@ import type {
   AulaId,
   Certificado,
   ContextoAutenticado,
-  PaginaEntrada,
+  PaginacaoReflexoes,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -150,7 +150,7 @@ export const criarLerMinhasReflexoes =
   (
     contexto: ContextoAutenticado,
     aulaId: AulaId | null,
-    pagina: PaginaEntrada,
+    pagina: PaginacaoReflexoes,
   ) =>
     Effect.scoped(
       Effect.gen(function* () {

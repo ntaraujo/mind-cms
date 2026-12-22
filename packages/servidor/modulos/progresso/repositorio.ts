@@ -1,8 +1,7 @@
 import {
-  reflexaoIdSchema,
   type AulaId,
   type EmpresaId,
-  type PaginaEntrada,
+  type PaginacaoReflexoes,
   type UsuarioId,
 } from "@mind/contrato";
 import { and, desc, eq, lt, or } from "drizzle-orm";
@@ -47,7 +46,7 @@ export const criarRepositorioProgresso = (
   /** Uma página do diário, da mais nova para a mais antiga, com um a mais. */
   paginarReflexoes: (
     aulaId: AulaId | null,
-    { limite, cursor }: PaginaEntrada,
+    { limite, cursor }: PaginacaoReflexoes,
   ) =>
     db
       .select()
@@ -63,7 +62,7 @@ export const criarRepositorioProgresso = (
                 lt(reflexoes.enviadaEm, new Date(cursor.instante)),
                 and(
                   eq(reflexoes.enviadaEm, new Date(cursor.instante)),
-                  lt(reflexoes.id, reflexaoIdSchema.parse(cursor.id)),
+                  lt(reflexoes.id, cursor.id),
                 ),
               ),
         ),
