@@ -37,7 +37,7 @@ Formato: decisão · por quê · alternativas descartadas.
 - **Histórico da conversa na tela, em memória**, enviado a cada pergunta e mascarado de novo no servidor. Descartado: o servidor remontar o contexto pelas conversas gravadas.
 - **Resposta token a token**, com o rascunho mascarado no servidor e o parágrafo fechado pela citação. Descartado: esperar o parágrafo inteiro.
 - **Adiado**: framework de agente (Pi), ferramentas e cache de prompt. Cache de prompt não é desejado.
-- **Recusa por regra no código** quando nada foi mantido, não por pedido no prompt.
+- **Relevância por trecho no chat** (#268, coordenador): preservar a pontuação do BGE e descartar os trechos abaixo do limiar calibrado com candidatos reais do pgvector, incluindo perguntas com e sem o título da aula. Manter até cinco na ordem do reranqueamento. Se nenhum passar, o código recusa sem fontes antes de chamar o Gemma. A seleção usa a mesma chamada de reranqueamento. A busca de cursos mantém sua ordenação independente.
 - **Descartado: login com ChatGPT usando o plano do usuário**: só vale para assinantes pagos, o app pode precisar ser aceito pela OpenAI, e o dado da empresa passaria pela conta pessoal do aluno.
 - **Descartado: modelos gratuitos de agregadores**: vários rodam em provedores que podem treinar com os prompts, sem alternativa de servidor, e somem em meses.
 - **Descartado: IA embutida no navegador para gerar respostas**: só funciona em parte dos navegadores de computador, não no celular.
