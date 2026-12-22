@@ -24,9 +24,11 @@ import {
   ServicoBanco,
   type TransacaoComContexto,
 } from "../../src/banco/servico";
-import { FalhaFronteiraTutor } from "./fluxo";
+import { registrarRetencaoTutor } from "./retencao";
 import {
   ConversaTutorNaoEncontrada,
+  TitularTutorRemovido,
+  type VerificarTitularTutor,
   RespostaTutorNaoEncontrada,
   type AutorizacaoIndiceTutor,
   type AgendamentoRetencaoTutor,
@@ -210,6 +212,7 @@ export const gravarResposta = (
   contexto: ContextoAutenticado,
   resposta: RespostaMascarada,
   retencao: Parameters<ArmazenamentoTutorPorta["gravarResposta"]>[2],
+  verificar: VerificarTitularTutor,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
@@ -235,8 +238,10 @@ export const gravarResposta = (
         latenciaMs: resposta.latenciaMs,
       },
     } satisfies EventoDominio;
-    const gravar = banco.executar(contexto, ({ consultas, registrarEvento }) =>
+    yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
+        if (!(yield* verificar(tx))) return yield* new TitularTutorRemovido();
+        const { consultas, registrarEvento } = tx;
         const dono = {
           empresaId: contexto.empresaId,
           usuarioId: contexto.usuarioId,
@@ -248,6 +253,7 @@ export const gravarResposta = (
             criadaEm: agora,
             expiraEm,
           });
+          yield* registrarRetencaoTutor(tx, { ...dono, conversaId, expiraEm });
         } else {
           const [existente] = yield* consultas
             .select({ id: tutorConversas.id })
@@ -269,42 +275,7 @@ export const gravarResposta = (
         yield* registrarEvento(evento);
       }),
     );
-    if (retencao.tipo === "nova" && expiraEm !== null) {
-      const agenda = yield* Effect.uninterruptibleMask((restaurar) =>
-        restaurar(gravar).pipe(
-          Effect.andThen(() =>
-            retencao
-              .agendar({
-                empresaId: contexto.empresaId,
-                usuarioId: contexto.usuarioId,
-                conversaId,
-                expiraEm,
-              })
-              .pipe(
-                Effect.interruptible,
-                Effect.timeout("15 seconds"),
-                Effect.match({
-                  onFailure: (erro) => {
-                    const causa =
-                      erro._tag === "TimeoutError"
-                        ? new FalhaFronteiraTutor({
-                            fronteira: "retencao",
-                            causa: erro,
-                          })
-                        : erro;
-                    retencao.relatarFalha(evento.id, causa);
-                    return { situacao: "falhou" as const, eventoId: evento.id, causa };
-                  },
-                  onSuccess: () => ({ situacao: "agendada" as const }),
-                }),
-              ),
-          ),
-        ),
-      );
-      return { conversaId, respostaId, agenda };
-    }
-    yield* gravar;
-    return { conversaId, respostaId, agenda: { situacao: "nao_necessaria" as const } };
+    return { conversaId, respostaId };
   });
 
 export const lerHistoricoTutor = (contexto: ContextoAutenticado) =>
@@ -385,8 +356,9 @@ export const apagarConversaTutor = (
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    yield* banco.executar(contexto, ({ consultas }) =>
+    yield* banco.executar(contexto, ({ consultas, cancelarRetencao }) =>
       Effect.gen(function* () {
+        yield* cancelarRetencao(id);
         const [conversa] = yield* consultas
           .delete(tutorConversas)
           .where(eq(tutorConversas.id, id))
@@ -402,12 +374,14 @@ export const avaliarRespostaTutor = (
   contexto: ContextoAutenticado,
   respostaId: RespostaTutorId,
   avaliacao: AvaliacaoTutor,
+  verificar: VerificarTitularTutor,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    yield* banco.executar(contexto, ({ consultas }) =>
+    yield* banco.executar(contexto, (tx) =>
       Effect.gen(function* () {
-        const [resposta] = yield* consultas
+        if (!(yield* verificar(tx))) return yield* new TitularTutorRemovido();
+        const [resposta] = yield* tx.consultas
           .select({ id: tutorRespostas.id })
           .from(tutorRespostas)
           .where(eq(tutorRespostas.id, respostaId))
@@ -415,7 +389,7 @@ export const avaliarRespostaTutor = (
         if (resposta === undefined) {
           return yield* Effect.fail(new RespostaTutorNaoEncontrada());
         }
-        yield* consultas
+        yield* tx.consultas
           .insert(tutorAvaliacoes)
           .values({
             empresaId: contexto.empresaId,
@@ -553,7 +527,7 @@ export const apagarConversaExpirada = ({consultas}:TransacaoComContexto,registro
           set_config('app.tutor_expirar_usuario', ${registro.usuarioId}, true),
           set_config('app.tutor_expirar_conversa', ${registro.conversaId}, true),
           set_config('app.tutor_expirar_prazo', ${registro.expiraEm}, true)`);
-          yield* consultas
+          const [apagada] = yield* consultas
             .delete(tutorConversas)
             .where(
               and(
@@ -561,5 +535,7 @@ export const apagarConversaExpirada = ({consultas}:TransacaoComContexto,registro
                 eq(tutorConversas.usuarioId, registro.usuarioId),
                 eq(tutorConversas.expiraEm, registro.expiraEm),
               ),
-            );
+            )
+            .returning({ id: tutorConversas.id });
+          if (apagada === undefined) return yield* new ConversaTutorNaoEncontrada();
         }).pipe(Effect.timeout("30 seconds"));

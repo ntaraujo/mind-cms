@@ -1,7 +1,6 @@
 import type {
   ContextoAutenticado,
   DesfechoTutor,
-  EventoDominioId,
   FonteTutor,
   MensagemTutor,
   PerguntarTutor,
@@ -33,7 +32,6 @@ import {
   ArmazenamentoTutor,
   ConversaTutorNaoEncontrada,
   FalhaArmazenamentoTutor,
-  type AgendamentoRetencaoTutor,
   type AutorizacaoIndiceTutor,
 } from "./portas";
 
@@ -79,17 +77,10 @@ export interface Fronteiras {
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
-  readonly agendarRetencao: (
-    registro: AgendamentoRetencaoTutor,
-  ) => Effect.Effect<void, FalhaFronteiraTutor>;
   readonly relatarFalhaPergunta: (
     fase: Etapa,
     causa: Cause.Cause<ErroPerguntaTutor>,
   ) => Effect.Effect<void>;
-  readonly relatarFalhaAgendamento: (
-    eventoId: EventoDominioId,
-    causa: FalhaFronteiraTutor,
-  ) => void;
 }
 
 export class FronteirasTutor extends Context.Service<
@@ -481,8 +472,6 @@ export const perguntarTutor = (
             ? {
                 tipo: "nova" as const,
                 retencaoMs: yield* fronteiras.retencaoMs(contexto),
-                agendar: fronteiras.agendarRetencao,
-                relatarFalha: fronteiras.relatarFalhaAgendamento,
               }
             : { tipo: "existente" as const, conversaId: entrada.conversaId };
         const gravada = yield* armazenamento.gravarResposta(

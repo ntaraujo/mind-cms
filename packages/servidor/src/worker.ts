@@ -59,7 +59,6 @@ import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
 import { criarModeloRecomendacao } from "./rotas/recomendacao-modelo";
-import { criarAgendaRetencaoTutor } from "./rotas/tutor-retencao";
 import { operacoesHashSenhaRemotas } from "./hash-senha";
 
 export { HashSenha } from "./hash-senha";
@@ -266,28 +265,12 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     repositorio,
     acompanhar,
   } satisfies Parameters<typeof criarRouter>[10]["notificacoes"];
-  const agendaTutor = criarAgendaRetencaoTutor(env.AGENDA);
   const tutor = {
-    armazenamento: criarArmazenamentoTutor(abrirBanco),
+    armazenamento: criarArmazenamentoTutor(abrirBanco, verificarTitularAtivo),
     modelos: criarModelosWorkersAI(env.IA_TUTOR),
     aplicarLimite: criarLimiteTutor(env.LIMITE_TUTOR),
     relatarFalhaPergunta: (fase) =>
       Effect.sync(() => console.error("Falha na pergunta do Tutor", { fase })),
-    relatarFalhaCancelamento: (falha) =>
-      Effect.sync(() =>
-        console.error("Falha no cancelamento da retenção do Tutor", {
-          fronteira: falha.fronteira,
-        }),
-      ),
-    relatarFalhaAgendamento: (eventoId, falha) =>
-      console.error(
-        Cause.isTimeoutError(falha.causa)
-          ? "PrazoAgendamentoRetencaoTutor"
-          : "FalhaAgendamentoRetencaoTutor",
-        { eventoId },
-      ),
-    agendarRetencao: agendaTutor.agendarAposConfirmacao,
-    cancelarRetencao: agendaTutor.cancelarRetencao,
   } satisfies Parameters<typeof criarRouter>[10]["tutor"];
   const rpcHandler = new RPCHandler(
     criarRouter(
