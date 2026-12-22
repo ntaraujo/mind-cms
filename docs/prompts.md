@@ -199,3 +199,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Prompt do coordenador (resumo)**: usar Gemma 4 26B A4B da Google pelo Workers AI para gerar respostas do Tutor, sem raciocínio exposto, mantendo citações, recusas, formatação, streaming e juiz GPT-OSS.
+
+## 2026-12-22 — Busca do chat do Tutor (#264)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador**: “vamos tirar o clef da busca da ia. deixa só o postgres e reranking. desativa o clef, deixa só pra risco de suicídio e etc”.
+- **Ajuste do coordenador**: preservar o contexto de “esta aula” com o título autorizado e mascarado na consulta vetorial e no reranqueamento. Identificar as evidências da aula na geração e manter a busca de cursos independente, sem bônus de posição.

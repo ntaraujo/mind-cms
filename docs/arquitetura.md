@@ -22,7 +22,7 @@ App aluno + painel admin  ──HTTP──► Worker (TanStack Start + API oRPC)
                                       ├─ Queues: eventos e webhooks
                                       ├─ R2: mídia
                                       └─ Workers AI: tutor, embeddings,
-                                           reranker, decisão
+                                           reranker, segurança
 Plataforma externa ──API/webhook───► (mesma API pública)
 ```
 

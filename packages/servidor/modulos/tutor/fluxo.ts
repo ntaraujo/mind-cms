@@ -21,11 +21,6 @@ import {
 
 import { textoDeCrise } from "./crise";
 import { mascararFonteTutor, mascararTextoFonteTutor } from "./mascara-fontes";
-import {
-  dividirEmJanelas,
-  janelasEmParalelo,
-  trechosNaLeituraCompleta,
-} from "./janelas";
 import { FalhaModeloTutor, ModelosTutor, type CandidatoTutor } from "./modelos";
 import { criarRedacao } from "./redacao";
 import {
@@ -141,12 +136,17 @@ const semBase = (
     Effect.andThen(emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase)),
   );
 
-const comChaves = (fontes: readonly FonteTutor[]) => {
+const comChaves = (
+  fontes: readonly FonteTutor[],
+  aulaId: PerguntarTutor["aulaId"],
+) => {
   const mascaradas = fontes.map(mascararFonteTutor);
   const candidatos: CandidatoTutor[] = mascaradas.map((fonte, posicao) => ({
     chave: `c${posicao}`,
     titulo: fonte.titulo,
     trecho: fonte.trecho,
+    daAulaAberta:
+      aulaId === null ? null : fonte.tipo === "aula" && fonte.aulaId === aulaId,
   }));
   return {
     candidatos,
@@ -156,15 +156,9 @@ const comChaves = (fontes: readonly FonteTutor[]) => {
   };
 };
 
-/**
- * Escolhe o contexto da resposta. Se o catálogo liberado cabe em até quatro
- * janelas do Clef, ele lê tudo em paralelo e decide trecho a trecho; se não
- * cabe, a busca vetorial traz os mais próximos e o reranker ordena, sem Clef.
- */
 const escolherContexto = (
   contexto: ContextoAutenticado,
-  pergunta: string,
-  historico: readonly TurnoTutor[],
+  perguntaMascarada: string,
   aulaId: PerguntarTutor["aulaId"],
   marcar: (etapa: Etapa) => Effect.Effect<void>,
   publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
@@ -181,64 +175,23 @@ const escolherContexto = (
     ) {
       return null;
     }
-    yield* publicar({
-      tipo: "etapa",
-      fase: "busca",
-      mensagem: "Lendo o conteúdo liberado para você.",
-    });
-    const catalogo = yield* armazenamento.listarTrechos(
-      contexto,
-      autorizadas,
-      aulaId,
-      trechosNaLeituraCompleta + 1,
-    );
-    if (catalogo.fontes.length === 0) return null;
-    const completo = comChaves(catalogo.fontes);
-    const janelas = dividirEmJanelas(
-      JSON.stringify({
-        pergunta,
-        historico,
-        aulaAberta: catalogo.aulaAberta,
-      }),
-      completo.candidatos,
-    );
-
-    if (janelas !== null) {
-      yield* publicar({
-        tipo: "etapa",
-        fase: "busca",
-        mensagem:
-          janelas.length === 1
-            ? `Vou ler os ${completo.candidatos.length} trechos liberados de uma vez.`
-            : `Vou ler os ${completo.candidatos.length} trechos liberados em ${janelas.length} partes ao mesmo tempo.`,
-      });
-      yield* marcar("decisao");
-      const mantidas = yield* Effect.forEach(
-        janelas,
-        (candidatos) =>
-          modelos.filtrar({
-            pergunta,
-            historico,
-            aulaAberta:
-              catalogo.aulaAberta === null
-                ? null
-                : mascararTextoFonteTutor(catalogo.aulaAberta),
-            candidatos,
-          }),
-        { concurrency: janelasEmParalelo },
-      );
-      const chaves = new Set(mantidas.flat());
-      return {
-        mantidos: completo.candidatos.filter(({ chave }) => chaves.has(chave)),
-        porChave: completo.porChave,
-      };
-    }
-
+    const titulo =
+      aulaId === null
+        ? null
+        : yield* armazenamento.tituloDaAulaAberta(
+            contexto,
+            autorizadas,
+            aulaId,
+          );
+    const pergunta =
+      titulo === null
+        ? perguntaMascarada
+        : `${perguntaMascarada}\nContexto da aula aberta: ${mascararTextoFonteTutor(titulo)}`;
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
       mensagem:
-        "O conteúdo liberado é grande demais para ler inteiro; vou buscar os trechos mais próximos da pergunta.",
+        "Buscando os trechos mais próximos da pergunta nas fontes liberadas.",
     });
     const [vetor] = yield* modelos.embeddings([pergunta]);
     if (vetor === undefined) {
@@ -253,10 +206,9 @@ const escolherContexto = (
       contexto,
       autorizadas,
       vetor,
-      aulaId,
     );
-    if (encontradas.fontes.length === 0) return null;
-    const proximos = comChaves(encontradas.fontes);
+    if (encontradas.length === 0) return null;
+    const proximos = comChaves(encontradas, titulo === null ? null : aulaId);
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
@@ -303,7 +255,6 @@ const buscarECompor = (
     const escolha = yield* escolherContexto(
       contexto,
       pergunta,
-      historico,
       aulaId,
       marcar,
       publicar,
@@ -318,14 +269,14 @@ const buscarECompor = (
     if (escolha.mantidos.length === 0) {
       return yield* semBase(
         publicar,
-        "decisao",
+        "reranqueamento",
         "Nenhum trecho sustenta uma resposta dentro do escopo.",
       );
     }
     const chavesMantidas = new Set(escolha.mantidos.map(({ chave }) => chave));
     yield* publicar({
       tipo: "etapa",
-      fase: "decisao",
+      fase: "reranqueamento",
       mensagem: `Fontes selecionadas: ${[...new Set(escolha.mantidos.map(({ titulo }) => titulo))].join(", ")}.`,
     });
     yield* marcar("resposta");

@@ -79,7 +79,6 @@ export const faseTutorSchema = z.enum([
   "crise",
   "busca",
   "reranqueamento",
-  "decisao",
   "resposta",
   "gravacao",
 ]);

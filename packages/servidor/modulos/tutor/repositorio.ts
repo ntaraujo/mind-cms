@@ -104,30 +104,35 @@ const autorizarIndice = (
           set_config('app.tutor_aulas_autorizadas', ${JSON.stringify(autorizacao.versoesAulaPorId)}, true),
           set_config('app.tutor_documentos_autorizados', ${JSON.stringify(autorizacao.versoesDocumentoPorId)}, true)`);
 
-const tituloDaAulaAberta = (
-  { consultas }: TransacaoComContexto,
-  aulaAberta: AulaId | null,
+export const tituloDaAulaAberta = (
+  contexto: ContextoAutenticado,
+  autorizacao: AutorizacaoIndiceTutor,
+  aulaId: AulaId,
 ) =>
   Effect.gen(function* () {
-    if (aulaAberta === null) return null;
-    const [aula] = yield* consultas
-      .select({ fonte: tutorTrechos.fonte })
-      .from(tutorTrechos)
-      .where(
-        and(
-          eq(tutorTrechos.tipo, "aula"),
-          eq(tutorTrechos.fonteId, aulaAberta),
-        ),
-      )
-      .limit(1);
-    return aula === undefined ? null : aula.fonte.titulo;
+    const banco = yield* ServicoBanco;
+    return yield* banco.executar(contexto, (transacao) =>
+      Effect.gen(function* () {
+        yield* autorizarIndice(transacao, autorizacao);
+        const [aula] = yield* transacao.consultas
+          .select({ fonte: tutorTrechos.fonte })
+          .from(tutorTrechos)
+          .where(
+            and(
+              eq(tutorTrechos.tipo, "aula"),
+              eq(tutorTrechos.fonteId, aulaId),
+            ),
+          )
+          .limit(1);
+        return aula === undefined ? null : aula.fonte.titulo;
+      }),
+    );
   });
 
 export const buscarTrechos = (
   contexto: ContextoAutenticado,
   autorizacao: AutorizacaoIndiceTutor,
   vetor: number[],
-  aulaAberta: AulaId | null,
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
@@ -139,42 +144,7 @@ export const buscarTrechos = (
           .from(tutorTrechos)
           .orderBy(cosineDistance(tutorTrechos.vetor, vetor))
           .limit(8);
-        return {
-          fontes: proximos.map(({ fonte }) => fonte),
-          aulaAberta: yield* tituloDaAulaAberta(transacao, aulaAberta),
-        };
-      }),
-    );
-  });
-
-/**
- * O catálogo liberado para a pessoa, fonte por fonte e na ordem do texto,
- * até `limite` trechos: quem chama pede um a mais para saber se passou.
- */
-export const listarTrechos = (
-  contexto: ContextoAutenticado,
-  autorizacao: AutorizacaoIndiceTutor,
-  aulaAberta: AulaId | null,
-  limite: number,
-) =>
-  Effect.gen(function* () {
-    const banco = yield* ServicoBanco;
-    return yield* banco.executar(contexto, (transacao) =>
-      Effect.gen(function* () {
-        yield* autorizarIndice(transacao, autorizacao);
-        const trechos = yield* transacao.consultas
-          .select({ fonte: tutorTrechos.fonte })
-          .from(tutorTrechos)
-          .orderBy(
-            asc(tutorTrechos.tipo),
-            asc(tutorTrechos.fonteId),
-            asc(tutorTrechos.ordem),
-          )
-          .limit(limite);
-        return {
-          fontes: trechos.map(({ fonte }) => fonte),
-          aulaAberta: yield* tituloDaAulaAberta(transacao, aulaAberta),
-        };
+        return proximos.map(({ fonte }) => fonte);
       }),
     );
   });
