@@ -13,9 +13,21 @@ const prazoMs = 120_000;
 const criarSaidaVideo = (encerrar: () => void) => {
   const players = new Set<() => void>();
   const envios = new Set<Promise<boolean>>();
+  const ouvintes = new Set<() => void>();
+  let aviso: string | null = null;
+  const avisar = (mensagem: string | null) => {
+    aviso = mensagem;
+    ouvintes.forEach((ouvinte) => ouvinte());
+  };
   let saindo = false;
   return {
     encerrar,
+    avisar,
+    aviso: () => aviso,
+    assinar: (ouvinte: () => void) => {
+      ouvintes.add(ouvinte);
+      return () => ouvintes.delete(ouvinte);
+    },
     saindo: () => saindo,
     associar: (pausar: () => void) => {
       players.add(pausar);
@@ -28,6 +40,7 @@ const criarSaidaVideo = (encerrar: () => void) => {
     },
     preparar: async () => {
       saindo = true;
+      avisar(null);
       for (const pausar of players) pausar();
       const resultados = await Promise.allSettled(envios);
       for (const resultado of resultados) {

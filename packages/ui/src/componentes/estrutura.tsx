@@ -1,4 +1,9 @@
-import { useContext, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   Link,
   useRouteContext,
@@ -298,7 +303,6 @@ export function EstruturaAluno({
   const caminho = useRouterState({
     select: (estado) => estado.location.pathname,
   });
-  const [erro, setErro] = useState<string | null>(null);
   const [tutorAberto, setTutorAberto] = useState(false);
   const telaCheiaNoCelular = caminho.startsWith("/tutor");
   const ativo = (prefixos: readonly string[]) =>
@@ -307,6 +311,7 @@ export function EstruturaAluno({
   const { acesso, filaProgressoVideo } = useRouteContext({ from: "/_aluno" });
   if (!acesso.ok) throw acesso.erro;
   const video = filaProgressoVideo.saida(acesso.sessao);
+  const erro = useSyncExternalStore(video.assinar, video.aviso, video.aviso);
 
   const estrutura = (
     <ProvedorNotificacoes valor={projecao}>
@@ -371,7 +376,7 @@ export function EstruturaAluno({
               sessao={sessao}
               cliente={cliente}
               atalhos={painel}
-              aoFalhar={setErro}
+              aoFalhar={video.avisar}
               posicao="lateral"
             />
           </div>
@@ -396,7 +401,7 @@ export function EstruturaAluno({
                 sessao={sessao}
                 cliente={cliente}
                 atalhos={atalhosDoCelular}
-                aoFalhar={setErro}
+                aoFalhar={video.avisar}
                 posicao="topo"
               />
             </div>
