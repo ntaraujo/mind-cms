@@ -528,28 +528,17 @@ export const criarRotasTutorMock = (
         mensagem: "Gravando a resposta no seu histórico.",
       });
 
-      const gravadaEm = new Date();
-      const conversa =
+      const destino =
         conversaId === null
           ? {
               id: conversaTutorIdSchema.parse(crypto.randomUUID()),
-              expiraEm:
-                gravadaEm.getTime() +
-                (yield* executarAteOPrazo(sessao.retencaoMs)),
-              respostas: [],
+              retencaoMs: yield* executarAteOPrazo(sessao.retencaoMs),
             }
-          : conversasDe(contexto).get(conversaId);
-      if (conversa === undefined) {
-        yield* emitir({
-          tipo: "falhou",
-          fase: estado.fase,
-          causa: "conversa_nao_encontrada",
-        });
-        return;
-      }
+          : conversaId;
       const id = respostaTutorIdSchema.parse(crypto.randomUUID());
       const temaRespondido = tema(decisao);
       yield* verificar(sessao);
+      const gravadaEm = new Date();
       const resposta: RespostaHistoricoTutor = {
         id,
         pergunta: mascara.texto,
@@ -559,17 +548,26 @@ export const criarRotasTutorMock = (
         avaliacao: null,
       };
       const chave = chaveDoTitular(contexto);
-      const conversasAtuais = conversasDe(contexto);
-      const novasConversas = new Map(conversasAtuais);
-      novasConversas.set(conversa.id, {
-        ...conversa,
-        respostas: [...conversa.respostas, resposta],
-      });
-      const proximoHistorico = new Map(fronteiras.historico.valor);
-      proximoHistorico.set(chave, novasConversas);
-      const publicacao = yield* Effect.try({
-        try: () =>
-          fronteiras.publicar(
+      const gravacao = yield* Effect.try({
+        try: () => {
+          const atuais = conversasDe(contexto);
+          const conversa =
+            typeof destino === "string"
+              ? atuais.get(destino)
+              : {
+                  id: destino.id,
+                  expiraEm: gravadaEm.getTime() + destino.retencaoMs,
+                  respostas: [],
+                };
+          if (conversa === undefined) return null;
+          const novasConversas = new Map(atuais);
+          novasConversas.set(conversa.id, {
+            ...conversa,
+            respostas: [...conversa.respostas, resposta],
+          });
+          const proximoHistorico = new Map(fronteiras.historico.valor);
+          proximoHistorico.set(chave, novasConversas);
+          const publicacao = fronteiras.publicar(
             contexto.empresaId,
             gravadaEm,
             {
@@ -579,9 +577,20 @@ export const criarRotasTutorMock = (
             },
             fronteiras.historico,
             proximoHistorico,
-          ),
+          );
+          return { conversa, publicacao };
+        },
         catch: (causa) => new FalhaPublicacaoRespostaTutor({ causa }),
       });
+      if (gravacao === null) {
+        yield* emitir({
+          tipo: "falhou",
+          fase: estado.fase,
+          causa: "conversa_nao_encontrada",
+        });
+        return;
+      }
+      const { conversa, publicacao } = gravacao;
       const conversasConfirmadas = fronteiras.historico.valor.get(chave);
       if (
         conversaId === null &&
