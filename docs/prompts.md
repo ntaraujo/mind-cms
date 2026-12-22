@@ -237,3 +237,17 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correção do coordenador**: “adiado por velocidade foi especificamente automatizar testes nos PRs”. Explicar as regras inegociáveis, o typecheck integral antes do push, a revisão independente, a validação manual e o uso externo do Tear em cenários específicos.
 - **Resultado editorial**: o README distingue as verificações dos PRs da [decisão de 21/12](decisoes.md#processo) de automatizar typecheck e deploy da `main` via Alchemy, mantendo migrations e cargas manuais.
 - **Revisão da entrega (resumo)**: distinguir Gemma de Gemini, separar a ferramenta de avaliação versionada da rodada interrompida na [#271](https://github.com/ntaraujo/mind-cms/issues/271) e registrar a escolha posterior de Luna para o julgamento independente na [#272](https://github.com/ntaraujo/mind-cms/issues/272). Condicionar a entrada no mock à disponibilidade de credenciais locais próprias.
+
+## 2026-12-21 · Vídeo de apresentação da plataforma
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, por voz, resumo fiel)**: fazer um vídeo explicando cada feature do Trilhas, a plataforma por completo; talvez com HyperFrames, e a narração com o ElevenLabs da conta pessoal dele, que pode ou não ter crédito.
+- **Mudança de rumo**: o vídeo vive em `video/`, um projeto Node à parte do workspace (não entra no typecheck nem no deploy), com o roteiro em JSON como fonte única; gravações, narração e renders ficam fora do git.
+- **Saída**: roteiro por perfil e feature, gravador Playwright do mock, gerador de narração pela API do ElevenLabs (chave só em variável de ambiente), montagem HyperFrames com legendas e um render sem narração para revisão.
+
+## 2026-12-22 · Anúncio sem voz
+
+- **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
+- **Prompt (Nathan, resumo fiel)**: comparar com o roteiro dele ("quais são os riscos desse plano?") e decidir; gravar as telas e, em vez de vídeo falado, fazer algo como um anúncio, sem gastar o ElevenLabs, que impressione; mostrar a grandeza com as telas dos perfis; em Three.js, um ambiente com computador, celular e afins; a música, escolhida por nós e sincronizada; deixar bonito e coerente com o design da Mind e do Trilhas.
+- **Mudança de rumo**: o vídeo principal vira um anúncio de 96 s sem voz em `video/anuncio/`, com a história do roteiro do Nathan, trechos reais dos quatro perfis de demonstração, cenas 3D com aparelhos sobre o tecido do login e uma trilha original composta por código (as bibliotecas de música não são alcançáveis daqui). O tour narrado continua em `video/` como segunda opção.
+- **Saída**: gravador dos trechos, compositor da trilha, detector de batidas para trocar a música, montagem HyperFrames e o primeiro corte renderizado.

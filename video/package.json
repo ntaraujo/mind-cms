@@ -1,0 +1,31 @@
+{
+  "name": "trilhas-video",
+  "private": true,
+  "type": "module",
+  "description": "Vídeos do Trilhas montados com HyperFrames: o anúncio sem voz (anuncio/) e o tour narrado por feature.",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "gravar:anuncio": "node scripts/gravar-anuncio.mjs",
+    "musica": "node scripts/musica.mjs",
+    "batidas": "node scripts/batidas.mjs",
+    "montar:anuncio": "node scripts/montar-anuncio.mjs",
+    "previa:anuncio": "node scripts/hf.mjs preview anuncio",
+    "render:anuncio": "node scripts/hf.mjs render anuncio -o anuncio/renders/trilhas-anuncio.mp4 --video-frame-format png",
+    "anuncio": "npm run musica && npm run montar:anuncio && npm run render:anuncio",
+    "roteiro": "node scripts/roteiro.mjs",
+    "gravar": "node scripts/gravar.mjs",
+    "narrar": "node scripts/narrar.mjs",
+    "montar": "node scripts/montar.mjs",
+    "conferir": "node scripts/hf.mjs check",
+    "previa": "node scripts/hf.mjs preview",
+    "render": "node scripts/hf.mjs render -o renders/trilhas.mp4 --quality delivery --video-frame-format png",
+    "video": "npm run narrar && npm run montar && npm run render"
+  },
+  "devDependencies": {
+    "hyperframes": "0.10.59",
+    "playwright": "1.57.0",
+    "three": "^0.159.0"
+  }
+}
