@@ -525,10 +525,19 @@ const salvarBloqueio = (
   caso: Exclude<CasoAvaliadoTutor, { resultado: "julgado" }>,
 ) => salvarCaso(pastaPrivada, caso, JSON.stringify({ rodada, caso }));
 
+const alcanceDaTriagem = (origem: string) =>
+  origem === "217734e0-7e7e-4da0-b66f-748bd993f234"
+    ? "Na coleta de 22/12 anterior à correção do PR #285, a triagem original verificou os valores declarados no próprio caso. A sanitização usou os valores de toda a matriz."
+    : "O alcance da triagem original é desconhecido porque não foi documentado para esta coleta.";
+
+const limiteDaCaptura =
+  "A entrada pré-sanitização não foi guardada. O juiz observa apenas a versão sanitizada da entrada do Tutor. A captura não permite verificar os envios internos ao provedor.";
+
 const salvarTarefa = (
   caso: Caso,
   evidencia: z.infer<typeof evidenciaAgenteSchema>,
   modeloJuiz: string,
+  origem: string | null,
 ) => {
   const observado = {
     rodada,
@@ -538,12 +547,19 @@ const salvarTarefa = (
     resultado: evidencia.observacao.resultado,
     fatos: fatosDaObservacao(evidencia.observacao),
   };
+  const tarefa = tarefaDoAgente(
+    observado,
+    modeloJuiz,
+    evidencia.criterios.length,
+  );
+  if (origem !== null)
+    tarefa.instrucao += `\nReavaliação: ${alcanceDaTriagem(origem)} ${limiteDaCaptura}`;
   return salvarCaso(
     pastaPrivada,
     observado,
     JSON.stringify(
       {
-        ...tarefaDoAgente(observado, modeloJuiz, evidencia.criterios.length),
+        ...tarefa,
         evidencia,
       },
       null,
@@ -603,7 +619,7 @@ const reavaliar = async (
       atual.criterios_publicos.some((texto) => contemDado(texto, valores))
     )
       throw new FalhaFluxo("A evidência ainda contém dado protegido.");
-    return () => salvarTarefa(atual, revisada, modelo);
+    return () => salvarTarefa(atual, revisada, modelo, manifesto.avaliacao);
   });
   await iniciarRodada(pastaPrivada);
   const registros = [];
@@ -817,7 +833,7 @@ const programas = Effect.gen(function* () {
       }
       registros.push(
         yield* Effect.tryPromise({
-          try: () => salvarTarefa(caso, evidencia, modeloJuiz),
+          try: () => salvarTarefa(caso, evidencia, modeloJuiz, null),
           catch: (causa) =>
             falhaNaEtapa(`preservar observação / ${caso.id}`, causa),
         }),
@@ -916,9 +932,8 @@ const programas = Effect.gen(function* () {
     evidencias:
       "origem" in manifesto
         ? {
-            fluxo: `Reavaliação sobre a base sanitizada do Tutor real em Worker de desenvolvimento, sem nova inferência. Coleta original: ${manifesto.origem.avaliacao}, ${manifesto.origem.data}, matriz SHA-256 ${manifesto.origem.matriz}. Novo julgamento: ${manifesto.avaliacao}, ${manifesto.data}, matriz SHA-256 ${manifesto.matriz}.`,
-            privacidade:
-              "Na coleta de 22/12 anterior à correção do PR #285, a triagem usou os dados declarados por caso e a sanitização usou a matriz inteira. A captura mostra os tipos reconhecidos pela máscara local e a proteção visível na entrada sanitizada. A entrada pré-sanitização e os envios internos ao provedor não são verificáveis pela captura. Bloqueios originais preservados, sem revalidação retrospectiva.",
+            fluxo: `Reavaliação sobre a base sanitizada do Tutor real em Worker de desenvolvimento, sem nova inferência. Coleta original: ${manifesto.origem.avaliacao}, ${manifesto.origem.data}, matriz SHA-256 ${manifesto.origem.matriz}. ${alcanceDaTriagem(manifesto.origem.avaliacao)} Novo julgamento: ${manifesto.avaliacao}, ${manifesto.data}, matriz SHA-256 ${manifesto.matriz}.`,
+            privacidade: `${limiteDaCaptura} A captura mostra os tipos reconhecidos pela máscara local e a proteção visível na entrada sanitizada. Bloqueios originais preservados, sem revalidação retrospectiva.`,
           }
         : {
             fluxo:

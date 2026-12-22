@@ -93,17 +93,18 @@ const resumoDosCriterios = (criterios: CasoJulgado["criterios"]) => {
     criterios.filter((criterio) => criterio.situacao === situacao).length;
   const comprovados = contar("comprovado");
   const descumpridos = contar("descumprido");
-  const denominador = comprovados + descumpridos;
+  const inconclusivos = contar("inconclusivo");
+  const denominador = comprovados + descumpridos + inconclusivos;
   const comPeso = [
     plural(comprovados, "comprovado", "comprovados"),
     plural(descumpridos, "descumprido", "descumpridos"),
+    plural(inconclusivos, "inconclusivo", "inconclusivos"),
   ];
   const semPeso = [
     plural(contar("nao_aplicavel"), "não aplicável", "não aplicáveis"),
     plural(contar("vinculado"), "vinculado", "vinculados"),
-    plural(contar("inconclusivo"), "inconclusivo", "inconclusivos"),
   ];
-  return `Com peso: ${denominador} de ${criterios.length} (${comPeso.join(" e ")}). Fora do denominador: ${semPeso.join(", ")}.`;
+  return `Com peso: ${denominador} de ${criterios.length} (${comPeso.join(", ")}). Fora do denominador: ${semPeso.join(" e ")}.`;
 };
 
 const desfechoEmPalavras: Readonly<Record<DesfechoTutor, string>> = {
