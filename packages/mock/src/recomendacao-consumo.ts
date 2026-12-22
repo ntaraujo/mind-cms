@@ -170,15 +170,17 @@ export const criarConsumoRecomendacaoMock = (
       );
     });
 
-  const excluir = (evento: FatoDoConsumidor<"sincronas", "recomendacao">): undefined => {
-      geracoes.set(
-        JSON.stringify([evento.empresa, evento.payload.usuarioId]),
-        {},
-      );
-      historico.delete(
-        JSON.stringify([evento.empresa, evento.payload.usuarioId]),
-      );
-      celula.excluir(evento.empresa, evento.payload.usuarioId);
+  const excluir = (
+    evento: FatoDoConsumidor<"sincronas", "recomendacao">,
+  ): undefined => {
+    geracoes.set(
+      JSON.stringify([evento.empresa, evento.payload.usuarioId]),
+      {},
+    );
+    historico.delete(
+      JSON.stringify([evento.empresa, evento.payload.usuarioId]),
+    );
+    celula.excluir(evento.empresa, evento.payload.usuarioId);
   };
 
   return { consumir, sinais, excluir };

@@ -216,10 +216,14 @@ export const criarRotasRecomendacao = (
           errors.SEM_PERMISSAO(),
           auditar(context, "acesso_negado", politica.recurso),
         );
-      if (recurso !== "responderPerfilInicial" && politica.leitura === "dominio")
+      if (
+        recurso !== "responderPerfilInicial" &&
+        politica.leitura === "dominio"
+      )
         yield* auditar(context, "leitura_sensivel", politica.recurso);
     });
-  const politicaPerfil = contrato.recomendacao.responderPerfilInicial[marcaAuditoria];
+  const politicaPerfil =
+    contrato.recomendacao.responderPerfilInicial[marcaAuditoria];
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
@@ -310,7 +314,11 @@ export const criarRotasRecomendacao = (
                 Effect.gen(function* () {
                   const auditarRevisao = () =>
                     politicaPerfil.leitura === "dominio"
-                      ? auditar(context, "leitura_sensivel", politicaPerfil.recurso)
+                      ? auditar(
+                          context,
+                          "leitura_sensivel",
+                          politicaPerfil.recurso,
+                        )
                       : Effect.void;
                   const protegerTitular = (tx: TransacaoComContexto) =>
                     verificarTitularAtivo(tx).pipe(
@@ -524,11 +532,7 @@ export const criarRotasRecomendacao = (
               (cause) =>
                 recusarComAuditoria(
                   errors.SEM_PERMISSAO({ cause }),
-                  auditar(
-                    context,
-                    "acesso_negado",
-                    politicaPerfil.recurso,
-                  ),
+                  auditar(context, "acesso_negado", politicaPerfil.recurso),
                 ),
             ),
             (efeito) => noContrato(efeito, errors),

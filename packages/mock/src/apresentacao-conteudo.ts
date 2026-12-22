@@ -11,49 +11,59 @@ export const apresentarAula = (
   aula: AulaPersistida,
   prepararLeitura: (
     ids: readonly ArquivoMidiaId[],
-  ) => Effect.Effect<(id: ArquivoMidiaId) => Effect.Effect<string, FalhaEmissaoMidia>>,
-) => Effect.gen(function* () {
-  const arquivos = new Set<ArquivoMidiaId>();
-  for (const bloco of aula.blocos) {
-    if ("arquivoId" in bloco) arquivos.add(bloco.arquivoId);
-    if (bloco.tipo === "video") arquivos.add(bloco.legendaId);
-  }
-  const lerMidia = yield* prepararLeitura([...arquivos]);
-  // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
-  // a aula segue (§2.4).
-  const resolver = (arquivoId: ArquivoMidiaId) =>
-    lerMidia(arquivoId).pipe(
-      Effect.map((url): LeituraMidiaAula => ({ situacao: "disponivel", url })),
-      Effect.catch(({ arquivoId, causa }) => {
-        const codigo = causa instanceof ORPCError
-          ? causa.code
-          : Cause.isTimeoutError(causa)
-            ? "PRAZO_EMISSAO"
-            : "FALHA_EMISSAO";
-        const origem = causa instanceof ORPCError ? causa.cause : causa;
-        return Console.error("Falha na emissão de mídia da aula", {
-          arquivoId,
-          codigo,
-          origem:
-            origem instanceof Error &&
-            "_tag" in origem &&
-            typeof origem._tag === "string"
-              ? origem._tag
-              : null,
-        }).pipe(
-          Effect.as({ situacao: "falhou", codigo } satisfies LeituraMidiaAula),
-        );
-      }),
-    );
-  const emissoes = new Map<ArquivoMidiaId, ReturnType<typeof resolver>>();
-  return yield* montarAula(aula, (id) => {
-    const existente = emissoes.get(id);
-    if (existente !== undefined) return existente;
-    const emissao = Effect.runSync(Effect.cached(resolver(id)));
-    emissoes.set(id, emissao);
-    return emissao;
+  ) => Effect.Effect<
+    (id: ArquivoMidiaId) => Effect.Effect<string, FalhaEmissaoMidia>
+  >,
+) =>
+  Effect.gen(function* () {
+    const arquivos = new Set<ArquivoMidiaId>();
+    for (const bloco of aula.blocos) {
+      if ("arquivoId" in bloco) arquivos.add(bloco.arquivoId);
+      if (bloco.tipo === "video") arquivos.add(bloco.legendaId);
+    }
+    const lerMidia = yield* prepararLeitura([...arquivos]);
+    // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
+    // a aula segue (§2.4).
+    const resolver = (arquivoId: ArquivoMidiaId) =>
+      lerMidia(arquivoId).pipe(
+        Effect.map((url): LeituraMidiaAula => ({
+          situacao: "disponivel",
+          url,
+        })),
+        Effect.catch(({ arquivoId, causa }) => {
+          const codigo =
+            causa instanceof ORPCError
+              ? causa.code
+              : Cause.isTimeoutError(causa)
+                ? "PRAZO_EMISSAO"
+                : "FALHA_EMISSAO";
+          const origem = causa instanceof ORPCError ? causa.cause : causa;
+          return Console.error("Falha na emissão de mídia da aula", {
+            arquivoId,
+            codigo,
+            origem:
+              origem instanceof Error &&
+              "_tag" in origem &&
+              typeof origem._tag === "string"
+                ? origem._tag
+                : null,
+          }).pipe(
+            Effect.as({
+              situacao: "falhou",
+              codigo,
+            } satisfies LeituraMidiaAula),
+          );
+        }),
+      );
+    const emissoes = new Map<ArquivoMidiaId, ReturnType<typeof resolver>>();
+    return yield* montarAula(aula, (id) => {
+      const existente = emissoes.get(id);
+      if (existente !== undefined) return existente;
+      const emissao = Effect.runSync(Effect.cached(resolver(id)));
+      emissoes.set(id, emissao);
+      return emissao;
+    });
   });
-});
 
 const montarAula = (
   aula: AulaPersistida,

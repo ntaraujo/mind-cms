@@ -30,4 +30,3 @@ export const criarLeituraRetencaoTutor = (
         Effect.map(({ retencao }) => retencao.conversasTutorDias * 86_400_000),
       ),
   }) satisfies Pick<DependenciasRotasTutor, "retencaoMs">;
-

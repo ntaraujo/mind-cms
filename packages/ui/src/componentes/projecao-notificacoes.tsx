@@ -105,7 +105,9 @@ export function useProjecao(cliente: ClienteContrato) {
         return {
           ...atual,
           naoLidas: atual.naoLidas - Number(lidaAgora),
-          itens: atual.itens.map((item) => (item.id === aviso.id ? aviso : item)),
+          itens: atual.itens.map((item) =>
+            item.id === aviso.id ? aviso : item,
+          ),
         };
       });
     },
@@ -122,7 +124,9 @@ export function useProjecao(cliente: ClienteContrato) {
         cursorAtual.current = caixa.cursor;
         setFalhaConexao(null);
         setProjecao((atual) => {
-          const anteriores = new Map(atual.itens.map((item) => [item.id, item]));
+          const anteriores = new Map(
+            atual.itens.map((item) => [item.id, item]),
+          );
           let naoLidas = caixa.naoLidas;
           const itens = caixa.itens.map((item) => {
             const anterior = anteriores.get(item.id);

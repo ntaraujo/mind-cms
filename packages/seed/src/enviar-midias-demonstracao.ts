@@ -11,7 +11,8 @@ import { lerMidiasDemonstracao, obrigatoria } from "./carga-demonstracao";
 
 class FalhaEnvioMidia extends Data.TaggedError("FalhaEnvioMidia")<{
   readonly nome: string;
-  readonly etapa: "arquivo ausente" | "extensao" | "leitura" | "envio" | "prazo";
+  readonly etapa:
+    "arquivo ausente" | "extensao" | "leitura" | "envio" | "prazo";
   readonly causa: Redacted.Redacted<unknown>;
 }> {
   override readonly message = `Falha no envio de ${this.nome}: ${this.etapa}`;
@@ -62,7 +63,9 @@ const enviar = Effect.gen(function* () {
         etapa: Cause.isTimeoutError(causa) ? "prazo" : "envio",
         causa: Redacted.make(causa),
       });
-    const url = yield* assinar(id, nome, tipo).pipe(Effect.mapError(falhaEnvio));
+    const url = yield* assinar(id, nome, tipo).pipe(
+      Effect.mapError(falhaEnvio),
+    );
     const resposta = yield* Effect.tryPromise((signal) =>
       fetch(url, {
         method: "PUT",

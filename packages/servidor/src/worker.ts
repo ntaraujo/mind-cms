@@ -99,7 +99,9 @@ const consumirMensagem = (
       chaveApi: () => Effect.succeed(null),
       servico: () => null,
     };
-    const auditar: Parameters<typeof criarConsumidorProgresso>[1] = (operacao) =>
+    const auditar: Parameters<typeof criarConsumidorProgresso>[1] = (
+      operacao,
+    ) =>
       operacao.pipe(Effect.provideService(ServicoBanco, banco), Effect.scoped);
     const progresso = criarConsumidorProgresso(resolverServico, auditar);
     const recomendacao = criarConsumidorRecomendacao(resolverServico, auditar);
@@ -111,44 +113,47 @@ const consumirMensagem = (
     );
     const metricas: ConsumidorEvento<"metricas">["consumir"] = (tx, evento) =>
       projetarEvento(tx.consultas, evento);
-    const tutor = criarConsumidorIndexacaoTutor(modelos, (transacao, tentativa) => {
-      const resolver = {
-        autenticado: () => Effect.succeed(null),
-        chaveApi: () => Effect.succeed(null),
-        servico: tentativa.autenticar,
-      };
-      const { comServico } = criarDefinidoresInternos(resolver);
-      const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
-        operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-      );
-      const negar = criarNegacaoIndexacao((context) =>
-        createRouterClient(auditoria, { context }),
-      );
-      const publicacao = createRouterClient(
-        criarRotasPublicacaoServico(comServico, transacao, negar),
-        {
-          context: tentativa.contexto,
-        },
-      );
-      const midia = createRouterClient(
-        criarRotasMidiaTutorServico(
-          comServico,
-          transacao,
-          Effect.tryPromise({
-            try: (signal) => publicacao.aulaAtual(undefined, { signal }),
-            catch: (causa) => causa,
-          }),
-          env.MIDIA,
-          negar,
-        ),
-        { context: tentativa.contexto },
-      );
-      return {
-        aulaAtual: publicacao.aulaAtual,
-        documentoAtual: publicacao.documentoAtual,
-        lerLegenda: midia.lerLegenda,
-      };
-    });
+    const tutor = criarConsumidorIndexacaoTutor(
+      modelos,
+      (transacao, tentativa) => {
+        const resolver = {
+          autenticado: () => Effect.succeed(null),
+          chaveApi: () => Effect.succeed(null),
+          servico: tentativa.autenticar,
+        };
+        const { comServico } = criarDefinidoresInternos(resolver);
+        const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
+          operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+        );
+        const negar = criarNegacaoIndexacao((context) =>
+          createRouterClient(auditoria, { context }),
+        );
+        const publicacao = createRouterClient(
+          criarRotasPublicacaoServico(comServico, transacao, negar),
+          {
+            context: tentativa.contexto,
+          },
+        );
+        const midia = createRouterClient(
+          criarRotasMidiaTutorServico(
+            comServico,
+            transacao,
+            Effect.tryPromise({
+              try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+              catch: (causa) => causa,
+            }),
+            env.MIDIA,
+            negar,
+          ),
+          { context: tentativa.contexto },
+        );
+        return {
+          aulaAtual: publicacao.aulaAtual,
+          documentoAtual: publicacao.documentoAtual,
+          lerLegenda: midia.lerLegenda,
+        };
+      },
+    );
     const consumir = criarConsumidorFilaCompartilhada({
       banco,
       falhasPublicacao: receptor.falhas,

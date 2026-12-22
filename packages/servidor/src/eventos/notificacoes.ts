@@ -2,9 +2,7 @@ import { leiturasConsumidor } from "@mind/contrato";
 import { Data, Effect } from "effect";
 import { excluirNotificacoes } from "../../modulos/notificacoes/exclusao";
 
-import {
-  consumirNotificacao,
-} from "../../modulos/notificacoes/consumidor";
+import { consumirNotificacao } from "../../modulos/notificacoes/consumidor";
 import type { RepositorioNotificacoes } from "../../modulos/notificacoes/portas";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
 import type { ConsumidorEvento } from "./consumidor";
@@ -47,7 +45,9 @@ export const criarConsumidorNotificacoes = (
         ).pipe(Effect.timeout("5 seconds"));
         if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
           return yield* new AutorizacaoNotificacoesInvalida();
-        const ativo = yield* titularAtivo(transacao).pipe(Effect.timeout("5 seconds"));
+        const ativo = yield* titularAtivo(transacao).pipe(
+          Effect.timeout("5 seconds"),
+        );
         if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
           return yield* new AutorizacaoNotificacoesInvalida();
         if (!ativo) return;

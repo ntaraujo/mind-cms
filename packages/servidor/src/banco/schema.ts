@@ -128,7 +128,8 @@ export const eventosSaida = pgTable.withRLS(
   ],
 );
 
-export type ConsumidorRecebimento = import("@mind/contrato").ConsumidorRecebimento;
+export type ConsumidorRecebimento =
+  import("@mind/contrato").ConsumidorRecebimento;
 
 export const obrigacoesEvento = pgTable.withRLS(
   "obrigacoes_evento",

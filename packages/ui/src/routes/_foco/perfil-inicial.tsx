@@ -33,15 +33,14 @@ export const Route = createFileRoute("/_foco/perfil-inicial")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const leitura = await resultadoDe(() => comPrazo(
-      40_000,
-      "Prazo excedido ao carregar o perfil",
-      (signal) =>
+    const leitura = await resultadoDe(() =>
+      comPrazo(40_000, "Prazo excedido ao carregar o perfil", (signal) =>
         Promise.all([
           cliente.recomendacao.perfilInicial(undefined, { signal }),
           cliente.conteudo.catalogo(undefined, { signal }),
         ]),
-    ));
+      ),
+    );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const [perfilInicial, catalogo] = leitura.valor;
     return {

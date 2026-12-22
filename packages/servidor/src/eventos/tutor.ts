@@ -69,12 +69,14 @@ export const criarConsumidorIndexacaoTutor = (
             const geracoes = yield* tx.consultas
               .select({ geracao: coordenacoes.geracao })
               .from(coordenacoes)
-              .where(and(
-                eq(coordenacoes.tipo, "tutor.expirar"),
-                eq(coordenacoes.empresaId, evento.empresa),
-                eq(coordenacoes.usuarioId, evento.payload.usuarioId),
-                eq(coordenacoes.estado, "armada"),
-              ))
+              .where(
+                and(
+                  eq(coordenacoes.tipo, "tutor.expirar"),
+                  eq(coordenacoes.empresaId, evento.empresa),
+                  eq(coordenacoes.usuarioId, evento.payload.usuarioId),
+                  eq(coordenacoes.estado, "armada"),
+                ),
+              )
               .orderBy(coordenacoes.geracao)
               .for("update");
             for (const { geracao } of geracoes)

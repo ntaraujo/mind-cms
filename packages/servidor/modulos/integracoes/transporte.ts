@@ -31,7 +31,15 @@ export const criarEnvioWebhook =
       pedido: Request,
     ) => Effect.Effect<Response, FalhaTransporteWebhook>,
   ): EnviarWebhook =>
-  ({ empresaId, destinoId, url, segredoProtegido, corpo, eventoId, enviarAte }) =>
+  ({
+    empresaId,
+    destinoId,
+    url,
+    segredoProtegido,
+    corpo,
+    eventoId,
+    enviarAte,
+  }) =>
     Effect.gen(function* () {
       const segredo = yield* abrirSegredo(
         { empresaId, destinoId, url },

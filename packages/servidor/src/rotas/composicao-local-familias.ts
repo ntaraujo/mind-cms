@@ -1,9 +1,7 @@
 import type { WorkerEnv } from "../../../../alchemy.run";
 import { criarComposicaoAgregadosBemEstar } from "./composicao-agregados";
 import { criarModeloRecomendacao } from "./recomendacao-modelo";
-import {
-  criarLeituraRetencaoTutor,
-} from "./tutor-retencao";
+import { criarLeituraRetencaoTutor } from "./tutor-retencao";
 
 export const criarComposicaoLocalFamilias = (
   resolver: Parameters<typeof criarComposicaoAgregadosBemEstar>[0],

@@ -13,13 +13,14 @@ export const criarCapacidadeIndexacaoMock = () => {
     const contexto = capacidades.get(capacidade);
     return contexto === undefined ? null : contexto;
   };
-  const vincular = (
-    consumir: (
-      evento: EventoIndexacaoTutorMock,
-      contexto: ContextoInicialServico,
-      signal: AbortSignal,
-    ) => Effect.Effect<void, FalhaConsumoEventoMock>,
-  ) =>
+  const vincular =
+    (
+      consumir: (
+        evento: EventoIndexacaoTutorMock,
+        contexto: ContextoInicialServico,
+        signal: AbortSignal,
+      ) => Effect.Effect<void, FalhaConsumoEventoMock>,
+    ) =>
     (evento: EventoIndexacaoTutorMock, signal: AbortSignal) => {
       return Effect.suspend(() => {
         if (signal.aborted) return Effect.interrupt;

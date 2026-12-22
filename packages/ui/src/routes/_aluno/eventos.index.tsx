@@ -17,10 +17,8 @@ import { comPrazo } from "@/lib/prazo";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
-    const leitura = await resultadoDe(() => comPrazo(
-      40_000,
-      "Prazo excedido ao carregar os eventos",
-      (signal) =>
+    const leitura = await resultadoDe(() =>
+      comPrazo(40_000, "Prazo excedido ao carregar os eventos", (signal) =>
         Promise.all([
           cliente.eventosAoVivo.agenda({}, { signal }),
           cliente.eventosAoVivo.encerrados(
@@ -29,7 +27,8 @@ export const Route = createFileRoute("/_aluno/eventos/")({
           ),
           cliente.conteudo.catalogo(undefined, { signal }),
         ]),
-    ));
+      ),
+    );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const [agenda, encerrados, catalogo] = leitura.valor;
     return {

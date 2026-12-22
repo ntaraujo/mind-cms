@@ -32,10 +32,7 @@ export const criarLembreteTitular = (
       const agora = Date.now();
       const candidatas = dados.aulas
         .flatMap((aula) => {
-          if (
-            aula.concluidaEm === null ||
-            reflexoes.has(aula.aulaId)
-          ) {
+          if (aula.concluidaEm === null || reflexoes.has(aula.aulaId)) {
             return [];
           }
           const quando = Date.parse(aula.concluidaEm);

@@ -221,7 +221,9 @@ const contextoDaPergunta = (
         atual,
       ) &&
       (ultima.resposta === textoTutorCrise ||
-        sinaisDeCrise.some((sinal) => sinal.test(normalizar(ultima.pergunta)))));
+        sinaisDeCrise.some((sinal) =>
+          sinal.test(normalizar(ultima.pergunta)),
+        )));
   const assunto = continua
     ? historico.findLast(
         (turno) =>
@@ -306,7 +308,9 @@ export const criarRotasTutorMock = (
     };
     agendar();
   };
-  const excluir = (evento: Extract<EventoDominio, { tipo: "privacidade.exclusao_solicitada" }>): undefined => {
+  const excluir = (
+    evento: Extract<EventoDominio, { tipo: "privacidade.exclusao_solicitada" }>,
+  ): undefined => {
     const chave = JSON.stringify([evento.empresa, evento.payload.usuarioId]);
     const conversas = fronteiras.historico.valor.get(chave);
     if (conversas !== undefined) {
@@ -532,7 +536,9 @@ export const criarRotasTutorMock = (
           ? { texto: decisao.fonte.trecho, fontes: [decisao.fonte] }
           : {
               texto:
-                decisao.desfecho === "crise" ? textoTutorCrise : textoTutorSemBase,
+                decisao.desfecho === "crise"
+                  ? textoTutorCrise
+                  : textoTutorSemBase,
               fontes: [],
             };
       yield* verificar(sessao);
@@ -820,7 +826,9 @@ export const criarRotasTutorMock = (
                             respostas: respostas.map((resposta) => ({
                               id: resposta.id,
                               pergunta: resposta.pergunta,
-                              trechos: resposta.trechos.map(apresentarTrechoTutor),
+                              trechos: resposta.trechos.map(
+                                apresentarTrechoTutor,
+                              ),
                               desfecho: resposta.desfecho,
                               respondidaEm: resposta.respondidaEm,
                               avaliacao: resposta.avaliacao,

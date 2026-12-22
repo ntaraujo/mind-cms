@@ -363,7 +363,9 @@ export const criarMockPrivacidade = (
     };
   };
 
-  const consumirRemocao = (evento: Extract<EventoDominio, { tipo: "usuario.removido" }>): undefined => {
+  const consumirRemocao = (
+    evento: Extract<EventoDominio, { tipo: "usuario.removido" }>,
+  ): undefined => {
     const { usuarioId } = evento.payload;
     const anteriores = removidos.get(evento.empresa);
     if (anteriores?.has(usuarioId)) return;

@@ -1,8 +1,6 @@
 import { Effect } from "effect";
 
-import {
-  consumirRecomendacaoPorAluno,
-} from "../../modulos/recomendacao/consumidor";
+import { consumirRecomendacaoPorAluno } from "../../modulos/recomendacao/consumidor";
 import { excluirTitularRecomendacao } from "../../modulos/recomendacao/exclusao";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
 import {
