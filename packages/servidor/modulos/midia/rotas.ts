@@ -109,7 +109,7 @@ export const criarRotasMidia = (
   ),
 
   pedirUrlLeitura: autenticada(contrato.midia.pedirUrlLeitura).handler(
-    ({ context, input, errors }) => {
+    ({ context, input, errors, signal }) => {
       return Effect.runPromise(
         exigir(!(context.papeis.length === 0), () =>
           errors.SEM_PERMISSAO(),
@@ -143,6 +143,7 @@ export const criarRotasMidia = (
             ),
           ),
         ),
+        { signal },
       );
     },
   ),

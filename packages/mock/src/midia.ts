@@ -466,7 +466,7 @@ export const criarMidiaMock = (
     ),
 
     pedirUrlLeitura: autenticada(contrato.midia.pedirUrlLeitura).handler(
-      ({ context, input, errors }) =>
+      ({ context, input, errors, signal }) =>
         Effect.runPromise(
           Effect.gen(function* () {
             if (context.papeis.length === 0)
@@ -502,7 +502,7 @@ export const criarMidiaMock = (
             if ("caminho" in registro || "conteudo" in registro) {
               const conteudo =
                 "caminho" in registro
-                  ? yield* lerDoAcervo(registro.caminho, undefined)
+                  ? yield* lerDoAcervo(registro.caminho, signal)
                   : registro.conteudo;
               const restanteMs = expiraEmMs - Date.now();
               if (restanteMs <= 0)
@@ -536,6 +536,7 @@ export const criarMidiaMock = (
               expiraEm,
             };
           }),
+          { signal },
         ),
     ),
   });
