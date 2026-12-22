@@ -1,5 +1,7 @@
 import type { EventoDominio, EventoDominioId } from "@mind/contrato";
 import { Cause, Data, Effect, Result } from "effect";
+import { isSqlError } from "effect/sql/SqlError";
+import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import type { eventosSaida } from "../banco/schema";
 
@@ -102,6 +104,40 @@ export interface PublicadorEventos {
   ) => Effect.Effect<void, ErroPublicacao>;
 }
 
+export const diagnosticarCausa = (causa: Error) => {
+  if (Cause.isTimeoutError(causa) || causa instanceof PrazoPreparacaoPublicacao)
+    return "prazo" as const;
+  const origem = causa instanceof EffectDrizzleQueryError ? causa.cause : causa;
+  if (isSqlError(origem)) {
+    if (origem.reason._tag === "LockTimeoutError") return "bloqueio" as const;
+    return "banco_sql" as const;
+  }
+  if (causa instanceof EffectDrizzleQueryError) return "consulta" as const;
+  if ("_tag" in causa) {
+    switch (causa._tag) {
+      case "FalhaBloqueioBanco":
+        return "bloqueio" as const;
+      case "DisputaPreparacaoPublicacao":
+      case "DisputaPreparacaoIdentidade":
+        return "disputa_preparacao" as const;
+      case "EventoSaidaNaoAtualizado":
+      case "EventoIdentidadeNaoAtualizado":
+        return "geracao_nao_atualizada" as const;
+      case "FalhaCoordenacao":
+        return "coordenacao" as const;
+      case "FalhaTransacaoAmbiente":
+        return "transacao_ambiente" as const;
+      case "ErroIdentidade":
+        return "banco_identidade" as const;
+      case "FalhasPublicacaoEntregasWebhook":
+        return "publicacao_webhook" as const;
+    }
+  }
+  if (causa instanceof TypeError) return "tipo" as const;
+  if (causa instanceof RangeError) return "intervalo" as const;
+  return "erro_sem_classificacao" as const;
+};
+
 export const criarReceptorDesfechos = () => {
   const desfechos: DesfechoEvento[] = [];
   let decidido = false;
@@ -119,17 +155,31 @@ export const criarReceptorDesfechos = () => {
     );
   const relatar = (item: DesfechoEvento) => {
     if (item.estado === "ja_aceita") return;
-    const referencia = { eventoId: item.eventoId };
+    const referencia = {
+      eventoId: item.eventoId,
+      tentativaPublicacaoId: item.tentativaPublicacaoId,
+      topico: item.tipo,
+    };
     if (item.estado === "preparacao_falhou") {
-      console.error("FalhaPreparacaoPublicacao", referencia);
+      console.error("FalhaPreparacaoPublicacao", {
+        ...referencia,
+        causa: diagnosticarCausa(item.causa.causa),
+      });
     } else if (item.estado === "prazo_topico") {
-      console.error("PrazoPublicacao", referencia);
+      console.error("PrazoPublicacao", { ...referencia, causa: "prazo" });
     } else if (Result.isFailure(item.publicacao)) {
+      const erro = item.publicacao.failure.causa.causa;
       console.error(
-        Cause.isTimeoutError(item.publicacao.failure.causa.causa)
-          ? "PrazoPublicacao"
-          : "FalhaPublicacao",
-        referencia,
+        Cause.isTimeoutError(erro) ? "PrazoPublicacao" : "FalhaPublicacao",
+        {
+          ...referencia,
+          causa:
+            erro.cause instanceof Error
+              ? diagnosticarCausa(erro.cause)
+              : Cause.isTimeoutError(erro)
+                ? "prazo"
+                : "rejeicao_fila",
+        },
       );
     }
     if (Result.isFailure(item.registro)) {
@@ -137,7 +187,10 @@ export const criarReceptorDesfechos = () => {
         Cause.isTimeoutError(item.registro.failure.causa)
           ? "PrazoRegistroDesfecho"
           : "FalhaRegistroDesfecho",
-        referencia,
+        {
+          ...referencia,
+          causa: diagnosticarCausa(item.registro.failure.causa),
+        },
       );
     }
   };
@@ -261,6 +314,7 @@ export const publicarEventosPosCommit = (
                     Effect.map((registro) => ({
                       estado: "prazo_topico" as const,
                       eventoId: fato.evento.id,
+                      tentativaPublicacaoId: fato.tentativaPublicacaoId,
                       tipo,
                       expiraEm,
                       registro,
@@ -307,6 +361,7 @@ export const publicarEventosPosCommit = (
                   Effect.map((registro) => ({
                     estado: "publicado" as const,
                     eventoId: fato.evento.id,
+                    tentativaPublicacaoId: fato.tentativaPublicacaoId,
                     tipo,
                     expiraEm,
                     publicacao,

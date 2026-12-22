@@ -27,6 +27,7 @@ import {
 import { criarPublicadorFila } from "../eventos/fila";
 import {
   criarReceptorDesfechos,
+  diagnosticarCausa,
   publicarEventosPosCommit,
 } from "../eventos/publicador";
 import { AgendaDuravel } from "./agenda";
@@ -100,7 +101,8 @@ export class AgendaMind extends AgendaDuravel<
               ) ||
               publicacoes.some(
                 (item) =>
-                  item.estado !== "ja_aceita" && Result.isFailure(item.registro),
+                  item.estado !== "ja_aceita" &&
+                  Result.isFailure(item.registro),
               )
             )
               yield* agendarLimite(
@@ -152,9 +154,12 @@ export class AgendaMind extends AgendaDuravel<
                 }),
             );
             if (Result.isFailure(resultado))
-              console.error("FalhaDespertarEntrega", { eventoId });
-            if (pendente)
-              yield* agendarLimite(new Date(limite).toISOString());
+              console.error("FalhaDespertarEntrega", {
+                eventoId,
+                geracao: ref.geracao,
+                causa: diagnosticarCausa(resultado.failure),
+              });
+            if (pendente) yield* agendarLimite(new Date(limite).toISOString());
             return;
           }
           case "executar": {
@@ -219,7 +224,11 @@ export class AgendaMind extends AgendaDuravel<
                 }),
             );
             if (resultado !== undefined && Result.isFailure(resultado))
-              console.error("FalhaExecucaoAgenda", { geracao: ref.geracao });
+              console.error("FalhaExecucaoAgenda", {
+                geracao: ref.geracao,
+                operacao: ref.tipo,
+                causa: diagnosticarCausa(resultado.failure),
+              });
             return;
           }
         }
