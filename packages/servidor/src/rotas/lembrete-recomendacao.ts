@@ -58,23 +58,18 @@ export const criarLembreteTitular = (
           chamar((signal) => conteudo.curso({ cursoId }, { signal })),
         { concurrency: "unbounded" },
       );
-      const aulasVisiveis = new Set(
+      const aulasVisiveis = new Map(
         cursos.flatMap(({ curso }) =>
-          curso.modulos.flatMap(({ aulas }) => aulas.map(({ id }) => id)),
+          curso.modulos.flatMap(({ aulas }) =>
+            aulas.map(
+              ({ id, paragrafoAplicacao }) => [id, paragrafoAplicacao] as const,
+            ),
+          ),
         ),
       );
       for (const candidata of candidatas) {
-        if (!aulasVisiveis.has(candidata.aulaId)) continue;
-        const { aula } = yield* chamar((signal) =>
-          conteudo.aula({ aulaId: candidata.aulaId }, { signal }),
-        );
-        const aplique = aula.blocos.find((bloco) => bloco.tipo === "aplique");
-        if (aplique === undefined || aplique.tipo !== "aplique") continue;
-        const paragrafo = aplique.conteudo.find(
-          (no) => no.tipo === "paragrafo",
-        );
-        if (paragrafo === undefined || paragrafo.tipo !== "paragrafo") continue;
-        const texto = paragrafo.trechos.map((trecho) => trecho.texto).join("");
+        const texto = aulasVisiveis.get(candidata.aulaId);
+        if (texto === undefined || texto === null) continue;
         const lembrete: Effect.Success<
           ReturnType<FontesRecomendacao["lerLembreteTitular"]>
         > = {
