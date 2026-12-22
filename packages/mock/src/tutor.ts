@@ -177,21 +177,23 @@ const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
       correspondencias.add(prefixo);
     }
     // O título não basta: a âncora precisa estar no próprio trecho.
-    return ancora > 0 || correspondencias.size >= 2
-      ? [{ fonte, evidencia, ancora }]
-      : [];
+    return correspondencias.size === 0
+      ? []
+      : [
+          {
+            fonte,
+            evidencia,
+            ancora,
+            temBase: ancora > 0 || correspondencias.size >= 2,
+          },
+        ];
   });
 };
 
-const reordenar = (
-  candidatos: ReturnType<typeof buscar>,
-  aulaId: PerguntarTutor["aulaId"],
-) =>
+const reordenar = (candidatos: ReturnType<typeof buscar>) =>
   candidatos.toSorted((a, b) => {
     const pontuar = (c: (typeof candidatos)[number]) =>
-      c.evidencia +
-      c.ancora * 2 +
-      (c.fonte.tipo === "aula" && c.fonte.aulaId === aulaId ? 1 : 0);
+      c.evidencia + c.ancora * 2;
     return pontuar(b) - pontuar(a);
   });
 
@@ -383,6 +385,7 @@ export const criarRotasTutorMock = (
             mascara.texto,
             resultadoBusca.fontes.map(mascararFonteTutorMock),
           )
+            .filter(({ temBase }) => temBase)
             .toSorted((a, b) => b.evidencia - a.evidencia)
             .slice(0, 8);
           yield* verificar(sessao);
@@ -397,7 +400,7 @@ export const criarRotasTutorMock = (
           let fonte: FonteTutor | undefined;
           if (candidatas.length > 0) {
             estado.fase = "reranqueamento";
-            const ordenadas = reordenar(candidatas, entrada.aulaId).slice(0, 5);
+            const ordenadas = reordenar(candidatas).slice(0, 5);
             yield* verificar(sessao);
             yield* emitir({
               tipo: "etapa",
@@ -596,7 +599,6 @@ export const criarRotasTutorMock = (
                   .filter((fonte) => fonte.tipo === "aula")
                   .map(mascararFonteTutorMock),
               ),
-              null,
             );
             // A posição de cada aula na ordem dos trechos candidatos.
             const posicoes = new Map<string, number>();
