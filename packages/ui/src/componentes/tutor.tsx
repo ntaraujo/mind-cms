@@ -170,7 +170,7 @@ function Resposta({
   aoAvaliar,
 }: {
   troca: Troca;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => void;
+  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
 }) {
   const { desfecho } = troca;
   return (
@@ -231,8 +231,16 @@ function AvaliarResposta({
 }: {
   respostaId: RespostaTutorId;
   avaliacao: AvaliacaoTutor | null;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => void;
+  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
 }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const votar = async (valor: AvaliacaoTutor) => {
+    setEnviando(true);
+    setErro(null);
+    setErro(await aoAvaliar(respostaId, valor));
+    setEnviando(false);
+  };
   return (
     <div className="-mb-2 flex items-center gap-1 text-xs">
       <span className="mr-1 text-muted-foreground">Ajudou?</span>
@@ -242,7 +250,8 @@ function AvaliarResposta({
         aria-label="Ajudou"
         aria-pressed={avaliacao === "positiva"}
         className={cn(avaliacao === "positiva" && "bg-check-16")}
-        onClick={() => aoAvaliar(respostaId, "positiva")}
+        disabled={enviando}
+        onClick={() => void votar("positiva")}
       >
         <ThumbsUp aria-hidden />
       </Button>
@@ -252,10 +261,12 @@ function AvaliarResposta({
         aria-label="Não ajudou"
         aria-pressed={avaliacao === "negativa"}
         className={cn(avaliacao === "negativa" && "bg-coral-16")}
-        onClick={() => aoAvaliar(respostaId, "negativa")}
+        disabled={enviando}
+        onClick={() => void votar("negativa")}
       >
         <ThumbsDown aria-hidden />
       </Button>
+      {erro === null ? null : <span role="alert">{erro}</span>}
     </div>
   );
 }
@@ -594,14 +605,14 @@ export function PainelTutor({
       ),
     );
     if (!resultado.ok) {
-      setErro(`Não conseguimos guardar a avaliação: ${resultado.mensagem}`);
-      return;
+      return `Não conseguimos guardar a avaliação: ${resultado.mensagem}`;
     }
     setTrocas((atuais) =>
       atuais.map((troca) =>
         troca.respostaId === respostaId ? { ...troca, avaliacao } : troca,
       ),
     );
+    return null;
   };
 
   const apagar = async () => {
@@ -760,7 +771,7 @@ export function PainelTutor({
                 {troca.trechos.length === 0 && troca.rascunho === "" ? null : (
                   <Resposta
                     troca={troca}
-                    aoAvaliar={(id, valor) => void avaliar(id, valor)}
+                    aoAvaliar={avaliar}
                   />
                 )}
               </article>
