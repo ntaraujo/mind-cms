@@ -400,18 +400,22 @@ export const montarServicoBanco = (
       readonly eventos: ReadonlyArray<FatoParaPublicacao>;
     };
 
+    /**
+     * O contexto de RLS da transação. No primeiro nível, o mesmo comando
+     * limita a espera por bloqueio: uma ida ao banco a menos por transação.
+     */
     const aplicarContexto = (
       tx: TransacaoPg,
       escopo: string,
       empresa: string,
       usuarioId: UsuarioId | null,
+      nivel: "primeiro" | "aninhado",
     ) =>
       tx.execute(
-        sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
+        nivel === "primeiro"
+          ? sql`select set_config('lock_timeout', '5000', true), set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`
+          : sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
       );
-
-    const limitarBloqueio = (tx: TransacaoPg) =>
-      tx.execute(sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`);
 
     const vincularFato =
       (contexto: ContextoExecucaoBanco) =>
@@ -427,8 +431,13 @@ export const montarServicoBanco = (
               db
                 .transaction((preparacaoTx) =>
                   Effect.gen(function* () {
-                    yield* limitarBloqueio(preparacaoTx);
-                    yield* aplicarContexto(preparacaoTx, escopo, empresa, null);
+                    yield* aplicarContexto(
+                      preparacaoTx,
+                      escopo,
+                      empresa,
+                      null,
+                      "primeiro",
+                    );
                     const atualizados = yield* preparacaoTx
                       .update(eventosSaida)
                       .set({ tentativaPublicacaoExpiraEm: expiraEm })
@@ -498,8 +507,13 @@ export const montarServicoBanco = (
               db
                 .transaction((registroTx) =>
                   Effect.gen(function* () {
-                    yield* limitarBloqueio(registroTx);
-                    yield* aplicarContexto(registroTx, escopo, empresa, null);
+                    yield* aplicarContexto(
+                      registroTx,
+                      escopo,
+                      empresa,
+                      null,
+                      "primeiro",
+                    );
                     const atualizados = yield* registroTx
                       .update(eventosSaida)
                       .set({ desfechoPublicacao: desfecho })
@@ -550,12 +564,13 @@ export const montarServicoBanco = (
         readonly eventoId: EventoDominioId;
         readonly consumidor: ConsumidorRecebimento;
       } | null,
+      nivel: "primeiro" | "aninhado",
     ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
       Effect.gen(function* () {
         const global = "escopo" in contexto;
         const empresa = global ? "" : contexto.empresaId;
         const escopo = global ? contexto.escopo : "empresa";
-        yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId);
+        yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId, nivel);
         const criarFato = vincularFato(contexto);
         const eventos = yield* Ref.make<ReadonlyArray<FatoParaPublicacao>>([]);
         const noNivelAtual = vincularNivel(yield* Effect.context<never>());
@@ -772,6 +787,7 @@ export const montarServicoBanco = (
                         contexto,
                         corpoFilho,
                         recebimentoOrigem,
+                        "aninhado",
                       ),
                     )
                     .pipe(noNivelAtual, Effect.mapError(classificarErroBanco));
@@ -785,10 +801,13 @@ export const montarServicoBanco = (
                 Effect.gen(function* () {
                   const filho = yield* tx
                     .transaction((txFilho) =>
-                      executarNivel(txFilho, contexto, corpoFilho, {
-                        eventoId: evento.id,
-                        consumidor,
-                      }),
+                      executarNivel(
+                        txFilho,
+                        contexto,
+                        corpoFilho,
+                        { eventoId: evento.id, consumidor },
+                        "aninhado",
+                      ),
                     )
                     .pipe(Effect.mapError(classificarErroBanco));
                   yield* Ref.update(eventos, (atuais) => [
@@ -1015,12 +1034,12 @@ export const montarServicoBanco = (
                 .transaction(
                   (tx) =>
                     Effect.gen(function* () {
-                      yield* limitarBloqueio(tx);
                       const resultado = yield* executarNivel(
                         tx,
                         contextoTransacao,
                         (transacao) => noEscopoDoChamador(corpo(transacao)),
                         null,
+                        "primeiro",
                       );
                       if (resultado.eventos.length === 0) {
                         return { ...resultado, despertarEm: null };
