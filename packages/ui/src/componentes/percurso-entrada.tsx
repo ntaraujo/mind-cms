@@ -125,20 +125,25 @@ const posicionarLuz = (alvo: HTMLElement, x: number, y: number) => {
  */
 const inclinavel = cn(
   "transition-[transform,background-color] duration-300 ease-mind",
-  "motion-safe:[transform:perspective(800px)_translateZ(var(--afundar,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
+  "motion-safe:[transform:perspective(800px)_translate3d(var(--puxar-x,0px),var(--puxar-y,0px),var(--afundar,0px))_rotateX(var(--girar-x,0deg))_rotateY(var(--girar-y,0deg))]",
 );
 
 /**
- * O mouse é um dedo apertando um tecido que passa por baixo dos cartões: cada
- * cartão afunda do lado mais perto do dedo, mesmo com o dedo fora dele, e
- * menos quanto mais longe. Entre dois cartões, os dois afundam juntos.
+ * O mouse é um dedo afundando um tecido que passa por baixo dos cartões: o
+ * lado de cada cartão mais perto do mouse afunda e o tecido puxa o cartão na
+ * direção do dedo, mesmo com o mouse fora do cartão, e menos quanto mais
+ * longe. Entre dois cartões, os dois afundam e as bordas se aproximam.
+ * Afundar encolhe o lado de perto na perspectiva, então o puxão tem de ser
+ * maior que esse encolhimento para as bordas ainda chegarem mais perto.
  */
-/** Até onde, em pixels, o aperto alcança um cartão. */
+/** Até onde, em pixels, a pressão alcança um cartão. */
 const ALCANCE = 150;
 /** Quanto afunda, em pixels, o ponto do cartão mais perto do mouse. */
 const PROFUNDIDADE = 14;
-/** Parte do afundamento que é do cartão inteiro; o resto vira inclinação. */
+/** Parte disso que é do cartão inteiro; o resto vira inclinação. */
 const AFUNDA_INTEIRO = 0.3;
+/** Quanto o cartão escorrega na direção do mouse, em pixels, com o mouse na borda. */
+const PUXAO = 8;
 /** Inclinação máxima, para os cartões baixos não virarem demais. */
 const INCLINACAO_MAXIMA = 9;
 
@@ -147,11 +152,11 @@ const graus = (radianos: number) => (radianos * 180) / Math.PI;
 const limitarGraus = (valor: number) =>
   Math.min(INCLINACAO_MAXIMA, Math.max(-INCLINACAO_MAXIMA, valor));
 
-/** Força do aperto num cartão: 1 em cima dele, caindo suave até o alcance. */
+/** Força da pressão num cartão: 1 em cima dele, caindo suave até o alcance. */
 const forcaNaDistancia = (distancia: number) =>
   (1 + Math.cos(Math.PI * Math.min(1, distancia / ALCANCE))) / 2;
 
-/** Afunda o cartão no ponto dele mais perto do mouse. */
+/** Afunda o cartão no ponto dele mais perto do mouse e o puxa para lá. */
 const apertar = (alvo: HTMLElement, px: number, py: number) => {
   // Cartão escondido (telas pequenas) não tem tamanho e não tem o que inclinar.
   if (alvo.offsetWidth === 0 || alvo.offsetHeight === 0) return;
@@ -171,10 +176,20 @@ const apertar = (alvo: HTMLElement, px: number, py: number) => {
   const fundo = PROFUNDIDADE * forca;
   const inclinado = fundo * (1 - AFUNDA_INTEIRO);
   alvo.style.setProperty(
+    "--puxar-x",
+    `${((PUXAO * forca * dx) / metadeLargura).toFixed(2)}px`,
+  );
+  alvo.style.setProperty(
+    "--puxar-y",
+    `${((PUXAO * forca * dy) / metadeAltura).toFixed(2)}px`,
+  );
+  alvo.style.setProperty(
     "--afundar",
     `${(-fundo * AFUNDA_INTEIRO).toFixed(2)}px`,
   );
-  // Gira para que o lado do ponto apertado vá para dentro da tela.
+  // Gira para que o lado mais perto do mouse vá para dentro da tela:
+  // rotateX positivo leva a base para a frente, rotateY positivo leva a
+  // direita para trás.
   alvo.style.setProperty(
     "--girar-x",
     `${limitarGraus(-graus(Math.atan((inclinado * dy) / metadeAltura ** 2))).toFixed(2)}deg`,
@@ -187,6 +202,8 @@ const apertar = (alvo: HTMLElement, px: number, py: number) => {
 };
 
 const soltar = (alvo: HTMLElement) => {
+  alvo.style.setProperty("--puxar-x", "0px");
+  alvo.style.setProperty("--puxar-y", "0px");
   alvo.style.setProperty("--afundar", "0px");
   alvo.style.setProperty("--girar-x", "0deg");
   alvo.style.setProperty("--girar-y", "0deg");

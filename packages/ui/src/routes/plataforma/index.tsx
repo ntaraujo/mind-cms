@@ -2,7 +2,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Clock, Pencil, Plus, Search } from "lucide-react";
 
-import type { CursoEditor, Jornada, Pilar } from "@mind/contrato";
+import type {
+  CursoEditor,
+  CursoId,
+  Jornada,
+  JornadaId,
+  Pilar,
+} from "@mind/contrato";
 
 import { CabecalhoPainel } from "@/componentes/cabecalho-painel";
 import { EstadoVazio } from "@/componentes/estados";
@@ -23,6 +29,7 @@ import { Input } from "@/componentes/ui/input";
 import { Textarea } from "@/componentes/ui/textarea";
 import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { executar, motivoDaFalha } from "@/lib/chamada";
+import { lerPaginaDeCursos, lerTodasAsJornadas } from "@/lib/conteudo-paginado";
 import { formatarDuracao, plural } from "@/lib/formato";
 import {
   situacaoConteudo,
@@ -31,25 +38,42 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plataforma/")({
+  // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
+  gcTime: 0,
   loader: async ({ context: { cliente } }) => {
-    const [cursos, jornadas] = await Promise.all([
-      executar((signal) =>
-        cliente.conteudoGestao.listarCursos(undefined, { signal }),
-      ),
-      executar((signal) =>
-        cliente.conteudoGestao.listarJornadas(undefined, { signal }),
-      ),
-    ]);
-    if (!cursos.ok) return cursos;
+    const jornadas = await lerTodasAsJornadas(cliente);
     if (!jornadas.ok) return jornadas;
+    // A primeira página de cada jornada; o resto vem quando a pessoa pede.
+    const primeiras = await Promise.all(
+      jornadas.valor.map((jornada) =>
+        lerPaginaDeCursos(cliente, jornada.id, null),
+      ),
+    );
+    const paginas: PaginaDaJornada[] = [];
+    for (const [indice, jornada] of jornadas.valor.entries()) {
+      const pagina = primeiras[indice];
+      if (pagina === undefined) continue;
+      if (!pagina.ok) return pagina;
+      paginas.push({
+        jornadaId: jornada.id,
+        itens: pagina.valor.itens,
+        proximoCursor: pagina.valor.proximoCursor,
+      });
+    }
     return {
       ok: true as const,
-      valor: { cursos: cursos.valor, jornadas: jornadas.valor },
+      valor: { jornadas: jornadas.valor, paginas },
     };
   },
   head: () => ({ meta: [{ title: "Cursos e jornadas · Plataforma" }] }),
   component: TelaCursos,
 });
+
+export interface PaginaDaJornada {
+  readonly jornadaId: JornadaId;
+  readonly itens: readonly CursoEditor[];
+  readonly proximoCursor: { readonly id: CursoId } | null;
+}
 
 type FiltroSituacao = "todos" | SituacaoConteudo;
 
@@ -75,20 +99,68 @@ function TelaCursos() {
     return <FalhaDaTela titulo="os cursos e jornadas" falha={leitura} />;
   return (
     <Cursos
-      cursosIniciais={leitura.valor.cursos}
+      paginasIniciais={leitura.valor.paginas}
       jornadasIniciais={leitura.valor.jornadas}
     />
   );
 }
 
 function Cursos({
-  cursosIniciais,
+  paginasIniciais,
   jornadasIniciais,
 }: {
-  cursosIniciais: readonly CursoEditor[];
+  paginasIniciais: readonly PaginaDaJornada[];
   jornadasIniciais: readonly Jornada[];
 }) {
+  const { cliente } = Route.useRouteContext();
   const [jornadas, setJornadas] = useState(jornadasIniciais);
+  const [paginas, setPaginas] = useState(paginasIniciais);
+  const [carregandoMais, setCarregandoMais] = useState<JornadaId | null>(null);
+  const [erroMais, setErroMais] = useState<{
+    readonly jornadaId: JornadaId;
+    readonly motivo: string;
+  } | null>(null);
+  const cursosIniciais = paginas.flatMap((pagina) => pagina.itens);
+  const paginaDe = (jornadaId: JornadaId) =>
+    paginas.find((pagina) => pagina.jornadaId === jornadaId);
+  const haMais = paginas.some((pagina) => pagina.proximoCursor !== null);
+  const mais = haMais ? "+" : "";
+  // Com páginas por carregar, um número acima de zero é só o mínimo; zero
+  // fica sem "+", porque "0+" não diz nada.
+  const aoMenos = (numero: number) =>
+    `${numero}${haMais && numero > 0 ? "+" : ""}`;
+
+  async function carregarMais(jornadaId: JornadaId) {
+    const pagina = paginaDe(jornadaId);
+    if (pagina === undefined || pagina.proximoCursor === null) return;
+    if (carregandoMais !== null) return;
+    setCarregandoMais(jornadaId);
+    setErroMais(null);
+    const lida = await lerPaginaDeCursos(
+      cliente,
+      jornadaId,
+      pagina.proximoCursor,
+    );
+    setCarregandoMais(null);
+    if (!lida.ok) {
+      setErroMais({
+        jornadaId,
+        motivo: motivoDaFalha("carregar mais cursos", lida),
+      });
+      return;
+    }
+    setPaginas((atuais) =>
+      atuais.map((atual) =>
+        atual.jornadaId === jornadaId
+          ? {
+              jornadaId,
+              itens: [...atual.itens, ...lida.valor.itens],
+              proximoCursor: lida.valor.proximoCursor,
+            }
+          : atual,
+      ),
+    );
+  }
   const [busca, setBusca] = useState("");
   const [jornadaFiltro, setJornadaFiltro] = useState<string>("todas");
   const [situacaoFiltro, setSituacaoFiltro] = useState<FiltroSituacao>("todos");
@@ -141,15 +213,15 @@ function Cursos({
 
       <section aria-label="Resumo" className="grid gap-3 sm:grid-cols-3">
         <Numero
-          valor={cursosIniciais.length}
-          rotulo={cursosIniciais.length === 1 ? "curso" : "cursos"}
+          valor={`${cursosIniciais.length}${mais}`}
+          rotulo={cursosIniciais.length === 1 && !haMais ? "curso" : "cursos"}
         />
         <Numero
-          valor={contagem("publicado")}
+          valor={aoMenos(contagem("publicado"))}
           rotulo="publicados sem pendência"
         />
         <Numero
-          valor={contagem("alterado") + contagem("rascunho")}
+          valor={aoMenos(contagem("alterado") + contagem("rascunho"))}
           rotulo="com algo para publicar"
           destaque={contagem("alterado") + contagem("rascunho") > 0}
         />
@@ -164,9 +236,10 @@ function Cursos({
         </h2>
         <ul className="grid gap-3 md:grid-cols-3">
           {ordenadas.map((jornada) => {
-            const total = cursosIniciais.filter(
-              (curso) => curso.rascunho.jornadaId === jornada.id,
-            ).length;
+            const pagina = paginaDe(jornada.id);
+            const total = pagina === undefined ? 0 : pagina.itens.length;
+            const temMais =
+              pagina !== undefined && pagina.proximoCursor !== null;
             const selecionada = jornadaFiltro === jornada.id;
             return (
               <li key={jornada.id}>
@@ -204,7 +277,9 @@ function Cursos({
                   </p>
                   <div className="mt-auto flex items-center justify-between gap-2">
                     <span className="text-sm font-bold">
-                      {plural(total, "curso", "cursos")}
+                      {temMais
+                        ? `${total}+ cursos`
+                        : plural(total, "curso", "cursos")}
                     </span>
                     <Button
                       variant={selecionada ? "default" : "outline"}
@@ -262,6 +337,13 @@ function Cursos({
         />
       </div>
 
+      {filtrando && haMais ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          A busca e os filtros olham os cursos já carregados. Use “Mostrar mais”
+          em cada jornada para incluir o resto.
+        </p>
+      ) : null}
+
       {nenhumResultado ? (
         <EstadoVazio
           titulo="Nenhum curso com esses filtros"
@@ -282,9 +364,11 @@ function Cursos({
         </EstadoVazio>
       ) : (
         jornadasNaTela.map((jornada) => {
-          const cursos = visiveis.filter(
-            (curso) => curso.rascunho.jornadaId === jornada.id,
-          );
+          const cursos = visiveis
+            .filter((curso) => curso.rascunho.jornadaId === jornada.id)
+            .toSorted((a, b) =>
+              a.rascunho.titulo.localeCompare(b.rascunho.titulo, "pt-BR"),
+            );
           if (filtrando && cursos.length === 0) return null;
           return (
             <section
@@ -306,6 +390,7 @@ function Cursos({
                 {jornada.nome}
                 <span className="text-base font-bold tracking-normal text-muted-foreground">
                   {cursos.length}
+                  {paginaDe(jornada.id)?.proximoCursor === null ? "" : "+"}
                 </span>
               </h2>
               {cursos.length === 0 ? (
@@ -330,17 +415,39 @@ function Cursos({
                   ))}
                 </ul>
               )}
+              {paginaDe(jornada.id)?.proximoCursor === null ? null : (
+                <div className="flex flex-col items-start gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={carregandoMais !== null}
+                    onClick={() => void carregarMais(jornada.id)}
+                  >
+                    {carregandoMais === jornada.id
+                      ? "Carregando"
+                      : `Mostrar mais cursos de ${jornada.nome}`}
+                  </Button>
+                  {erroMais !== null && erroMais.jornadaId === jornada.id ? (
+                    <AvisoFalha>{erroMais.motivo}</AvisoFalha>
+                  ) : null}
+                </div>
+              )}
             </section>
           );
         })
       )}
 
-      <NovoCurso
-        aberto={criando}
-        aoFechar={() => setCriando(false)}
-        jornadas={ordenadas}
-        jornadaInicial={jornadaFiltro === "todas" ? null : jornadaFiltro}
-      />
+      {criando ? (
+        <NovoCurso
+          aberto
+          aoFechar={() => setCriando(false)}
+          jornadas={ordenadas}
+          jornadaInicial={
+            jornadaFiltro === "todas"
+              ? (ordenadas[0]?.id ?? null)
+              : jornadaFiltro
+          }
+        />
+      ) : null}
       {editandoJornada === null ? null : (
         <EditarJornada
           jornada={editandoJornada}
@@ -362,7 +469,7 @@ function Numero({
   rotulo,
   destaque = false,
 }: {
-  valor: number;
+  valor: string;
   rotulo: string;
   destaque?: boolean;
 }) {
