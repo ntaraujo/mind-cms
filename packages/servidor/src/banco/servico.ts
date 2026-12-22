@@ -146,6 +146,9 @@ interface OperacoesTransacao {
   readonly coordenarEntregas: (
     evento: EventoDominio,
   ) => Effect.Effect<void, ErroBanco>;
+  readonly admitirEntregas: (
+    eventoId: EventoDominioId,
+  ) => Effect.Effect<boolean, ErroBanco>;
   readonly noNivelAtual: ReturnType<typeof vincularNivel>;
   readonly consultas: Pick<
     TransacaoPg,
@@ -231,6 +234,9 @@ class TransacaoContextualizada {
   }
   get coordenarEntregas() {
     return this.#operacoes.coordenarEntregas;
+  }
+  get admitirEntregas() {
+    return this.#operacoes.admitirEntregas;
   }
 
   get registrarRecebimento() {
@@ -547,12 +553,30 @@ export const criarServicoBanco = (
                         ),
                       )
                       .pipe(Effect.asVoid),
+              admitirEntregas: (eventoId) =>
+                Effect.gen(function* () {
+                  const [plano] = yield* tx
+                    .select({ limiteEm: coordenacoes.limiteEm })
+                    .from(coordenacoes)
+                    .where(
+                      and(
+                        eq(coordenacoes.tipo, "webhooks"),
+                        eq(coordenacoes.eventoId, eventoId),
+                        eq(coordenacoes.estado, "armada"),
+                      ),
+                    )
+                    .for("share");
+                  return (
+                    plano !== undefined &&
+                    Date.now() < Date.parse(plano.limiteEm) - 30_000
+                  );
+                }),
               coordenarEntregas: (evento) =>
                 Effect.gen(function* () {
                   const referencia = {
                     geracao: crypto.randomUUID(),
                     empresaId: evento.empresa,
-                    tipo: evento.tipo,
+                    tipo: "webhooks" as const,
                   };
                   const executarEm = new Date(
                     Date.now() + 20_000,
@@ -819,6 +843,16 @@ export const criarServicoBanco = (
                             }),
                           ];
                         }
+                        if (registro.desfechoPublicacao === null)
+                          yield* tx
+                            .update(coordenacoes)
+                            .set({ estado: "prazo" })
+                            .where(
+                              eq(
+                                coordenacoes.geracao,
+                                registro.tentativaPublicacaoId,
+                              ),
+                            );
                         const fato = criarFato(
                           decodificado.data,
                           tentativaPublicacaoId,
@@ -918,7 +952,7 @@ export const criarServicoBanco = (
         Effect.gen(function* () {
           const operacao = yield* confirmarCoordenacao(tx, ref, executarEm);
           const geracaoRecuperacao = `${ref.geracao}:recuperacao`;
-          if (operacao === null || operacao.eventoId === null) return [];
+          if (operacao === null || operacao.eventoId === null) return null;
           const [linha] = yield* tx.consultas
             .select()
             .from(eventosSaida)
@@ -928,7 +962,15 @@ export const criarServicoBanco = (
             linha.tentativaPublicacaoId !== operacao.geracao ||
             linha.desfechoPublicacao !== null
           )
-            return [];
+            return null;
+          const agora = new Date();
+          const admiteEnvio =
+            agora.getTime() < Date.parse(operacao.limiteEm) - 30_000;
+          if (
+            linha.tentativaPublicacaoExpiraEm !== null &&
+            agora.getTime() < Date.parse(linha.tentativaPublicacaoExpiraEm)
+          )
+            return "em_curso" as const;
           const fato = eventoDominioSchema.safeParse({
             id: linha.id,
             tipo: linha.tipo,
@@ -942,14 +984,10 @@ export const criarServicoBanco = (
               eventoId: linha.id,
               causa: fato.error,
             });
-          if (linha.tentativaPublicacaoExpiraEm === null)
-            return [vincularFato(contexto)(fato.data, operacao.geracao)];
-          const agora = new Date();
-          if (agora.getTime() < Date.parse(linha.tentativaPublicacaoExpiraEm))
-            return [];
+          if (linha.tentativaPublicacaoExpiraEm === null && admiteEnvio)
+            return vincularFato(contexto)(fato.data, operacao.geracao);
           const podeRecuperar =
-            operacao.geracao === ref.geracao &&
-            agora.getTime() < Date.parse(operacao.limiteEm) - 30_000;
+            operacao.geracao === ref.geracao && admiteEnvio;
           const [ganhou] = yield* tx.consultas
             .update(eventosSaida)
             .set(
@@ -966,23 +1004,26 @@ export const criarServicoBanco = (
                 eq(eventosSaida.id, linha.id),
                 eq(eventosSaida.tentativaPublicacaoId, operacao.geracao),
                 isNull(eventosSaida.desfechoPublicacao),
-                lte(
-                  eventosSaida.tentativaPublicacaoExpiraEm,
-                  agora.toISOString(),
+                or(
+                  isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                  lte(
+                    eventosSaida.tentativaPublicacaoExpiraEm,
+                    agora.toISOString(),
+                  ),
                 ),
               ),
             )
             .returning({ id: eventosSaida.id });
-          if (ganhou === undefined) return [];
+          if (ganhou === undefined) return null;
           yield* tx.consultas
             .update(coordenacoes)
             .set({ estado: "prazo" })
             .where(eq(coordenacoes.geracao, operacao.geracao));
-          if (!podeRecuperar) return [];
+          if (!podeRecuperar) return null;
           yield* tx.consultas
             .insert(coordenacoes)
             .values({ ...operacao, geracao: geracaoRecuperacao });
-          return [vincularFato(contexto)(fato.data, geracaoRecuperacao)];
+          return vincularFato(contexto)(fato.data, geracaoRecuperacao);
         }),
       );
     };

@@ -4,7 +4,7 @@ import {
   type TarefaWebhook,
 } from "@mind/contrato";
 import { Cause, Data, Effect, Result } from "effect";
-import { and, eq, isNull, lte, or } from "drizzle-orm";
+import { and, eq, isNull, lte, ne, or } from "drizzle-orm";
 import { entregasWebhook } from "./schema";
 import type {
   BancoComContexto,
@@ -28,6 +28,26 @@ export class FalhasPublicacaoEntregasWebhook extends Data.TaggedError(
   >;
 }> {}
 
+export const haPublicacaoPendente = (
+  tx: TransacaoComContexto,
+  eventoId: EventoDominio["id"],
+) =>
+  tx.consultas
+    .select({ id: entregasWebhook.id })
+    .from(entregasWebhook)
+    .where(
+      and(
+        eq(entregasWebhook.eventoId, eventoId),
+        eq(entregasWebhook.situacao, "aguardando"),
+        or(
+          isNull(entregasWebhook.publicacao),
+          ne(entregasWebhook.publicacao, "aceita"),
+        ),
+      ),
+    )
+    .for("update")
+    .pipe(Effect.map((linhas) => linhas.length > 0));
+
 export const esgotarPublicacoes = (
   tx: TransacaoComContexto,
   eventoId: EventoDominio["id"],
@@ -39,20 +59,31 @@ export const esgotarPublicacoes = (
       return yield* Effect.fail(
         new Error("Esgotamento de publicação indisponível"),
       );
+    const aguardando = and(
+      eq(entregasWebhook.eventoId, eventoId),
+      eq(entregasWebhook.situacao, "aguardando"),
+    );
     yield* tx.consultas
       .update(entregasWebhook)
       .set({ situacao })
       .where(
         and(
-          eq(entregasWebhook.eventoId, eventoId),
-          eq(entregasWebhook.situacao, "aguardando"),
+          aguardando,
           or(
             eq(entregasWebhook.publicacao, "falhou"),
             eq(entregasWebhook.publicacao, "prazo"),
-            and(
-              isNull(entregasWebhook.publicacao),
-              lte(entregasWebhook.publicacaoExpiraEm, new Date().toISOString()),
-            ),
+          ),
+        ),
+      );
+    yield* tx.consultas
+      .update(entregasWebhook)
+      .set({ situacao, publicacao: "prazo" })
+      .where(
+        and(
+          aguardando,
+          isNull(entregasWebhook.publicacao),
+          or(
+            lte(entregasWebhook.publicacaoExpiraEm, new Date().toISOString()),
             origem === "alarme"
               ? isNull(entregasWebhook.publicacaoId)
               : undefined,
@@ -80,7 +111,10 @@ export const publicarTarefas = (
   Effect.gen(function* () {
     const contexto = { empresaId, usuarioId: null };
     const tarefas = yield* banco.executar(contexto, (tx) =>
-      entregasPorPublicar(tx, eventoId, origem),
+      Effect.gen(function* () {
+        if (!(yield* tx.admitirEntregas(eventoId))) return [];
+        return yield* entregasPorPublicar(tx, eventoId, origem);
+      }),
     );
     const resultados = yield* Effect.forEach(
       tarefas,
@@ -124,6 +158,7 @@ export const publicarTarefas = (
                   and(
                     eq(entregasWebhook.id, entregaId),
                     eq(entregasWebhook.publicacaoId, publicacaoId),
+                    ne(entregasWebhook.situacao, "esgotada"),
                     isNull(entregasWebhook.publicacao),
                   ),
                 )

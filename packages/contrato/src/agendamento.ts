@@ -11,7 +11,7 @@ export type AcaoDeDominio = TutorExpiracao | AcaoExpurgoMarcador;
 export interface ReferenciaCoordenacao {
   readonly geracao: string;
   readonly empresaId: EmpresaId | null;
-  readonly tipo: EventoDominio["tipo"] | AcaoDeDominio["tipo"];
+  readonly tipo: EventoDominio["tipo"] | AcaoDeDominio["tipo"] | "webhooks";
 }
 
 export type DespertarCoordenacao =

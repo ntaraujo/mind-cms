@@ -16,6 +16,7 @@ import { coordenacoes } from "../banco/schema";
 import {
   publicarTarefas,
   esgotarPublicacoes,
+  haPublicacaoPendente,
 } from "../../modulos/integracoes/fila";
 import {
   criarDespertador,
@@ -54,6 +55,11 @@ export class AgendaMind extends AgendaDuravel<
     const publicador = criarPublicadorFila(FILA_EVENTOS);
     const sistema = usuarioIdSchema.parse("sistema");
     const receptor = criarReceptorDesfechos();
+    const agendarLimite = (limiteEm: string) =>
+      Effect.tryPromise({
+        try: () => this.agendar({ acao, executarEm: limiteEm }),
+        catch: (causa) => new FalhaCoordenacao({ causa }),
+      }).pipe(Effect.timeout("5 seconds"));
     return Effect.scoped(
       Effect.gen(function* () {
         const banco = yield* criarServicoBanco(
@@ -75,7 +81,11 @@ export class AgendaMind extends AgendaDuravel<
             const publicacoes = yield* publicarEventosPosCommit(
               publicador,
               recuperados.flatMap((r) =>
-                Result.isSuccess(r) ? r.success : [],
+                Result.isSuccess(r) &&
+                r.success !== null &&
+                r.success !== "em_curso"
+                  ? [r.success]
+                  : [],
               ),
               Date.parse(executarEm),
             );
@@ -85,6 +95,18 @@ export class AgendaMind extends AgendaDuravel<
             );
             if (falhas.length > 0)
               return yield* new FalhaCoordenacao({ causa: falhas });
+            if (
+              recuperados.some(
+                (r) => Result.isSuccess(r) && r.success === "em_curso",
+              ) ||
+              publicacoes.some(
+                (item) =>
+                  item.estado !== "ja_aceita" && Result.isFailure(item.registro),
+              )
+            )
+              yield* agendarLimite(
+                new Date(Date.parse(executarEm) + 55_000).toISOString(),
+              );
             return;
           }
           case "webhooks": {
@@ -99,35 +121,41 @@ export class AgendaMind extends AgendaDuravel<
                 causa: new Error("Entrega sem referência"),
               });
             const { empresaId, eventoId } = registro;
-            const resultado = yield* Effect.gen(function* () {
-              if (Date.now() >= Date.parse(registro.limiteEm) - 30_000)
-                return yield* Effect.fail(new Cause.TimeoutError());
-              yield* publicarTarefas(
-                banco,
-                FILA_EVENTOS,
-                empresaId,
-                eventoId,
-                "alarme",
-              );
-            }).pipe(Effect.result);
-            yield* banco.executar({ empresaId, usuarioId: null }, (tx) =>
-              Effect.gen(function* () {
-                if (Result.isFailure(resultado))
-                  yield* esgotarPublicacoes(tx, eventoId, "alarme");
-                yield* tx.consultas
-                  .update(coordenacoes)
-                  .set({
-                    estado: Result.isSuccess(resultado)
-                      ? "concluida"
-                      : Cause.isTimeoutError(resultado.failure)
+            const limite = Date.parse(registro.limiteEm);
+            const resultado = yield* publicarTarefas(
+              banco,
+              FILA_EVENTOS,
+              empresaId,
+              eventoId,
+              "alarme",
+            ).pipe(Effect.timeout("30 seconds"), Effect.result);
+            const pendente = yield* banco.executar(
+              { empresaId, usuarioId: null },
+              (tx) =>
+                Effect.gen(function* () {
+                  const restante = yield* haPublicacaoPendente(tx, eventoId);
+                  if (restante && Date.now() < limite) return true;
+                  if (restante)
+                    yield* esgotarPublicacoes(tx, eventoId, "alarme");
+                  yield* tx.consultas
+                    .update(coordenacoes)
+                    .set({
+                      estado: restante
                         ? "prazo"
-                        : "falhou",
-                  })
-                  .where(eq(coordenacoes.geracao, ref.geracao));
-              }),
+                        : Result.isSuccess(resultado)
+                          ? "concluida"
+                          : Cause.isTimeoutError(resultado.failure)
+                            ? "prazo"
+                            : "falhou",
+                    })
+                    .where(eq(coordenacoes.geracao, ref.geracao));
+                  return false;
+                }),
             );
             if (Result.isFailure(resultado))
               console.error("FalhaDespertarEntrega", { eventoId });
+            if (pendente)
+              yield* agendarLimite(new Date(limite).toISOString());
             return;
           }
           case "executar": {
