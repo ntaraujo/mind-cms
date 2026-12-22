@@ -2,6 +2,7 @@ import {
   embeddingTutorSchema,
   eventoModeloTutorSchema,
   filtroTutorSchema,
+  modeloRespostaTutor,
   rerankingTutorSchema,
   segurancaTutorSchema,
   type TurnoTutor,
@@ -278,7 +279,7 @@ export const criarModelosWorkersAI = (ai: Ai) => ({
     Stream.unwrap(
       chamar("resposta", (signal) =>
         ai.run(
-          "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          modeloRespostaTutor,
           {
             messages: [
               {
@@ -296,8 +297,8 @@ export const criarModelosWorkersAI = (ai: Ai) => ({
                     : ""),
               },
               ...historico.flatMap((turno) => [
-                { role: "user", content: turno.pergunta },
-                { role: "assistant", content: turno.resposta },
+                { role: "user" as const, content: turno.pergunta },
+                { role: "assistant" as const, content: turno.resposta },
               ]),
               {
                 role: "user",
@@ -309,7 +310,8 @@ export const criarModelosWorkersAI = (ai: Ai) => ({
             ],
             stream: true,
             temperature: 0,
-            max_tokens: 600,
+            max_completion_tokens: 600,
+            chat_template_kwargs: { enable_thinking: false },
           },
           { signal },
         ),
