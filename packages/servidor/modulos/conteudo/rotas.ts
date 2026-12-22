@@ -123,8 +123,13 @@ export const criarRotasConteudo = (
             op.jornadaParaConclusao(input.jornadaId),
           ),
       ),
-      curso: autenticada(a.curso).handler(({ context, errors, input }) =>
-        ler(context, errors, (op) => op.curso(input.cursoId)),
+      curso: autenticada(a.curso).handler(({ context, errors, input, signal }) =>
+        Effect.runPromise(
+          executarEfeito(context, errors, "leitura", (tx) =>
+            leitura(tx).curso(input.cursoId),
+          ).pipe(Effect.timeout("10 seconds")),
+          { signal },
+        ),
       ),
       aula: autenticada(a.aula).handler(({ context, errors, input, signal }) =>
         Effect.runPromise(
