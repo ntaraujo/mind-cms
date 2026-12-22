@@ -15,7 +15,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Data, Effect, Redacted } from "effect";
+import { Cause, Console, Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -43,7 +43,6 @@ import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 import { pngDoSelo } from "../modulos/progresso/imagem-selo";
 import { FalhaProgresso } from "../modulos/progresso/portas";
 import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
-import { criarLerSelo } from "../modulos/progresso/selo";
 import { criarModelosWorkersAI } from "../modulos/tutor/modelos";
 import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
@@ -246,11 +245,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     abrirBancoSerializable: abrirBanco,
     selo: {
       lerSeloPublico: (codigoSelo) =>
-        Effect.scoped(
-          abrirBanco.pipe(
-            Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
-          ),
-        ),
+        lerSeloNoBanco(abrirBanco, codigoSelo),
     },
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
@@ -396,23 +391,17 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   );
 };
 
-/** A leitura pública do selo, pelo código, sem sessão. */
-const lerSeloPublico = (env: WorkerEnv) =>
-  criarLerSelo({
-    lerSeloPublico: (codigoSelo) =>
-      Effect.scoped(
-        Effect.flatMap(
-          criarBancoWorker(env, criarReceptorDesfechos().receber),
-          (banco) => banco.lerSeloPublico(codigoSelo),
-        ),
-      ).pipe(
-        Effect.mapError((causa) =>
-          causa instanceof FalhaProgresso
-            ? causa
-            : new FalhaProgresso({ tipo: "interno", causa }),
-        ),
-      ),
-  });
+const lerSeloNoBanco = (
+  abrirBanco: ReturnType<typeof criarBancoWorker>,
+  codigoSelo: string,
+) =>
+  Effect.scoped(
+    abrirBanco.pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError((causa) => new FalhaProgresso({ tipo: "interno", causa })),
+      Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
+    ),
+  );
 
 type LeituraSelo =
   | { readonly tipo: "encontrado"; readonly selo: SeloPublico }
@@ -420,7 +409,10 @@ type LeituraSelo =
   | { readonly tipo: "falhou"; readonly causa: FalhaProgresso };
 
 const buscarSelo = (env: WorkerEnv, codigoSelo: string) =>
-  lerSeloPublico(env)(codigoSelo).pipe(
+  lerSeloNoBanco(
+    criarBancoWorker(env, criarReceptorDesfechos().receber),
+    codigoSelo,
+  ).pipe(
     Effect.match({
       onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
       onFailure: (causa): LeituraSelo =>
@@ -452,10 +444,10 @@ export const atenderPreviaSelo = (
       const [leitura, pagina] = yield* Effect.all(
         [
           buscarSelo(env, codigoSelo),
-          Effect.tryPromise({
-            try: () => Promise.resolve(documento()),
-            catch: (causa) => new FalhaDocumentoSelo({ causa }),
-          }),
+          Effect.tryPromise(() => Promise.resolve(documento())).pipe(
+            Effect.timeout("30 seconds"),
+            Effect.mapError((causa) => new FalhaDocumentoSelo({ causa })),
+          ),
         ],
         { concurrency: 2 },
       );
@@ -473,8 +465,33 @@ export const atenderPreviaSelo = (
 
 /** O cache da borda (fronteira em Promise) falhou. */
 class FalhaCacheSelo extends Data.TaggedError("FalhaCacheSelo")<{
+  readonly etapa: "abrir" | "consultar" | "gravar";
   readonly causa: unknown;
 }> {}
+
+const registrarFalhaCache = ({ etapa, causa }: FalhaCacheSelo) =>
+  Console.error("Falha no cache do selo", {
+    etapa,
+    prazo: Cause.isTimeoutError(causa),
+  });
+
+const consultarCacheSelo = (request: Request) =>
+  Effect.gen(function* () {
+    const cache = yield* Effect.tryPromise(() => caches.open("selos")).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError((causa) => new FalhaCacheSelo({ etapa: "abrir", causa })),
+    );
+    const guardada = yield* Effect.tryPromise(() => cache.match(request)).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError(
+        (causa) => new FalhaCacheSelo({ etapa: "consultar", causa }),
+      ),
+    );
+    return { cache, guardada };
+  }).pipe(
+    Effect.tapError(registrarFalhaCache),
+    Effect.result,
+  );
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
 export const atenderImagemSelo = (
@@ -485,15 +502,9 @@ export const atenderImagemSelo = (
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const cache = yield* Effect.tryPromise({
-        try: () => caches.open("selos"),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      const guardada = yield* Effect.tryPromise({
-        try: () => cache.match(request),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      if (guardada !== undefined) return guardada;
+      const consulta = yield* consultarCacheSelo(request);
+      if (consulta._tag === "Success" && consulta.success.guardada !== undefined)
+        return consulta.success.guardada;
       const leitura = yield* buscarSelo(env, codigoSelo);
       if (leitura.tipo === "nao_encontrado") {
         return new Response(null, { status: 404 });
@@ -502,7 +513,9 @@ export const atenderImagemSelo = (
         console.error("Imagem do selo sem dados", { tipo: leitura.causa.tipo });
         return new Response(null, { status: 503 });
       }
-      const png = yield* pngDoSelo(leitura.selo);
+      const png = yield* pngDoSelo(leitura.selo).pipe(
+        Effect.timeout("10 seconds"),
+      );
       // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
       const resposta = new Response(new Uint8Array(png), {
         headers: {
@@ -511,13 +524,20 @@ export const atenderImagemSelo = (
         },
       });
       // Guardar no cache é efeito secundário: segue depois da resposta.
-      const copia = resposta.clone();
-      aoTerminar(
-        Effect.tryPromise({
-          try: () => cache.put(request, copia),
-          catch: (causa) => new FalhaCacheSelo({ causa }),
-        }),
-      );
+      if (consulta._tag === "Success") {
+        const copia = resposta.clone();
+        aoTerminar(
+          Effect.tryPromise(() =>
+            consulta.success.cache.put(request, copia),
+          ).pipe(
+            Effect.timeout("5 seconds"),
+            Effect.mapError(
+              (causa) => new FalhaCacheSelo({ etapa: "gravar", causa }),
+            ),
+            Effect.tapError(registrarFalhaCache),
+          ),
+        );
+      }
       return resposta;
     }),
   );
