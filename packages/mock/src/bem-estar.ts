@@ -164,9 +164,15 @@ export const criarMockBemEstar = (
               const checkin = meus.find(
                 (item) => item.registro.momento === momento,
               );
-              return checkin === undefined
-                ? null
-                : { ...checkin.registro, resultados: checkin.resultados };
+              if (checkin === undefined) return null;
+              const { id, respondidoEm } = checkin.registro;
+              const { flow, focus, mastery } = checkin.resultados;
+              return {
+                id,
+                momento,
+                respondidoEm,
+                resultados: { flow, focus, mastery },
+              };
             };
             return { inicial: ponto("inicial"), final: ponto("final") };
           }),

@@ -517,7 +517,9 @@ export const criarMockPrivacidade = (
         ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
-      ({ context, input }) => {
+      ({ context, input, errors }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId))
+          return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
         const criadoEm = new Date();
         const pedido = {
           id: pedidoTitularIdSchema.parse(crypto.randomUUID()),
@@ -684,7 +686,7 @@ export const criarMockPrivacidade = (
                 confirmado.atendidoEm === null
               )
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return confirmado;
+              return apresentarPedido(confirmado);
             }
             const atual = pedidos().get(input.pedidoId);
             if (atual === undefined)
@@ -709,7 +711,7 @@ export const criarMockPrivacidade = (
                 atendidoEm: novo.atendidoEm,
               },
             });
-            return novo;
+            return apresentarPedido(novo);
           }),
         ),
     ),
