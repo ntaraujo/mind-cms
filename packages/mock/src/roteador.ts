@@ -1312,6 +1312,8 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 const usuario = yield* usuarioDe(
                   context.empresaId,
                   context.usuarioId,
@@ -1335,90 +1337,104 @@ export const criarMockComUpload = (
               }),
             ),
         ),
-        meu: autenticada(contrato.progresso.meu).handler(({ context }) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const usuario = yield* usuarioDe(
-                context.empresaId,
-                context.usuarioId,
-              );
-              const agora = new Date();
-              const limiteVideo = yield* limiteVideoDaSessao;
-              const progressos = yield* Effect.forEach(
-                yield* cursosVisiveis(usuario),
-                (curso) =>
-                  estado.progressoCurso(
-                    context.empresaId,
-                    usuario.id,
-                    curso,
-                    limiteVideo,
-                  ),
-              );
-              const cursos = progressos.filter(
-                (progresso) => progresso.matricula !== null,
-              );
-              const registros = yield* estado.registros(
-                context.empresaId,
-                usuario.id,
-              );
-              const minutosEstudados = [...registros.entries()].reduce(
-                (total, [aulaId, registro]) => {
-                  const aula = catalogo.aulas.get(aulaId);
-                  return registro.situacao === "concluida" && aula !== undefined
-                    ? total + aula.resumo.duracaoMinutos
-                    : total;
-                },
-                0,
-              );
-              const aluno = yield* estado.aluno(context.empresaId, usuario.id);
-              return {
-                totais: {
-                  aulasConcluidas: [...registros.values()].filter(
-                    (registro) => registro.situacao === "concluida",
-                  ).length,
-                  cursosConcluidos: cursos.filter((progresso) => {
-                    const matricula = aluno.matriculas.get(progresso.cursoId);
-                    return (
-                      matricula !== undefined && matricula.concluidaEm !== null
-                    );
-                  }).length,
-                  minutosEstudados,
-                },
-                metaSemanal: yield* estado.metaSemanal(
+        meu: autenticada(contrato.progresso.meu).handler(
+          ({ context, errors }) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                const usuario = yield* usuarioDe(
+                  context.empresaId,
+                  context.usuarioId,
+                );
+                const agora = new Date();
+                const limiteVideo = yield* limiteVideoDaSessao;
+                const progressos = yield* Effect.forEach(
+                  yield* cursosVisiveis(usuario),
+                  (curso) =>
+                    estado.progressoCurso(
+                      context.empresaId,
+                      usuario.id,
+                      curso,
+                      limiteVideo,
+                    ),
+                );
+                const cursos = progressos.filter(
+                  (progresso) => progresso.matricula !== null,
+                );
+                const registros = yield* estado.registros(
                   context.empresaId,
                   usuario.id,
-                  agora,
-                ),
-                cursos,
-                certificados: [...aluno.certificados].reverse(),
-              };
-            }),
-          ),
+                );
+                const minutosEstudados = [...registros.entries()].reduce(
+                  (total, [aulaId, registro]) => {
+                    const aula = catalogo.aulas.get(aulaId);
+                    return registro.situacao === "concluida" &&
+                      aula !== undefined
+                      ? total + aula.resumo.duracaoMinutos
+                      : total;
+                  },
+                  0,
+                );
+                const aluno = yield* estado.aluno(
+                  context.empresaId,
+                  usuario.id,
+                );
+                return {
+                  totais: {
+                    aulasConcluidas: [...registros.values()].filter(
+                      (registro) => registro.situacao === "concluida",
+                    ).length,
+                    cursosConcluidos: cursos.filter((progresso) => {
+                      const matricula = aluno.matriculas.get(progresso.cursoId);
+                      return (
+                        matricula !== undefined &&
+                        matricula.concluidaEm !== null
+                      );
+                    }).length,
+                    minutosEstudados,
+                  },
+                  metaSemanal: yield* estado.metaSemanal(
+                    context.empresaId,
+                    usuario.id,
+                    agora,
+                  ),
+                  cursos,
+                  certificados: [...aluno.certificados].reverse(),
+                };
+              }),
+            ),
         ),
         minhasReflexoes: autenticada(
           contrato.progresso.minhasReflexoes,
-        ).handler(({ input: { aulaId, ...pagina }, context }) =>
+        ).handler(({ input: { aulaId, ...pagina }, context, errors }) =>
           Effect.runPromise(
-            Effect.map(
-              estado.aluno(context.empresaId, context.usuarioId),
-              (aluno) =>
-                paginar(
-                  aluno.reflexoes.filter(
-                    (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
-                  ),
-                  (reflexao) => ({
-                    instante: reflexao.enviadaEm,
-                    id: reflexao.id,
-                  }),
-                  pagina,
+            Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              const aluno = yield* estado.aluno(
+                context.empresaId,
+                context.usuarioId,
+              );
+              return paginar(
+                aluno.reflexoes.filter(
+                  (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
                 ),
-            ),
+                (reflexao) => ({
+                  instante: reflexao.enviadaEm,
+                  id: reflexao.id,
+                }),
+                pagina,
+              );
+            }),
           ),
         ),
         doCurso: autenticada(contrato.progresso.doCurso).handler(
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 const usuario = yield* usuarioDe(
                   context.empresaId,
                   context.usuarioId,
@@ -1440,6 +1456,8 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 if (
                   input.titular.usuarioId !== context.usuarioId ||
                   input.titular.empresaId !== context.empresaId
@@ -1475,6 +1493,8 @@ export const criarMockComUpload = (
         ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
               const visivel = yield* aulaVisivel(
                 yield* usuarioDe(context.empresaId, context.usuarioId),
                 input.aulaId,
@@ -1513,6 +1533,8 @@ export const criarMockComUpload = (
         ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
               if (
                 input.titular.usuarioId !== context.usuarioId ||
                 input.titular.empresaId !== context.empresaId
@@ -1559,6 +1581,8 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 const visivel = yield* aulaVisivel(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   input.aulaId,
@@ -1577,9 +1601,11 @@ export const criarMockComUpload = (
         ),
         definirMetaSemanal: autenticada(
           contrato.progresso.definirMetaSemanal,
-        ).handler(({ input, context }) =>
+        ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
               yield* estado.definirMeta(
                 context.empresaId,
                 context.usuarioId,
@@ -1628,9 +1654,11 @@ export const criarMockComUpload = (
             ),
         ),
         ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-          ({ context }) =>
+          ({ context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 return yield* projetarOrdem(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   new Date(),
@@ -1639,13 +1667,22 @@ export const criarMockComUpload = (
             ),
         ),
         perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
-          ({ context }) => perfis.ler(context.usuarioId),
+          ({ context, errors }) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                return perfis.ler(context.usuarioId);
+              }),
+            ),
         ),
         responderPerfilInicial: autenticada(
           contrato.recomendacao.responderPerfilInicial,
         ).handler(({ context, input, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
               const usuario = yield* usuarioDe(
                 context.empresaId,
                 context.usuarioId,
