@@ -10,6 +10,7 @@
   },
   "include": [
     "src",
+    "demo-local.ts",
     "vite.config.ts",
     "../seed/src/agenda.ts",
     "../seed/src/aulas-ao-vivo.ts",

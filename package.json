@@ -8,6 +8,7 @@
     "avaliacao"
   ],
   "scripts": {
+    "demo:local": "bun run --no-env-file --cwd packages/ui demo-local.ts",
     "typecheck": "bun check --no-script -b",
     "avaliar-tutor": "bun run avaliacao/avaliar-tutor.ts",
     "format": "bun fmt --no-script packages tsconfig.base.json tsconfig.json package.json bunfig.toml",
