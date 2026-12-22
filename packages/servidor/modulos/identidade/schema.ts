@@ -10,7 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-import { papelAplicacao } from "../../src/banco/papel";
+import { leitorVinculo, papelAplicacao } from "../../src/banco/papel";
 
 const data = (nome: string) => timestamp(nome, { withTimezone: true });
 const id = () => text("id").primaryKey();
@@ -52,6 +52,11 @@ export const usuarioIdentidade = pgTable.withRLS(
   },
   (tabela) => [
     politica("identidade_usuario_credenciais", credenciais),
+    pgPolicy("usuario_vinculo_confirmado", {
+      for: "select",
+      to: leitorVinculo,
+      using: sql`${tabela.id} = current_setting('app.vinculo_usuario', true) and exists (select 1 from public.identidade_membro m where m.empresa_id = current_setting('app.empresa_id', true) and m.usuario_id = ${tabela.id} and m.papel = 'aluno')`,
+    }),
     // Leitura de membros: só usuários vinculados à empresa do contexto e
     // só no contexto restrito da identidade. Sem a flag de credenciais,
     // conta segue fora do alcance; sem a flag do módulo, outros módulos
@@ -226,6 +231,11 @@ export const membroIdentidade = pgTable.withRLS(
       for: "select",
       to: papelAplicacao,
       using: sql`${credenciais} and ${tabela.userId} = current_setting('app.usuario_id', true)`,
+    }),
+    pgPolicy("membro_vinculo_confirmado", {
+      for: "select",
+      to: leitorVinculo,
+      using: sql`${tabela.organizationId} = current_setting('app.empresa_id', true) and ${tabela.userId} = current_setting('app.vinculo_usuario', true) and ${tabela.role} = 'aluno'`,
     }),
     pgPolicy("identidade_membro_titular_leitura", {
       for: "select",

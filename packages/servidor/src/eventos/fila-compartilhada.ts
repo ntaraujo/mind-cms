@@ -32,6 +32,7 @@ export type MensagemFilaCompartilhada = Pick<
 >;
 
 export interface DependenciasFilaCompartilhada {
+  readonly conexaoDispatcher: Redacted.Redacted<string>;
   readonly banco: BancoComContexto;
   readonly fila: Pick<Queue<CorpoFilaCompartilhada>, "send">;
   readonly consumidores: ConsumidoresWorker;
@@ -52,6 +53,7 @@ const ehTarefaWebhook = (corpo: CorpoFilaCompartilhada) =>
  * Não reencaminha por conta própria: retry individual delega à DLQ nativa.
  */
 export const criarConsumidorFilaCompartilhada = ({
+  conexaoDispatcher,
   banco,
   fila,
   consumidores,
@@ -76,8 +78,12 @@ export const criarConsumidorFilaCompartilhada = ({
     });
 
   const dominio = (mensagem: MensagemFilaCompartilhada) =>
-    registrarRecebimentos([mensagem.body], consumidores, despertar, (evento) =>
-      publicarEntregas(banco, fila, evento),
+    registrarRecebimentos(
+      [mensagem.body],
+      consumidores,
+      despertar,
+      (evento) => publicarEntregas(banco, fila, evento),
+      conexaoDispatcher,
     ).pipe(Effect.provideService(ServicoBanco, banco));
 
   return (mensagem: MensagemFilaCompartilhada) =>

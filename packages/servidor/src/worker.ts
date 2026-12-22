@@ -158,6 +158,7 @@ const consumirMensagem = (
       },
     );
     const consumir = criarConsumidorFilaCompartilhada({
+      conexaoDispatcher: Redacted.make(env.DATABASE_URL_DISPATCHER),
       banco,
       falhasPublicacao: receptor.falhas,
       despertar: (evento) => acordar(evento.empresa, evento.payload.usuarioId),
