@@ -488,6 +488,7 @@ export function PainelTutor({
           .toWellFormed(),
       }));
     const chave = crypto.randomUUID();
+    if (conversaId === null) setFalhaApagamento(null);
     setTexto("");
     setTrocas((atuais) => [
       ...atuais,
@@ -586,6 +587,7 @@ export function PainelTutor({
       return;
     }
     if (mensagem.causa === "conversa_nao_encontrada") {
+      setFalhaApagamento(null);
       setConversaId(null);
       setTrocas((atuais) => atuais.filter((troca) => troca.chave === chave));
     }
@@ -695,6 +697,7 @@ export function PainelTutor({
                   setConversaId(null);
                   setTrocas([]);
                   setErro(null);
+                  setFalhaApagamento(null);
                 }}
               >
                 <MessageSquarePlus aria-hidden />
