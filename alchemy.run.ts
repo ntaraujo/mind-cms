@@ -85,7 +85,16 @@ export const Worker = Cloudflare.Website.Vite("Servidor", {
   },
   env: {
     VITE_CONTRATO: "servidor",
-    DATABASE_URL_DISPATCHER: Config.Redacted("DATABASE_URL_DISPATCHER"),
+    DATABASE_URL_DISPATCHER: Effect.gen(function* () {
+      if (yield* Alchemy.ALCHEMY_DEV) {
+        const issue = yield* Config.String("MIND_ISSUE");
+        const banco = yield* nomeBancoDaIssue(issue);
+        return Redacted.make(
+          `postgres://mind_dispatcher_vinculo@${hostPostgresLocal}:${portaPostgresLocal}/${banco}`,
+        );
+      }
+      return yield* Config.Redacted("DATABASE_URL_DISPATCHER");
+    }),
     CONEXAO_BANCO: Effect.gen(function* () {
       if (yield* Alchemy.ALCHEMY_DEV) {
         const issue = yield* Config.String("MIND_ISSUE");
