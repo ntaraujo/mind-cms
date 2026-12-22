@@ -214,7 +214,12 @@ const criarBetterAuth = (
     logger: { disabled: true },
     telemetry: { enabled: false },
     session: {
-      cookieCache: { enabled: false },
+      // A sessão conferida fica num cookie assinado por 60 s: nesse prazo,
+      // conferir quem é a pessoa não lê sessão nem usuário no banco. Sair
+      // apaga o cookie neste navegador; revogar a sessão em outro aparelho,
+      // trocar a senha ou banir passa a valer ali em até 60 s. O vínculo com
+      // a empresa continua lido no banco a cada requisição (resolverSessao).
+      cookieCache: { enabled: true, maxAge: 60 },
       disableSessionRefresh: true,
       additionalFields: {
         verComoAluno: {
@@ -778,6 +783,8 @@ export const criarOperacoesIdentidade = (
   hashSenha: OperacoesHashSenha,
   headers: Headers,
   armar: Despertador,
+  /** Cookies que a resposta da requisição deve levar (cache da sessão). */
+  cookiesResposta: string[],
 ) => {
   const coordenar = (
     tx: TransacaoIdentidade,
@@ -814,9 +821,29 @@ export const criarOperacoesIdentidade = (
         }),
       ),
     );
+  // A leitura no banco renova o cookie do cache da sessão: sem levá-lo na
+  // resposta, o cache valeria só até 60 s depois do login.
+  const lerSessao = (
+    auth: ReturnType<typeof criarBetterAuth>,
+    cache: "usar" | "ignorar",
+  ) =>
+    naIdentidade(() =>
+      auth.api.getSession({
+        headers,
+        query: { disableCookieCache: cache === "ignorar" },
+        returnHeaders: true,
+      }),
+    ).pipe(
+      Effect.tap(({ headers: resposta }) =>
+        Effect.sync(() => {
+          cookiesResposta.push(...resposta.getSetCookie());
+        }),
+      ),
+      Effect.map(({ response }) => response),
+    );
   const sessaoAtual = () =>
     executar({ tipo: "credenciais" }, (tx, auth) =>
-      naIdentidade(() => auth.api.getSession({ headers })).pipe(
+      lerSessao(auth, "usar").pipe(
         Effect.flatMap((sessao) =>
           sessao === null ? Effect.succeed(null) : resolverSessao(tx, sessao),
         ),
@@ -1144,6 +1171,15 @@ export const criarOperacoesIdentidade = (
             .set({ verComoAluno: ativo })
             .where(eq(sessaoIdentidade.id, sessaoId)),
         ).pipe(Effect.asVoid),
+      ).pipe(
+        // Depois do commit, o cache da sessão é refeito do banco: sem isso,
+        // o modo aluno só mudaria quando o cookie vencesse.
+        Effect.andThen(
+          executar({ tipo: "credenciais" }, (_tx, auth) =>
+            lerSessao(auth, "ignorar"),
+          ),
+        ),
+        Effect.asVoid,
       ),
   };
 };

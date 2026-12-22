@@ -50,6 +50,8 @@ const operacoesPlataformaLocal = (
     },
     cabecalhos,
     impedirCoordenacaoCarga,
+    // A carga não responde a um navegador: o cache da sessão não segue.
+    [],
   );
 
 export const comSessaoPlataformaLocal = <A, E, R>(

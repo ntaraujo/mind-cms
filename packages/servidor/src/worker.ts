@@ -271,6 +271,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     hashSenha,
     request.headers,
     criarDespertador(env.AGENDA),
+    cookies,
   );
   const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
   const redefinicaoSenha = criarRedefinicaoSenha(
