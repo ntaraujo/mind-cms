@@ -23,6 +23,12 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 import { consumirEventoPrivacidade } from "../modulos/privacidade/consumidor";
+import { gravarEntregasDoEvento } from "../modulos/integracoes/consumidor";
+import {
+  assinarTutor,
+  assinarWorker,
+  type ConsumidorEvento,
+} from "./eventos/consumidor";
 import type { WorkerEnv } from "../../../alchemy.run.ts";
 import { projetarEvento } from "../modulos/metricas/projecoes";
 import { criarServicoBanco, ServicoBanco } from "./banco/servico";
@@ -109,92 +115,104 @@ const consumirMensagem = (
     );
     const protecao = protecaoWebhookWorker(env);
     const modelos = criarModelosWorkersAI(env.IA_TUTOR);
+    const resolverServico = {
+      autenticado: () => Effect.succeed(null),
+      chaveApi: () => Effect.succeed(null),
+      servico: () => null,
+    };
+    const auditar: Parameters<typeof criarConsumidorProgresso>[1] = (operacao) =>
+      operacao.pipe(Effect.provideService(ServicoBanco, banco), Effect.scoped);
+    const progresso = criarConsumidorProgresso(resolverServico, auditar);
+    const recomendacao = criarConsumidorRecomendacao(resolverServico, auditar);
+    const notificacoes = criarConsumidorNotificacoes(repositorio, resolverServico, auditar);
+    const metricas: ConsumidorEvento<"metricas">["consumir"] = (tx, evento) =>
+      projetarEvento(tx.consultas, evento);
+    const tutor = criarConsumidorIndexacaoTutor(modelos, (transacao, tentativa) => {
+      const resolver = {
+        autenticado: () => Effect.succeed(null),
+        chaveApi: () => Effect.succeed(null),
+        servico: tentativa.autenticar,
+      };
+      const { comServico } = criarDefinidoresInternos(resolver);
+      const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
+        operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+      );
+      const negar = criarNegacaoIndexacao((context) =>
+        createRouterClient(auditoria, { context }),
+      );
+      const publicacao = createRouterClient(
+        criarRotasPublicacaoServico(comServico, transacao, negar),
+        {
+          context: tentativa.contexto,
+        },
+      );
+      const midia = createRouterClient(
+        criarRotasMidiaTutorServico(
+          comServico,
+          transacao,
+          Effect.tryPromise({
+            try: (signal) => publicacao.aulaAtual(undefined, { signal }),
+            catch: (causa) => causa,
+          }),
+          env.MIDIA,
+          negar,
+        ),
+        { context: tentativa.contexto },
+      );
+      return {
+        aulaAtual: publicacao.aulaAtual,
+        documentoAtual: publicacao.documentoAtual,
+        lerLegenda: midia.lerLegenda,
+      };
+    });
     const consumir = criarConsumidorFilaCompartilhada({
       banco,
       falhasPublicacao: receptor.falhas,
       despertar: (evento) => acordar(evento.empresa, evento.payload.usuarioId),
       fila: env.FILA_EVENTOS,
-      consumidores: [
-        { nome: "privacidade", consumir: consumirEventoPrivacidade },
-        ...[criarConsumidorProgresso, criarConsumidorRecomendacao].map(
-          (criar) =>
-            criar(
-              {
-                autenticado: () => Effect.succeed(null),
-                chaveApi: () => Effect.succeed(null),
-                servico: () => null,
-              },
-              (operacao) =>
-                operacao.pipe(
-                  Effect.provideService(ServicoBanco, banco),
-                  Effect.scoped,
-                ),
-            ),
-        ),
-        {
-          nome: "metricas",
-          consumir: (tx, evento) => projetarEvento(tx.consultas, evento),
-        },
-        criarConsumidorNotificacoes(
-          repositorio,
-          {
-            autenticado: () => Effect.succeed(null),
-            chaveApi: () => Effect.succeed(null),
-            servico: () => null,
-          },
-          (operacao) =>
-            operacao.pipe(
-              Effect.provideService(ServicoBanco, banco),
-              Effect.scoped,
-            ),
-        ),
-        criarConsumidorIndexacaoTutor(modelos, (transacao, tentativa) => {
-          const resolver = {
-            autenticado: () => Effect.succeed(null),
-            chaveApi: () => Effect.succeed(null),
-            servico: tentativa.autenticar,
-          };
-          const { comServico } = criarDefinidoresInternos(resolver);
-          const auditoria = criarRotaAuditoriaServico(resolver, (operacao) =>
-            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
-          );
-          const negar = criarNegacaoIndexacao((context) =>
-            createRouterClient(auditoria, { context }),
-          );
-          const publicacao = createRouterClient(
-            criarRotasPublicacaoServico(comServico, transacao, negar),
-            {
-              context: tentativa.contexto,
-            },
-          );
-          const midia = createRouterClient(
-            criarRotasMidiaTutorServico(
-              comServico,
-              transacao,
-              Effect.tryPromise({
-                try: (signal) => publicacao.aulaAtual(undefined, { signal }),
-                catch: (causa) => causa,
-              }),
-              env.MIDIA,
-              negar,
-            ),
-            { context: tentativa.contexto },
-          );
-          return {
-            aulaAtual: publicacao.aulaAtual,
-            documentoAtual: publicacao.documentoAtual,
-            lerLegenda: midia.lerLegenda,
-          };
+      consumidores: Object.freeze({
+        privacidade: assinarWorker("privacidade", {
+          "usuario.removido": consumirEventoPrivacidade,
+          "auditoria.registro_solicitado": consumirEventoPrivacidade,
         }),
-      ],
-      aposCommit: (evento, concluidos) =>
-        Effect.gen(function* () {
-          if (
-            concluidos.includes("privacidade") &&
-            evento.tipo === "privacidade.marcador_expurgo_agendado"
-          )
-            yield* agendarExpurgoPrivacidade(env, evento);
+        progresso: assinarWorker("progresso", { "presenca.registrada": progresso.consumir }),
+        recomendacao: assinarWorker("recomendacao", {
+          "matricula.criada": recomendacao.consumir,
+          "aula.concluida": recomendacao.consumir,
+          "curso.concluido": recomendacao.consumir,
+          "trilha.concluida": recomendacao.consumir,
+          "sinal.recebido": recomendacao.consumir,
         }),
+        notificacoes: assinarWorker("notificacoes", {
+          "prioridade.definida": notificacoes.consumir,
+          "inscricao.confirmada": notificacoes.consumir,
+          "aula.concluida": notificacoes.consumir,
+        }),
+        metricas: assinarWorker("metricas", {
+          "matricula.criada": metricas,
+          "aula.iniciada": metricas,
+          "aula.concluida": metricas,
+          "curso.concluido": metricas,
+          "presenca.registrada": metricas,
+          "inscricao.confirmada": metricas,
+          "tutor.respondido": metricas,
+        }),
+        tutor: assinarTutor({
+          "aula.publicada": tutor,
+          "documento_apoio.publicado": tutor,
+        }),
+        integracoes: assinarWorker("integracoes", {
+          "aula.publicada": gravarEntregasDoEvento,
+          "matricula.criada": gravarEntregasDoEvento,
+          "aula.iniciada": gravarEntregasDoEvento,
+          "aula.concluida": gravarEntregasDoEvento,
+          "trilha.concluida": gravarEntregasDoEvento,
+          "reflexao.enviada": gravarEntregasDoEvento,
+          "presenca.registrada": gravarEntregasDoEvento,
+          "checkin.respondido": gravarEntregasDoEvento,
+        }),
+      }),
+      aposCommit: (evento) => agendarExpurgoPrivacidade(env, evento),
       enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
