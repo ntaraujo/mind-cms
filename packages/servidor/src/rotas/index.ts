@@ -409,7 +409,10 @@ export const criarRouter = (
     }),
   );
   const fonteProgresso = criarFonteProgressoRecomendacao(progresso);
-  const lembreteTitular = criarLembreteTitular(progresso, conteudo.conteudo);
+  const lembreteTitular = criarLembreteTitular(
+    fonteProgresso,
+    conteudo.conteudo,
+  );
   const leiturasRecomendacao = criarLeiturasRecomendacao(
     { conteudo: conteudo.conteudo, eventos: eventosAoVivo, identidade },
     fonteConfiguracao,
