@@ -23,6 +23,7 @@ import { jornadaComEncontros, lerEncontrosDosCursos } from "@/lib/encontros";
 import { PorQueEstouVendo } from "@/componentes/por-que";
 import { Button } from "@/componentes/ui/button";
 import { chamar } from "@/contrato/erros";
+import { comPrazo } from "@/lib/prazo";
 
 import { rotuloAvanco } from "../../componentes/curso";
 import { EstadoVazio, TelaErro } from "../../componentes/estados";
@@ -53,12 +54,22 @@ export const Route = createFileRoute("/_aluno/inicio")({
     // A falha de qualquer leitura chega à tela como valor, com a causa.
     const leitura = await resultadoDe(() =>
       Promise.all([
-        cliente.recomendacao.inicio(),
-        cliente.conteudo.catalogo(),
-        cliente.progresso.meu(),
-        cliente.recomendacao.perfilInicial(),
+        comPrazo(40_000, "Prazo excedido ao carregar recomendações", (signal) =>
+          cliente.recomendacao.inicio(undefined, { signal }),
+        ),
+        comPrazo(40_000, "Prazo excedido ao carregar o catálogo", (signal) =>
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ),
+        comPrazo(40_000, "Prazo excedido ao carregar o progresso", (signal) =>
+          cliente.progresso.meu(undefined, { signal }),
+        ),
+        comPrazo(40_000, "Prazo excedido ao carregar o perfil", (signal) =>
+          cliente.recomendacao.perfilInicial(undefined, { signal }),
+        ),
         lerEncontrosDosCursos(cliente),
-        cliente.bemEstar.questionarioAtivo(),
+        comPrazo(40_000, "Prazo excedido ao carregar o check-in", (signal) =>
+          cliente.bemEstar.questionarioAtivo(undefined, { signal }),
+        ),
       ]),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
@@ -83,13 +94,17 @@ export const Route = createFileRoute("/_aluno/inicio")({
         jornadaComEncontros(item, encontros),
       ),
     };
+    const { proximoEvento } = inicio;
     const leituraIngresso =
-      inicio.proximoEvento === null
+      proximoEvento === null
         ? null
         : await chamar(
-            cliente.eventosAoVivo.ingresso({
-              eventoId: inicio.proximoEvento.evento.id,
-            }),
+            comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
+              cliente.eventosAoVivo.ingresso(
+                { eventoId: proximoEvento.evento.id },
+                { signal },
+              ),
+            ),
           );
     // Sem presença confirmada, o Eventos ao vivo responde que não há
     // ingresso; qualquer outra falha é a falha desta tela.
@@ -110,23 +125,25 @@ export const Route = createFileRoute("/_aluno/inicio")({
       Promise.all([
         pedidoContinuar === null
           ? null
-          : Promise.all([
-              cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
+          : comPrazo(40_000, "Prazo excedido ao carregar a aula em andamento", (signal) => Promise.all([
+              cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }, { signal }),
               cliente.progresso.daAula({
                 aulaId: pedidoContinuar.aulaId,
                 titular: {
                   usuarioId: sessao.usuarioId,
                   empresaId: sessao.empresaId,
                 },
-              }),
-            ]).then(([aula, progressoAula]) => ({
+              }, { signal }),
+            ])).then(([aula, progressoAula]) => ({
               aula,
               progressoAula,
               origem: pedidoContinuar.origem,
             })),
         pedidoLembrete === null
           ? null
-          : cliente.conteudo.aula({ aulaId: pedidoLembrete.aulaId }),
+          : comPrazo(40_000, "Prazo excedido ao carregar o lembrete de reflexão", (signal) =>
+              cliente.conteudo.aula({ aulaId: pedidoLembrete.aulaId }, { signal }),
+            ),
       ]),
     );
     if (!complementos.ok)
@@ -322,7 +339,9 @@ function InicioCarregado({
     setConfirmando(true);
     setErroPresenca(null);
     const resultado = await chamar(
-      cliente.eventosAoVivo.inscrever({ eventoId }),
+      comPrazo(40_000, "Prazo excedido ao confirmar presença", (signal) =>
+        cliente.eventosAoVivo.inscrever({ eventoId }, { signal }),
+      ),
     );
     setConfirmando(false);
     if (!resultado.ok) {

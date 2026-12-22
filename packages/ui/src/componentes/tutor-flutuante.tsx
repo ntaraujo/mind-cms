@@ -44,7 +44,7 @@ function ConversaDoPainel({
     // inclusive o prazo, termina em "falhou" com a causa.
     let montado = true;
     void resultadoDe(() =>
-      comPrazo(20_000, "Prazo esgotado ao abrir a conversa", (signal) =>
+      comPrazo(30_000, "Prazo esgotado ao abrir a conversa", (signal) =>
         cliente.tutor.historico({ limite: 1, cursor: null }, { signal }),
       ),
     ).then((resultado) => {

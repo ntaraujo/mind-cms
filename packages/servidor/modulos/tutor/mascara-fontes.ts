@@ -8,11 +8,18 @@ export const mascararFonteTutor = (fonte: FonteTutor): FonteTutor => {
   const trecho = mascararTextoFonteTutor(fonte.trecho);
   if (fonte.tipo === "documento") {
     return {
-      ...fonte,
+      tipo: fonte.tipo,
+      documentoId: fonte.documentoId,
       titulo,
       trecho,
       secao: mascararTextoFonteTutor(fonte.secao),
     };
   }
-  return { ...fonte, titulo, trecho };
+  return {
+    tipo: fonte.tipo,
+    aulaId: fonte.aulaId,
+    href: fonte.href,
+    titulo,
+    trecho,
+  };
 };

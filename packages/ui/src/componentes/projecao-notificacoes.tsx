@@ -16,32 +16,16 @@ import {
 } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
+import { comPrazo } from "@/lib/prazo";
 
 const motivoDe = (erro: unknown) =>
   erro instanceof Error ? erro.message : String(erro);
 
-const conciliar = (
-  atuais: readonly Notificacao[],
-  recebidas: readonly Notificacao[],
-) => {
-  const itens = new Map(atuais.map((item) => [item.id, item]));
-  for (const recebida of recebidas) {
-    const atual = itens.get(recebida.id);
-    itens.set(
-      recebida.id,
-      atual === undefined
-        ? recebida
-        : {
-            ...recebida,
-            lidaEm: atual.lidaEm === null ? recebida.lidaEm : atual.lidaEm,
-            acaoRapida: atual.acaoRapida === null ? null : recebida.acaoRapida,
-          },
-    );
-  }
-  return [...itens.values()].sort((a, b) =>
-    b.criadaEm.localeCompare(a.criadaEm),
-  );
-};
+const conciliar = (atual: Notificacao, recebida: Notificacao) => ({
+  ...recebida,
+  lidaEm: atual.lidaEm === null ? recebida.lidaEm : atual.lidaEm,
+  acaoRapida: atual.acaoRapida === null ? null : recebida.acaoRapida,
+});
 
 type ConexaoAvisos =
   | { readonly estado: "ligada" }
@@ -55,7 +39,7 @@ type ConexaoAvisos =
  * A projeção começa pela primeira página da caixa, a maior que o contrato
  * aceita; o tempo real acrescenta o que chega depois.
  */
-export const primeiraPaginaAvisos = {
+const primeiraPaginaAvisos = {
   limite: LIMITE_PAGINA_MAXIMO,
   cursor: null,
 } as const;
@@ -73,10 +57,10 @@ const chaveOperacao = (operacao: OperacaoAviso) =>
 export function useProjecao(cliente: ClienteContrato) {
   const [projecao, setProjecao] = useState<{
     itens: readonly Notificacao[];
-    cursor: NotificacaoId | null | undefined;
+    naoLidas: CaixaNotificacoes["naoLidas"];
     estado: "lendo" | "lida" | "falhou";
     falha: string | null;
-  }>({ itens: [], cursor: undefined, estado: "lendo", falha: null });
+  }>({ itens: [], naoLidas: 0, estado: "lendo", falha: null });
   const [tentativa, setTentativa] = useState(0);
   const [tentativaConexao, setTentativaConexao] = useState(0);
   const [falhaConexao, setFalhaConexao] = useState<string | null>(null);
@@ -84,7 +68,7 @@ export function useProjecao(cliente: ClienteContrato) {
     readonly { id: number; mensagem: string }[]
   >([]);
   const proximaFalha = useRef(0);
-  const cursorAtual = useRef<NotificacaoId | null | undefined>(undefined);
+  const cursorAtual = useRef<NotificacaoId | null>(null);
   const pendentesAtuais = useRef(new Set<string>());
   const [pendentes, setPendentes] = useState<ReadonlySet<string>>(new Set());
 
@@ -102,27 +86,52 @@ export function useProjecao(cliente: ClienteContrato) {
   const estaPendente = (operacao: OperacaoAviso) =>
     pendentes.has(chaveOperacao(operacao));
 
-  const receber = useCallback((notificacao: Notificacao) => {
-    setProjecao((atual) => ({
-      ...atual,
-      itens: conciliar(atual.itens, [notificacao]),
-    }));
-  }, []);
-
-  const receberCaixa = useCallback((caixa: CaixaNotificacoes) => {
-    setProjecao((atual) => ({
-      itens: conciliar(atual.itens, caixa.itens),
-      cursor: atual.cursor === undefined ? caixa.cursor : atual.cursor,
-      estado: "lida",
-      falha: null,
-    }));
-  }, []);
+  const receber = useCallback(
+    (notificacao: Notificacao, origem: "fluxo" | "acao") => {
+      setProjecao((atual) => {
+        const anterior = atual.itens.find((item) => item.id === notificacao.id);
+        if (anterior === undefined) {
+          if (origem === "acao") return atual;
+          return {
+            ...atual,
+            naoLidas: atual.naoLidas + Number(notificacao.lidaEm === null),
+            itens: [notificacao, ...atual.itens].sort((a, b) =>
+              b.criadaEm.localeCompare(a.criadaEm),
+            ),
+          };
+        }
+        const aviso = conciliar(anterior, notificacao);
+        const lidaAgora = anterior.lidaEm === null && aviso.lidaEm !== null;
+        return {
+          ...atual,
+          naoLidas: atual.naoLidas - Number(lidaAgora),
+          itens: atual.itens.map((item) => (item.id === aviso.id ? aviso : item)),
+        };
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     let ativo = true;
-    cliente.notificacoes.caixa(primeiraPaginaAvisos).then(
+    comPrazo(30_000, "Prazo excedido ao carregar avisos", (signal) =>
+      cliente.notificacoes.caixa(primeiraPaginaAvisos, { signal }),
+    ).then(
       (caixa) => {
-        if (ativo) receberCaixa(caixa);
+        if (!ativo) return;
+        cursorAtual.current = caixa.cursor;
+        setFalhaConexao(null);
+        setProjecao((atual) => {
+          const anteriores = new Map(atual.itens.map((item) => [item.id, item]));
+          let naoLidas = caixa.naoLidas;
+          const itens = caixa.itens.map((item) => {
+            const anterior = anteriores.get(item.id);
+            if (anterior === undefined) return item;
+            if (item.lidaEm === null && anterior.lidaEm !== null) naoLidas--;
+            return conciliar(anterior, item);
+          });
+          return { itens, naoLidas, estado: "lida", falha: null };
+        });
       },
       (erro: unknown) => {
         if (ativo)
@@ -136,24 +145,22 @@ export function useProjecao(cliente: ClienteContrato) {
     return () => {
       ativo = false;
     };
-  }, [cliente, tentativa, receberCaixa]);
+  }, [cliente, tentativa]);
 
-  const pronta = projecao.cursor !== undefined;
-  if (pronta && cursorAtual.current === undefined)
-    cursorAtual.current = projecao.cursor;
+  const pronta = projecao.estado === "lida";
 
   useEffect(() => {
     if (!pronta) return;
     const controle = new AbortController();
     const escutar = async () => {
       const cursor = cursorAtual.current;
-      if (cursor === undefined) return;
       const fluxo = await cliente.notificacoes.acompanhar(
         { cursor },
         { signal: controle.signal },
       );
       for await (const notificacao of fluxo) {
-        receber(notificacao);
+        if (controle.signal.aborted) return;
+        receber(notificacao, "fluxo");
         cursorAtual.current = notificacao.id;
       }
     };
@@ -193,7 +200,6 @@ export function useProjecao(cliente: ClienteContrato) {
     projecao,
     conexao,
     receber,
-    receberCaixa,
     tentarNovamente,
     falhasAcoes,
     registrarFalhaAcao,

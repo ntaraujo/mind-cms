@@ -40,7 +40,7 @@ function Avisos({
   const { cliente } = Route.useRouteContext();
   const avisos = useAvisos(cliente, projecaoNotificacoes);
   const { projecao, conexao, tentarNovamente } = projecaoNotificacoes;
-  const naoLidas = avisos.itens.filter((item) => item.lidaEm === null).length;
+  const { naoLidas } = projecao;
 
   if (projecao.estado === "lendo") return <EsqueletoAvisos />;
   if (projecao.estado === "falhou")

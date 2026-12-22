@@ -34,6 +34,9 @@ import {
   type MensagemTutor,
   type RespostaTutorId,
   type TrechoRespostaTutor,
+  limitePerguntaTutor,
+  limiteRespostaHistoricoTutor,
+  perguntasTutorPorMinuto,
   turnosHistoricoTutor,
 } from "@mind/contrato";
 
@@ -166,7 +169,7 @@ function Resposta({
   aoAvaliar,
 }: {
   troca: Troca;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => void;
+  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
 }) {
   const { desfecho } = troca;
   return (
@@ -227,8 +230,16 @@ function AvaliarResposta({
 }: {
   respostaId: RespostaTutorId;
   avaliacao: AvaliacaoTutor | null;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => void;
+  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
 }) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const votar = async (valor: AvaliacaoTutor) => {
+    setEnviando(true);
+    setErro(null);
+    setErro(await aoAvaliar(respostaId, valor));
+    setEnviando(false);
+  };
   return (
     <div className="-mb-2 flex items-center gap-1 text-xs">
       <span className="mr-1 text-muted-foreground">Ajudou?</span>
@@ -238,7 +249,8 @@ function AvaliarResposta({
         aria-label="Ajudou"
         aria-pressed={avaliacao === "positiva"}
         className={cn(avaliacao === "positiva" && "bg-check-16")}
-        onClick={() => aoAvaliar(respostaId, "positiva")}
+        disabled={enviando}
+        onClick={() => void votar("positiva")}
       >
         <ThumbsUp aria-hidden />
       </Button>
@@ -248,10 +260,12 @@ function AvaliarResposta({
         aria-label="Não ajudou"
         aria-pressed={avaliacao === "negativa"}
         className={cn(avaliacao === "negativa" && "bg-coral-16")}
-        onClick={() => aoAvaliar(respostaId, "negativa")}
+        disabled={enviando}
+        onClick={() => void votar("negativa")}
       >
         <ThumbsDown aria-hidden />
       </Button>
+      {erro === null ? null : <span role="alert">{erro}</span>}
     </div>
   );
 }
@@ -450,16 +464,29 @@ export function PainelTutor({
       return;
     }
     const protegido = protecao.valor.texto;
+    if (protegido.length > limitePerguntaTutor) {
+      setFase("livre");
+      setErro(
+        `A pergunta protegida passou de ${limitePerguntaTutor} caracteres. Encurte o texto para enviar.`,
+      );
+      return;
+    }
     // A conversa vive na memória da tela e vai junto com a pergunta; o
     // servidor mascara de novo antes de qualquer modelo ler.
     const historico = trocas
       .filter((troca) => troca.desfecho !== null && troca.trechos.length > 0)
       .slice(-turnosHistoricoTutor)
       .map((troca) => ({
-        pergunta: troca.pergunta,
-        resposta: troca.trechos.map(({ texto }) => texto).join("\n\n"),
+        pergunta: troca.pergunta.trim().slice(0, limitePerguntaTutor).toWellFormed(),
+        resposta: troca.trechos
+          .map(({ texto }) => texto)
+          .join("\n\n")
+          .trim()
+          .slice(0, limiteRespostaHistoricoTutor)
+          .toWellFormed(),
       }));
     const chave = crypto.randomUUID();
+    if (conversaId === null) setFalhaApagamento(null);
     setTexto("");
     setTrocas((atuais) => [
       ...atuais,
@@ -477,14 +504,13 @@ export function PainelTutor({
       },
     ]);
     setFase("respondendo");
-    const resposta = await resultadoDe(async () => {
-      const mensagens = await cliente.tutor.perguntar({
-        texto: protegido,
-        aulaId,
-        conversaId,
-        historico,
-      });
+    const consumir = async (signal: AbortSignal) => {
+      const mensagens = await cliente.tutor.perguntar(
+        { texto: protegido, aulaId, conversaId, historico },
+        { signal },
+      );
       for await (const mensagem of mensagens) {
+        if (signal.aborted) return Promise.reject(signal.reason);
         switch (mensagem.tipo) {
           case "etapa":
             // O uso vem estruturado na mensagem `uso` e vai para o rodapé.
@@ -521,45 +547,53 @@ export function PainelTutor({
             }));
             break;
           case "concluida":
-            setConversaId(mensagem.conversaId);
-            setLimiteEsgotado(false);
-            atualizar(chave, (troca) => ({
-              ...troca,
-              desfecho: mensagem.desfecho,
-              respostaId: mensagem.respostaId,
-            }));
-            break;
           case "falhou":
-            // Sem perguntas neste minuto, a pergunta volta para a caixa e o
-            // aviso fica junto dela, em vez de uma troca que não aconteceu.
-            if (mensagem.causa === "limite_de_uso") {
-              setTrocas((atuais) =>
-                atuais.filter((troca) => troca.chave !== chave),
-              );
-              setTexto(pergunta);
-              setLimiteEsgotado(true);
-              break;
-            }
-            if (mensagem.causa === "conversa_nao_encontrada") {
-              setConversaId(null);
-            }
-            atualizar(chave, (troca) => ({
-              ...troca,
-              rascunho: "",
-              falha: mensagemDaFalha[mensagem.causa],
-            }));
-            break;
+            return mensagem;
         }
       }
-    });
+      return Promise.reject(
+        new Error("O fluxo do tutor terminou sem confirmar o resultado."),
+      );
+    };
+    const resposta = await resultadoDe(() =>
+      comPrazo(110_000, mensagemDaFalha.prazo, consumir),
+    );
+    setFase("livre");
     if (!resposta.ok) {
       atualizar(chave, (troca) => ({
         ...troca,
         rascunho: "",
         falha: `A pergunta não chegou ao fim: ${motivoDe(resposta.falha)}`,
       }));
+      return;
     }
-    setFase("livre");
+    const mensagem = resposta.valor;
+    if (mensagem.tipo === "concluida") {
+      setConversaId(mensagem.conversaId);
+      setLimiteEsgotado(false);
+      atualizar(chave, (troca) => ({
+        ...troca,
+        desfecho: mensagem.desfecho,
+        respostaId: mensagem.respostaId,
+      }));
+      return;
+    }
+    if (mensagem.causa === "limite_de_uso") {
+      setTrocas((atuais) => atuais.filter((troca) => troca.chave !== chave));
+      setTexto((rascunho) => (rascunho === "" ? pergunta : rascunho));
+      setLimiteEsgotado(true);
+      return;
+    }
+    if (mensagem.causa === "conversa_nao_encontrada") {
+      setFalhaApagamento(null);
+      setConversaId(null);
+      setTrocas((atuais) => atuais.filter((troca) => troca.chave === chave));
+    }
+    atualizar(chave, (troca) => ({
+      ...troca,
+      rascunho: "",
+      falha: mensagemDaFalha[mensagem.causa],
+    }));
   };
 
   const avaliar = async (
@@ -567,17 +601,19 @@ export function PainelTutor({
     avaliacao: AvaliacaoTutor,
   ) => {
     const resultado = await chamar(
-      cliente.tutor.avaliarResposta({ respostaId, avaliacao }),
+      comPrazo(30_000, "Prazo da avaliação excedido", (signal) =>
+        cliente.tutor.avaliarResposta({ respostaId, avaliacao }, { signal }),
+      ),
     );
     if (!resultado.ok) {
-      setErro(`Não conseguimos guardar a avaliação: ${resultado.mensagem}`);
-      return;
+      return `Não conseguimos guardar a avaliação: ${resultado.mensagem}`;
     }
     setTrocas((atuais) =>
       atuais.map((troca) =>
         troca.respostaId === respostaId ? { ...troca, avaliacao } : troca,
       ),
     );
+    return null;
   };
 
   const apagar = async () => {
@@ -587,7 +623,7 @@ export function PainelTutor({
     setFalhaApagamento(null);
     // A exclusão tem prazo: ao vencer, a tela diz que não foi confirmada.
     const exclusao = await resultadoDe(() =>
-      comPrazo(20_000, "Prazo da exclusão da conversa excedido", (signal) =>
+      comPrazo(45_000, "Prazo da exclusão da conversa excedido", (signal) =>
         cliente.tutor.apagarConversa({ conversaId }, { signal }),
       ),
     );
@@ -606,6 +642,10 @@ export function PainelTutor({
     const causa = exclusao.falha;
     if (causa instanceof ORPCError && causa.defined) {
       const codigo: string = causa.code;
+      if (codigo === "NAO_ENCONTRADO") {
+        setConversaId(null);
+        setTrocas([]);
+      }
       switch (codigo) {
         case "NAO_AUTENTICADO":
         case "SEM_PERMISSAO":
@@ -656,6 +696,7 @@ export function PainelTutor({
                   setConversaId(null);
                   setTrocas([]);
                   setErro(null);
+                  setFalhaApagamento(null);
                 }}
               >
                 <MessageSquarePlus aria-hidden />
@@ -733,7 +774,7 @@ export function PainelTutor({
                 {troca.trechos.length === 0 && troca.rascunho === "" ? null : (
                   <Resposta
                     troca={troca}
-                    aoAvaliar={(id, valor) => void avaliar(id, valor)}
+                    aoAvaliar={avaliar}
                   />
                 )}
               </article>
@@ -755,8 +796,7 @@ export function PainelTutor({
               ? "Elas voltam a liberar em até um minuto."
               : uso.medicao.situacao === "indisponivel"
                 ? "A medição de uso está indisponível."
-                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}{" "}
-            Sua pergunta ficou na caixa.
+                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}
           </p>
         ) : null}
         {estado.fase === "falhou" ? (
@@ -792,7 +832,8 @@ export function PainelTutor({
           <textarea
             id={idCampo}
             value={texto}
-            maxLength={4000}
+            maxLength={limitePerguntaTutor}
+            readOnly={fase === "protegendo"}
             rows={1}
             onChange={(evento) => setTexto(evento.target.value)}
             onKeyDown={(evento) => {
@@ -836,6 +877,9 @@ export function PainelTutor({
             </div>
           </div>
         </form>
+        <p className="text-xs text-muted-foreground">
+          Limite: {perguntasTutorPorMinuto} perguntas por minuto.
+        </p>
       </div>
 
       <Dialog open={apagando} onOpenChange={setApagando}>
