@@ -477,7 +477,10 @@ export const registrarRecebimentos = (
                               transacao,
                               evento,
                               nome,
-                              "confirmada",
+                              {
+                                destino: "confirmada",
+                                resumo: prova === null ? null : prova.resumo,
+                              },
                             );
                             if (decisao === "esgotada") return null;
                             const novo =
@@ -495,7 +498,10 @@ export const registrarRecebimentos = (
                                     const aplicar = Effect.gen(function* () {
                                       return yield* consumir(
                                         transacaoOrigem,
-                                        vincularServico(transacaoOrigem, prova),
+                                        vincularServico(
+                                          transacaoOrigem,
+                                          prova === null ? null : prova.segredo,
+                                        ),
                                       );
                                     });
                                     return exclusao
