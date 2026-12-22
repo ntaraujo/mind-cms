@@ -3,6 +3,7 @@ import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 import {
+  CAMINHO_FILTRO,
   MODELO_FILTRO,
   PRECISAO_FILTRO,
   pedidoFiltroSchema,
@@ -15,7 +16,9 @@ import {
  * nomes, endereços, contatos e segredos no texto, sem que ele saia do
  * aparelho. Fala com a tela só pela porta que recebe na primeira mensagem.
  */
-env.allowLocalModels = false;
+env.allowLocalModels = true;
+env.localModelPath = CAMINHO_FILTRO;
+env.allowRemoteModels = false;
 
 // O runtime do ONNX sai do próprio app, não de uma CDN de terceiros: sem
 // isso a biblioteca busca o .mjs e o .wasm no jsDelivr em tempo de uso.
