@@ -59,16 +59,12 @@ export const criarFontesProgresso = (
               }),
             }),
         });
-        const aulas = yield* Effect.forEach(
-          curso.modulos.flatMap((modulo) => modulo.aulas),
-          (resumo) =>
-            Effect.gen(function* () {
-              if (resumo.tipo !== "video") {
-                const { id, tipo, duracaoMinutos } = resumo;
-                return { id, tipo, duracaoMinutos };
-              }
-              return yield* lerAula(resumo.id);
-            }),
+        const aulas = curso.modulos.flatMap((modulo) =>
+          modulo.aulas.map(({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
+            tipo === "video"
+              ? { id, tipo, duracaoMinutos, duracaoSegundos }
+              : { id, tipo, duracaoMinutos },
+          ),
         );
         return {
           id: curso.id,
