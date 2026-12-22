@@ -4,7 +4,7 @@ import {
   type TarefaWebhook,
 } from "@mind/contrato";
 import { Cause, Data, Effect, Result } from "effect";
-import { and, eq, isNull, lte, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
 import { entregasWebhook } from "./schema";
 import type {
   BancoComContexto,
@@ -38,10 +38,18 @@ export const haPublicacaoPendente = (
     .where(
       and(
         eq(entregasWebhook.eventoId, eventoId),
-        eq(entregasWebhook.situacao, "aguardando"),
         or(
-          isNull(entregasWebhook.publicacao),
-          ne(entregasWebhook.publicacao, "aceita"),
+          and(
+            isNotNull(entregasWebhook.publicacaoId),
+            isNull(entregasWebhook.publicacao),
+          ),
+          and(
+            eq(entregasWebhook.situacao, "aguardando"),
+            or(
+              isNull(entregasWebhook.publicacao),
+              ne(entregasWebhook.publicacao, "aceita"),
+            ),
+          ),
         ),
       ),
     )
@@ -63,6 +71,19 @@ export const esgotarPublicacoes = (
       eq(entregasWebhook.eventoId, eventoId),
       eq(entregasWebhook.situacao, "aguardando"),
     );
+    if (origem === "alarme")
+      yield* tx.consultas
+        .update(entregasWebhook)
+        .set({ publicacao: "prazo" })
+        .where(
+          and(
+            eq(entregasWebhook.eventoId, eventoId),
+            ne(entregasWebhook.situacao, "aguardando"),
+            isNotNull(entregasWebhook.publicacaoId),
+            isNull(entregasWebhook.publicacao),
+            lte(entregasWebhook.publicacaoExpiraEm, new Date().toISOString()),
+          ),
+        );
     yield* tx.consultas
       .update(entregasWebhook)
       .set({ situacao })
