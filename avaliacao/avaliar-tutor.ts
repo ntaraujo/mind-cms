@@ -232,13 +232,15 @@ const formaComparavel = (texto: string) =>
 
 const contemDado = (texto: string, valores: readonly string[]) => {
   const normal = formaComparavel(texto);
-  const itemNumerado =
-    /^\d+\.[ \t]+[0-9*xX•](?:[. \t-]*[0-9*xX•]){10}(?![\p{L}\p{N}*•])/u;
+  const itensNumerados = texto.matchAll(
+    /(?<=^[ \t]*)\d+\.[ \t]+[*xX•](?:[. \t-]*[*xX•]){10}(?![\p{L}\p{N}*•])/gmu,
+  );
+  const marcadores = new Set(Array.from(itensNumerados, ({ index }) => index));
   const sequencias = texto.matchAll(
     /(?<![\p{L}\p{N}*•])(?=([0-9*xX•](?:[.\s-]*[0-9*xX•]){10})(?![\p{L}\p{N}*•]))/gu,
   );
   const mascarados = Array.from(sequencias)
-    .filter(({ index }) => !itemNumerado.test(texto.slice(index)))
+    .filter(({ index }) => !marcadores.has(index))
     .flatMap((partes) => partes.slice(1))
     .map((sequencia) => sequencia.replace(/[.\s-]/gu, "").toLowerCase());
   return valores.some((valor) => {
