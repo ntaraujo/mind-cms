@@ -417,7 +417,14 @@ export const registrarRecebimentos = (
                             ),
                           )
                         : assinante.consumir;
-                      return yield* executor.executarComDesfechos(contexto, (transacao) =>
+                      const contextoConsumo =
+                        nome === "notificacoes" &&
+                        (evento.tipo === "prioridade.definida" ||
+                          evento.tipo === "inscricao.confirmada" ||
+                          evento.tipo === "aula.concluida")
+                          ? { empresaId: evento.empresa, usuarioId: evento.payload.usuarioId }
+                          : contexto;
+                      return yield* executor.executarComDesfechos(contextoConsumo, (transacao) =>
                         Effect.gen(function* () {
                           const decisao = yield* arbitrarRecebimento(
                             transacao,
