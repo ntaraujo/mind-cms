@@ -352,16 +352,6 @@ export const criarRepositorioNotificacoes = (
       Effect.gen(function* () {
         const empresaId = evento.empresa;
         const { usuarioId } = dono;
-        const [existente] = yield* tx.consultas
-          .select({ id: notificacoesEnviadas.id })
-          .from(notificacoesEnviadas)
-          .where(
-            and(
-              doDono({ empresaId, usuarioId }),
-              eq(notificacoesEnviadas.origem, evento.id),
-            ),
-          );
-        if (existente !== undefined) return;
         const sequencia = dono.sequencia + 1n;
         yield* tx.consultas
           .update(preferenciasNotificacao)
@@ -398,27 +388,16 @@ export const criarRepositorioNotificacoes = (
           }));
         const encontro =
           dados.destino.tipo === "evento" ? dados.destino.eventoId : null;
-        const linhas = yield* tx.consultas
-          .insert(notificacoesEnviadas)
-          .values({
-            empresaId,
-            usuarioId,
-            id,
-            sequencia,
-            origem: evento.id,
-            encontro,
-            dados: { ...dados, id, criadaEm: evento.ocorridoEm },
-            planejamentoPush,
-          })
-          .onConflictDoNothing({
-            target: [
-              notificacoesEnviadas.empresaId,
-              notificacoesEnviadas.usuarioId,
-              notificacoesEnviadas.origem,
-            ],
-          })
-          .returning({ id: notificacoesEnviadas.id });
-        if (linhas.length === 0) return;
+        yield* tx.consultas.insert(notificacoesEnviadas).values({
+          empresaId,
+          usuarioId,
+          id,
+          sequencia,
+          origem: evento.id,
+          encontro,
+          dados: { ...dados, id, criadaEm: evento.ocorridoEm },
+          planejamentoPush,
+        });
         yield* tx.registrarEvento({
           id: eventoDominioIdSchema.parse(crypto.randomUUID()),
           versao: 1,
