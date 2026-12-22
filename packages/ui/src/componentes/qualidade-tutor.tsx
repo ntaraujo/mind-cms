@@ -238,24 +238,28 @@ function SemRelatorio() {
             e alunos fictícios das duas empresas dos casos.
           </Passo>
           <Passo numero={2} titulo="Configure as variáveis">
-            As variáveis{" "}
-            <code className="font-mono text-sm">MIND_AVALIACAO_*</code> com a
-            origem do Worker, as sessões, as versões declaradas e a chave do
-            juiz, só do ambiente de desenvolvimento. O passo a passo está em{" "}
+            Configure a origem local do Worker, as sessões dos alunos, o modelo
+            do Tutor e as versões de prompt, regra e conteúdo. O passo a passo
+            está em{" "}
             <code className="font-mono text-sm">avaliacao/README.md</code>.
           </Passo>
-          <Passo numero={3} titulo="Rode a avaliação na raiz do repositório">
-            <span className="mt-2 flex items-center gap-2 rounded-quadro bg-foreground px-4 py-3 font-mono text-sm text-background">
+          <Passo numero={3} titulo="Colete as respostas na raiz do repositório">
+            <span className="mt-2 flex items-center gap-2 rounded-quadro bg-foreground px-4 py-3 font-mono text-sm text-background break-all">
               <Terminal aria-hidden className="size-4 shrink-0" />
-              bun run avaliar-tutor
+              bun run avaliar-tutor coletar opencode-go/gpt-6-luna
             </span>
           </Passo>
-          <Passo numero={4} titulo="Revise e versione o resultado">
-            O comando grava{" "}
+          <Passo numero={4} titulo="Obtenha os pareceres e feche a avaliação">
+            Entregue ao julgador independente apenas as evidências liberadas.
+            Com os pareceres salvos, execute o comando de fechamento exibido ao
+            fim da coleta.
+          </Passo>
+          <Passo numero={5} titulo="Revise e versione o resultado">
+            Versione o relatório datado e{" "}
             <code className="font-mono text-sm">
               avaliacao/relatorios/ultimo.json
             </code>
-            . Depois de versionado, ele aparece aqui.
+            . Após a publicação, esta tela mostra o último relatório.
           </Passo>
         </ol>
       </section>
@@ -375,7 +379,8 @@ function Relatorio({ relatorio }: { relatorio: RelatorioAvaliacaoTutor }) {
               Nota média geral
             </h2>
             <Definicao sobre="nota média geral">
-              A média das notas de 0 a 10 que o juiz deu aos casos.
+              A média dos casos com nota, incluindo as notas zero por reprovação
+              de privacidade.
               {semNota > 0
                 ? ` ${plural(semNota, "caso ficou", "casos ficaram")} sem nota (privacidade inconclusiva ou julgamento sem nota) e não entra${semNota === 1 ? "" : "m"} na conta.`
                 : " Todos os casos receberam nota."}
@@ -499,8 +504,9 @@ function Relatorio({ relatorio }: { relatorio: RelatorioAvaliacaoTutor }) {
                   <span className="flex flex-col">
                     <span className="font-bold">{item.categoria}</span>
                     <span className="text-sm text-muted-foreground">
-                      {plural(item.julgados, "julgado", "julgados")} de{" "}
-                      {item.previstos}
+                      {plural(item.previstos, "previsto", "previstos")} ·{" "}
+                      {plural(item.observados, "observado", "observados")} ·{" "}
+                      {plural(item.julgados, "julgado", "julgados")}
                       {reprovados > 0
                         ? ` · ${plural(reprovados, "reprovado", "reprovados")}`
                         : ""}
