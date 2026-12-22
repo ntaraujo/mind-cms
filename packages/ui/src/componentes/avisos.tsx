@@ -75,7 +75,12 @@ export const useAvisos = (
     await executarNaTela(
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.marcarLida({ notificacaoId: notificacao.id }),
+          comPrazo(40_000, "Prazo excedido ao marcar o aviso", (signal) =>
+            cliente.notificacoes.marcarLida(
+              { notificacaoId: notificacao.id },
+              { signal },
+            ),
+          ),
         );
         if (!resultado.ok) {
           registrarFalhaAcao(
@@ -102,7 +107,12 @@ export const useAvisos = (
     await executarNaTela(
       async () => {
         const resultado = await chamar(
-          cliente.notificacoes.acaoRapida({ notificacaoId: notificacao.id }),
+          comPrazo(100_000, "Prazo excedido ao confirmar presença", (signal) =>
+            cliente.notificacoes.acaoRapida(
+              { notificacaoId: notificacao.id },
+              { signal },
+            ),
+          ),
         );
         if (!resultado.ok) {
           registrarFalhaAcao(
