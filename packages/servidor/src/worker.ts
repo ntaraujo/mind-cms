@@ -468,6 +468,7 @@ export const atenderPreviaSelo = (
         });
         return pagina;
       }
+      if (pagina.status !== 200) return pagina;
       return yield* Effect.try({
         try: () =>
           comPreviaDoSelo(
