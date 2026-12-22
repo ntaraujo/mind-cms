@@ -1,5 +1,6 @@
 import type { SaidaEventos } from "./saida";
 import {
+  apresentarTrechoTutor,
   contrato,
   conversaTutorIdSchema,
   respostaTutorIdSchema,
@@ -518,7 +519,7 @@ export const criarRotasTutorMock = (
               fontes: [],
             };
       yield* verificar(sessao);
-      yield* emitir({ tipo: "trecho", trecho: structuredClone(trecho) });
+      yield* emitir({ tipo: "trecho", trecho: apresentarTrechoTutor(trecho) });
       estado.fase = "gravacao";
       yield* verificar(sessao);
       yield* emitir({
@@ -774,7 +775,7 @@ export const criarRotasTutorMock = (
                             respostas: respostas.map((resposta) => ({
                               id: resposta.id,
                               pergunta: resposta.pergunta,
-                              trechos: structuredClone(resposta.trechos),
+                              trechos: resposta.trechos.map(apresentarTrechoTutor),
                               desfecho: resposta.desfecho,
                               respondidaEm: resposta.respondidaEm,
                               avaliacao: resposta.avaliacao,

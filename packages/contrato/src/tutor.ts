@@ -67,6 +67,19 @@ export const trechoRespostaTutorSchema = z.strictObject({
 });
 export type TrechoRespostaTutor = z.infer<typeof trechoRespostaTutorSchema>;
 
+export const apresentarTrechoTutor = ({ texto, fontes }: TrechoRespostaTutor) => ({
+  texto,
+  fontes: fontes.map((fonte) => {
+    const { titulo, trecho } = fonte;
+    if (fonte.tipo === "aula") {
+      const { aulaId, href } = fonte;
+      return { tipo: fonte.tipo, titulo, trecho, aulaId, href };
+    }
+    const { documentoId, secao } = fonte;
+    return { tipo: fonte.tipo, titulo, trecho, documentoId, secao };
+  }),
+});
+
 export const desfechoTutorSchema = z.enum(["resposta", "sem_base", "crise"]);
 export type DesfechoTutor = z.infer<typeof desfechoTutorSchema>;
 

@@ -1,4 +1,5 @@
 import {
+  apresentarTrechoTutor,
   conversaTutorIdSchema,
   eventoDominioIdSchema,
   respostaTutorIdSchema,
@@ -353,9 +354,14 @@ export const lerHistoricoTutor = (contexto: ContextoAutenticado) =>
         ),
     );
     const porConversa = new Map<ConversaTutorId, RespostaHistoricoTutor[]>();
-    for (const { conversaId, ...resposta } of linhas) {
+    for (const resposta of linhas) {
+      const { conversaId } = resposta;
       const item = {
-        ...resposta,
+        id: resposta.id,
+        pergunta: resposta.pergunta,
+        trechos: resposta.trechos.map(apresentarTrechoTutor),
+        desfecho: resposta.desfecho,
+        avaliacao: resposta.avaliacao,
         respondidaEm: new Date(resposta.respondidaEm).toISOString(),
       };
       const existentes = porConversa.get(conversaId);
