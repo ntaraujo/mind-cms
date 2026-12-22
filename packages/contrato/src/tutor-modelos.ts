@@ -3,6 +3,7 @@ import { z } from "zod";
 // Fronteira dos modelos do Workers AI. Não se usa tipagem do SDK como
 // evidência de validade de uma resposta externa.
 export const dimensoesVetorTutor = 1024;
+export const modeloRespostaTutor = "@cf/google/gemma-4-26b-a4b-it";
 
 export const embeddingTutorSchema = z.object({
   data: z.array(z.array(z.number()).length(dimensoesVetorTutor)),
@@ -76,7 +77,7 @@ const usoChatSchema = z.object({
   total_tokens: z.int().nonnegative(),
 });
 
-const eventoChatModeloTutorSchema = z.union([
+export const eventoModeloTutorSchema = z.union([
   z
     .object({
       object: z.literal("chat.completion.chunk"),
@@ -93,18 +94,5 @@ const eventoChatModeloTutorSchema = z.union([
       usage: usoChatSchema,
     })
     .transform(() => ({ texto: "" })),
-]);
-
-const eventoLegadoModeloTutorSchema = z
-  .object({
-    response: z.string(),
-    // Um quadro de chat inválido nunca vira um quadro legado.
-    object: z.never().optional(),
-    choices: z.never().optional(),
-  })
-  .transform(({ response }) => ({ texto: response }));
-
-export const eventoModeloTutorSchema = z.union([
-  eventoChatModeloTutorSchema,
-  eventoLegadoModeloTutorSchema,
+  z.strictObject({ usage: usoChatSchema }).transform(() => ({ texto: "" })),
 ]);

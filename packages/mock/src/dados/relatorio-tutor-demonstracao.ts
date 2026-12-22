@@ -1,4 +1,7 @@
-import type { LeituraRelatorioTutor } from "@mind/contrato";
+import {
+  type LeituraRelatorioTutor,
+  modeloRespostaTutor,
+} from "@mind/contrato";
 
 /**
  * RELATÓRIO FICTÍCIO DE DEMONSTRAÇÃO, SÓ DO MOCK.
@@ -19,7 +22,7 @@ export const relatorioTutorDemonstracao: LeituraRelatorioTutor = {
       prompt: "tutor-prompt-v7",
       regra: "regras-tutor-2026-12-15",
       conteudo: "seed-2026-12-17",
-      modeloTutor: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      modeloTutor: modeloRespostaTutor,
       modeloJuizSolicitado: "@cf/openai/gpt-oss-120b",
     },
     evidencias: {
