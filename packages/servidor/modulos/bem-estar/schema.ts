@@ -48,6 +48,11 @@ export const bemEstarQuestionarios = pgTable.withRLS(
         to: papelAplicacao,
         using: escopo,
       }),
+      pgPolicy("bem_estar_questionario_agregador", {
+        for: "select",
+        to: papelAgregadorBemEstar,
+        using: escopo,
+      }),
     ];
   },
 );
