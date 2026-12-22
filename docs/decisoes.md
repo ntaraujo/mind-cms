@@ -32,8 +32,8 @@ Formato: decisão · por quê · alternativas descartadas.
 
 - **Workers AI como provedor padrão do tutor**: cota gratuita, dados ficam na mesma infraestrutura. Provedor atrás de serviço configurável.
 - **Gemma 4 26B A4B do Google para gerar as respostas do Tutor** (#252, coordenador): `@cf/google/gemma-4-26b-a4b-it` no Workers AI, com raciocínio desativado para reduzir a latência interativa. Substitui o Llama nessa operação. O juiz da avaliação continua sendo GPT-OSS 120B.
-- **Clef-flash lê o catálogo inteiro quando cabe**: até quatro janelas de 24.576 tokens em paralelo, manter ou fechar por trecho, com validação rígida. O Clef é barato; o custo que se vigia é a latência. Acima disso, pgvector com reranqueamento, sem Clef. Descartado: sempre buscar por vetor antes de decidir, que perde trecho pertinente fora dos mais próximos.
-- **Segurança numa chamada separada do Clef** (crise, tentativa de mudar regras, LGPD), antes do limite de uso. Descartado: lista fixa de expressões para crise, que não reconhece o que foge das frases previstas.
+- **Busca do chat sempre por pgvector e reranqueamento** (#264, coordenador): BGE-M3 vetoriza a pergunta mascarada, o Postgres retorna até 8 trechos autorizados e o BGE reranker ordena os candidatos para enviar até 5 ao Gemma. Substitui a leitura integral por janelas do Clef em catálogos pequenos. Trechos fora dos 8 mais próximos ficam fora da seleção.
+- **Clef-flash exclusivo da segurança em uma única chamada** (crise, tentativa de mudar regras, LGPD), antes do limite de uso. Descartado: lista fixa de expressões para crise, que não reconhece o que foge das frases previstas.
 - **Histórico da conversa na tela, em memória**, enviado a cada pergunta e mascarado de novo no servidor. Descartado: o servidor remontar o contexto pelas conversas gravadas.
 - **Resposta token a token**, com o rascunho mascarado no servidor e o parágrafo fechado pela citação. Descartado: esperar o parágrafo inteiro.
 - **Adiado**: framework de agente (Pi), ferramentas e cache de prompt. Cache de prompt não é desejado.
