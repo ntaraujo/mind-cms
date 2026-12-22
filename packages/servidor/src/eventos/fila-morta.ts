@@ -67,7 +67,7 @@ const esgotarConsumo = (banco: BancoComContexto, envelope: EventoDominio) => {
           tx,
           fato.data,
           consumidor,
-          "esgotada",
+          { destino: "esgotada" },
         );
         if (
           consumidor === "tutor" &&

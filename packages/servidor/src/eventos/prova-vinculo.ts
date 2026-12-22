@@ -63,6 +63,8 @@ export const prepararProvaVinculo = (
             .returning({ id: obrigacoesEvento.eventoId });
         }),
       );
-      return pendente === undefined ? null : Redacted.make(tentativa);
+      return pendente === undefined
+        ? null
+        : { resumo: provaVinculo, segredo: Redacted.make(tentativa) };
     }),
   ).pipe(Effect.timeout("5 seconds"));
