@@ -76,7 +76,8 @@ export const criarMockBemEstar = (
     questionario,
   } = dependencias;
   const semeados = semearAgregadosBemEstarMock(new Date());
-  const celula = saida.criarCelulaBemEstar(semeados.observacoes);
+  let checkins: CheckinMock[] = [];
+  let observacoes = semeados.observacoes;
   let temas = semeados.temas;
   const conclusoes = new Map<
     string,
@@ -86,16 +87,26 @@ export const criarMockBemEstar = (
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
   const checkinsDe = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
-    celula.valor.checkins.filter(
+    checkins.filter(
       (item) => item.empresaId === empresaId && item.usuarioId === usuarioId,
     );
 
   const consumir = (evento: EventoDominio): undefined => {
     if (processados.has(evento.id)) return;
-    if (evento.tipo === "privacidade.exclusao_solicitada" || evento.tipo === "usuario.removido") {
+    if (
+      evento.tipo === "privacidade.exclusao_solicitada" ||
+      evento.tipo === "usuario.removido"
+    ) {
       processados.add(evento.id);
       const { usuarioId } = evento.payload;
-      celula.removerTitular(evento.empresa, usuarioId);
+      checkins = checkins.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
+      observacoes = observacoes.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
       temas = temas.filter(
         (item) =>
           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
@@ -217,7 +228,7 @@ export const criarMockBemEstar = (
             return agregarBemEstarMock(
               context.empresaId,
               input,
-              celula.valor.observacoes,
+              observacoes,
               temas,
               questionario,
             );
@@ -368,12 +379,25 @@ export const criarMockBemEstar = (
                     !consumirTitular(capacidade)
                   )
                     return yield* Effect.fail(errors.NAO_AUTENTICADO());
-                  saida.registrarCheckin(celula, checkin, observacao, agora, {
-                    checkinId: registro.id,
-                    usuarioId: context.usuarioId,
-                    questionarioId: questionario.id,
-                    momento,
-                  });
+                  const proximosCheckins = [...checkins, checkin];
+                  const proximasObservacoes = [...observacoes, observacao];
+                  saida.registrarComFato(
+                    empresaId,
+                    agora,
+                    {
+                      tipo: "checkin.respondido",
+                      payload: {
+                        checkinId: registro.id,
+                        usuarioId: context.usuarioId,
+                        questionarioId: questionario.id,
+                        momento,
+                      },
+                    },
+                    () => {
+                      checkins = proximosCheckins;
+                      observacoes = proximasObservacoes;
+                    },
+                  );
                   return registro;
                 }),
             );

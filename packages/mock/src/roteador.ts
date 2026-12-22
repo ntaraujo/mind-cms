@@ -108,9 +108,7 @@ import { criarBuscaIndexadaTutorMock } from "./tutor-busca-indexada";
 import { criarClientePublicacaoTutorMock } from "./tutor-cliente-publicacao";
 import { criarComposicaoIndiceTutorMock } from "./tutor-indice-composicao";
 import { criarRotasVisaoAluno } from "./visao-aluno";
-import {
-  criarConsumoRecomendacaoMock,
-} from "./recomendacao-consumo";
+import { criarConsumoRecomendacaoMock } from "./recomendacao-consumo";
 
 /** Quem lê o dashboard: admin só da própria empresa, plataforma de qualquer uma. */
 const empresaDoDashboard = (
@@ -340,9 +338,12 @@ export const criarMockComUpload = (
     );
     const lerPacoteDaEmpresa = (empresaId: EmpresaId) =>
       empresas.get(empresaId)?.pacote;
-    const saida = new SaidaEventos(({ eventoId, tipo }) => {
-      console.error("Falha de entrega na saída do mock", { eventoId, tipo });
-    }, () => consumidores);
+    const saida = new SaidaEventos(
+      ({ eventoId, tipo }) => {
+        console.error("Falha de entrega na saída do mock", { eventoId, tipo });
+      },
+      () => consumidores,
+    );
     const { gate, iniciarTitular, autenticarTitular, consumirTitular } =
       criarCoordenacaoTitularMock();
     const celulaExclusao = saida.criarCelulaExclusao(
@@ -399,7 +400,9 @@ export const criarMockComUpload = (
       perfisIniciais.push(...iniciais);
     }
     const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
-    const atualizarCadastro = (evento: FatoDoConsumidor<"sincronas", "progresso">) => {
+    const atualizarCadastro = (
+      evento: FatoDoConsumidor<"sincronas", "progresso">,
+    ) => {
       if (evento.tipo === "usuario.criado") {
         const { usuarioId } = evento.payload;
         const empresaId = evento.empresa;
@@ -732,7 +735,10 @@ export const criarMockComUpload = (
       (empresaId) =>
         regrasDaEmpresa(empresaId).pipe(Effect.mapError(falhaRecomendacao)),
     );
-    const consumirPresenca = (evento: FatoDoConsumidor<"assincronas", "progresso">, signal: AbortSignal) => {
+    const consumirPresenca = (
+      evento: FatoDoConsumidor<"assincronas", "progresso">,
+      signal: AbortSignal,
+    ) => {
       const falhaPresenca = (causa: unknown): FalhaConsumoEventoMock => ({
         _tag: "FalhaPresencaProgressoMock",
         causa,
@@ -917,15 +923,16 @@ export const criarMockComUpload = (
             );
         });
     const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
-    const { router: mockEventosAoVivo, excluir: excluirEventos } = criarMockEventosAoVivo(
-      definidores,
-      lerPacoteDaEmpresa,
-      saida,
-      mockIdentidade.alunoAtivo,
-      empresaExiste,
-      clienteMidia.verificarGravacao,
-      historiaEventos,
-    );
+    const { router: mockEventosAoVivo, excluir: excluirEventos } =
+      criarMockEventosAoVivo(
+        definidores,
+        lerPacoteDaEmpresa,
+        saida,
+        mockIdentidade.alunoAtivo,
+        empresaExiste,
+        clienteMidia.verificarGravacao,
+        historiaEventos,
+      );
     const clienteEventosAoVivo: ClienteContrato["eventosAoVivo"] =
       createRouterClient(mockEventosAoVivo, {
         context: { capacidadeServico: null },
@@ -1274,7 +1281,6 @@ export const criarMockComUpload = (
       ),
       qualidadeTutor: criarMockQualidadeTutor(definidores),
       tutor: criarRotasTutorMock(definidores, saida, {
-        historico: saida.criarHistoricoTutor(),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
         mascarar: (contexto, texto) =>
           Effect.sync(() => {
@@ -1288,14 +1294,6 @@ export const criarMockComUpload = (
             };
           }),
         prepararContexto: prepararContextoTutor,
-        publicar: (empresa, ocorridoEm, payload, celula, historico) =>
-          saida.registrarRespostaTutor(
-            empresa,
-            ocorridoEm,
-            payload,
-            celula,
-            historico,
-          ),
       }),
       integracoes: criarMockIntegracoes(definidores, saida),
       bemEstar: criarMockBemEstar(definidores, {
@@ -1350,7 +1348,8 @@ export const criarMockComUpload = (
                   }),
                 );
               const sessoes = historiaEventos.sessoes.flatMap((item) =>
-                item.empresaId === empresaId && item.sessao.eventoId === evento.id
+                item.empresaId === empresaId &&
+                item.sessao.eventoId === evento.id
                   ? [item.sessao]
                   : [],
               );
@@ -1911,7 +1910,8 @@ export const criarMockComUpload = (
             payload: {
               usuarioId,
               acao: "leitura_sensivel",
-              recurso: verificarTitularAtivoTransacional[marcaAuditoria].recurso,
+              recurso:
+                verificarTitularAtivoTransacional[marcaAuditoria].recurso,
             },
           });
           const registro = yield* auditoria.conclusao;
@@ -1996,10 +1996,12 @@ export const criarMockComUpload = (
       const assincrona = consumidores.assincronas.bemEstar.selecionar(evento);
       if (assincrona !== null) {
         const tentativa = new AbortController();
-        yield* assincrona.consumir(tentativa.signal).pipe(
-          Effect.timeout("8 seconds"),
-          Effect.ensuring(Effect.sync(() => tentativa.abort())),
-        );
+        yield* assincrona
+          .consumir(tentativa.signal)
+          .pipe(
+            Effect.timeout("8 seconds"),
+            Effect.ensuring(Effect.sync(() => tentativa.abort())),
+          );
       }
     }
     const roteador = {

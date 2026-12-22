@@ -159,6 +159,7 @@ export const criarMockEmpresas = (
           };
           saida.registrarComFato(
             empresa.id,
+            new Date(),
             { tipo: "empresa.criada", payload: empresa },
             () => {
               empresas.set(empresa.id, empresa);
@@ -182,6 +183,7 @@ export const criarMockEmpresas = (
             const pacote = pacoteDaEmpresa(input.pacote);
             saida.registrarComFato(
               empresa.id,
+              new Date(),
               {
                 tipo: "pacote.alterado",
                 payload: { empresaId: empresa.id, pacote },

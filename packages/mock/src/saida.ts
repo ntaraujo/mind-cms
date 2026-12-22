@@ -13,11 +13,6 @@ import {
 } from "@mind/contrato";
 import { Cause, Data, Deferred, Effect, Exit, Semaphore } from "effect";
 
-import type { ProjecaoProgressoMock } from "./estado";
-import type { CheckinMock } from "./bem-estar";
-import type { ObservacaoBemEstarMock } from "./bem-estar-agregados";
-import type { PresencaMock } from "./eventos-ao-vivo-dados";
-import type { HistoricoTutorMock } from "./tutor";
 import type { ProjecaoIdentidadeMock } from "./identidade-navegador";
 import type { ProjecaoPedidosPrivacidadeMock } from "./privacidade";
 
@@ -318,8 +313,7 @@ const criarProjecao = (
     readonly evento: EventoDominio;
     readonly entrega: Deferred.Deferred<ResultadoEntregaMock>;
   }[],
-  historicoTutor: HistoricoTutorMock,
-) => ({ sequencia, eventos, pendentes, historicoTutor });
+) => ({ sequencia, eventos, pendentes });
 
 class CelulaExclusaoMock {
   readonly #gate: GateTitularMock;
@@ -361,103 +355,6 @@ class CelulaExclusaoMock {
   }
 }
 
-class CelulaBemEstarMock {
-  #valor: {
-    readonly checkins: readonly CheckinMock[];
-    readonly observacoes: readonly ObservacaoBemEstarMock[];
-  };
-
-  constructor(observacoes: readonly ObservacaoBemEstarMock[]) {
-    this.#valor = { checkins: [], observacoes };
-  }
-
-  get valor() {
-    return this.#valor;
-  }
-
-  removerTitular(empresaId: EmpresaId, usuarioId: UsuarioId) {
-    this.#valor = {
-      checkins: this.#valor.checkins.filter(
-        (item) => item.empresaId !== empresaId || item.usuarioId !== usuarioId,
-      ),
-      observacoes: this.#valor.observacoes.filter(
-        (item) => item.empresaId !== empresaId || item.usuarioId !== usuarioId,
-      ),
-    };
-  }
-
-  static confirmar(
-    celula: CelulaBemEstarMock,
-    valor: CelulaBemEstarMock["valor"],
-  ) {
-    celula.#valor = valor;
-  }
-}
-
-class CelulaEstadoMock {
-  #progresso: ProjecaoProgressoMock = {
-    alunos: new Map(),
-    sequencia: 0,
-    presencasRecebidas: new Set(),
-  };
-
-  get valor() {
-    return this.#progresso;
-  }
-
-  static trocar(celula: CelulaEstadoMock, progresso: ProjecaoProgressoMock) {
-    celula.#progresso = progresso;
-  }
-}
-
-const trocarEstadoProgresso = CelulaEstadoMock.trocar;
-
-export const criarCelulaEstadoProgresso = () => new CelulaEstadoMock();
-
-class CelulaHistoricoTutorMock {
-  readonly #saida: SaidaEventos;
-
-  constructor(saida: SaidaEventos) {
-    this.#saida = saida;
-  }
-
-  get valor() {
-    return this.#saida.historicoTutor();
-  }
-}
-
-class CelulaPresencasMock {
-  #presencas: readonly (PresencaMock & {
-    readonly fatoId: EventoDominio["id"] | null;
-  })[];
-
-  constructor(presencas: readonly PresencaMock[]) {
-    this.#presencas = presencas.map((presenca) => ({
-      ...presenca,
-      fatoId: null,
-    }));
-  }
-
-  get valor() {
-    return this.#presencas;
-  }
-
-  removerTitular(empresaId: EmpresaId, usuarioId: PresencaMock["usuarioId"]) {
-    this.#presencas = this.#presencas.filter(
-      (item) => item.empresaId !== empresaId || item.usuarioId !== usuarioId,
-    );
-  }
-
-  static trocar(
-    celula: CelulaPresencasMock,
-    presencas: CelulaPresencasMock["valor"],
-  ) {
-    celula.#presencas = presencas;
-  }
-}
-
-const trocarPresencas = CelulaPresencasMock.trocar;
-
 /**
  * A tabela de saída do mock: cada ação grava o fato e registra o evento na
  * mesma operação; só depois de registrado ele é entregue a quem consome.
@@ -465,7 +362,7 @@ const trocarPresencas = CelulaPresencasMock.trocar;
  * idempotente pelo id do evento.
  */
 export class SaidaEventos {
-  #projecao = criarProjecao(0, [], [], new Map());
+  #projecao = criarProjecao(0, [], []);
   readonly #falhas: FalhaEntregaMock[] = [];
   readonly #consumidores: () => ConsumidoresMock;
   readonly #tentativas = new WeakMap<EventoDominio, AbortSignal>();
@@ -506,20 +403,8 @@ export class SaidaEventos {
       : resultado;
   }
 
-  criarHistoricoTutor() {
-    return new CelulaHistoricoTutorMock(this);
-  }
-
-  criarCelulaPresencas(presencas: readonly PresencaMock[]) {
-    return new CelulaPresencasMock(presencas);
-  }
-
   tentativaVigente(fato: EventoDominio, signal: AbortSignal) {
     return this.#tentativas.get(fato) === signal && !signal.aborted;
-  }
-
-  criarCelulaBemEstar(observacoes: readonly ObservacaoBemEstarMock[]) {
-    return new CelulaBemEstarMock(observacoes);
   }
 
   criarCelulaExclusao(
@@ -599,100 +484,21 @@ export class SaidaEventos {
     });
   }
 
-  registrarCheckin(
-    celula: CelulaBemEstarMock,
-    checkin: CheckinMock,
-    observacao: ObservacaoBemEstarMock,
-    agora: Date,
-    payload: Extract<
-      EventoDaEmpresa,
-      { tipo: "checkin.respondido" }
-    >["payload"],
-  ): ResultadoSaidaMock {
-    const evento = structuredClone({
-      ...this.#envelopar(this.#projecao.sequencia + 1, agora),
-      empresa: checkin.empresaId,
-      tipo: "checkin.respondido",
-      payload,
-    } satisfies EventoDominio);
-    const pendente = prepararPendente(evento);
-    const projecao = this.#preparar([pendente]);
-    const anterior = celula.valor;
-    const valor = {
-      checkins: [...anterior.checkins, checkin],
-      observacoes: [...anterior.observacoes, observacao],
-    };
-    CelulaBemEstarMock.confirmar(celula, valor);
-    this.#projecao = projecao;
-    this.#resultados.set(evento.id, pendente.resultado.conclusao);
-    this.#despachar();
-    return pendente.resultado;
-  }
-
   registrarComFato(
     empresa: EmpresaId,
+    agora: Date,
     conteudo: ConteudoEvento,
-    confirmar: () => undefined,
+    confirmar: (id: EventoDominio["id"]) => undefined,
   ) {
     const evento = structuredClone({
-      ...this.#envelopar(this.#projecao.sequencia + 1, new Date()),
+      ...this.#envelopar(this.#projecao.sequencia + 1, agora),
       empresa,
       ...conteudo,
     } satisfies EventoDominio);
     const pendente = prepararPendente(evento);
     const projecao = this.#preparar([pendente]);
-    confirmar();
+    confirmar(evento.id);
     this.#projecao = projecao;
-    this.#resultados.set(evento.id, pendente.resultado.conclusao);
-    this.#despachar();
-    return pendente.resultado;
-  }
-
-  registrarPresenca(
-    celula: CelulaPresencasMock,
-    presenca: PresencaMock,
-    agora: Date,
-    payload: Extract<
-      EventoDaEmpresa,
-      { tipo: "presenca.registrada" }
-    >["payload"],
-  ): ResultadoSaidaMock {
-    const evento = structuredClone({
-      ...this.#envelopar(this.#projecao.sequencia + 1, agora),
-      empresa: presenca.empresaId,
-      tipo: "presenca.registrada",
-      payload,
-    } satisfies EventoDominio);
-    const pendente = prepararPendente(evento);
-    const projecao = this.#preparar([pendente]);
-    const presencas = [...celula.valor, { ...presenca, fatoId: evento.id }];
-    trocarPresencas(celula, presencas);
-    this.#projecao = projecao;
-    this.#resultados.set(evento.id, pendente.resultado.conclusao);
-    this.#despachar();
-    return pendente.resultado;
-  }
-
-  historicoTutor() {
-    return this.#projecao.historicoTutor;
-  }
-
-  registrarRespostaTutor(
-    empresa: EmpresaId,
-    agora: Date,
-    payload: Extract<EventoDominio, { tipo: "tutor.respondido" }>["payload"],
-    _celula: CelulaHistoricoTutorMock,
-    historico: HistoricoTutorMock,
-  ): ResultadoSaidaMock {
-    const evento = structuredClone({
-      ...this.#envelopar(this.#projecao.sequencia + 1, agora),
-      empresa,
-      tipo: "tutor.respondido",
-      payload,
-    } satisfies EventoDominio);
-    const pendente = prepararPendente(evento);
-    const projecao = this.#preparar([pendente]);
-    this.#projecao = { ...projecao, historicoTutor: historico };
     this.#resultados.set(evento.id, pendente.resultado.conclusao);
     this.#despachar();
     return pendente.resultado;
@@ -752,11 +558,7 @@ export class SaidaEventos {
     return resultado;
   }
 
-  registrarLote(
-    fatos: readonly FatoSaidaMock[],
-    celula: CelulaEstadoMock,
-    estado: ProjecaoProgressoMock,
-  ) {
+  registrarLote(fatos: readonly FatoSaidaMock[], confirmar: () => undefined) {
     const pendentes = fatos.map(({ empresa, agora, conteudo }, indice) =>
       prepararPendente(
         structuredClone({
@@ -768,7 +570,7 @@ export class SaidaEventos {
     );
     const projecao = this.#preparar(pendentes);
     const resultados = pendentes.map(({ resultado }) => resultado);
-    trocarEstadoProgresso(celula, estado);
+    confirmar();
     this.#projecao = projecao;
     for (const pendente of pendentes) {
       this.#resultados.set(pendente.evento.id, pendente.resultado.conclusao);
@@ -808,7 +610,6 @@ export class SaidaEventos {
       anterior.sequencia + pendentes.length,
       [...anterior.eventos, ...pendentes.map(({ evento }) => evento)],
       [...anterior.pendentes, ...pendentes],
-      anterior.historicoTutor,
     );
     return projecao;
   }
@@ -822,12 +623,7 @@ export class SaidaEventos {
       Effect.gen(function* () {
         while (saida.#projecao.pendentes.length > 0) {
           const atual = saida.#projecao;
-          saida.#projecao = criarProjecao(
-            atual.sequencia,
-            atual.eventos,
-            [],
-            atual.historicoTutor,
-          );
+          saida.#projecao = criarProjecao(atual.sequencia, atual.eventos, []);
           for (const pendente of atual.pendentes) {
             // A entrega síncrona acontece agora; a assíncrona segue à parte e
             // conclui a entrega do evento quando todos os consumidores terminam.

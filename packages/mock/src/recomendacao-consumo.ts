@@ -198,6 +198,7 @@ export const criarConsumoRecomendacaoMock = (
               ) {
                 saida.registrarComFato(
                   fato.empresa,
+                  new Date(),
                   {
                     tipo: "prioridade.definida",
                     payload: {
