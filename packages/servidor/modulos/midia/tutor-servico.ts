@@ -46,7 +46,8 @@ export const criarRotasMidiaTutorServico = (
                   eq(arquivosMidia.id, bloco.legendaId),
                   eq(arquivosMidia.escopo, "catalogo"),
                 ),
-              );
+              )
+              .pipe(transacao.noNivelAtual);
             if (arquivo === undefined || arquivo.tipo !== "transcricao")
               return yield* new MidiaNaoEncontrada();
             const webvtt = yield* lerLegendaR2(bucket, arquivo);

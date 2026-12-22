@@ -80,6 +80,7 @@ export const criarRotaPacoteVigentePorFato = (
           )
             return yield* negar();
           return yield* obterPacoteVigente(tx, vinculo.empresaId).pipe(
+            tx.noNivelAtual,
             Effect.catchIf(
               (erro) => erro instanceof EmpresaNaoEncontrada,
               (cause) => Effect.fail(errors.NAO_ENCONTRADO({ cause })),
