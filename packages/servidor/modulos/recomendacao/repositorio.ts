@@ -77,6 +77,23 @@ export const lerRevisaoPerfil = (
       ),
     );
 
+export const lerRevisaoPrioridade = (
+  tx: TransacaoComContexto,
+  alvo: AlvoRecomendacao,
+) =>
+  tx.consultas
+    .select({ calculadaEm: recomendacoesCalculadas.calculadaEm })
+    .from(recomendacoesCalculadas)
+    .where(
+      and(
+        eq(recomendacoesCalculadas.empresaId, alvo.empresaId),
+        eq(recomendacoesCalculadas.usuarioId, alvo.usuarioId),
+      ),
+    )
+    .pipe(
+      Effect.map(([linha]) => (linha === undefined ? null : linha.calculadaEm)),
+    );
+
 export const gravarPerfil = (
   tx: TransacaoComContexto,
   alvo: AlvoRecomendacao,
@@ -115,7 +132,7 @@ export const bloquearPrioridade = (
   calculadaEm: string,
 ) =>
   Effect.gen(function* () {
-    yield* tx.consultas
+    const inseridas = yield* tx.consultas
       .insert(recomendacoesCalculadas)
       .values({ ...alvo, decisao: null, calculadaEm })
       .onConflictDoNothing({
@@ -123,7 +140,8 @@ export const bloquearPrioridade = (
           recomendacoesCalculadas.empresaId,
           recomendacoesCalculadas.usuarioId,
         ],
-      });
+      })
+      .returning({ usuarioId: recomendacoesCalculadas.usuarioId });
     const [anterior] = yield* tx.consultas
       .select({
         decisao: recomendacoesCalculadas.decisao,
@@ -141,7 +159,11 @@ export const bloquearPrioridade = (
       return yield* Effect.fail(
         new Error("Prioridade indisponível após bloqueio transacional"),
       );
-    return anterior;
+    return {
+      decisao: anterior.decisao,
+      calculadaEm: anterior.calculadaEm,
+      revisao: inseridas.length === 1 ? null : anterior.calculadaEm,
+    };
   });
 
 export const registrarPrioridade = (

@@ -32,12 +32,17 @@ import {
   projetarRecomendacao,
   type FontesRecomendacao,
 } from "./projecao";
-import { FalhaDependenciaRecomendacao, PrazoRecomendacao } from "./erros";
+import {
+  FalhaDependenciaRecomendacao,
+  PrazoRecomendacao,
+  TitularPerfilRemovido,
+} from "./erros";
 import {
   bloquearPrioridade,
   gravarPerfil,
   lerPerfil,
   lerRevisaoPerfil,
+  lerRevisaoPrioridade,
   lerRegras,
   lerSinais,
   registrarPrioridade,
@@ -297,9 +302,7 @@ export const criarRotasRecomendacao = (
                   const protegerTitular = (tx: TransacaoComContexto) =>
                     verificarTitularAtivo(tx).pipe(
                       Effect.flatMap((ativo) =>
-                        ativo
-                          ? Effect.void
-                          : Effect.fail(errors.SEM_PERMISSAO()),
+                        ativo ? Effect.void : new TitularPerfilRemovido(),
                       ),
                     );
                   yield* auditarRevisao();
@@ -317,7 +320,11 @@ export const criarRotasRecomendacao = (
                               tx,
                               context.empresaId,
                             );
-                            return { revisao, regras };
+                            const prioridade = yield* lerRevisaoPrioridade(
+                              tx,
+                              context,
+                            );
+                            return { revisao, regras, prioridade };
                           }),
                         ),
                       ),
@@ -407,7 +414,6 @@ export const criarRotasRecomendacao = (
                         ),
                       ),
                     );
-                  const fonte = yield* lerFontes();
                   const vigente = yield* sessaoVigente();
                   if (vigente === null)
                     return yield* Effect.fail(errors.NAO_AUTENTICADO());
@@ -423,6 +429,7 @@ export const criarRotasRecomendacao = (
                     );
                     return yield* Effect.fail(errors.SEM_PERMISSAO());
                   }
+                  const fonte = yield* lerFontes();
                   yield* auditarRevisao();
                   return yield* executarPerfil(context, (tx) =>
                     Effect.gen(function* () {
@@ -433,7 +440,10 @@ export const criarRotasRecomendacao = (
                         new Date().toISOString(),
                       );
                       const revisao = yield* lerRevisaoPerfil(tx, context);
-                      if (revisao !== inicial.revisao)
+                      if (
+                        revisao !== inicial.revisao ||
+                        anterior.revisao !== inicial.prioridade
+                      )
                         return yield* Effect.fail(errors.CONFLITO());
                       const regras = yield* lerRegras(tx, context.empresaId);
                       const atual = selecionarTrilhaParaPerfil(
@@ -492,6 +502,17 @@ export const criarRotasRecomendacao = (
                   );
                 }),
               ),
+            ),
+            Effect.catchIf(
+              (cause) => cause instanceof TitularPerfilRemovido,
+              (cause) =>
+                auditar(
+                  context,
+                  "acesso_negado",
+                  "recomendacao.responderPerfilInicial",
+                ).pipe(
+                  Effect.andThen(Effect.fail(errors.SEM_PERMISSAO({ cause }))),
+                ),
             ),
             (efeito) => noContrato(efeito, errors),
           ),
