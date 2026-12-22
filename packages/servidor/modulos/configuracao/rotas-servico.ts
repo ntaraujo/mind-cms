@@ -70,7 +70,7 @@ export const criarRotasConfiguracaoPorFato = (
             const { registros, agora } = yield* lerConfiguracaoPorFato(
               transacao,
               vinculo,
-            );
+            ).pipe(transacao.noNivelAtual);
             return resolverAtribuicoesRecomendacao(registros, agora);
           }),
           { signal },

@@ -43,6 +43,7 @@ export const criarRotasPrivacidadePorFato = (
           empresaId: context.fato.empresa,
           usuarioId: context.fato.payload.usuarioId,
         }).pipe(
+          transacao.noNivelAtual,
           Effect.as({ situacao: "nao_marcado" } as const),
           Effect.catchTag("TitularRemovido", () =>
             Effect.succeed({ situacao: "marcado" } as const),
