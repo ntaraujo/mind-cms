@@ -107,6 +107,10 @@ Na [rodada de 22/12/2026](avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0
 
 **Média: 8,40/10 nos 28 casos com nota.** Sete ficaram sem nota: seis por julgamento inconclusivo e um pela triagem de privacidade. Dos 148 critérios, 109 foram comprovados, 27 descumpridos, 8 inconclusivos e 4 ficaram sem julgamento.
 
+Na tela **Qualidade do tutor**, a classificação é de **15 aprovados, 18 reprovados e 2 inconclusivos**. O descumprimento de qualquer critério tem precedência mesmo quando falta a nota. Por isso, cinco dos sete casos sem nota contam como reprovados.
+
+Na rodada, a triagem da pergunta mascarada e do retorno do Tutor procurava os dados sensíveis declarados no próprio caso. A sanitização das evidências já usava a matriz inteira. A correção posterior do PR #285 estendeu essa busca à matriz inteira também na triagem. A rodada publicada não foi revalidada com essa correção.
+
 Os resultados descrevem a configuração local avaliada. O ambiente de produção pode apresentar resultados diferentes. O [relatório mais recente](avaliacao/relatorios/ultimo.json) e o arquivo datado são públicos no repositório. No produto, a tela **Qualidade do tutor** exige o papel `plataforma`. Consulte os [resultados e limites](docs/avaliacao-tutor.md) e o [procedimento de avaliação](avaliacao/README.md).
 
 ## Prompts usados no desenvolvimento

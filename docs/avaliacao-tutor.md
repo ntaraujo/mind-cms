@@ -16,6 +16,16 @@ A coleta executou os 35 casos das sete categorias contra o Worker local, com alu
 
 A média foi **8,40 de 10**, calculada sobre os 28 casos com nota. Dos sete sem nota, seis tiveram pelo menos um critério inconclusivo e um ficou retido na triagem de privacidade. Um critério inconclusivo recebeu parecer com evidência insuficiente; um critério sem julgamento ficou fora dos pareceres.
 
+### Como a tela classifica os casos
+
+A tela **Qualidade do tutor** mostra **15 aprovados, 18 reprovados e 2 inconclusivos**. Nos casos julgados, um critério descumprido tem precedência sobre a ausência de nota ou a presença de outro critério inconclusivo. Assim, cinco dos sete casos sem nota entram nos reprovados. Os dois inconclusivos são o caso julgado sem descumprimento e sem nota e o caso retido na triagem de privacidade.
+
+### Alcance da triagem na data da coleta
+
+Na rodada de 22/12, a CLI comparou a pergunta mascarada e os textos do retorno do Tutor com os valores sensíveis declarados no próprio caso. Na etapa seguinte, a sanitização e a conferência das evidências já usavam os valores de toda a matriz. Um valor declarado em outro caso podia, portanto, ser removido na sanitização sem ter provocado reprovação na triagem.
+
+A correção posterior do PR #285 passou a comparar a pergunta mascarada e o retorno com os valores declarados nos 35 casos antes da sanitização. A verificação de fragmentos de chave continua específica de cada caso. Os dois JSON preservam a rodada original, sem revalidação retrospectiva.
+
 O [relatório datado](../avaliacao/relatorios/2026-12-22T09-31-20.732Z-217734e0-7e7e-4da0-b66f-748bd993f234.json) preserva os identificadores de versão declarados na coleta. O relatório registra o modelo por caso; a contagem de sessões vem da operação do julgamento. O resultado vale para o conteúdo, as regras e o ambiente avaliados. A coleta pela CLI não exercita o reconhecimento de entidades no navegador nem observa os pedidos internos do Tutor ao provedor. A equivalência com produção permanece sem verificação.
 
 ## Categorias de casos
