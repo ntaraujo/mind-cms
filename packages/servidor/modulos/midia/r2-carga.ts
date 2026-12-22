@@ -18,7 +18,7 @@ export const assinarRequisicaoCarga = (
   method: "HEAD" | "GET" | "PUT",
   headers: Record<string, string>,
 ) =>
-  Effect.suspend(() => {
+  Effect.try(() => {
     const endereco = new URL(s3.endpoint);
     const segmentos = [s3.bucketName, ...chaveR2.split("/")].map(
       encodeURIComponent,
@@ -40,7 +40,7 @@ export const assinarRequisicaoCarga = (
       allHeaders: true,
       expiresIn: 60,
     });
-  });
+  }).pipe(Effect.flatten);
 
 const requisitar = (
   credenciaisUpload: CredenciaisCarga,
