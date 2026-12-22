@@ -26,7 +26,7 @@ type De<T extends BlocoEmEdicao["tipo"]> = Extract<BlocoEmEdicao, { tipo: T }>;
 
 /** Campo de texto sem caixa, que cresce com o conteúdo, como numa página. */
 const textoLivre =
-  "w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-none";
+  "w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-none max-md:min-h-11";
 
 export interface PropsBloco<T extends BlocoEmEdicao["tipo"]> {
   readonly bloco: De<T>;
@@ -78,7 +78,7 @@ function BlocoTexto({ bloco, aoMudar }: PropsBloco<"texto">) {
     <TextoRicoEditavel
       id={`bloco-${bloco.id}`}
       rotulo="Texto da aula"
-      className="max-md:[&>[role=toolbar]]:max-w-[calc(100%-3.25rem)]"
+      className="max-md:[&_[role=textbox]]:min-h-11 max-md:[&>[role=toolbar]]:max-w-[calc(100%-3.25rem)]"
       valor={bloco.conteudo}
       textoDeApoio="Escreva aqui. Use ## para título e - para lista."
       aoMudar={(conteudo) => aoMudar({ ...bloco, conteudo })}
@@ -356,7 +356,7 @@ function BlocoImagem({
           <button
             type="button"
             onClick={() => setTrocando(true)}
-            className="absolute top-3 right-3 cursor-pointer rounded-pilula bg-light px-4 py-2 text-sm font-bold shadow-flutuante"
+            className="absolute top-3 right-3 cursor-pointer rounded-pilula bg-light px-4 py-2 text-sm font-bold shadow-flutuante max-md:min-h-11"
           >
             Trocar imagem
           </button>
