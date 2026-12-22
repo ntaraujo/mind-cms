@@ -15,7 +15,7 @@ import {
   confirmarIndexacaoAula,
   gravarResposta,
   lerHistoricoTutor,
-  listarTrechos,
+  tituloDaAulaAberta,
 } from "./repositorio";
 
 export const camadaArmazenamentoTutor = Layer.effect(
@@ -33,13 +33,13 @@ export const camadaArmazenamentoTutor = Layer.effect(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),
-      buscarTrechos: (contexto, autorizacao, vetor, aulaAberta) =>
-        buscarTrechos(contexto, autorizacao, vetor, aulaAberta).pipe(
+      tituloDaAulaAberta: (contexto, autorizacao, aulaId) =>
+        tituloDaAulaAberta(contexto, autorizacao, aulaId).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),
-      listarTrechos: (contexto, autorizacao, aulaAberta, limite) =>
-        listarTrechos(contexto, autorizacao, aulaAberta, limite).pipe(
+      buscarTrechos: (contexto, autorizacao, vetor) =>
+        buscarTrechos(contexto, autorizacao, vetor).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),

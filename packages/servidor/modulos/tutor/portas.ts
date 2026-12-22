@@ -68,30 +68,16 @@ export interface ArmazenamentoTutorPorta {
     autorizacao: AutorizacaoConfirmacaoIndexacaoTutor,
     referencia: VersaoAulaPublicadaRef,
   ) => Effect.Effect<SituacaoIndexacaoAula, FalhaArmazenamentoTutor>;
+  readonly tituloDaAulaAberta: (
+    contexto: ContextoAutenticado,
+    autorizacao: AutorizacaoIndiceTutor,
+    aulaId: AulaId,
+  ) => Effect.Effect<string | null, FalhaArmazenamentoTutor>;
   readonly buscarTrechos: (
     contexto: ContextoAutenticado,
     autorizacao: AutorizacaoIndiceTutor,
     vetor: number[],
-    aulaAberta: AulaId | null,
-  ) => Effect.Effect<
-    {
-      readonly fontes: readonly FonteTutor[];
-      readonly aulaAberta: string | null;
-    },
-    FalhaArmazenamentoTutor
-  >;
-  readonly listarTrechos: (
-    contexto: ContextoAutenticado,
-    autorizacao: AutorizacaoIndiceTutor,
-    aulaAberta: AulaId | null,
-    limite: number,
-  ) => Effect.Effect<
-    {
-      readonly fontes: readonly FonteTutor[];
-      readonly aulaAberta: string | null;
-    },
-    FalhaArmazenamentoTutor
-  >;
+  ) => Effect.Effect<readonly FonteTutor[], FalhaArmazenamentoTutor>;
   readonly gravarResposta: (
     contexto: ContextoAutenticado,
     resposta: {
