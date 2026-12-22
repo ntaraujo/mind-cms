@@ -138,6 +138,16 @@ export const diagnosticarCausa = (causa: Error) => {
   return "erro_sem_classificacao" as const;
 };
 
+const diagnosticarEnvio = (erro: Error) => {
+  const direta = diagnosticarCausa(erro);
+  if (direta !== "erro_sem_classificacao") return direta;
+  if (erro.cause instanceof Error) {
+    const origem = diagnosticarCausa(erro.cause);
+    if (origem !== "erro_sem_classificacao") return origem;
+  }
+  return "rejeicao_fila" as const;
+};
+
 export const criarReceptorDesfechos = () => {
   const desfechos: DesfechoEvento[] = [];
   let decidido = false;
@@ -173,12 +183,7 @@ export const criarReceptorDesfechos = () => {
         Cause.isTimeoutError(erro) ? "PrazoPublicacao" : "FalhaPublicacao",
         {
           ...referencia,
-          causa:
-            erro.cause instanceof Error
-              ? diagnosticarCausa(erro.cause)
-              : Cause.isTimeoutError(erro)
-                ? "prazo"
-                : "rejeicao_fila",
+          causa: diagnosticarEnvio(erro),
         },
       );
     }
