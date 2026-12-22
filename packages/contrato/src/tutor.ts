@@ -281,7 +281,7 @@ export const tutorContrato = {
     (rota) =>
       rota
         .input(z.strictObject({ conversaId: conversaTutorIdSchema }))
-        .output(z.strictObject({ agenda: z.enum(["cancelada", "falhou"]) })),
+        .output(z.strictObject({ agenda: z.literal("cancelada") })),
   ),
   /** Conversas da mais recente para a mais antiga, pela última resposta. */
   historico: rotaAutenticada(
