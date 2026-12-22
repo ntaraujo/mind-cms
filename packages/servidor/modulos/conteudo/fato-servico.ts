@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   conteudoFatoServicoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -79,7 +80,7 @@ export const criarRotasConteudoPorFato = (
           criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           }),
-          "conteudoFatoServico.presenca",
+          conteudoFatoServicoContrato.presenca[marcaAuditoria].recurso,
           errors.SEM_PERMISSAO(),
         );
       const transacao =
@@ -200,7 +201,8 @@ export const criarRotasConteudoPorFato = (
     const negar = () =>
       negarAcesso(
         criarClienteAuditoria({ capacidadeServico: capacidade }),
-        "conteudoFatoServico.lembretePorConclusao",
+        conteudoFatoServicoContrato.lembretePorConclusao[marcaAuditoria]
+          .recurso,
         errors.SEM_PERMISSAO(),
       );
     const transacao =
@@ -269,7 +271,7 @@ export const criarRotasConteudoPorFato = (
           criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           }),
-          "conteudoFatoServico.catalogo",
+          conteudoFatoServicoContrato.catalogo[marcaAuditoria].recurso,
           errors.SEM_PERMISSAO(),
         );
       const transacao =

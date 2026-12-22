@@ -7,7 +7,11 @@ import {
 import { FatoColetivoRecomendacaoNaoImplementado } from "../../modulos/recomendacao/erros";
 import { excluirTitularRecomendacao } from "../../modulos/recomendacao/exclusao";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
-import { projetarFontesRecomendacao, type EventoDominio } from "@mind/contrato";
+import {
+  leiturasConsumidor,
+  projetarFontesRecomendacao,
+  type EventoDominio,
+} from "@mind/contrato";
 import type { ConsumidorEvento } from "./consumidor";
 
 type FatoConsumidoRecomendacao =
@@ -90,13 +94,9 @@ export const criarConsumidorRecomendacao = (
               {
                 auditarLeitura: Effect.gen(function* () {
                   yield* Effect.tryPromise((signal) =>
-                    clientes.auditoria(
-                      {
-                        acao: "leitura_sensivel",
-                        recurso: "recomendacao.dadosDoAluno",
-                      },
-                      { signal },
-                    ),
+                    clientes.auditoria(leiturasConsumidor.dadosDoAluno, {
+                      signal,
+                    }),
                   ).pipe(Effect.timeout("5 seconds"));
                   const capacidade = autorizacao.contexto.capacidadeServico;
                   if (

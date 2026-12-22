@@ -5,12 +5,9 @@ import {
   type IngressoAoVivo,
   type PreferenciasNotificacao,
 } from "@mind/contrato";
-import { AsyncIteratorClass, implement, ORPCError } from "@orpc/server";
+import { AsyncIteratorClass, ORPCError } from "@orpc/server";
 import { Cause, Data, Effect, Fiber, Pull, Queue, Stream } from "effect";
-import {
-  exigirSessao,
-  type ResolvedorContextos,
-} from "../../src/rotas/contexto";
+import type { criarDefinidores } from "../../src/rotas/contexto";
 import type { RepositorioNotificacoes } from "./portas";
 import type { criarFluxoNotificacoes } from "./tempo-real";
 
@@ -75,13 +72,9 @@ const projetarPreferencias = ({
 }: PreferenciasNotificacao) => ({ evento, lembrete_reflexao, prioridade });
 
 export const criarRotasNotificacoes = (
-  resolver: ResolvedorContextos,
+  autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   { repositorio, confirmarPresenca, acompanhar }: DependenciasNotificacoes,
 ) => {
-  const base = implement(contrato.notificacoes).$context<
-    Record<never, never>
-  >();
-  const autenticada = base.use(exigirSessao(resolver));
   const rodar = <A, E>(
     efeito: Effect.Effect<A, E>,
     signal: AbortSignal | undefined,
@@ -96,19 +89,21 @@ export const criarRotasNotificacoes = (
       valor === null ? Effect.fail(ausente()) : Effect.succeed(valor),
     );
   return {
-    registrarAparelho: autenticada.registrarAparelho.handler(
-      ({ context, input, signal }) =>
-        rodar(
-          comPrazo(repositorio.registrarAparelho(context, input)).pipe(
-            Effect.map((aparelhoId) => ({ aparelhoId })),
-          ),
-          signal,
+    registrarAparelho: autenticada(
+      contrato.notificacoes.registrarAparelho,
+    ).handler(({ context, input, signal }) =>
+      rodar(
+        comPrazo(repositorio.registrarAparelho(context, input)).pipe(
+          Effect.map((aparelhoId) => ({ aparelhoId })),
         ),
+        signal,
+      ),
     ),
-    caixa: autenticada.caixa.handler(({ context, input, signal }) =>
-      rodar(comPrazo(repositorio.caixa(context, input)), signal),
+    caixa: autenticada(contrato.notificacoes.caixa).handler(
+      ({ context, input, signal }) =>
+        rodar(comPrazo(repositorio.caixa(context, input)), signal),
     ),
-    marcarLida: autenticada.marcarLida.handler(
+    marcarLida: autenticada(contrato.notificacoes.marcarLida).handler(
       ({ context, input, errors, signal }) =>
         rodar(
           encontrada(
@@ -120,33 +115,36 @@ export const criarRotasNotificacoes = (
           signal,
         ),
     ),
-    marcarTodasLidas: autenticada.marcarTodasLidas.handler(
-      ({ context, signal }) =>
-        rodar(
-          comPrazo(repositorio.marcarTodasLidas(context)).pipe(
-            Effect.map(({ naoLidas }) => ({ naoLidas })),
-          ),
-          signal,
-        ),
-    ),
-    preferencias: autenticada.preferencias.handler(({ context, signal }) =>
+    marcarTodasLidas: autenticada(
+      contrato.notificacoes.marcarTodasLidas,
+    ).handler(({ context, signal }) =>
       rodar(
-        comPrazo(repositorio.preferencias(context)).pipe(
-          Effect.map(projetarPreferencias),
+        comPrazo(repositorio.marcarTodasLidas(context)).pipe(
+          Effect.map(({ naoLidas }) => ({ naoLidas })),
         ),
         signal,
       ),
     ),
-    ajustarPreferencias: autenticada.ajustarPreferencias.handler(
-      ({ context, input, signal }) =>
+    preferencias: autenticada(contrato.notificacoes.preferencias).handler(
+      ({ context, signal }) =>
         rodar(
-          comPrazo(repositorio.ajustarPreferencias(context, input)).pipe(
+          comPrazo(repositorio.preferencias(context)).pipe(
             Effect.map(projetarPreferencias),
           ),
           signal,
         ),
     ),
-    acaoRapida: autenticada.acaoRapida.handler(
+    ajustarPreferencias: autenticada(
+      contrato.notificacoes.ajustarPreferencias,
+    ).handler(({ context, input, signal }) =>
+      rodar(
+        comPrazo(repositorio.ajustarPreferencias(context, input)).pipe(
+          Effect.map(projetarPreferencias),
+        ),
+        signal,
+      ),
+    ),
+    acaoRapida: autenticada(contrato.notificacoes.acaoRapida).handler(
       ({ context, input, errors, signal }) =>
         rodar(
           Effect.gen(function* () {
@@ -189,8 +187,9 @@ export const criarRotasNotificacoes = (
           signal,
         ),
     ),
-    acompanhar: autenticada.acompanhar.handler(({ context, input, signal }) =>
-      paraIteradorDeEventos(acompanhar(context, input.cursor), signal),
+    acompanhar: autenticada(contrato.notificacoes.acompanhar).handler(
+      ({ context, input, signal }) =>
+        paraIteradorDeEventos(acompanhar(context, input.cursor), signal),
     ),
   };
 };

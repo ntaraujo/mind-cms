@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   aplicarMascaramento,
   categoriaDadoPessoalSchema,
   consentimentoIdSchema,
@@ -36,7 +37,7 @@ import { Cause, Data, Effect, Fiber } from "effect";
 
 import { paginar } from "./paginacao";
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarDefinidoresInternos, type ResolvedorContextos } from "./contexto";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   auditoriaDemoSeguranca,
@@ -155,7 +156,9 @@ export const criarMockPrivacidade = (
   }) => undefined,
   partida: Date,
 ) => {
-  const rotas = implement(contrato.privacidade).use(({ errors, next }) =>
+  const rotas = implement(
+    contrato.privacidade satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(({ errors, next }) =>
     Effect.runPromise(
       Effect.gen(function* () {
         const contexto = resolver.autenticado();
@@ -246,7 +249,7 @@ export const criarMockPrivacidade = (
   saida.ouvir(consumirAuditoria);
 
   const auditar = (
-    contexto: ContextoAutenticado,
+    contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
     acao: RegistroAuditoria["acao"],
     recurso: string,
   ) => {
@@ -410,7 +413,7 @@ export const criarMockPrivacidade = (
   });
 
   const criarRotaAuditoriaServico = (servico: ResolvedorContextos["servico"]) =>
-    criarDefinidores({ ...resolver, servico })
+    criarDefinidoresInternos({ ...resolver, servico })
       .comServico(contrato.privacidade.registrarAuditoriaServico)
       .handler(({ context, input, errors }) =>
         Effect.runPromise(
@@ -435,7 +438,7 @@ export const criarMockPrivacidade = (
   const criarRotaMarcadorRecomendacao = (
     servico: ResolvedorContextos["servico"],
   ) =>
-    criarDefinidores({ ...resolver, servico })
+    criarDefinidoresInternos({ ...resolver, servico })
       .comServico(privacidadeServicoContrato.marcadorRecomendacao)
       .handler(({ context, errors }) =>
         Effect.runPromise(
@@ -448,7 +451,10 @@ export const criarMockPrivacidade = (
                 try: () =>
                   registrar({
                     acao,
-                    recurso: "privacidade.marcadorRecomendacao",
+                    recurso:
+                      privacidadeServicoContrato.marcadorRecomendacao[
+                        marcaAuditoria
+                      ].recurso,
                   }),
                 catch: (causa) => causa,
               });
@@ -873,6 +879,11 @@ export const criarMockPrivacidade = (
               auditar(context, "acesso_negado", recurso);
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             }
+            auditar(
+              { empresaId: input.empresaId, usuarioId: context.usuarioId },
+              "leitura_sensivel",
+              recurso,
+            );
             // Categoria sem contagem nunca foi mascarada nesta empresa: zero.
             const daEmpresa = contagensMascaramento.get(input.empresaId);
             return {

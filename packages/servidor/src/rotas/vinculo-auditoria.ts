@@ -3,7 +3,7 @@ import { createRouterClient } from "@orpc/server";
 import { criarRotaVinculoReal } from "../../modulos/identidade/rotas-vinculo-servico";
 import { criarRotaAuditoriaServico } from "../../modulos/privacidade/rotas";
 import type { TransacaoComContexto } from "../banco/servico";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarDefinidoresInternos, type ResolvedorContextos } from "./contexto";
 
 export const criarRotaVinculoAuditada = (
   resolver: ResolvedorContextos,
@@ -12,7 +12,7 @@ export const criarRotaVinculoAuditada = (
 ) => {
   const auditoria = criarRotaAuditoriaServico(resolver, executarAuditoria);
   return criarRotaVinculoReal(
-    criarDefinidores(resolver),
+    criarDefinidoresInternos(resolver),
     transacaoDaCapacidade,
     (contexto) => createRouterClient(auditoria, { context: contexto }),
   );

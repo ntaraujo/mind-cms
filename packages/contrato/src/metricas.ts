@@ -70,8 +70,13 @@ export const dashboardSchema = z.strictObject({
 export type Dashboard = z.infer<typeof dashboardSchema>;
 
 export const metricasContrato = {
-  dashboard: rotaAutenticada((base) =>
-    base.input(filtroDashboardSchema).output(dashboardSchema),
+  dashboard: rotaAutenticada(
+    {
+      recurso: "metricas.dashboard",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(filtroDashboardSchema).output(dashboardSchema),
   ),
 };
 

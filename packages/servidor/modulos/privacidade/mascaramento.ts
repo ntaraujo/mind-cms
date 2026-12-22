@@ -68,18 +68,38 @@ export const lerContagensMascaramento = (
     );
     const banco = yield* ServicoBanco;
     if (!existe) {
-      yield* banco.executar(contexto, (tx) =>
-        gravarAuditoria(
-          tx,
-          contexto,
-          { acao: "acesso_negado", recurso },
-          new Date(),
-          "rota_privacidade",
-        ),
-      );
-      return yield* new EscopoAuditoriaNaoEncontrado();
+      const negacao = new EscopoAuditoriaNaoEncontrado();
+      yield* banco
+        .executar(contexto, (tx) =>
+          gravarAuditoria(
+            tx,
+            contexto,
+            { acao: "acesso_negado", recurso },
+            new Date(),
+            "rota_privacidade",
+          ),
+        )
+        .pipe(
+          Effect.mapError(
+            (erro) =>
+              new AggregateError(
+                [negacao, erro],
+                "Falha ao auditar acesso negado",
+              ),
+          ),
+        );
+      return yield* negacao;
     }
     const escopo = { empresaId, usuarioId: contexto.usuarioId };
+    yield* banco.executar(escopo, (tx) =>
+      gravarAuditoria(
+        tx,
+        escopo,
+        { acao: "leitura_sensivel", recurso },
+        new Date(),
+        "rota_privacidade",
+      ),
+    );
     const linhas = yield* banco.executar(escopo, (transacao) =>
       transacao.consultas
         .select({

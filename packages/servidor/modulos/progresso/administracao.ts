@@ -1,12 +1,9 @@
-import {
-  eventoDominioIdSchema,
-  type ContextoAutenticado,
-  type UsuarioId,
-} from "@mind/contrato";
+import { type ContextoAutenticado, type UsuarioId } from "@mind/contrato";
 import { and, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
+import { auditarLeituraProgresso } from "./auditoria";
 import type { DependenciasLeituraProgresso } from "./leitura";
 import { FalhaProgresso } from "./portas";
 import { aulas, matriculas } from "./schema";
@@ -36,31 +33,20 @@ export const criarLerProgressoAdmin =
               Effect.timeout("5 seconds"),
             )
           : false;
+        const negacao = !admin
+          ? new FalhaProgresso({
+              tipo: "sem_permissao",
+              causa: new Error("A leitura exige papel administrativo"),
+            })
+          : !vinculo
+            ? new FalhaProgresso({
+                tipo: "nao_encontrado",
+                causa: new Error("Aluno não pertence à empresa"),
+              })
+            : null;
+        yield* auditarLeituraProgresso(banco, contexto, "doAluno", negacao);
         const resultado = yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
-            const permitido = admin && vinculo;
-            yield* tx.registrarEvento({
-              id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-              tipo: "auditoria.registro_solicitado",
-              versao: 1,
-              empresa: contexto.empresaId,
-              ocorridoEm: new Date().toISOString(),
-              payload: {
-                usuarioId: contexto.usuarioId,
-                acao: permitido ? "leitura_sensivel" : "acesso_negado",
-                recurso: "progresso.doAluno",
-              },
-            });
-            if (!admin) {
-              return { tipo: "sem_permissao" } satisfies {
-                tipo: "sem_permissao";
-              };
-            }
-            if (!vinculo) {
-              return { tipo: "sem_vinculo" } satisfies {
-                tipo: "sem_vinculo";
-              };
-            }
             const escopo = `progresso-admin:${usuarioId}`;
             yield* tx.consultas.execute(
               sql`select set_config('app.escopo', ${escopo}, true)`,
@@ -124,25 +110,9 @@ export const criarLerProgressoAdmin =
                 };
               }),
             );
-            return { tipo: "permitido", cursos, registros } satisfies {
-              tipo: "permitido";
-              cursos: typeof cursos;
-              registros: typeof registros;
-            };
+            return { cursos, registros };
           }),
         );
-        if (resultado.tipo === "sem_permissao") {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("A leitura exige papel administrativo"),
-          });
-        }
-        if (resultado.tipo === "sem_vinculo") {
-          return yield* new FalhaProgresso({
-            tipo: "nao_encontrado",
-            causa: new Error("Aluno não pertence à empresa"),
-          });
-        }
         return {
           usuarioId,
           cursos: resultado.cursos,

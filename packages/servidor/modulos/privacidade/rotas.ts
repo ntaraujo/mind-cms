@@ -11,7 +11,7 @@ import { Cause, Effect, Result } from "effect";
 import type { criarServicoBanco, ServicoBanco } from "../../src/banco/servico";
 import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import {
-  criarDefinidores,
+  criarDefinidoresInternos,
   exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
@@ -38,7 +38,7 @@ export const criarRotaAuditoriaServico = (
   resolver: ResolvedorContextos,
   executar: ExecutarPrivacidade,
 ) =>
-  criarDefinidores(resolver)
+  criarDefinidoresInternos(resolver)
     .comServico(contrato.privacidade.registrarAuditoriaServico)
     .handler(({ context, input, errors }) =>
       Effect.runPromise(
@@ -86,7 +86,9 @@ export const criarRotasPrivacidade = (
   removerTitular: RemoverTitularCliente,
   empresaExiste: ConsultarEmpresaParaAuditoria,
 ) => {
-  const rotas = implement(contrato.privacidade).use(exigirSessao(resolver));
+  const rotas = implement(
+    contrato.privacidade satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(exigirSessao(resolver));
   return {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver, executar),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>

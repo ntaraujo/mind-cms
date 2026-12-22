@@ -4,6 +4,7 @@ import {
   empresaIdSchema,
   eventoDominioIdSchema,
   integracoesContrato,
+  marcaAuditoria,
   integracoesEscoposApi,
   type CredencialGestao,
   type DestinoWebhook,
@@ -165,7 +166,7 @@ export const criarMockIntegracoes = (
               registrarNegacao(
                 context.empresaId,
                 null,
-                "integracoes.receberSinal",
+                integracoesContrato.receberSinal[marcaAuditoria].recurso,
               );
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             }
@@ -192,7 +193,11 @@ export const criarMockIntegracoes = (
           Effect.runPromise(
             Effect.gen(function* () {
               if (
-                !autorizar(credencial, "ler", "integracoes.destinos.listar")
+                !autorizar(
+                  credencial,
+                  "ler",
+                  integracoesContrato.destinos.listar[marcaAuditoria].recurso,
+                )
               ) {
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
               }
@@ -218,7 +223,8 @@ export const criarMockIntegracoes = (
                 registrarNegacao(
                   context.empresaId,
                   context.usuarioId,
-                  "integracoes.destinos.cadastrar",
+                  integracoesContrato.destinos.cadastrar[marcaAuditoria]
+                    .recurso,
                 );
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
               }
@@ -244,7 +250,9 @@ export const criarMockIntegracoes = (
         ({ context, input, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              const recurso = "integracoes.destinos.rotacionarSegredo";
+              const recurso =
+                integracoesContrato.destinos.rotacionarSegredo[marcaAuditoria]
+                  .recurso;
               if (!context.papeis.includes("admin")) {
                 registrarNegacao(context.empresaId, context.usuarioId, recurso);
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
@@ -267,7 +275,8 @@ export const criarMockIntegracoes = (
               !autorizar(
                 credencial,
                 "gerenciar",
-                "integracoes.destinos.alterarEventos",
+                integracoesContrato.destinos.alterarEventos[marcaAuditoria]
+                  .recurso,
               )
             ) {
               return yield* Effect.fail(errors.SEM_PERMISSAO());
@@ -279,7 +288,8 @@ export const criarMockIntegracoes = (
             if (registro === undefined) {
               registrarDestinoInexistente(
                 credencial,
-                "integracoes.destinos.alterarEventos",
+                integracoesContrato.destinos.alterarEventos[marcaAuditoria]
+                  .recurso,
               );
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             }
@@ -302,7 +312,7 @@ export const criarMockIntegracoes = (
                 !autorizar(
                   credencial,
                   "gerenciar",
-                  "integracoes.destinos.remover",
+                  integracoesContrato.destinos.remover[marcaAuditoria].recurso,
                 )
               ) {
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
@@ -314,7 +324,7 @@ export const criarMockIntegracoes = (
               if (registro === undefined) {
                 registrarDestinoInexistente(
                   credencial,
-                  "integracoes.destinos.remover",
+                  integracoesContrato.destinos.remover[marcaAuditoria].recurso,
                 );
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
               }
@@ -328,7 +338,13 @@ export const criarMockIntegracoes = (
       ({ context: { credencial }, input, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!autorizar(credencial, "ler", "integracoes.entregas")) {
+            if (
+              !autorizar(
+                credencial,
+                "ler",
+                integracoesContrato.entregas[marcaAuditoria].recurso,
+              )
+            ) {
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             }
             const registro = proprio(
@@ -336,7 +352,10 @@ export const criarMockIntegracoes = (
               input.destinoId,
             );
             if (registro === undefined) {
-              registrarDestinoInexistente(credencial, "integracoes.entregas");
+              registrarDestinoInexistente(
+                credencial,
+                integracoesContrato.entregas[marcaAuditoria].recurso,
+              );
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             }
             return registro.entregas;

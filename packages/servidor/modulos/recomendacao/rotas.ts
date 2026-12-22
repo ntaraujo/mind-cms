@@ -19,6 +19,7 @@ import {
   type TransacaoComContexto,
 } from "../../src/banco/servico";
 import {
+  recusarComAuditoria,
   exigirSessao,
   type ResolvedorContextos,
 } from "../../src/rotas/contexto";
@@ -82,7 +83,9 @@ export const criarRotasRecomendacao = (
   resolver: ResolvedorContextos,
   { abrirBanco, fontes, modelo, executarPerfil }: DependenciasRecomendacao,
 ) => {
-  const rotas = implement(contrato.recomendacao).use(exigirSessao(resolver));
+  const rotas = implement(
+    contrato.recomendacao satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(exigirSessao(resolver));
   const projetar = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -163,12 +166,16 @@ export const criarRotasRecomendacao = (
           !context.papeis.includes("admin") &&
           !context.papeis.includes("plataforma")
         ) {
-          yield* auditar(context, "acesso_negado", recurso);
-          return yield* Effect.fail(errors.SEM_PERMISSAO());
+          return yield* recusarComAuditoria(
+            errors.SEM_PERMISSAO(),
+            auditar(context, "acesso_negado", recurso),
+          );
         }
         if (!(yield* alunoAtivo(context, aluno))) {
-          yield* auditar(context, "acesso_negado", recurso);
-          return yield* Effect.fail(errors.NAO_ENCONTRADO());
+          return yield* recusarComAuditoria(
+            errors.NAO_ENCONTRADO(),
+            auditar(context, "acesso_negado", recurso),
+          );
         }
         yield* auditar(context, "leitura_sensivel", recurso);
         return yield* projetar(context, aluno);
@@ -180,16 +187,14 @@ export const criarRotasRecomendacao = (
     recurso: keyof typeof contrato.recomendacao,
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
-    Effect.gen(function* () {
-      const permitido = context.papeis.includes("aluno");
-      if (permitido && recurso === "responderPerfilInicial") return;
-      yield* auditar(
-        context,
-        permitido ? "leitura_sensivel" : "acesso_negado",
-        `recomendacao.${recurso}`,
-      );
-      if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
-    });
+    !context.papeis.includes("aluno")
+      ? recusarComAuditoria(
+          errors.SEM_PERMISSAO(),
+          auditar(context, "acesso_negado", `recomendacao.${recurso}`),
+        )
+      : recurso === "responderPerfilInicial"
+        ? Effect.void
+        : auditar(context, "leitura_sensivel", `recomendacao.${recurso}`);
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(

@@ -1,3 +1,4 @@
+import { leiturasConsumidor } from "@mind/contrato";
 import { Data, Effect } from "effect";
 import type { EventoDominio } from "@mind/contrato";
 
@@ -46,13 +47,7 @@ export const criarConsumidorNotificacoes = (
           auditar,
         );
         yield* Effect.tryPromise((signal) =>
-          clientes.auditoria(
-            {
-              acao: "leitura_sensivel",
-              recurso: "notificacoes.dadosDeEntrega",
-            },
-            { signal },
-          ),
+          clientes.auditoria(leiturasConsumidor.dadosDeEntrega, { signal }),
         ).pipe(Effect.timeout("5 seconds"));
         if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
           return yield* new AutorizacaoNotificacoesInvalida();

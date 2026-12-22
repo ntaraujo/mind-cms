@@ -7,7 +7,7 @@ import { criarRotaAuditoriaServico } from "../../modulos/privacidade/rotas";
 import { criarRotasPrivacidadePorFato } from "../../modulos/privacidade/fato-servico";
 import { criarRotasProgressoPorFato } from "../../modulos/progresso/fato-servico";
 import type { ExecutarComoServico } from "../eventos/consumidor";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarDefinidoresInternos, type ResolvedorContextos } from "./contexto";
 import { criarRotaVinculoAuditada } from "./vinculo-auditoria";
 
 export const criarClientesServicoDaTentativa = (
@@ -28,7 +28,7 @@ export const criarClientesServicoDaTentativa = (
     autorizacao.transacaoDaCapacidade,
     executarAuditoria,
   );
-  const { comServico } = criarDefinidores(resolvedorTentativa);
+  const { comServico } = criarDefinidoresInternos(resolvedorTentativa);
   const privacidade = criarRotasPrivacidadePorFato(
     comServico,
     autorizacao.transacaoDaCapacidade,

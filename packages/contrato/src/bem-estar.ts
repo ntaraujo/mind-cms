@@ -168,22 +168,40 @@ const erroBloqueioBemEstar = {
 } as const;
 
 export const bemEstarContrato = {
-  agregados: rotaAutenticada((base) =>
-    base
-      .input(filtroAgregadosBemEstarSchema)
-      .output(agregadosBemEstarSchema)
-      .errors(erroBloqueioBemEstar),
+  agregados: rotaAutenticada(
+    { recurso: "bemEstar.agregados", negativa: "dominio", leitura: "dominio" },
+    (base) =>
+      base
+        .input(filtroAgregadosBemEstarSchema)
+        .output(agregadosBemEstarSchema)
+        .errors(erroBloqueioBemEstar),
   ),
-  minhaEvolucao: rotaAutenticada((base) =>
-    base.output(evolucaoBemEstarSchema).errors(erroBloqueioBemEstar),
+  minhaEvolucao: rotaAutenticada(
+    {
+      recurso: "bemEstar.minhaEvolucao",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.output(evolucaoBemEstarSchema).errors(erroBloqueioBemEstar),
   ),
-  questionarioAtivo: rotaAutenticada((base) =>
-    base.output(questionarioAtivoSchema).errors(erroBloqueioBemEstar),
+  questionarioAtivo: rotaAutenticada(
+    {
+      recurso: "bemEstar.questionarioAtivo",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.output(questionarioAtivoSchema).errors(erroBloqueioBemEstar),
   ),
-  responderCheckin: rotaAutenticada((base) =>
-    base
-      .input(responderCheckinSchema)
-      .output(checkinRegistradoSchema)
-      .errors(erroBloqueioBemEstar),
+  responderCheckin: rotaAutenticada(
+    {
+      recurso: "bemEstar.responderCheckin",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(responderCheckinSchema)
+        .output(checkinRegistradoSchema)
+        .errors(erroBloqueioBemEstar),
   ),
 };
