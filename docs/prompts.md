@@ -228,3 +228,11 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Decisão do coordenador**: preservar as pontuações do BGE, calibrar manualmente com candidatos reais do pgvector, descartar trechos abaixo do limiar e manter até cinco. Recusar por código antes do Gemma se nenhum passar. Manter uma única chamada de reranqueamento e o Clef restrito à segurança.
+
+## 2026-12-22 — Documentação de entrega (#277)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador (resumo)**: abrir o README pelo acesso e pelos três perfis, recuperar a especificação anterior ao código e mostrar como prompts e revisões mudaram a entrega. Incluir reprodução local, relações do banco, SQL, arquitetura, escolhas e limites. Separar os procedimentos operacionais em guias.
+- **Ajuste (resumo)**: distinguir o protocolo dos casos documentados. Mostrar como reproduzir a transição de horário da sala com Tear no laboratório externo, vinculando o [procedimento](https://github.com/ntaraujo/mind-cms/blob/handoff/tear-2026-12-21/HANDOFF.md) à [correção #129](https://github.com/ntaraujo/mind-cms/pull/129).
+- **Correção do coordenador**: “adiado por velocidade foi especificamente automatizar testes nos PRs”. Explicar as regras inegociáveis, o typecheck integral antes do push, a revisão independente, a validação manual e o uso externo do Tear em cenários específicos.
+- **Resultado editorial**: o README distingue as verificações dos PRs da [decisão de 21/12](decisoes.md#processo) de automatizar typecheck e deploy da `main` via Alchemy, mantendo migrations e cargas manuais.
