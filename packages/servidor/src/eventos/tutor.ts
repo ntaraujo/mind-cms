@@ -25,6 +25,44 @@ export class AutorizacaoIndexacaoTutorInvalida extends Data.TaggedError(
   "AutorizacaoIndexacaoTutorInvalida",
 )<{}> {}
 
+export class IndexacaoEmCurso extends Data.TaggedError("IndexacaoEmCurso")<{
+  readonly expiraEm: string;
+}> {}
+
+export class ReservaIndexacaoVencida extends Data.TaggedError(
+  "ReservaIndexacaoVencida",
+)<{
+  readonly geracao: string;
+}> {}
+
+export const encerrarReservaVencida = (
+  tx: TransacaoComContexto,
+  evento: EventoDominio,
+) =>
+  Effect.gen(function* () {
+    const [reserva] = yield* tx.consultas
+      .select({
+        geracao: coordenacoes.geracao,
+        limiteEm: coordenacoes.limiteEm,
+      })
+      .from(coordenacoes)
+      .where(
+        and(
+          eq(coordenacoes.tipo, "tutor.indexar"),
+          eq(coordenacoes.eventoId, evento.id),
+          eq(coordenacoes.estado, "armada"),
+        ),
+      )
+      .for("update");
+    if (reserva === undefined) return;
+    if (Date.parse(reserva.limiteEm) > Date.now())
+      return yield* new IndexacaoEmCurso({ expiraEm: reserva.limiteEm });
+    yield* tx.consultas
+      .update(coordenacoes)
+      .set({ estado: "prazo" })
+      .where(eq(coordenacoes.geracao, reserva.geracao));
+  });
+
 const autorizar = (
   transacao: TransacaoComContexto,
   evento: EventoDominio,
@@ -69,12 +107,14 @@ export const criarConsumidorIndexacaoTutor = (
             const geracoes = yield* tx.consultas
               .select({ geracao: coordenacoes.geracao })
               .from(coordenacoes)
-              .where(and(
-                eq(coordenacoes.tipo, "tutor.expirar"),
-                eq(coordenacoes.empresaId, evento.empresa),
-                eq(coordenacoes.usuarioId, evento.payload.usuarioId),
-                eq(coordenacoes.estado, "armada"),
-              ))
+              .where(
+                and(
+                  eq(coordenacoes.tipo, "tutor.expirar"),
+                  eq(coordenacoes.empresaId, evento.empresa),
+                  eq(coordenacoes.usuarioId, evento.payload.usuarioId),
+                  eq(coordenacoes.estado, "armada"),
+                ),
+              )
               .orderBy(coordenacoes.geracao)
               .for("update");
             for (const { geracao } of geracoes)
@@ -88,10 +128,31 @@ export const criarConsumidorIndexacaoTutor = (
       )
         return () => Effect.void;
       const limite = Date.now() + 100_000;
-      const leitura = yield* banco.executar(contexto, (tx) =>
+      const geracao = crypto.randomUUID();
+      const reservada = yield* banco.executar(contexto, (tx) =>
         Effect.gen(function* () {
-          if (!(yield* tx.recebimentoPendente(evento, "tutor"))) return null;
-          return yield* vincular(tx)("tutor", (tentativa) =>
+          if (!(yield* tx.recebimentoPendente(evento, "tutor"))) return false;
+          yield* encerrarReservaVencida(tx, evento);
+          yield* tx.consultas.insert(coordenacoes).values({
+            geracao,
+            empresaId: evento.empresa,
+            eventoId: evento.id,
+            tipo: "tutor.indexar",
+            executarEm: new Date().toISOString(),
+            limiteEm: new Date(limite).toISOString(),
+            estado: "armada",
+          });
+          return true;
+        }),
+      );
+      if (!reservada) return () => Effect.void;
+      const vigente = and(
+        eq(coordenacoes.geracao, geracao),
+        eq(coordenacoes.estado, "armada"),
+      );
+      const preparada = yield* Effect.gen(function* () {
+        const leitura = yield* banco.executar(contexto, (tx) =>
+          vincular(tx)("tutor", (tentativa) =>
             Effect.gen(function* () {
               const fato = yield* autorizar(tx, evento, tentativa);
               return yield* lerPublicacaoTutor(
@@ -100,12 +161,33 @@ export const criarConsumidorIndexacaoTutor = (
                 fato,
               );
             }),
-          );
-        }),
-      );
-      if (leitura === null) return () => Effect.void;
-      const preparada = yield* prepararPublicacaoTutor(leitura).pipe(
-        Effect.provideService(EmbeddingsTutor, modelos.embeddings),
+          ),
+        );
+        if (leitura === null) return null;
+        if (Date.now() >= limite)
+          return yield* new ReservaIndexacaoVencida({ geracao });
+        return yield* prepararPublicacaoTutor(leitura).pipe(
+          Effect.provideService(EmbeddingsTutor, modelos.embeddings),
+        );
+      }).pipe(
+        Effect.tapError((causa) =>
+          banco
+            .executar(contexto, (tx) =>
+              tx.consultas
+                .update(coordenacoes)
+                .set({ estado: Date.now() >= limite ? "prazo" : "falhou" })
+                .where(vigente),
+            )
+            .pipe(
+              Effect.mapError(
+                (registro) =>
+                  new AggregateError(
+                    [causa, registro],
+                    "Falha ao encerrar a preparação do Tutor",
+                  ),
+              ),
+            ),
+        ),
       );
       return (
         tx: TransacaoComContexto,
@@ -114,6 +196,14 @@ export const criarConsumidorIndexacaoTutor = (
       ) =>
         executar("tutor", (tentativa) =>
           Effect.gen(function* () {
+            const [reserva] = yield* tx.consultas
+              .update(coordenacoes)
+              .set({ estado: "concluida" })
+              .where(vigente)
+              .returning({ geracao: coordenacoes.geracao });
+            if (reserva === undefined || Date.now() >= limite)
+              return yield* new ReservaIndexacaoVencida({ geracao });
+            if (preparada === null) return;
             const confirmado = yield* autorizar(tx, fato, tentativa);
             if (confirmado !== evento)
               return yield* new AutorizacaoIndexacaoTutorInvalida();
