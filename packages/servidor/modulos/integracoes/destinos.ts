@@ -128,7 +128,6 @@ export const historicoDestino = (
           eventoId: entregasWebhook.eventoId,
           tipo: entregasWebhook.tipo,
           situacao: entregasWebhook.situacao,
-          tentativas: entregasWebhook.tentativas,
           ultimaTentativaEm: entregasWebhook.ultimaTentativaEm,
           codigoResposta: entregasWebhook.codigoResposta,
         },
@@ -180,6 +179,7 @@ export const historicoDestino = (
       }
       entregas.set(entrega.id, {
         ...entrega,
+        tentativas: historicoTentativas.length,
         ultimaTentativaEm:
           entrega.ultimaTentativaEm === null
             ? null
