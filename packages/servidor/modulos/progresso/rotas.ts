@@ -38,20 +38,18 @@ export const criarRotasProgresso = (
     titular: { readonly usuarioId: string; readonly empresaId: string },
     operacao: Effect.Effect<A, FalhaProgresso>,
   ) =>
-    Effect.runPromise(
-      exigir(
-        titular.usuarioId === context.usuarioId &&
-          titular.empresaId === context.empresaId,
-        () => new ORPCError("SEM_PERMISSAO", { status: 403 }),
-      ).pipe(Effect.andThen(noContrato(operacao))),
-    );
+    exigir(
+      titular.usuarioId === context.usuarioId &&
+        titular.empresaId === context.empresaId,
+      () => new ORPCError("SEM_PERMISSAO", { status: 403 }),
+    ).pipe(Effect.andThen(noContrato(operacao)));
   const p = contrato.progresso;
   return {
     matricular: autenticada(p.matricular).handler(({ context, input }) =>
       executar(operacoes.matricular(context, input.cursoId)),
     ),
-    meu: autenticada(p.meu).handler(({ context }) =>
-      executar(operacoes.meu(context)),
+    meu: autenticada(p.meu).handler(({ context, signal }) =>
+      Effect.runPromise(noContrato(operacoes.meu(context)), { signal }),
     ),
     minhasReflexoes: autenticada(p.minhasReflexoes).handler(
       ({ context, input: { aulaId, ...pagina } }) =>
@@ -63,14 +61,15 @@ export const criarRotasProgresso = (
     doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
       executar(operacoes.doAluno(context, input.usuarioId)),
     ),
-    doCurso: autenticada(p.doCurso).handler(({ context, input }) =>
-      executar(operacoes.doCurso(context, input.cursoId)),
+    doCurso: autenticada(p.doCurso).handler(({ context, input, signal }) =>
+      Effect.runPromise(noContrato(operacoes.doCurso(context, input.cursoId)), {
+        signal,
+      }),
     ),
-    daAula: autenticada(p.daAula).handler(({ context, input }) =>
-      doTitular(
-        context,
-        input.titular,
-        operacoes.daAula(context, input.aulaId),
+    daAula: autenticada(p.daAula).handler(({ context, input, signal }) =>
+      Effect.runPromise(
+        doTitular(context, input.titular, operacoes.daAula(context, input.aulaId)),
+        { signal },
       ),
     ),
     concluirAulaTexto: autenticada(p.concluirAulaTexto).handler(
@@ -79,14 +78,16 @@ export const criarRotasProgresso = (
     ),
     registrarAvancoVideo: autenticada(p.registrarAvancoVideo).handler(
       ({ context, input }) =>
-        doTitular(
-          context,
-          input.titular,
-          operacoes.registrarAvancoVideo(
+        Effect.runPromise(
+          doTitular(
             context,
-            input.aulaId,
-            input.posicaoSegundos,
-            input.trechos,
+            input.titular,
+            operacoes.registrarAvancoVideo(
+              context,
+              input.aulaId,
+              input.posicaoSegundos,
+              input.trechos,
+            ),
           ),
         ),
     ),
@@ -98,8 +99,8 @@ export const criarRotasProgresso = (
       ({ context, input }) =>
         executar(operacoes.definirMetaSemanal(context, input.aulasPorSemana)),
     ),
-    selo: publica(p.selo).handler(({ input }) =>
-      executar(operacoes.selo(input.codigoSelo)),
+    selo: publica(p.selo).handler(({ input, signal }) =>
+      Effect.runPromise(noContrato(operacoes.selo(input.codigoSelo)), { signal }),
     ),
   };
 };
