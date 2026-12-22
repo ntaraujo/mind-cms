@@ -214,12 +214,12 @@ const criarBetterAuth = (
     logger: { disabled: true },
     telemetry: { enabled: false },
     session: {
-      // A sessão conferida fica num cookie assinado por 60 s: nesse prazo,
+      // A sessão conferida fica num cookie assinado por 5 min: nesse prazo,
       // conferir quem é a pessoa não lê sessão nem usuário no banco. Sair
       // apaga o cookie neste navegador; revogar a sessão em outro aparelho,
-      // trocar a senha ou banir passa a valer ali em até 60 s. O vínculo com
+      // trocar a senha ou banir passa a valer ali em até 5 min. O vínculo com
       // a empresa continua lido no banco a cada requisição (resolverSessao).
-      cookieCache: { enabled: true, maxAge: 60 },
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
       disableSessionRefresh: true,
       additionalFields: {
         verComoAluno: {
@@ -822,7 +822,7 @@ export const criarOperacoesIdentidade = (
       ),
     );
   // A leitura no banco renova o cookie do cache da sessão: sem levá-lo na
-  // resposta, o cache valeria só até 60 s depois do login.
+  // resposta, o cache valeria só até 5 min depois do login.
   const lerSessao = (
     auth: ReturnType<typeof criarBetterAuth>,
     cache: "usar" | "ignorar",
