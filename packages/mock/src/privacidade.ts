@@ -20,6 +20,7 @@ import {
   type ContextoInicialServico,
   type ContextoInicialTransacaoTitular,
   verificarConsentimentoCheckinTransacional,
+  verificarTitularAtivoTransacional,
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
@@ -920,6 +921,26 @@ export const criarMockPrivacidade = (
       );
     }),
   };
+  const criarRotaTitularAtivo = (
+    autenticar: (
+      capacidade: object,
+    ) => Pick<ContextoAutenticado, "empresaId" | "usuarioId"> | null,
+  ) =>
+    implement(verificarTitularAtivoTransacional)
+      .$context<ContextoInicialTransacaoTitular>()
+      .handler(({ context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const titular =
+              context.capacidadeTransacao === null
+                ? null
+                : autenticar(context.capacidadeTransacao);
+            if (titular === null)
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            return !removidos.get(titular.empresaId)?.has(titular.usuarioId);
+          }),
+        ),
+      );
   const criarRotaConsentimentoCheckin = (
     autenticar: (
       capacidade: object,
@@ -972,6 +993,7 @@ export const criarMockPrivacidade = (
     prepararConfirmacaoExclusao,
     falhasSecundarias: () => falhasSecundarias.slice(),
     criarRotaConsentimentoCheckin,
+    criarRotaTitularAtivo,
     criarRotaAuditoriaServico,
     criarRotaMarcadorRecomendacao,
     criarClienteAuditoriaServico,
