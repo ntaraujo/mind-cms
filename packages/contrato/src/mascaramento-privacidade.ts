@@ -52,15 +52,17 @@ const regexTelefone =
 const atribuicao = String.raw`["']?\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b['"]?[ \t]*[:=][ \t]*`;
 const valorEntreAspas = String.raw`(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]|\\[^\r\n])+')`;
 const proximaAtribuicao = String.raw`${atribuicao}(?:${valorEntreAspas}|[^\s"'])`;
-const valorSemAspas = String.raw`[^\s"']\S*?(?=\s|$|${proximaAtribuicao})`;
+const bearer = String.raw`\bBearer\s+[A-Za-z0-9._~+/=-]+`;
+const proximaCredencial = String.raw`(?:${proximaAtribuicao}|${bearer})`;
+const valorSemAspas = String.raw`[^\s"']\S*?(?=\s|$|${proximaCredencial})`;
 
 const regexChaves = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\r?\n[\t A-Za-z0-9+/=]+)+\r?\n-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
   new RegExp(
-    String.raw`${atribuicao}(?:Bearer\s+(?!${proximaAtribuicao}))?(?:${valorEntreAspas}|${valorSemAspas})`,
+    String.raw`${atribuicao}(?:Bearer\s+(?!${proximaCredencial}))?(?:${valorEntreAspas}|${valorSemAspas})`,
     "gi",
   ),
-  /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  new RegExp(bearer, "gi"),
   /(?<![A-Za-z0-9_])mind_[A-Za-z0-9_-]{9,}/g,
   /(?<![A-Za-z0-9_])mock_[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi,
   /(?<![A-Za-z0-9_-])(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g,
