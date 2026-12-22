@@ -50,6 +50,7 @@ if ("erro" in hashes) {
 }
 const servidor = await createServer({
   envDir: false,
+  optimizeDeps: { include: ["@huggingface/transformers"] },
   server: { host: "127.0.0.1", cors: false },
   resolve: {
     alias: [
