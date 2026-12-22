@@ -224,7 +224,21 @@ export const criarMockBemEstar = (
               ? ({ estado: "em_dia" } as const)
               : ({
                   estado: "pendente",
-                  questionario,
+                  questionario: {
+                    id: questionario.id,
+                    titulo: questionario.titulo,
+                    perguntas: questionario.perguntas.map((pergunta) => ({
+                      id: pergunta.id,
+                      texto: pergunta.texto,
+                      pilar: pergunta.pilar,
+                      escala: {
+                        minimo: pergunta.escala.minimo,
+                        maximo: pergunta.escala.maximo,
+                        rotuloMinimo: pergunta.escala.rotuloMinimo,
+                        rotuloMaximo: pergunta.escala.rotuloMaximo,
+                      },
+                    })),
+                  },
                   momento: pendente.momento,
                 } as const);
           }),
@@ -358,7 +372,8 @@ export const criarMockBemEstar = (
                   message: "O check-in só é guardado com o seu consentimento",
                 }),
               );
-            return resultado.resultado;
+            const { id, momento, respondidoEm } = resultado.resultado;
+            return { id, momento, respondidoEm };
           }),
         ),
     ),

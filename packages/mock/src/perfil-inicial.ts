@@ -154,11 +154,18 @@ export const criarMockPerfilInicial = (
 ) => {
   const perfis = new Map(perfisIniciais);
 
+  const apresentarPerfil = (perfil: PerfilAluno) => ({
+    cargo: perfil.cargo,
+    lidera: perfil.lidera,
+    objetivos: [...perfil.objetivos],
+    tema: perfil.tema,
+  });
+
   const ler = (usuarioId: UsuarioId): PerfilInicial => {
     const perfil = perfis.get(usuarioId);
     return perfil === undefined || perfil === null
       ? { estado: "pendente" }
-      : { estado: "respondido", perfil };
+      : { estado: "respondido", perfil: apresentarPerfil(perfil) };
   };
 
   const objetivos = (usuarioId: UsuarioId): readonly ObjetivoAluno[] => {
@@ -176,7 +183,7 @@ export const criarMockPerfilInicial = (
       const perfil: PerfilAluno = {
         cargo: input.cargo,
         lidera: input.lidera,
-        objetivos: input.objetivos,
+        objetivos: [...input.objetivos],
         // Mesmo uma chamada direta passa pelo filtro fixo da fronteira.
         // Só o tema sai da classificação, sem guardar texto ou máscara.
         tema:
@@ -193,8 +200,10 @@ export const criarMockPerfilInicial = (
         regras,
       );
       perfis.set(usuarioId, perfil);
-      const resultado: ResultadoPerfilInicial = { perfil, sugestao };
-      return resultado;
+      return {
+        perfil: apresentarPerfil(perfil),
+        sugestao,
+      } satisfies ResultadoPerfilInicial;
     });
 
   return {

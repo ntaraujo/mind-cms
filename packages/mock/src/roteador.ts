@@ -1628,9 +1628,11 @@ export const criarMockComUpload = (
             ),
         ),
         ordemCatalogo: autenticada(contrato.recomendacao.ordemCatalogo).handler(
-          ({ context }) =>
+          ({ context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                if (!context.papeis.includes("aluno"))
+                  return yield* Effect.fail(errors.SEM_PERMISSAO());
                 return yield* projetarOrdem(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   new Date(),
@@ -1639,13 +1641,20 @@ export const criarMockComUpload = (
             ),
         ),
         perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
-          ({ context }) => perfis.ler(context.usuarioId),
+          ({ context, errors }) =>
+            Effect.runPromise(
+              context.papeis.includes("aluno")
+                ? Effect.succeed(perfis.ler(context.usuarioId))
+                : Effect.fail(errors.SEM_PERMISSAO()),
+            ),
         ),
         responderPerfilInicial: autenticada(
           contrato.recomendacao.responderPerfilInicial,
         ).handler(({ context, input, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
+              if (!context.papeis.includes("aluno"))
+                return yield* Effect.fail(errors.SEM_PERMISSAO());
               const usuario = yield* usuarioDe(
                 context.empresaId,
                 context.usuarioId,
