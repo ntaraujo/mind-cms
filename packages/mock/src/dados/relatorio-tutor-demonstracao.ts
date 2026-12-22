@@ -1,4 +1,7 @@
-import { type LeituraRelatorioTutor, modeloRespostaTutor } from "@mind/contrato";
+import {
+  type LeituraRelatorioTutor,
+  modeloRespostaTutor,
+} from "@mind/contrato";
 
 /**
  * RELATÓRIO FICTÍCIO DE DEMONSTRAÇÃO, SÓ DO MOCK.
