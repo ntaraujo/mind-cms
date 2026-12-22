@@ -23,6 +23,7 @@ import { RadioGroup, RadioGroupItem } from "@/componentes/ui/radio-group";
 import { Textarea } from "@/componentes/ui/textarea";
 import { chamar } from "@/contrato/erros";
 import { juntarAoCatalogo } from "@/lib/catalogo";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { marcarPerfilInicialPulado } from "@/lib/perfil-inicial-pulado";
 import { cn } from "@/lib/utils";
 import { useFiltroPrivacidade } from "@/privacidade/filtro";
@@ -31,10 +32,15 @@ export const Route = createFileRoute("/_foco/perfil-inicial")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const [perfilInicial, catalogo] = await Promise.all([
-      cliente.recomendacao.perfilInicial(),
-      cliente.conteudo.catalogo(),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.recomendacao.perfilInicial(),
+        cliente.conteudo.catalogo(),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [perfilInicial, catalogo] = leitura.valor;
     return {
       ok: true,
       sessao: acesso.sessao,
@@ -160,7 +166,7 @@ function Desafio({
       {vazio || estado.fase !== "falhou" ? null : (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="font-bold">
-            Não conseguimos preparar o filtro de privacidade. Tente de novo.
+            Não conseguimos preparar o filtro de privacidade: {estado.motivo}
           </p>
           <Button
             variant="outline"

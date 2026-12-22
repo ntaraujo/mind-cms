@@ -128,6 +128,11 @@ export const criarRotasRecomendacao = (
     errors: ErrosRecomendacao,
   ) =>
     efeito.pipe(
+      // Prazo da operação inteira: ao vencer, falha por prazo (§2.5).
+      Effect.timeout("30 seconds"),
+      Effect.catchIf(Cause.isTimeoutError, (causa) =>
+        Effect.fail(new PrazoRecomendacao({ etapa: "operacao", causa })),
+      ),
       Effect.catchIf(
         (cause) => cause instanceof FalhaBloqueioBanco,
         (cause) =>
@@ -240,6 +245,7 @@ export const criarRotasRecomendacao = (
                 );
               }),
             ).pipe(
+              Effect.timeout("30 seconds"),
               Effect.catchIf(
                 (cause) => cause instanceof FalhaBloqueioBanco,
                 (cause) =>

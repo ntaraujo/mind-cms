@@ -1,38 +1,27 @@
-import { Cause, Effect, Redacted } from "effect";
+import { Cause, Data, Effect, Redacted } from "effect";
 import type { EnviarWebhook } from "./entrega";
 import type { ProtecaoWebhook } from "./segredo";
 
-export class FalhaAssinaturaWebhook extends Error {
-  readonly _tag = "FalhaAssinaturaWebhook";
-  constructor(
-    readonly etapa: "importar_chave" | "assinar" | "preparar_requisicao",
-    options: ErrorOptions,
-  ) {
-    super("Falha ao preparar webhook assinado", options);
-  }
-}
-export class FalhaTransporteWebhook extends Error {
-  readonly _tag = "FalhaTransporteWebhook";
-}
+export class FalhaAssinaturaWebhook extends Data.TaggedError(
+  "FalhaAssinaturaWebhook",
+)<{
+  readonly etapa: "importar_chave" | "assinar" | "preparar_requisicao";
+  readonly cause: unknown;
+}> {}
 
-export class FalhaLiberacaoRespostaWebhook extends Error {
-  readonly _tag = "FalhaLiberacaoRespostaWebhook";
-  constructor(
-    readonly codigoResposta: number,
-    options: ErrorOptions,
-  ) {
-    super("Falha ao liberar o corpo da resposta de webhook", options);
-  }
-}
+export class FalhaTransporteWebhook extends Data.TaggedError(
+  "FalhaTransporteWebhook",
+)<{ readonly cause: unknown }> {}
+
+export class FalhaLiberacaoRespostaWebhook extends Data.TaggedError(
+  "FalhaLiberacaoRespostaWebhook",
+)<{ readonly codigoResposta: number; readonly cause: unknown }> {}
 
 /** O envio pelo fetch do Worker, a fronteira com a rede. */
 export const transmitirPorFetch = (pedido: Request) =>
   Effect.tryPromise({
     try: () => fetch(pedido),
-    catch: (causa) =>
-      new FalhaTransporteWebhook("Falha no transporte de webhook", {
-        cause: causa,
-      }),
+    catch: (causa) => new FalhaTransporteWebhook({ cause: causa }),
   });
 
 export const criarEnvioWebhook =
@@ -59,7 +48,7 @@ export const criarEnvioWebhook =
             ["sign"],
           ),
         catch: (causa) =>
-          new FalhaAssinaturaWebhook("importar_chave", { cause: causa }),
+          new FalhaAssinaturaWebhook({ etapa: "importar_chave", cause: causa }),
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
@@ -71,7 +60,7 @@ export const criarEnvioWebhook =
       const mac = yield* Effect.tryPromise({
         try: () => crypto.subtle.sign("HMAC", chave, bytes),
         catch: (causa) =>
-          new FalhaAssinaturaWebhook("assinar", { cause: causa }),
+          new FalhaAssinaturaWebhook({ etapa: "assinar", cause: causa }),
       });
       const assinatura = Array.from(new Uint8Array(mac), (byte) =>
         byte.toString(16).padStart(2, "0"),
@@ -91,7 +80,10 @@ export const criarEnvioWebhook =
             body: bytes,
           }),
         catch: (causa) =>
-          new FalhaAssinaturaWebhook("preparar_requisicao", { cause: causa }),
+          new FalhaAssinaturaWebhook({
+            etapa: "preparar_requisicao",
+            cause: causa,
+          }),
       });
       const resposta = yield* transmitir(pedido);
       const corpoResposta = resposta.body;
@@ -101,7 +93,8 @@ export const criarEnvioWebhook =
           : Effect.tryPromise({
               try: () => corpoResposta.cancel(),
               catch: (causa) =>
-                new FalhaLiberacaoRespostaWebhook(resposta.status, {
+                new FalhaLiberacaoRespostaWebhook({
+                  codigoResposta: resposta.status,
                   cause: causa,
                 }),
             });
@@ -109,7 +102,8 @@ export const criarEnvioWebhook =
         Effect.timeout("5 seconds"),
         Effect.mapError((causa) =>
           Cause.isTimeoutError(causa)
-            ? new FalhaLiberacaoRespostaWebhook(resposta.status, {
+            ? new FalhaLiberacaoRespostaWebhook({
+                codigoResposta: resposta.status,
                 cause: causa,
               })
             : causa,

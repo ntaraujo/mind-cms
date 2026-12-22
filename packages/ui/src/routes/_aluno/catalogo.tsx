@@ -35,12 +35,17 @@ export const Route = createFileRoute("/_aluno/catalogo")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const [catalogo, progresso, ordem, encontros] = await Promise.all([
-      cliente.conteudo.catalogo(),
-      cliente.progresso.meu(),
-      cliente.recomendacao.ordemCatalogo(),
-      lerEncontrosDosCursos(cliente),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.conteudo.catalogo(),
+        cliente.progresso.meu(),
+        cliente.recomendacao.ordemCatalogo(),
+        lerEncontrosDosCursos(cliente),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [catalogo, progresso, ordem, encontros] = leitura.valor;
     return {
       ok: true,
       sessao: acesso.sessao,

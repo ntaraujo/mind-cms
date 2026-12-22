@@ -111,7 +111,11 @@ export const registrarConsentimento = (
       }),
     );
     return {
-      ...registro,
+      id: registro.id,
+      empresaId: registro.empresaId,
+      usuarioId: registro.usuarioId,
+      finalidade: registro.finalidade,
+      decisao: registro.decisao,
       registradoEm: registro.registradoEm.toISOString(),
     } satisfies Consentimento;
   });

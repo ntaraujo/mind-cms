@@ -50,10 +50,15 @@ import {
 import { Card } from "@/componentes/ui/card";
 import { EsqueletoCurso } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
   params: {
-    parse: (params) => ({ cursoId: cursoIdSchema.parse(params.cursoId) }),
+    parse: (params) => {
+      const cursoId = cursoIdSchema.safeParse(params.cursoId);
+      if (!cursoId.success) throw notFound();
+      return { cursoId: cursoId.data };
+    },
     stringify: (params) => ({ cursoId: params.cursoId }),
   },
   loader: async ({ context: { cliente }, params }) => {
@@ -62,11 +67,16 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
     );
     if (!curso.ok && curso.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!curso.ok) return { ok: false, erro: curso.erro } as const;
-    const [progresso, meu, encontros] = await Promise.all([
-      cliente.progresso.doCurso({ cursoId: params.cursoId }),
-      cliente.progresso.meu(),
-      lerEncontrosDosCursos(cliente),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        cliente.progresso.doCurso({ cursoId: params.cursoId }),
+        cliente.progresso.meu(),
+        lerEncontrosDosCursos(cliente),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [progresso, meu, encontros] = leitura.valor;
     return {
       ok: true,
       ...curso.valor,

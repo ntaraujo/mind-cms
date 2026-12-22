@@ -73,7 +73,16 @@ addEventListener("message", (inicial: MessageEvent) => {
   let detector: ReturnType<typeof carregarDetector> | null = null;
 
   porta.addEventListener("message", (evento: MessageEvent) => {
-    const pedido = pedidoFiltroSchema.parse(evento.data);
+    const lido = pedidoFiltroSchema.safeParse(evento.data);
+    if (!lido.success) {
+      // Sem um pedido legível não há a quem responder: a conexão inteira falha.
+      responder(porta, {
+        tipo: "falhou",
+        motivo: `Pedido ao filtro fora do protocolo: ${lido.error.message}`,
+      });
+      return;
+    }
+    const pedido = lido.data;
     switch (pedido.tipo) {
       case "carregar": {
         if (detector !== null) return;

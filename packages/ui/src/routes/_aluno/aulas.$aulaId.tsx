@@ -66,7 +66,11 @@ import { TelaErro } from "@/componentes/estados";
 
 export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
   params: {
-    parse: (params) => ({ aulaId: aulaIdSchema.parse(params.aulaId) }),
+    parse: (params) => {
+      const aulaId = aulaIdSchema.safeParse(params.aulaId);
+      if (!aulaId.success) throw notFound();
+      return { aulaId: aulaId.data };
+    },
     stringify: (params) => ({ aulaId: params.aulaId }),
   },
   loader: async ({
@@ -79,21 +83,26 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
     const aula = await chamar(cliente.conteudo.aula({ aulaId: params.aulaId }));
     if (!aula.ok && aula.codigo === "NAO_ENCONTRADO") throw notFound();
     if (!aula.ok) return { ok: false, erro: aula.erro } as const;
-    const [progresso, reflexoes, detalhe, progressoCurso] = await Promise.all([
-      filaProgressoVideo.ler(
-        cliente,
-        { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
-        params.aulaId,
-      ),
-      // As reflexões desta aula, das mais recentes; são poucas por aula.
-      cliente.progresso.minhasReflexoes({
-        aulaId: params.aulaId,
-        limite: TAMANHO_PAGINA,
-        cursor: null,
-      }),
-      cliente.conteudo.curso({ cursoId: aula.valor.curso.id }),
-      cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
-    ]);
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
+        filaProgressoVideo.ler(
+          cliente,
+          { usuarioId: sessao.usuarioId, empresaId: sessao.empresaId },
+          params.aulaId,
+        ),
+        // As reflexões desta aula, das mais recentes; são poucas por aula.
+        cliente.progresso.minhasReflexoes({
+          aulaId: params.aulaId,
+          limite: TAMANHO_PAGINA,
+          cursor: null,
+        }),
+        cliente.conteudo.curso({ cursoId: aula.valor.curso.id }),
+        cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [progresso, reflexoes, detalhe, progressoCurso] = leitura.valor;
     return {
       ok: true,
       ...aula.valor,
@@ -379,7 +388,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     if (!resultado.ok && resultado.codigo === "OUTRA_FALHA") {
       falhar(
         new Error(
-          "Não conseguimos confirmar a conclusão da aula. Confira seu progresso antes de tentar novamente.",
+          `Não conseguimos confirmar a conclusão da aula (${resultado.mensagem}). Confira seu progresso antes de tentar novamente.`,
           { cause: resultado.erro },
         ),
       );
@@ -399,7 +408,7 @@ function AulaCarregada({ dados }: { dados: DadosAula }) {
     if (!atualizacao.ok) {
       falhar(
         new Error(
-          "A aula foi concluída, mas não conseguimos atualizar os dados.",
+          `A aula foi concluída, mas não conseguimos atualizar os dados: ${motivoDe(atualizacao.falha)}`,
           { cause: atualizacao.falha },
         ),
       );
