@@ -1,0 +1,641 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "437878b9-99cb-4b7f-811b-6115c33f8e8e",
+  "prevIds": [
+    "106d0a5f-c275-4f41-8bdc-b7c5a07b1bc6"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "coordenacoes"
+      ],
+      "writes": [
+        "s|tbl|public.coordenacoes",
+        "n|tbl|public.coordenacoes",
+        "e|tbl|public.coordenacoes",
+        "n|rel|public.coordenacoes",
+        "n|type|public.coordenacoes",
+        "n|rel|public.coordenacoes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|tbl|public.obrigacoes_evento",
+        "n|tbl|public.obrigacoes_evento",
+        "e|tbl|public.obrigacoes_evento",
+        "n|rel|public.obrigacoes_evento",
+        "n|type|public.obrigacoes_evento",
+        "n|rel|public.obrigacoes_evento_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entregas_webhook",
+        "publicacao_id"
+      ],
+      "writes": [
+        "s|col|public.entregas_webhook.publicacao_id",
+        "n|col|public.entregas_webhook.publicacao_id",
+        "e|col|public.entregas_webhook.publicacao_id"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entregas_webhook",
+        "publicacao_expira_em"
+      ],
+      "writes": [
+        "s|col|public.entregas_webhook.publicacao_expira_em",
+        "n|col|public.entregas_webhook.publicacao_expira_em",
+        "e|col|public.entregas_webhook.publicacao_expira_em"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entregas_webhook",
+        "publicacao"
+      ],
+      "writes": [
+        "s|col|public.entregas_webhook.publicacao",
+        "n|col|public.entregas_webhook.publicacao",
+        "e|col|public.entregas_webhook.publicacao"
+      ],
+      "reads": [
+        "n|tbl|public.entregas_webhook",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|fk|public.obrigacoes_evento.obrigacoes_evento_evento_id_eventos_saida_id_fkey",
+        "n|fk|public.obrigacoes_evento.obrigacoes_evento_evento_id_eventos_saida_id_fkey",
+        "e|fk|public.obrigacoes_evento.obrigacoes_evento_evento_id_eventos_saida_id_fkey",
+        "n|con|public.obrigacoes_evento.obrigacoes_evento_evento_id_eventos_saida_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|tbl|public.eventos_saida",
+        "n|sch|public",
+        "n|col|public.obrigacoes_evento.evento_id",
+        "n|col|public.eventos_saida.id",
+        "e|uniqueness|public.eventos_saida.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "coordenacoes"
+      ],
+      "writes": [
+        "s|pol|public.coordenacoes.coordenacoes_global_configuracao",
+        "n|pol|public.coordenacoes.coordenacoes_global_configuracao",
+        "e|pol|public.coordenacoes.coordenacoes_global_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.coordenacoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.coordenacoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "coordenacoes"
+      ],
+      "writes": [
+        "s|pol|public.coordenacoes.coordenacoes_por_empresa",
+        "n|pol|public.coordenacoes.coordenacoes_por_empresa",
+        "e|pol|public.coordenacoes.coordenacoes_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.coordenacoes",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.coordenacoes"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacoes_evento_global_configuracao",
+        "n|pol|public.obrigacoes_evento.obrigacoes_evento_global_configuracao",
+        "e|pol|public.obrigacoes_evento.obrigacoes_evento_global_configuracao"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "obrigacoes_evento"
+      ],
+      "writes": [
+        "s|pol|public.obrigacoes_evento.obrigacoes_evento_por_empresa",
+        "n|pol|public.obrigacoes_evento.obrigacoes_evento_por_empresa",
+        "e|pol|public.obrigacoes_evento.obrigacoes_evento_por_empresa"
+      ],
+      "reads": [
+        "n|tbl|public.obrigacoes_evento",
+        "n|sch|public",
+        "n|role|mind_app",
+        "e|rls|public.obrigacoes_evento"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "coordenacoes",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "obrigacoes_evento",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "geracao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "executar_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "acao",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "conversa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "usuario_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "estado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "limite_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "evento_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "consumidor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "tipo",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "estado",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "publicacao_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "publicacao_expira_em",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entregas_webhook",
+        "name": "publicacao",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacoes_evento_evento_id_eventos_saida_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "evento_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "eventos_saida",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacoes_evento_pkey",
+        "columns": [
+          "evento_id",
+          "consumidor"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "coordenacoes_pkey",
+        "columns": [
+          "geracao"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "coordenacoes_global_so_configuracao",
+        "value": "\"empresa_id\" is not null or \"tipo\" = 'configuracao.alterada'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacoes_evento_global_so_configuracao",
+        "value": "\"empresa_id\" is not null or \"tipo\" = 'configuracao.alterada'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "coordenacoes_global_configuracao",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"coordenacoes\".\"empresa_id\" is null and \"coordenacoes\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "withCheck": "\"coordenacoes\".\"empresa_id\" is null and \"coordenacoes\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "coordenacoes",
+        "name": "coordenacoes_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"coordenacoes\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"coordenacoes\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacoes_evento_global_configuracao",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"obrigacoes_evento\".\"empresa_id\" is null and \"obrigacoes_evento\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "withCheck": "\"obrigacoes_evento\".\"empresa_id\" is null and \"obrigacoes_evento\".\"tipo\" = 'configuracao.alterada' and current_setting('app.escopo', true) = 'configuracao-global'",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "obrigacoes_evento",
+        "name": "obrigacoes_evento_por_empresa",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "mind_app"
+        ],
+        "using": "\"obrigacoes_evento\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "withCheck": "\"obrigacoes_evento\".\"empresa_id\" = nullif(current_setting('app.empresa_id', true), '')",
+        "entityType": "policies"
+      }
+    }
+  ]
+}
