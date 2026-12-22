@@ -310,38 +310,54 @@ export const gravarResposta = (
 export const lerHistoricoTutor = (contexto: ContextoAutenticado) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
-    const linhas = yield* banco.executar(contexto, ({ consultas }) =>
-      consultas
-        .select({
-          conversaId: tutorConversas.id,
-          id: tutorRespostas.id,
-          pergunta: tutorRespostas.pergunta,
-          trechos: tutorRespostas.trechos,
-          desfecho: tutorRespostas.desfecho,
-          respondidaEm: tutorRespostas.respondidaEm,
-          avaliacao: tutorAvaliacoes.avaliacao,
-        })
-        .from(tutorConversas)
-        .innerJoin(
-          tutorRespostas,
-          and(
-            eq(tutorRespostas.conversaId, tutorConversas.id),
-            eq(tutorRespostas.empresaId, tutorConversas.empresaId),
-            eq(tutorRespostas.usuarioId, tutorConversas.usuarioId),
-          ),
-        )
-        .leftJoin(
-          tutorAvaliacoes,
-          and(
-            eq(tutorAvaliacoes.respostaId, tutorRespostas.id),
-            eq(tutorAvaliacoes.empresaId, tutorRespostas.empresaId),
-            eq(tutorAvaliacoes.usuarioId, tutorRespostas.usuarioId),
-          ),
-        )
-        .orderBy(
-          asc(tutorConversas.criadaEm),
-          asc(tutorRespostas.respondidaEm),
-        ),
+    const linhas = yield* banco.executar(
+      contexto,
+      ({ consultas, registrarEvento }) =>
+        Effect.gen(function* () {
+          yield* registrarEvento({
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "auditoria.registro_solicitado",
+            versao: 1,
+            empresa: contexto.empresaId,
+            ocorridoEm: new Date().toISOString(),
+            payload: {
+              usuarioId: contexto.usuarioId,
+              acao: "leitura_sensivel",
+              recurso: "tutor.historico",
+            },
+          });
+          return yield* consultas
+            .select({
+              conversaId: tutorConversas.id,
+              id: tutorRespostas.id,
+              pergunta: tutorRespostas.pergunta,
+              trechos: tutorRespostas.trechos,
+              desfecho: tutorRespostas.desfecho,
+              respondidaEm: tutorRespostas.respondidaEm,
+              avaliacao: tutorAvaliacoes.avaliacao,
+            })
+            .from(tutorConversas)
+            .innerJoin(
+              tutorRespostas,
+              and(
+                eq(tutorRespostas.conversaId, tutorConversas.id),
+                eq(tutorRespostas.empresaId, tutorConversas.empresaId),
+                eq(tutorRespostas.usuarioId, tutorConversas.usuarioId),
+              ),
+            )
+            .leftJoin(
+              tutorAvaliacoes,
+              and(
+                eq(tutorAvaliacoes.respostaId, tutorRespostas.id),
+                eq(tutorAvaliacoes.empresaId, tutorRespostas.empresaId),
+                eq(tutorAvaliacoes.usuarioId, tutorRespostas.usuarioId),
+              ),
+            )
+            .orderBy(
+              asc(tutorConversas.criadaEm),
+              asc(tutorRespostas.respondidaEm),
+            );
+        }),
     );
     const porConversa = new Map<ConversaTutorId, RespostaHistoricoTutor[]>();
     for (const { conversaId, ...resposta } of linhas) {

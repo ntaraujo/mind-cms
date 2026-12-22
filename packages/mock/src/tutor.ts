@@ -224,8 +224,22 @@ const chaveDoTitular = (contexto: ContextoAutenticado) =>
 
 export const criarRotasTutorMock = (
   { autenticada }: ReturnType<typeof criarDefinidores>,
+  saida: Pick<SaidaEventos, "registrar">,
   fronteiras: FronteirasTutorMock,
 ) => {
+  const auditar = (
+    contexto: ContextoAutenticado,
+    recurso: keyof typeof contrato.tutor,
+    acao: "acesso_negado" | "leitura_sensivel",
+  ) =>
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao,
+        recurso: `tutor.${recurso}`,
+      },
+    });
   const agendas = new Map<ConversaTutorId, ReturnType<typeof setTimeout>>();
   const perguntasPorTitular = new Map<string, readonly number[]>();
   const removerConversa = (chave: string, conversaId: ConversaTutorId) => {
@@ -582,8 +596,10 @@ export const criarRotasTutorMock = (
       ({ input, context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("aluno"))
+            if (!context.papeis.includes("aluno")) {
+              auditar(context, "buscarCursos", "acesso_negado");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             const sessao = fronteiras.prepararContexto(context);
             yield* verificar(sessao);
             const mascara = yield* executarAteOPrazo(
@@ -641,8 +657,10 @@ export const criarRotasTutorMock = (
     ).handler(({ input, context, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("plataforma"))
+          if (!context.papeis.includes("plataforma")) {
+            auditar(context, "situacaoIndexacaoAula", "acesso_negado");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
           return fronteiras.situacaoIndexacaoAula(input);
         }),
       ),
@@ -651,8 +669,10 @@ export const criarRotasTutorMock = (
       ({ input, context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("aluno"))
+            if (!context.papeis.includes("aluno")) {
+              auditar(context, "perguntar", "acesso_negado");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             return streamToEventIterator(
               Stream.toReadableStream(
                 fluxo(context, input, fronteiras.prepararContexto(context)),
@@ -665,8 +685,10 @@ export const criarRotasTutorMock = (
       ({ input, context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("aluno"))
+            if (!context.papeis.includes("aluno")) {
+              auditar(context, "avaliarResposta", "acesso_negado");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             for (const { respostas } of conversasDe(context).values()) {
               const posicao = respostas.findIndex(
                 (item) => item.id === input.respostaId,
@@ -688,8 +710,10 @@ export const criarRotasTutorMock = (
       ({ input, context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("aluno"))
+            if (!context.papeis.includes("aluno")) {
+              auditar(context, "apagarConversa", "acesso_negado");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             if (!removerConversa(chaveDoTitular(context), input.conversaId))
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             return { agenda: "cancelada" as const };
@@ -700,8 +724,13 @@ export const criarRotasTutorMock = (
       ({ context, errors, input }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("aluno"))
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const permitido = context.papeis.includes("aluno");
+            auditar(
+              context,
+              "historico",
+              permitido ? "leitura_sensivel" : "acesso_negado",
+            );
+            if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
             // A conversa vale pela última resposta; só é guardada com uma.
             const pagina = paginar(
               Array.from(conversasDe(context).values()).flatMap(

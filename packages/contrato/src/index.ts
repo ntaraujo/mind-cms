@@ -101,5 +101,23 @@ export const contrato = {
 
 export type Contrato = typeof contrato;
 
+export const recursosComAuditoriaNaBorda: ReadonlyMap<object, string> = new Map(
+  (
+    [
+      "conteudo",
+      "conteudoGestao",
+      "conteudoVersoes",
+      "eventosAoVivo",
+      "metricas",
+      "midia",
+      "qualidadeTutor",
+    ] as const
+  ).flatMap((grupo) =>
+    Object.entries(contrato[grupo]).map(
+      ([nome, rota]) => [rota, `${grupo}.${nome}`] as const,
+    ),
+  ),
+);
+
 /** O cliente público é inferido do contrato completo. */
 export interface ClienteContrato extends ContractRouterClient<Contrato> {}

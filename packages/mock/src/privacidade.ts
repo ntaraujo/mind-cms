@@ -5,6 +5,7 @@ import {
   contrato,
   descreverOrigemVisivel,
   empresaIdSchema,
+  FalhaNegacaoAuditada,
   finalidadeConsentimentoSchema,
   pedidoTitularIdSchema,
   privacidadeServicoContrato,
@@ -34,7 +35,7 @@ import {
 import { Cause, Data, Effect, Fiber } from "effect";
 
 import { paginar } from "./paginacao";
-import { createRouterClient, implement } from "@orpc/server";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
 import { criarDefinidores, type ResolvedorContextos } from "./contexto";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
@@ -63,6 +64,15 @@ const pedidoDemo: PedidoTitular = {
   atendidoEm: null,
   atendidoPor: null,
 };
+const projetarConsentimento = (registro: Consentimento) => ({
+  id: registro.id,
+  empresaId: registro.empresaId,
+  usuarioId: registro.usuarioId,
+  finalidade: registro.finalidade,
+  decisao: registro.decisao,
+  registradoEm: registro.registradoEm,
+});
+
 const consentimentoDemo: Consentimento = {
   id: consentimentoIdSchema.parse("consentimento-privacidade-demo"),
   empresaId: empresaDemo,
@@ -243,7 +253,9 @@ export const criarMockPrivacidade = (
     auditoria.push({
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
       empresaId: contexto.empresaId,
-      usuarioId: contexto.usuarioId,
+      usuarioId: removidos.get(contexto.empresaId)?.has(contexto.usuarioId)
+        ? null
+        : contexto.usuarioId,
       acao,
       recurso,
       origem: "rota_privacidade",
@@ -428,6 +440,33 @@ export const criarMockPrivacidade = (
       .handler(({ context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
+            const registrar = criarClienteAuditoriaServico(servico, {
+              capacidadeServico: context.capacidadeServico,
+            });
+            const auditar = (acao: "acesso_negado" | "leitura_sensivel") =>
+              Effect.tryPromise({
+                try: () =>
+                  registrar({
+                    acao,
+                    recurso: "privacidade.marcadorRecomendacao",
+                  }),
+                catch: (causa) => causa,
+              });
+            const negar = () => {
+              const negacao = errors.SEM_PERMISSAO();
+              return auditar("acesso_negado").pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ORPCError("INTERNAL_SERVER_ERROR", {
+                      cause: new FalhaNegacaoAuditada(
+                        negacao,
+                        new ORPCError("FALHA_AUDITORIA_LOCAL", { cause }),
+                      ),
+                    }),
+                ),
+                Effect.andThen(Effect.fail(negacao)),
+              );
+            };
             if (
               context.servico !== "recomendacao" ||
               (context.fato.tipo !== "matricula.criada" &&
@@ -438,17 +477,17 @@ export const criarMockPrivacidade = (
                 context.fato.tipo !== "usuario.removido" &&
                 context.fato.tipo !== "privacidade.exclusao_solicitada")
             )
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+              return yield* negar();
             const capacidade = context.capacidadeServico;
-            if (capacidade === null)
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            if (capacidade === null) return yield* negar();
+            yield* auditar("leitura_sensivel");
             const atual = servico(capacidade);
             if (
               atual === null ||
               atual.servico !== context.servico ||
               atual.fato !== context.fato
             )
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+              return yield* negar();
             return removidos
               .get(context.fato.empresa)
               ?.has(context.fato.payload.usuarioId)
@@ -478,8 +517,14 @@ export const criarMockPrivacidade = (
                 atual.empresaId !== context.empresaId
               )
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
-              if (removidos.get(context.empresaId)?.has(context.usuarioId))
+              if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+                auditar(
+                  context,
+                  "acesso_negado",
+                  "privacidade.registrarConsentimento",
+                );
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
               const registro = {
                 ...input,
                 id: consentimentoIdSchema.parse(crypto.randomUUID()),
@@ -490,13 +535,17 @@ export const criarMockPrivacidade = (
               if (!consumirTitular(capacidade))
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
               consentimentos.set(registro.id, registro);
-              return registro;
+              return projetarConsentimento(registro);
             }),
           ),
         ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
-      ({ context, input }) => {
+      ({ context, input, errors }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+          auditar(context, "acesso_negado", "privacidade.criarPedidoTitular");
+          return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        }
         const criadoEm = new Date();
         const pedido = {
           id: pedidoTitularIdSchema.parse(crypto.randomUUID()),
@@ -837,7 +886,7 @@ export const criarMockPrivacidade = (
       const decisoes = [...consentimentos.values()].filter(doTitular).reverse();
       for (const decisao of decisoes) {
         if (ultimas.has(decisao.finalidade)) continue;
-        ultimas.set(decisao.finalidade, decisao);
+        ultimas.set(decisao.finalidade, projetarConsentimento(decisao));
       }
       return { consentimentos: [...ultimas.values()] };
     }),

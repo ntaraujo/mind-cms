@@ -40,7 +40,7 @@ export const criarRotaMembrosDaEmpresaMock = (
               (papel) => papel !== "plataforma",
             );
             if (papeis.length === 0) continue;
-            const perfil = lerPerfil(usuario.id);
+            const perfil = lerPerfil(context.empresaId, usuario.id);
             membros.push({
               usuarioId: usuario.id,
               nome: usuario.nome,

@@ -5,10 +5,12 @@ import {
   jornadaIdSchema,
   type Empresa,
   type EmpresaId,
+  type ContextoAutenticado,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type { criarDefinidores } from "./contexto";
+import type { SaidaEventos } from "./saida";
 
 const lumen: Empresa = {
   id: empresaIdSchema.parse("empresa-lumen"),
@@ -81,15 +83,31 @@ export type EmpresasMock = Map<EmpresaId, Empresa>;
 export const criarMockEmpresas = (
   autenticada: ReturnType<typeof criarDefinidores>["autenticada"],
   empresas: EmpresasMock,
+  saida: Pick<SaidaEventos, "registrar">,
 ) => {
   const rotas = contrato.empresas;
+  const registrarNegacao = (
+    contexto: ContextoAutenticado,
+    recurso: keyof typeof rotas,
+  ) => {
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao: "acesso_negado",
+        recurso: `empresas.${recurso}`,
+      },
+    });
+  };
 
   return {
     existe: autenticada(rotas.existe).handler(({ context, input, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("plataforma"))
+          if (!context.papeis.includes("plataforma")) {
+            registrarNegacao(context, "existe");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
           return empresas.has(input.empresaId);
         }),
       ),
@@ -97,8 +115,10 @@ export const criarMockEmpresas = (
     listar: autenticada(rotas.listar).handler(({ context, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("plataforma"))
+          if (!context.papeis.includes("plataforma")) {
+            registrarNegacao(context, "listar");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
           return [...empresas.values()]
             .sort(
               (a, b) =>
@@ -116,8 +136,10 @@ export const criarMockEmpresas = (
     criar: autenticada(rotas.criar).handler(({ context, errors, input }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("plataforma"))
+          if (!context.papeis.includes("plataforma")) {
+            registrarNegacao(context, "criar");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
           const empresa: Empresa = {
             id: empresaIdSchema.parse(crypto.randomUUID()),
             nome: input.nome,
@@ -138,8 +160,10 @@ export const criarMockEmpresas = (
       ({ context, errors, input }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("plataforma"))
+            if (!context.papeis.includes("plataforma")) {
+              registrarNegacao(context, "alterarPacote");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             const empresa = empresas.get(input.empresaId);
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
@@ -155,8 +179,10 @@ export const criarMockEmpresas = (
       ({ context, errors, input }) =>
         Effect.runPromise(
           Effect.gen(function* () {
-            if (!context.papeis.includes("plataforma"))
+            if (!context.papeis.includes("plataforma")) {
+              registrarNegacao(context, "alterarRetencao");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             const empresa = empresas.get(input.empresaId);
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
@@ -177,8 +203,10 @@ export const criarMockEmpresas = (
             if (
               !context.papeis.includes("admin") &&
               !context.papeis.includes("aluno")
-            )
+            ) {
+              registrarNegacao(context, "configuracao");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
+            }
             const empresa = empresas.get(context.empresaId);
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
@@ -189,8 +217,10 @@ export const criarMockEmpresas = (
     propria: autenticada(rotas.propria).handler(({ context, errors }) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          if (!context.papeis.includes("admin"))
+          if (!context.papeis.includes("admin")) {
+            registrarNegacao(context, "propria");
             return yield* Effect.fail(errors.SEM_PERMISSAO());
+          }
           const empresa = empresas.get(context.empresaId);
           if (empresa === undefined)
             return yield* Effect.fail(errors.NAO_ENCONTRADO());

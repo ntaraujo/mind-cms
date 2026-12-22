@@ -7,7 +7,6 @@ import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
 import { apresentarAula } from "./apresentacao-conteudo";
 
 import {
-  AulaDoLembreteAusente,
   contrato,
   errosBase,
   eventoEncerrado,
@@ -31,17 +30,22 @@ import {
   type EmpresaId,
   type InicioAdministrativo,
   type Origem,
-  type PerfilAluno,
   type UsuarioId,
   type AgendaDemonstracao,
   type ParticipantesDemonstracao,
 } from "@mind/contrato";
 
 import { paginar } from "./paginacao";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import {
+  criarDefinidores,
+  criarDefinidoresAuditados,
+  criarNegacaoIndexacao,
+  type ResolvedorContextos,
+} from "./contexto";
 import {
   CookieIndisponivelMock,
   criarIdentidadeNavegador,
+  vinculosDaPessoa,
   criarProjecaoIdentidadeMock,
   pessoaMock,
   type CookieSessao,
@@ -66,7 +70,6 @@ import { EstadoProgresso, JornadaAusenteMock } from "./estado";
 import { criarChavesApiMock } from "./identidade-chaves";
 import { criarMockIntegracoes } from "./integracoes";
 import { criarRotaMembrosDaEmpresaMock } from "./identidade-membros";
-import { criarRotaVinculoMock } from "./identidade-vinculo";
 import { criarRotaProgressoDoAluno } from "./progresso-admin";
 import { calcularDashboardMock, criarDadosMetricasMock } from "./metricas";
 import { criarMidiaMock } from "./midia";
@@ -369,16 +372,18 @@ export const criarMockComUpload = (
       historicoIndividual,
       partida,
     );
-    const perfisIniciais = new Map(
-      contasIniciais.map((usuario): [UsuarioId, PerfilAluno | null] => [
-        usuario.id,
-        usuario.perfil,
-      ]),
+    const perfisIniciais = contasIniciais.flatMap((usuario) =>
+      (contas.length === 0 ? vinculosDaPessoa(usuario) : [usuario]).map(
+        ({ empresaId }) => ({
+          empresaId,
+          usuarioId: usuario.id,
+          perfil: usuario.perfil,
+        }),
+      ),
     );
     if (contas.length === 0) {
       const iniciais = yield* montarPerfisIniciaisDemonstracao(participantes);
-      for (const { usuarioId, perfil } of iniciais)
-        perfisIniciais.set(usuarioId, perfil);
+      perfisIniciais.push(...iniciais);
     }
     const perfis = criarMockPerfilInicial(catalogo, perfisIniciais);
     saida.ouvir((evento) => {
@@ -395,15 +400,56 @@ export const criarMockComUpload = (
         });
       }
       if (evento.tipo === "privacidade.exclusao_solicitada") {
-        estado.excluirUsuario(evento.payload.usuarioId);
-        perfis.excluir(evento.payload.usuarioId);
+        estado.excluirUsuario(evento.empresa, evento.payload.usuarioId);
+        perfis.excluir(evento.empresa, evento.payload.usuarioId);
       }
       return undefined;
     });
     const resolver = mockIdentidade.resolver;
-    const definidores = criarDefinidores(resolver);
+    const definidores = criarDefinidoresAuditados(resolver, saida);
+    const exigirAlunoRecomendacao = (
+      contexto: ContextoAutenticado,
+      recurso: keyof typeof contrato.recomendacao,
+      errors: { SEM_PERMISSAO: () => Error },
+    ) =>
+      Effect.gen(function* () {
+        if (contexto.papeis.includes("aluno")) return;
+        saida.registrar(contexto.empresaId, new Date(), {
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "acesso_negado",
+            recurso: `recomendacao.${recurso}`,
+          },
+        });
+        return yield* Effect.fail(errors.SEM_PERMISSAO());
+      });
     const { publica, autenticada } = definidores;
-    const mockEmpresas = criarMockEmpresas(autenticada, empresas);
+    const autorizarProgresso = (
+      contexto: ContextoAutenticado,
+      recurso: keyof typeof contrato.progresso,
+      titular: Pick<ContextoAutenticado, "usuarioId" | "empresaId"> | null,
+      errors: { SEM_PERMISSAO: () => Error },
+    ) =>
+      Effect.gen(function* () {
+        if (
+          contexto.papeis.includes("aluno") &&
+          (titular === null ||
+            (titular.usuarioId === contexto.usuarioId &&
+              titular.empresaId === contexto.empresaId))
+        )
+          return;
+        saida.registrar(contexto.empresaId, new Date(), {
+          tipo: "auditoria.registro_solicitado",
+          payload: {
+            usuarioId: contexto.usuarioId,
+            acao: "acesso_negado",
+            recurso: `progresso.${recurso}`,
+          },
+        });
+        return yield* Effect.fail(errors.SEM_PERMISSAO());
+      });
+    const mockEmpresas = criarMockEmpresas(autenticada, empresas, saida);
     const clienteEmpresas = createRouterClient(mockEmpresas, {
       context: { capacidadeServico: null },
     });
@@ -441,12 +487,15 @@ export const criarMockComUpload = (
           ? Effect.fail(new ORPCError("UNAUTHORIZED"))
           : Effect.void,
       );
-      const definidoresDaSessao = criarDefinidores({
-        ...resolver,
-        autenticado: sessaoAtual,
-      });
+      const definidoresDaSessao = criarDefinidoresAuditados(
+        {
+          ...resolver,
+          autenticado: sessaoAtual,
+        },
+        saida,
+      );
       const clienteEmpresasDaSessao = createRouterClient(
-        criarMockEmpresas(definidoresDaSessao.autenticada, empresas),
+        criarMockEmpresas(definidoresDaSessao.autenticada, empresas, saida),
         { context: { capacidadeServico: null } },
       );
       const buscar = criarBuscaIndexadaTutorMock(indiceTutor, () => {
@@ -544,10 +593,8 @@ export const criarMockComUpload = (
       });
       const criarAuditoria = (contextoServico: ContextoInicialServico) =>
         privacidade.criarClienteAuditoriaServico(autenticar, contextoServico);
-      const vinculo = criarRotaVinculoMock(
-        definidoresTentativa,
-        (empresaId, usuarioId) =>
-          mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
+      const vinculo = mockIdentidade.criarRotaVinculoServico(
+        autenticar,
         criarAuditoria,
       );
       const criarVinculo = (contextoServico: ContextoInicialServico) =>
@@ -557,6 +604,7 @@ export const criarMockComUpload = (
         empresas,
         criarVinculo,
         criarAuditoria,
+        autenticar,
       );
       const conteudo = createRouterClient(
         criarRotasConteudoPorFatoMock(
@@ -565,6 +613,7 @@ export const criarMockComUpload = (
           (contextoServico) =>
             createRouterClient(pacote, { context: contextoServico }),
           autenticar,
+          criarAuditoria,
         ),
         { context: contexto },
       );
@@ -613,6 +662,7 @@ export const criarMockComUpload = (
               estado,
               autenticar,
               tentativa.criarVinculo,
+              tentativa.criarAuditoria,
             ),
             { context: contexto },
           );
@@ -635,6 +685,16 @@ export const criarMockComUpload = (
               const matriculas = yield* chamar(() =>
                 progresso.matriculasRecomendacao(undefined, { signal }),
               );
+              const auditar = tentativa.criarAuditoria(contexto);
+              yield* chamar(() =>
+                auditar(
+                  {
+                    acao: "leitura_sensivel",
+                    recurso: "recomendacao.dadosDoAluno",
+                  },
+                  { signal },
+                ),
+              );
               yield* exigirAtivo(signal);
               const atual = autenticar(capacidadeServico);
               if (
@@ -656,8 +716,8 @@ export const criarMockComUpload = (
             if (fontes !== null) yield* confirmar(fontes);
           }).pipe(Effect.ensuring(tentativa.encerrar));
         }),
-      (usuarioId) => {
-        const perfil = perfis.ler(usuarioId);
+      (empresaId, usuarioId) => {
+        const perfil = perfis.ler(empresaId, usuarioId);
         return perfil.estado === "respondido" ? perfil.perfil : null;
       },
       (empresaId) =>
@@ -704,7 +764,12 @@ export const criarMockComUpload = (
               }),
             );
           yield* exigirAtivo(signal);
-          yield* estado.aplicarPresenca(evento);
+          const auditar = tentativa.criarAuditoria(tentativa.contexto);
+          yield* estado.aplicarPresenca(evento, (recurso) =>
+            Effect.tryPromise(() =>
+              auditar({ acao: "leitura_sensivel", recurso }, { signal }),
+            ).pipe(Effect.andThen(() => exigirAtivo(signal))),
+          );
         }).pipe(Effect.ensuring(tentativa.encerrar));
       }).pipe(Effect.mapError(falhaPresenca));
     });
@@ -729,13 +794,16 @@ export const criarMockComUpload = (
       }
     }
     const conteudoDaSessao = (contexto: ContextoAutenticado) => {
-      const { autenticada: autenticadaDaSessao } = criarDefinidores({
-        autenticado: () => contexto,
-        chaveApi: () => null,
-        servico: resolver.servico,
-      });
+      const { autenticada: autenticadaDaSessao } = criarDefinidoresAuditados(
+        {
+          autenticado: () => contexto,
+          chaveApi: () => null,
+          servico: resolver.servico,
+        },
+        saida,
+      );
       const empresasDaSessao = createRouterClient(
-        criarMockEmpresas(autenticadaDaSessao, empresas),
+        criarMockEmpresas(autenticadaDaSessao, empresas, saida),
         { context: { capacidadeServico: null } },
       );
       return createRouterClient(
@@ -788,6 +856,9 @@ export const criarMockComUpload = (
           autenticar,
           contexto,
           midia.lerArquivoTutor,
+          criarNegacaoIndexacao((context) =>
+            privacidade.criarClienteAuditoriaServico(autenticar, context),
+          ),
         ),
     );
     for (const falha of indiceTutor.diagnosticosTranscricaoInicial) {
@@ -800,11 +871,14 @@ export const criarMockComUpload = (
       contexto: ContextoAutenticado,
       arquivoId: ArquivoMidiaId,
     ) => {
-      const { autenticada: autenticadaDaSessao } = criarDefinidores({
-        autenticado: () => contexto,
-        chaveApi: () => null,
-        servico: resolver.servico,
-      });
+      const { autenticada: autenticadaDaSessao } = criarDefinidoresAuditados(
+        {
+          autenticado: () => contexto,
+          chaveApi: () => null,
+          servico: resolver.servico,
+        },
+        saida,
+      );
       const cliente = createRouterClient(
         midia.criarRotas(autenticadaDaSessao, autorizarMidia),
         { context: { capacidadeServico: null } },
@@ -818,8 +892,7 @@ export const criarMockComUpload = (
       definidores,
       lerPacoteDaEmpresa,
       saida,
-      (empresaId, usuarioId) =>
-        mockIdentidade.alunosDaEmpresa(empresaId).includes(usuarioId),
+      mockIdentidade.alunoAtivo,
       empresaExiste,
       clienteMidia.verificarGravacao,
       historiaEventos,
@@ -945,7 +1018,7 @@ export const criarMockComUpload = (
           atribuicoes,
           matriculas,
         );
-        const perfil = perfis.ler(usuario.id);
+        const perfil = perfis.ler(usuario.empresaId, usuario.id);
         return decidirRecomendacao({
           ...fontes,
           perfil: perfil.estado === "respondido" ? perfil.perfil : null,
@@ -1101,10 +1174,15 @@ export const criarMockComUpload = (
         createRouterClient(identidade.vinculoPorFato, { context: contexto }),
       (contexto) =>
         privacidade.criarClienteAuditoriaServico(resolver.servico, contexto),
+      resolver.servico,
+    );
+    const negarIndexacao = criarNegacaoIndexacao((context) =>
+      privacidade.criarClienteAuditoriaServico(resolver.servico, context),
     );
     const conteudoPublicacaoServico = criarRotasPublicacaoServicoMock(
       definidores,
       acervo,
+      negarIndexacao,
     );
     const roteador = {
       identidade: {
@@ -1127,6 +1205,8 @@ export const criarMockComUpload = (
         estado,
         resolver.servico,
         (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+        (context) =>
+          privacidade.criarClienteAuditoriaServico(resolver.servico, context),
       ),
       configuracaoServico: criarRotasConfiguracaoPorFatoMock(
         definidores.comServico,
@@ -1149,6 +1229,8 @@ export const criarMockComUpload = (
         acervo,
         (context) => createRouterClient(pacoteVigentePorFato, { context }),
         resolver.servico,
+        (context) =>
+          privacidade.criarClienteAuditoriaServico(resolver.servico, context),
       ),
       conteudoPublicacaoServico,
       midiaTutorServico: criarRotasMidiaTutorServicoMock(
@@ -1159,9 +1241,10 @@ export const criarMockComUpload = (
             signal === undefined ? {} : { signal },
           ),
         midia.lerArquivoTutor,
+        negarIndexacao,
       ),
       qualidadeTutor: criarMockQualidadeTutor(definidores),
-      tutor: criarRotasTutorMock(definidores, {
+      tutor: criarRotasTutorMock(definidores, saida, {
         historico: saida.criarHistoricoTutor(),
         ouvir: (consumir) => saida.ouvir(consumir),
         situacaoIndexacaoAula: indiceTutor.situacaoIndexacaoAula,
@@ -1219,16 +1302,35 @@ export const criarMockComUpload = (
         {
           saida,
           alunosDaEmpresa: mockIdentidade.alunosDaEmpresa,
-          lembreteDaAula: (aulaId) =>
-            Effect.suspend(() => {
-              const aula = catalogo.aulas.get(aulaId);
-              if (aula === undefined)
-                return Effect.fail(new AulaDoLembreteAusente({ aulaId }));
-              const acao = acaoDoAplique(aula);
-              return Effect.succeed(
-                acao === null ? null : { titulo: aula.resumo.titulo, acao },
+          comDadosDeEntrega: (evento, signal, consumir) =>
+            Effect.gen(function* () {
+              yield* exigirAtivo(signal);
+              const tentativa = abrirTentativaServico(
+                { servico: "notificacoes", fato: evento },
+                signal,
               );
-            }),
+              yield* Effect.gen(function* () {
+                const auditar = tentativa.criarAuditoria(tentativa.contexto);
+                yield* chamar(() =>
+                  auditar(
+                    {
+                      acao: "leitura_sensivel",
+                      recurso: "notificacoes.dadosDeEntrega",
+                    },
+                    { signal },
+                  ),
+                );
+                yield* exigirAtivo(signal);
+                yield* consumir(tentativa.conteudo.lembretePorConclusao);
+              }).pipe(Effect.ensuring(tentativa.encerrar));
+            }).pipe(
+              Effect.mapError(
+                (causa): FalhaConsumoEventoMock => ({
+                  _tag: "FalhaNotificacoesMock",
+                  causa,
+                }),
+              ),
+            ),
           eventosAoVivo: clienteEventosAoVivo,
         },
         historiaEventos,
@@ -1299,8 +1401,12 @@ export const criarMockComUpload = (
         ).handler(({ context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              yield* autorizarProgresso(
+                context,
+                "paraRecomendacao",
+                null,
+                errors,
+              );
               return yield* estado.paraRecomendacao(
                 context.empresaId,
                 context.usuarioId,
@@ -1312,8 +1418,7 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* autorizarProgresso(context, "matricular", null, errors);
                 const usuario = yield* usuarioDe(
                   context.empresaId,
                   context.usuarioId,
@@ -1341,8 +1446,7 @@ export const criarMockComUpload = (
           ({ context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* autorizarProgresso(context, "meu", null, errors);
                 const usuario = yield* usuarioDe(
                   context.empresaId,
                   context.usuarioId,
@@ -1410,12 +1514,20 @@ export const criarMockComUpload = (
         ).handler(({ input: { aulaId, ...pagina }, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
+              const permitido = context.papeis.includes("aluno");
+              const aluno = permitido
+                ? yield* estado.aluno(context.empresaId, context.usuarioId)
+                : null;
+              saida.registrar(context.empresaId, new Date(), {
+                tipo: "auditoria.registro_solicitado",
+                payload: {
+                  usuarioId: context.usuarioId,
+                  acao: permitido ? "leitura_sensivel" : "acesso_negado",
+                  recurso: "progresso.minhasReflexoes",
+                },
+              });
+              if (aluno === null)
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
-              const aluno = yield* estado.aluno(
-                context.empresaId,
-                context.usuarioId,
-              );
               return paginar(
                 aluno.reflexoes.filter(
                   (reflexao) => aulaId === null || reflexao.aulaId === aulaId,
@@ -1433,8 +1545,7 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* autorizarProgresso(context, "doCurso", null, errors);
                 const usuario = yield* usuarioDe(
                   context.empresaId,
                   context.usuarioId,
@@ -1456,13 +1567,12 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
-                if (
-                  input.titular.usuarioId !== context.usuarioId ||
-                  input.titular.empresaId !== context.empresaId
-                )
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* autorizarProgresso(
+                  context,
+                  "daAula",
+                  input.titular,
+                  errors,
+                );
                 const visivel = yield* aulaVisivel(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   input.aulaId,
@@ -1493,8 +1603,12 @@ export const criarMockComUpload = (
         ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              yield* autorizarProgresso(
+                context,
+                "concluirAulaTexto",
+                null,
+                errors,
+              );
               const visivel = yield* aulaVisivel(
                 yield* usuarioDe(context.empresaId, context.usuarioId),
                 input.aulaId,
@@ -1533,13 +1647,12 @@ export const criarMockComUpload = (
         ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
-              if (
-                input.titular.usuarioId !== context.usuarioId ||
-                input.titular.empresaId !== context.empresaId
-              )
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              yield* autorizarProgresso(
+                context,
+                "registrarAvancoVideo",
+                input.titular,
+                errors,
+              );
               const visivel = yield* aulaVisivel(
                 yield* usuarioDe(context.empresaId, context.usuarioId),
                 input.aulaId,
@@ -1581,8 +1694,12 @@ export const criarMockComUpload = (
           ({ input, context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* autorizarProgresso(
+                  context,
+                  "enviarReflexao",
+                  null,
+                  errors,
+                );
                 const visivel = yield* aulaVisivel(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   input.aulaId,
@@ -1604,8 +1721,12 @@ export const criarMockComUpload = (
         ).handler(({ input, context, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              yield* autorizarProgresso(
+                context,
+                "definirMetaSemanal",
+                null,
+                errors,
+              );
               yield* estado.definirMeta(
                 context.empresaId,
                 context.usuarioId,
@@ -1644,8 +1765,7 @@ export const criarMockComUpload = (
           ({ context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* exigirAlunoRecomendacao(context, "inicio", errors);
                 return yield* projetarInicio(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   new Date(),
@@ -1657,8 +1777,11 @@ export const criarMockComUpload = (
           ({ context, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
+                yield* exigirAlunoRecomendacao(
+                  context,
+                  "ordemCatalogo",
+                  errors,
+                );
                 return yield* projetarOrdem(
                   yield* usuarioDe(context.empresaId, context.usuarioId),
                   new Date(),
@@ -1669,11 +1792,11 @@ export const criarMockComUpload = (
         perfilInicial: autenticada(contrato.recomendacao.perfilInicial).handler(
           ({ context, errors }) =>
             Effect.runPromise(
-              Effect.gen(function* () {
-                if (!context.papeis.includes("aluno"))
-                  return yield* Effect.fail(errors.SEM_PERMISSAO());
-                return perfis.ler(context.usuarioId);
-              }),
+              exigirAlunoRecomendacao(context, "perfilInicial", errors).pipe(
+                Effect.map(() =>
+                  perfis.ler(context.empresaId, context.usuarioId),
+                ),
+              ),
             ),
         ),
         responderPerfilInicial: autenticada(
@@ -1681,14 +1804,18 @@ export const criarMockComUpload = (
         ).handler(({ context, input, errors }) =>
           Effect.runPromise(
             Effect.gen(function* () {
-              if (!context.papeis.includes("aluno"))
-                return yield* Effect.fail(errors.SEM_PERMISSAO());
+              yield* exigirAlunoRecomendacao(
+                context,
+                "responderPerfilInicial",
+                errors,
+              );
               const usuario = yield* usuarioDe(
                 context.empresaId,
                 context.usuarioId,
               );
               return yield* perfis
                 .responder(
+                  context.empresaId,
                   usuario.id,
                   input,
                   yield* cursosVisiveis(usuario),
