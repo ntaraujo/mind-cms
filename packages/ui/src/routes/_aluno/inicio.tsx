@@ -47,10 +47,21 @@ import { EsqueletoInicio } from "@/componentes/esqueletos";
 import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/_aluno/inicio")({
-  loader: async ({ context: { cliente, acesso } }) => {
+  loader: async ({ context: { cliente, acesso }, parentMatchPromise }) => {
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const { sessao, perfil } = acesso;
+    // O perfil do menu é lido pelo layout ao entrar nas telas do aluno.
+    const { loaderData: perfilDoLayout } = await parentMatchPromise;
+    if (perfilDoLayout === undefined || !perfilDoLayout.ok)
+      return {
+        ok: false,
+        erro:
+          perfilDoLayout === undefined
+            ? new Error("O perfil do layout do aluno não foi carregado")
+            : perfilDoLayout.erro,
+      } as const;
+    const perfil = perfilDoLayout.valor;
+    const { sessao } = acesso;
     // A falha de qualquer leitura chega à tela como valor, com a causa.
     const leitura = await resultadoDe(() =>
       Promise.all([

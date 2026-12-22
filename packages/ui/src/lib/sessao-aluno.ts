@@ -9,7 +9,8 @@ import { destinoDaConta } from "./papeis";
  * A guarda das telas do aluno, com ou sem o menu: sem sessão, volta para o
  * login; sem o papel de aluno, vai ao destino da conta, que nunca é uma
  * tela do aluno. Qualquer outra falha chega como valor em `acesso`, para o
- * layout mostrá-la no lugar do conteúdo.
+ * layout mostrá-la no lugar do conteúdo. Roda em toda navegação e em todo
+ * preload, por isso só confere a sessão: o perfil do menu é do layout.
  */
 export const exigirAluno = async (
   cliente: ClienteContrato,
@@ -25,9 +26,5 @@ export const exigirAluno = async (
   if (!resultado.valor.papeis.includes("aluno")) {
     throw redirect({ to: destinoDaConta(resultado.valor.papeis) });
   }
-  const perfil = await chamar(cliente.identidade.perfil());
-  if (!perfil.ok) return { acesso: { ok: false, erro: perfil.erro } } as const;
-  return {
-    acesso: { ok: true, sessao: resultado.valor, perfil: perfil.valor },
-  } as const;
+  return { acesso: { ok: true, sessao: resultado.valor } } as const;
 };
