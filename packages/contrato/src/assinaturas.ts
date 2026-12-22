@@ -63,7 +63,7 @@ export const assinaturasEventos = Object.freeze({
     [], ["recomendacao", "notificacoes"], [],
   ),
   "curso.concluido": assinatura("individual", ["metricas", "recomendacao"], [], ["recomendacao"], []),
-  "trilha.concluida": assinatura("individual", ["recomendacao", "integracoes"], ["bemEstar"], ["recomendacao"], ["worker:bemEstar"]),
+  "trilha.concluida": assinatura("individual", ["recomendacao", "integracoes"], [], ["recomendacao", "bemEstar"], ["worker:bemEstar"]),
   "reflexao.enviada": assinatura("individual", ["integracoes"], [], [], ["ambos:bemEstar"]),
   "certificado.emitido": assinatura("individual", [], [], [], []),
   "presenca.registrada": assinatura("individual", ["progresso", "metricas", "integracoes"], [], ["progresso"], []),

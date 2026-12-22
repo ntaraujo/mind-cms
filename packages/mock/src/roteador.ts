@@ -11,6 +11,7 @@ import {
   contrato,
   marcaAuditoria,
   verificarConsentimentoCheckinTransacional,
+  verificarTitularAtivoTransacional,
   errosBase,
   eventoEncerrado,
   eventoNoPacote,
@@ -90,7 +91,14 @@ import {
 } from "./privacidade";
 import { criarMockPerfilInicial } from "./perfil-inicial";
 import { carregarRegrasRecomendacao } from "./regras-recomendacao";
-import { assinarSincrono, assinarAssincrono, criarCoordenacaoTitularMock, SaidaEventos, type ConsumidoresMock } from "./saida";
+import {
+  assinarSincrono,
+  assinarAssincrono,
+  CapacidadeTitularInvalidaMock,
+  criarCoordenacaoTitularMock,
+  SaidaEventos,
+  type ConsumidoresMock,
+} from "./saida";
 import { criarRotasTutorMock } from "./tutor";
 import { criarMockQualidadeTutor } from "./qualidade-tutor";
 import { criarRotasConteudoPorFatoMock } from "./conteudo-fato-servico";
@@ -1887,6 +1895,43 @@ export const criarMockComUpload = (
       },
     };
     const { tutor, bemEstar, notificacoes, ...rotas } = composicao;
+    const titularAtivo = privacidade.criarRotaTitularAtivo(autenticarTitular);
+    const consumirConclusao = (
+      evento: FatoDoConsumidor<"assincronas", "bemEstar">,
+      signal: AbortSignal,
+    ) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* exigirAtivo(signal);
+          const { usuarioId } = evento.payload;
+          const capacidade = yield* iniciarTitular(usuarioId, evento.empresa);
+          yield* exigirAtivo(signal);
+          const auditoria = saida.registrar(evento.empresa, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId,
+              acao: "leitura_sensivel",
+              recurso: verificarTitularAtivoTransacional[marcaAuditoria].recurso,
+            },
+          });
+          const registro = yield* auditoria.conclusao;
+          if (registro.estado === "falha_de_consumidor")
+            return yield* Effect.fail(registro.falhas);
+          const verificar = createRouterClient(titularAtivo, {
+            context: { capacidadeTransacao: capacidade },
+          });
+          const ativo = yield* chamar(() => verificar(undefined, { signal }));
+          yield* exigirAtivo(signal);
+          if (!consumirTitular(capacidade))
+            return yield* new CapacidadeTitularInvalidaMock({ usuarioId });
+          if (ativo) bemEstar.consumir(evento);
+        }),
+      ).pipe(
+        Effect.mapError((causa): FalhaConsumoEventoMock => ({
+          _tag: "FalhaConclusaoBemEstarMock",
+          causa,
+        })),
+      );
     const consumidores: ConsumidoresMock = Object.freeze({
       sincronas: Object.freeze({
         progresso: assinarSincrono("progresso", {
@@ -1908,7 +1953,6 @@ export const criarMockComUpload = (
           "privacidade.exclusao_solicitada": tutor.excluir,
         }),
         bemEstar: assinarSincrono("bemEstar", {
-          "trilha.concluida": bemEstar.consumir,
           "privacidade.exclusao_solicitada": bemEstar.consumir,
         }),
         notificacoes: assinarSincrono("notificacoes", {
@@ -1916,6 +1960,9 @@ export const criarMockComUpload = (
         }),
       }),
       assincronas: Object.freeze({
+        bemEstar: assinarAssincrono("bemEstar", {
+          "trilha.concluida": consumirConclusao,
+        }),
         recomendacao: assinarAssincrono("recomendacao", {
           "configuracao.alterada": recomendacaoMock.consumir,
           "matricula.criada": recomendacaoMock.consumir,
@@ -1939,6 +1986,17 @@ export const criarMockComUpload = (
         }),
       }),
     });
+    for (const evento of saida.eventos) {
+      if (evento.tipo === "privacidade.exclusao_solicitada")
+        bemEstar.consumir(evento);
+      if (evento.tipo === "trilha.concluida") {
+        const tentativa = new AbortController();
+        yield* consumirConclusao(evento, tentativa.signal).pipe(
+          Effect.timeout("8 seconds"),
+          Effect.ensuring(Effect.sync(() => tentativa.abort())),
+        );
+      }
+    }
     const roteador = {
       ...rotas,
       tutor: tutor.router,
