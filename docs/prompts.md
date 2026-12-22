@@ -276,6 +276,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 ## 2026-12-22 — CPU por requisição no Workers Free
 
-- **Ferramenta**: Claude Code (Claude Opus 5.5).
+- **Ferramenta**: Claude Code.
 - **Direção do coordenador (resumo)**: reduzir o CPU por requisição mantendo Effect, oRPC, Zod, Drizzle, Better Auth e PostgreSQL. Medir antes e depois de cada mudança da forma mais fiel possível ao Worker, começando por montar o roteamento uma vez por isolate, depois a deduplicação no cliente e as rotas pesadas. Dizer com franqueza se o conjunto não cabe em 10 ms. Abrir PR sem mesclar.
 - **Resultado**: a medição local mostrou que o roteamento por requisição custa cerca de 1,2 ms e que o maior custo era abrir uma conexão nova ao banco a cada transação (até 16 por requisição). O PR abre o pool uma vez por requisição, junta `lock_timeout` ao comando do contexto e lê a configuração do aluno uma vez em `progresso.meu`. As rotas da tela inicial continuam acima de 10 ms.
+- **Pedido do Nathan, depois do levantamento de CPU por rota e tela (resumo)**: corrigir tudo o que o levantamento encontrou, com o desenho da auditoria e a deduplicação da guarda do aluno incluídos, mantendo o type safety e as regras indivisíveis do AGENTS.md. Rodar o Tear para conferir regressões, sem mesclar; revisores independentes em rodadas até fechar.
+- **Resultado da rodada**: o catálogo lê só o resumo das aulas; o pacote da empresa e o progresso do titular são lidos uma vez por requisição; o prazo da tentativa de publicação entra na transação do fato; Configuração e Progresso registram a leitura sensível na transação da leitura; as guardas do aluno, do painel e da plataforma deixam de pedir o perfil a cada navegação. `recomendacao.inicio` foi de ~66 ms para ~48 ms na medição local. O Tear rodou sem regressão nos ensaios de domínio; os ensaios de componentes não rodaram aqui por falta de navegador.
