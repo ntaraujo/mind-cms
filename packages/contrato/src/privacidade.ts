@@ -164,6 +164,7 @@ export const entradaAuditoriaServicoSchema = z.strictObject({
   acao: acaoAuditoriaSchema,
   recurso: z.enum([
     "identidade.vinculoPorFato",
+    "identidade.nomeParaCertificado",
     "empresas.pacoteVigentePorFato",
     "configuracao.atribuicoesRecomendacao",
     "conteudoFatoServico.presenca",

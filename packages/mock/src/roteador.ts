@@ -758,7 +758,19 @@ export const criarMockComUpload = (
               }),
             );
           yield* exigirAtivo(signal);
-          yield* estado.aplicarPresenca(evento);
+          const auditar = tentativa.criarAuditoria(tentativa.contexto);
+          yield* estado.aplicarPresenca(
+            evento,
+            Effect.tryPromise(() =>
+              auditar(
+                {
+                  acao: "leitura_sensivel",
+                  recurso: "identidade.nomeParaCertificado",
+                },
+                { signal },
+              ),
+            ).pipe(Effect.andThen(() => exigirAtivo(signal))),
+          );
         }).pipe(Effect.ensuring(tentativa.encerrar));
       }).pipe(Effect.mapError(falhaPresenca));
     });
