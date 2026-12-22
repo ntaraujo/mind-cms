@@ -10,9 +10,9 @@ const vemAntes = (a: CursorPagina, b: CursorPagina) =>
  * Pagina em memória como o servidor pagina no banco: ordena pela chave,
  * continua depois do cursor e devolve o cursor do último item quando há mais.
  */
-export const paginar = <T>(
+export const paginar = <T, Cursor extends CursorPagina>(
   itens: Iterable<T>,
-  chave: (item: T) => CursorPagina,
+  chave: (item: T) => Cursor,
   { limite, cursor }: PaginaEntrada,
 ) => {
   const ordenados = [...itens].sort((a, b) =>
