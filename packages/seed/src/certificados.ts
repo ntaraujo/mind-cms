@@ -23,6 +23,17 @@ export const projetarCertificadosDemonstracao = (
         alvo,
       ]),
     );
+  // O selo aparece para a pessoa e vai no link público, então segue o formato
+  // curto dos selos emitidos (TRL-…), derivado da chave. O mock usa a mesma
+  // conta (packages/mock/src/estado.ts), para os selos baterem.
+  const selo = (tipo: "curso" | "jornada", alvo: string) => {
+    let hash = 0x811c9dc5;
+    for (const caractere of identificador(tipo, alvo)) {
+      hash ^= caractere.charCodeAt(0);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `TRL-DEMO-${hash.toString(36).toUpperCase().padStart(7, "0")}`;
+  };
   return historia.empresas
     .filter((item) => item.id === empresaId)
     .flatMap((empresa) =>
@@ -41,7 +52,7 @@ export const projetarCertificadosDemonstracao = (
                   tipo: "curso",
                   cursoId: curso.id,
                   jornadaId: null,
-                  codigoSelo: cursoChave,
+                  codigoSelo: selo("curso", curso.id),
                   titulo: curso.dados.titulo,
                   pessoa,
                   emitidoEm: new Date(concluidaEm),
@@ -95,7 +106,7 @@ export const projetarCertificadosDemonstracao = (
                   tipo: "jornada",
                   cursoId: null,
                   jornadaId,
-                  codigoSelo: jornadaChave,
+                  codigoSelo: selo("jornada", jornadaId),
                   titulo: `Jornada ${jornada.dados.nome}`,
                   pessoa,
                   emitidoEm: new Date(concluidaEm),

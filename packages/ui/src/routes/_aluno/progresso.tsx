@@ -605,7 +605,7 @@ function Progresso({
                       <p className="text-lg font-black tracking-[-0.02em]">
                         {titulo}
                       </p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm wrap-anywhere text-muted-foreground">
                         {formatarDataLonga(certificado.emitidoEm)} · Selo{" "}
                         {certificado.codigoSelo}
                       </p>
