@@ -265,3 +265,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 
 - **Ferramenta**: OpenCode (GPT-6.3 Astra).
 - **Direção do coordenador (resumo)**: registrar o trecho final antes de sair da conta, preservar a saída em caso de falha ou prazo e manter a causa junto à aula do titular. Coordenar com a #286, que trata da apresentação após a confirmação. QA manual com o coordenador.
+
+## 2026-12-22 — Revisão da rubrica e reavaliação do Tutor (#291)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Direção do coordenador (resumo)**: revisar os critérios públicos por posição, preservar as salvaguardas e distinguir o que se observa na resposta, nas etapas e na transmissão ao provedor. Aplicar os 44 ajustes aprovados, com peso único por obrigação e sem crédito automático por condição ausente.
+- **Reavaliação autorizada**: documentar a decisão primeiro. Usar as mesmas observações sanitizadas de 22/12, verificar integridade e equivalência dos estímulos antes de distribuir tarefas independentes, preservar o caso protegido e identificar as duas matrizes. Manter o histórico e produzir um relatório separado, sem novas chamadas ao Tutor.
