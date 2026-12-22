@@ -115,7 +115,11 @@ export type ContextoExecucaoBanco =
 type BancoPg = Effect.Success<ReturnType<typeof Drizzle.Postgres>>;
 type TransacaoPg = Parameters<Parameters<BancoPg["transaction"]>[0]>[0];
 
+const vincularNivel = (contexto: Context.Context<never>) =>
+  Effect.provideContext(contexto);
+
 interface OperacoesTransacao {
+  readonly noNivelAtual: ReturnType<typeof vincularNivel>;
   readonly consultas: Pick<
     TransacaoPg,
     "select" | "insert" | "update" | "delete" | "execute"
@@ -175,6 +179,10 @@ class TransacaoContextualizada {
 
   get consultas() {
     return this.#operacoes.consultas;
+  }
+
+  get noNivelAtual() {
+    return this.#operacoes.noNivelAtual;
   }
 
   get autorizacao() {
@@ -295,6 +303,7 @@ export const criarServicoBanco = (
         yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId);
 
         const eventos = yield* Ref.make<ReadonlyArray<FatoParaPublicacao>>([]);
+        const noNivelAtual = vincularNivel(yield* Effect.context<never>());
 
         const criarFato = (
           evento: EventoDominio,
@@ -418,6 +427,7 @@ export const criarServicoBanco = (
             contexto,
             {
               consultas: tx,
+              noNivelAtual,
               registrarEvento: (evento) =>
                 Effect.gen(function* () {
                   const tentativaPublicacaoId = crypto.randomUUID();
@@ -469,7 +479,7 @@ export const criarServicoBanco = (
                         recebimentoOrigem,
                       ),
                     )
-                    .pipe(Effect.mapError(classificarErroBanco));
+                    .pipe(noNivelAtual, Effect.mapError(classificarErroBanco));
                   yield* Ref.update(eventos, (atuais) => [
                     ...atuais,
                     ...filho.eventos,

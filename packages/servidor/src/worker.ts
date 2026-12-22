@@ -125,7 +125,10 @@ const consumirMensagem = (
                 servico: () => null,
               },
               (operacao) =>
-                operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                operacao.pipe(
+                  Effect.provideService(ServicoBanco, banco),
+                  Effect.scoped,
+                ),
             ),
         ),
         {
@@ -140,7 +143,10 @@ const consumirMensagem = (
             servico: () => null,
           },
           (operacao) =>
-            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            operacao.pipe(
+              Effect.provideService(ServicoBanco, banco),
+              Effect.scoped,
+            ),
         ),
         {
           nome: "tutor",
