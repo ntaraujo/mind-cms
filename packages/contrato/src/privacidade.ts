@@ -333,6 +333,10 @@ export class ContextoTitularNecessario extends Error {
   readonly _tag = "ContextoTitularNecessario";
 }
 
+export const verificarTitularAtivoTransacional = rotaTransacaoTitular((base) =>
+  base.input(z.void()).output(z.boolean()),
+);
+
 export const verificarConsentimentoCheckinTransacional = rotaTransacaoTitular(
   (base) =>
     base
