@@ -16,7 +16,7 @@ import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
 import type { FalhaCargaTutor } from "../../modulos/tutor/indexador";
-import type { criarConsumidorIndexacaoTutor } from "./tutor";
+import { IndexacaoEmCurso, type criarConsumidorIndexacaoTutor } from "./tutor";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
   DisputaPreparacaoPublicacao,
@@ -519,13 +519,21 @@ export const registrarRecebimentos = (
                           tentativaAtiva = false;
                         }),
                       ),
-                      Effect.mapError(
-                        (causa) =>
-                          new FalhaRecebimento({
-                            eventoId: evento.id,
-                            causa: { consumidor: nome, erro: causa },
-                          }),
-                      ),
+                      Effect.mapError((causa) => {
+                        const falha = new FalhaRecebimento({
+                          eventoId: evento.id,
+                          causa: { consumidor: nome, erro: causa },
+                        });
+                        return causa instanceof IndexacaoEmCurso
+                          ? new FalhaLoteRecebimentos({
+                              falhas: [falha],
+                              adiarAte: {
+                                origem: "observado",
+                                expiraEm: causa.expiraEm,
+                              },
+                            })
+                          : falha;
+                      }),
                     );
                     if (resultadoBanco.valor === null) {
                       if (exclusao)

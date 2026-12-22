@@ -676,6 +676,7 @@ export const criarServicoBanco = (
                       eq(obrigacoesEvento.estado, "pendente"),
                     ),
                   )
+                  .for("update")
                   .pipe(Effect.map((linhas) => linhas.length === 1)),
               registrarRecebimento: (evento, consumidor) =>
                 Effect.gen(function* () {
