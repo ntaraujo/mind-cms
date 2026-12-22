@@ -23,6 +23,21 @@ export const criarRepositorioProgresso = (
           eq(matriculas.usuarioId, titular.usuarioId),
         ),
       ),
+  lerAula: (aulaId: AulaId) =>
+    db
+      .select({
+        situacao: aulas.situacao,
+        posicaoSegundos: aulas.posicaoSegundos,
+        trechos: aulas.trechos,
+      })
+      .from(aulas)
+      .where(
+        and(
+          eq(aulas.empresaId, titular.empresaId),
+          eq(aulas.usuarioId, titular.usuarioId),
+          eq(aulas.aulaId, aulaId),
+        ),
+      ),
   listarAulas: () =>
     db
       .select()
