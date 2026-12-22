@@ -167,6 +167,7 @@ export const entradaAuditoriaServicoSchema = z.strictObject({
     "empresas.pacoteVigentePorFato",
     "configuracao.atribuicoesRecomendacao",
     "progresso.matriculasRecomendacao",
+    "privacidade.marcadorRecomendacao",
   ]),
 });
 export type EntradaAuditoriaServico = z.infer<
