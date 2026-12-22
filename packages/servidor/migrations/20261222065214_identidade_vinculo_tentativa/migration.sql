@@ -1,5 +1,43 @@
-CREATE ROLE "mind_dispatcher_vinculo";--> statement-breakpoint
-CREATE ROLE "mind_identidade_vinculo";--> statement-breakpoint
+DO $papeis$
+DECLARE
+  nome text;
+BEGIN
+  FOREACH nome IN ARRAY ARRAY['mind_dispatcher_vinculo', 'mind_identidade_vinculo'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = nome) THEN
+      BEGIN
+        IF nome = 'mind_dispatcher_vinculo' THEN
+          CREATE ROLE mind_dispatcher_vinculo LOGIN NOINHERIT NOBYPASSRLS;
+        ELSE
+          CREATE ROLE mind_identidade_vinculo NOLOGIN NOINHERIT NOBYPASSRLS;
+        END IF;
+      EXCEPTION
+        WHEN duplicate_object OR unique_violation THEN
+          IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = nome) THEN
+            RAISE;
+          END IF;
+      END;
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles r
+      WHERE r.rolname = nome
+        AND r.rolcanlogin = (nome = 'mind_dispatcher_vinculo')
+        AND NOT (r.rolinherit OR r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_auth_members m
+          JOIN pg_catalog.pg_roles membro ON membro.oid = m.member
+          WHERE m.member = r.oid
+            OR (m.roleid = r.oid AND NOT (
+              membro.rolname = CURRENT_USER AND membro.rolcreaterole
+              AND m.grantor <> m.member AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+            ))
+        )
+    ) THEN
+      RAISE EXCEPTION 'O papel % tem atributos ou associações incompatíveis com a leitura restrita de vínculo', nome;
+    END IF;
+  END LOOP;
+END;
+$papeis$;--> statement-breakpoint
 ALTER TABLE "obrigacoes_evento" ADD COLUMN "prova_vinculo" text;--> statement-breakpoint
 CREATE POLICY "recibo_ler_vinculo" ON "eventos_recebidos" AS PERMISSIVE FOR SELECT TO "mind_identidade_vinculo" USING ("eventos_recebidos"."empresa_id" = current_setting('app.empresa_id', true) and "eventos_recebidos"."id" = current_setting('app.vinculo_evento', true) and "eventos_recebidos"."consumidor" = current_setting('app.vinculo_consumidor', true));--> statement-breakpoint
 CREATE POLICY "saida_vinculo" ON "eventos_saida" AS PERMISSIVE FOR SELECT TO "mind_identidade_vinculo" USING ("eventos_saida"."id" = current_setting('app.vinculo_evento', true) and "eventos_saida"."empresa_id" = current_setting('app.empresa_id', true));--> statement-breakpoint
