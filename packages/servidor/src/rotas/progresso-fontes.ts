@@ -41,9 +41,8 @@ export const criarFontesProgresso = (
     }).pipe(Effect.map(({ aula }) => projetarAula(aula)));
   return {
     aulaPublicada: (_contexto, aulaId) => lerAula(aulaId),
-    curso: (_contexto, origem) =>
+    curso: (_contexto, cursoId) =>
       Effect.gen(function* () {
-        const cursoId = typeof origem === "string" ? origem : origem.cursoId;
         const { curso } = yield* Effect.tryPromise({
           try: (signal) => conteudo.curso({ cursoId }, { signal }),
           catch: (causa) =>
@@ -60,23 +59,12 @@ export const criarFontesProgresso = (
               }),
             }),
         });
-        const aulas = yield* Effect.forEach(
-          curso.modulos.flatMap((modulo) => modulo.aulas),
-          (resumo) =>
-            Effect.gen(function* () {
-              if (resumo.tipo !== "video") {
-                const { id, tipo, duracaoMinutos } = resumo;
-                return { id, tipo, duracaoMinutos };
-              }
-              if (
-                typeof origem !== "string" &&
-                origem.aula.id === resumo.id &&
-                origem.aula.tipo === "video"
-              )
-                return origem.aula;
-              return yield* lerAula(resumo.id);
-            }),
-          { concurrency: "unbounded" },
+        const aulas = curso.modulos.flatMap((modulo) =>
+          modulo.aulas.map(({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
+            tipo === "video"
+              ? { id, tipo, duracaoMinutos, duracaoSegundos }
+              : { id, tipo, duracaoMinutos },
+          ),
         );
         return {
           id: curso.id,
@@ -100,12 +88,7 @@ export const criarFontesProgresso = (
               cause: causa,
             }),
           }),
-      }).pipe(
-        Effect.map(({ curso, aula }) => ({
-          cursoId: curso.id,
-          aula: projetarAula(aula),
-        })),
-      ),
+      }).pipe(Effect.map(({ curso }) => curso.id)),
     verificarVinculo: (_contexto, usuarioId) =>
       Effect.tryPromise({
         try: (signal) =>
