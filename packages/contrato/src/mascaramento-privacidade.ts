@@ -49,10 +49,15 @@ const regexCpf = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g;
 const regexTelefone =
   /(?<![0-9A-Za-z])(?:\+?55[\s.-]?)?(?:\([1-9][0-9]\)|[1-9][0-9])[\s.-]?(?:9[0-9]{4}|[2-5][0-9]{3})[\s.-]?[0-9]{4}(?![0-9A-Za-z])/g;
 
+const atribuicao = String.raw`["']?\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b['"]?[ \t]*[:=][ \t]*`;
+const valorEntreAspas = String.raw`(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]|\\[^\r\n])+')`;
+
 const regexChaves = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----(?:\r?\n[\t A-Za-z0-9+/=]+)+\r?\n-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
-  /["']?\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|senha|password|token|chave)\b['"]?[ \t]*[:=][ \t]*(?:Bearer\s+)?(?:"(?:[^"\\\r\n]|\\[^\r\n])+"|'(?:[^'\\\r\n]|\\[^\r\n])+'|[^\s"']\S*)/gi,
+  new RegExp(String.raw`${atribuicao}(?:Bearer\s+)?${valorEntreAspas}`, "gi"),
+  new RegExp(String.raw`${atribuicao}Bearer\s+[^\s"']\S*`, "gi"),
   /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  new RegExp(String.raw`${atribuicao}[^\s"']\S*`, "gi"),
   /(?<![A-Za-z0-9_])mind_[A-Za-z0-9_-]{9,}/g,
   /(?<![A-Za-z0-9_])mock_[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi,
   /(?<![A-Za-z0-9_-])(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g,
