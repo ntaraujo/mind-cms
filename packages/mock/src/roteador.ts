@@ -750,14 +750,14 @@ export const criarMockComUpload = (
       );
     };
     /** A decisão do catálogo sobre a mídia, lida pela rota de Conteúdo da sessão. */
-    const autorizarMidia = (
+    const consultarCatalogo = (
       contexto: ContextoAutenticado,
-      arquivoId: ArquivoMidiaId,
+      arquivosIds: readonly ArquivoMidiaId[],
     ) =>
       Effect.tryPromise({
         try: (signal) =>
           conteudoDaSessao(contexto).autorizarMidia(
-            { arquivosIds: [arquivoId] },
+            { arquivosIds },
             { signal },
           ),
         catch: (causa) => new AutorizacaoCatalogoIndisponivel({ causa }),
@@ -768,8 +768,15 @@ export const criarMockComUpload = (
             ? causa
             : new AutorizacaoCatalogoIndisponivel({ causa }),
         ),
+        Effect.map((autorizados) => new Set(autorizados)),
+      );
+    const autorizarMidia = (
+      contexto: ContextoAutenticado,
+      arquivoId: ArquivoMidiaId,
+    ) =>
+      consultarCatalogo(contexto, [arquivoId]).pipe(
         Effect.map((autorizados) =>
-          autorizados.includes(arquivoId)
+          autorizados.has(arquivoId)
             ? ("aprovada" as const)
             : ("negada" as const),
         ),
@@ -809,18 +816,20 @@ export const criarMockComUpload = (
     });
     const lerMidia = (
       contexto: ContextoAutenticado,
-      arquivoId: ArquivoMidiaId,
-    ) => {
+    ): Parameters<typeof apresentarAula>[1] => (ids) => Effect.gen(function* () {
+      const autorizados = yield* Effect.cached(consultarCatalogo(contexto, ids));
       const { autenticada: autenticadaDaSessao } = criarDefinidores({
         autenticado: () => contexto,
         chaveApi: () => null,
         servico: resolver.servico,
       });
       const cliente = createRouterClient(
-        midia.criarRotas(autenticadaDaSessao, autorizarMidia),
+        midia.criarRotas(autenticadaDaSessao, (_, id) =>
+          Effect.map(autorizados, (lote) => lote.has(id) ? "aprovada" : "negada"),
+        ),
         { context: { capacidadeServico: null } },
       );
-      return Effect.tryPromise({
+      return (arquivoId: ArquivoMidiaId) => Effect.tryPromise({
         try: (signal) =>
           cliente.pedirUrlLeitura(
             { arquivoId, validadeSegundos: 7200 },
@@ -836,7 +845,7 @@ export const criarMockComUpload = (
         ),
         Effect.map(({ urlLeitura }) => urlLeitura),
       );
-    };
+    });
     const historiaEventos = historiaEventosAoVivo(partida, agendaMetricas);
     const mockEventosAoVivo = criarMockEventosAoVivo(
       definidores,
@@ -1295,7 +1304,7 @@ export const criarMockComUpload = (
                 const proxima = curso.aulas[aula.posicaoNoCurso + 1];
                 const apresentada = yield* apresentarAula(
                   aula.publicada,
-                  (id) => lerMidia(context, id),
+                  lerMidia(context),
                 );
                 return {
                   aula: apresentada,

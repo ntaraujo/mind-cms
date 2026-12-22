@@ -1,8 +1,6 @@
 import {
   contrato,
-  type ArquivoMidiaId,
   type ContextoAutenticado,
-  type FalhaEmissaoMidia,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -30,8 +28,7 @@ export interface DependenciasConteudo {
   readonly resolverPacote: ResolverPacoteConteudo;
   readonly lerMidia: (
     contexto: ContextoAutenticado,
-    arquivoId: ArquivoMidiaId,
-  ) => Effect.Effect<string, FalhaEmissaoMidia>;
+  ) => Parameters<typeof apresentarAula>[1];
 }
 
 interface ErrosConteudo {
@@ -138,7 +135,7 @@ export const criarRotasConteudo = (
           ).pipe(
             Effect.timeout("10 seconds"),
             Effect.flatMap(({ aula, curso, modulo, anterior, proxima }) =>
-              apresentarAula(aula, (id) => lerMidia(context, id)).pipe(
+              apresentarAula(aula, lerMidia(context)).pipe(
                 Effect.map((apresentada) => ({
                   aula: apresentada,
                   curso,
