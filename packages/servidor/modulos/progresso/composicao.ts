@@ -28,7 +28,7 @@ export interface DependenciasComposicaoProgresso {
   readonly curso: DependenciasLeituraProgresso["curso"];
   readonly aulaPublicada: Parameters<typeof criarLerAula>[1];
   readonly limiteVideo: DependenciasLeituraProgresso["limiteVideo"];
-  readonly metaPadrao: DependenciasMeuProgresso["metaPadrao"];
+  readonly configuracaoMeuProgresso: DependenciasMeuProgresso["configuracaoMeuProgresso"];
   readonly origemAula: DependenciasAcoesProgresso["origemAula"];
   readonly conclusao: DependenciasAcoesProgresso["conclusao"];
   readonly aulaReflexao: DependenciasReflexao["aula"];
@@ -58,7 +58,7 @@ export const criarOperacoesProgresso = (
     }),
     meu: criarLerMeuProgresso({
       ...leitura,
-      metaPadrao: dependencias.metaPadrao,
+      configuracaoMeuProgresso: dependencias.configuracaoMeuProgresso,
     }),
     minhasReflexoes: criarLerMinhasReflexoes(leitura),
     paraRecomendacao: criarLerProgressoRecomendacao(dependencias.abrirBanco),

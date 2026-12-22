@@ -105,7 +105,7 @@ export const criarRouter = (
     readonly progresso: Omit<
       Parameters<typeof criarOperacoesProgresso>[0],
       | "limiteVideo"
-      | "metaPadrao"
+      | "configuracaoMeuProgresso"
       | "aulaReflexao"
       | "mascarar"
       | "conclusao"

@@ -13,22 +13,24 @@ import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 
 export interface DependenciasMeuProgresso extends DependenciasLeituraProgresso {
-  readonly metaPadrao: (
+  /** Limite de conclusão do vídeo e meta semanal padrão, numa leitura só. */
+  readonly configuracaoMeuProgresso: (
     contexto: ContextoAutenticado,
-  ) => Effect.Effect<number, FalhaProgresso>;
+  ) => Effect.Effect<
+    { readonly limiteVideo: number; readonly metaPadrao: number },
+    FalhaProgresso
+  >;
 }
 
 export const criarLerMeuProgresso =
-  ({ abrirBanco, curso, limiteVideo, metaPadrao }: DependenciasMeuProgresso) =>
+  ({ abrirBanco, curso, configuracaoMeuProgresso }: DependenciasMeuProgresso) =>
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const limite = yield* limiteVideo(contexto).pipe(
-          Effect.timeout("5 seconds"),
-        );
-        const padrao = yield* metaPadrao(contexto).pipe(
-          Effect.timeout("5 seconds"),
-        );
+        const { limiteVideo: limite, metaPadrao: padrao } =
+          yield* configuracaoMeuProgresso(contexto).pipe(
+            Effect.timeout("5 seconds"),
+          );
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
