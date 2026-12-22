@@ -57,6 +57,8 @@ export const moduloCursoSchema = z.strictObject({
     .array(
       aulaResumoSchema.extend({
         duracaoSegundos: z.int().positive().nullable(),
+        perguntaReflexao: z.string().min(1).nullable(),
+        paragrafoAplicacao: z.string().min(1).nullable(),
       }),
     )
     .min(1)

@@ -160,11 +160,21 @@ export const leitura = (tx: TransacaoComContexto) => {
           posicao: modulo.posicao,
           aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos, blocos }) => {
             const videos = blocos.filter((bloco) => bloco.tipo === "video");
+            const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
+            const paragrafo = blocos
+              .find((bloco) => bloco.tipo === "aplique")
+              ?.conteudo.find((no) => no.tipo === "paragrafo");
             return {
               id,
               titulo,
               tipo,
               duracaoMinutos,
+              perguntaReflexao:
+                reflexao === undefined ? null : reflexao.pergunta,
+              paragrafoAplicacao:
+                paragrafo === undefined
+                  ? null
+                  : paragrafo.trechos.map(({ texto }) => texto).join(""),
               duracaoSegundos:
                 tipo !== "video" || videos.length === 0
                   ? null
