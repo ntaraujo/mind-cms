@@ -120,8 +120,6 @@ export const criarMockBemEstar = (
       conclusoes.set(pessoa, { jornadaId, ocorridoEm, eventoId: evento.id });
     }
   };
-  for (const evento of saida.eventos) consumir(evento);
-
   const momentoPendente = ({
     empresaId,
     usuarioId,
