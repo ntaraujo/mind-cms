@@ -6,6 +6,7 @@ import {
   ConversaTutorNaoEncontrada,
   FalhaArmazenamentoTutor,
   RespostaTutorNaoEncontrada,
+  type VerificarTitularTutor,
 } from "./portas";
 import {
   apagarConversaTutor,
@@ -18,7 +19,7 @@ import {
   listarTrechos,
 } from "./repositorio";
 
-export const camadaArmazenamentoTutor = Layer.effect(
+export const camadaArmazenamentoTutor = (verificar: VerificarTitularTutor) => Layer.effect(
   ArmazenamentoTutor,
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
@@ -44,7 +45,7 @@ export const camadaArmazenamentoTutor = Layer.effect(
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),
       gravarResposta: (contexto, resposta, retencao) =>
-        gravarResposta(contexto, resposta, retencao).pipe(
+        gravarResposta(contexto, resposta, retencao, verificar).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) =>
             causa instanceof ConversaTutorNaoEncontrada
@@ -58,7 +59,7 @@ export const camadaArmazenamentoTutor = Layer.effect(
           Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
         ),
       avaliarResposta: (contexto, respostaId, avaliacao) =>
-        avaliarRespostaTutor(contexto, respostaId, avaliacao).pipe(
+        avaliarRespostaTutor(contexto, respostaId, avaliacao, verificar).pipe(
           Effect.provideService(ServicoBanco, banco),
           Effect.mapError((causa) =>
             causa instanceof RespostaTutorNaoEncontrada
