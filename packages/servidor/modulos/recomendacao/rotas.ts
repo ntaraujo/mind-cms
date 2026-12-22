@@ -415,26 +415,30 @@ export const criarRotasRecomendacao = (
                         ),
                       ),
                     );
-                  const vigente = yield* sessaoVigente();
-                  if (
-                    vigente === null ||
-                    vigente.empresaId !== context.empresaId ||
-                    vigente.usuarioId !== context.usuarioId ||
-                    !vigente.papeis.includes("aluno")
-                  ) {
-                    yield* auditar(
-                      context,
-                      "acesso_negado",
-                      "recomendacao.responderPerfilInicial",
-                    );
-                    return yield* Effect.fail(
-                      vigente === null
-                        ? errors.NAO_AUTENTICADO()
-                        : errors.SEM_PERMISSAO(),
-                    );
-                  }
+                  const exigirSessaoVigente = Effect.gen(function* () {
+                    const vigente = yield* sessaoVigente();
+                    if (
+                      vigente === null ||
+                      vigente.empresaId !== context.empresaId ||
+                      vigente.usuarioId !== context.usuarioId ||
+                      !vigente.papeis.includes("aluno")
+                    ) {
+                      yield* auditar(
+                        context,
+                        "acesso_negado",
+                        "recomendacao.responderPerfilInicial",
+                      );
+                      return yield* Effect.fail(
+                        vigente === null
+                          ? errors.NAO_AUTENTICADO()
+                          : errors.SEM_PERMISSAO(),
+                      );
+                    }
+                  });
+                  yield* exigirSessaoVigente;
                   const fonte = yield* lerFontes();
                   yield* auditarRevisao();
+                  yield* exigirSessaoVigente;
                   return yield* executarPerfil(context, (tx) =>
                     Effect.gen(function* () {
                       yield* protegerTitular(tx);
