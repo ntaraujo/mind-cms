@@ -68,7 +68,7 @@ export const criarConsumidorIndexacaoTutor = (
       const limite = Date.now() + 100_000;
       const leitura = yield* banco.executar(contexto, (tx) =>
         Effect.gen(function* () {
-          if (yield* tx.recebimentoConfirmado(evento, "tutor")) return null;
+          if (!(yield* tx.recebimentoPendente(evento, "tutor"))) return null;
           return yield* vincular(tx)("tutor", (tentativa) =>
             Effect.gen(function* () {
               const fato = yield* autorizar(tx, evento, tentativa);
