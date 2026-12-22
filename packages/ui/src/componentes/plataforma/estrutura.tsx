@@ -156,9 +156,15 @@ export function EstruturaPlataforma({
 
   // No celular a faixa rola: a tela atual fica à vista.
   useEffect(() => {
-    faixa.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    const menu = faixa.current;
+    if (menu === null) return;
+    const observador = new ResizeObserver(() => {
+      menu
+        .querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+    observador.observe(menu);
+    return () => observador.disconnect();
   }, [caminho]);
 
   return (
@@ -195,6 +201,7 @@ export function EstruturaPlataforma({
                     <li key={item.para}>
                       <Link
                         to={item.para}
+                        activeOptions={{ exact: true }}
                         aria-current={ativo ? "page" : undefined}
                         className={cn(
                           itemDaLateral,
@@ -246,6 +253,7 @@ export function EstruturaPlataforma({
                   <li key={item.para} className="shrink-0">
                     <Link
                       to={item.para}
+                      activeOptions={{ exact: true }}
                       aria-current={ativo ? "page" : undefined}
                       onFocus={(evento) =>
                         evento.currentTarget.scrollIntoView({

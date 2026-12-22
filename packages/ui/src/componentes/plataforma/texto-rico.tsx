@@ -183,7 +183,7 @@ export function TextoRicoEditavel({
             onClick={() => {
               if (editor !== null) comando.aplicar(editor);
             }}
-            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pilula text-light transition-colors hover:bg-cinza-300 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-light aria-pressed:bg-light aria-pressed:text-dark"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pilula text-light transition-colors hover:bg-cinza-300 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-light aria-pressed:bg-light aria-pressed:text-dark md:size-10"
           >
             <comando.Icone aria-hidden className="size-4" />
           </button>
@@ -192,7 +192,7 @@ export function TextoRicoEditavel({
       {vazio ? (
         <p
           aria-hidden
-          className="pointer-events-none absolute top-0 left-0 text-corpo text-cinza-200"
+          className="pointer-events-none absolute top-0 left-0 text-corpo text-muted-foreground"
         >
           {textoDeApoio}
         </p>

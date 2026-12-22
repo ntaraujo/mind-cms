@@ -111,6 +111,19 @@ function TelaCursos() {
   const leitura = Route.useLoaderData();
   if (!leitura.ok)
     return <FalhaDaTela titulo="os cursos e jornadas" falha={leitura} />;
+  if (leitura.valor.jornadas.length === 0)
+    return (
+      <div className="flex flex-col gap-8">
+        <CabecalhoPainel
+          titulo="Cursos e jornadas"
+          descricao="O que os alunos veem no catálogo."
+        />
+        <EstadoVazio titulo="Nenhuma jornada cadastrada" nivel="h2">
+          Cada curso pertence a uma jornada. Assim que houver uma jornada no
+          catálogo, você poderá criar o primeiro curso.
+        </EstadoVazio>
+      </div>
+    );
   return (
     <Cursos
       paginasIniciais={leitura.valor.paginas}
