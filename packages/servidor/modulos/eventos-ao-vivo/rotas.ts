@@ -89,6 +89,12 @@ export const criarRotasAoVivo = (
           ),
         ),
       ),
+    ).pipe(
+      // Prazo da operação inteira: ao vencer, falha por prazo (§2.5).
+      Effect.timeoutOrElse({
+        duration: "30 seconds",
+        orElse: () => Effect.fail(new AoVivoPrazo({ operacao: "rota" })),
+      }),
     );
   const executar = <A, E extends Error>(
     errors: Erros,

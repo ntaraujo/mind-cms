@@ -17,7 +17,9 @@ import { Card, CardHeader, CardTitle } from "@/componentes/ui/card";
 import { Label } from "@/componentes/ui/label";
 import { chamar } from "@/contrato/erros";
 import { formatarDataLonga } from "@/lib/formato";
+import { motivoDe } from "@/lib/operacao-tela";
 import { cn } from "@/lib/utils";
+import { useFiltroPrivacidade } from "@/privacidade/filtro";
 import { corDoPilar } from "./pilar";
 
 type Bloco<T extends BlocoAula["tipo"]> = Extract<BlocoAula, { tipo: T }>;
@@ -180,6 +182,7 @@ export function BlocoReflita({
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const { estado, proteger, tentarDeNovo } = useFiltroPrivacidade();
 
   const enviar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -189,8 +192,21 @@ export function BlocoReflita({
     }
     setEnviando(true);
     setErro(null);
+    // A reflexão passa pelo filtro do aparelho antes de sair dele; sem o
+    // filtro, nada é enviado.
+    const protegido = await proteger(texto.trim());
+    if (!protegido.ok) {
+      setEnviando(false);
+      setErro(
+        `Não conseguimos cobrir os dados pessoais do texto, então nada foi enviado: ${motivoDe(protegido.falha)}`,
+      );
+      return;
+    }
     const resultado = await chamar(
-      cliente.progresso.enviarReflexao({ aulaId, texto: texto.trim() }),
+      cliente.progresso.enviarReflexao({
+        aulaId,
+        texto: protegido.valor.texto,
+      }),
     );
     setEnviando(false);
     if (!resultado.ok) {
@@ -249,6 +265,16 @@ export function BlocoReflita({
         <p role="alert" className="min-h-5 text-sm font-bold text-coral">
           {erro}
         </p>
+        {estado.fase === "falhou" ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={tentarDeNovo}
+            className="w-full sm:w-fit"
+          >
+            Preparar o filtro de novo
+          </Button>
+        ) : null}
         <Button
           type="submit"
           variant="secondary"

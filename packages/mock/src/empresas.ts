@@ -99,9 +99,17 @@ export const criarMockEmpresas = (
         Effect.gen(function* () {
           if (!context.papeis.includes("plataforma"))
             return yield* Effect.fail(errors.SEM_PERMISSAO());
-          return [...empresas.values()].sort(
-            (a, b) => a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id),
-          );
+          return [...empresas.values()]
+            .sort(
+              (a, b) =>
+                a.nome.localeCompare(b.nome) || a.id.localeCompare(b.id),
+            )
+            .map(({ id, nome, pacote, retencao }) => ({
+              id,
+              nome,
+              pacote,
+              retencao,
+            }));
         }),
       ),
     ),
@@ -110,12 +118,19 @@ export const criarMockEmpresas = (
         Effect.gen(function* () {
           if (!context.papeis.includes("plataforma"))
             return yield* Effect.fail(errors.SEM_PERMISSAO());
-          const empresa = {
+          const empresa: Empresa = {
             id: empresaIdSchema.parse(crypto.randomUUID()),
-            ...input,
+            nome: input.nome,
+            pacote: input.pacote,
+            retencao: input.retencao,
           };
           empresas.set(empresa.id, empresa);
-          return empresa;
+          return {
+            id: empresa.id,
+            nome: empresa.nome,
+            pacote: empresa.pacote,
+            retencao: empresa.retencao,
+          };
         }),
       ),
     ),
@@ -129,7 +144,10 @@ export const criarMockEmpresas = (
             if (empresa === undefined)
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             empresas.set(input.empresaId, { ...empresa, pacote: input.pacote });
-            return input.pacote;
+            return {
+              jornadas: input.pacote.jornadas,
+              cursos: input.pacote.cursos,
+            };
           }),
         ),
     ),
@@ -146,7 +164,9 @@ export const criarMockEmpresas = (
               ...empresa,
               retencao: input.retencao,
             });
-            return input.retencao;
+            return {
+              conversasTutorDias: input.retencao.conversasTutorDias,
+            };
           }),
         ),
     ),

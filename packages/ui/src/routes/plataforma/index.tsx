@@ -40,7 +40,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/plataforma/")({
   // A tela copia os dados para editar; sem cache, quem volta vê o que mudou.
   gcTime: 0,
-  loader: async ({ context: { cliente } }) => {
+  loader: async ({ context: { cliente, cursosCriados } }) => {
     const jornadas = await lerTodasAsJornadas(cliente);
     if (!jornadas.ok) return jornadas;
     // A primeira página de cada jornada; o resto vem quando a pessoa pede.
@@ -54,11 +54,25 @@ export const Route = createFileRoute("/plataforma/")({
       const pagina = primeiras[indice];
       if (pagina === undefined) continue;
       if (!pagina.ok) return pagina;
-      paginas.push({
-        jornadaId: jornada.id,
-        itens: pagina.valor.itens,
-        proximoCursor: pagina.valor.proximoCursor,
-      });
+      // Um curso criado nesta aba aparece mesmo que caia numa página
+      // seguinte: lemos as páginas da jornada até ele surgir.
+      let itens = pagina.valor.itens;
+      let proximoCursor = pagina.valor.proximoCursor;
+      const faltando = () =>
+        cursosCriados
+          .daJornada(jornada.id)
+          .some((cursoId) => !itens.some((curso) => curso.id === cursoId));
+      while (proximoCursor !== null && faltando()) {
+        const seguinte = await lerPaginaDeCursos(
+          cliente,
+          jornada.id,
+          proximoCursor,
+        );
+        if (!seguinte.ok) return seguinte;
+        itens = [...itens, ...seguinte.valor.itens];
+        proximoCursor = seguinte.valor.proximoCursor;
+      }
+      paginas.push({ jornadaId: jornada.id, itens, proximoCursor });
     }
     return {
       ok: true as const,
@@ -535,7 +549,7 @@ function NovoCurso({
   jornadas: readonly Jornada[];
   jornadaInicial: string | null;
 }) {
-  const { cliente } = Route.useRouteContext();
+  const { cliente, cursosCriados } = Route.useRouteContext();
   const navegar = useNavigate();
   const [jornadaId, setJornadaId] = useState<string | null>(jornadaInicial);
   const [titulo, setTitulo] = useState("");
@@ -579,6 +593,10 @@ function NovoCurso({
       setErro(motivoDaFalha("criar o curso", resultado));
       return;
     }
+    cursosCriados.lembrar(
+      resultado.valor.id,
+      resultado.valor.rascunho.jornadaId,
+    );
     await navegar({
       to: "/plataforma/cursos/$cursoId",
       params: { cursoId: resultado.valor.id },

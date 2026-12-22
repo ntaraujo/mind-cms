@@ -9,16 +9,24 @@ import { ArrowLeft } from "lucide-react";
 import { buttonVariants } from "@/componentes/ui/button";
 import { cn } from "@/lib/utils";
 
+import { TelaErro } from "@/componentes/estados";
 import { PainelTutor } from "@/componentes/tutor";
+import { chamar } from "@/contrato/erros";
 import { EsqueletoTutor } from "@/componentes/esqueletos";
 
 export const Route = createFileRoute("/_aluno/tutor")({
   loader: async ({ context: { cliente } }) => {
     // A conversa mais recente continua; as outras seguem até o prazo de guarda.
-    const {
-      itens: [ultima],
-    } = await cliente.tutor.historico({ limite: 1, cursor: null });
-    return { conversa: ultima === undefined ? null : ultima };
+    const historico = await chamar(
+      cliente.tutor.historico({ limite: 1, cursor: null }),
+    );
+    // A falha da leitura chega à tela como valor, com a causa.
+    if (!historico.ok) return { ok: false, erro: historico.erro } as const;
+    const [ultima] = historico.valor.itens;
+    return {
+      ok: true,
+      conversa: ultima === undefined ? null : ultima,
+    } as const;
   },
   head: () => ({ meta: [{ title: "Tutor · Trilhas" }] }),
   pendingComponent: EsqueletoTutor,
@@ -53,7 +61,19 @@ function Voltar() {
 }
 
 function TelaTutor() {
-  const { conversa } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  if (!dados.ok) return <TelaErro error={dados.erro} />;
+  return <Tutor conversa={dados.conversa} />;
+}
+
+function Tutor({
+  conversa,
+}: {
+  conversa: Extract<
+    (typeof Route)["types"]["loaderData"],
+    { ok: true }
+  >["conversa"];
+}) {
   const { cliente } = Route.useRouteContext();
   // A conversa ocupa a altura da tela e rola por dentro, como num chat. No
   // celular é tela cheia, com a caixa de texto colada no fim da tela.

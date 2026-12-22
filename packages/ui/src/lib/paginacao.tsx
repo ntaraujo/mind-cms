@@ -4,6 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import type { CursorPagina } from "@mind/contrato";
 
 import { Button } from "@/componentes/ui/button";
+import { motivoDaFalha, type Resultado } from "@/lib/chamada";
 
 /** Quantos itens cada página pede nas listas do aluno. */
 export const TAMANHO_PAGINA = 20;
@@ -15,12 +16,13 @@ export interface Pagina<T> {
 
 /**
  * Uma lista que começa com a primeira página e cresce com "Carregar mais".
- * `buscar` pede a página que continua do cursor; a falha fica visível e
- * a pessoa tenta de novo pelo mesmo botão.
+ * `buscar` pede a página que continua do cursor e devolve o resultado como
+ * valor; a falha fica visível, com a causa, e a pessoa tenta de novo pelo
+ * mesmo botão.
  */
 export const usePaginas = <T,>(
   primeira: Pagina<T>,
-  buscar: (cursor: CursorPagina) => Promise<Pagina<T>>,
+  buscar: (cursor: CursorPagina) => Promise<Resultado<Pagina<T>>>,
 ) => {
   const [itens, setItens] = useState<readonly T[]>(primeira.itens);
   const [cursor, setCursor] = useState(primeira.proximoCursor);
@@ -31,18 +33,15 @@ export const usePaginas = <T,>(
     if (cursor === null) return;
     setCarregando(true);
     setErro(null);
-    const [resultado, falha] = await buscar(cursor).then(
-      (pagina) => [pagina, null] as const,
-      (causa: unknown) => [null, causa] as const,
-    );
+    const resultado = await buscar(cursor);
     setCarregando(false);
-    if (resultado === null) {
-      console.error("Carregar mais", falha);
-      setErro("Não conseguimos carregar mais agora. Tente de novo.");
+    if (!resultado.ok) {
+      setErro(motivoDaFalha("carregar mais", resultado));
       return;
     }
-    setItens((atuais) => [...atuais, ...resultado.itens]);
-    setCursor(resultado.proximoCursor);
+    const pagina = resultado.valor;
+    setItens((atuais) => [...atuais, ...pagina.itens]);
+    setCursor(pagina.proximoCursor);
   };
 
   /** Recomeça da primeira página, depois de algo que muda a lista inteira. */

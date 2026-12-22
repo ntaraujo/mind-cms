@@ -11,6 +11,7 @@ import { Card } from "@/componentes/ui/card";
 import { chamar } from "@/contrato/erros";
 import { sessaoAcontecendo } from "@/lib/eventos";
 import { formatarHora } from "@/lib/formato";
+import { resultadoDe } from "@/lib/operacao-tela";
 import { destinoDaConta } from "@/lib/papeis";
 
 /**
@@ -36,12 +37,17 @@ export const Route = createFileRoute("/sala")({
   loader: async ({ context: { cliente, acesso } }) => {
     // A falha da sessão chega à tela como valor, no lugar das sessões.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const agenda = await cliente.eventosAoVivo.agenda({});
-    const detalhes = await Promise.all(
-      agenda.map((evento) =>
-        cliente.eventosAoVivo.detalhe({ eventoId: evento.id }),
-      ),
-    );
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(async () => {
+      const agenda = await cliente.eventosAoVivo.agenda({});
+      return Promise.all(
+        agenda.map((evento) =>
+          cliente.eventosAoVivo.detalhe({ eventoId: evento.id }),
+        ),
+      );
+    });
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const detalhes = leitura.valor;
     return {
       ok: true,
       sessoes: detalhes.flatMap((evento) =>

@@ -25,16 +25,19 @@ import { Switch } from "@/componentes/ui/switch";
 import { chamar } from "@/contrato/erros";
 import { juntarAoCatalogo } from "@/lib/catalogo";
 import { formatarDataLonga, formatarDiaEHora } from "@/lib/formato";
+import { executar as executarChamada } from "@/lib/chamada";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
 import { EsqueletoConfiguracoes } from "@/componentes/esqueletos";
 import { TelaErro } from "@/componentes/estados";
+import { resultadoDe } from "@/lib/operacao-tela";
 
 export const Route = createFileRoute("/_aluno/privacidade")({
   loader: async ({ context: { cliente, acesso } }) => {
     // Sem a sessão, o layout do aluno mostra a falha no lugar desta tela.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
-    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
-      await Promise.all([
+    // A falha de qualquer leitura chega à tela como valor, com a causa.
+    const leitura = await resultadoDe(() =>
+      Promise.all([
         cliente.privacidade.minhaPrivacidade(),
         cliente.privacidade.meusPedidos({
           limite: TAMANHO_PAGINA,
@@ -44,7 +47,11 @@ export const Route = createFileRoute("/_aluno/privacidade")({
         cliente.notificacoes.preferencias(),
         cliente.recomendacao.inicio(),
         cliente.conteudo.catalogo(),
-      ]);
+      ]),
+    );
+    if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
+    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
+      leitura.valor;
     return {
       ok: true,
       perfil: acesso.perfil,
@@ -168,7 +175,12 @@ function PrivacidadeCarregada({
   } = carga;
   const { cliente } = Route.useRouteContext();
   const listaPedidos = usePaginas(pedidos, (cursor) =>
-    cliente.privacidade.meusPedidos({ limite: TAMANHO_PAGINA, cursor }),
+    executarChamada((signal) =>
+      cliente.privacidade.meusPedidos(
+        { limite: TAMANHO_PAGINA, cursor },
+        { signal },
+      ),
+    ),
   );
   const router = useRouter();
   const [ocupado, setOcupado] = useState<string | null>(null);
