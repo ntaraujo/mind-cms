@@ -34,8 +34,7 @@ export interface DependenciasFilaCompartilhada {
   readonly banco: BancoComContexto;
   readonly fila: Pick<Queue<CorpoFilaCompartilhada>, "send">;
   readonly consumidores: ConsumidoresWorker;
-  readonly aposCommit: Parameters<typeof registrarRecebimentos>[2];
-  readonly despertar: Parameters<typeof registrarRecebimentos>[3];
+  readonly despertar: Parameters<typeof registrarRecebimentos>[2];
   readonly enviarWebhook: EnviarWebhook;
   readonly falhasPublicacao: ReturnType<
     typeof criarReceptorDesfechos
@@ -55,7 +54,6 @@ export const criarConsumidorFilaCompartilhada = ({
   banco,
   fila,
   consumidores,
-  aposCommit,
   despertar,
   enviarWebhook,
   falhasPublicacao,
@@ -80,7 +78,6 @@ export const criarConsumidorFilaCompartilhada = ({
     registrarRecebimentos(
       [mensagem.body],
       consumidores,
-      aposCommit,
       despertar,
       (evento) => publicarEntregas(banco, fila, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));

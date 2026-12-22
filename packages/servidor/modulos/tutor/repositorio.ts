@@ -3,7 +3,6 @@ import {
   conversaTutorIdSchema,
   eventoDominioIdSchema,
   respostaTutorIdSchema,
-  usuarioIdSchema,
   type AulaId,
   type AvaliacaoTutor,
   type ContextoAutenticado,
@@ -548,14 +547,7 @@ export const fecharIndicePublicacao = (transacao: TransacaoComContexto) =>
         set_config('app.tutor_indexar_tipo', ${""}, true),
         set_config('app.tutor_indexar_fonte', ${""}, true)`);
 
-const usuarioSistema = usuarioIdSchema.parse("sistema");
-
-export const apagarConversaExpirada = (registro: AgendamentoRetencaoTutor) =>
-  Effect.gen(function* () {
-    const banco = yield* ServicoBanco;
-    yield* banco.executar(
-      { empresaId: registro.empresaId, usuarioId: usuarioSistema },
-      ({ consultas }) =>
+export const apagarConversaExpirada = ({consultas}:TransacaoComContexto,registro: AgendamentoRetencaoTutor) =>
         Effect.gen(function* () {
           yield* consultas.execute(sql`select
           set_config('app.tutor_expirar_usuario', ${registro.usuarioId}, true),
@@ -570,6 +562,4 @@ export const apagarConversaExpirada = (registro: AgendamentoRetencaoTutor) =>
                 eq(tutorConversas.expiraEm, registro.expiraEm),
               ),
             );
-        }).pipe(Effect.timeout("30 seconds")),
-    );
-  });
+        }).pipe(Effect.timeout("30 seconds"));
