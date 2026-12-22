@@ -3,6 +3,7 @@ import {
   apresentarTrechoTutor,
   contrato,
   conversaTutorIdSchema,
+  perguntasTutorPorMinuto,
   respostaTutorIdSchema,
   textoTutorCrise,
   textoTutorSemBase,
@@ -71,8 +72,6 @@ export type HistoricoTutorMock = Map<
   Map<ConversaTutorId, ConversaEmMemoria>
 >;
 
-// Igual ao servidor: o rate limit nativo do Worker libera 10 por minuto.
-const limitePorMinuto = 10;
 const janelaMs = 60 * 1_000;
 const maximoTemporizadorMs = 2_147_483_647;
 
@@ -396,7 +395,7 @@ export const criarRotasTutorMock = (
             : registradas.filter((quando) => agora - quando < janelaMs);
         const renovaEm = (contadas: readonly number[]) =>
           new Date(Math.min(...contadas) + janelaMs).toISOString();
-        if (naJanela.length >= limitePorMinuto) {
+        if (naJanela.length >= perguntasTutorPorMinuto) {
           yield* emitir({
             tipo: "etapa",
             fase: estado.fase,
@@ -407,7 +406,7 @@ export const criarRotasTutorMock = (
             medicao: {
               situacao: "disponivel",
               usadas: naJanela.length,
-              limite: limitePorMinuto,
+              limite: perguntasTutorPorMinuto,
               renovaEm: renovaEm(naJanela),
             },
           });
@@ -424,14 +423,14 @@ export const criarRotasTutorMock = (
         yield* emitir({
           tipo: "etapa",
           fase: estado.fase,
-          mensagem: `Pergunta ${contadas.length} de ${limitePorMinuto} no último minuto.`,
+          mensagem: `Pergunta ${contadas.length} de ${perguntasTutorPorMinuto} no último minuto.`,
         });
         yield* emitir({
           tipo: "uso",
           medicao: {
             situacao: "disponivel",
             usadas: contadas.length,
-            limite: limitePorMinuto,
+            limite: perguntasTutorPorMinuto,
             renovaEm: renovaEm(contadas),
           },
         });

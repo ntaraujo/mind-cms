@@ -36,6 +36,7 @@ import {
   type TrechoRespostaTutor,
   limitePerguntaTutor,
   limiteRespostaHistoricoTutor,
+  perguntasTutorPorMinuto,
   turnosHistoricoTutor,
 } from "@mind/contrato";
 
@@ -580,7 +581,7 @@ export function PainelTutor({
     }
     if (mensagem.causa === "limite_de_uso") {
       setTrocas((atuais) => atuais.filter((troca) => troca.chave !== chave));
-      setTexto(pergunta);
+      setTexto((rascunho) => (rascunho === "" ? pergunta : rascunho));
       setLimiteEsgotado(true);
       return;
     }
@@ -793,8 +794,7 @@ export function PainelTutor({
               ? "Elas voltam a liberar em até um minuto."
               : uso.medicao.situacao === "indisponivel"
                 ? "A medição de uso está indisponível."
-                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}{" "}
-            Sua pergunta ficou na caixa.
+                : `A próxima libera às ${formatarHora(uso.medicao.renovaEm)}.`}
           </p>
         ) : null}
         {estado.fase === "falhou" ? (
@@ -831,6 +831,7 @@ export function PainelTutor({
             id={idCampo}
             value={texto}
             maxLength={limitePerguntaTutor}
+            readOnly={fase === "protegendo"}
             rows={1}
             onChange={(evento) => setTexto(evento.target.value)}
             onKeyDown={(evento) => {
@@ -874,6 +875,9 @@ export function PainelTutor({
             </div>
           </div>
         </form>
+        <p className="text-xs text-muted-foreground">
+          Limite: {perguntasTutorPorMinuto} perguntas por minuto.
+        </p>
       </div>
 
       <Dialog open={apagando} onOpenChange={setApagando}>
