@@ -116,7 +116,7 @@ const emitirRespostaFixa = (
     return { desfecho, trechos: [trecho] } satisfies ResultadoResposta;
   });
 
-/** Pela busca vetorial, só os primeiros depois do reranqueamento seguem. */
+const limiarRelevanciaChat = 0.21;
 const mantidosPelaBusca = 5;
 
 const semBase = (
@@ -200,13 +200,17 @@ const escolherContexto = (
     });
     yield* marcar("reranqueamento");
     const ordenados = yield* modelos.reordenar(pergunta, proximos.candidatos);
+    const mantidos = ordenados
+      .filter(({ score }) => score >= limiarRelevanciaChat)
+      .slice(0, mantidosPelaBusca)
+      .map(({ candidato }) => candidato);
     yield* publicar({
       tipo: "etapa",
       fase: "reranqueamento",
-      mensagem: `Ordenei os trechos por relevância e fiquei com os ${Math.min(mantidosPelaBusca, ordenados.length)} primeiros.`,
+      mensagem: `Ordenei os trechos por relevância. Trechos selecionados: ${mantidos.length}.`,
     });
     return {
-      mantidos: ordenados.slice(0, mantidosPelaBusca),
+      mantidos,
       porChave: proximos.porChave,
     };
   });
