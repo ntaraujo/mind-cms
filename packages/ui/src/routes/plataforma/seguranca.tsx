@@ -195,7 +195,7 @@ function Seguranca({
     return (
       <div className="flex flex-col gap-8">
         {cabecalho}
-        {seletor}
+        {empresas.length === 0 ? null : seletor}
         <div className="flex flex-col items-start gap-3 rounded-cartao bg-card p-6">
           <ShieldCheck aria-hidden className="size-6" />
           <p className="font-bold">
