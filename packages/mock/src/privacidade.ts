@@ -64,6 +64,15 @@ const pedidoDemo: PedidoTitular = {
   atendidoEm: null,
   atendidoPor: null,
 };
+const projetarConsentimento = (registro: Consentimento) => ({
+  id: registro.id,
+  empresaId: registro.empresaId,
+  usuarioId: registro.usuarioId,
+  finalidade: registro.finalidade,
+  decisao: registro.decisao,
+  registradoEm: registro.registradoEm,
+});
+
 const consentimentoDemo: Consentimento = {
   id: consentimentoIdSchema.parse("consentimento-privacidade-demo"),
   empresaId: empresaDemo,
@@ -518,7 +527,7 @@ export const criarMockPrivacidade = (
               if (!consumirTitular(capacidade))
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
               consentimentos.set(registro.id, registro);
-              return registro;
+              return projetarConsentimento(registro);
             }),
           ),
         ),
@@ -865,7 +874,7 @@ export const criarMockPrivacidade = (
       const decisoes = [...consentimentos.values()].filter(doTitular).reverse();
       for (const decisao of decisoes) {
         if (ultimas.has(decisao.finalidade)) continue;
-        ultimas.set(decisao.finalidade, decisao);
+        ultimas.set(decisao.finalidade, projetarConsentimento(decisao));
       }
       return { consentimentos: [...ultimas.values()] };
     }),
