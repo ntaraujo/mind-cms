@@ -25,7 +25,6 @@ import type {
   TransacaoComContexto,
 } from "../../src/banco/servico";
 import { arquivosMidia } from "./schema";
-import type { decodificarCredenciaisR2 } from "./r2";
 
 export class MidiaNaoEncontrada extends Data.TaggedError(
   "MidiaNaoEncontrada",
@@ -48,12 +47,6 @@ export class FalhaR2 extends Data.TaggedError("FalhaR2")<{
     | {
         readonly origem: "resposta" | "metadados";
         readonly causa: Redacted.Redacted<Error>;
-      }
-    | {
-        readonly origem: "configuracao";
-        readonly causa: Redacted.Redacted<
-          Effect.Error<ReturnType<typeof decodificarCredenciaisR2>>
-        >;
       }
     | {
         readonly origem: "assinatura";

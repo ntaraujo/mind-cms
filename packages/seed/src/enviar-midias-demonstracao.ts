@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { BunRuntime } from "@effect/platform-bun";
 import { Cause, Console, Data, Effect, Redacted } from "effect";
 
-import { prepararEnvioMidiaLocal } from "../../servidor/src/carga/midia-local";
+import { prepararEnvioMidiaLocal } from "../../servidor/src/index";
 import { lerMidiasDemonstracao, obrigatoria } from "./carga-demonstracao";
 
 // Envia ao R2 os vídeos e as legendas que o manifesto MIND_DEMO_MIDIAS lista,
@@ -62,7 +62,7 @@ const enviar = Effect.gen(function* () {
         etapa: Cause.isTimeoutError(causa) ? "prazo" : "envio",
         causa: Redacted.make(causa),
       });
-    const url = yield* assinar(id, nome).pipe(Effect.mapError(falhaEnvio));
+    const url = yield* assinar(id, nome, tipo).pipe(Effect.mapError(falhaEnvio));
     const resposta = yield* Effect.tryPromise((signal) =>
       fetch(url, {
         method: "PUT",
