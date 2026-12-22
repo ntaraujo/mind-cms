@@ -53,7 +53,14 @@ export const moduloCursoSchema = z.strictObject({
   id: moduloIdSchema,
   posicao: z.int().positive(),
   titulo: z.string().min(1),
-  aulas: z.array(aulaResumoSchema).min(1).readonly(),
+  aulas: z
+    .array(
+      aulaResumoSchema.extend({
+        duracaoSegundos: z.int().positive().nullable(),
+      }),
+    )
+    .min(1)
+    .readonly(),
 });
 export type ModuloCurso = z.infer<typeof moduloCursoSchema>;
 

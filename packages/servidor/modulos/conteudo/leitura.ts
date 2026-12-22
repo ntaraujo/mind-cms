@@ -154,12 +154,22 @@ export const leitura = (tx: TransacaoComContexto) => {
           id: modulo.id,
           titulo: modulo.titulo,
           posicao: modulo.posicao,
-          aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos }) => ({
-            id,
-            titulo,
-            tipo,
-            duracaoMinutos,
-          })),
+          aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos, blocos }) => {
+            const videos = blocos.filter((bloco) => bloco.tipo === "video");
+            return {
+              id,
+              titulo,
+              tipo,
+              duracaoMinutos,
+              duracaoSegundos:
+                tipo !== "video" || videos.length === 0
+                  ? null
+                  : videos.reduce(
+                      (total, video) => total + video.duracaoSegundos,
+                      0,
+                    ),
+            };
+          }),
         }),
       );
       const aulas = [...modulos.values()].flatMap(({ modulo, aulas }) =>

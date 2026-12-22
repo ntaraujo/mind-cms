@@ -60,6 +60,20 @@ export interface AulaCatalogo {
   readonly roteiro: readonly string[];
 }
 
+export const resumoNoModulo = ({ publicada }: AulaCatalogo) => {
+  const videos = publicada.blocos.filter((bloco) => bloco.tipo === "video");
+  return {
+    id: publicada.id,
+    titulo: publicada.titulo,
+    tipo: publicada.tipo,
+    duracaoMinutos: publicada.duracaoMinutos,
+    duracaoSegundos:
+      publicada.tipo !== "video" || videos.length === 0
+        ? null
+        : videos.reduce((total, video) => total + video.duracaoSegundos, 0),
+  };
+};
+
 export interface CursoCatalogo {
   readonly slug: string;
   /** Posição sugerida do curso dentro da jornada. */
@@ -513,7 +527,7 @@ const montarCurso = (
     const modulos = yield* Effect.forEach(titulosModulos, (titulo, indice) =>
       Effect.gen(function* () {
         const daqui = aulas.filter((aula) => aula.moduloPosicao === indice + 1);
-        const [primeira, ...resto] = daqui.map((aula) => aula.resumo);
+        const [primeira, ...resto] = daqui.map(resumoNoModulo);
         return {
           id: moduloIdSchema.parse(`modulo-${slug}-${indice + 1}`),
           posicao: indice + 1,
@@ -650,7 +664,7 @@ export const carregarCatalogo = (
                 ...modulo.aulas,
                 ...novas
                   .filter((aula) => aula.moduloId === modulo.id)
-                  .map((aula) => aula.resumo),
+                  .map(resumoNoModulo),
               ],
             })),
             totalAulas: aulas.length,
