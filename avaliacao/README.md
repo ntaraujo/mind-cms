@@ -14,7 +14,7 @@ indexado e alunos fictícios autenticados. A configuração usa estas variáveis
 | `MIND_AVALIACAO_VERSAO_PROMPT`   | Identificador da versão do prompt                                                          |
 | `MIND_AVALIACAO_VERSAO_REGRA`    | Identificador da versão das regras                                                         |
 | `MIND_AVALIACAO_VERSAO_CONTEUDO` | Identificador da versão do conteúdo                                                        |
-| `MIND_AVALIACAO_TUTOR_MODELO`    | Modelo configurado no Tutor                                                                |
+| `MIND_AVALIACAO_TUTOR_MODELO`    | `@cf/google/gemma-4-26b-a4b-it` para o Tutor atual; identifica o gerador no relatório         |
 | `MIND_AVALIACAO_JUIZ_CONTA`      | ID da conta Cloudflare de desenvolvimento                                                  |
 | `MIND_AVALIACAO_JUIZ_CHAVE`      | Token de API Cloudflare de desenvolvimento para Workers AI                                 |
 
