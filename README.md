@@ -31,12 +31,18 @@ cd mind-cms
 bun --version
 bun install --frozen-lockfile
 bun run typecheck
-bun run --cwd packages/ui dev
+bun run demo:local
 ```
 
-Abra [localhost:3000](http://localhost:3000/) e confira a tela de entrada. Para entrar, use somente credenciais específicas do mock, se fornecidas por e-mail. Mantenha as credenciais do ambiente hospedado restritas à demonstração HTTPS.
+Quando o terminal pedir, escolha uma **senha fictícia e descartável de 8 a 128 caracteres**. A digitação fica oculta. Abra o endereço exibido, normalmente [127.0.0.1:3000](http://127.0.0.1:3000/). Entre com a senha que escolheu e um dos e-mails fictícios abaixo. Saia da conta para trocar de perfil.
 
-O [ambiente de desenvolvimento](packages/ui/.env.development) já seleciona `VITE_CONTRATO=mock`. O navegador lê o [acervo fictício](packages/seed/conteudo/) em memória; recarregar a página reinicia a demonstração. Dispensa banco, conta Cloudflare e chaves de IA.
+| Perfil                    | E-mail fictício                 |
+| ------------------------- | ------------------------------- |
+| Marina · Aluno            | `marina.duarte@lumen.example`   |
+| Renata · Admin da empresa | `renata.azevedo@lumen.example`  |
+| Laura · Plataforma        | `laura.nascimento@mind.example` |
+
+A senha vale para os três perfis desta execução local. Recarregar a página reinicia o [acervo fictício](packages/seed/conteudo/) e a sessão em memória na aba. Para escolher outra senha, encerre com `Ctrl+C` e execute `bun run demo:local` novamente. O mock dispensa banco, conta Cloudflare e chaves de IA.
 
 **Servidor real.** O mock usa busca lexical por cursos e respostas simuladas. Para avaliar autorização no banco, persistência, eventos e geração com IA, use a demonstração hospedada. Para reproduzir a infraestrutura em conta própria, siga o [guia de deploy](docs/deploy.md) para preparar Neon, recursos Cloudflare, segredos, migrations e carga. A [recriação do banco local](docs/carga-demonstracao.md) é destrutiva e também usa serviços externos.
 

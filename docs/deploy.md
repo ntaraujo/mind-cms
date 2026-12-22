@@ -1,16 +1,16 @@
 # Como reproduzir e publicar o Mind CMS
 
-Base conferida: `539d5222`. Parta do [README](../README.md) e escolha **um** percurso. Use somente dados fictícios e recursos sob seu controle. Para avaliar a publicação existente, peça a URL e os acessos pelo canal privado da entrega e siga o [pré-voo](preflight-release.md).
+Base conferida para servidor e publicação: `539d5222`. Para o mock local, use a versão com `demo:local` da [#281](https://github.com/ntaraujo/mind-cms/issues/281). Parta do [README](../README.md) e escolha **um** percurso. Use somente dados fictícios e recursos sob seu controle. Para avaliar a publicação existente, peça a URL e os acessos pelo canal privado da entrega e siga o [pré-voo](preflight-release.md).
 
 | Objetivo                   | Caminho                                        | Primeiro insumo externo                                                                  |
 | -------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Conhecer a interface       | Mock na aba                                    | Acesso fictício do mock ao chegar a `/entrar`                                            |
+| Conhecer a interface       | Mock na aba                                    | Internet para instalar as dependências                                                   |
 | Desenvolver com o servidor | Alchemy dev e PostgreSQL isolado               | Cluster com pgvector e segredos locais; a carga completa também acessa R2 e Workers AI   |
 | Publicar uma cópia própria | Neon → Cloudflare → mídias → carga → validação | Projeto novo no Neon e conta Cloudflare habilitada para os recursos da [stack](stack.md) |
 
 ## Preparar o código
 
-Na raiz de um clone limpo, registre o SHA. Para comparar com este guia, use a revisão indicada acima. Comandos em PowerShell; instale o Bun indicado em `package.json`.
+Na raiz de um clone limpo, registre o SHA. Comandos em PowerShell; instale o Bun indicado em `package.json`.
 
 ```powershell
 git rev-parse HEAD
@@ -24,10 +24,16 @@ Esperado nesta base: Bun 1.4.4, sete projetos e zero erros. Injete variáveis no
 ## Mock
 
 ```powershell
-bun run --cwd packages/ui dev
+bun run demo:local
 ```
 
-Abra `http://localhost:3000/`. `packages/ui/.env.development` seleciona `VITE_CONTRATO=mock`. A aba monta o acervo e o estado em memória; recarregar reinicia a simulação. O clone inclui os arquivos de mídia e os resumos das credenciais fictícias em `packages/mock/src/dados/contas.ts`. Para entrar, obtenha o par de acesso do perfil pelo canal privado. As senhas definidas na carga PostgreSQL só valem para aquela instalação.
+Digite uma senha fictícia descartável de 8 a 128 caracteres no prompt oculto. Use uma senha exclusiva para essa execução: quem tem acesso ao navegador consegue ler os hashes do mock. O Vite escuta apenas em `127.0.0.1`. Abra o endereço exibido, normalmente `http://127.0.0.1:3000/`, e entre com a senha escolhida e um destes e-mails fictícios:
+
+- **Marina · Aluno**: `marina.duarte@lumen.example`
+- **Renata · Admin da empresa**: `renata.azevedo@lumen.example`
+- **Laura · Plataforma**: `laura.nascimento@mind.example`
+
+Saia para trocar de perfil. Recarregar reinicia a sessão e os dados em memória na aba. Para escolher outra senha, encerre com `Ctrl+C` e repita o comando. O mock simula o Tutor e usa busca lexical. Para avaliar persistência, autorização no banco e IA real, use o servidor. A senha local vale apenas nesta demo.
 
 Para integração HTTP isolada, `bun run packages/seed/src/mock-http-local.ts` expõe RPC e mídia em `http://127.0.0.1:8788`; reiniciar o processo recria o estado. A UI em modo `servidor` procura `/rpc` na própria origem. Subir o mock HTTP em outra porta, por si só, mantém o cliente da aba inalterado.
 
