@@ -55,8 +55,11 @@ export const criarRotasProgresso = (
       ({ context, input: { aulaId, ...pagina } }) =>
         executar(operacoes.minhasReflexoes(context, aulaId, pagina)),
     ),
-    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context }) =>
-      executar(operacoes.paraRecomendacao(context)),
+    paraRecomendacao: autenticada(p.paraRecomendacao).handler(
+      ({ context, signal }) =>
+        Effect.runPromise(noContrato(operacoes.paraRecomendacao(context)), {
+          signal,
+        }),
     ),
     doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
       executar(operacoes.doAluno(context, input.usuarioId)),
