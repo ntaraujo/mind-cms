@@ -398,7 +398,7 @@ function EditorAula({
             value={titulo}
             placeholder="Título da aula"
             onChange={(evento) => setTitulo(evento.target.value)}
-            className="w-full resize-none bg-transparent text-titulo-2 text-balance outline-none [field-sizing:content] placeholder:text-cinza-200 md:text-titulo-1"
+            className="w-full resize-none bg-transparent text-titulo-2 text-balance outline-none [field-sizing:content] placeholder:text-cinza-200 max-md:min-h-11 md:text-titulo-1"
           />
           <div className="flex flex-wrap items-center gap-2 pb-6">
             {aula.rascunho.tipo === "ao_vivo" ? (
@@ -420,7 +420,7 @@ function EditorAula({
                     role="radio"
                     aria-checked={tipo === opcao}
                     onClick={() => setTipo(opcao)}
-                    className="h-9 cursor-pointer rounded-pilula px-4 text-sm font-bold text-muted-foreground aria-checked:bg-dark aria-checked:text-light"
+                    className="h-11 cursor-pointer rounded-pilula px-4 text-sm font-bold text-muted-foreground aria-checked:bg-dark aria-checked:text-light md:h-9"
                   >
                     {opcao === "texto" ? "Leitura" : "Vídeo"}
                   </button>
@@ -708,7 +708,7 @@ function BarraDoEditor({
 function Inseridor({ aoEscolher }: { aoEscolher: (tipo: TipoBloco) => void }) {
   const [aberto, setAberto] = useState(false);
   return (
-    <div className="group/inserir relative flex h-8 items-center justify-center">
+    <div className="group/inserir relative flex items-center justify-center">
       <span
         aria-hidden
         className="absolute inset-x-0 top-1/2 h-px bg-transparent transition-colors group-hover/inserir:bg-cinza-100 group-has-[[data-state=open]]/inserir:bg-cinza-100"
@@ -716,7 +716,7 @@ function Inseridor({ aoEscolher }: { aoEscolher: (tipo: TipoBloco) => void }) {
       <Popover open={aberto} onOpenChange={setAberto}>
         <PopoverTrigger
           aria-label="Inserir bloco aqui"
-          className="relative grid size-8 cursor-pointer place-items-center rounded-redondo bg-background text-muted-foreground opacity-0 transition-opacity group-hover/inserir:opacity-100 hover:bg-dark hover:text-light focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-dark data-[state=open]:text-light data-[state=open]:opacity-100 max-md:opacity-60"
+          className="relative grid size-11 cursor-pointer place-items-center rounded-redondo bg-background text-muted-foreground opacity-0 transition-opacity group-hover/inserir:opacity-100 hover:bg-dark hover:text-light focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-dark data-[state=open]:text-light data-[state=open]:opacity-100 max-md:opacity-60 md:size-8"
         >
           <Plus aria-hidden className="size-4" />
         </PopoverTrigger>
@@ -825,7 +825,7 @@ function BlocoNaTela({
             <button
               type="button"
               aria-label={`Opções do bloco ${descricao.rotulo}`}
-              className="ml-auto grid size-8 cursor-pointer place-items-center rounded-quadro text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:ml-0"
+              className="ml-auto grid size-11 cursor-pointer place-items-center rounded-quadro text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:ml-0 md:size-8"
             >
               <EllipsisVertical aria-hidden className="size-4" />
             </button>
@@ -934,7 +934,7 @@ function PainelLateral({
               <li key={bloco.id}>
                 <a
                   href={`#contorno-${bloco.id}`}
-                  className="flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background"
+                  className="flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background max-md:min-h-11"
                 >
                   <span className="w-5 shrink-0 text-right text-xs font-bold text-muted-foreground">
                     {posicao + 1}
@@ -978,7 +978,7 @@ function PainelLateral({
                   }}
                   aria-current={atual ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background",
+                    "flex items-center gap-3 rounded-quadro px-2 py-2 text-sm hover:bg-background max-md:min-h-11",
                     atual && "bg-background font-bold",
                   )}
                 >
