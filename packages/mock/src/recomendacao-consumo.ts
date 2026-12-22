@@ -1,5 +1,6 @@
 import {
   decidirRecomendacao,
+  titularDoFato,
   projetarFontesRecomendacao,
   type EmpresaId,
   type FatoDoConsumidor,
@@ -102,7 +103,8 @@ export const criarConsumoRecomendacaoMock = (
 
   const consumir = (fato: FatoIndividual, signal: AbortSignal) =>
     Effect.gen(function* () {
-      const chave = JSON.stringify([fato.empresa, fato.payload.usuarioId]);
+      const usuarioId = titularDoFato(fato);
+      const chave = JSON.stringify([fato.empresa, usuarioId]);
       const existente = geracoes.get(chave);
       const geracao = existente === undefined ? {} : existente;
       if (existente === undefined) geracoes.set(chave, geracao);
@@ -112,10 +114,12 @@ export const criarConsumoRecomendacaoMock = (
       yield* filaDe(chave).withPermits(1)(
         Effect.gen(function* () {
           yield* abortada(fato, signal);
-          const registro = celula.ler(fato.empresa, fato.payload.usuarioId);
+          const registro = celula.ler(fato.empresa, usuarioId);
           if (registro?.recebidos.has(fato.id)) return;
           yield* lerFontes(fato, signal, (fontes) =>
             Effect.gen(function* () {
+              yield* abortada(fato, signal);
+              const regras = yield* lerRegras(fato.empresa);
               yield* abortada(fato, signal);
               if (geracoes.get(chave) !== geracao)
                 return yield* Effect.fail(
@@ -125,7 +129,7 @@ export const criarConsumoRecomendacaoMock = (
                     }),
                   ),
                 );
-              const anteriores = sinais(fato.empresa, fato.payload.usuarioId);
+              const anteriores = sinais(fato.empresa, usuarioId);
               const novosSinais =
                 fato.tipo === "sinal.recebido"
                   ? [
@@ -139,8 +143,8 @@ export const criarConsumoRecomendacaoMock = (
                   : anteriores;
               const decisao = decidirRecomendacao({
                 ...fontes,
-                perfil: lerPerfil(fato.empresa, fato.payload.usuarioId),
-                regras: yield* lerRegras(fato.empresa),
+                perfil: lerPerfil(fato.empresa, usuarioId),
+                regras,
                 sinais: novosSinais,
                 agora: new Date().toISOString(),
               });

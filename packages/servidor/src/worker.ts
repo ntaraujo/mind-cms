@@ -155,6 +155,7 @@ const consumirMensagem = (
         }),
         progresso: assinarWorker("progresso", { "presenca.registrada": progresso.consumir }),
         recomendacao: assinarWorker("recomendacao", {
+          "configuracao.alterada": recomendacao.consumir,
           "matricula.criada": recomendacao.consumir,
           "aula.concluida": recomendacao.consumir,
           "curso.concluido": recomendacao.consumir,

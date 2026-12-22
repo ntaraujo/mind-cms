@@ -1,5 +1,7 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
+  titularDoFato,
   FalhaNegacaoAuditada,
   progressoServicoContrato,
   type ClienteContrato,
@@ -65,11 +67,7 @@ export const criarRotasProgressoPorFato = (
         };
         if (
           context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido")
+          !fatoNominalRecomendacao(context.fato)
         )
           return yield* negar();
         const capacidade = context.capacidadeServico;
@@ -93,7 +91,7 @@ export const criarRotasProgressoPorFato = (
         if (
           vinculo.situacao !== "ativo" ||
           vinculo.empresaId !== context.fato.empresa ||
-          vinculo.usuarioId !== context.fato.payload.usuarioId
+          vinculo.usuarioId !== titularDoFato(context.fato)
         )
           return yield* negar();
         yield* auditar("leitura_sensivel");

@@ -2,19 +2,20 @@ import { Effect } from "effect";
 
 import {
   consumirRecomendacaoPorAluno,
-  type FatoRecomendacao,
 } from "../../modulos/recomendacao/consumidor";
 import { excluirTitularRecomendacao } from "../../modulos/recomendacao/exclusao";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
 import {
   leiturasConsumidor,
+  titularDoFato,
+  type FatoDoConsumidor,
   projetarFontesRecomendacao,
   type EventoDominio,
 } from "@mind/contrato";
 import type { ConsumidorEvento } from "./consumidor";
 
 type FatoConsumidoRecomendacao =
-  | Exclude<FatoRecomendacao, { tipo: "evento.agendado" | "configuracao.alterada" }>
+  | FatoDoConsumidor<"worker", "recomendacao">
   | Extract<
       EventoDominio,
       { tipo: "usuario.removido" | "privacidade.exclusao_solicitada" }
@@ -34,6 +35,7 @@ export const criarConsumidorRecomendacao = (
       case "curso.concluido":
       case "trilha.concluida":
       case "sinal.recebido":
+      case "configuracao.alterada":
         return executarComoServico("recomendacao", (autorizacao) => {
           const clientes = criarClientesServicoDaTentativa(
             autorizacao,
@@ -55,7 +57,7 @@ export const criarConsumidorRecomendacao = (
               evento,
               {
                 empresaId: evento.empresa,
-                usuarioId: evento.payload.usuarioId,
+                usuarioId: titularDoFato(evento),
               },
               {
                 auditarLeitura: Effect.gen(function* () {

@@ -1,5 +1,6 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -55,11 +56,7 @@ export const criarRotaPacoteVigentePorFato = (
         (context.servico === "notificacoes" &&
           context.fato.tipo === "aula.concluida") ||
         (context.servico === "recomendacao" &&
-          (context.fato.tipo === "matricula.criada" ||
-            context.fato.tipo === "aula.concluida" ||
-            context.fato.tipo === "curso.concluido" ||
-            context.fato.tipo === "trilha.concluida" ||
-            context.fato.tipo === "sinal.recebido"));
+          fatoNominalRecomendacao(context.fato));
       const capacidade = context.capacidadeServico;
       return Effect.runPromise(
         Effect.gen(function* () {
