@@ -128,11 +128,11 @@ export const bloquearPrioridade = (
 export const registrarPrioridade = (
   tx: TransacaoComContexto,
   alvo: AlvoRecomendacao,
+  anterior: Effect.Success<ReturnType<typeof bloquearPrioridade>>,
   decisao: RecomendacaoCalculada | null,
   calculadaEm: string,
 ) =>
   Effect.gen(function* () {
-    const anterior = yield* bloquearPrioridade(tx, alvo, calculadaEm);
     if (Date.parse(anterior.calculadaEm) > Date.parse(calculadaEm)) return null;
     yield* tx.consultas
       .update(recomendacoesCalculadas)

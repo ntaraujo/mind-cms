@@ -297,7 +297,7 @@ export const criarRotasRecomendacao = (
                   };
                   return yield* executarPerfil(context, (tx) =>
                     Effect.gen(function* () {
-                      yield* bloquearPrioridade(
+                      const anterior = yield* bloquearPrioridade(
                         tx,
                         context,
                         new Date().toISOString(),
@@ -369,6 +369,7 @@ export const criarRotasRecomendacao = (
                       const saida = yield* registrarPrioridade(
                         tx,
                         context,
+                        anterior,
                         decisao.prioridade,
                         agora,
                       );
