@@ -15,7 +15,7 @@ export const apresentarAula = (
 ) => {
   // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
   // a aula segue (§2.4).
-  const emitir = (arquivoId: ArquivoMidiaId) =>
+  const resolver = (arquivoId: ArquivoMidiaId) =>
     lerMidia(arquivoId).pipe(
       Effect.map((url): LeituraMidiaAula => ({ situacao: "disponivel", url })),
       Effect.catch(({ arquivoId, causa }) => {
@@ -39,7 +39,23 @@ export const apresentarAula = (
         );
       }),
     );
-  return Effect.forEach(
+  return Effect.suspend(() => {
+    const emissoes = new Map<ArquivoMidiaId, ReturnType<typeof resolver>>();
+    return montarAula(aula, (arquivoId) => {
+      const existente = emissoes.get(arquivoId);
+      if (existente !== undefined) return existente;
+      const emissao = Effect.runSync(Effect.cached(resolver(arquivoId)));
+      emissoes.set(arquivoId, emissao);
+      return emissao;
+    });
+  });
+};
+
+const montarAula = (
+  aula: AulaPersistida,
+  emitir: (arquivoId: ArquivoMidiaId) => Effect.Effect<LeituraMidiaAula>,
+) =>
+  Effect.forEach(
     aula.blocos,
     (bloco) =>
       Effect.gen(function* () {
@@ -86,4 +102,3 @@ export const apresentarAula = (
         : { id, titulo, duracaoMinutos, tipo, blocos };
     }),
   );
-};
