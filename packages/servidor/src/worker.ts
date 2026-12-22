@@ -15,7 +15,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Data, Effect, Redacted } from "effect";
+import { Cause, Data, Effect, Option, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -44,7 +44,10 @@ import { pngDoSelo } from "../modulos/progresso/imagem-selo";
 import { FalhaProgresso } from "../modulos/progresso/portas";
 import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
 import { criarLerSelo } from "../modulos/progresso/selo";
-import { criarModelosWorkersAI } from "../modulos/tutor/modelos";
+import {
+  criarModelosWorkersAI,
+  FalhaStreamGemma,
+} from "../modulos/tutor/modelos";
 import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
 import { criarDependenciasNotificacoes } from "./notificacoes/composicao";
@@ -270,8 +273,16 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     armazenamento: criarArmazenamentoTutor(abrirBanco),
     modelos: criarModelosWorkersAI(env.IA_TUTOR),
     aplicarLimite: criarLimiteTutor(env.LIMITE_TUTOR),
-    relatarFalhaPergunta: (fase) =>
-      Effect.sync(() => console.error("Falha na pergunta do Tutor", { fase })),
+    relatarFalhaPergunta: (fase, causa) =>
+      Effect.sync(() => {
+        const erro = Cause.findErrorOption(causa);
+        const categoria = Option.isNone(erro)
+          ? "defeito"
+          : erro.value instanceof FalhaStreamGemma
+            ? erro.value.etapa
+            : erro.value._tag;
+        console.error("Falha na pergunta do Tutor", { fase, categoria });
+      }),
     relatarFalhaCancelamento: (falha) =>
       Effect.sync(() =>
         console.error("Falha no cancelamento da retenção do Tutor", {
