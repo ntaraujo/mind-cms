@@ -174,8 +174,11 @@ export const rotasIdentidade = (
   );
   const papelAdmin = (contexto: ContextoAutenticado, recurso: string) =>
     autorizar(contexto, recurso, contexto.papeis.includes("admin"));
-  const publicar = (fatos: Parameters<typeof publicarEventosPosCommit>[1]) =>
-    publicarEventosPosCommit(publicador, fatos).pipe(
+  const publicar = ({
+    fatos,
+    despertarEm,
+  }: Effect.Success<ReturnType<typeof operacoes.removerTitular>>) =>
+    publicarEventosPosCommit(publicador, fatos, despertarEm).pipe(
       Effect.map((publicacoes) => {
         for (const publicacao of publicacoes) receber(publicacao);
       }),
@@ -215,7 +218,7 @@ export const rotasIdentidade = (
             const listagem = yield* noContrato(
               operacoes.listarMembros(context),
             );
-            yield* publicar([listagem.fato]);
+            yield* publicar(listagem.publicacao);
             const cargos = yield* Effect.tryPromise({
               try: (sinal) =>
                 cargosAdministrativos(
@@ -282,7 +285,7 @@ export const rotasIdentidade = (
             const cadastro = yield* noContrato(
               operacoes.cadastrarAluno(context, input),
             );
-            yield* publicar([cadastro.fato]);
+            yield* publicar(cadastro.publicacao);
             return { usuarioId: cadastro.usuarioId };
           }),
         ),

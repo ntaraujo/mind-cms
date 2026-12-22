@@ -25,6 +25,7 @@ export const entregaWebhookIdSchema = z.uuid().brand<"EntregaWebhookId">();
 export const tipoTarefaWebhook = "integracoes.webhook_entregar";
 export const tarefaWebhookSchema = z.strictObject({
   tipo: z.literal(tipoTarefaWebhook),
+  publicacaoId: z.uuid(),
   entregaId: entregaWebhookIdSchema,
   empresaId: empresaIdSchema,
 });

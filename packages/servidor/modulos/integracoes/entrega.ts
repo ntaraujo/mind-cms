@@ -96,6 +96,7 @@ const iniciarTentativa = (
         situacao: entregasWebhook.situacao,
         tentativas: entregasWebhook.tentativas,
         inicio: entregasWebhook.ultimaTentativaEm,
+        publicacaoId: entregasWebhook.publicacaoId,
       })
       .from(entregasWebhook)
       .where(eq(entregasWebhook.id, tarefa.entregaId))
@@ -104,6 +105,7 @@ const iniciarTentativa = (
       return yield* new EntregaWebhookNaoEncontrada({
         entregaId: tarefa.entregaId,
       });
+    if (atual.publicacaoId !== tarefa.publicacaoId) return null;
     const situacao = transicionarEntrega(atual.situacao, { type: "iniciar" });
     if (situacao === null) return null;
     const inicio = yield* Clock.currentTimeMillis;
@@ -306,13 +308,26 @@ export const esgotarEntregaWebhook = (
         .select({
           situacao: entregasWebhook.situacao,
           tentativas: entregasWebhook.tentativas,
+          inicio: entregasWebhook.ultimaTentativaEm,
+          publicacaoId: entregasWebhook.publicacaoId,
         })
         .from(entregasWebhook)
-        .where(eq(entregasWebhook.id, tarefa.entregaId));
+        .where(eq(entregasWebhook.id, tarefa.entregaId))
+        .for("update");
       if (atual === undefined)
         return yield* new EntregaWebhookNaoEncontrada({
           entregaId: tarefa.entregaId,
         });
+      if (atual.publicacaoId !== tarefa.publicacaoId) return;
+      if (atual.situacao === "tentando") {
+        if (atual.inicio === null)
+          return yield* new TentativaSemInicio({ entregaId: tarefa.entregaId });
+        const limite = Date.parse(atual.inicio) + prazoTentativaMs;
+        if (Date.parse(agora) < limite)
+          return yield* new TentativaWebhookAtiva({
+            expiraEm: new Date(limite).toISOString(),
+          });
+      }
       const situacao = transicionarEntrega(atual.situacao, { type: "esgotar" });
       if (situacao !== null) {
         const [gravada] = yield* consultas
