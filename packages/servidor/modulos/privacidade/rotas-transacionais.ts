@@ -42,7 +42,14 @@ export const verificarTitularAtivo = (tx: TransacaoComContexto) => {
     try: (signal) => cliente(undefined, { signal }),
     catch: (cause) => {
       if (cause instanceof ORPCError) {
-        if (cause.cause instanceof FalhaBloqueioBanco) return cause.cause;
+        const original = cause.cause;
+        if (
+          original instanceof EffectDrizzleQueryError ||
+          isSqlError(original) ||
+          original instanceof FalhaBloqueioBanco
+        ) {
+          return original;
+        }
         return cause;
       }
       return new ORPCError("INTERNAL_SERVER_ERROR", { cause });
