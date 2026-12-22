@@ -106,7 +106,7 @@ export const criarMockNotificacoes = (
   { autenticada }: Definidores,
   {
     saida,
-    alunosDaEmpresa,
+    alunosElegiveis,
     comDadosDeEntrega,
     eventosAoVivo,
   }: PortasNotificacoesMock,
@@ -246,21 +246,23 @@ export const criarMockNotificacoes = (
     });
   }
   const inicioDemonstracao = new Date();
-  for (const { empresaId, resumo } of demonstracao.eventos) {
-    if (terminou(resumo, inicioDemonstracao)) continue;
-    for (const usuarioId of alunosDaEmpresa(empresaId)) {
-      guardar(
-        empresaId,
-        usuarioId,
-        dadosDoEncontro(
-          resumo,
-          inscricoes.has(inscricao(empresaId, usuarioId, resumo.id)),
-        ),
-        inicioDemonstracao,
-        inicioDemonstracao,
-      );
-    }
-  }
+  const iniciarEncontro = ({ empresaId, resumo }: EventoMock) =>
+    Effect.gen(function* () {
+      if (terminou(resumo, inicioDemonstracao)) return;
+      const alunos = yield* alunosElegiveis(empresaId, resumo);
+      for (const usuarioId of alunos) {
+        guardar(
+          empresaId,
+          usuarioId,
+          dadosDoEncontro(
+            resumo,
+            inscricoes.has(inscricao(empresaId, usuarioId, resumo.id)),
+          ),
+          inicioDemonstracao,
+          inicioDemonstracao,
+        );
+      }
+    });
 
   /** A ação rápida some quando a presença já está confirmada. */
   const retirarAcao = (
@@ -344,11 +346,13 @@ export const criarMockNotificacoes = (
         case "evento.agendado": {
           const resumo = evento.payload;
           if (terminou(resumo, agora)) return;
+          const elegiveis = yield* alunosElegiveis(evento.empresa, resumo);
           let destinatarios = destinatariosAgenda.get(evento.id);
           if (destinatarios === undefined) {
-            destinatarios = [...alunosDaEmpresa(evento.empresa)];
+            destinatarios = elegiveis;
             destinatariosAgenda.set(evento.id, destinatarios);
           }
+          const vigentes = new Set(elegiveis);
           let concluidos = concluidosAgenda.get(evento.id);
           if (concluidos === undefined) {
             concluidos = new Set();
@@ -356,7 +360,12 @@ export const criarMockNotificacoes = (
           }
           const falhas: Error[] = [];
           for (const usuarioId of destinatarios) {
-            if (concluidos.has(usuarioId) || removido(usuarioId)) continue;
+            if (
+              !vigentes.has(usuarioId) ||
+              concluidos.has(usuarioId) ||
+              removido(usuarioId)
+            )
+              continue;
             const concluidosDoEvento = concluidos;
             yield* Effect.try({
               try: () => {
@@ -546,7 +555,8 @@ export const criarMockNotificacoes = (
       Effect.ensuring(Effect.sync(() => tentativa.abort())),
     );
   };
-  return Effect.forEach(saida.eventos, iniciar, { discard: true }).pipe(
+  return Effect.forEach(demonstracao.eventos, iniciarEncontro, { discard: true }).pipe(
+    Effect.andThen(() => Effect.forEach(saida.eventos, iniciar, { discard: true })),
     Effect.as({
       excluir,
       consumir,
