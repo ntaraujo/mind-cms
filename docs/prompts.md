@@ -237,3 +237,9 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Correção do coordenador**: “adiado por velocidade foi especificamente automatizar testes nos PRs”. Explicar as regras inegociáveis, o typecheck integral antes do push, a revisão independente, a validação manual e o uso externo do Tear em cenários específicos.
 - **Resultado editorial**: o README distingue as verificações dos PRs da [decisão de 21/12](decisoes.md#processo) de automatizar typecheck e deploy da `main` via Alchemy, mantendo migrations e cargas manuais.
 - **Revisão da entrega (resumo)**: distinguir Gemma de Gemini, separar a ferramenta de avaliação versionada da rodada interrompida na [#271](https://github.com/ntaraujo/mind-cms/issues/271) e registrar a escolha posterior de Luna para o julgamento independente na [#272](https://github.com/ntaraujo/mind-cms/issues/272). Condicionar a entrada no mock à disponibilidade de credenciais locais próprias.
+
+## 2026-12-22 - Demo local em clone público (#281)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Direção do coordenador (resumo)**: permitir que o avaliador escolha uma senha descartável para uma instância efêmera do mock e entre normalmente nos três perfis. Preservar todas as credenciais existentes, a demonstração hospedada e os controles de acesso.
+- **Resultado**: `bun run demo:local` solicita a senha no terminal e fornece ao mock os hashes por e-mail. O README e o guia de deploy passam a orientar o acesso local independente de envio de credenciais.
