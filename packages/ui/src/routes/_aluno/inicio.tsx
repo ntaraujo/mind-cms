@@ -58,9 +58,15 @@ export const Route = createFileRoute("/_aluno/inicio")({
       encontros,
       checkin,
     ] = await Promise.all([
-      cliente.recomendacao.inicio(),
-      cliente.conteudo.catalogo(),
-      cliente.progresso.meu(),
+      comPrazo(40_000, "Prazo excedido ao carregar recomendações", (signal) =>
+        cliente.recomendacao.inicio(undefined, { signal }),
+      ),
+      comPrazo(40_000, "Prazo excedido ao carregar o catálogo", (signal) =>
+        cliente.conteudo.catalogo(undefined, { signal }),
+      ),
+      comPrazo(40_000, "Prazo excedido ao carregar o progresso", (signal) =>
+        cliente.progresso.meu(undefined, { signal }),
+      ),
       comPrazo(40_000, "Prazo excedido ao carregar o perfil", (signal) =>
         cliente.recomendacao.perfilInicial(undefined, { signal }),
       ),
@@ -111,26 +117,37 @@ export const Route = createFileRoute("/_aluno/inicio")({
     const continuar =
       pedidoContinuar === null
         ? null
-        : await Promise.all([
-            cliente.conteudo.aula({ aulaId: pedidoContinuar.aulaId }),
-            cliente.progresso.daAula({
-              aulaId: pedidoContinuar.aulaId,
-              titular: {
-                usuarioId: sessao.usuarioId,
-                empresaId: sessao.empresaId,
-              },
-            }),
-          ]).then(([aula, progressoAula]) => ({
-            aula,
-            progressoAula,
-            origem: pedidoContinuar.origem,
-          }));
+        : await comPrazo(
+            40_000,
+            "Prazo excedido ao carregar a aula em andamento",
+            async (signal) => {
+              const { aulaId, origem } = pedidoContinuar;
+              const [aula, progressoAula] = await Promise.all([
+                cliente.conteudo.aula({ aulaId }, { signal }),
+                cliente.progresso.daAula(
+                  {
+                    aulaId,
+                    titular: {
+                      usuarioId: sessao.usuarioId,
+                      empresaId: sessao.empresaId,
+                    },
+                  },
+                  { signal },
+                ),
+              ]);
+              return { aula, progressoAula, origem };
+            },
+          );
+    const { lembreteReflexao } = inicio;
     const lembrete =
-      inicio.lembreteReflexao === null
+      lembreteReflexao === null
         ? null
-        : await cliente.conteudo.aula({
-            aulaId: inicio.lembreteReflexao.aulaId,
-          });
+        : await comPrazo(
+            40_000,
+            "Prazo excedido ao carregar o lembrete de reflexão",
+            (signal) =>
+              cliente.conteudo.aula({ aulaId: lembreteReflexao.aulaId }, { signal }),
+          );
     return {
       ok: true,
       perfil,
