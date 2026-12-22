@@ -156,29 +156,79 @@ export const criarLeiturasMockConteudo = (
           }),
         ),
     ),
-    curso: autenticada(rotas.curso).handler(({ input, context, errors }) =>
+    curso: autenticada(rotas.curso).handler(({ input, context, errors, signal }) =>
       Effect.runPromise(
         Effect.gen(function* () {
           const visiveis = yield* cursosVisiveis(context, errors);
+          const cursoId = "cursoId" in input
+            ? input.cursoId
+            : catalogo.aulas.get(input.aulaId)?.cursoId;
           // O curso é procurado dentro das jornadas que existem: o curso visível
           // e a sua jornada saem juntos, sem consulta que possa faltar.
           const [encontrado] = catalogo.jornadas.flatMap((jornada) =>
             visiveis
               .filter(
                 ({ base }) =>
-                  base.id === input.cursoId && base.jornadaId === jornada.id,
+                  base.id === cursoId && base.jornadaId === jornada.id,
               )
               .map(({ base }) => ({
-                curso: { ...base, encontro: null },
+                curso: {
+                  id: base.id,
+                  jornadaId: base.jornadaId,
+                  titulo: base.titulo,
+                  subtitulo: base.subtitulo,
+                  duracaoMinutos: base.duracaoMinutos,
+                  totalAulas: base.totalAulas,
+                  tipos: base.tipos,
+                  encontro: null,
+                  descricao: base.descricao,
+                  objetivos: base.objetivos,
+                  modulos: base.modulos,
+                },
                 jornada,
               })),
           );
           return yield* exigir(encontrado, errors);
-        }),
+        }).pipe(Effect.timeout("10 seconds")),
+        { signal },
       ),
     ),
+    atividades: autenticada(rotas.atividades).handler(
+      ({ input, context, errors, signal }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const cursos = yield* cursosVisiveis(context, errors);
+            const jornadas = new Set(catalogo.jornadas.map(({ id }) => id));
+            const visiveis = new Set(
+              cursos
+                .filter(({ base }) => jornadas.has(base.jornadaId))
+                .map(({ base }) => base.id),
+            );
+            return [...new Set(input.aulasIds)].flatMap((aulaId) => {
+              const aula = catalogo.aulas.get(aulaId);
+              if (aula === undefined || !visiveis.has(aula.cursoId)) return [];
+              const { blocos } = aula.publicada;
+              const reflexao = blocos.find((bloco) => bloco.tipo === "reflita");
+              const paragrafo = blocos
+                .find((bloco) => bloco.tipo === "aplique")
+                ?.conteudo.find((no) => no.tipo === "paragrafo");
+              return [{
+                aulaId,
+                cursoId: aula.cursoId,
+                perguntaReflexao:
+                  reflexao === undefined ? null : reflexao.pergunta,
+                paragrafoAplicacao:
+                  paragrafo === undefined
+                    ? null
+                    : paragrafo.trechos.map(({ texto }) => texto).join(""),
+              }];
+            });
+          }).pipe(Effect.timeout("10 seconds")),
+          { signal },
+        ),
+    ),
     autorizarMidia: autenticada(rotas.autorizarMidia).handler(
-      ({ input, context, errors }) =>
+      ({ input, context, errors, signal }) =>
         Effect.runPromise(
           Effect.gen(function* () {
             const cursos = yield* cursosVisiveis(context, errors);
@@ -206,7 +256,8 @@ export const criarLeiturasMockConteudo = (
             return input.arquivosIds.filter((arquivoId) =>
               autorizados.has(arquivoId),
             );
-          }),
+          }).pipe(Effect.timeout("10 seconds")),
+          { signal },
         ),
     ),
   };

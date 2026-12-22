@@ -18,7 +18,7 @@ import {
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Cause, Data, Effect, Redacted } from "effect";
+import { Cause, Console, Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -46,7 +46,6 @@ import { criarArmazenamentoR2 } from "../modulos/midia/r2";
 import { pngDoSelo } from "../modulos/progresso/imagem-selo";
 import { FalhaProgresso } from "../modulos/progresso/portas";
 import { comPreviaDoSelo } from "../modulos/progresso/previa-selo";
-import { criarLerSelo } from "../modulos/progresso/selo";
 import { criarModelosWorkersAI } from "../modulos/tutor/modelos";
 import { criarLimiteTutor } from "./rotas/tutor-limite";
 import { criarArmazenamentoTutor } from "./rotas/tutor-armazenamento";
@@ -278,11 +277,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     abrirBancoSerializable: abrirBanco,
     selo: {
       lerSeloPublico: (codigoSelo) =>
-        Effect.scoped(
-          abrirBanco.pipe(
-            Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
-          ),
-        ),
+        lerSeloNoBanco(abrirBanco, codigoSelo),
     },
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
@@ -429,25 +424,17 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
   );
 };
 
-/** A leitura pública do selo, pelo código, sem sessão. */
-const lerSeloPublico = (env: WorkerEnv) =>
-  criarLerSelo({
-    lerSeloPublico: (codigoSelo) =>
-      Effect.scoped(
-        Effect.flatMap(
-          criarBancoWorker(env, criarReceptorDesfechos().receber),
-          (banco) => banco.lerSeloPublico(codigoSelo),
-        ),
-      ).pipe(
-        // Abrir o banco e ler o selo tem prazo; ao vencer, a leitura falha.
-        Effect.timeout("10 seconds"),
-        Effect.mapError((causa) =>
-          causa instanceof FalhaProgresso
-            ? causa
-            : new FalhaProgresso({ tipo: "interno", causa }),
-        ),
-      ),
-  });
+const lerSeloNoBanco = (
+  abrirBanco: ReturnType<typeof criarBancoWorker>,
+  codigoSelo: string,
+) =>
+  Effect.scoped(
+    abrirBanco.pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError((causa) => new FalhaProgresso({ tipo: "interno", causa })),
+      Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
+    ),
+  );
 
 type LeituraSelo =
   | { readonly tipo: "encontrado"; readonly selo: SeloPublico }
@@ -455,7 +442,10 @@ type LeituraSelo =
   | { readonly tipo: "falhou"; readonly causa: FalhaProgresso };
 
 const buscarSelo = (env: WorkerEnv, codigoSelo: string) =>
-  lerSeloPublico(env)(codigoSelo).pipe(
+  lerSeloNoBanco(
+    criarBancoWorker(env, criarReceptorDesfechos().receber),
+    codigoSelo,
+  ).pipe(
     Effect.match({
       onSuccess: (selo): LeituraSelo => ({ tipo: "encontrado", selo }),
       onFailure: (causa): LeituraSelo =>
@@ -470,6 +460,14 @@ class FalhaDocumentoSelo extends Data.TaggedError("FalhaDocumentoSelo")<{
   readonly causa: unknown;
 }> {}
 
+const responderFalhaSelo = (
+  etapa: "documento" | "imagem" | "leitura",
+  prazo: boolean,
+) =>
+  Console.error("Falha ao servir selo", { etapa, prazo }).pipe(
+    Effect.as(new Response(null, { status: prazo ? 504 : 503 })),
+  );
+
 /**
  * A página pública do selo com a prévia para LinkedIn e afins: o documento
  * da interface ganha as tags com os dados do selo. Se a leitura falhar, o
@@ -480,64 +478,110 @@ export const atenderPreviaSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  documento: () => Response | Promise<Response>,
+  documento: (pedido: Request) => Response | Promise<Response>,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const [leitura, pagina] = yield* Effect.all(
         [
           buscarSelo(env, codigoSelo),
-          Effect.tryPromise({
-            try: () => Promise.resolve(documento()),
-            catch: (causa) => new FalhaDocumentoSelo({ causa }),
-          }).pipe(Effect.timeout("30 seconds")),
+          Effect.tryPromise((signal) =>
+            Promise.resolve(documento(new Request(request, { signal }))),
+          ).pipe(
+            Effect.timeout("30 seconds"),
+            Effect.mapError((causa) => new FalhaDocumentoSelo({ causa })),
+          ),
         ],
         { concurrency: 2 },
       );
       if (leitura.tipo === "falhou") {
-        console.error("Prévia do selo sem dados", leitura.causa);
+        yield* Console.error("Prévia do selo sem dados", {
+          tipo: leitura.causa.tipo,
+          prazo: Cause.isTimeoutError(leitura.causa.causa),
+        });
         return pagina;
       }
-      return comPreviaDoSelo(
-        pagina,
-        new URL(request.url),
-        leitura.tipo === "encontrado" ? leitura.selo : null,
+      if (pagina.status !== 200) return pagina;
+      return yield* Effect.try({
+        try: () =>
+          comPreviaDoSelo(
+            pagina,
+            new URL(request.url),
+            leitura.tipo === "encontrado" ? leitura.selo : null,
+          ),
+        catch: (causa) => new FalhaDocumentoSelo({ causa }),
+      }).pipe(
+        Effect.catchIf(
+          () => !pagina.bodyUsed && pagina.body?.locked !== true,
+          ({ causa }) =>
+            Console.error("Falha ao inserir a prévia do selo", {
+              erroDeTipo: causa instanceof TypeError,
+            }).pipe(Effect.as(pagina)),
+        ),
       );
-    }),
+    }).pipe(
+      Effect.catch(({ causa }) =>
+        responderFalhaSelo("documento", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 /** O cache da borda (fronteira em Promise) falhou. */
 class FalhaCacheSelo extends Data.TaggedError("FalhaCacheSelo")<{
+  readonly etapa: "abrir" | "consultar" | "gravar";
   readonly causa: unknown;
 }> {}
+
+const registrarFalhaCache = ({ etapa, causa }: FalhaCacheSelo) =>
+  Console.error("Falha no cache do selo", {
+    etapa,
+    prazo: Cause.isTimeoutError(causa),
+  });
+
+const consultarCacheSelo = (request: Request) =>
+  Effect.gen(function* () {
+    const cache = yield* Effect.tryPromise(() => caches.open("selos")).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError((causa) => new FalhaCacheSelo({ etapa: "abrir", causa })),
+    );
+    const guardada = yield* Effect.tryPromise(() => cache.match(request)).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.mapError(
+        (causa) => new FalhaCacheSelo({ etapa: "consultar", causa }),
+      ),
+    );
+    return { cache, guardada };
+  }).pipe(
+    Effect.tapError(registrarFalhaCache),
+    Effect.result,
+  );
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
 export const atenderImagemSelo = (
   request: Request,
   env: WorkerEnv,
   codigoSelo: string,
-  aoTerminar: (tarefa: Effect.Effect<void, FalhaCacheSelo>) => void,
+  aoTerminar: (tarefa: Effect.Effect<void>) => void,
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const cache = yield* Effect.tryPromise({
-        try: () => caches.open("selos"),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      const guardada = yield* Effect.tryPromise({
-        try: () => cache.match(request),
-        catch: (causa) => new FalhaCacheSelo({ causa }),
-      });
-      if (guardada !== undefined) return guardada;
+      const consulta = yield* consultarCacheSelo(request);
+      if (consulta._tag === "Success" && consulta.success.guardada !== undefined)
+        return consulta.success.guardada;
       const leitura = yield* buscarSelo(env, codigoSelo);
       if (leitura.tipo === "nao_encontrado") {
         return new Response(null, { status: 404 });
       }
       if (leitura.tipo === "falhou") {
-        console.error("Imagem do selo sem dados", leitura.causa);
-        return new Response(null, { status: 503 });
+        return yield* responderFalhaSelo(
+          "leitura",
+          Cause.isTimeoutError(leitura.causa.causa),
+        );
       }
-      const png = yield* pngDoSelo(leitura.selo);
+      const png = yield* pngDoSelo(leitura.selo).pipe(
+        Effect.timeout("10 seconds"),
+      );
       // Cópia em ArrayBuffer próprio: o corpo da resposta não aceita a memória do WebAssembly.
       const resposta = new Response(new Uint8Array(png), {
         headers: {
@@ -546,22 +590,27 @@ export const atenderImagemSelo = (
         },
       });
       // Guardar no cache é efeito secundário: segue depois da resposta.
-      const copia = resposta.clone();
-      aoTerminar(
-        Effect.tryPromise({
-          try: () => cache.put(request, copia),
-          catch: (causa) => new FalhaCacheSelo({ causa }),
-        }).pipe(
-          Effect.timeout("30 seconds"),
-          Effect.mapError((causa) =>
-            causa instanceof FalhaCacheSelo
-              ? causa
-              : new FalhaCacheSelo({ causa }),
+      if (consulta._tag === "Success") {
+        const copia = resposta.clone();
+        aoTerminar(
+          Effect.tryPromise(() =>
+            consulta.success.cache.put(request, copia),
+          ).pipe(
+            Effect.timeout("5 seconds"),
+            Effect.mapError(
+              (causa) => new FalhaCacheSelo({ etapa: "gravar", causa }),
+            ),
+            Effect.catch(registrarFalhaCache),
           ),
-        ),
-      );
+        );
+      }
       return resposta;
-    }).pipe(Effect.timeout("30 seconds")),
+    }).pipe(
+      Effect.catch((causa) =>
+        responderFalhaSelo("imagem", Cause.isTimeoutError(causa)),
+      ),
+    ),
+    { signal: request.signal },
   );
 
 // Conteúdo ainda não fornece a decisão da aula/pacote nesta composição.

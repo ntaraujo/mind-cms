@@ -1,7 +1,7 @@
 import { presign } from "@distilled.cloud/aws4signer";
 import { Effect, Redacted } from "effect";
 
-import { decodificarCredenciaisR2 } from "./r2";
+import type { decodificarCredenciaisR2 } from "./r2";
 import {
   FalhaR2,
   LegendaAlterada,
@@ -10,30 +10,22 @@ import {
   type ArmazenamentoMidia,
 } from "./servico";
 
-const requisitar = (
-  credenciaisUpload: string,
+type CredenciaisCarga = Effect.Success<ReturnType<typeof decodificarCredenciaisR2>>;
+
+export const assinarRequisicaoCarga = (
+  s3: CredenciaisCarga,
   chaveR2: string,
-  method: "HEAD" | "GET",
+  method: "HEAD" | "GET" | "PUT",
   headers: Record<string, string>,
 ) =>
-  Effect.gen(function* () {
-    const operacao = method === "HEAD" ? "inspecionar" : "lerLegenda";
-    const s3 = yield* decodificarCredenciaisR2(credenciaisUpload).pipe(
-      Effect.mapError(
-        (causa) =>
-          new FalhaR2({
-            operacao,
-            detalhe: { origem: "configuracao", causa: Redacted.make(causa) },
-          }),
-      ),
-    );
+  Effect.try(() => {
     const endereco = new URL(s3.endpoint);
     const segmentos = [s3.bucketName, ...chaveR2.split("/")].map(
       encodeURIComponent,
     );
     endereco.pathname = `${endereco.pathname.replace(/\/$/, "")}/${segmentos.join("/")}`;
     const emitido = new Date(Math.floor(Date.now() / 1000) * 1000);
-    const url = yield* presign({
+    return presign({
       method,
       url: endereco.href,
       service: "s3",
@@ -47,7 +39,23 @@ const requisitar = (
       headers,
       allHeaders: true,
       expiresIn: 60,
-    }).pipe(
+    });
+  }).pipe(Effect.flatten);
+
+const requisitar = (
+  credenciaisUpload: CredenciaisCarga,
+  chaveR2: string,
+  method: "HEAD" | "GET",
+  headers: Record<string, string>,
+) =>
+  Effect.gen(function* () {
+    const operacao = method === "HEAD" ? "inspecionar" : "lerLegenda";
+    const url = yield* assinarRequisicaoCarga(
+      credenciaisUpload,
+      chaveR2,
+      method,
+      headers,
+    ).pipe(
       Effect.mapError(
         (causa) =>
           new FalhaR2({
@@ -68,7 +76,7 @@ const requisitar = (
   });
 
 export const criarArmazenamentoR2Carga = (
-  credenciaisUpload: string,
+  credenciaisUpload: CredenciaisCarga,
 ): Pick<ArmazenamentoMidia, "inspecionar" | "lerLegenda"> => ({
   inspecionar: (chaveR2) =>
     Effect.gen(function* () {

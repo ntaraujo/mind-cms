@@ -53,7 +53,14 @@ export const moduloCursoSchema = z.strictObject({
   id: moduloIdSchema,
   posicao: z.int().positive(),
   titulo: z.string().min(1),
-  aulas: z.array(aulaResumoSchema).min(1).readonly(),
+  aulas: z
+    .array(
+      aulaResumoSchema.extend({
+        duracaoSegundos: z.int().positive().nullable(),
+      }),
+    )
+    .min(1)
+    .readonly(),
 });
 export type ModuloCurso = z.infer<typeof moduloCursoSchema>;
 
@@ -63,6 +70,12 @@ export const cursoDetalheSchema = cursoResumoSchema.extend({
   modulos: z.array(moduloCursoSchema).min(1).readonly(),
 });
 export type CursoDetalhe = z.infer<typeof cursoDetalheSchema>;
+
+const filtroCursoSchema = z.union([
+  z.strictObject({ cursoId: cursoIdSchema }),
+  z.strictObject({ aulaId: aulaIdSchema }),
+]);
+export type FiltroCurso = z.infer<typeof filtroCursoSchema>;
 
 /** Um pedaço de texto com as marcas do editor. */
 export const trechoSchema = z.strictObject({
@@ -244,7 +257,7 @@ export const conteudoContrato = {
   ),
   curso: rotaAutenticada((base) =>
     base
-      .input(z.strictObject({ cursoId: cursoIdSchema }))
+      .input(filtroCursoSchema)
       .output(
         z.strictObject({ curso: cursoDetalheSchema, jornada: jornadaSchema }),
       ),
@@ -253,6 +266,20 @@ export const conteudoContrato = {
     base
       .input(z.strictObject({ aulaId: aulaIdSchema }))
       .output(aulaComContextoSchema),
+  ),
+  atividades: rotaAutenticada((base) =>
+    base
+      .input(z.strictObject({ aulasIds: z.array(aulaIdSchema).min(1).readonly() }))
+      .output(
+        z.array(
+          z.strictObject({
+            aulaId: aulaIdSchema,
+            cursoId: cursoIdSchema,
+            perguntaReflexao: blocoReflita.shape.pergunta.nullable(),
+            paragrafoAplicacao: z.string().min(1).nullable(),
+          }),
+        ).readonly(),
+      ),
   ),
   autorizarMidia: rotaAutenticada((base) =>
     base
