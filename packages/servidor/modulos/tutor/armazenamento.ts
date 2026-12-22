@@ -16,6 +16,7 @@ import {
   confirmarIndexacaoAula,
   gravarResposta,
   lerHistoricoTutor,
+  tituloDaAulaAberta,
 } from "./repositorio";
 
 export const camadaArmazenamentoTutor = (verificar: VerificarTitularTutor) =>
@@ -31,6 +32,11 @@ export const camadaArmazenamentoTutor = (verificar: VerificarTitularTutor) =>
           ),
         confirmarIndexacaoAula: (contexto, referencia) =>
           confirmarIndexacaoAula(contexto, referencia).pipe(
+            Effect.provideService(ServicoBanco, banco),
+            Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
+          ),
+        tituloDaAulaAberta: (contexto, autorizacao, aulaId) =>
+          tituloDaAulaAberta(contexto, autorizacao, aulaId).pipe(
             Effect.provideService(ServicoBanco, banco),
             Effect.mapError((causa) => new FalhaArmazenamentoTutor({ causa })),
           ),

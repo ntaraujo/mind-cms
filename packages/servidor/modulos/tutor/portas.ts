@@ -1,4 +1,5 @@
 import type {
+  AulaId,
   AvaliacaoTutor,
   ContextoAutenticado,
   ConversaTutor,
@@ -75,6 +76,11 @@ export interface ArmazenamentoTutorPorta {
     autorizacao: AutorizacaoConfirmacaoIndexacaoTutor,
     referencia: VersaoAulaPublicadaRef,
   ) => Effect.Effect<SituacaoIndexacaoAula, FalhaArmazenamentoTutor>;
+  readonly tituloDaAulaAberta: (
+    contexto: ContextoAutenticado,
+    autorizacao: AutorizacaoIndiceTutor,
+    aulaId: AulaId,
+  ) => Effect.Effect<string | null, FalhaArmazenamentoTutor>;
   readonly buscarTrechos: (
     contexto: ContextoAutenticado,
     autorizacao: AutorizacaoIndiceTutor,
