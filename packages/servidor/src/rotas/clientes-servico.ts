@@ -7,7 +7,7 @@ import { criarRotaAuditoriaServico } from "../../modulos/privacidade/rotas";
 import { criarRotasPrivacidadePorFato } from "../../modulos/privacidade/fato-servico";
 import { criarRotasProgressoPorFato } from "../../modulos/progresso/fato-servico";
 import type { ExecutarComoServico } from "../eventos/consumidor";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { criarDefinidoresInternos, type ResolvedorContextos } from "./contexto";
 import { criarRotaVinculoAuditada } from "./vinculo-auditoria";
 
 export const criarClientesServicoDaTentativa = (
@@ -27,16 +27,19 @@ export const criarClientesServicoDaTentativa = (
     resolvedorTentativa,
     autorizacao.transacaoDaCapacidade,
     executarAuditoria,
+    autorizacao.provaVinculo,
   );
-  const { comServico } = criarDefinidores(resolvedorTentativa);
+  const { comServico } = criarDefinidoresInternos(resolvedorTentativa);
   const privacidade = criarRotasPrivacidadePorFato(
     comServico,
     autorizacao.transacaoDaCapacidade,
+    (context) => createRouterClient(auditoria, { context }),
   );
   const progresso = criarRotasProgressoPorFato(
     comServico,
     autorizacao.transacaoDaCapacidade,
     (context) => createRouterClient(vinculo, { context }),
+    (context) => createRouterClient(auditoria, { context }),
   );
   const pacote = criarRotaPacoteVigentePorFato(
     comServico,
@@ -49,6 +52,7 @@ export const criarClientesServicoDaTentativa = (
     comServico,
     autorizacao.transacaoDaCapacidade,
     (context) => createRouterClient(pacote, { context }),
+    (context) => createRouterClient(auditoria, { context }),
   );
   const configuracao = criarRotasConfiguracaoPorFato(
     comServico,

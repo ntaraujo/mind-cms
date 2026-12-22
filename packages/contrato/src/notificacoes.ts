@@ -1,6 +1,7 @@
-import type { AulaId, EmpresaId, UsuarioId } from "./ids";
+import type { EmpresaId, UsuarioId } from "./ids";
+import type { EventoAoVivoResumo } from "./eventos-ao-vivo";
+import type { Effect } from "effect";
 import { eventIterator } from "@orpc/contract";
-import { Data, type Effect } from "effect";
 import { z } from "zod";
 
 import { paginaEntradaSchema, paginaSchema } from "./paginacao";
@@ -115,56 +116,79 @@ export type NotificacaoEnviadaPayload = z.infer<
 const porNotificacao = z.strictObject({ notificacaoId: notificacaoIdSchema });
 
 export const notificacoesContrato = {
-  registrarAparelho: rotaAutenticada((base) =>
-    base
-      .input(inscricaoPushSchema)
-      .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
+  registrarAparelho: rotaAutenticada(
+    {
+      recurso: "notificacoes.registrarAparelho",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(inscricaoPushSchema)
+        .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
   ),
-  caixa: rotaAutenticada((base) =>
-    base.input(paginaEntradaSchema).output(caixaNotificacoesSchema),
+  caixa: rotaAutenticada(
+    { recurso: "notificacoes.caixa", negativa: "borda", leitura: "borda" },
+    (base) => base.input(paginaEntradaSchema).output(caixaNotificacoesSchema),
   ),
-  marcarLida: rotaAutenticada((base) =>
-    base.input(porNotificacao).output(notificacaoSchema),
+  marcarLida: rotaAutenticada(
+    { recurso: "notificacoes.marcarLida", negativa: "borda", leitura: "borda" },
+    (base) => base.input(porNotificacao).output(notificacaoSchema),
   ),
   /** Devolve quantas continuam não lidas: zero, salvo as que chegaram no meio. */
-  marcarTodasLidas: rotaAutenticada((base) =>
-    base.output(z.strictObject({ naoLidas: z.int().nonnegative() })),
+  marcarTodasLidas: rotaAutenticada(
+    {
+      recurso: "notificacoes.marcarTodasLidas",
+      negativa: "borda",
+      leitura: "borda",
+    },
+    (base) => base.output(z.strictObject({ naoLidas: z.int().nonnegative() })),
   ),
   /** Executa a ação rápida da notificação e devolve a notificação já lida. */
-  acaoRapida: rotaAutenticada((base) =>
-    base.input(porNotificacao).output(notificacaoSchema),
+  acaoRapida: rotaAutenticada(
+    {
+      recurso: "notificacoes.acaoRapida",
+      negativa: "dominio",
+      leitura: "borda",
+    },
+    (base) => base.input(porNotificacao).output(notificacaoSchema),
   ),
-  preferencias: rotaAutenticada((base) =>
-    base.output(preferenciasNotificacaoSchema),
+  preferencias: rotaAutenticada(
+    {
+      recurso: "notificacoes.preferencias",
+      negativa: "borda",
+      leitura: "borda",
+    },
+    (base) => base.output(preferenciasNotificacaoSchema),
   ),
-  ajustarPreferencias: rotaAutenticada((base) =>
-    base
-      .input(preferenciasNotificacaoSchema)
-      .output(preferenciasNotificacaoSchema),
+  ajustarPreferencias: rotaAutenticada(
+    {
+      recurso: "notificacoes.ajustarPreferencias",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(preferenciasNotificacaoSchema)
+        .output(preferenciasNotificacaoSchema),
   ),
   /**
    * Tempo real: entrega cada notificação nova assim que ela é criada, sem
    * consulta periódica. A conexão fica aberta enquanto a tela estiver.
    */
-  acompanhar: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ cursor: notificacaoIdSchema.nullable() }))
-      .output(eventIterator(notificacaoSchema)),
+  acompanhar: rotaAutenticada(
+    { recurso: "notificacoes.acompanhar", negativa: "borda", leitura: "borda" },
+    (base) =>
+      base
+        .input(z.strictObject({ cursor: notificacaoIdSchema.nullable() }))
+        .output(eventIterator(notificacaoSchema)),
   ),
 };
 
 /** Projeções mínimas dos módulos proprietários para consumo ordenado da saída. */
 export interface LeiturasNotificacoes {
-  readonly alunosDaEmpresa: (empresaId: EmpresaId) => readonly UsuarioId[];
-  readonly lembreteDaAula: (
-    aulaId: AulaId,
-  ) => Effect.Effect<
-    { readonly titulo: string; readonly acao: string } | null,
-    AulaDoLembreteAusente
-  >;
+  readonly alunosElegiveis: (
+    empresaId: EmpresaId,
+    evento: EventoAoVivoResumo,
+  ) => Effect.Effect<readonly UsuarioId[], Error>;
 }
-
-/** O lembrete pediu uma aula que o catálogo publicado não tem. */
-export class AulaDoLembreteAusente extends Data.TaggedError(
-  "AulaDoLembreteAusente",
-)<{ readonly aulaId: AulaId }> {}

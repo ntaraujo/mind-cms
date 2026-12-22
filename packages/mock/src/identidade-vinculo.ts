@@ -1,4 +1,7 @@
 import {
+  fatoNominalRecomendacao,
+  titularDoFato,
+  marcaAuditoria,
   contrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -10,7 +13,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
-import type { Definidores } from "./contexto";
+import type { Definidores, ResolvedorContextos } from "./contexto";
 
 const alvoVinculo = ({ servico, fato }: ContextoServico) => {
   switch (servico) {
@@ -18,14 +21,7 @@ const alvoVinculo = ({ servico, fato }: ContextoServico) => {
       if (fato.tipo === "presenca.registrada") return fato;
       break;
     case "recomendacao":
-      switch (fato.tipo) {
-        case "matricula.criada":
-        case "aula.concluida":
-        case "curso.concluido":
-        case "trilha.concluida":
-        case "sinal.recebido":
-          return fato;
-      }
+      if (fatoNominalRecomendacao(fato)) return fato;
       break;
     case "notificacoes":
       if (fato.tipo === "aula.concluida") return fato;
@@ -37,11 +33,12 @@ const alvoVinculo = ({ servico, fato }: ContextoServico) => {
 };
 
 export const criarRotaVinculoMock = (
-  definidores: Definidores,
+  definidores: Pick<Definidores, "comServico">,
   alunoAtivo: (empresaId: EmpresaId, usuarioId: UsuarioId) => boolean,
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  autenticar: ResolvedorContextos["servico"],
 ) =>
   definidores
     .comServico(contrato.identidade.vinculoPorFato)
@@ -52,13 +49,14 @@ export const criarRotaVinculoMock = (
           const auditar = criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           });
-          if (fato === null) {
+          const negar = () => {
             const negacao = errors.SEM_PERMISSAO();
-            yield* Effect.tryPromise({
+            return Effect.tryPromise({
               try: () =>
                 auditar({
                   acao: "acesso_negado",
-                  recurso: "identidade.vinculoPorFato",
+                  recurso:
+                    contrato.identidade.vinculoPorFato[marcaAuditoria].recurso,
                 }),
               catch: (causa) =>
                 new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -67,19 +65,29 @@ export const criarRotaVinculoMock = (
                     new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
                   ),
                 }),
-            });
-            return yield* Effect.fail(negacao);
-          }
+            }).pipe(Effect.andThen(Effect.fail(negacao)));
+          };
+          const capacidade = context.capacidadeServico;
+          if (fato === null || capacidade === null) return yield* negar();
           // A falha do registro de auditoria (erro do contrato) sobe como está.
           yield* Effect.tryPromise({
             try: () =>
               auditar({
                 acao: "leitura_sensivel",
-                recurso: "identidade.vinculoPorFato",
+                recurso:
+                  contrato.identidade.vinculoPorFato[marcaAuditoria].recurso,
               }),
             catch: (causa) => causa,
           });
-          if (!alunoAtivo(fato.empresa, fato.payload.usuarioId)) {
+          const atual = autenticar(capacidade);
+          if (
+            atual === null ||
+            atual.servico !== context.servico ||
+            atual.fato !== fato
+          )
+            return yield* negar();
+          const usuarioId = titularDoFato(fato);
+          if (!alunoAtivo(fato.empresa, usuarioId)) {
             const ausente: { readonly situacao: "ausente" } = {
               situacao: "ausente",
             };
@@ -88,7 +96,7 @@ export const criarRotaVinculoMock = (
           return {
             situacao: "ativo",
             empresaId: fato.empresa,
-            usuarioId: fato.payload.usuarioId,
+            usuarioId,
           } as const;
         }),
       ),

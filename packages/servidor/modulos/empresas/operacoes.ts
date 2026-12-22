@@ -1,6 +1,5 @@
 import {
   eventoDominioIdSchema,
-  type ConfiguracaoEmpresa,
   type Empresa,
   type EmpresaId,
   type PacoteContratado,
@@ -93,10 +92,7 @@ export const obterConfiguracaoEmpresa = ({ consultas }: TransacaoComContexto) =>
       eq(pacotesContratados.empresaId, politicasRetencao.empresaId),
     )
     .where(eq(pacotesContratados.empresaId, idDoContexto))
-    .pipe(
-      Effect.flatMap(exigirLinha),
-      Effect.map((configuracao): ConfiguracaoEmpresa => configuracao),
-    );
+    .pipe(Effect.flatMap(exigirLinha));
 
 export const habilitarAcessoPlataforma = ({
   consultas,
@@ -110,6 +106,11 @@ const envelope = (empresa: EmpresaId) => ({
   versao: 1,
   empresa,
   ocorridoEm: new Date().toISOString(),
+});
+
+const apresentarPacote = ({ jornadas, cursos }: PacoteContratado) => ({
+  jornadas: [...jornadas],
+  cursos: [...cursos],
 });
 
 export const criarEmpresa = (
@@ -131,7 +132,12 @@ export const criarEmpresa = (
       tipo: "empresa.criada",
       payload: empresa,
     });
-    return empresa;
+    return {
+      id: empresa.id,
+      nome: empresa.nome,
+      pacote: apresentarPacote(empresa.pacote),
+      retencao: { conversasTutorDias: empresa.retencao.conversasTutorDias },
+    };
   });
 
 export const alterarPacote = (
@@ -151,7 +157,7 @@ export const alterarPacote = (
       tipo: "pacote.alterado",
       payload: { empresaId, pacote },
     });
-    return pacote;
+    return apresentarPacote(pacote);
   });
 
 export const alterarRetencao = (

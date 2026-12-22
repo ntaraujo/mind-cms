@@ -160,12 +160,46 @@ export const entradaAuditoriaSchema = z.strictObject({
 });
 export type EntradaAuditoria = z.infer<typeof entradaAuditoriaSchema>;
 
+export const leiturasConsumidor = {
+  dadosDaPresenca: {
+    acao: "leitura_sensivel",
+    recurso: "progresso.dadosDaPresenca",
+  },
+  nomeParaCertificado: {
+    acao: "leitura_sensivel",
+    recurso: "identidade.nomeParaCertificado",
+  },
+  dadosDoAluno: {
+    acao: "leitura_sensivel",
+    recurso: "recomendacao.dadosDoAluno",
+  },
+  dadosDeEntrega: {
+    acao: "leitura_sensivel",
+    recurso: "notificacoes.dadosDeEntrega",
+  },
+} as const;
+
+export type LeituraConsumidor =
+  (typeof leiturasConsumidor)[keyof typeof leiturasConsumidor];
+
 export const entradaAuditoriaServicoSchema = z.strictObject({
   acao: acaoAuditoriaSchema,
   recurso: z.enum([
     "identidade.vinculoPorFato",
+    leiturasConsumidor.nomeParaCertificado.recurso,
     "empresas.pacoteVigentePorFato",
     "configuracao.atribuicoesRecomendacao",
+    "conteudoFatoServico.presenca",
+    "conteudoFatoServico.lembretePorConclusao",
+    "conteudoFatoServico.catalogo",
+    "conteudoPublicacaoServico.aulaAtual",
+    "conteudoPublicacaoServico.documentoAtual",
+    "midiaTutorServico.lerLegenda",
+    "progresso.matriculasRecomendacao",
+    leiturasConsumidor.dadosDaPresenca.recurso,
+    leiturasConsumidor.dadosDoAluno.recurso,
+    leiturasConsumidor.dadosDeEntrega.recurso,
+    "privacidade.marcadorRecomendacao",
   ]),
 });
 export type EntradaAuditoriaServico = z.infer<
@@ -194,20 +228,26 @@ export class FalhaNegacaoAuditada extends Error {
   }
 }
 
-export const registrarAuditoriaServicoContrato = rotaServico((base) =>
-  base
-    .input(entradaAuditoriaServicoSchema)
-    .output(z.void())
-    .errors({
-      AUDITORIA_SERVICO_INDISPONIVEL: {
-        status: 503,
-        message: "Auditoria de serviço indisponível",
-      },
-      AUDITORIA_SERVICO_SEM_EMPRESA: {
-        status: 403,
-        message: "Auditoria de serviço sem escopo de empresa",
-      },
-    }),
+export const registrarAuditoriaServicoContrato = rotaServico(
+  {
+    recurso: "privacidade.registrarAuditoriaServico",
+    negativa: "terminal",
+    leitura: "nao-sensivel",
+  },
+  (base) =>
+    base
+      .input(entradaAuditoriaServicoSchema)
+      .output(z.void())
+      .errors({
+        AUDITORIA_SERVICO_INDISPONIVEL: {
+          status: 503,
+          message: "Auditoria de serviço indisponível",
+        },
+        AUDITORIA_SERVICO_SEM_EMPRESA: {
+          status: 403,
+          message: "Auditoria de serviço sem escopo de empresa",
+        },
+      }),
 );
 
 // Uma chave de API não representa um titular e não fornece identificador de usuário.
@@ -321,7 +361,21 @@ export class ContextoTitularNecessario extends Error {
   readonly _tag = "ContextoTitularNecessario";
 }
 
+export const verificarTitularAtivoTransacional = rotaTransacaoTitular(
+  {
+    recurso: "privacidade.verificarTitularAtivo",
+    negativa: "chamador",
+    leitura: "chamador",
+  },
+  (base) => base.input(z.void()).output(z.boolean()),
+);
+
 export const verificarConsentimentoCheckinTransacional = rotaTransacaoTitular(
+  {
+    recurso: "privacidade.verificarConsentimentoCheckin",
+    negativa: "chamador",
+    leitura: "chamador",
+  },
   (base) =>
     base
       .input(z.strictObject({ consentimentoId: consentimentoIdSchema }))
@@ -330,66 +384,127 @@ export const verificarConsentimentoCheckinTransacional = rotaTransacaoTitular(
 
 export const privacidadeContrato = {
   registrarAuditoriaServico: registrarAuditoriaServicoContrato,
-  mascararTexto: rotaAutenticada((base) =>
-    base.input(mascararTextoEntradaSchema).output(mascararTextoSaidaSchema),
+  mascararTexto: rotaAutenticada(
+    {
+      recurso: "privacidade.mascararTexto",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.input(mascararTextoEntradaSchema).output(mascararTextoSaidaSchema),
   ),
-  registrarConsentimento: rotaAutenticada((base) =>
-    base.input(registrarConsentimentoEntradaSchema).output(consentimentoSchema),
+  registrarConsentimento: rotaAutenticada(
+    {
+      recurso: "privacidade.registrarConsentimento",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(registrarConsentimentoEntradaSchema)
+        .output(consentimentoSchema),
   ),
-  criarPedidoTitular: rotaAutenticada((base) =>
-    base.input(criarPedidoTitularEntradaSchema).output(pedidoTitularSchema),
+  criarPedidoTitular: rotaAutenticada(
+    {
+      recurso: "privacidade.criarPedidoTitular",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.input(criarPedidoTitularEntradaSchema).output(pedidoTitularSchema),
   ),
-  atenderPedidoTitular: rotaAutenticada((base) =>
-    base
-      .input(atenderPedidoTitularEntradaSchema)
-      .output(pedidoTitularSchema)
-      .errors({
-        FALHA_REMOCAO_TITULAR: {
-          status: 503,
-          message: "A remoção da conta ainda não foi confirmada",
-        },
-      }),
+  atenderPedidoTitular: rotaAutenticada(
+    {
+      recurso: "privacidade.atenderPedidoTitular",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .input(atenderPedidoTitularEntradaSchema)
+        .output(pedidoTitularSchema)
+        .errors({
+          FALHA_REMOCAO_TITULAR: {
+            status: 503,
+            message: "A remoção da conta ainda não foi confirmada",
+          },
+        }),
   ),
-  listarPedidosTitular: rotaAutenticada((base) =>
-    base
-      .input(filtroPedidosTitularSchema)
-      .output(pedidosTitularPlataformaSchema),
+  listarPedidosTitular: rotaAutenticada(
+    {
+      recurso: "privacidade.listarPedidosTitular",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .input(filtroPedidosTitularSchema)
+        .output(pedidosTitularPlataformaSchema),
   ),
-  lerAuditoria: rotaAutenticada((base) =>
-    base
-      .input(escopoAuditoriaSchema)
-      .output(lerAuditoriaSaidaSchema)
-      .errors({
-        AUDITORIA_INDISPONIVEL: {
-          status: 503,
-          message: "Auditoria indisponível",
-        },
-        AUDITORIA_PRAZO_EXCEDIDO: {
-          status: 504,
-          message: "Prazo da auditoria excedido",
-        },
-      }),
+  lerAuditoria: rotaAutenticada(
+    {
+      recurso: "privacidade.lerAuditoria",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .input(escopoAuditoriaSchema)
+        .output(lerAuditoriaSaidaSchema)
+        .errors({
+          AUDITORIA_INDISPONIVEL: {
+            status: 503,
+            message: "Auditoria indisponível",
+          },
+          AUDITORIA_PRAZO_EXCEDIDO: {
+            status: 504,
+            message: "Prazo da auditoria excedido",
+          },
+        }),
   ),
   /** Mascaramentos por tipo de dado numa empresa (papel plataforma). */
-  contagensMascaramento: rotaAutenticada((base) =>
-    base
-      .input(escopoAuditoriaSchema)
-      .output(contagensMascaramentoSaidaSchema)
-      .errors({
-        MASCARAMENTOS_INDISPONIVEIS: {
-          status: 503,
-          message: "Contagens de mascaramento indisponíveis",
-        },
-      }),
+  contagensMascaramento: rotaAutenticada(
+    {
+      recurso: "privacidade.contagensMascaramento",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .input(escopoAuditoriaSchema)
+        .output(contagensMascaramentoSaidaSchema)
+        .errors({
+          MASCARAMENTOS_INDISPONIVEIS: {
+            status: 503,
+            message: "Contagens de mascaramento indisponíveis",
+          },
+        }),
   ),
-  explicarItem: rotaAutenticada((base) =>
-    base.input(explicarItemEntradaSchema).output(explicarItemSaidaSchema),
+  explicarItem: rotaAutenticada(
+    {
+      recurso: "privacidade.explicarItem",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.input(explicarItemEntradaSchema).output(explicarItemSaidaSchema),
   ),
-  minhaPrivacidade: rotaAutenticada((base) =>
-    base.output(minhaPrivacidadeSchema),
+  minhaPrivacidade: rotaAutenticada(
+    {
+      recurso: "privacidade.minhaPrivacidade",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.output(minhaPrivacidadeSchema),
   ),
   /** Os pedidos que o próprio titular abriu, do mais novo para o mais antigo. */
-  meusPedidos: rotaAutenticada((base) =>
-    base.input(paginaEntradaSchema).output(paginaSchema(pedidoTitularSchema)),
+  meusPedidos: rotaAutenticada(
+    {
+      recurso: "privacidade.meusPedidos",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base.input(paginaEntradaSchema).output(paginaSchema(pedidoTitularSchema)),
   ),
 };

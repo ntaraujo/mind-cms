@@ -1,5 +1,8 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
   configuracaoServicoContrato,
+  FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
   type ClienteContrato,
   type ContextoInicialServico,
@@ -33,11 +36,17 @@ export const criarRotasConfiguracaoPorFatoMock = (
         try: () =>
           criarClienteAuditoria(contexto)({
             acao: "acesso_negado",
-            recurso: "configuracao.atribuicoesRecomendacao",
+            recurso:
+              configuracaoServicoContrato.atribuicoesRecomendacao[
+                marcaAuditoria
+              ].recurso,
           }),
         catch: (causa) =>
           new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new AggregateError([negacao, causa]),
+            cause: new FalhaNegacaoAuditada(
+              negacao,
+              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+            ),
           }),
       }).pipe(Effect.andThen(Effect.fail(negacao)));
     };
@@ -45,11 +54,7 @@ export const criarRotasConfiguracaoPorFatoMock = (
       Effect.gen(function* () {
         if (
           context.servico !== "recomendacao" ||
-          (context.fato.tipo !== "matricula.criada" &&
-            context.fato.tipo !== "aula.concluida" &&
-            context.fato.tipo !== "curso.concluido" &&
-            context.fato.tipo !== "trilha.concluida" &&
-            context.fato.tipo !== "sinal.recebido")
+          !fatoNominalRecomendacao(context.fato)
         )
           return yield* negar();
         // Fronteira com o cliente oRPC do vínculo: a falha sobe com a causa.
@@ -58,6 +63,17 @@ export const criarRotasConfiguracaoPorFatoMock = (
           catch: (causa) => causa,
         });
         if (vinculo.situacao === "ausente") return yield* negar();
+        yield* Effect.tryPromise({
+          try: () =>
+            criarClienteAuditoria(contexto)({
+              acao: "leitura_sensivel",
+              recurso:
+                configuracaoServicoContrato.atribuicoesRecomendacao[
+                  marcaAuditoria
+                ].recurso,
+            }),
+          catch: (causa) => causa,
+        });
         if (context.capacidadeServico === null) return yield* negar();
         const atual = autenticar(context.capacidadeServico);
         if (

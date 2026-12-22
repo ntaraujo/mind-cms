@@ -15,6 +15,7 @@ import {
   type EventoDaEmpresa,
   type EventoDominio,
   type EventoDominioId,
+  type FalhaConsumoEventoMock,
   type LeiturasNotificacoes,
   type InscricaoPush,
   type Notificacao,
@@ -67,12 +68,27 @@ export class FalhaConfirmacaoPresenca extends Data.TaggedError(
   "FalhaConfirmacaoPresenca",
 )<{ readonly causa: unknown }> {}
 
-/** Leituras mínimas, posteriores ao commit, sem uma sessão de aluno. */
+type FatoEntrega = Extract<
+  EventoDominio,
+  {
+    tipo:
+      | "prioridade.definida"
+      | "inscricao.confirmada"
+      | "evento.agendado"
+      | "aula.concluida";
+  }
+>;
+
+type LerLembrete =
+  ClienteContrato["conteudoFatoServico"]["lembretePorConclusao"];
+
 export interface PortasNotificacoesMock extends LeiturasNotificacoes {
-  readonly saida: Pick<
-    SaidaEventos,
-    "eventos" | "ouvir" | "registrarNotificacao"
-  >;
+  readonly saida: Pick<SaidaEventos, "eventos" | "registrarNotificacao">;
+  readonly comDadosDeEntrega: (
+    evento: FatoEntrega,
+    signal: AbortSignal,
+    consumir: (ler: LerLembrete) => Effect.Effect<void, Error>,
+  ) => Effect.Effect<void, FalhaConsumoEventoMock>;
   readonly eventosAoVivo: Pick<ClienteContrato["eventosAoVivo"], "inscrever">;
 }
 
@@ -87,8 +103,8 @@ export const criarMockNotificacoes = (
   { autenticada }: Definidores,
   {
     saida,
-    alunosDaEmpresa,
-    lembreteDaAula,
+    alunosElegiveis,
+    comDadosDeEntrega,
     eventosAoVivo,
   }: PortasNotificacoesMock,
   demonstracao: {
@@ -97,8 +113,12 @@ export const criarMockNotificacoes = (
   },
 ) => {
   const caixas = new Map<string, CaixaDoAluno>();
+  const removidos = new Set<string>();
   const processados = new Set<EventoDominioId>();
-  const instantes = new Map<EventoDominioId, Date>();
+  const pendentes = new Map<
+    EventoDominioId,
+    { empresaId: EmpresaId; instante: Date }
+  >();
   const destinatariosAgenda = new Map<EventoDominioId, readonly UsuarioId[]>();
   const concluidosAgenda = new Map<EventoDominioId, Set<UsuarioId>>();
   const entregas = new Map<
@@ -223,21 +243,23 @@ export const criarMockNotificacoes = (
     });
   }
   const inicioDemonstracao = new Date();
-  for (const { empresaId, resumo } of demonstracao.eventos) {
-    if (terminou(resumo, inicioDemonstracao)) continue;
-    for (const usuarioId of alunosDaEmpresa(empresaId)) {
-      guardar(
-        empresaId,
-        usuarioId,
-        dadosDoEncontro(
-          resumo,
-          inscricoes.has(inscricao(empresaId, usuarioId, resumo.id)),
-        ),
-        inicioDemonstracao,
-        inicioDemonstracao,
-      );
-    }
-  }
+  const iniciarEncontro = ({ empresaId, resumo }: EventoMock) =>
+    Effect.gen(function* () {
+      if (terminou(resumo, inicioDemonstracao)) return;
+      const alunos = yield* alunosElegiveis(empresaId, resumo);
+      for (const usuarioId of alunos) {
+        guardar(
+          empresaId,
+          usuarioId,
+          dadosDoEncontro(
+            resumo,
+            inscricoes.has(inscricao(empresaId, usuarioId, resumo.id)),
+          ),
+          inicioDemonstracao,
+          inicioDemonstracao,
+        );
+      }
+    });
 
   /** A ação rápida some quando a presença já está confirmada. */
   const retirarAcao = (
@@ -257,17 +279,47 @@ export const criarMockNotificacoes = (
     });
   };
 
-  const processar = (evento: EventoDominio, agora: Date) =>
+  const excluir = (evento: EventoDominio) => {
+    if (evento.tipo !== "privacidade.exclusao_solicitada") return undefined;
+    const { usuarioId } = evento.payload;
+    const chave = JSON.stringify([evento.empresa, usuarioId]);
+    removidos.add(chave);
+    caixas.delete(chave);
+    for (const [id, pendente] of pendentes) {
+      if (pendente.empresaId !== evento.empresa) continue;
+      entregas.get(id)?.delete(usuarioId);
+      concluidosAgenda.get(id)?.delete(usuarioId);
+      const destinatarios = destinatariosAgenda.get(id);
+      if (destinatarios !== undefined)
+        destinatariosAgenda.set(
+          id,
+          destinatarios.filter((aluno) => aluno !== usuarioId),
+        );
+    }
+    for (const [id, registro] of inscricoes) {
+      if (
+        registro.empresaId === evento.empresa &&
+        registro.usuarioId === usuarioId
+      )
+        inscricoes.delete(id);
+    }
+    return undefined;
+  };
+
+  const processar = (
+    evento: FatoEntrega,
+    agora: Date,
+    lerLembrete: LerLembrete,
+    signal: AbortSignal,
+  ) =>
     Effect.gen(function* () {
+      const removido = (usuarioId: UsuarioId) =>
+        removidos.has(JSON.stringify([evento.empresa, usuarioId]));
       if (
         evento.tipo !== "evento.agendado" &&
-        evento.tipo !== "inscricao.confirmada" &&
-        evento.tipo !== "aula.concluida" &&
-        evento.tipo !== "prioridade.definida" &&
-        evento.tipo !== "privacidade.exclusao_solicitada"
-      ) {
+        removido(evento.payload.usuarioId)
+      )
         return;
-      }
       switch (evento.tipo) {
         case "prioridade.definida": {
           const { usuarioId, cursoId, textoVisivel } = evento.payload;
@@ -288,27 +340,21 @@ export const criarMockNotificacoes = (
           );
           return;
         }
-        case "privacidade.exclusao_solicitada": {
-          const { usuarioId } = evento.payload;
-          caixas.delete(JSON.stringify([evento.empresa, usuarioId]));
-          for (const [id, registro] of inscricoes) {
-            if (
-              registro.empresaId === evento.empresa &&
-              registro.usuarioId === usuarioId
-            ) {
-              inscricoes.delete(id);
-            }
-          }
-          return;
-        }
         case "evento.agendado": {
           const resumo = evento.payload;
-          if (terminou(resumo, agora)) return;
+          const instanteAgenda = new Date();
+          if (terminou(resumo, instanteAgenda)) return;
+          const elegiveis = yield* alunosElegiveis(evento.empresa, resumo);
+          if (signal.aborted)
+            return yield* Effect.fail(
+              new Error("Entrega interrompida", { cause: signal.reason }),
+            );
           let destinatarios = destinatariosAgenda.get(evento.id);
           if (destinatarios === undefined) {
-            destinatarios = [...alunosDaEmpresa(evento.empresa)];
+            destinatarios = elegiveis;
             destinatariosAgenda.set(evento.id, destinatarios);
           }
+          const vigentes = new Set(elegiveis);
           let concluidos = concluidosAgenda.get(evento.id);
           if (concluidos === undefined) {
             concluidos = new Set();
@@ -316,7 +362,12 @@ export const criarMockNotificacoes = (
           }
           const falhas: Error[] = [];
           for (const usuarioId of destinatarios) {
-            if (concluidos.has(usuarioId)) continue;
+            if (
+              !vigentes.has(usuarioId) ||
+              concluidos.has(usuarioId) ||
+              removido(usuarioId)
+            )
+              continue;
             const concluidosDoEvento = concluidos;
             yield* Effect.try({
               try: () => {
@@ -327,12 +378,12 @@ export const criarMockNotificacoes = (
                   evento,
                   usuarioId,
                   dadosDoEncontro(resumo, inscrito),
-                  agora,
+                  instanteAgenda,
                 );
                 concluidosDoEvento.add(usuarioId);
               },
               catch: (causa) =>
-                new Error(`Falha de notificação para ${usuarioId}`, {
+                new Error("Falha de notificação do encontro", {
                   cause: causa,
                 }),
             }).pipe(
@@ -378,8 +429,18 @@ export const criarMockNotificacoes = (
           ) {
             return;
           }
-          const lembrete = yield* lembreteDaAula(aulaId);
-          if (lembrete === null) return;
+          if (
+            !caixaDe(evento.empresa, usuarioId).preferencias.lembrete_reflexao
+          )
+            return;
+          const lembrete = yield* Effect.tryPromise(() =>
+            lerLembrete(undefined, { signal }),
+          );
+          if (signal.aborted)
+            return yield* Effect.fail(
+              new Error("Entrega interrompida", { cause: signal.reason }),
+            );
+          if (lembrete === null || removido(usuarioId)) return;
           entregar(
             evento,
             usuarioId,
@@ -394,24 +455,25 @@ export const criarMockNotificacoes = (
           );
           return;
         }
-        default:
-          return;
       }
     });
 
-  const consumir = (evento: EventoDominio) =>
+  const consumir = (evento: FatoEntrega, signal: AbortSignal) =>
     Effect.suspend(() => {
       if (processados.has(evento.id)) return Effect.void;
-      let agora = instantes.get(evento.id);
-      if (agora === undefined) {
-        agora = new Date();
-        instantes.set(evento.id, agora);
+      let pendente = pendentes.get(evento.id);
+      if (pendente === undefined) {
+        pendente = { empresaId: evento.empresa, instante: new Date() };
+        pendentes.set(evento.id, pendente);
       }
-      return processar(evento, agora).pipe(
+      const { instante } = pendente;
+      return comDadosDeEntrega(evento, signal, (ler) =>
+        processar(evento, instante, ler, signal),
+      ).pipe(
         Effect.tap(() =>
           Effect.sync(() => {
             processados.add(evento.id);
-            instantes.delete(evento.id);
+            pendentes.delete(evento.id);
             entregas.delete(evento.id);
             destinatariosAgenda.delete(evento.id);
             concluidosAgenda.delete(evento.id);
@@ -420,7 +482,17 @@ export const criarMockNotificacoes = (
       );
     });
 
-  saida.ouvir(consumir);
+  const receber = (evento: EventoDominio, signal: AbortSignal) => {
+    switch (evento.tipo) {
+      case "evento.agendado":
+      case "inscricao.confirmada":
+      case "aula.concluida":
+      case "prioridade.definida":
+        return consumir(evento, signal);
+      default:
+        return Effect.void;
+    }
+  };
 
   const naoLidas = (contexto: ContextoAutenticado) =>
     caixaDe(contexto.empresaId, contexto.usuarioId).itens.filter(
@@ -431,6 +503,40 @@ export const criarMockNotificacoes = (
     return ultimo === undefined ? null : ultimo.id;
   };
 
+  const apresentarPreferencias = (preferencias: PreferenciasNotificacao) => ({
+    evento: preferencias.evento,
+    lembrete_reflexao: preferencias.lembrete_reflexao,
+    prioridade: preferencias.prioridade,
+  });
+
+  const apresentarDestino = (destino: Notificacao["destino"]) => {
+    switch (destino.tipo) {
+      case "evento":
+        return { tipo: destino.tipo, eventoId: destino.eventoId };
+      case "aula":
+        return { tipo: destino.tipo, aulaId: destino.aulaId };
+      case "curso":
+        return { tipo: destino.tipo, cursoId: destino.cursoId };
+    }
+  };
+
+  const apresentarAviso = (aviso: Notificacao) => ({
+    id: aviso.id,
+    tipo: aviso.tipo,
+    titulo: aviso.titulo,
+    texto: aviso.texto,
+    criadaEm: aviso.criadaEm,
+    lidaEm: aviso.lidaEm,
+    destino: apresentarDestino(aviso.destino),
+    acaoRapida:
+      aviso.acaoRapida === null
+        ? null
+        : {
+            tipo: aviso.acaoRapida.tipo,
+            eventoId: aviso.acaoRapida.eventoId,
+          },
+  });
+
   const marcar = (contexto: ContextoAutenticado, notificacao: Notificacao) => {
     const caixa = caixaDe(contexto.empresaId, contexto.usuarioId);
     const indice = caixa.itens.findIndex((item) => item.id === notificacao.id);
@@ -439,196 +545,223 @@ export const criarMockNotificacoes = (
         ? { ...notificacao, lidaEm: new Date().toISOString() }
         : notificacao;
     caixa.itens[indice] = atualizada;
-    return atualizada;
+    return apresentarAviso(atualizada);
   };
 
   const rotas = contrato.notificacoes;
   // Os eventos que a saída já tinha são consumidos uma vez antes de as rotas
   // existirem; a falha desse consumo inicial é a falha da montagem.
-  return Effect.forEach(saida.eventos, consumir, { discard: true }).pipe(
+  const iniciar = (evento: EventoDominio) => {
+    excluir(evento);
+    const tentativa = new AbortController();
+    return receber(evento, tentativa.signal).pipe(
+      Effect.timeout("8 seconds"),
+      Effect.ensuring(Effect.sync(() => tentativa.abort())),
+    );
+  };
+  return Effect.forEach(demonstracao.eventos, iniciarEncontro, {
+    discard: true,
+  }).pipe(
+    Effect.andThen(() =>
+      Effect.forEach(saida.eventos, iniciar, { discard: true }),
+    ),
     Effect.as({
-      registrarAparelho: autenticada(rotas.registrarAparelho).handler(
-        ({ context, input }) => {
-          const aparelhos = caixaDe(
-            context.empresaId,
-            context.usuarioId,
-          ).aparelhos;
-          const existente = aparelhos.get(input.endpoint);
-          if (existente !== undefined) {
-            aparelhos.set(input.endpoint, {
-              id: existente.id,
-              inscricao: input,
-            });
-            return { aparelhoId: existente.id };
-          }
-          const id = aparelhoNotificacaoIdSchema.parse(crypto.randomUUID());
-          aparelhos.set(input.endpoint, { id, inscricao: input });
-          return { aparelhoId: id };
-        },
-      ),
-      caixa: autenticada(rotas.caixa).handler(({ context, input }) => ({
-        naoLidas: naoLidas(context),
-        cursor: ultimoId(context),
-        ...paginar(
-          caixaDe(context.empresaId, context.usuarioId).itens,
-          (item) => ({ instante: item.criadaEm, id: item.id }),
-          input,
+      excluir,
+      consumir,
+      router: {
+        registrarAparelho: autenticada(rotas.registrarAparelho).handler(
+          ({ context, input }) => {
+            const aparelhos = caixaDe(
+              context.empresaId,
+              context.usuarioId,
+            ).aparelhos;
+            const existente = aparelhos.get(input.endpoint);
+            if (existente !== undefined) {
+              aparelhos.set(input.endpoint, {
+                id: existente.id,
+                inscricao: input,
+              });
+              return { aparelhoId: existente.id };
+            }
+            const id = aparelhoNotificacaoIdSchema.parse(crypto.randomUUID());
+            aparelhos.set(input.endpoint, { id, inscricao: input });
+            return { aparelhoId: id };
+          },
         ),
-      })),
-      marcarLida: autenticada(rotas.marcarLida).handler(
-        ({ context, input, errors }) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const notificacao = caixaDe(
-                context.empresaId,
-                context.usuarioId,
-              ).itens.find((item) => item.id === input.notificacaoId);
-              if (notificacao === undefined)
-                return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return marcar(context, notificacao);
-            }),
-          ),
-      ),
-      marcarTodasLidas: autenticada(rotas.marcarTodasLidas).handler(
-        ({ context }) => {
-          for (const item of [
-            ...caixaDe(context.empresaId, context.usuarioId).itens,
-          ]) {
-            marcar(context, item);
-          }
-          return { naoLidas: naoLidas(context) };
-        },
-      ),
-      acaoRapida: autenticada(rotas.acaoRapida).handler(
-        ({ context, input, errors, signal }) =>
-          Effect.runPromise(
-            Effect.gen(function* () {
-              const notificacao = caixaDe(
-                context.empresaId,
-                context.usuarioId,
-              ).itens.find((item) => item.id === input.notificacaoId);
-              if (notificacao === undefined)
-                return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              const { acaoRapida } = notificacao;
-              if (acaoRapida === null) {
-                if (
-                  caixaDe(
-                    context.empresaId,
-                    context.usuarioId,
-                  ).acoesOriginais.has(notificacao.id)
-                )
-                  return marcar(context, notificacao);
-                return yield* Effect.fail(
-                  errors.CONFLITO({ message: "Esta notificação não tem ação" }),
-                );
-              }
-              // O fim da requisição interrompe a espera e cancela a inscrição.
-              yield* Effect.tryPromise({
-                try: (sinal) =>
-                  eventosAoVivo.inscrever(
-                    { eventoId: acaoRapida.eventoId },
-                    { signal: sinal },
-                  ),
-                catch: (erro) => {
-                  if (
-                    erro instanceof ORPCError &&
-                    erro.code === "NAO_ENCONTRADO"
-                  )
-                    return errors.NAO_ENCONTRADO({ cause: erro });
-                  if (erro instanceof ORPCError && erro.code === "CONFLITO")
-                    return errors.CONFLITO({
-                      message: erro.message,
-                      cause: erro,
-                    });
-                  return new FalhaConfirmacaoPresenca({ causa: erro });
-                },
-              }).pipe(
-                Effect.timeoutOrElse({
-                  duration: "30 seconds",
-                  orElse: () =>
-                    Effect.fail(
-                      new PrazoConfirmacaoPresenca({ prazo: "30 seconds" }),
-                    ),
-                }),
-              );
-              const atual = caixaDe(
-                context.empresaId,
-                context.usuarioId,
-              ).itens.find((item) => item.id === input.notificacaoId);
-              if (atual === undefined)
-                return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return marcar(context, { ...atual, acaoRapida: null });
-            }),
-            { signal },
-          ),
-      ),
-      preferencias: autenticada(rotas.preferencias).handler(
-        ({ context }) =>
-          caixaDe(context.empresaId, context.usuarioId).preferencias,
-      ),
-      ajustarPreferencias: autenticada(rotas.ajustarPreferencias).handler(
-        ({ context, input }) => {
-          caixaDe(context.empresaId, context.usuarioId).preferencias = input;
-          return input;
-        },
-      ),
-      acompanhar: autenticada(rotas.acompanhar).handler(
-        ({ context, input, errors, signal }) => {
-          const { ouvintes, itens } = caixaDe(
-            context.empresaId,
-            context.usuarioId,
+        caixa: autenticada(rotas.caixa).handler(({ context, input }) => {
+          const pagina = paginar(
+            caixaDe(context.empresaId, context.usuarioId).itens,
+            (item) => ({ instante: item.criadaEm, id: item.id }),
+            input,
           );
-          // Cada notificação nova chega pelo ouvinte; não há intervalo. O
-          // ouvinte e a escuta do fim da conexão vivem enquanto o fluxo vive.
-          const avisos = Stream.callback<
-            Notificacao,
-            ReturnType<typeof errors.ENTRADA_INVALIDA>
-          >((fila) =>
-            Effect.gen(function* () {
-              const ouvinte = (notificacao: Notificacao) => {
-                Queue.offerUnsafe(fila, notificacao);
-              };
-              yield* Effect.acquireRelease(
-                Effect.sync(() => {
-                  ouvintes.add(ouvinte);
-                }),
-                () =>
-                  Effect.sync(() => {
-                    ouvintes.delete(ouvinte);
+          return {
+            naoLidas: naoLidas(context),
+            cursor: ultimoId(context),
+            itens: pagina.itens.map(apresentarAviso),
+            proximoCursor: pagina.proximoCursor,
+          };
+        }),
+        marcarLida: autenticada(rotas.marcarLida).handler(
+          ({ context, input, errors }) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                const notificacao = caixaDe(
+                  context.empresaId,
+                  context.usuarioId,
+                ).itens.find((item) => item.id === input.notificacaoId);
+                if (notificacao === undefined)
+                  return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                return marcar(context, notificacao);
+              }),
+            ),
+        ),
+        marcarTodasLidas: autenticada(rotas.marcarTodasLidas).handler(
+          ({ context }) => {
+            for (const item of [
+              ...caixaDe(context.empresaId, context.usuarioId).itens,
+            ]) {
+              marcar(context, item);
+            }
+            return { naoLidas: naoLidas(context) };
+          },
+        ),
+        acaoRapida: autenticada(rotas.acaoRapida).handler(
+          ({ context, input, errors, signal }) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                const notificacao = caixaDe(
+                  context.empresaId,
+                  context.usuarioId,
+                ).itens.find((item) => item.id === input.notificacaoId);
+                if (notificacao === undefined)
+                  return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                const { acaoRapida } = notificacao;
+                if (acaoRapida === null) {
+                  if (
+                    caixaDe(
+                      context.empresaId,
+                      context.usuarioId,
+                    ).acoesOriginais.has(notificacao.id)
+                  )
+                    return marcar(context, notificacao);
+                  return yield* Effect.fail(
+                    errors.CONFLITO({
+                      message: "Esta notificação não tem ação",
+                    }),
+                  );
+                }
+                // O fim da requisição interrompe a espera e cancela a inscrição.
+                yield* Effect.tryPromise({
+                  try: (sinal) =>
+                    eventosAoVivo.inscrever(
+                      { eventoId: acaoRapida.eventoId },
+                      { signal: sinal },
+                    ),
+                  catch: (erro) => {
+                    if (!(erro instanceof ORPCError))
+                      return new FalhaConfirmacaoPresenca({ causa: erro });
+                    if (erro.code === "NAO_ENCONTRADO")
+                      return errors.NAO_ENCONTRADO({ cause: erro });
+                    if (erro.code === "CONFLITO")
+                      return errors.CONFLITO({
+                        message: erro.message,
+                        cause: erro,
+                      });
+                    return erro;
+                  },
+                }).pipe(
+                  Effect.timeoutOrElse({
+                    duration: "30 seconds",
+                    orElse: () =>
+                      Effect.fail(
+                        new PrazoConfirmacaoPresenca({ prazo: "30 seconds" }),
+                      ),
                   }),
-              );
-              if (signal !== undefined) {
-                const encerrar = () => {
-                  Queue.endUnsafe(fila);
+                );
+                const atual = caixaDe(
+                  context.empresaId,
+                  context.usuarioId,
+                ).itens.find((item) => item.id === input.notificacaoId);
+                if (atual === undefined)
+                  return yield* Effect.fail(errors.NAO_ENCONTRADO());
+                return marcar(context, { ...atual, acaoRapida: null });
+              }),
+              { signal },
+            ),
+        ),
+        preferencias: autenticada(rotas.preferencias).handler(({ context }) =>
+          apresentarPreferencias(
+            caixaDe(context.empresaId, context.usuarioId).preferencias,
+          ),
+        ),
+        ajustarPreferencias: autenticada(rotas.ajustarPreferencias).handler(
+          ({ context, input }) => {
+            caixaDe(context.empresaId, context.usuarioId).preferencias =
+              apresentarPreferencias(input);
+            return apresentarPreferencias(input);
+          },
+        ),
+        acompanhar: autenticada(rotas.acompanhar).handler(
+          ({ context, input, errors, signal }) => {
+            const { ouvintes, itens } = caixaDe(
+              context.empresaId,
+              context.usuarioId,
+            );
+            // Cada notificação nova chega pelo ouvinte; não há intervalo. O
+            // ouvinte e a escuta do fim da conexão vivem enquanto o fluxo vive.
+            const avisos = Stream.callback<
+              Notificacao,
+              ReturnType<typeof errors.ENTRADA_INVALIDA>
+            >((fila) =>
+              Effect.gen(function* () {
+                const ouvinte = (notificacao: Notificacao) => {
+                  Queue.offerUnsafe(fila, apresentarAviso(notificacao));
                 };
                 yield* Effect.acquireRelease(
                   Effect.sync(() => {
-                    signal.addEventListener("abort", encerrar, { once: true });
-                    if (signal.aborted) encerrar();
+                    ouvintes.add(ouvinte);
                   }),
                   () =>
                     Effect.sync(() => {
-                      signal.removeEventListener("abort", encerrar);
+                      ouvintes.delete(ouvinte);
                     }),
                 );
-              }
-              const indice =
-                input.cursor === null
-                  ? -1
-                  : itens.findIndex((item) => item.id === input.cursor);
-              if (input.cursor !== null && indice === -1)
-                return yield* Effect.fail(
-                  errors.ENTRADA_INVALIDA({
-                    message: "Cursor de notificação inválido para esta sessão",
-                  }),
-                );
-              for (const item of itens.slice(indice + 1))
-                Queue.offerUnsafe(fila, item);
-            }),
-          );
-          return streamToEventIterator(Stream.toReadableStream(avisos));
-        },
-      ),
+                if (signal !== undefined) {
+                  const encerrar = () => {
+                    Queue.endUnsafe(fila);
+                  };
+                  yield* Effect.acquireRelease(
+                    Effect.sync(() => {
+                      signal.addEventListener("abort", encerrar, {
+                        once: true,
+                      });
+                      if (signal.aborted) encerrar();
+                    }),
+                    () =>
+                      Effect.sync(() => {
+                        signal.removeEventListener("abort", encerrar);
+                      }),
+                  );
+                }
+                const indice =
+                  input.cursor === null
+                    ? -1
+                    : itens.findIndex((item) => item.id === input.cursor);
+                if (input.cursor !== null && indice === -1)
+                  return yield* Effect.fail(
+                    errors.ENTRADA_INVALIDA({
+                      message:
+                        "Cursor de notificação inválido para esta sessão",
+                    }),
+                  );
+                for (const item of itens.slice(indice + 1))
+                  Queue.offerUnsafe(fila, apresentarAviso(item));
+              }),
+            );
+            return streamToEventIterator(Stream.toReadableStream(avisos));
+          },
+        ),
+      },
     }),
   );
 };

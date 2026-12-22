@@ -1,4 +1,6 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
   configuracaoServicoContrato,
   FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
@@ -35,7 +37,10 @@ export const criarRotasConfiguracaoPorFato = (
             try: () =>
               auditar({
                 acao: "acesso_negado",
-                recurso: "configuracao.atribuicoesRecomendacao",
+                recurso:
+                  configuracaoServicoContrato.atribuicoesRecomendacao[
+                    marcaAuditoria
+                  ].recurso,
               }),
             catch: (causa) =>
               new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -51,11 +56,7 @@ export const criarRotasConfiguracaoPorFato = (
           Effect.gen(function* () {
             if (
               context.servico !== "recomendacao" ||
-              (context.fato.tipo !== "matricula.criada" &&
-                context.fato.tipo !== "aula.concluida" &&
-                context.fato.tipo !== "curso.concluido" &&
-                context.fato.tipo !== "trilha.concluida" &&
-                context.fato.tipo !== "sinal.recebido")
+              !fatoNominalRecomendacao(context.fato)
             )
               return yield* negar();
             // Fronteira com o cliente oRPC do vínculo: a falha sobe com a causa.
@@ -64,13 +65,29 @@ export const criarRotasConfiguracaoPorFato = (
               catch: (causa) => causa,
             });
             if (vinculo.situacao === "ausente") return yield* negar();
+            yield* Effect.tryPromise({
+              try: () =>
+                auditar({
+                  acao: "leitura_sensivel",
+                  recurso:
+                    configuracaoServicoContrato.atribuicoesRecomendacao[
+                      marcaAuditoria
+                    ].recurso,
+                }),
+              catch: (causa) => causa,
+            });
             const transacao =
               capacidade === null ? null : transacaoDaCapacidade(capacidade);
-            if (transacao === null) return yield* negar();
+            if (
+              transacao === null ||
+              !("empresaId" in transacao.contexto) ||
+              transacao.contexto.empresaId !== vinculo.empresaId
+            )
+              return yield* negar();
             const { registros, agora } = yield* lerConfiguracaoPorFato(
               transacao,
               vinculo,
-            );
+            ).pipe(transacao.noNivelAtual);
             return resolverAtribuicoesRecomendacao(registros, agora);
           }),
           { signal },

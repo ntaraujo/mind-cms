@@ -128,7 +128,7 @@ export function AreaDeEnvio({
           )}
           <label
             htmlFor={id}
-            className="cursor-pointer rounded-pilula font-bold underline-offset-4 hover:underline focus-within:outline-2"
+            className="cursor-pointer rounded-pilula font-bold underline-offset-4 hover:underline focus-within:outline-2 max-md:grid max-md:min-h-11 max-md:place-items-center"
           >
             {rotulo}
           </label>
@@ -166,7 +166,7 @@ export function ArquivoAnexado({
       <button
         type="button"
         onClick={aoTrocar}
-        className="cursor-pointer rounded-pilula px-2 py-1 font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        className="cursor-pointer rounded-pilula px-2 py-1 font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground max-md:min-h-11"
       >
         Trocar
       </button>

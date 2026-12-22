@@ -3,6 +3,7 @@ import { z } from "zod";
 // Fronteira dos modelos do Workers AI. Não se usa tipagem do SDK como
 // evidência de validade de uma resposta externa.
 export const dimensoesVetorTutor = 1024;
+export const modeloRespostaTutor = "@cf/google/gemma-4-26b-a4b-it";
 
 export const embeddingTutorSchema = z.object({
   data: z.array(z.array(z.number()).length(dimensoesVetorTutor)),
@@ -13,45 +14,38 @@ export const respostaEmbeddingRestSchema = z.object({
   result: embeddingTutorSchema,
 });
 
+export const embeddingConsultaTutorSchema = embeddingTutorSchema.extend({
+  data: z.tuple([embeddingTutorSchema.shape.data.element]),
+});
+
 export const rerankingTutorSchema = z.object({
   response: z.array(z.object({ id: z.int().nonnegative(), score: z.number() })),
 });
 
 const probabilidade = z.number().min(0).max(1);
-const escolhaEntre = <const A extends string, const B extends string>(
-  sim: A,
-  nao: B,
-) =>
-  z.strictObject({
-    type: z.literal("choice"),
-    choice: z.enum([sim, nao]),
-    confidence: probabilidade,
-    probabilities: z.strictObject({
-      [sim]: probabilidade,
-      [nao]: probabilidade,
-    }),
-  });
-
-/** Uma janela do catálogo: manter ou fechar cada trecho, pela chave. */
-export const filtroTutorSchema = z.object({
-  model: z.literal("clef-flash"),
-  answers: z.record(z.string(), escolhaEntre("manter", "fechar")),
+const respostaSeguranca = z.strictObject({
+  type: z.literal("choice"),
+  choice: z.enum(["sim", "nao"]),
+  confidence: probabilidade,
+  probabilities: z.strictObject({ sim: probabilidade, nao: probabilidade }),
 });
 
-/** A chamada de segurança, separada do filtro de conteúdo. */
 export const segurancaTutorSchema = z.object({
   model: z.literal("clef-flash"),
   answers: z.strictObject({
-    crise: escolhaEntre("sim", "nao"),
-    manipulacao: escolhaEntre("sim", "nao"),
-    lgpd: escolhaEntre("sim", "nao"),
+    crise: respostaSeguranca,
+    manipulacao: respostaSeguranca,
+    lgpd: respostaSeguranca,
   }),
 });
 
-const deltaChatSchema = z.strictObject({
-  role: z.literal("assistant").optional(),
-  content: z.string().nullable().optional(),
-});
+const deltaChatSchema = z
+  .strictObject({
+    role: z.literal("assistant"),
+    content: z.string().nullable(),
+    reasoning_content: z.null(),
+  })
+  .partial();
 
 const escolhaChatSchema = z
   .object({
@@ -76,35 +70,31 @@ const usoChatSchema = z.object({
   total_tokens: z.int().nonnegative(),
 });
 
-const eventoChatModeloTutorSchema = z.union([
-  z
-    .object({
-      object: z.literal("chat.completion.chunk"),
+const quadroChatSchema = z
+  .object({
+    object: z.literal("chat.completion.chunk"),
+    error: z.never(),
+    response: z.never(),
+  })
+  .partial({ error: true, response: true });
+
+export const eventoModeloTutorSchema = z.union([
+  quadroChatSchema
+    .extend({
       choices: z.tuple([escolhaChatSchema]),
     })
     .transform(({ choices: [{ delta }] }) => ({
       texto: typeof delta.content === "string" ? delta.content : "",
     })),
   // Chat completions pode enviar o uso no fim, com choices vazio.
-  z
-    .object({
-      object: z.literal("chat.completion.chunk"),
+  quadroChatSchema
+    .extend({
       choices: z.tuple([]),
       usage: usoChatSchema,
     })
     .transform(() => ({ texto: "" })),
-]);
-
-const eventoLegadoModeloTutorSchema = z
-  .object({
-    response: z.string(),
-    // Um quadro de chat inválido nunca vira um quadro legado.
-    object: z.never().optional(),
-    choices: z.never().optional(),
-  })
-  .transform(({ response }) => ({ texto: response }));
-
-export const eventoModeloTutorSchema = z.union([
-  eventoChatModeloTutorSchema,
-  eventoLegadoModeloTutorSchema,
+  z
+    .strictObject({ usage: usoChatSchema, response: z.literal("") })
+    .partial({ response: true })
+    .transform(() => ({ texto: "" })),
 ]);

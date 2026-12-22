@@ -13,19 +13,21 @@ import { EsqueletoEventos } from "@/componentes/esqueletos";
 import { executar } from "@/lib/chamada";
 import { resultadoDe } from "@/lib/operacao-tela";
 import { CarregarMais, TAMANHO_PAGINA, usePaginas } from "@/lib/paginacao";
+import { comPrazo } from "@/lib/prazo";
 
 export const Route = createFileRoute("/_aluno/eventos/")({
   loader: async ({ context: { cliente } }) => {
-    // A falha de qualquer leitura chega à tela como valor, com a causa.
     const leitura = await resultadoDe(() =>
-      Promise.all([
-        cliente.eventosAoVivo.agenda({}),
-        cliente.eventosAoVivo.encerrados({
-          limite: TAMANHO_PAGINA,
-          cursor: null,
-        }),
-        cliente.conteudo.catalogo(),
-      ]),
+      comPrazo(40_000, "Prazo excedido ao carregar os eventos", (signal) =>
+        Promise.all([
+          cliente.eventosAoVivo.agenda({}, { signal }),
+          cliente.eventosAoVivo.encerrados(
+            { limite: TAMANHO_PAGINA, cursor: null },
+            { signal },
+          ),
+          cliente.conteudo.catalogo(undefined, { signal }),
+        ]),
+      ),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const [agenda, encerrados, catalogo] = leitura.valor;

@@ -27,6 +27,7 @@ import { Route as AdminAtribuicoesRouteImport } from "./routes/admin/atribuicoes
 import { Route as AdminBemEstarRouteImport } from "./routes/admin/bem-estar";
 import { Route as AdminDashboardRouteImport } from "./routes/admin/dashboard";
 import { Route as AdminIntegracoesRouteImport } from "./routes/admin/integracoes";
+import { Route as ModeloFiltroSplatRouteImport } from "./routes/modelo-filtro.$";
 import { Route as PlataformaIndexRouteImport } from "./routes/plataforma/index";
 import { Route as PlataformaCredenciamentoRouteImport } from "./routes/plataforma/credenciamento";
 import { Route as PlataformaDocumentosRouteImport } from "./routes/plataforma/documentos";
@@ -156,6 +157,11 @@ const AdminIntegracoesRoute = AdminIntegracoesRouteImport.update({
   id: "/integracoes",
   path: "/integracoes",
   getParentRoute: () => AdminRoute,
+} as any);
+const ModeloFiltroSplatRoute = ModeloFiltroSplatRouteImport.update({
+  id: "/modelo-filtro/$",
+  path: "/modelo-filtro/$",
+  getParentRoute: () => rootRouteImport,
 } as any);
 const PlataformaIndexRoute = PlataformaIndexRouteImport.update({
   id: "/",
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
   "/admin/integracoes": typeof AdminIntegracoesRoute;
+  "/modelo-filtro/$": typeof ModeloFiltroSplatRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
@@ -333,6 +340,7 @@ export interface FileRoutesByTo {
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
   "/admin/integracoes": typeof AdminIntegracoesRoute;
+  "/modelo-filtro/$": typeof ModeloFiltroSplatRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
@@ -379,6 +387,7 @@ export interface FileRoutesById {
   "/admin/bem-estar": typeof AdminBemEstarRoute;
   "/admin/dashboard": typeof AdminDashboardRoute;
   "/admin/integracoes": typeof AdminIntegracoesRoute;
+  "/modelo-filtro/$": typeof ModeloFiltroSplatRoute;
   "/plataforma/credenciamento": typeof PlataformaCredenciamentoRoute;
   "/plataforma/documentos": typeof PlataformaDocumentosRoute;
   "/plataforma/qualidade": typeof PlataformaQualidadeRoute;
@@ -424,6 +433,7 @@ export interface FileRouteTypes {
     | "/admin/bem-estar"
     | "/admin/dashboard"
     | "/admin/integracoes"
+    | "/modelo-filtro/$"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/qualidade"
@@ -465,6 +475,7 @@ export interface FileRouteTypes {
     | "/admin/bem-estar"
     | "/admin/dashboard"
     | "/admin/integracoes"
+    | "/modelo-filtro/$"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/qualidade"
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | "/admin/bem-estar"
     | "/admin/dashboard"
     | "/admin/integracoes"
+    | "/modelo-filtro/$"
     | "/plataforma/credenciamento"
     | "/plataforma/documentos"
     | "/plataforma/qualidade"
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   PlataformaRoute: typeof PlataformaRouteWithChildren;
   SalaRoute: typeof SalaRoute;
   SemAcessoRoute: typeof SemAcessoRoute;
+  ModeloFiltroSplatRoute: typeof ModeloFiltroSplatRoute;
   SeloCodigoSeloRoute: typeof SeloCodigoSeloRoute;
 }
 
@@ -702,6 +715,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/admin/integracoes";
       preLoaderRoute: typeof AdminIntegracoesRouteImport;
       parentRoute: typeof AdminRoute;
+    };
+    "/modelo-filtro/$": {
+      id: "/modelo-filtro/$";
+      path: "/modelo-filtro/$";
+      fullPath: "/modelo-filtro/$";
+      preLoaderRoute: typeof ModeloFiltroSplatRouteImport;
+      parentRoute: typeof rootRouteImport;
     };
     "/plataforma/": {
       id: "/plataforma/";
@@ -964,6 +984,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlataformaRoute: PlataformaRouteWithChildren,
   SalaRoute: SalaRoute,
   SemAcessoRoute: SemAcessoRoute,
+  ModeloFiltroSplatRoute: ModeloFiltroSplatRoute,
   SeloCodigoSeloRoute: SeloCodigoSeloRoute,
 };
 export const routeTree = rootRouteImport

@@ -15,9 +15,6 @@ import { persistirAcaoAula } from "./persistir-avanco";
 import { FalhaProgresso } from "./portas";
 
 export interface DependenciasPresencaProgresso {
-  readonly verificarVinculo: (
-    atuacao: ContextoServicoCertificado,
-  ) => Effect.Effect<boolean, FalhaProgresso>;
   readonly curso: (
     atuacao: ContextoServicoCertificado,
     cursoId: CursoId,
@@ -48,15 +45,6 @@ export const criarAplicarPresenca =
           usuarioId: evento.payload.usuarioId,
         },
       };
-      const vinculo = yield* dependencias
-        .verificarVinculo(atuacao)
-        .pipe(Effect.timeout("5 seconds"));
-      if (!vinculo) {
-        return yield* new FalhaProgresso({
-          tipo: "nao_encontrado",
-          causa: new Error("Titular da presença sem vínculo ativo"),
-        });
-      }
       const curso = yield* dependencias
         .curso(atuacao, evento.payload.cursoId)
         .pipe(Effect.timeout("5 seconds"));

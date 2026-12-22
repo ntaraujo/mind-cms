@@ -1,10 +1,14 @@
 import {
+  marcaAuditoria,
+  fatoNominalRecomendacao,
+  titularDoFato,
   aplicarMascaramento,
   categoriaDadoPessoalSchema,
   consentimentoIdSchema,
   contrato,
   descreverOrigemVisivel,
   empresaIdSchema,
+  FalhaNegacaoAuditada,
   finalidadeConsentimentoSchema,
   pedidoTitularIdSchema,
   privacidadeServicoContrato,
@@ -19,6 +23,7 @@ import {
   type ContextoInicialServico,
   type ContextoInicialTransacaoTitular,
   verificarConsentimentoCheckinTransacional,
+  verificarTitularAtivoTransacional,
   type EmpresaId,
   type EventoDominio,
   type EventoDominioId,
@@ -34,8 +39,8 @@ import {
 import { Cause, Data, Effect, Fiber } from "effect";
 
 import { paginar } from "./paginacao";
-import { createRouterClient, implement } from "@orpc/server";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import { createRouterClient, implement, ORPCError } from "@orpc/server";
+import { criarDefinidoresInternos, type ResolvedorContextos } from "./contexto";
 import type { ConteudoEvento, SaidaEventos } from "./saida";
 import {
   auditoriaDemoSeguranca,
@@ -63,6 +68,15 @@ const pedidoDemo: PedidoTitular = {
   atendidoEm: null,
   atendidoPor: null,
 };
+const projetarConsentimento = (registro: Consentimento) => ({
+  id: registro.id,
+  empresaId: registro.empresaId,
+  usuarioId: registro.usuarioId,
+  finalidade: registro.finalidade,
+  decisao: registro.decisao,
+  registradoEm: registro.registradoEm,
+});
+
 const consentimentoDemo: Consentimento = {
   id: consentimentoIdSchema.parse("consentimento-privacidade-demo"),
   empresaId: empresaDemo,
@@ -145,7 +159,9 @@ export const criarMockPrivacidade = (
   }) => undefined,
   partida: Date,
 ) => {
-  const rotas = implement(contrato.privacidade).use(({ errors, next }) =>
+  const rotas = implement(
+    contrato.privacidade satisfies import("@mind/contrato").RotasComAuditoriaPropria,
+  ).use(({ errors, next }) =>
     Effect.runPromise(
       Effect.gen(function* () {
         const contexto = resolver.autenticado();
@@ -233,17 +249,18 @@ export const criarMockPrivacidade = (
     });
   };
   for (const evento of saida.eventos) consumirAuditoria(evento);
-  saida.ouvir(consumirAuditoria);
 
   const auditar = (
-    contexto: ContextoAutenticado,
+    contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
     acao: RegistroAuditoria["acao"],
     recurso: string,
   ) => {
     auditoria.push({
       id: registroAuditoriaIdSchema.parse(crypto.randomUUID()),
       empresaId: contexto.empresaId,
-      usuarioId: contexto.usuarioId,
+      usuarioId: removidos.get(contexto.empresaId)?.has(contexto.usuarioId)
+        ? null
+        : contexto.usuarioId,
       acao,
       recurso,
       origem: "rota_privacidade",
@@ -346,8 +363,9 @@ export const criarMockPrivacidade = (
     };
   };
 
-  saida.ouvir((evento) => {
-    if (evento.tipo !== "usuario.removido") return;
+  const consumirRemocao = (
+    evento: Extract<EventoDominio, { tipo: "usuario.removido" }>,
+  ): undefined => {
     const { usuarioId } = evento.payload;
     const anteriores = removidos.get(evento.empresa);
     if (anteriores?.has(usuarioId)) return;
@@ -395,10 +413,10 @@ export const criarMockPrivacidade = (
       tipo: "privacidade.exclusao_solicitada",
       payload: { usuarioId },
     });
-  });
+  };
 
   const criarRotaAuditoriaServico = (servico: ResolvedorContextos["servico"]) =>
-    criarDefinidores({ ...resolver, servico })
+    criarDefinidoresInternos({ ...resolver, servico })
       .comServico(contrato.privacidade.registrarAuditoriaServico)
       .handler(({ context, input, errors }) =>
         Effect.runPromise(
@@ -423,40 +441,79 @@ export const criarMockPrivacidade = (
   const criarRotaMarcadorRecomendacao = (
     servico: ResolvedorContextos["servico"],
   ) =>
-    criarDefinidores({ ...resolver, servico })
+    criarDefinidoresInternos({ ...resolver, servico })
       .comServico(privacidadeServicoContrato.marcadorRecomendacao)
       .handler(({ context, errors }) =>
         Effect.runPromise(
           Effect.gen(function* () {
+            const registrar = criarClienteAuditoriaServico(servico, {
+              capacidadeServico: context.capacidadeServico,
+            });
+            const auditar = (acao: "acesso_negado" | "leitura_sensivel") =>
+              Effect.tryPromise({
+                try: () =>
+                  registrar({
+                    acao,
+                    recurso:
+                      privacidadeServicoContrato.marcadorRecomendacao[
+                        marcaAuditoria
+                      ].recurso,
+                  }),
+                catch: (causa) => causa,
+              });
+            const negar = () => {
+              const negacao = errors.SEM_PERMISSAO();
+              return auditar("acesso_negado").pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ORPCError("INTERNAL_SERVER_ERROR", {
+                      cause: new FalhaNegacaoAuditada(
+                        negacao,
+                        new ORPCError("FALHA_AUDITORIA_LOCAL", { cause }),
+                      ),
+                    }),
+                ),
+                Effect.andThen(Effect.fail(negacao)),
+              );
+            };
             if (
               context.servico !== "recomendacao" ||
-              (context.fato.tipo !== "matricula.criada" &&
-                context.fato.tipo !== "aula.concluida" &&
-                context.fato.tipo !== "curso.concluido" &&
-                context.fato.tipo !== "trilha.concluida" &&
-                context.fato.tipo !== "sinal.recebido" &&
+              (!fatoNominalRecomendacao(context.fato) &&
                 context.fato.tipo !== "usuario.removido" &&
                 context.fato.tipo !== "privacidade.exclusao_solicitada")
             )
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+              return yield* negar();
             const capacidade = context.capacidadeServico;
-            if (capacidade === null)
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            if (capacidade === null) return yield* negar();
+            yield* auditar("leitura_sensivel");
             const atual = servico(capacidade);
             if (
               atual === null ||
               atual.servico !== context.servico ||
               atual.fato !== context.fato
             )
-              return yield* Effect.fail(errors.SEM_PERMISSAO());
+              return yield* negar();
             return removidos
               .get(context.fato.empresa)
-              ?.has(context.fato.payload.usuarioId)
+              ?.has(titularDoFato(context.fato))
               ? { situacao: "marcado" as const }
               : { situacao: "nao_marcado" as const };
           }),
         ),
       );
+
+  const apresentarPedido = (pedido: PedidoTitular) => ({
+    id: pedido.id,
+    empresaId: pedido.empresaId,
+    usuarioId: pedido.usuarioId,
+    tipo: pedido.tipo,
+    estado: pedido.estado,
+    criadoEm: pedido.criadoEm,
+    prazoEm: pedido.prazoEm,
+    atendidoEm: pedido.atendidoEm,
+    atendidoPor: pedido.atendidoPor,
+  });
+
   const router = {
     registrarAuditoriaServico: criarRotaAuditoriaServico(resolver.servico),
     mascararTexto: rotas.mascararTexto.handler(({ context, input }) =>
@@ -478,8 +535,14 @@ export const criarMockPrivacidade = (
                 atual.empresaId !== context.empresaId
               )
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
-              if (removidos.get(context.empresaId)?.has(context.usuarioId))
+              if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+                auditar(
+                  context,
+                  "acesso_negado",
+                  "privacidade.registrarConsentimento",
+                );
                 return yield* Effect.fail(errors.SEM_PERMISSAO());
+              }
               const registro = {
                 ...input,
                 id: consentimentoIdSchema.parse(crypto.randomUUID()),
@@ -490,13 +553,17 @@ export const criarMockPrivacidade = (
               if (!consumirTitular(capacidade))
                 return yield* Effect.fail(errors.NAO_AUTENTICADO());
               consentimentos.set(registro.id, registro);
-              return registro;
+              return projetarConsentimento(registro);
             }),
           ),
         ),
     ),
     criarPedidoTitular: rotas.criarPedidoTitular.handler(
-      ({ context, input }) => {
+      ({ context, input, errors }) => {
+        if (removidos.get(context.empresaId)?.has(context.usuarioId)) {
+          auditar(context, "acesso_negado", "privacidade.criarPedidoTitular");
+          return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        }
         const criadoEm = new Date();
         const pedido = {
           id: pedidoTitularIdSchema.parse(crypto.randomUUID()),
@@ -522,7 +589,7 @@ export const criarMockPrivacidade = (
             prazoEm: pedido.prazoEm,
           },
         });
-        return pedido;
+        return apresentarPedido(pedido);
       },
     ),
     atenderPedidoTitular: rotas.atenderPedidoTitular.handler(
@@ -663,7 +730,7 @@ export const criarMockPrivacidade = (
                 confirmado.atendidoEm === null
               )
                 return yield* Effect.fail(errors.NAO_ENCONTRADO());
-              return confirmado;
+              return apresentarPedido(confirmado);
             }
             const atual = pedidos().get(input.pedidoId);
             if (atual === undefined)
@@ -688,7 +755,7 @@ export const criarMockPrivacidade = (
                 atendidoEm: novo.atendidoEm,
               },
             });
-            return novo;
+            return apresentarPedido(novo);
           }),
         ),
     ),
@@ -811,6 +878,11 @@ export const criarMockPrivacidade = (
               auditar(context, "acesso_negado", recurso);
               return yield* Effect.fail(errors.NAO_ENCONTRADO());
             }
+            auditar(
+              { empresaId: input.empresaId, usuarioId: context.usuarioId },
+              "leitura_sensivel",
+              recurso,
+            );
             // Categoria sem contagem nunca foi mascarada nesta empresa: zero.
             const daEmpresa = contagensMascaramento.get(input.empresaId);
             return {
@@ -837,23 +909,47 @@ export const criarMockPrivacidade = (
       const decisoes = [...consentimentos.values()].filter(doTitular).reverse();
       for (const decisao of decisoes) {
         if (ultimas.has(decisao.finalidade)) continue;
-        ultimas.set(decisao.finalidade, decisao);
+        ultimas.set(decisao.finalidade, projetarConsentimento(decisao));
       }
-      return { consentimentos: [...ultimas.values()] };
+      return {
+        consentimentos: [...ultimas.values()].map(projetarConsentimento),
+      };
     }),
     meusPedidos: rotas.meusPedidos.handler(({ context, input }) => {
       auditar(context, "leitura_sensivel", "privacidade.meusPedidos");
       return paginar(
-        [...pedidos().values()].filter(
-          (item) =>
-            item.usuarioId === context.usuarioId &&
-            item.empresaId === context.empresaId,
-        ),
+        [...pedidos().values()]
+          .filter(
+            (item) =>
+              item.usuarioId === context.usuarioId &&
+              item.empresaId === context.empresaId,
+          )
+          .map(apresentarPedido),
         (pedido) => ({ instante: pedido.criadoEm, id: pedido.id }),
         input,
       );
     }),
   };
+  const criarRotaTitularAtivo = (
+    autenticar: (
+      capacidade: object,
+    ) => Pick<ContextoAutenticado, "empresaId" | "usuarioId"> | null,
+  ) =>
+    implement(verificarTitularAtivoTransacional)
+      .$context<ContextoInicialTransacaoTitular>()
+      .handler(({ context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const titular =
+              context.capacidadeTransacao === null
+                ? null
+                : autenticar(context.capacidadeTransacao);
+            if (titular === null)
+              return yield* Effect.fail(errors.NAO_AUTENTICADO());
+            return !removidos.get(titular.empresaId)?.has(titular.usuarioId);
+          }),
+        ),
+      );
   const criarRotaConsentimentoCheckin = (
     autenticar: (
       capacidade: object,
@@ -899,6 +995,8 @@ export const criarMockPrivacidade = (
       context: contexto,
     });
   return {
+    consumirAuditoria,
+    consumirRemocao,
     router,
     mascararNaEmpresa,
     resolverExclusao,
@@ -906,6 +1004,7 @@ export const criarMockPrivacidade = (
     prepararConfirmacaoExclusao,
     falhasSecundarias: () => falhasSecundarias.slice(),
     criarRotaConsentimentoCheckin,
+    criarRotaTitularAtivo,
     criarRotaAuditoriaServico,
     criarRotaMarcadorRecomendacao,
     criarClienteAuditoriaServico,

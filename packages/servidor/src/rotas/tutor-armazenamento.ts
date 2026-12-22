@@ -1,13 +1,17 @@
 import { Effect, Layer } from "effect";
 
 import { camadaArmazenamentoTutor } from "../../modulos/tutor/armazenamento";
-import { ArmazenamentoTutor } from "../../modulos/tutor/portas";
+import {
+  ArmazenamentoTutor,
+  type VerificarTitularTutor,
+} from "../../modulos/tutor/portas";
 import { ServicoBanco, type criarServicoBanco } from "../banco/servico";
 
 export const criarArmazenamentoTutor = (
   abrirBanco: ReturnType<typeof criarServicoBanco>,
+  verificar: VerificarTitularTutor,
 ) => {
-  const camada = camadaArmazenamentoTutor.pipe(
+  const camada = camadaArmazenamentoTutor(verificar).pipe(
     Layer.provide(Layer.effect(ServicoBanco, abrirBanco)),
   );
   return ArmazenamentoTutor.of({
@@ -29,30 +33,20 @@ export const criarArmazenamentoTutor = (
           Effect.provide(camada),
         ),
       ),
-    buscarTrechos: (contexto, autorizacao, vetor, aulaAberta) =>
+    tituloDaAulaAberta: (contexto, autorizacao, aulaId) =>
       Effect.scoped(
         ArmazenamentoTutor.pipe(
           Effect.flatMap((armazenamento) =>
-            armazenamento.buscarTrechos(
-              contexto,
-              autorizacao,
-              vetor,
-              aulaAberta,
-            ),
+            armazenamento.tituloDaAulaAberta(contexto, autorizacao, aulaId),
           ),
           Effect.provide(camada),
         ),
       ),
-    listarTrechos: (contexto, autorizacao, aulaAberta, limite) =>
+    buscarTrechos: (contexto, autorizacao, vetor) =>
       Effect.scoped(
         ArmazenamentoTutor.pipe(
           Effect.flatMap((armazenamento) =>
-            armazenamento.listarTrechos(
-              contexto,
-              autorizacao,
-              aulaAberta,
-              limite,
-            ),
+            armazenamento.buscarTrechos(contexto, autorizacao, vetor),
           ),
           Effect.provide(camada),
         ),

@@ -248,8 +248,13 @@ export type AtribuicoesRecomendacao = z.infer<
   typeof atribuicoesRecomendacaoSchema
 >;
 export const configuracaoServicoContrato = {
-  atribuicoesRecomendacao: rotaServico((base) =>
-    base.output(atribuicoesRecomendacaoSchema),
+  atribuicoesRecomendacao: rotaServico(
+    {
+      recurso: "configuracao.atribuicoesRecomendacao",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.output(atribuicoesRecomendacaoSchema),
   ),
 };
 export type LerAtribuicoesRecomendacao = (
@@ -277,26 +282,55 @@ export const contextoMinhaConfiguracao = ({
 >): ContextoConfiguracao => ({ empresaId, recorte: null, alunoId: usuarioId });
 
 export const configuracaoContrato = {
-  minhaConfiguracao: rotaAutenticada((base) =>
-    base.input(z.strictObject({})).output(minhaConfiguracaoSchema),
+  minhaConfiguracao: rotaAutenticada(
+    {
+      recurso: "configuracao.minhaConfiguracao",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) => base.input(z.strictObject({})).output(minhaConfiguracaoSchema),
   ),
-  cadeia: rotaSessaoOuChaveApi((base) =>
-    base
-      .input(entradaCadeiaSchema)
-      .output(z.array(configuracaoResolvidaSchema).readonly()),
+  cadeia: rotaSessaoOuChaveApi(
+    {
+      recurso: "configuracao.cadeia",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(entradaCadeiaSchema)
+        .output(z.array(configuracaoResolvidaSchema).readonly()),
   ),
-  sobrescritas: rotaSessaoOuChaveApi((base) =>
-    base
-      .input(filtroSobrescritasSchema)
-      .output(z.array(sobrescritaConfiguracaoSchema).readonly()),
+  sobrescritas: rotaSessaoOuChaveApi(
+    {
+      recurso: "configuracao.sobrescritas",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(filtroSobrescritasSchema)
+        .output(z.array(sobrescritaConfiguracaoSchema).readonly()),
   ),
-  gravarSobrescrita: rotaSessaoOuChaveApi((base) =>
-    base.input(gravarSobrescritaSchema).output(sobrescritaConfiguracaoSchema),
+  gravarSobrescrita: rotaSessaoOuChaveApi(
+    {
+      recurso: "configuracao.gravarSobrescrita",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base.input(gravarSobrescritaSchema).output(sobrescritaConfiguracaoSchema),
   ),
-  removerSobrescrita: rotaSessaoOuChaveApi((base) =>
-    base
-      .input(removerSobrescritaSchema)
-      .output(z.strictObject({ removida: z.boolean() })),
+  removerSobrescrita: rotaSessaoOuChaveApi(
+    {
+      recurso: "configuracao.removerSobrescrita",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(removerSobrescritaSchema)
+        .output(z.strictObject({ removida: z.boolean() })),
   ),
 };
 

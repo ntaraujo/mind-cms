@@ -25,62 +25,41 @@ export const criarLembreteTitular = (
 
   const ler: FontesRecomendacao["lerLembreteTitular"] = () =>
     Effect.gen(function* () {
-      const [dados, catalogo] = yield* Effect.all(
-        [
-          chamar((signal) => progresso.paraRecomendacao(undefined, { signal })),
-          chamar((signal) => conteudo.catalogo(undefined, { signal })),
-        ],
-        { concurrency: 2 },
-      );
-      const visiveis = new Set(
-        catalogo.jornadas.flatMap(({ cursos }) => cursos.map(({ id }) => id)),
+      const dados = yield* chamar((signal) =>
+        progresso.paraRecomendacao(undefined, { signal }),
       );
       const reflexoes = new Set(dados.aulasComReflexao);
       const agora = Date.now();
       const candidatas = dados.aulas
         .flatMap((aula) => {
-          if (
-            aula.concluidaEm === null ||
-            !visiveis.has(aula.cursoId) ||
-            reflexoes.has(aula.aulaId)
-          ) {
+          if (aula.concluidaEm === null || reflexoes.has(aula.aulaId)) {
             return [];
           }
           const quando = Date.parse(aula.concluidaEm);
           return agora - quando <= JANELA_LEMBRETE_MS
-            ? [{ aulaId: aula.aulaId, cursoId: aula.cursoId, quando }]
+            ? [{ aulaId: aula.aulaId, quando }]
             : [];
         })
         .sort((a, b) => b.quando - a.quando);
-      const cursos = yield* Effect.forEach(
-        [...new Set(candidatas.map(({ cursoId }) => cursoId))],
-        (cursoId) =>
-          chamar((signal) => conteudo.curso({ cursoId }, { signal })),
-        { concurrency: "unbounded" },
-      );
-      const aulasVisiveis = new Set(
-        cursos.flatMap(({ curso }) =>
-          curso.modulos.flatMap(({ aulas }) => aulas.map(({ id }) => id)),
+      if (candidatas.length === 0) return null;
+      const atividades = yield* chamar((signal) =>
+        conteudo.atividades(
+          { aulasIds: candidatas.map(({ aulaId }) => aulaId) },
+          { signal },
         ),
       );
+      const aulasVisiveis = new Map(
+        atividades.map((atividade) => [atividade.aulaId, atividade]),
+      );
       for (const candidata of candidatas) {
-        if (!aulasVisiveis.has(candidata.aulaId)) continue;
-        const { aula } = yield* chamar((signal) =>
-          conteudo.aula({ aulaId: candidata.aulaId }, { signal }),
-        );
-        const aplique = aula.blocos.find((bloco) => bloco.tipo === "aplique");
-        if (aplique === undefined || aplique.tipo !== "aplique") continue;
-        const paragrafo = aplique.conteudo.find(
-          (no) => no.tipo === "paragrafo",
-        );
-        if (paragrafo === undefined || paragrafo.tipo !== "paragrafo") continue;
-        const texto = paragrafo.trechos.map((trecho) => trecho.texto).join("");
+        const aula = aulasVisiveis.get(candidata.aulaId);
+        if (aula === undefined || aula.paragrafoAplicacao === null) continue;
         const lembrete: Effect.Success<
           ReturnType<FontesRecomendacao["lerLembreteTitular"]>
         > = {
           aulaId: candidata.aulaId,
-          cursoId: candidata.cursoId,
-          acao: texto.split(/(?<=[.!?])\s/u, 1).join(""),
+          cursoId: aula.cursoId,
+          acao: aula.paragrafoAplicacao.split(/(?<=[.!?])\s/u, 1).join(""),
           origem: {
             camada: "padrao",
             definidaPor: "progresso do aluno",

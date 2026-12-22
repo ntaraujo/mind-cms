@@ -3,7 +3,11 @@ import { createRouterClient } from "@orpc/server";
 
 import { criarRotasPublicacaoServicoMock } from "./conteudo-publicacao-servico";
 import type { AcervoMock } from "./conteudo-dados";
-import { criarDefinidores, type ResolvedorContextos } from "./contexto";
+import {
+  criarDefinidoresInternos,
+  type criarNegacaoIndexacao,
+  type ResolvedorContextos,
+} from "./contexto";
 import { criarRotasMidiaTutorServicoMock } from "./midia-tutor-servico";
 
 export const criarClientePublicacaoTutorMock = (
@@ -12,9 +16,17 @@ export const criarClientePublicacaoTutorMock = (
   autenticar: ResolvedorContextos["servico"],
   contexto: ContextoInicialServico,
   lerArquivoTutor: Parameters<typeof criarRotasMidiaTutorServicoMock>[2],
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => {
-  const definidores = criarDefinidores({ ...resolver, servico: autenticar });
-  const publicacao = criarRotasPublicacaoServicoMock(definidores, acervo);
+  const definidores = criarDefinidoresInternos({
+    ...resolver,
+    servico: autenticar,
+  });
+  const publicacao = criarRotasPublicacaoServicoMock(
+    definidores,
+    acervo,
+    negar,
+  );
   const cliente = createRouterClient(publicacao, { context: contexto });
   const midia = criarRotasMidiaTutorServicoMock(
     definidores,
@@ -24,6 +36,7 @@ export const criarClientePublicacaoTutorMock = (
         signal === undefined ? {} : { signal },
       ),
     lerArquivoTutor,
+    negar,
   );
   return {
     aulaAtual: cliente.aulaAtual,

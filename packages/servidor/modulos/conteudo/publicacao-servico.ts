@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   conteudoPublicacaoServicoContrato,
   type EventoDominio,
   type PublicacaoAtualAulaParaIndice,
@@ -8,7 +9,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import type {
+  criarDefinidores,
+  criarNegacaoIndexacao,
+} from "../../src/rotas/contexto";
 import { exigirLinha } from "./gestao";
 import {
   aulasPublicadas,
@@ -134,6 +138,7 @@ const lerDocumentoPorFato = (
 export const criarRotasPublicacaoServico = (
   comServico: ReturnType<typeof criarDefinidores>["comServico"],
   transacao: TransacaoComContexto | null,
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
   aulaAtual: comServico(conteudoPublicacaoServicoContrato.aulaAtual).handler(
     ({ context, errors, signal }) => {
@@ -142,7 +147,13 @@ export const criarRotasPublicacaoServico = (
         context.servico !== "tutor" ||
         context.fato.tipo !== "aula.publicada"
       )
-        return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+        return Effect.runPromise(
+          negar(
+            context,
+            conteudoPublicacaoServicoContrato.aulaAtual[marcaAuditoria].recurso,
+            errors.SEM_PERMISSAO(),
+          ),
+        );
       return Effect.runPromise(
         lerAulaPorFato(transacao, context.fato).pipe(
           Effect.catchTag("ConteudoNaoEncontrado", (cause) =>
@@ -161,7 +172,14 @@ export const criarRotasPublicacaoServico = (
       context.servico !== "tutor" ||
       context.fato.tipo !== "documento_apoio.publicado"
     )
-      return Effect.runPromise(Effect.fail(errors.SEM_PERMISSAO()));
+      return Effect.runPromise(
+        negar(
+          context,
+          conteudoPublicacaoServicoContrato.documentoAtual[marcaAuditoria]
+            .recurso,
+          errors.SEM_PERMISSAO(),
+        ),
+      );
     return Effect.runPromise(
       lerDocumentoPorFato(transacao, context.fato).pipe(
         Effect.catchTag("ConteudoNaoEncontrado", (cause) =>

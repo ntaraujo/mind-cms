@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { paginaEntradaSchema, paginaSchema } from "./paginacao";
+import {
+  cursorPaginaSchema,
+  paginaEntradaSchema,
+  paginaSchema,
+} from "./paginacao";
 import {
   aulaIdSchema,
   certificadoIdSchema,
@@ -221,6 +225,18 @@ export const reflexaoSchema = z.strictObject({
 });
 export type Reflexao = z.infer<typeof reflexaoSchema>;
 
+const cursorReflexoesSchema = cursorPaginaSchema
+  .extend({ id: reflexaoIdSchema })
+  .nullable();
+const paginacaoReflexoesSchema = paginaEntradaSchema.extend({
+  cursor: cursorReflexoesSchema,
+});
+export type PaginacaoReflexoes = z.infer<typeof paginacaoReflexoesSchema>;
+const paginaReflexoesSchema = paginaSchema(reflexaoSchema).extend({
+  proximoCursor: cursorReflexoesSchema,
+});
+export type PaginaReflexoes = z.infer<typeof paginaReflexoesSchema>;
+
 export const meuProgressoSchema = z.strictObject({
   totais: z.strictObject({
     aulasConcluidas: z.int().nonnegative(),
@@ -260,72 +276,137 @@ const titularEsperado = z.strictObject({
 export type TitularProgresso = z.infer<typeof titularEsperado>;
 
 export const progressoContrato = {
-  matricular: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ cursoId: cursoIdSchema }))
-      .output(progressoCursoSchema),
+  matricular: rotaAutenticada(
+    {
+      recurso: "progresso.matricular",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ cursoId: cursoIdSchema }))
+        .output(progressoCursoSchema),
   ),
-  meu: rotaAutenticada((base) => base.output(meuProgressoSchema)),
+  meu: rotaAutenticada(
+    { recurso: "progresso.meu", negativa: "dominio", leitura: "autorizacao" },
+    (base) => base.output(meuProgressoSchema),
+  ),
   /**
    * O diário do próprio aluno, da reflexão mais nova para a mais antiga; com
    * `aulaId`, só as daquela aula.
    */
-  minhasReflexoes: rotaAutenticada((base) =>
-    base
-      .input(paginaEntradaSchema.extend({ aulaId: aulaIdSchema.nullable() }))
-      .output(paginaSchema(reflexaoSchema)),
+  minhasReflexoes: rotaAutenticada(
+    {
+      recurso: "progresso.minhasReflexoes",
+      negativa: "dominio",
+      leitura: "dominio",
+    },
+    (base) =>
+      base
+        .input(
+          paginacaoReflexoesSchema.extend({ aulaId: aulaIdSchema.nullable() }),
+        )
+        .output(paginaReflexoesSchema),
   ),
-  paraRecomendacao: rotaAutenticada((base) =>
-    base.output(progressoRecomendacaoSchema),
+  paraRecomendacao: rotaAutenticada(
+    {
+      recurso: "progresso.paraRecomendacao",
+      negativa: "dominio",
+      leitura: "autorizacao",
+    },
+    (base) => base.output(progressoRecomendacaoSchema),
   ),
-  doAluno: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ usuarioId: usuarioIdSchema }))
-      .output(progressoDoAlunoSchema),
+  doAluno: rotaAutenticada(
+    { recurso: "progresso.doAluno", negativa: "dominio", leitura: "dominio" },
+    (base) =>
+      base
+        .input(z.strictObject({ usuarioId: usuarioIdSchema }))
+        .output(progressoDoAlunoSchema),
   ),
-  doCurso: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ cursoId: cursoIdSchema }))
-      .output(progressoCursoSchema),
+  doCurso: rotaAutenticada(
+    {
+      recurso: "progresso.doCurso",
+      negativa: "dominio",
+      leitura: "autorizacao",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ cursoId: cursoIdSchema }))
+        .output(progressoCursoSchema),
   ),
-  daAula: rotaAutenticada((base) =>
-    base
-      .input(entradaAula.extend({ titular: titularEsperado }))
-      .output(progressoAulaSchema),
+  daAula: rotaAutenticada(
+    {
+      recurso: "progresso.daAula",
+      negativa: "dominio",
+      leitura: "autorizacao",
+    },
+    (base) =>
+      base
+        .input(entradaAula.extend({ titular: titularEsperado }))
+        .output(progressoAulaSchema),
   ),
-  concluirAulaTexto: rotaAutenticada((base) =>
-    base.input(entradaAula).output(resultadoAcaoProgressoSchema),
+  concluirAulaTexto: rotaAutenticada(
+    {
+      recurso: "progresso.concluirAulaTexto",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) => base.input(entradaAula).output(resultadoAcaoProgressoSchema),
   ),
-  registrarAvancoVideo: rotaAutenticada((base) =>
-    base
-      .input(
-        z.strictObject({
-          aulaId: aulaIdSchema,
-          titular: titularEsperado,
-          posicaoSegundos: z.number().nonnegative(),
-          trechos: z.array(trechoAssistidoSchema).readonly(),
-        }),
-      )
-      .output(resultadoAcaoProgressoSchema),
+  registrarAvancoVideo: rotaAutenticada(
+    {
+      recurso: "progresso.registrarAvancoVideo",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(
+          z.strictObject({
+            aulaId: aulaIdSchema,
+            titular: titularEsperado,
+            posicaoSegundos: z.number().nonnegative(),
+            trechos: z.array(trechoAssistidoSchema).readonly(),
+          }),
+        )
+        .output(resultadoAcaoProgressoSchema),
   ),
-  enviarReflexao: rotaAutenticada((base) =>
-    base
-      .input(
-        z.strictObject({
-          aulaId: aulaIdSchema,
-          texto: z.string().trim().min(1).max(4000),
-        }),
-      )
-      .output(reflexaoSchema),
+  enviarReflexao: rotaAutenticada(
+    {
+      recurso: "progresso.enviarReflexao",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(
+          z.strictObject({
+            aulaId: aulaIdSchema,
+            texto: z.string().trim().min(1).max(4000),
+          }),
+        )
+        .output(reflexaoSchema),
   ),
-  definirMetaSemanal: rotaAutenticada((base) =>
-    base
-      .input(z.strictObject({ aulasPorSemana: aulasPorSemanaSchema }))
-      .output(metaSemanalSchema),
+  definirMetaSemanal: rotaAutenticada(
+    {
+      recurso: "progresso.definirMetaSemanal",
+      negativa: "dominio",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ aulasPorSemana: aulasPorSemanaSchema }))
+        .output(metaSemanalSchema),
   ),
-  selo: rotaPublica((base) =>
-    base
-      .input(z.strictObject({ codigoSelo: z.string().min(1) }))
-      .output(seloPublicoSchema),
+  selo: rotaPublica(
+    {
+      recurso: "progresso.selo",
+      negativa: "sem-credencial",
+      leitura: "publica",
+    },
+    (base) =>
+      base
+        .input(z.strictObject({ codigoSelo: z.string().min(1) }))
+        .output(seloPublicoSchema),
   ),
 };

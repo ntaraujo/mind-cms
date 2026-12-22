@@ -18,9 +18,9 @@ export const consumirPrioridadeDefinida = (
 ) =>
   Effect.gen(function* () {
     const { usuarioId, cursoId, textoVisivel } = evento.payload;
-    if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-      return;
-    yield* repositorio.criar(transacao, evento, usuarioId, {
+    const dono = yield* repositorio.registrarFato(transacao, evento, usuarioId);
+    if (dono === null || !dono.preferencias.prioridade) return;
+    yield* repositorio.criar(transacao, evento, dono, {
       tipo: "prioridade",
       titulo: "Uma prioridade para você",
       texto:
@@ -42,15 +42,16 @@ export const consumirInscricaoConfirmada = (
 ) =>
   Effect.gen(function* () {
     const { usuarioId, eventoId } = evento.payload;
-    if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-      return;
+    const dono = yield* repositorio.registrarFato(transacao, evento, usuarioId);
+    if (dono === null) return;
     yield* repositorio.confirmarInscricao(
       transacao,
       evento.empresa,
       usuarioId,
       eventoId,
     );
-    yield* repositorio.criar(transacao, evento, usuarioId, {
+    if (!dono.preferencias.evento) return;
+    yield* repositorio.criar(transacao, evento, dono, {
       tipo: "evento",
       titulo: "Presença confirmada",
       texto: "Seu ingresso para o encontro está pronto.",
@@ -82,11 +83,14 @@ export const ehFatoNotificacao = (
 ): evento is FatoNotificacao =>
   Object.hasOwn(tiposFatoNotificacao, evento.tipo);
 
+export const ehNotificacaoIndividual = (evento: EventoDominio) =>
+  ehFatoNotificacao(evento) && evento.tipo !== "evento.agendado";
+
 export const consumirNotificacao = (
   transacao: TransacaoComContexto,
-  evento: FatoNotificacao,
+  evento: Exclude<FatoNotificacao, { tipo: "evento.agendado" }>,
   repositorio: RepositorioNotificacoes,
-  fontes: FontesNotificacoes,
+  fontes: Pick<FontesNotificacoes, "lembreteDaAula">,
 ) =>
   Effect.gen(function* () {
     switch (evento.tipo) {
@@ -102,64 +106,18 @@ export const consumirNotificacao = (
           evento,
           repositorio,
         );
-      case "evento.agendado": {
-        if (!(yield* repositorio.registrarAgenda(transacao, evento))) return;
-        const resumo = evento.payload;
-        const agora = yield* Clock.currentTimeMillis;
-        if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
-          return;
-        const usuarios = yield* fontes
-          .alunosElegiveis(evento)
-          .pipe(Effect.timeout("30 seconds"));
-        for (const usuarioId of [...new Set(usuarios)].sort()) {
-          if (!(yield* repositorio.registrarFato(transacao, evento, usuarioId)))
-            continue;
-          const aceita = yield* repositorio.aceita(
-            transacao,
-            evento.empresa,
-            usuarioId,
-            "evento",
-          );
-          if (!aceita) continue;
-          const inscrito = yield* repositorio.inscrito(
-            transacao,
-            evento.empresa,
-            usuarioId,
-            resumo.id,
-          );
-          yield* repositorio.criar(transacao, evento, usuarioId, {
-            tipo: "evento",
-            titulo: `Novo encontro: ${resumo.titulo}`,
-            texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
-            destino: { tipo: "evento", eventoId: resumo.id },
-            acaoRapida: inscrito
-              ? null
-              : { tipo: "confirmar_presenca", eventoId: resumo.id },
-          });
-        }
-        return;
-      }
       case "aula.concluida": {
-        if (
-          !(yield* repositorio.registrarFato(
-            transacao,
-            evento,
-            evento.payload.usuarioId,
-          ))
-        )
-          return;
-        const aceita = yield* repositorio.aceita(
+        const dono = yield* repositorio.registrarFato(
           transacao,
-          evento.empresa,
+          evento,
           evento.payload.usuarioId,
-          "lembrete_reflexao",
         );
-        if (!aceita) return;
+        if (dono === null || !dono.preferencias.lembrete_reflexao) return;
         const lembrete = yield* fontes
           .lembreteDaAula(evento)
           .pipe(Effect.timeout("30 seconds"));
         if (lembrete === null) return;
-        yield* repositorio.criar(transacao, evento, evento.payload.usuarioId, {
+        yield* repositorio.criar(transacao, evento, dono, {
           tipo: "lembrete_reflexao",
           titulo: `Conseguiu aplicar? «${lembrete.titulo}»`,
           texto: lembrete.acao,
@@ -171,4 +129,44 @@ export const consumirNotificacao = (
     }
     const fatoNaoTratado: never = evento;
     return fatoNaoTratado;
+  });
+
+export const consumirAgenda = (
+  transacao: TransacaoComContexto,
+  evento: Extract<FatoNotificacao, { tipo: "evento.agendado" }>,
+  repositorio: RepositorioNotificacoes,
+  alunosElegiveis: FontesNotificacoes["alunosElegiveis"],
+) =>
+  Effect.gen(function* () {
+    if (!(yield* repositorio.registrarAgenda(transacao, evento))) return;
+    const resumo = evento.payload;
+    const agora = yield* Clock.currentTimeMillis;
+    if (Date.parse(resumo.inicio) + resumo.duracaoMinutos * 60_000 <= agora)
+      return;
+    const usuarios = yield* alunosElegiveis(evento).pipe(
+      Effect.timeout("30 seconds"),
+    );
+    for (const usuarioId of [...new Set(usuarios)].sort()) {
+      const dono = yield* repositorio.registrarFato(
+        transacao,
+        evento,
+        usuarioId,
+      );
+      if (dono === null || !dono.preferencias.evento) continue;
+      const inscrito = yield* repositorio.inscrito(
+        transacao,
+        evento.empresa,
+        usuarioId,
+        resumo.id,
+      );
+      yield* repositorio.criar(transacao, evento, dono, {
+        tipo: "evento",
+        titulo: `Novo encontro: ${resumo.titulo}`,
+        texto: `${dataDoEncontro.format(new Date(resumo.inicio))} · ${resumo.local}.`,
+        destino: { tipo: "evento", eventoId: resumo.id },
+        acaoRapida: inscrito
+          ? null
+          : { tipo: "confirmar_presenca", eventoId: resumo.id },
+      });
+    }
   });

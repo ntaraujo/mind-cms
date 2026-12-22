@@ -1,29 +1,33 @@
 import {
+  marcaAuditoria,
   errosBase,
   vinculoPorFatoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
   type ContextoInicialServico,
   type EmpresaId,
-  type UsuarioId,
+  type ContextoServico,
 } from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
-import { Effect } from "effect";
+import { Effect, type Redacted } from "effect";
 
 import type { TransacaoComContexto } from "../../src/banco/servico";
-import type { criarDefinidores } from "../../src/rotas/contexto";
+import type { criarDefinidoresInternos } from "../../src/rotas/contexto";
 import type { ErroIdentidade } from "./auth";
 import { alvoVinculoPorFato } from "./autorizacao-vinculo";
 import { criarLeituraVinculoAtivo } from "./leitura-vinculo-servico";
 import { noContrato } from "./rotas";
 
 export const criarRotaVinculoPorFato = (
-  definidores: ReturnType<typeof criarDefinidores>,
+  definidores: ReturnType<typeof criarDefinidoresInternos>,
   lerVinculoAtivo: (
     capacidade: object,
     empresaId: EmpresaId,
-    usuarioId: UsuarioId,
-  ) => Effect.Effect<boolean, ErroIdentidade | ORPCError<string, unknown>>,
+    contexto: ContextoServico,
+  ) => Effect.Effect<
+    boolean,
+    ErroIdentidade | ORPCError<"SEM_PERMISSAO", unknown>
+  >,
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
@@ -37,13 +41,12 @@ export const criarRotaVinculoPorFato = (
           const auditar = criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           });
-          if (alvo.situacao === "nao_autorizado") {
-            const negacao = errors.SEM_PERMISSAO();
-            return yield* Effect.tryPromise({
+          const registrarNegacao = (negacao: FalhaNegacaoAuditada["negacao"]) =>
+            Effect.tryPromise({
               try: () =>
                 auditar({
                   acao: "acesso_negado",
-                  recurso: "identidade.vinculoPorFato",
+                  recurso: vinculoPorFatoContrato[marcaAuditoria].recurso,
                 }),
               catch: (causa) =>
                 new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -52,23 +55,34 @@ export const criarRotaVinculoPorFato = (
                     new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
                   ),
                 }),
-            }).pipe(Effect.andThen(Effect.fail(negacao)));
+            });
+          if (
+            alvo.situacao === "nao_autorizado" ||
+            context.capacidadeServico === null
+          ) {
+            const negacao = errors.SEM_PERMISSAO();
+            yield* registrarNegacao(negacao);
+            return yield* Effect.fail(negacao);
           }
           yield* Effect.tryPromise({
             try: () =>
               auditar({
                 acao: "leitura_sensivel",
-                recurso: "identidade.vinculoPorFato",
+                recurso: vinculoPorFatoContrato[marcaAuditoria].recurso,
               }),
             catch: (causa) => causa,
           });
-          if (context.capacidadeServico === null)
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
           const ativo = yield* noContrato(
             lerVinculoAtivo(
               context.capacidadeServico,
               alvo.empresaId,
-              alvo.usuarioId,
+              context,
+            ).pipe(
+              Effect.tapError((erro) =>
+                erro instanceof ORPCError
+                  ? registrarNegacao(erro)
+                  : Effect.void,
+              ),
             ),
           );
           return ativo
@@ -83,15 +97,18 @@ export const criarRotaVinculoPorFato = (
     );
 
 export const criarRotaVinculoReal = (
-  definidores: ReturnType<typeof criarDefinidores>,
+  definidores: ReturnType<typeof criarDefinidoresInternos>,
   transacaoDaCapacidade: (capacidade: object) => TransacaoComContexto | null,
   criarClienteAuditoria: Parameters<typeof criarRotaVinculoPorFato>[2],
+  provaVinculo: (capacidade: object) => Redacted.Redacted<string> | null,
 ) =>
   criarRotaVinculoPorFato(
     definidores,
-    (capacidade, empresaId, usuarioId) => {
+    (capacidade, empresaId, contexto) => {
       const transacao = transacaoDaCapacidade(capacidade);
+      const prova = provaVinculo(capacidade);
       if (
+        prova === null ||
         transacao === null ||
         !("empresaId" in transacao.contexto) ||
         transacao.contexto.empresaId !== empresaId ||
@@ -102,7 +119,7 @@ export const criarRotaVinculoReal = (
           new ORPCError("SEM_PERMISSAO", { ...errosBase.SEM_PERMISSAO }),
         );
       }
-      return criarLeituraVinculoAtivo(transacao)(empresaId, usuarioId);
+      return criarLeituraVinculoAtivo(transacao)(contexto, prova);
     },
     criarClienteAuditoria,
   );

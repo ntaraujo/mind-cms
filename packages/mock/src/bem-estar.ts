@@ -76,7 +76,8 @@ export const criarMockBemEstar = (
     questionario,
   } = dependencias;
   const semeados = semearAgregadosBemEstarMock(new Date());
-  const celula = saida.criarCelulaBemEstar(semeados.observacoes);
+  let checkins: CheckinMock[] = [];
+  let observacoes = semeados.observacoes;
   let temas = semeados.temas;
   const conclusoes = new Map<
     string,
@@ -86,16 +87,26 @@ export const criarMockBemEstar = (
   const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
     JSON.stringify([empresaId, usuarioId]);
   const checkinsDe = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
-    celula.valor.checkins.filter(
+    checkins.filter(
       (item) => item.empresaId === empresaId && item.usuarioId === usuarioId,
     );
 
   const consumir = (evento: EventoDominio): undefined => {
     if (processados.has(evento.id)) return;
-    if (evento.tipo === "privacidade.exclusao_solicitada") {
+    if (
+      evento.tipo === "privacidade.exclusao_solicitada" ||
+      evento.tipo === "usuario.removido"
+    ) {
       processados.add(evento.id);
       const { usuarioId } = evento.payload;
-      celula.removerTitular(evento.empresa, usuarioId);
+      checkins = checkins.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
+      observacoes = observacoes.filter(
+        (item) =>
+          item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+      );
       temas = temas.filter(
         (item) =>
           item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
@@ -120,9 +131,6 @@ export const criarMockBemEstar = (
       conclusoes.set(pessoa, { jornadaId, ocorridoEm, eventoId: evento.id });
     }
   };
-  for (const evento of saida.eventos) consumir(evento);
-  saida.ouvir(consumir);
-
   const momentoPendente = ({
     empresaId,
     usuarioId,
@@ -145,7 +153,20 @@ export const criarMockBemEstar = (
   };
 
   const rotas = contrato.bemEstar;
-  return {
+  const auditar = (
+    contexto: ContextoAutenticado,
+    acao: "leitura_sensivel" | "acesso_negado",
+    recurso: keyof typeof rotas,
+  ) =>
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao,
+        recurso: `bemEstar.${recurso}`,
+      },
+    });
+  const router = {
     minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
       ({ context, errors }) =>
         Effect.runPromise(
@@ -159,14 +180,21 @@ export const criarMockBemEstar = (
                 }),
               );
             }
+            auditar(context, "leitura_sensivel", "minhaEvolucao");
             const meus = checkinsDe(context.empresaId, context.usuarioId);
             const ponto = (momento: "inicial" | "final") => {
               const checkin = meus.find(
                 (item) => item.registro.momento === momento,
               );
-              return checkin === undefined
-                ? null
-                : { ...checkin.registro, resultados: checkin.resultados };
+              if (checkin === undefined) return null;
+              const { id, respondidoEm } = checkin.registro;
+              const { flow, focus, mastery } = checkin.resultados;
+              return {
+                id,
+                momento,
+                respondidoEm,
+                resultados: { flow, focus, mastery },
+              };
             };
             return { inicial: ponto("inicial"), final: ponto("final") };
           }),
@@ -177,14 +205,7 @@ export const criarMockBemEstar = (
         Effect.runPromise(
           Effect.gen(function* () {
             if (!context.papeis.includes("admin")) {
-              saida.registrar(context.empresaId, new Date(), {
-                tipo: "auditoria.registro_solicitado",
-                payload: {
-                  usuarioId: context.usuarioId,
-                  acao: "acesso_negado",
-                  recurso: "bemEstar.agregados",
-                },
-              });
+              auditar(context, "acesso_negado", "agregados");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             }
             if (Date.parse(input.inicio) > Date.parse(input.fim)) {
@@ -195,6 +216,7 @@ export const criarMockBemEstar = (
               );
             }
             const { valor } = yield* lerBemEstarLigado(context);
+            auditar(context, "leitura_sensivel", "agregados");
             if (!valor)
               return agregarBemEstarMock(
                 context.empresaId,
@@ -206,7 +228,7 @@ export const criarMockBemEstar = (
             return agregarBemEstarMock(
               context.empresaId,
               input,
-              celula.valor.observacoes,
+              observacoes,
               temas,
               questionario,
             );
@@ -224,7 +246,21 @@ export const criarMockBemEstar = (
               ? ({ estado: "em_dia" } as const)
               : ({
                   estado: "pendente",
-                  questionario,
+                  questionario: {
+                    id: questionario.id,
+                    titulo: questionario.titulo,
+                    perguntas: questionario.perguntas.map((pergunta) => ({
+                      id: pergunta.id,
+                      texto: pergunta.texto,
+                      pilar: pergunta.pilar,
+                      escala: {
+                        minimo: pergunta.escala.minimo,
+                        maximo: pergunta.escala.maximo,
+                        rotuloMinimo: pergunta.escala.rotuloMinimo,
+                        rotuloMaximo: pergunta.escala.rotuloMaximo,
+                      },
+                    })),
+                  },
                   momento: pendente.momento,
                 } as const);
           }),
@@ -343,24 +379,41 @@ export const criarMockBemEstar = (
                     !consumirTitular(capacidade)
                   )
                     return yield* Effect.fail(errors.NAO_AUTENTICADO());
-                  saida.registrarCheckin(celula, checkin, observacao, agora, {
-                    checkinId: registro.id,
-                    usuarioId: context.usuarioId,
-                    questionarioId: questionario.id,
-                    momento,
-                  });
+                  const proximosCheckins = [...checkins, checkin];
+                  const proximasObservacoes = [...observacoes, observacao];
+                  saida.registrarComFato(
+                    empresaId,
+                    agora,
+                    {
+                      tipo: "checkin.respondido",
+                      payload: {
+                        checkinId: registro.id,
+                        usuarioId: context.usuarioId,
+                        questionarioId: questionario.id,
+                        momento,
+                      },
+                    },
+                    () => {
+                      checkins = proximosCheckins;
+                      observacoes = proximasObservacoes;
+                    },
+                  );
                   return registro;
                 }),
             );
-            if (resultado.estado === "sem_consentimento")
+            if (resultado.estado === "sem_consentimento") {
+              auditar(context, "acesso_negado", "responderCheckin");
               return yield* Effect.fail(
                 errors.SEM_PERMISSAO({
                   message: "O check-in só é guardado com o seu consentimento",
                 }),
               );
-            return resultado.resultado;
+            }
+            const { id, momento, respondidoEm } = resultado.resultado;
+            return { id, momento, respondidoEm };
           }),
         ),
     ),
   };
+  return { router, consumir };
 };

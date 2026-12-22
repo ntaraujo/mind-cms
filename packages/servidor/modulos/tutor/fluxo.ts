@@ -21,18 +21,12 @@ import {
 
 import { textoDeCrise } from "./crise";
 import { mascararFonteTutor, mascararTextoFonteTutor } from "./mascara-fontes";
-import {
-  dividirEmJanelas,
-  janelasEmParalelo,
-  trechosNaLeituraCompleta,
-} from "./janelas";
 import { FalhaModeloTutor, ModelosTutor, type CandidatoTutor } from "./modelos";
 import { criarRedacao } from "./redacao";
 import {
   ArmazenamentoTutor,
   ConversaTutorNaoEncontrada,
   FalhaArmazenamentoTutor,
-  type AgendamentoRetencaoTutor,
   type AutorizacaoIndiceTutor,
 } from "./portas";
 
@@ -78,16 +72,9 @@ export interface Fronteiras {
   readonly retencaoMs: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaFronteiraTutor>;
-  readonly agendarRetencao: (
-    registro: AgendamentoRetencaoTutor,
-  ) => Effect.Effect<void, FalhaFronteiraTutor>;
   readonly relatarFalhaPergunta: (
     fase: Etapa,
     causa: Cause.Cause<ErroPerguntaTutor>,
-  ) => Effect.Effect<void>;
-  readonly relatarFalhaAgendamento: (
-    registro: AgendamentoRetencaoTutor,
-    causa: FalhaFronteiraTutor,
   ) => Effect.Effect<void>;
 }
 
@@ -129,7 +116,7 @@ const emitirRespostaFixa = (
     return { desfecho, trechos: [trecho] } satisfies ResultadoResposta;
   });
 
-/** Pela busca vetorial, só os primeiros depois do reranqueamento seguem. */
+const limiarRelevanciaChat = 0.21;
 const mantidosPelaBusca = 5;
 
 const semBase = (
@@ -141,12 +128,17 @@ const semBase = (
     Effect.andThen(emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase)),
   );
 
-const comChaves = (fontes: readonly FonteTutor[]) => {
+const comChaves = (
+  fontes: readonly FonteTutor[],
+  aulaId: PerguntarTutor["aulaId"],
+) => {
   const mascaradas = fontes.map(mascararFonteTutor);
   const candidatos: CandidatoTutor[] = mascaradas.map((fonte, posicao) => ({
     chave: `c${posicao}`,
     titulo: fonte.titulo,
     trecho: fonte.trecho,
+    daAulaAberta:
+      aulaId === null ? null : fonte.tipo === "aula" && fonte.aulaId === aulaId,
   }));
   return {
     candidatos,
@@ -156,15 +148,9 @@ const comChaves = (fontes: readonly FonteTutor[]) => {
   };
 };
 
-/**
- * Escolhe o contexto da resposta. Se o catálogo liberado cabe em até quatro
- * janelas do Clef, ele lê tudo em paralelo e decide trecho a trecho; se não
- * cabe, a busca vetorial traz os mais próximos e o reranker ordena, sem Clef.
- */
 const escolherContexto = (
   contexto: ContextoAutenticado,
-  pergunta: string,
-  historico: readonly TurnoTutor[],
+  perguntaMascarada: string,
   aulaId: PerguntarTutor["aulaId"],
   marcar: (etapa: Etapa) => Effect.Effect<void>,
   publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
@@ -181,109 +167,50 @@ const escolherContexto = (
     ) {
       return null;
     }
-    yield* publicar({
-      tipo: "etapa",
-      fase: "busca",
-      mensagem: "Lendo o conteúdo liberado para você.",
-    });
-    const catalogo = yield* armazenamento.listarTrechos(
-      contexto,
-      autorizadas,
-      aulaId,
-      trechosNaLeituraCompleta + 1,
-    );
-    if (catalogo.fontes.length === 0) return null;
-    const completo = comChaves(catalogo.fontes);
-    const janelas = dividirEmJanelas(
-      JSON.stringify({
-        pergunta,
-        historico,
-        aulaAberta: catalogo.aulaAberta,
-      }),
-      completo.candidatos,
-    );
-
-    if (janelas !== null) {
-      yield* publicar({
-        tipo: "etapa",
-        fase: "busca",
-        mensagem:
-          janelas.length === 1
-            ? `Vou ler os ${completo.candidatos.length} trechos liberados de uma vez.`
-            : `Vou ler os ${completo.candidatos.length} trechos liberados em ${janelas.length} partes ao mesmo tempo.`,
-      });
-      yield* marcar("decisao");
-      const mantidas = yield* Effect.forEach(
-        janelas,
-        (candidatos) =>
-          modelos.filtrar({
-            pergunta,
-            historico,
-            aulaAberta:
-              catalogo.aulaAberta === null
-                ? null
-                : mascararTextoFonteTutor(catalogo.aulaAberta),
-            candidatos,
-          }),
-        { concurrency: janelasEmParalelo },
-      );
-      const chaves = new Set(mantidas.flat());
-      return {
-        mantidos: completo.candidatos.filter(({ chave }) => chaves.has(chave)),
-        porChave: completo.porChave,
-      };
-    }
-
+    const titulo =
+      aulaId === null
+        ? null
+        : yield* armazenamento.tituloDaAulaAberta(
+            contexto,
+            autorizadas,
+            aulaId,
+          );
+    const pergunta =
+      titulo === null
+        ? perguntaMascarada
+        : `${perguntaMascarada}\nContexto da aula aberta: ${mascararTextoFonteTutor(titulo)}`;
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
       mensagem:
-        "O conteúdo liberado é grande demais para ler inteiro; vou buscar os trechos mais próximos da pergunta.",
+        "Buscando os trechos mais próximos da pergunta nas fontes liberadas.",
     });
-    const [vetor] = yield* modelos.embeddings([pergunta]);
-    if (vetor === undefined) {
-      return yield* Effect.fail(
-        new FalhaModeloTutor({
-          operacao: "embedding",
-          causa: new Error("O modelo não retornou o vetor da pergunta"),
-        }),
-      );
-    }
+    const vetor = yield* modelos.vetorConsulta(pergunta);
     const encontradas = yield* armazenamento.buscarTrechos(
       contexto,
       autorizadas,
       vetor,
-      aulaId,
     );
-    if (encontradas.fontes.length === 0) return null;
-    const proximos = comChaves(encontradas.fontes);
+    if (encontradas.length === 0) return null;
+    const proximos = comChaves(encontradas, titulo === null ? null : aulaId);
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
       mensagem: `A busca encontrou ${proximos.candidatos.length} trechos.`,
     });
     yield* marcar("reranqueamento");
-    const ordem = yield* modelos.reordenar(pergunta, proximos.candidatos);
-    const catalogoProximo = new Map(
-      proximos.candidatos.map((candidato) => [candidato.chave, candidato]),
-    );
-    const ordenados = yield* Effect.forEach(ordem, (chave) => {
-      const candidato = catalogoProximo.get(chave);
-      return candidato === undefined
-        ? Effect.fail(
-            new ModeloSemFonteTutor({
-              causa: new Error("Posição ordenada sem fonte"),
-            }),
-          )
-        : Effect.succeed(candidato);
-    });
+    const ordenados = yield* modelos.reordenar(pergunta, proximos.candidatos);
+    const mantidos = ordenados
+      .filter(({ score }) => score >= limiarRelevanciaChat)
+      .slice(0, mantidosPelaBusca)
+      .map(({ candidato }) => candidato);
     yield* publicar({
       tipo: "etapa",
       fase: "reranqueamento",
-      mensagem: `Ordenei os trechos por relevância e fiquei com os ${Math.min(mantidosPelaBusca, ordenados.length)} primeiros.`,
+      mensagem: `Ordenei os trechos por relevância. Trechos selecionados: ${mantidos.length}.`,
     });
     return {
-      mantidos: ordenados.slice(0, mantidosPelaBusca),
+      mantidos,
       porChave: proximos.porChave,
     };
   });
@@ -303,7 +230,6 @@ const buscarECompor = (
     const escolha = yield* escolherContexto(
       contexto,
       pergunta,
-      historico,
       aulaId,
       marcar,
       publicar,
@@ -318,14 +244,14 @@ const buscarECompor = (
     if (escolha.mantidos.length === 0) {
       return yield* semBase(
         publicar,
-        "decisao",
+        "reranqueamento",
         "Nenhum trecho sustenta uma resposta dentro do escopo.",
       );
     }
     const chavesMantidas = new Set(escolha.mantidos.map(({ chave }) => chave));
     yield* publicar({
       tipo: "etapa",
-      fase: "decisao",
+      fase: "reranqueamento",
       mensagem: `Fontes selecionadas: ${[...new Set(escolha.mantidos.map(({ titulo }) => titulo))].join(", ")}.`,
     });
     yield* marcar("resposta");
@@ -480,7 +406,6 @@ export const perguntarTutor = (
             ? {
                 tipo: "nova" as const,
                 retencaoMs: yield* fronteiras.retencaoMs(contexto),
-                agendar: fronteiras.agendarRetencao,
               }
             : { tipo: "existente" as const, conversaId: entrada.conversaId };
         const gravada = yield* armazenamento.gravarResposta(
@@ -492,12 +417,6 @@ export const perguntarTutor = (
           },
           retencao,
         );
-        if (gravada.agenda.situacao === "falhou") {
-          yield* fronteiras.relatarFalhaAgendamento(
-            gravada.agenda.registro,
-            gravada.agenda.causa,
-          );
-        }
         yield* publicar({
           tipo: "concluida",
           conversaId: gravada.conversaId,

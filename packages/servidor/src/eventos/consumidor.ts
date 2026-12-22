@@ -1,4 +1,8 @@
 import {
+  obrigacoesDoEvento,
+  type FatoDoConsumidor,
+  type FatoAssinadoPorTopico,
+  type TopicosDoConsumidor,
   eventoDominioSchema,
   usuarioIdSchema,
   type ErroEventoInvalido,
@@ -11,8 +15,8 @@ import {
 import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
-import { ehFatoNotificacao } from "../../modulos/notificacoes/consumidor";
-import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
+import type { FalhaCargaTutor } from "../../modulos/tutor/indexador";
+import { IndexacaoEmCurso, type criarConsumidorIndexacaoTutor } from "./tutor";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
   DisputaPreparacaoPublicacao,
@@ -24,6 +28,9 @@ import {
   type TransacaoComContexto,
 } from "../banco/servico";
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
+import { selecionarConsumidores } from "./despachante";
+import { arbitrarRecebimento } from "./arbitragem";
+import { prepararProvaVinculo } from "./prova-vinculo";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -31,6 +38,14 @@ export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
 
 export class FatoNaoConfirmado extends Data.TaggedError("FatoNaoConfirmado")<{
   readonly eventoId: EventoDominioId;
+}> {}
+
+export class ExclusaoNaoConfirmada extends Data.TaggedError(
+  "ExclusaoNaoConfirmada",
+)<{
+  readonly eventoId: EventoDominioId;
+  readonly consumidor: ConsumidorRecebimento;
+  readonly motivo: "esgotada" | "recibo_divergente";
 }> {}
 
 export class IdentidadeFatoDivergente extends Data.TaggedError(
@@ -99,7 +114,10 @@ export const prazoDaPreparacaoFalha = (
   publicacao: Extract<DesfechoEvento, { estado: "preparacao_falhou" }>,
 ) => {
   const causa = publicacao.causa.causa;
-  if (causa instanceof PrazoPreparacaoPublicacao)
+  if (
+    Result.isSuccess(publicacao.registro) ||
+    causa instanceof PrazoPreparacaoPublicacao
+  )
     return { origem: "sem_prazo" as const, expiraEm: null };
   if (causa instanceof DisputaPreparacaoPublicacao) {
     if (causa.estado === "em_curso" && causa.expiraEm !== null)
@@ -140,6 +158,9 @@ class TentativaServico {
     capacidade: object,
   ) => TransacaoComContexto | null;
   readonly autenticar: (capacidade: object) => ContextoServico | null;
+  readonly provaVinculo: (
+    capacidade: object,
+  ) => Redacted.Redacted<string> | null;
 
   // Só este arquivo tem um valor do tipo `typeof emissor` (o símbolo não é
   // exportado): o tipo do primeiro parâmetro já impede construir fora daqui.
@@ -148,6 +169,7 @@ class TentativaServico {
     servico: AtorServico,
     fato: EventoDominio,
     obterTransacao: () => TransacaoComContexto | null,
+    prova: Redacted.Redacted<string> | null,
   ) {
     this.transacaoDaCapacidade = (apresentada) =>
       apresentada === this.#capacidade ? obterTransacao() : null;
@@ -155,6 +177,8 @@ class TentativaServico {
       this.transacaoDaCapacidade(apresentada) === null
         ? null
         : { servico, fato };
+    this.provaVinculo = (apresentada) =>
+      this.transacaoDaCapacidade(apresentada) === null ? null : prova;
     Object.freeze(this);
   }
 
@@ -172,13 +196,7 @@ export type ExecutarComoServico = <A, E, R>(
 
 export type ResultadoSecundarioConsumidor = {
   readonly tipo: "falha_transcricao_tutor";
-  readonly falha: Redacted.Redacted<
-    NonNullable<
-      Effect.Success<
-        ReturnType<typeof consumirPublicacaoTutor>
-      >["falhaTranscricao"]
-    >
-  >;
+  readonly falha: Redacted.Redacted<FalhaCargaTutor>;
 };
 
 export type ResultadoSecundarioConfirmado = {
@@ -187,37 +205,105 @@ export type ResultadoSecundarioConfirmado = {
   readonly resultado: ResultadoSecundarioConsumidor;
 };
 
-export type ConsumidorEvento =
-  | {
-      readonly nome: "tutor";
-      readonly consumir: (
-        transacao: TransacaoComContexto,
-        evento: EventoDominio,
-        executarComoServico: ExecutarComoServico,
-      ) => Effect.Effect<void | ResultadoSecundarioConsumidor, Error>;
-    }
-  | {
-      readonly nome: Exclude<ConsumidorRecebimento, "tutor">;
-      readonly consumir: (
-        transacao: TransacaoComContexto,
-        evento: EventoDominio,
-        executarComoServico: ExecutarComoServico,
-      ) => Effect.Effect<void, Error>;
-    };
+type Resultado<N extends ConsumidorRecebimento> = N extends "tutor"
+  ? void | ResultadoSecundarioConsumidor
+  : void;
+
+export type ConsumidorEvento<N extends ConsumidorRecebimento> = {
+  readonly nome: N;
+  readonly consumir: (
+    transacao: TransacaoComContexto,
+    evento: FatoDoConsumidor<"worker", N>,
+    executarComoServico: ExecutarComoServico,
+  ) => Effect.Effect<Resultado<N>, Error>;
+};
+
+type ConsumidorDireto = Exclude<ConsumidorRecebimento, "tutor">;
+
+type OperacoesWorker<T extends keyof FatoAssinadoPorTopico> = {
+  readonly [K in T]: (
+    transacao: TransacaoComContexto,
+    evento: FatoAssinadoPorTopico[K],
+    executarComoServico: ExecutarComoServico,
+  ) => Effect.Effect<void, Error>;
+};
+
+const selecionarWorker = <
+  N extends ConsumidorDireto,
+  T extends keyof FatoAssinadoPorTopico,
+>(
+  nome: N,
+  operacoes: OperacoesWorker<T>,
+) => {
+  const assina = (
+    evento: EventoDominio,
+  ): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
+    obrigacoesDoEvento(evento).some((assinante) => assinante === nome);
+  return (evento: EventoDominio) => {
+    if (!assina(evento)) return null;
+    return Object.freeze({
+      nome,
+      consumir: (tx: TransacaoComContexto, executar: ExecutarComoServico) =>
+        operacoes[evento.tipo](tx, evento, executar),
+    });
+  };
+};
+
+export const assinarWorker = <N extends ConsumidorDireto>(
+  nome: N,
+  operacoes: OperacoesWorker<TopicosDoConsumidor<"worker", N>>,
+) => {
+  Object.freeze(operacoes);
+  return Object.freeze({
+    nome,
+    selecionar: selecionarWorker<N, TopicosDoConsumidor<"worker", N>>(
+      nome,
+      operacoes,
+    ),
+  });
+};
+
+type ConsumidorTutor = ReturnType<typeof criarConsumidorIndexacaoTutor>;
+
+export const assinarTutor = (operacoes: {
+  readonly [T in TopicosDoConsumidor<"worker", "tutor">]: ConsumidorTutor;
+}) => {
+  Object.freeze(operacoes);
+  const assina = (
+    evento: EventoDominio,
+  ): evento is FatoDoConsumidor<"worker", "tutor"> =>
+    obrigacoesDoEvento(evento).some((nome) => nome === "tutor");
+  return Object.freeze({
+    nome: "tutor" as const,
+    selecionar: (evento: EventoDominio) => {
+      if (!assina(evento)) return null;
+      return Object.freeze({
+        nome: "tutor" as const,
+        evento,
+        consumidor: operacoes[evento.tipo],
+      });
+    },
+  });
+};
+
+export type ConsumidoresWorker = {
+  readonly [N in ConsumidorDireto]: ReturnType<typeof assinarWorker<N>>;
+} & {
+  readonly tutor: ReturnType<typeof assinarTutor>;
+};
 
 export const registrarRecebimentos = (
   corpos: ReadonlyArray<unknown>,
-  consumidores: readonly ConsumidorEvento[],
-  aposCommit: (
-    evento: EventoDominio,
-    concluidos: readonly ConsumidorRecebimento[],
-  ) => Effect.Effect<void, Error>,
+  consumidores: ConsumidoresWorker,
   despertar: (
     evento: Extract<EventoDominio, { tipo: "notificacao.enviada" }>,
   ) => Effect.Effect<void, Error>,
+  publicarIntegracoes: (evento: EventoDominio) => Effect.Effect<void, Error>,
+  conexaoDispatcher: Redacted.Redacted<string>,
 ) =>
   Effect.suspend(() => {
     const secundarios: ResultadoSecundarioConfirmado[] = [];
+    const esgotadas: ExclusaoNaoConfirmada[] = [];
     return Effect.gen(function* () {
       const banco = yield* ServicoBanco;
       const resultados = yield* Effect.forEach(corpos, (corpo) =>
@@ -277,6 +363,10 @@ export const registrarRecebimentos = (
                   new FalhaRecebimento({ eventoId: envelope.id, causa }),
               ),
             );
+          const assinantes = selecionarConsumidores(consumidores, evento);
+          const exclusao =
+            evento.tipo === "usuario.removido" ||
+            evento.tipo === "privacidade.exclusao_solicitada";
           const { resultadosConsumidores, aviso } = yield* Effect.all(
             {
               aviso: Effect.suspend(() =>
@@ -298,15 +388,32 @@ export const registrarRecebimentos = (
                 ),
               ),
               resultadosConsumidores: Effect.forEach(
-                consumidores.filter(
-                  ({ nome }) =>
-                    nome !== "notificacoes" || ehFatoNotificacao(evento),
-                ),
-                ({ nome, consumir }) =>
+                assinantes,
+                (assinante) =>
                   Effect.gen(function* () {
+                    const { nome } = assinante;
+                    const contextoConsumo =
+                      (evento.tipo === "privacidade.exclusao_solicitada" &&
+                        (nome === "tutor" ||
+                          nome === "progresso" ||
+                          nome === "bemEstar")) ||
+                      (evento.tipo === "usuario.removido" &&
+                        nome === "bemEstar") ||
+                      (nome === "notificacoes" &&
+                        (evento.tipo === "prioridade.definida" ||
+                          evento.tipo === "inscricao.confirmada" ||
+                          evento.tipo === "aula.concluida"))
+                        ? {
+                            empresaId: evento.empresa,
+                            usuarioId: evento.payload.usuarioId,
+                          }
+                        : contexto;
                     let tentativaAtiva = true;
                     const vincularServico =
-                      (tx: TransacaoComContexto): ExecutarComoServico =>
+                      (
+                        tx: TransacaoComContexto,
+                        prova: Redacted.Redacted<string> | null,
+                      ): ExecutarComoServico =>
                       (servico, executar) =>
                         Effect.suspend(() => {
                           let ativa = true;
@@ -320,6 +427,7 @@ export const registrarRecebimentos = (
                                     tx.autorizacao.capacidade,
                                   )
                                 : null,
+                            prova,
                           );
                           return Effect.suspend(() => executar(tentativa)).pipe(
                             Effect.ensuring(
@@ -335,50 +443,132 @@ export const registrarRecebimentos = (
                       nome === "notificacoes"
                         ? banco.serializable
                         : banco;
-                    const resultadoBanco = yield* executor
-                      .executarComDesfechos(contexto, (transacao) =>
-                        Effect.gen(function* () {
-                          const novo = yield* transacao.registrarRecebimento(
-                            evento,
-                            nome,
-                          );
-                          if (novo) {
-                            const secundario =
-                              yield* transacao.consumirRecebimento(
-                                evento,
-                                nome,
-                                (transacaoOrigem) =>
-                                  consumir(
-                                    transacaoOrigem,
-                                    evento,
-                                    vincularServico(transacaoOrigem),
-                                  ),
-                              );
-                            return { secundario, reentregas: [] };
-                          }
-                          return {
-                            secundario: undefined,
-                            reentregas: yield* transacao.reentregarRecebimento(
+                    const resultadoBanco = yield* Effect.gen(function* () {
+                      const prova = yield* prepararProvaVinculo(
+                        conexaoDispatcher,
+                        evento,
+                        nome,
+                      );
+                      const consumir =
+                        assinante.nome === "tutor"
+                          ? yield* assinante.consumidor
+                              .prepararConsumo(
+                                banco,
+                                contextoConsumo,
+                                assinante.evento,
+                                (tx) => vincularServico(tx, null),
+                              )
+                              .pipe(
+                                Effect.map(
+                                  (confirmar) =>
+                                    (
+                                      tx: TransacaoComContexto,
+                                      executar: ExecutarComoServico,
+                                    ) =>
+                                      confirmar(tx, assinante.evento, executar),
+                                ),
+                              )
+                          : assinante.consumir;
+                      return yield* executor.executarComDesfechos(
+                        contextoConsumo,
+                        (transacao) =>
+                          Effect.gen(function* () {
+                            const decisao = yield* arbitrarRecebimento(
+                              transacao,
                               evento,
                               nome,
-                            ),
-                          };
-                        }),
-                      )
-                      .pipe(
-                        Effect.ensuring(
-                          Effect.sync(() => {
-                            tentativaAtiva = false;
+                              {
+                                destino: "confirmada",
+                                resumo: prova === null ? null : prova.resumo,
+                              },
+                            );
+                            if (decisao === "esgotada") return null;
+                            const novo =
+                              decisao === "venceu" &&
+                              (yield* transacao.registrarRecebimento(
+                                evento,
+                                nome,
+                              ));
+                            if (novo) {
+                              const secundario =
+                                yield* transacao.consumirRecebimento(
+                                  evento,
+                                  nome,
+                                  (transacaoOrigem) => {
+                                    const aplicar = Effect.gen(function* () {
+                                      return yield* consumir(
+                                        transacaoOrigem,
+                                        vincularServico(
+                                          transacaoOrigem,
+                                          prova === null ? null : prova.segredo,
+                                        ),
+                                      );
+                                    });
+                                    return exclusao
+                                      ? aplicar.pipe(
+                                          Effect.timeout("30 seconds"),
+                                        )
+                                      : aplicar;
+                                  },
+                                );
+                              return { secundario, reentregas: [] };
+                            }
+                            if (
+                              exclusao &&
+                              (decisao === "venceu" ||
+                                !(yield* transacao.recebimentoConfirmado(
+                                  evento,
+                                  nome,
+                                )))
+                            )
+                              return yield* new ExclusaoNaoConfirmada({
+                                eventoId: evento.id,
+                                consumidor: nome,
+                                motivo: "recibo_divergente",
+                              });
+                            return {
+                              secundario: undefined,
+                              reentregas:
+                                yield* transacao.reentregarRecebimento(
+                                  evento,
+                                  nome,
+                                ),
+                            };
                           }),
-                        ),
-                        Effect.mapError(
-                          (causa) =>
-                            new FalhaRecebimento({
-                              eventoId: evento.id,
-                              causa: { consumidor: nome, erro: causa },
-                            }),
-                        ),
                       );
+                    }).pipe(
+                      Effect.ensuring(
+                        Effect.sync(() => {
+                          tentativaAtiva = false;
+                        }),
+                      ),
+                      Effect.mapError((causa) => {
+                        const falha = new FalhaRecebimento({
+                          eventoId: evento.id,
+                          causa: { consumidor: nome, erro: causa },
+                        });
+                        return causa instanceof IndexacaoEmCurso
+                          ? new FalhaLoteRecebimentos({
+                              falhas: [falha],
+                              adiarAte: {
+                                origem: "observado",
+                                expiraEm: causa.expiraEm,
+                              },
+                            })
+                          : falha;
+                      }),
+                    );
+                    if (resultadoBanco.valor === null) {
+                      if (exclusao)
+                        esgotadas.push(
+                          new ExclusaoNaoConfirmada({
+                            eventoId: evento.id,
+                            consumidor: nome,
+                            motivo: "esgotada",
+                          }),
+                        );
+                      return;
+                    }
                     const { secundario, reentregas: causas } =
                       resultadoBanco.valor;
                     if (secundario !== undefined) {
@@ -388,7 +578,11 @@ export const registrarRecebimentos = (
                         resultado: secundario,
                       });
                     }
-                    const apos = yield* aposCommit(evento, [nome]).pipe(
+                    const apos = yield* Effect.suspend(() =>
+                      nome === "integracoes"
+                        ? publicarIntegracoes(evento)
+                        : Effect.void,
+                    ).pipe(
                       Effect.mapError(
                         (causa) =>
                           new FalhaAposCommit({ eventoId: evento.id, causa }),
@@ -461,7 +655,7 @@ export const registrarRecebimentos = (
                         Result.fail(
                           new FalhaRecebimento({
                             eventoId: evento.id,
-                            causa: { consumidor: nome, erro: causa },
+                            causa: { consumidor: assinante.nome, erro: causa },
                           }),
                         ),
                       ),
@@ -508,6 +702,6 @@ export const registrarRecebimentos = (
       }
     }).pipe(
       Effect.result,
-      Effect.map((resultado) => ({ resultado, secundarios })),
+      Effect.map((resultado) => ({ resultado, secundarios, esgotadas })),
     );
   });

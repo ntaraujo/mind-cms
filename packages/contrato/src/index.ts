@@ -1,3 +1,4 @@
+import type { marcaAuditoria, RequisitoContexto, RotaMarcada } from "./rota";
 import type { ContractRouterClient } from "@orpc/contract";
 
 import { bemEstarContrato } from "./bem-estar";
@@ -49,6 +50,7 @@ export * from "./duracoes-videos-demonstracao";
 export * from "./midias-publicas-demonstracao";
 export * from "./erros";
 export * from "./eventos";
+export * from "./assinaturas";
 export * from "./eventos-ao-vivo";
 export * from "./explicacao-privacidade";
 export * from "./falhas-consumo-eventos-mock";
@@ -73,7 +75,20 @@ export * from "./recomendacao-decisao";
 export * from "./recomendacao-fontes";
 export * from "./rota";
 
-export const contrato = {
+type ArvoreDeRotas = {
+  readonly [nome: string]: RotaMarcada<RequisitoContexto> | ArvoreDeRotas;
+};
+
+type RecursosPorRota<T, Prefixo extends string> = {
+  [K in keyof T & string]: T[K] extends RotaMarcada<RequisitoContexto>
+    ? { readonly [marcaAuditoria]: { readonly recurso: `${Prefixo}${K}` } }
+    : RecursosPorRota<
+        T[K],
+        `${Prefixo}${K extends "configuracaoServico" | "progressoServico" | "privacidadeServico" ? (K extends `${infer Nome}Servico` ? Nome : never) : K}.`
+      >;
+};
+
+const rotas = {
   configuracao: configuracaoContrato,
   configuracaoServico: configuracaoServicoContrato,
   identidade: identidadeContrato,
@@ -97,8 +112,9 @@ export const contrato = {
   eventosAoVivo: eventosAoVivoContrato,
   tutor: tutorContrato,
   qualidadeTutor: qualidadeTutorContrato,
-};
+} satisfies ArvoreDeRotas;
 
+export const contrato = rotas satisfies RecursosPorRota<typeof rotas, "">;
 export type Contrato = typeof contrato;
 
 /** O cliente público é inferido do contrato completo. */

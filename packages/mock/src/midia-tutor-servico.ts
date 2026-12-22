@@ -1,11 +1,12 @@
 import {
+  marcaAuditoria,
   midiaTutorServicoContrato,
   type ContextoInicialServico,
   type PublicacaoAtualAulaParaIndice,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
 
-import type { Definidores } from "./contexto";
+import type { criarNegacaoIndexacao, Definidores } from "./contexto";
 import type { criarMidiaMock } from "./midia";
 
 /** A leitura da publicação atual pelo cliente do Conteúdo falhou. */
@@ -24,13 +25,14 @@ export class FalhaLeituraTextoLegenda extends Data.TaggedError(
 )<{ readonly causa: unknown }> {}
 
 export const criarRotasMidiaTutorServicoMock = (
-  { comServico }: Definidores,
+  { comServico }: Pick<Definidores, "comServico">,
   /** Chamada ao cliente do contrato do Conteúdo. */
   lerPublicacaoAtual: (
     contexto: ContextoInicialServico,
     signal: AbortSignal | undefined,
   ) => Promise<PublicacaoAtualAulaParaIndice>,
   lerArquivoTutor: ReturnType<typeof criarMidiaMock>["lerArquivoTutor"],
+  negar: ReturnType<typeof criarNegacaoIndexacao>,
 ) => ({
   lerLegenda: comServico(midiaTutorServicoContrato.lerLegenda).handler(
     ({ context, input, errors, signal }) =>
@@ -40,7 +42,11 @@ export const criarRotasMidiaTutorServicoMock = (
             context.servico !== "tutor" ||
             context.fato.tipo !== "aula.publicada"
           )
-            return yield* Effect.fail(errors.SEM_PERMISSAO());
+            return yield* negar(
+              context,
+              midiaTutorServicoContrato.lerLegenda[marcaAuditoria].recurso,
+              errors.SEM_PERMISSAO(),
+            );
           const { aula, versaoId } = yield* Effect.tryPromise({
             try: () =>
               lerPublicacaoAtual(

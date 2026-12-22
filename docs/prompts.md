@@ -107,6 +107,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: tratar os itens restantes sem dono do parecer parcial do PR #30, sem tocar nas frentes de nome/RLS e chaves/membros nem em criptografia.
 - **Prompt do orquestrador (resumo fiel)**: igualar mock e servidor na remoção de titular com múltiplos vínculos; avaliar a hipótese de perda de cascata após falha de publicação pós-commit mantendo-a como hipótese até reprodução pelo fluxo real; preparar a medição de CPU hospedada sem executar em produção; revisão independente de contexto limpo via orquestrador, sem aprovar o próprio trabalho e sem merge.
 - **Saída**: mock com vínculos adicionais e um fato de remoção por empresa; hipótese registrada com evidência e sem correção especulativa; roteiro de medição de CPU preparado no README do módulo, não executado.
+
 ## 2026-12-20 · Identidade: chaves de API e membros no servidor (#6)
 
 - **Ferramenta**: Muse (Muse Spark), Implementador 2, a pedido do orquestrador (OpenCode) com autorização explícita do coordenador.
@@ -130,6 +131,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt do orquestrador (resumo fiel)**: confirmar recebimento/responsável/estado/próximo marco no inbox antes de tratar; avaliar o parecer conforme a issue #6 e as decisões, hipóteses como hipóteses; tratar o procedente no escopo com análise antes de editar, commits em português, typecheck integral e formatação, push sem force, atualizar PR/inbox, teste real se o comportamento mudar; exceção ou outro módulo vira bloqueio antes de editar; sem merge.
 - **Mudança de rumo**: criar/listar/revogar chaves e listar membros passam a rodar num contexto restrito da identidade (empresa, usuário e flag própria do módulo), sem `app.identidade_credenciais`; policies estreitas de sessão do próprio ator e de usuários vinculados à empresa sob a flag, com migration gerada pela ferramenta. A hipótese de paginação foi refutada na versão instalada do plugin/adaptador; `cargo: null` segue limite de outro módulo. A verificação manual refeita pela tela inicial mostrou que as telas admin/aluno contra o servidor real ainda bloqueiam em `empresas.propria` (sem seed de Empresas neste branch), então as operações foram provadas na mesma sessão real e o bloqueio ficou registrado com capturas, sem injetar dado à mão.
 - **Saída**: capacidade das transações de chaves/membros restrita pelo banco (RLS); PR #70 atualizado para nova revisão.
+
 ## 2026-12-20 · Nome para certificado por serviço (#6)
 
 - **Ferramenta**: Muse (Muse Spark), implementador nome/RLS, a pedido do orquestrador com autorização do coordenador.
@@ -174,6 +176,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz)**: "Configura o CI então para que tudo que cair na main seja publicado."
 - **Saída**: `.github/workflows/deploy.yml` (typecheck e `alchemy deploy` no stage do deploy manual, um por vez, segredos do GitHub), seção 8 do `docs/deploy.md` e a regra de CI do `AGENTS.md` atualizada. Migrations seguem manuais.
 
+## 2026-12-22 · Justificativa de curso obrigatório (#256)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: retirar a atribuição presumida à empresa quando falta texto visível.
+- **Saída**: o motivo apresenta o prazo e o texto escolhido quando disponível.
+
 ## 2026-12-21 · Ajustes da plataforma revisando o mock
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, com Nathan revisando o mock por voz.
@@ -181,17 +189,54 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Mudança de rumo**: `conteudoGestao.listarCursos` e `listarJornadas` passam a paginar por cursor de id (cursos e jornadas não têm instante), no contrato, servidor, mock e telas; a tela de cursos carrega a primeira página de cada jornada e mostra o resto sob pedido.
 - **Saída**: PR único contra a main com a lista de ajustes.
 
+## 2026-12-22 · Busca do Tutor (#257)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: preservar na saída do adaptador as garantias da busca e manter a geração do Tutor independente do ajuste.
+- **Saída**: o adaptador entrega o vetor único da consulta e os candidatos já ordenados aos consumidores.
+
 ## 2026-12-21 · Revisão da tela de cursos e jornadas
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador.
 - **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
 - **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
 
+## 2026-12-22 · Paginação das reflexões (#258)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: corrigir a validação repetida do cursor e a segunda definição da página de reflexões.
+- **Saída**: o contrato identifica a reflexão no cursor de entrada e de saída e define a página usada pelo servidor.
+
 ## 2026-12-22 · Selo da demonstração e curso novo na lista
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, pela autorização do Nathan para mesclar melhorias.
 - **Prompt do coordenador (resumo fiel)**: corrigir o cartão do certificado que estoura a largura no Progresso em 375, conferindo se o código do selo vem mal formado na origem, e garantir que um curso recém-criado apareça na lista mesmo numa jornada com mais de 12 cursos.
 - **Saída**: o mock e o seed passam a gerar selos de demonstração no formato curto (`TRL-DEMO-…`, derivado da chave de antes), o texto do selo quebra em qualquer ponto, e a lista de cursos lê as páginas da jornada até achar os cursos criados na aba.
+
+## 2026-12-22 · Geração do Tutor (#252)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador (resumo)**: usar Gemma 4 26B A4B da Google pelo Workers AI para gerar respostas do Tutor, sem raciocínio exposto, mantendo citações, recusas, formatação, streaming e juiz GPT-OSS.
+
+## 2026-12-22 — Busca do chat do Tutor (#264)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador**: “vamos tirar o clef da busca da ia. deixa só o postgres e reranking. desativa o clef, deixa só pra risco de suicídio e etc”.
+- **Ajuste do coordenador**: preservar o contexto de “esta aula” com o título autorizado e mascarado na consulta vetorial e no reranqueamento. Identificar as evidências da aula na geração e manter a busca de cursos independente, sem bônus de posição.
+
+## 2026-12-22 — Relevância das evidências do Tutor (#268)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Decisão do coordenador**: preservar as pontuações do BGE, calibrar manualmente com candidatos reais do pgvector, descartar trechos abaixo do limiar e manter até cinco. Recusar por código antes do Gemma se nenhum passar. Manter uma única chamada de reranqueamento e o Clef restrito à segurança.
+
+## 2026-12-22 — Documentação de entrega (#277)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador (resumo)**: abrir o README pelo acesso e pelos três perfis, recuperar a especificação anterior ao código e mostrar como prompts e revisões mudaram a entrega. Incluir reprodução local, relações do banco, SQL, arquitetura, escolhas e limites. Separar os procedimentos operacionais em guias.
+- **Ajuste (resumo)**: distinguir o protocolo dos casos documentados. Mostrar como reproduzir a transição de horário da sala com Tear no laboratório externo, vinculando o [procedimento](https://github.com/ntaraujo/mind-cms/blob/handoff/tear-2026-12-21/HANDOFF.md) à [correção #129](https://github.com/ntaraujo/mind-cms/pull/129).
+- **Correção do coordenador**: “adiado por velocidade foi especificamente automatizar testes nos PRs”. Explicar as regras inegociáveis, o typecheck integral antes do push, a revisão independente, a validação manual e o uso externo do Tear em cenários específicos.
+- **Resultado editorial**: o README distingue as verificações dos PRs da [decisão de 21/12](decisoes.md#processo) de automatizar typecheck e deploy da `main` via Alchemy, mantendo migrations e cargas manuais.
+- **Revisão da entrega (resumo)**: distinguir Gemma de Gemini, separar a ferramenta de avaliação versionada da rodada interrompida na [#271](https://github.com/ntaraujo/mind-cms/issues/271) e registrar a escolha posterior de Luna para o julgamento independente na [#272](https://github.com/ntaraujo/mind-cms/issues/272). Condicionar a entrada no mock à disponibilidade de credenciais locais próprias.
 
 ## 2026-12-21 · Vídeo de apresentação da plataforma
 

@@ -12,7 +12,11 @@ import { Context, Data, Effect, Redacted } from "effect";
 import type { TransacaoComContexto } from "../../src/banco/servico";
 import { mascararFonteTutor } from "./mascara-fontes";
 import type { criarModelosWorkersAI } from "./modelos";
-import { indexarPublicacao, type IndicePublicacaoTutor } from "./repositorio";
+import {
+  abrirIndicePublicacao,
+  fecharIndicePublicacao,
+  gravarIndicePublicacao,
+} from "./repositorio";
 import { tutorPublicacoes } from "./schema";
 import { textoWebVtt } from "@mind/contrato";
 
@@ -29,10 +33,8 @@ export type LeitorPublicacaoTutor =
   ClienteContrato["conteudoPublicacaoServico"] &
     ClienteContrato["midiaTutorServico"];
 
-export interface MaterialIndexavelTutor {
-  readonly fontes: readonly FonteTutor[];
-  readonly falhaTranscricao: FalhaCargaTutor | null;
-}
+const linkBloco = (aulaId: string, blocoId: string) =>
+  `/aulas/${encodeURIComponent(aulaId)}#${encodeURIComponent(blocoId)}`;
 
 const codigoFalhaLeitura = (
   causa: unknown,
@@ -68,7 +70,7 @@ export const fontesDaAula = ({
       tipo: "aula",
       aulaId: id,
       titulo,
-      href: `/aulas/${encodeURIComponent(id)}#${encodeURIComponent(bloco.id)}`,
+      href: linkBloco(id, bloco.id),
       trecho,
     });
     switch (bloco.tipo) {
@@ -114,7 +116,7 @@ export const fontesDaLegenda = (
         tipo: "aula",
         aulaId: aula.id,
         titulo: aula.titulo,
-        href: `/aulas/${encodeURIComponent(aula.id)}#${encodeURIComponent(blocoId)}`,
+        href: linkBloco(aula.id, blocoId),
         trecho,
       })),
     ),
@@ -177,185 +179,207 @@ export const prepararEmbeddingsTutor = (
     return indexados.flat();
   });
 
-const indexarFontesPublicadas = (
-  transacao: TransacaoComContexto,
-  evento: EventoPublicacaoTutor,
-  lerVersao: Effect.Effect<
-    {
-      chave: IndicePublicacaoTutor;
-      carregar: (
-        pendentes:
-          typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
-      ) => Effect.Effect<
-        {
-          material: MaterialIndexavelTutor;
-          transcricao: typeof tutorPublicacoes.$inferInsert.transcricao;
-          falhasTranscricao: typeof tutorPublicacoes.$inferInsert.falhasTranscricao;
-        },
-        FalhaCargaTutor
-      >;
-    },
-    FalhaCargaTutor
-  >,
-) =>
-  indexarPublicacao(transacao, evento, lerVersao, (material) =>
-    prepararEmbeddingsTutor(material.fontes),
-  ).pipe(
-    Effect.map((resultado) => {
-      return {
-        resultado,
-        falhaTranscricao:
-          resultado.estado === "texto_indexado"
-            ? resultado.material.falhaTranscricao
-            : null,
-      };
-    }),
-    Effect.timeout("100 seconds"),
-  );
-
-export const indexarAulaPublicadaTutor = (
-  transacao: TransacaoComContexto,
+const lerAula = (
   leitor: LeitorPublicacaoTutor,
   evento: Extract<EventoPublicacaoTutor, { tipo: "aula.publicada" }>,
 ) =>
-  indexarFontesPublicadas(
-    transacao,
-    evento,
-    Effect.tryPromise({
-      try: (signal) => leitor.aulaAtual(undefined, { signal }),
-      catch: (causa) => new FalhaCargaTutor({ causa }),
-    }).pipe(
-      Effect.map(({ aula, cursoId, versaoId }) => ({
-        chave: {
-          tipo: "aula" as const,
-          fonteId: evento.payload.aulaId,
-          versaoId,
-          cursoId,
-        },
-        carregar: (
-          pendentes:
-            typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
-        ) =>
-          Effect.gen(function* () {
-            const fontes = pendentes === null ? fontesDaAula(aula) : [];
-            const blocosPendentes =
-              pendentes === null
-                ? null
-                : new Set(pendentes.map(({ blocoId }) => blocoId));
-            const falhasTranscricao: ((typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number] & {
-              falha: FalhaCargaTutor;
-            })[] = [];
-            let temVideo = false;
-            for (const bloco of aula.blocos) {
-              if (bloco.tipo !== "video") continue;
-              temVideo = true;
-              if (blocosPendentes !== null && !blocosPendentes.has(bloco.id))
-                continue;
-              const leitura = yield* Effect.tryPromise({
-                try: (signal) =>
-                  leitor.lerLegenda(
-                    { blocoId: bloco.id, versaoId },
-                    { signal },
-                  ),
-                catch: (causa) => ({
-                  etapa: "leitura" as const,
-                  codigo: codigoFalhaLeitura(causa),
-                  falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
-                }),
-              }).pipe(
-                Effect.flatMap(({ webvtt }) =>
-                  fontesDaLegenda(aula, bloco.id, webvtt).pipe(
-                    Effect.mapError((causa) => ({
-                      etapa: "interpretacao" as const,
-                      codigo: "falha_interpretacao" as const,
-                      falha: new FalhaCargaTutor({
-                        causa: Redacted.make(causa),
-                      }),
-                    })),
-                  ),
+  Effect.tryPromise({
+    try: (signal) => leitor.aulaAtual(undefined, { signal }),
+    catch: (causa) => new FalhaCargaTutor({ causa }),
+  }).pipe(
+    Effect.map(({ aula, cursoId, versaoId }) => ({
+      chave: {
+        tipo: "aula" as const,
+        fonteId: evento.payload.aulaId,
+        versaoId,
+        cursoId,
+      },
+      carregar: (
+        pendentes:
+          typeof tutorPublicacoes.$inferInsert.falhasTranscricao | null,
+      ) =>
+        Effect.gen(function* () {
+          const fontes = pendentes === null ? fontesDaAula(aula) : [];
+          const blocosPendentes =
+            pendentes === null
+              ? null
+              : new Set(pendentes.map(({ blocoId }) => blocoId));
+          const falhasTranscricao: ((typeof tutorPublicacoes.$inferInsert.falhasTranscricao)[number] & {
+            falha: FalhaCargaTutor;
+          })[] = [];
+          let temVideo = false;
+          for (const bloco of aula.blocos) {
+            if (bloco.tipo !== "video") continue;
+            temVideo = true;
+            if (blocosPendentes !== null && !blocosPendentes.has(bloco.id))
+              continue;
+            const leitura = yield* Effect.tryPromise({
+              try: (signal) =>
+                leitor.lerLegenda({ blocoId: bloco.id, versaoId }, { signal }),
+              catch: (causa) => ({
+                etapa: "leitura" as const,
+                codigo: codigoFalhaLeitura(causa),
+                falha: new FalhaCargaTutor({ causa: Redacted.make(causa) }),
+              }),
+            }).pipe(
+              Effect.flatMap(({ webvtt }) =>
+                fontesDaLegenda(aula, bloco.id, webvtt).pipe(
+                  Effect.mapError((causa) => ({
+                    etapa: "interpretacao" as const,
+                    codigo: "falha_interpretacao" as const,
+                    falha: new FalhaCargaTutor({
+                      causa: Redacted.make(causa),
+                    }),
+                  })),
                 ),
-                Effect.match({
-                  onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),
-                  onSuccess: (trechos) => ({
-                    tipo: "sucesso" as const,
-                    trechos,
-                  }),
-                }),
-              );
-              if (leitura.tipo === "falha") {
-                falhasTranscricao.push({
-                  origem: "publicacao",
-                  eventoId: evento.id,
-                  blocoId: bloco.id,
-                  falha: leitura.falha,
-                  ...(leitura.etapa === "leitura"
-                    ? { etapa: leitura.etapa, codigo: leitura.codigo }
-                    : { etapa: leitura.etapa, codigo: leitura.codigo }),
-                });
-                continue;
-              }
-              fontes.push(...leitura.trechos);
-            }
-            const falhaTranscricao =
-              falhasTranscricao.length === 0
-                ? null
-                : new FalhaCargaTutor({ causa: falhasTranscricao });
-            return {
-              material: { fontes, falhaTranscricao },
-              falhasTranscricao: falhasTranscricao.map(
-                ({ falha, ...diagnostico }) => diagnostico,
               ),
-              transcricao:
-                falhaTranscricao !== null
-                  ? ("indisponivel" as const)
-                  : temVideo
-                    ? ("indexada" as const)
-                    : ("nao_necessaria" as const),
-            };
-          }),
-      })),
-    ),
+              Effect.match({
+                onFailure: (erro) => ({ tipo: "falha" as const, ...erro }),
+                onSuccess: (trechos) => ({
+                  tipo: "sucesso" as const,
+                  trechos,
+                }),
+              }),
+            );
+            if (leitura.tipo === "falha") {
+              falhasTranscricao.push({
+                origem: "publicacao",
+                eventoId: evento.id,
+                blocoId: bloco.id,
+                falha: leitura.falha,
+                ...(leitura.etapa === "leitura"
+                  ? { etapa: leitura.etapa, codigo: leitura.codigo }
+                  : { etapa: leitura.etapa, codigo: leitura.codigo }),
+              });
+              continue;
+            }
+            fontes.push(...leitura.trechos);
+          }
+          return { fontes, falhasTranscricao, temVideo };
+        }),
+    })),
   );
 
-export const indexarDocumentoPublicadoTutor = (
-  transacao: TransacaoComContexto,
+const lerDocumento = (
   leitor: LeitorPublicacaoTutor,
   evento: Extract<EventoPublicacaoTutor, { tipo: "documento_apoio.publicado" }>,
 ) =>
-  indexarFontesPublicadas(
-    transacao,
-    evento,
-    Effect.tryPromise({
-      try: (signal) => leitor.documentoAtual(undefined, { signal }),
-      catch: (causa) => new FalhaCargaTutor({ causa }),
-    }).pipe(
-      Effect.map(({ documento, versaoId }) => ({
-        chave: {
-          tipo: "documento",
-          fonteId: evento.payload.documentoId,
-          versaoId,
-          cursoId: null,
-        },
-        carregar: () =>
-          Effect.succeed({
-            material: {
-              fontes: fontesDoDocumento(documento),
-              falhaTranscricao: null,
-            },
-            transcricao: "nao_necessaria" as const,
-            falhasTranscricao: [],
-          }),
-      })),
-    ),
+  Effect.tryPromise({
+    try: (signal) => leitor.documentoAtual(undefined, { signal }),
+    catch: (causa) => new FalhaCargaTutor({ causa }),
+  }).pipe(
+    Effect.map(({ documento, versaoId }) => ({
+      chave: {
+        tipo: "documento" as const,
+        fonteId: evento.payload.documentoId,
+        versaoId,
+        cursoId: null,
+      },
+      carregar: () =>
+        Effect.succeed({
+          fontes: fontesDoDocumento(documento),
+          temVideo: false,
+          falhasTranscricao: [],
+        }),
+    })),
   );
 
-export const consumirPublicacaoTutor = (
+const lerVersao = (
+  leitor: LeitorPublicacaoTutor,
+  evento: EventoPublicacaoTutor,
+) =>
+  evento.tipo === "aula.publicada"
+    ? lerAula(leitor, evento)
+    : lerDocumento(leitor, evento);
+
+export const lerPublicacaoTutor = (
   transacao: TransacaoComContexto,
   leitor: LeitorPublicacaoTutor,
   evento: EventoPublicacaoTutor,
-) => {
-  if (evento.tipo === "aula.publicada") {
-    return indexarAulaPublicadaTutor(transacao, leitor, evento);
-  }
-  return indexarDocumentoPublicadoTutor(transacao, leitor, evento);
-};
+) =>
+  Effect.gen(function* () {
+    const existente = yield* abrirIndicePublicacao(
+      transacao,
+      evento,
+      "leitura",
+    );
+    yield* fecharIndicePublicacao(transacao);
+    const { chave, carregar } = yield* lerVersao(leitor, evento);
+    const parcial = existente?.versaoId === chave.versaoId;
+    if (parcial && existente.transcricao !== "indisponivel") return null;
+    const material = yield* carregar(
+      parcial ? existente.falhasTranscricao : null,
+    );
+    return { chave, parcial, material };
+  });
+
+export const prepararPublicacaoTutor = (
+  leitura: NonNullable<Effect.Success<ReturnType<typeof lerPublicacaoTutor>>>,
+) =>
+  Effect.gen(function* () {
+    const { chave, parcial, material } = leitura;
+    const trechos = yield* prepararEmbeddingsTutor(material.fontes);
+    return {
+      chave,
+      parcial,
+      trechos,
+      temVideo: material.temVideo,
+      falhas: material.falhasTranscricao,
+    };
+  });
+
+export const confirmarPublicacaoTutor = (
+  transacao: TransacaoComContexto,
+  leitor: LeitorPublicacaoTutor,
+  evento: EventoPublicacaoTutor,
+  preparada: Effect.Success<ReturnType<typeof prepararPublicacaoTutor>>,
+) =>
+  Effect.gen(function* () {
+    const existente = yield* abrirIndicePublicacao(
+      transacao,
+      evento,
+      "confirmacao",
+    );
+    const { chave } = yield* lerVersao(leitor, evento);
+    if (
+      chave.versaoId !== preparada.chave.versaoId ||
+      chave.cursoId !== preparada.chave.cursoId
+    )
+      return null;
+    const mesmaVersao = existente?.versaoId === chave.versaoId;
+    if (mesmaVersao && existente.transcricao !== "indisponivel") return null;
+    if (!mesmaVersao && preparada.parcial)
+      return yield* new FalhaCargaTutor({
+        causa: new Error("Índice parcial substituído durante a preparação"),
+      });
+    const pendentes = mesmaVersao
+      ? new Set(
+          existente.falhasTranscricao.map(({ blocoId }) =>
+            linkBloco(chave.fonteId, blocoId),
+          ),
+        )
+      : null;
+    const trechos =
+      pendentes === null
+        ? preparada.trechos
+        : preparada.trechos.filter(
+            ({ fonte }) => fonte.tipo === "aula" && pendentes.has(fonte.href),
+          );
+    const falhas = preparada.falhas.filter(
+      ({ blocoId }) =>
+        pendentes === null || pendentes.has(linkBloco(chave.fonteId, blocoId)),
+    );
+    yield* gravarIndicePublicacao(
+      transacao,
+      chave,
+      mesmaVersao,
+      falhas.length > 0
+        ? "indisponivel"
+        : preparada.temVideo
+          ? "indexada"
+          : "nao_necessaria",
+      falhas.map(({ falha, ...diagnostico }) => diagnostico),
+      trechos,
+    );
+    return falhas.length === 0 ? null : new FalhaCargaTutor({ causa: falhas });
+  }).pipe(Effect.tap(() => fecharIndicePublicacao(transacao)));

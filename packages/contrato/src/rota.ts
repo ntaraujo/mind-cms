@@ -46,9 +46,70 @@ export const marcaRequisitoContexto: unique symbol = Symbol(
   "mind.requisitoContexto",
 );
 
-export interface RotaMarcada<R extends RequisitoContexto> {
+export const marcaAuditoria: unique symbol = Symbol("mind.auditoria");
+
+type PoliticaCredencial = {
+  readonly negativa: "borda" | "dominio";
+  readonly leitura: "borda" | "dominio" | "autorizacao" | "nao-sensivel";
+  readonly recurso: `${string}.${string}`;
+};
+
+type PoliticaServico =
+  | {
+      readonly negativa: "dominio";
+      readonly leitura: "dominio" | "nao-sensivel";
+      readonly recurso: Exclude<
+        import("./privacidade").EntradaAuditoriaServico["recurso"],
+        import("./privacidade").LeituraConsumidor["recurso"]
+      >;
+    }
+  | {
+      readonly negativa: "terminal";
+      readonly leitura: "nao-sensivel";
+      readonly recurso: "privacidade.registrarAuditoriaServico";
+    };
+
+type AuditoriaPorContexto = {
+  readonly autenticado: PoliticaCredencial;
+  readonly "chave-api": PoliticaCredencial & {
+    readonly leitura: "nao-sensivel";
+  };
+  readonly "sessao-ou-chave-api": PoliticaCredencial & {
+    readonly leitura: "nao-sensivel";
+  };
+  readonly servico: PoliticaServico;
+  readonly publico: {
+    readonly negativa: "sem-credencial";
+    readonly leitura: "publica";
+    readonly recurso: `${string}.${string}`;
+  };
+  readonly "transacao-titular": {
+    readonly negativa: "chamador";
+    readonly leitura: "chamador";
+    readonly recurso:
+      | "privacidade.verificarConsentimentoCheckin"
+      | "privacidade.verificarTitularAtivo";
+  };
+};
+
+export interface RotaMarcada<
+  R extends RequisitoContexto,
+  P extends AuditoriaPorContexto[R] = AuditoriaPorContexto[R],
+> {
   readonly [marcaRequisitoContexto]: R;
+  readonly [marcaAuditoria]: P;
 }
+
+export type RotasComAuditoriaPropria = {
+  readonly [nome: string]:
+    | (RotaMarcada<"autenticado"> & {
+        readonly [marcaAuditoria]: {
+          readonly negativa: "dominio";
+          readonly leitura: "dominio" | "nao-sensivel";
+        };
+      })
+    | RotaMarcada<"servico">;
+};
 
 export type RequisitoDaRota<T> = T extends RotaMarcada<infer R> ? R : never;
 
@@ -69,38 +130,24 @@ const baseDaRota = (requisito: RequisitoContexto) =>
 
 export type BaseDaRota = ReturnType<typeof baseDaRota>;
 
-export const rota = <R extends RequisitoContexto, T extends object>(
-  requisito: R,
-  construir: (base: BaseDaRota) => T,
-): T & RotaMarcada<R> =>
-  Object.assign(construir(baseDaRota(requisito)), {
-    [marcaRequisitoContexto]: requisito,
-  });
+const rota =
+  <R extends RequisitoContexto>(requisito: R) =>
+  <const P extends AuditoriaPorContexto[R], T extends object>(
+    auditoria: P,
+    construir: (base: BaseDaRota) => T,
+  ): T & RotaMarcada<R, P> =>
+    Object.assign(construir(baseDaRota(requisito)), {
+      [marcaRequisitoContexto]: requisito,
+      [marcaAuditoria]: auditoria,
+    });
 
-export const rotaPublica = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("publico", construir);
-
-export const rotaAutenticada = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("autenticado", construir);
-
-export const rotaChaveApi = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("chave-api", construir);
-
-export const rotaServico = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("servico", construir);
-
-export const rotaTransacaoTitular = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("transacao-titular", construir);
+export const rotaPublica = rota("publico");
+export const rotaAutenticada = rota("autenticado");
+export const rotaChaveApi = rota("chave-api");
+export const rotaServico = rota("servico");
+export const rotaTransacaoTitular = rota("transacao-titular");
+export const rotaSessaoOuChaveApi = rota("sessao-ou-chave-api");
 
 export type CredencialGestao =
   | { readonly tipo: "sessao"; readonly contexto: ContextoAutenticado }
   | { readonly tipo: "chave-api"; readonly contexto: ContextoChaveApi };
-
-export const rotaSessaoOuChaveApi = <T extends object>(
-  construir: (base: BaseDaRota) => T,
-) => rota("sessao-ou-chave-api", construir);
