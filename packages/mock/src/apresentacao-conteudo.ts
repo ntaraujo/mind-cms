@@ -9,10 +9,16 @@ import { Cause, Console, Effect } from "effect";
 
 export const apresentarAula = (
   aula: AulaPersistida,
-  lerMidia: (
-    arquivoId: ArquivoMidiaId,
-  ) => Effect.Effect<string, FalhaEmissaoMidia>,
-) => {
+  prepararLeitura: (
+    ids: readonly ArquivoMidiaId[],
+  ) => Effect.Effect<(id: ArquivoMidiaId) => Effect.Effect<string, FalhaEmissaoMidia>>,
+) => Effect.gen(function* () {
+  const arquivos = new Set<ArquivoMidiaId>();
+  for (const bloco of aula.blocos) {
+    if ("arquivoId" in bloco) arquivos.add(bloco.arquivoId);
+    if (bloco.tipo === "video") arquivos.add(bloco.legendaId);
+  }
+  const lerMidia = yield* prepararLeitura([...arquivos]);
   // A falha de uma mídia fica com a mídia: o bloco sai marcado como falho e
   // a aula segue (§2.4).
   const resolver = (arquivoId: ArquivoMidiaId) =>
@@ -39,17 +45,15 @@ export const apresentarAula = (
         );
       }),
     );
-  return Effect.suspend(() => {
-    const emissoes = new Map<ArquivoMidiaId, ReturnType<typeof resolver>>();
-    return montarAula(aula, (arquivoId) => {
-      const existente = emissoes.get(arquivoId);
-      if (existente !== undefined) return existente;
-      const emissao = Effect.runSync(Effect.cached(resolver(arquivoId)));
-      emissoes.set(arquivoId, emissao);
-      return emissao;
-    });
+  const emissoes = new Map<ArquivoMidiaId, ReturnType<typeof resolver>>();
+  return yield* montarAula(aula, (id) => {
+    const existente = emissoes.get(id);
+    if (existente !== undefined) return existente;
+    const emissao = Effect.runSync(Effect.cached(resolver(id)));
+    emissoes.set(id, emissao);
+    return emissao;
   });
-};
+});
 
 const montarAula = (
   aula: AulaPersistida,

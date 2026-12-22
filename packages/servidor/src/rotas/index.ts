@@ -5,6 +5,7 @@ import {
   FalhaEmissaoMidia,
   AutorizacaoCatalogoIndisponivel,
   FalhaResolucaoExclusaoTitular,
+  type ArquivoMidiaId,
   type ClienteContrato,
   type ContextoAutenticado,
   type ContextoInicialServico,
@@ -215,20 +216,23 @@ export const criarRouter = (
       chaveApi: () => Effect.succeed(null),
       servico: borda.resolver.servico,
     }).autenticada;
-  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = (
-    contexto,
-    arquivoId,
-  ) => {
+  const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] =
+    (contexto) => (ids) => Effect.gen(function* () {
+    const autorizados = yield* Effect.cached(consultarCatalogo(contexto, ids));
     const cliente = createRouterClient(
       criarRotasMidia(
         definidorDaSessao(contexto),
-        { ...midia, autorizarCatalogo },
+        {
+          ...midia,
+          autorizarCatalogo: (_, id) =>
+            Effect.map(autorizados, (lote) => lote.has(id) ? "aprovada" : "negada"),
+        },
         resolverEmpresa,
       ),
       { context: { capacidadeServico: null } },
     );
     // Fronteira com o cliente oRPC de Mídia: a falha sobe com a causa.
-    return Effect.tryPromise({
+    return (arquivoId: ArquivoMidiaId) => Effect.tryPromise({
       try: (signal) =>
         cliente.pedirUrlLeitura(
           { arquivoId, validadeSegundos: 7200 },
@@ -244,10 +248,10 @@ export const criarRouter = (
       ),
       Effect.map(({ urlLeitura }) => urlLeitura),
     );
-  };
-  const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
-    contexto,
-    arquivoId,
+  });
+  const consultarCatalogo = (
+    contexto: ContextoAutenticado,
+    arquivosIds: readonly ArquivoMidiaId[],
   ) =>
     Effect.tryPromise({
       try: (signal) =>
@@ -258,7 +262,7 @@ export const criarRouter = (
             lerMidia,
           }),
           { context: { capacidadeServico: null } },
-        ).conteudo.autorizarMidia({ arquivosIds: [arquivoId] }, { signal }),
+        ).conteudo.autorizarMidia({ arquivosIds }, { signal }),
       catch: (causa) => new AutorizacaoCatalogoIndisponivel({ causa }),
     }).pipe(
       Effect.timeout("3 seconds"),
@@ -267,9 +271,14 @@ export const criarRouter = (
           ? causa
           : new AutorizacaoCatalogoIndisponivel({ causa }),
       ),
-      Effect.map((autorizados) =>
-        autorizados.includes(arquivoId) ? "aprovada" : "negada",
-      ),
+      Effect.map((autorizados) => new Set(autorizados)),
+    );
+  const autorizarCatalogo: DependenciasMidia["autorizarCatalogo"] = (
+    contexto,
+    arquivoId,
+  ) =>
+    consultarCatalogo(contexto, [arquivoId]).pipe(
+      Effect.map((lote) => lote.has(arquivoId) ? "aprovada" : "negada"),
     );
   const rotasMidia = criarRotasMidia(
     autenticada,
