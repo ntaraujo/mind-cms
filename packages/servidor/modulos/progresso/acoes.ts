@@ -50,12 +50,6 @@ export const criarAcoesProgresso = ({
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
-        if (!contexto.papeis.includes("aluno")) {
-          return yield* new FalhaProgresso({
-            tipo: "sem_permissao",
-            causa: new Error("O avanço pertence ao aluno"),
-          });
-        }
         const origem = yield* origemAula(contexto, aulaId).pipe(
           Effect.timeout("5 seconds"),
         );
