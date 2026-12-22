@@ -630,11 +630,6 @@ export function PainelTutor({
     setApagando(false);
     setApagamentoEmAndamento(false);
     if (exclusao.ok) {
-      if (exclusao.valor.agenda === "falhou") {
-        setErro(
-          "A conversa foi apagada, mas o cancelamento da retenção falhou.",
-        );
-      }
       setConversaId(null);
       setTrocas([]);
       return;
