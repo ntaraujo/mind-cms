@@ -107,6 +107,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Objetivo**: tratar os itens restantes sem dono do parecer parcial do PR #30, sem tocar nas frentes de nome/RLS e chaves/membros nem em criptografia.
 - **Prompt do orquestrador (resumo fiel)**: igualar mock e servidor na remoção de titular com múltiplos vínculos; avaliar a hipótese de perda de cascata após falha de publicação pós-commit mantendo-a como hipótese até reprodução pelo fluxo real; preparar a medição de CPU hospedada sem executar em produção; revisão independente de contexto limpo via orquestrador, sem aprovar o próprio trabalho e sem merge.
 - **Saída**: mock com vínculos adicionais e um fato de remoção por empresa; hipótese registrada com evidência e sem correção especulativa; roteiro de medição de CPU preparado no README do módulo, não executado.
+
 ## 2026-12-20 · Identidade: chaves de API e membros no servidor (#6)
 
 - **Ferramenta**: Muse (Muse Spark), Implementador 2, a pedido do orquestrador (OpenCode) com autorização explícita do coordenador.
@@ -130,6 +131,7 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt do orquestrador (resumo fiel)**: confirmar recebimento/responsável/estado/próximo marco no inbox antes de tratar; avaliar o parecer conforme a issue #6 e as decisões, hipóteses como hipóteses; tratar o procedente no escopo com análise antes de editar, commits em português, typecheck integral e formatação, push sem force, atualizar PR/inbox, teste real se o comportamento mudar; exceção ou outro módulo vira bloqueio antes de editar; sem merge.
 - **Mudança de rumo**: criar/listar/revogar chaves e listar membros passam a rodar num contexto restrito da identidade (empresa, usuário e flag própria do módulo), sem `app.identidade_credenciais`; policies estreitas de sessão do próprio ator e de usuários vinculados à empresa sob a flag, com migration gerada pela ferramenta. A hipótese de paginação foi refutada na versão instalada do plugin/adaptador; `cargo: null` segue limite de outro módulo. A verificação manual refeita pela tela inicial mostrou que as telas admin/aluno contra o servidor real ainda bloqueiam em `empresas.propria` (sem seed de Empresas neste branch), então as operações foram provadas na mesma sessão real e o bloqueio ficou registrado com capturas, sem injetar dado à mão.
 - **Saída**: capacidade das transações de chaves/membros restrita pelo banco (RLS); PR #70 atualizado para nova revisão.
+
 ## 2026-12-20 · Nome para certificado por serviço (#6)
 
 - **Ferramenta**: Muse (Muse Spark), implementador nome/RLS, a pedido do orquestrador com autorização do coordenador.
@@ -210,3 +212,8 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, pela autorização do Nathan para mesclar melhorias.
 - **Prompt do coordenador (resumo fiel)**: corrigir o cartão do certificado que estoura a largura no Progresso em 375, conferindo se o código do selo vem mal formado na origem, e garantir que um curso recém-criado apareça na lista mesmo numa jornada com mais de 12 cursos.
 - **Saída**: o mock e o seed passam a gerar selos de demonstração no formato curto (`TRL-DEMO-…`, derivado da chave de antes), o texto do selo quebra em qualquer ponto, e a lista de cursos lê as páginas da jornada até achar os cursos criados na aba.
+
+## 2026-12-22 · Geração do Tutor (#252)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt do coordenador (resumo)**: usar Gemma 4 26B A4B da Google pelo Workers AI para gerar respostas do Tutor, sem raciocínio exposto, mantendo citações, recusas, formatação, streaming e juiz GPT-OSS.
