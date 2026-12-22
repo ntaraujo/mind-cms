@@ -78,6 +78,7 @@ function BlocoTexto({ bloco, aoMudar }: PropsBloco<"texto">) {
     <TextoRicoEditavel
       id={`bloco-${bloco.id}`}
       rotulo="Texto da aula"
+      className="max-md:[&>[role=toolbar]]:max-w-[calc(100%-3.25rem)]"
       valor={bloco.conteudo}
       textoDeApoio="Escreva aqui. Use ## para título e - para lista."
       aoMudar={(conteudo) => aoMudar({ ...bloco, conteudo })}
