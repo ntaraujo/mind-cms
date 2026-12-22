@@ -607,21 +607,25 @@ const resolverSessao = (
         sql`select set_config('app.usuario_id', ${sessao.user.id}, true)`,
       ),
     );
-    const vinculos = yield* naIdentidade(() =>
+    const empresaAtiva = sessao.session.activeOrganizationId;
+    const [vinculo] = yield* naIdentidade(() =>
       tx
         .select({
           empresaId: membroIdentidade.organizationId,
           papel: membroIdentidade.role,
         })
         .from(membroIdentidade)
-        .where(eq(membroIdentidade.userId, sessao.user.id))
-        .orderBy(membroIdentidade.createdAt, membroIdentidade.id),
-    );
-    const vinculo = sessao.session.activeOrganizationId
-      ? vinculos.find(
-          ({ empresaId }) => empresaId === sessao.session.activeOrganizationId,
+        .where(
+          and(
+            eq(membroIdentidade.userId, sessao.user.id),
+            empresaAtiva
+              ? eq(membroIdentidade.organizationId, empresaAtiva)
+              : undefined,
+          ),
         )
-      : vinculos[0];
+        .orderBy(membroIdentidade.createdAt, membroIdentidade.id)
+        .limit(1),
+    );
     if (vinculo === undefined) {
       return null;
     }
