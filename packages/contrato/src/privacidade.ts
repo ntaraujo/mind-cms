@@ -176,6 +176,7 @@ export const entradaAuditoriaServicoSchema = z.strictObject({
     "progresso.matriculasRecomendacao",
     "progresso.dadosDaPresenca",
     "recomendacao.dadosDoAluno",
+    "notificacoes.dadosDeEntrega",
     "privacidade.marcadorRecomendacao",
   ]),
 });
