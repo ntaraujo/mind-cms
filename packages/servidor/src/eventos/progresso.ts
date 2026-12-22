@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
 import { criarLeituraNomeCertificadoNaTentativa } from "../../modulos/identidade/leitura-nome-servico";
@@ -49,26 +50,20 @@ export const criarConsumidorProgresso = (
             resolver,
             auditar,
           );
-          const vinculo = yield* Effect.tryPromise((signal) =>
-            clientes.vinculo(undefined, { signal }),
-          ).pipe(
-            Effect.timeout("5 seconds"),
-            Effect.mapError(
-              (causa) => new FalhaProgresso({ tipo: "interno", causa }),
-            ),
-          );
-          if (vinculo.situacao === "ausente") {
-            return yield* new FalhaProgresso({
-              tipo: "nao_encontrado",
-              causa: new Error("Titular da presença sem vínculo ativo"),
-            });
-          }
           const publicacao = yield* Effect.tryPromise((signal) =>
             clientes.conteudo.presenca(undefined, { signal }),
           ).pipe(
             Effect.timeout("5 seconds"),
             Effect.mapError(
-              (causa) => new FalhaProgresso({ tipo: "interno", causa }),
+              (causa) =>
+                new FalhaProgresso({
+                  tipo:
+                    causa.cause instanceof ORPCError &&
+                    causa.cause.code === "SEM_PERMISSAO"
+                      ? "sem_permissao"
+                      : "interno",
+                  causa,
+                }),
             ),
           );
           const auditarLeitura = (
@@ -93,7 +88,6 @@ export const criarConsumidorProgresso = (
             });
           yield* auditarLeitura("progresso.dadosDaPresenca");
           const aplicar = criarAplicarPresenca({
-            verificarVinculo: () => Effect.succeed(true),
             curso: () => Effect.succeed(publicacao.curso),
             jornada: () => Effect.succeed(publicacao.jornada),
             nome: () =>
