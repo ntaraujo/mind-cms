@@ -165,17 +165,29 @@ export type ConteudoEvento = EventoDaEmpresa extends infer E
 type Ouvinte = () => Effect.Effect<void, Error> | undefined;
 type OuvinteAssincrono = {
   readonly fato: EventoDominio;
-  readonly consumir: (signal: AbortSignal) => Effect.Effect<void, FalhaConsumoEventoMock>;
+  readonly consumir: (
+    signal: AbortSignal,
+  ) => Effect.Effect<void, FalhaConsumoEventoMock>;
 };
 
 const selecionarSincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"sincronas">,
-  operacoes: { readonly [K in T]: (evento: FatoAssinadoPorTopico[K]) => ReturnType<Ouvinte> },
+  operacoes: {
+    readonly [K in T]: (
+      evento: FatoAssinadoPorTopico[K],
+    ) => ReturnType<Ouvinte>;
+  },
 ) => {
-  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
-    assinaturaDoEvento(evento).sincronas.some((assinante) => assinante === nome);
+  const assina = (
+    evento: EventoDominio,
+  ): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
+    assinaturaDoEvento(evento).sincronas.some(
+      (assinante) => assinante === nome,
+    );
   return (evento: EventoDominio) =>
-    assina(evento) ? () => operacoes[evento.tipo](structuredClone(evento)) : null;
+    assina(evento)
+      ? () => operacoes[evento.tipo](structuredClone(evento))
+      : null;
 };
 
 const congelar = (objeto: object): undefined => {
@@ -188,11 +200,18 @@ const congelar = (objeto: object): undefined => {
 const selecionarAssincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"assincronas">,
   operacoes: {
-    readonly [K in T]: (evento: FatoAssinadoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
+    readonly [K in T]: (
+      evento: FatoAssinadoPorTopico[K],
+      signal: AbortSignal,
+    ) => ReturnType<OuvinteAssincrono["consumir"]>;
   },
 ) => {
-  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
-    assinaturaDoEvento(evento).assincronas.some((assinante) => assinante === nome);
+  const assina = (
+    evento: EventoDominio,
+  ): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
+    assinaturaDoEvento(evento).assincronas.some(
+      (assinante) => assinante === nome,
+    );
   return (evento: EventoDominio) => {
     if (!assina(evento)) return null;
     const fato = structuredClone(evento);
@@ -215,7 +234,10 @@ export const assinarSincrono = <N extends ConsumidorDoCanal<"sincronas">>(
   Object.freeze(operacoes);
   return Object.freeze({
     nome,
-    selecionar: selecionarSincrono<TopicosDoConsumidor<"sincronas", N>>(nome, operacoes),
+    selecionar: selecionarSincrono<TopicosDoConsumidor<"sincronas", N>>(
+      nome,
+      operacoes,
+    ),
   });
 };
 
@@ -231,16 +253,23 @@ export const assinarAssincrono = <N extends ConsumidorDoCanal<"assincronas">>(
   Object.freeze(operacoes);
   return Object.freeze({
     nome,
-    selecionar: selecionarAssincrono<TopicosDoConsumidor<"assincronas", N>>(nome, operacoes),
+    selecionar: selecionarAssincrono<TopicosDoConsumidor<"assincronas", N>>(
+      nome,
+      operacoes,
+    ),
   });
 };
 
 export type ConsumidoresMock = {
   readonly sincronas: {
-    readonly [N in ConsumidorDoCanal<"sincronas">]: ReturnType<typeof assinarSincrono<N>>;
+    readonly [N in ConsumidorDoCanal<"sincronas">]: ReturnType<
+      typeof assinarSincrono<N>
+    >;
   };
   readonly assincronas: {
-    readonly [N in ConsumidorDoCanal<"assincronas">]: ReturnType<typeof assinarAssincrono<N>>;
+    readonly [N in ConsumidorDoCanal<"assincronas">]: ReturnType<
+      typeof assinarAssincrono<N>
+    >;
   };
 };
 
@@ -468,7 +497,7 @@ class CelulaRecomendacaoMock {
     registro: RegistroRecomendacaoMock,
   ) {
     celula.#titulares.set(
-        JSON.stringify([fato.empresa, titularDoFato(fato)]),
+      JSON.stringify([fato.empresa, titularDoFato(fato)]),
       registro,
     );
   }
@@ -497,7 +526,10 @@ export class SaidaEventos {
   #despachando = false;
   readonly #reportar: (falha: FalhaEntregaMock) => undefined;
 
-  constructor(reportar: (falha: FalhaEntregaMock) => undefined, consumidores: () => ConsumidoresMock) {
+  constructor(
+    reportar: (falha: FalhaEntregaMock) => undefined,
+    consumidores: () => ConsumidoresMock,
+  ) {
     this.#reportar = reportar;
     this.#consumidores = consumidores;
   }
@@ -1146,5 +1178,4 @@ export class SaidaEventos {
     this.#falhas.push(...recebidas);
     return recebidas;
   }
-
 }

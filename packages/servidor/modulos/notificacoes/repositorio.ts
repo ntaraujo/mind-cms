@@ -87,7 +87,11 @@ const projetarDestino = (destino: Notificacao["destino"]) => {
   }
 };
 
-export const montar = ({ dados, lidaEm, acaoConcluida }: {
+export const montar = ({
+  dados,
+  lidaEm,
+  acaoConcluida,
+}: {
   readonly dados: Omit<Notificacao, "lidaEm">;
   readonly lidaEm: Date | null;
   readonly acaoConcluida: boolean;

@@ -56,10 +56,7 @@ export const prepararEscopoConteudo = (
 export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
-    filtro:
-      | FiltroCurso
-      | { readonly jornadaId: JornadaId }
-      | null,
+    filtro: FiltroCurso | { readonly jornadaId: JornadaId } | null,
   ) => {
     const condicao =
       filtro === null

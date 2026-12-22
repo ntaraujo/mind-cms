@@ -1,7 +1,4 @@
-import {
-  contrato,
-  type ContextoAutenticado,
-} from "@mind/contrato";
+import { contrato, type ContextoAutenticado } from "@mind/contrato";
 import { Effect } from "effect";
 
 import type {
@@ -122,13 +119,14 @@ export const criarRotasConteudo = (
             op.jornadaParaConclusao(input.jornadaId),
           ),
       ),
-      curso: autenticada(a.curso).handler(({ context, errors, input, signal }) =>
-        Effect.runPromise(
-          executarEfeito(context, errors, "leitura", (tx) =>
-            leitura(tx).curso(input),
-          ).pipe(Effect.timeout("10 seconds")),
-          { signal },
-        ),
+      curso: autenticada(a.curso).handler(
+        ({ context, errors, input, signal }) =>
+          Effect.runPromise(
+            executarEfeito(context, errors, "leitura", (tx) =>
+              leitura(tx).curso(input),
+            ).pipe(Effect.timeout("10 seconds")),
+            { signal },
+          ),
       ),
       aula: autenticada(a.aula).handler(({ context, errors, input, signal }) =>
         Effect.runPromise(

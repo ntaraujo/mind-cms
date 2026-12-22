@@ -155,7 +155,9 @@ export const criarMockEventosAoVivo = (
     em: Date,
     fato: FatoEventosAoVivo,
   ) => saida.registrar(empresaId, em, fato);
-  const excluir = (evento: FatoDoConsumidor<"sincronas", "eventosAoVivo">): undefined => {
+  const excluir = (
+    evento: FatoDoConsumidor<"sincronas", "eventosAoVivo">,
+  ): undefined => {
     const { usuarioId } = evento.payload;
     ingressos = ingressos.filter(
       (item) =>

@@ -52,7 +52,8 @@ export const Route = createFileRoute("/_aluno/privacidade")({
       ),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
-    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] = leitura.valor;
+    const [dados, pedidos, perfilInicial, preferencias, inicio, catalogo] =
+      leitura.valor;
     return {
       ok: true,
       perfil: acesso.perfil,
@@ -185,8 +186,14 @@ function PrivacidadeCarregada({
   );
   const [preferencias, setPreferencias] = useState(preferenciasIniciais);
   const [consentimentos, setConsentimentos] = useState(dados.consentimentos);
-  useEffect(() => setPreferencias(preferenciasIniciais), [preferenciasIniciais]);
-  useEffect(() => setConsentimentos(dados.consentimentos), [dados.consentimentos]);
+  useEffect(
+    () => setPreferencias(preferenciasIniciais),
+    [preferenciasIniciais],
+  );
+  useEffect(
+    () => setConsentimentos(dados.consentimentos),
+    [dados.consentimentos],
+  );
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -214,14 +221,17 @@ function PrivacidadeCarregada({
       `consentimento:${consentimento.finalidade}`,
       async () => {
         const resultado = await chamar(
-          comPrazo(40_000, "Prazo excedido ao registrar consentimento", (signal) =>
-            cliente.privacidade.registrarConsentimento(
-              {
-                finalidade: consentimento.finalidade,
-                decisao: valor ? "concedido" : "revogado",
-              },
-              { signal },
-            ),
+          comPrazo(
+            40_000,
+            "Prazo excedido ao registrar consentimento",
+            (signal) =>
+              cliente.privacidade.registrarConsentimento(
+                {
+                  finalidade: consentimento.finalidade,
+                  decisao: valor ? "concedido" : "revogado",
+                },
+                { signal },
+              ),
           ),
         );
         if (!resultado.ok)
@@ -231,7 +241,9 @@ function PrivacidadeCarregada({
           };
         setConsentimentos((atuais) =>
           atuais.map((item) =>
-            item.finalidade === resultado.valor.finalidade ? resultado.valor : item,
+            item.finalidade === resultado.valor.finalidade
+              ? resultado.valor
+              : item,
           ),
         );
         return { ok: true };

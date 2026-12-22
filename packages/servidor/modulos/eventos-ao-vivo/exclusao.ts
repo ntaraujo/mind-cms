@@ -10,11 +10,13 @@ export const excluirParticipacao = (
 ) =>
   Effect.gen(function* () {
     for (const tabela of [presencasAoVivo, ingressosAoVivo, inscricoesAoVivo]) {
-      yield* tx.consultas.delete(tabela).where(
-        and(
-          eq(tabela.empresaId, evento.empresa),
-          eq(tabela.usuarioId, evento.payload.usuarioId),
-        ),
-      );
+      yield* tx.consultas
+        .delete(tabela)
+        .where(
+          and(
+            eq(tabela.empresaId, evento.empresa),
+            eq(tabela.usuarioId, evento.payload.usuarioId),
+          ),
+        );
     }
   });

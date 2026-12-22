@@ -45,45 +45,152 @@ export const assinaturasEventos = Object.freeze({
   "titular.pedido_criado": assinatura("individual", [], [], [], []),
   "titular.pedido_atendido": assinatura("individual", [], [], [], []),
   "usuario.removido": assinatura(
-    "individual", ["privacidade", "recomendacao", "bemEstar"],
-    ["privacidade", "recomendacao", "bemEstar"], [], [],
+    "individual",
+    ["privacidade", "recomendacao", "bemEstar"],
+    ["privacidade", "recomendacao", "bemEstar"],
+    [],
+    [],
   ),
   "privacidade.exclusao_solicitada": assinatura(
     "individual",
-    ["progresso", "recomendacao", "eventosAoVivo", "tutor", "bemEstar", "notificacoes"],
-    ["progresso", "recomendacao", "eventosAoVivo", "tutor", "bemEstar", "notificacoes"],
-    [], [],
+    [
+      "progresso",
+      "recomendacao",
+      "eventosAoVivo",
+      "tutor",
+      "bemEstar",
+      "notificacoes",
+    ],
+    [
+      "progresso",
+      "recomendacao",
+      "eventosAoVivo",
+      "tutor",
+      "bemEstar",
+      "notificacoes",
+    ],
+    [],
+    [],
   ),
-  "privacidade.marcador_expurgo_agendado": assinatura("individual", [], [], [], []),
-  "auditoria.registro_solicitado": assinatura("empresa", ["privacidade"], ["privacidade"], [], []),
-  "aula.publicada": assinatura("empresa", ["tutor", "integracoes"], [], ["tutor"], []),
+  "privacidade.marcador_expurgo_agendado": assinatura(
+    "individual",
+    [],
+    [],
+    [],
+    [],
+  ),
+  "auditoria.registro_solicitado": assinatura(
+    "empresa",
+    ["privacidade"],
+    ["privacidade"],
+    [],
+    [],
+  ),
+  "aula.publicada": assinatura(
+    "empresa",
+    ["tutor", "integracoes"],
+    [],
+    ["tutor"],
+    [],
+  ),
   "curso.publicado": assinatura("empresa", [], [], [], []),
-  "matricula.criada": assinatura("individual", ["metricas", "recomendacao", "integracoes"], [], ["recomendacao"], []),
-  "aula.iniciada": assinatura("individual", ["metricas", "integracoes"], [], [], []),
-  "aula.concluida": assinatura(
-    "individual", ["metricas", "recomendacao", "notificacoes", "integracoes"],
-    [], ["recomendacao", "notificacoes"], [],
+  "matricula.criada": assinatura(
+    "individual",
+    ["metricas", "recomendacao", "integracoes"],
+    [],
+    ["recomendacao"],
+    [],
   ),
-  "curso.concluido": assinatura("individual", ["metricas", "recomendacao"], [], ["recomendacao"], []),
-  "trilha.concluida": assinatura("individual", ["recomendacao", "integracoes"], [], ["recomendacao", "bemEstar"], ["worker:bemEstar"]),
-  "reflexao.enviada": assinatura("individual", ["integracoes"], [], [], ["ambos:bemEstar"]),
+  "aula.iniciada": assinatura(
+    "individual",
+    ["metricas", "integracoes"],
+    [],
+    [],
+    [],
+  ),
+  "aula.concluida": assinatura(
+    "individual",
+    ["metricas", "recomendacao", "notificacoes", "integracoes"],
+    [],
+    ["recomendacao", "notificacoes"],
+    [],
+  ),
+  "curso.concluido": assinatura(
+    "individual",
+    ["metricas", "recomendacao"],
+    [],
+    ["recomendacao"],
+    [],
+  ),
+  "trilha.concluida": assinatura(
+    "individual",
+    ["recomendacao", "integracoes"],
+    [],
+    ["recomendacao", "bemEstar"],
+    ["worker:bemEstar"],
+  ),
+  "reflexao.enviada": assinatura(
+    "individual",
+    ["integracoes"],
+    [],
+    [],
+    ["ambos:bemEstar"],
+  ),
   "certificado.emitido": assinatura("individual", [], [], [], []),
-  "presenca.registrada": assinatura("individual", ["progresso", "metricas", "integracoes"], [], ["progresso"], []),
-  "inscricao.confirmada": assinatura("individual", ["metricas", "notificacoes"], [], ["notificacoes"], []),
-  "evento.agendado": assinatura("empresa", [], [], ["notificacoes"], ["ambos:recomendacao", "worker:notificacoes"]),
+  "presenca.registrada": assinatura(
+    "individual",
+    ["progresso", "metricas", "integracoes"],
+    [],
+    ["progresso"],
+    [],
+  ),
+  "inscricao.confirmada": assinatura(
+    "individual",
+    ["metricas", "notificacoes"],
+    [],
+    ["notificacoes"],
+    [],
+  ),
+  "evento.agendado": assinatura(
+    "empresa",
+    [],
+    [],
+    ["notificacoes"],
+    ["ambos:recomendacao", "worker:notificacoes"],
+  ),
   "gravacao.anexada": assinatura("empresa", [], [], [], ["ambos:conteudo"]),
-  "documento_apoio.publicado": assinatura("empresa", ["tutor"], [], ["tutor"], []),
+  "documento_apoio.publicado": assinatura(
+    "empresa",
+    ["tutor"],
+    [],
+    ["tutor"],
+    [],
+  ),
   "tutor.respondido": assinatura("individual", ["metricas"], [], [], []),
   "checkin.respondido": assinatura("individual", ["integracoes"], [], [], []),
-  "sinal.recebido": assinatura("individual", ["recomendacao"], [], ["recomendacao"], []),
-  "prioridade.definida": assinatura("individual", ["notificacoes"], [], ["notificacoes"], []),
+  "sinal.recebido": assinatura(
+    "individual",
+    ["recomendacao"],
+    [],
+    ["recomendacao"],
+    [],
+  ),
+  "prioridade.definida": assinatura(
+    "individual",
+    ["notificacoes"],
+    [],
+    ["notificacoes"],
+    [],
+  ),
   "notificacao.enviada": assinatura("individual", [], [], [], []),
   "empresa.criada": assinatura("empresa", [], [], [], []),
   "pacote.alterado": assinatura("empresa", [], [], [], []),
   "midia.enviada": assinatura("empresa", [], [], [], []),
 } satisfies {
   [T in Tipo]: ReturnType<typeof assinatura> & {
-    escopo: T extends "configuracao.alterada" ? "alvo" : "empresa" | "individual";
+    escopo: T extends "configuracao.alterada"
+      ? "alvo"
+      : "empresa" | "individual";
   };
 });
 
@@ -91,7 +198,10 @@ type Catalogo = typeof assinaturasEventos;
 type Canal = "worker" | "sincronas" | "assincronas";
 export type ConsumidorDoCanal<C extends Canal> = Catalogo[Tipo][C][number];
 export type ConsumidorRecebimento = ConsumidorDoCanal<"worker">;
-export type TopicosDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>> = {
+export type TopicosDoConsumidor<
+  C extends Canal,
+  N extends ConsumidorDoCanal<C>,
+> = {
   [T in Tipo]: N extends Catalogo[T][C][number] ? T : never;
 }[Tipo];
 
@@ -112,7 +222,8 @@ const atribuicaoNominal = (evento: Alteracao): evento is AtribuicaoNominal =>
     evento.payload.chave === "trilhaObrigatoria");
 
 export const assinaturaDoEvento = (evento: EventoDominio) => {
-  if (evento.tipo !== "configuracao.alterada") return assinaturasEventos[evento.tipo];
+  if (evento.tipo !== "configuracao.alterada")
+    return assinaturasEventos[evento.tipo];
   const configuracao = assinaturasEventos[evento.tipo];
   if (evento.payload.alvo.camada !== "aluno") return configuracao.coletivo;
   return atribuicaoNominal(evento) ? configuracao : configuracao.outraChave;
@@ -131,8 +242,10 @@ export type FatoAssinadoPorTopico = {
     ? AtribuicaoNominal
     : EventoPorTopico[T];
 };
-export type FatoDoConsumidor<C extends Canal, N extends ConsumidorDoCanal<C>> =
-  FatoAssinadoPorTopico[TopicosDoConsumidor<C, N>];
+export type FatoDoConsumidor<
+  C extends Canal,
+  N extends ConsumidorDoCanal<C>,
+> = FatoAssinadoPorTopico[TopicosDoConsumidor<C, N>];
 
 export const fatoNominalRecomendacao = (
   fato: EventoDominio,
@@ -145,9 +258,10 @@ export const fatoNominalRecomendacao = (
   (fato.tipo === "configuracao.alterada" && atribuicaoNominal(fato));
 
 export const titularDoFato = (
-  fato: AtribuicaoNominal | Extract<EventoDominio, { payload: { usuarioId: UsuarioId } }>,
+  fato:
+    | AtribuicaoNominal
+    | Extract<EventoDominio, { payload: { usuarioId: UsuarioId } }>,
 ) =>
   fato.tipo === "configuracao.alterada"
     ? fato.payload.alvo.alunoId
     : fato.payload.usuarioId;
-

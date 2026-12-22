@@ -35,12 +35,18 @@ export const Route = createFileRoute("/_aluno/eventos/$eventoId/ingresso")({
     const [detalhe, ingresso] = await Promise.all([
       chamar(
         comPrazo(40_000, "Prazo excedido ao carregar o evento", (signal) =>
-          cliente.eventosAoVivo.detalhe({ eventoId: params.eventoId }, { signal }),
+          cliente.eventosAoVivo.detalhe(
+            { eventoId: params.eventoId },
+            { signal },
+          ),
         ),
       ),
       chamar(
         comPrazo(40_000, "Prazo excedido ao carregar o ingresso", (signal) =>
-          cliente.eventosAoVivo.ingresso({ eventoId: params.eventoId }, { signal }),
+          cliente.eventosAoVivo.ingresso(
+            { eventoId: params.eventoId },
+            { signal },
+          ),
         ),
       ),
     ]);

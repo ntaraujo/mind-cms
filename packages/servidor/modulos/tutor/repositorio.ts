@@ -360,9 +360,11 @@ export const excluirConversasTitular = (
   evento: EventoPorTopico["privacidade.exclusao_solicitada"],
 ) =>
   Effect.gen(function* () {
-    if ("escopo" in tx.contexto ||
-        tx.contexto.empresaId !== evento.empresa ||
-        tx.contexto.usuarioId !== evento.payload.usuarioId)
+    if (
+      "escopo" in tx.contexto ||
+      tx.contexto.empresaId !== evento.empresa ||
+      tx.contexto.usuarioId !== evento.payload.usuarioId
+    )
       return yield* new ContextoExclusaoTutorInvalido();
     // A política DELETE restringe ao titular; ler colunas ativaria SELECT e ocultaria conversas vencidas.
     yield* tx.consultas.delete(tutorConversas);
@@ -544,21 +546,24 @@ export const fecharIndicePublicacao = (transacao: TransacaoComContexto) =>
         set_config('app.tutor_indexar_tipo', ${""}, true),
         set_config('app.tutor_indexar_fonte', ${""}, true)`);
 
-export const apagarConversaExpirada = ({consultas}:TransacaoComContexto,registro: AgendamentoRetencaoTutor) =>
-        Effect.gen(function* () {
-          yield* consultas.execute(sql`select
+export const apagarConversaExpirada = (
+  { consultas }: TransacaoComContexto,
+  registro: AgendamentoRetencaoTutor,
+) =>
+  Effect.gen(function* () {
+    yield* consultas.execute(sql`select
           set_config('app.tutor_expirar_usuario', ${registro.usuarioId}, true),
           set_config('app.tutor_expirar_conversa', ${registro.conversaId}, true),
           set_config('app.tutor_expirar_prazo', ${registro.expiraEm}, true)`);
-          const [apagada] = yield* consultas
-            .delete(tutorConversas)
-            .where(
-              and(
-                eq(tutorConversas.id, registro.conversaId),
-                eq(tutorConversas.usuarioId, registro.usuarioId),
-                eq(tutorConversas.expiraEm, registro.expiraEm),
-              ),
-            )
-            .returning({ id: tutorConversas.id });
-          if (apagada === undefined) return yield* new ConversaTutorNaoEncontrada();
-        }).pipe(Effect.timeout("30 seconds"));
+    const [apagada] = yield* consultas
+      .delete(tutorConversas)
+      .where(
+        and(
+          eq(tutorConversas.id, registro.conversaId),
+          eq(tutorConversas.usuarioId, registro.usuarioId),
+          eq(tutorConversas.expiraEm, registro.expiraEm),
+        ),
+      )
+      .returning({ id: tutorConversas.id });
+    if (apagada === undefined) return yield* new ConversaTutorNaoEncontrada();
+  }).pipe(Effect.timeout("30 seconds"));

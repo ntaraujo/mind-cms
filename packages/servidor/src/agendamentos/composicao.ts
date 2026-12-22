@@ -100,7 +100,8 @@ export class AgendaMind extends AgendaDuravel<
               ) ||
               publicacoes.some(
                 (item) =>
-                  item.estado !== "ja_aceita" && Result.isFailure(item.registro),
+                  item.estado !== "ja_aceita" &&
+                  Result.isFailure(item.registro),
               )
             )
               yield* agendarLimite(
@@ -153,8 +154,7 @@ export class AgendaMind extends AgendaDuravel<
             );
             if (Result.isFailure(resultado))
               console.error("FalhaDespertarEntrega", { eventoId });
-            if (pendente)
-              yield* agendarLimite(new Date(limite).toISOString());
+            if (pendente) yield* agendarLimite(new Date(limite).toISOString());
             return;
           }
           case "executar": {

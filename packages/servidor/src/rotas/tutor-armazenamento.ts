@@ -1,7 +1,10 @@
 import { Effect, Layer } from "effect";
 
 import { camadaArmazenamentoTutor } from "../../modulos/tutor/armazenamento";
-import { ArmazenamentoTutor, type VerificarTitularTutor } from "../../modulos/tutor/portas";
+import {
+  ArmazenamentoTutor,
+  type VerificarTitularTutor,
+} from "../../modulos/tutor/portas";
 import { ServicoBanco, type criarServicoBanco } from "../banco/servico";
 
 export const criarArmazenamentoTutor = (

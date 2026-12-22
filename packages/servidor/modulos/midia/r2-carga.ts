@@ -10,7 +10,9 @@ import {
   type ArmazenamentoMidia,
 } from "./servico";
 
-type CredenciaisCarga = Effect.Success<ReturnType<typeof decodificarCredenciaisR2>>;
+type CredenciaisCarga = Effect.Success<
+  ReturnType<typeof decodificarCredenciaisR2>
+>;
 
 export const assinarRequisicaoCarga = (
   s3: CredenciaisCarga,

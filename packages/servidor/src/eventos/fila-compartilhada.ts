@@ -76,11 +76,8 @@ export const criarConsumidorFilaCompartilhada = ({
     });
 
   const dominio = (mensagem: MensagemFilaCompartilhada) =>
-    registrarRecebimentos(
-      [mensagem.body],
-      consumidores,
-      despertar,
-      (evento) => publicarEntregas(banco, fila, evento),
+    registrarRecebimentos([mensagem.body], consumidores, despertar, (evento) =>
+      publicarEntregas(banco, fila, evento),
     ).pipe(Effect.provideService(ServicoBanco, banco));
 
   return (mensagem: MensagemFilaCompartilhada) =>

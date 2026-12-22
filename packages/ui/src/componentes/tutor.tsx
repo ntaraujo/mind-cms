@@ -169,7 +169,10 @@ function Resposta({
   aoAvaliar,
 }: {
   troca: Troca;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
+  aoAvaliar: (
+    respostaId: RespostaTutorId,
+    avaliacao: AvaliacaoTutor,
+  ) => Promise<string | null>;
 }) {
   const { desfecho } = troca;
   return (
@@ -230,7 +233,10 @@ function AvaliarResposta({
 }: {
   respostaId: RespostaTutorId;
   avaliacao: AvaliacaoTutor | null;
-  aoAvaliar: (respostaId: RespostaTutorId, avaliacao: AvaliacaoTutor) => Promise<string | null>;
+  aoAvaliar: (
+    respostaId: RespostaTutorId,
+    avaliacao: AvaliacaoTutor,
+  ) => Promise<string | null>;
 }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -477,7 +483,10 @@ export function PainelTutor({
       .filter((troca) => troca.desfecho !== null && troca.trechos.length > 0)
       .slice(-turnosHistoricoTutor)
       .map((troca) => ({
-        pergunta: troca.pergunta.trim().slice(0, limitePerguntaTutor).toWellFormed(),
+        pergunta: troca.pergunta
+          .trim()
+          .slice(0, limitePerguntaTutor)
+          .toWellFormed(),
         resposta: troca.trechos
           .map(({ texto }) => texto)
           .join("\n\n")
@@ -767,10 +776,7 @@ export function PainelTutor({
                   </p>
                 )}
                 {troca.trechos.length === 0 && troca.rascunho === "" ? null : (
-                  <Resposta
-                    troca={troca}
-                    aoAvaliar={avaliar}
-                  />
+                  <Resposta troca={troca} aoAvaliar={avaliar} />
                 )}
               </article>
             );
