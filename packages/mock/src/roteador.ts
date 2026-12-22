@@ -419,13 +419,14 @@ export const criarMockComUpload = (
     ) =>
       Effect.gen(function* () {
         const permitido = contexto.papeis.includes("aluno");
-        if (permitido && recurso === "responderPerfilInicial") return;
+        const politica = contrato.recomendacao[recurso][marcaAuditoria];
+        if (permitido && politica.leitura !== "dominio") return;
         saida.registrar(contexto.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
             usuarioId: contexto.usuarioId,
             acao: permitido ? "leitura_sensivel" : "acesso_negado",
-            recurso: `recomendacao.${recurso}`,
+            recurso: politica.recurso,
           },
         });
         if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
