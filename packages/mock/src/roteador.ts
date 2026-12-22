@@ -1899,6 +1899,7 @@ export const criarMockComUpload = (
       }),
       assincronas: Object.freeze({
         recomendacao: assinarAssincrono("recomendacao", {
+          "configuracao.alterada": recomendacaoMock.consumir,
           "matricula.criada": recomendacaoMock.consumir,
           "aula.concluida": recomendacaoMock.consumir,
           "curso.concluido": recomendacaoMock.consumir,

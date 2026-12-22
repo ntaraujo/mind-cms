@@ -1,5 +1,6 @@
 import {
   marcaAuditoria,
+  fatoNominalRecomendacao,
   conteudoFatoServicoContrato,
   FalhaNegacaoAuditada,
   type ClienteContrato,
@@ -281,13 +282,7 @@ export const criarRotasConteudoPorFato = (
       if (
         transacao === null ||
         context.servico !== "recomendacao" ||
-        ![
-          "matricula.criada",
-          "aula.concluida",
-          "curso.concluido",
-          "trilha.concluida",
-          "sinal.recebido",
-        ].includes(context.fato.tipo) ||
+        !fatoNominalRecomendacao(context.fato) ||
         !("empresaId" in transacao.contexto) ||
         transacao.contexto.empresaId !== context.fato.empresa ||
         transacao.autorizacao.autenticar(transacao.autorizacao.capacidade) ===
