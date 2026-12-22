@@ -234,9 +234,13 @@ export class EstadoProgresso {
 
   aplicarPresenca(
     evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
-    auditarNome: Effect.Effect<void, Cause.UnknownError | OperacaoAbortadaMock>,
+    auditarLeitura: (
+      recurso: "progresso.dadosDaPresenca" | "identidade.nomeParaCertificado",
+    ) => Effect.Effect<void, Cause.UnknownError | OperacaoAbortadaMock>,
   ) {
     return Effect.gen({ self: this }, function* () {
+      if (this.#celula.valor.presencasRecebidas.has(evento.id)) return;
+      yield* auditarLeitura("progresso.dadosDaPresenca");
       const anterior = this.#celula.valor;
       const sequenciaAnterior = anterior.sequencia;
       if (anterior.presencasRecebidas.has(evento.id)) return;
@@ -324,7 +328,7 @@ export class EstadoProgresso {
         agora,
         fatos,
         sequencia,
-        auditarNome.pipe(
+        auditarLeitura("identidade.nomeParaCertificado").pipe(
           Effect.andThen(() =>
             this.#celula.valor !== anterior ||
             anterior.sequencia !== sequenciaAnterior ||
