@@ -13,6 +13,7 @@ import {
   eventoEncerrado,
   eventoNoPacote,
   FalhaEmissaoMidia,
+  AutorizacaoCatalogoIndisponivel,
   historicoIndividualDemonstracaoSchema,
   questionarioBemEstarSchema,
   projetarFontesRecomendacao,
@@ -753,12 +754,14 @@ export const criarMockComUpload = (
       contexto: ContextoAutenticado,
       arquivoId: ArquivoMidiaId,
     ) =>
-      Effect.tryPromise((signal) =>
-        conteudoDaSessao(contexto).autorizarMidia(
-          { arquivosIds: [arquivoId] },
-          { signal },
-        ),
-      ).pipe(
+      Effect.tryPromise({
+        try: (signal) =>
+          conteudoDaSessao(contexto).autorizarMidia(
+            { arquivosIds: [arquivoId] },
+            { signal },
+          ),
+        catch: (causa) => new AutorizacaoCatalogoIndisponivel({ causa }),
+      }).pipe(
         Effect.map((autorizados) =>
           autorizados.includes(arquivoId)
             ? ("aprovada" as const)

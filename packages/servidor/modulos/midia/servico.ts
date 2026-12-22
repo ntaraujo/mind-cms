@@ -2,6 +2,7 @@ import {
   arquivoMidiaIdSchema,
   eventoDominioIdSchema,
   type ArquivoMidiaId,
+  type AutorizacaoCatalogoIndisponivel,
   type ConfirmarUploadEntrada,
   type ContextoAutenticado,
   type DecisaoCatalogoMidia,
@@ -237,14 +238,10 @@ export const confirmarEnvio = (
     );
   });
 
-export class AutorizacaoCatalogoIndisponivel extends Data.TaggedError(
-  "AutorizacaoCatalogoIndisponivel",
-) {}
-
 export type AutorizarCatalogo = (
   contexto: ContextoAutenticado,
   arquivoId: ArquivoMidiaId,
-) => Effect.Effect<DecisaoCatalogoMidia, Error>;
+) => Effect.Effect<DecisaoCatalogoMidia, AutorizacaoCatalogoIndisponivel>;
 
 export const pedirLeitura = (
   banco: BancoComContexto,
@@ -274,9 +271,6 @@ export const pedirLeitura = (
       !contexto.papeis.includes("plataforma")
     ) {
       const decisao = yield* autorizarCatalogo(contexto, entrada.arquivoId);
-      if (decisao === "indisponivel") {
-        return yield* new AutorizacaoCatalogoIndisponivel();
-      }
       if (decisao === "negada") {
         return yield* new MidiaNaoEncontrada();
       }
