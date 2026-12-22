@@ -17,6 +17,7 @@ import {
   type Empresa,
   type EmpresaId,
   type EventoAoVivoId,
+  type EventoDominioId,
   type IngressoAoVivo,
   type PresencaAoVivo,
   type QrSala,
@@ -37,6 +38,7 @@ import type { Definidores } from "./contexto";
 import {
   type historiaEventosAoVivo,
   type EventoMock,
+  type PresencaMock,
   type SessaoMock,
 } from "./eventos-ao-vivo-dados";
 
@@ -149,7 +151,9 @@ export const criarMockEventosAoVivo = (
 ) => {
   const { eventos, sessoes } = historia;
   let { ingressos } = historia;
-  const presencas = saida.criarCelulaPresencas(historia.presencas);
+  let presencas: readonly (PresencaMock & {
+    readonly fatoId: EventoDominioId | null;
+  })[] = historia.presencas.map((item) => ({ ...item, fatoId: null }));
   const registrarFato = (
     empresaId: EmpresaId,
     em: Date,
@@ -163,7 +167,10 @@ export const criarMockEventosAoVivo = (
       (item) =>
         item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
     );
-    presencas.removerTitular(evento.empresa, usuarioId);
+    presencas = presencas.filter(
+      (item) =>
+        item.empresaId !== evento.empresa || item.usuarioId !== usuarioId,
+    );
   };
   const sessoesDoEvento = ({ empresaId, resumo }: EventoMock) =>
     sessoes.filter(
@@ -267,7 +274,7 @@ export const criarMockEventosAoVivo = (
     agora: Date,
     duracaoSegundos: PresencaAoVivo["duracaoSegundos"],
   ): PresencaAoVivo => {
-    const atual = presencas.valor.find(
+    const atual = presencas.find(
       (item) =>
         item.empresaId === empresaId &&
         item.usuarioId === usuarioId &&
@@ -290,11 +297,16 @@ export const criarMockEventosAoVivo = (
       duracaoSegundos,
     };
     const { eventoId, jornadaId, cursoId, aulaId } = sessao;
-    saida.registrarPresenca(
-      presencas,
-      { empresaId, usuarioId, presenca },
+    saida.registrarComFato(
+      empresaId,
       agora,
-      { eventoId, jornadaId, cursoId, aulaId, usuarioId },
+      {
+        tipo: "presenca.registrada",
+        payload: { eventoId, jornadaId, cursoId, aulaId, usuarioId },
+      },
+      (fatoId) => {
+        presencas = [...presencas, { empresaId, usuarioId, presenca, fatoId }];
+      },
     );
     return apresentarPresenca(presenca);
   };
