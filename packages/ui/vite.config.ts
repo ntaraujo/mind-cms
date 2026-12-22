@@ -1,8 +1,17 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { defaultClientConditions, defineConfig } from "vite";
+import {
+  defaultClientConditions,
+  defineConfig,
+  searchForWorkspaceRoot,
+} from "vite";
+
+const servidor = createRequire(
+  new URL("../servidor/package.json", import.meta.url),
+);
 
 export default defineConfig({
   resolve: {
@@ -14,7 +23,15 @@ export default defineConfig({
     // filtro.worker.ts aponta para a variante simples (14 MB).
     conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions],
   },
-  server: { port: 3000 },
+  server: {
+    port: 3000,
+    fs: {
+      allow: [
+        searchForWorkspaceRoot(import.meta.dirname),
+        servidor.resolve("@resvg/resvg-wasm/index_bg.wasm"),
+      ],
+    },
+  },
   plugins: [
     tailwindcss(),
     tanstackStart({
