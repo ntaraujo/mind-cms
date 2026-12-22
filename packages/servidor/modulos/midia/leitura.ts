@@ -91,7 +91,10 @@ const verificarLink = (url: URL, segredo: Redacted.Redacted<string>) =>
     if (!valida) {
       return yield* new LinkMidiaInvalido();
     }
-    const json = decoder.decode(Uint8Array.fromBase64(conteudo, base64Url));
+    // Conteúdo já assinado por nós: falhar aqui é falha interna, com a causa.
+    const json = yield* Effect.try(() =>
+      decoder.decode(Uint8Array.fromBase64(conteudo, base64Url)),
+    );
     const dados = yield* Schema.decodeUnknownEffect(linkLeitura)(json);
     if (dados.expiraEm <= Date.now()) {
       return yield* new LinkMidiaInvalido();
