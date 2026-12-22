@@ -13,6 +13,7 @@ import {
 import type { QrSessao } from "./packages/servidor/modulos/eventos-ao-vivo/qr-sala";
 import { configurarPrazosTitular } from "./packages/servidor/modulos/privacidade/configuracao";
 import type { AgendaMind } from "./packages/servidor/src/agendamentos/composicao";
+import { maxRetriesFilaEventos } from "./packages/servidor/src/eventos/configuracao";
 import type { HashSenha } from "./packages/servidor/src/hash-senha.ts";
 import type { NotificacoesDaEmpresa } from "./packages/servidor/modulos/notificacoes/canal-tempo-real";
 
@@ -144,7 +145,7 @@ export default Alchemy.Stack(
       queueId: fila.queueId,
       scriptName: worker.workerName,
       deadLetterQueue: filaMorta.queueName,
-      settings: { batchSize: 1, maxRetries: 3 },
+      settings: { batchSize: 1, maxRetries: maxRetriesFilaEventos },
     });
     return {
       url: worker.url,

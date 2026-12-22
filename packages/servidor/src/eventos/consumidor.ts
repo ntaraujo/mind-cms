@@ -11,7 +11,7 @@ import {
 import { Data, Effect, Redacted, Result } from "effect";
 import { eq } from "drizzle-orm";
 
-import { ehFatoNotificacao } from "../../modulos/notificacoes/consumidor";
+import { ehNotificacaoIndividual } from "../../modulos/notificacoes/consumidor";
 import type { consumirPublicacaoTutor } from "../../modulos/tutor/indexador";
 import { eventosSaida, type ConsumidorRecebimento } from "../banco/schema";
 import {
@@ -24,6 +24,7 @@ import {
   type TransacaoComContexto,
 } from "../banco/servico";
 import { PrazoPreparacaoPublicacao, type DesfechoEvento } from "./publicador";
+import { ehFatoIndividualRecomendacao } from "./recomendacao";
 
 export class EventoInvalido extends Data.TaggedError("EventoInvalido")<{
   readonly causa: ErroEventoInvalido;
@@ -99,7 +100,10 @@ export const prazoDaPreparacaoFalha = (
   publicacao: Extract<DesfechoEvento, { estado: "preparacao_falhou" }>,
 ) => {
   const causa = publicacao.causa.causa;
-  if (causa instanceof PrazoPreparacaoPublicacao)
+  if (
+    Result.isSuccess(publicacao.registro) ||
+    causa instanceof PrazoPreparacaoPublicacao
+  )
     return { origem: "sem_prazo" as const, expiraEm: null };
   if (causa instanceof DisputaPreparacaoPublicacao) {
     if (causa.estado === "em_curso" && causa.expiraEm !== null)
@@ -277,6 +281,10 @@ export const registrarRecebimentos = (
                   new FalhaRecebimento({ eventoId: envelope.id, causa }),
               ),
             );
+          const assinantes = consumidores.filter(
+            ({ nome }) =>
+              nome !== "recomendacao" || ehFatoIndividualRecomendacao(evento),
+          );
           const { resultadosConsumidores, aviso } = yield* Effect.all(
             {
               aviso: Effect.suspend(() =>
@@ -298,9 +306,9 @@ export const registrarRecebimentos = (
                 ),
               ),
               resultadosConsumidores: Effect.forEach(
-                consumidores.filter(
+                assinantes.filter(
                   ({ nome }) =>
-                    nome !== "notificacoes" || ehFatoNotificacao(evento),
+                    nome !== "notificacoes" || ehNotificacaoIndividual(evento),
                 ),
                 ({ nome, consumir }) =>
                   Effect.gen(function* () {

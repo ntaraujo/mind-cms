@@ -3,6 +3,7 @@ import {
   type ContextoAutenticado,
   type EventoAoVivoId,
   type IngressoAoVivo,
+  type PreferenciasNotificacao,
 } from "@mind/contrato";
 import { AsyncIteratorClass, implement, ORPCError } from "@orpc/server";
 import { Cause, Data, Effect, Fiber, Pull, Queue, Stream } from "effect";
@@ -67,6 +68,12 @@ const paraIteradorDeEventos = <A, E>(
   );
 };
 
+const projetarPreferencias = ({
+  evento,
+  lembrete_reflexao,
+  prioridade,
+}: PreferenciasNotificacao) => ({ evento, lembrete_reflexao, prioridade });
+
 export const criarRotasNotificacoes = (
   resolver: ResolvedorContextos,
   { repositorio, confirmarPresenca, acompanhar }: DependenciasNotificacoes,
@@ -115,15 +122,27 @@ export const criarRotasNotificacoes = (
     ),
     marcarTodasLidas: autenticada.marcarTodasLidas.handler(
       ({ context, signal }) =>
-        rodar(comPrazo(repositorio.marcarTodasLidas(context)), signal),
+        rodar(
+          comPrazo(repositorio.marcarTodasLidas(context)).pipe(
+            Effect.map(({ naoLidas }) => ({ naoLidas })),
+          ),
+          signal,
+        ),
     ),
     preferencias: autenticada.preferencias.handler(({ context, signal }) =>
-      rodar(comPrazo(repositorio.preferencias(context)), signal),
+      rodar(
+        comPrazo(repositorio.preferencias(context)).pipe(
+          Effect.map(projetarPreferencias),
+        ),
+        signal,
+      ),
     ),
     ajustarPreferencias: autenticada.ajustarPreferencias.handler(
       ({ context, input, signal }) =>
         rodar(
-          comPrazo(repositorio.ajustarPreferencias(context, input)),
+          comPrazo(repositorio.ajustarPreferencias(context, input)).pipe(
+            Effect.map(projetarPreferencias),
+          ),
           signal,
         ),
     ),

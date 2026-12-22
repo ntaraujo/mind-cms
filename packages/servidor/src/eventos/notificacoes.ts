@@ -3,16 +3,11 @@ import type { EventoDominio } from "@mind/contrato";
 
 import {
   consumirNotificacao,
-  ehFatoNotificacao,
+  ehNotificacaoIndividual,
 } from "../../modulos/notificacoes/consumidor";
-import type {
-  FontesNotificacoes,
-  RepositorioNotificacoes,
-} from "../../modulos/notificacoes/portas";
+import type { RepositorioNotificacoes } from "../../modulos/notificacoes/portas";
 import { criarClientesServicoDaTentativa } from "../rotas/clientes-servico";
-import type { ConsumidorEvento, ExecutarComoServico } from "./consumidor";
-
-type AutorizacaoTentativa = Parameters<Parameters<ExecutarComoServico>[1]>[0];
+import type { ConsumidorEvento } from "./consumidor";
 
 export class AutorizacaoNotificacoesInvalida extends Data.TaggedError(
   "AutorizacaoNotificacoesInvalida",
@@ -24,15 +19,12 @@ export class FatoNaoTratadoNotificacoes extends Data.TaggedError(
 
 export const criarConsumidorNotificacoes = (
   repositorio: RepositorioNotificacoes,
-  criarAlunosElegiveis: (
-    autorizacao: AutorizacaoTentativa,
-  ) => FontesNotificacoes["alunosElegiveis"],
   resolver: Parameters<typeof criarClientesServicoDaTentativa>[1],
   auditar: Parameters<typeof criarClientesServicoDaTentativa>[2],
 ): ConsumidorEvento => ({
   nome: "notificacoes",
   consumir: (transacao, evento, executarComoServico) => {
-    if (!ehFatoNotificacao(evento)) {
+    if (!ehNotificacaoIndividual(evento)) {
       return Effect.fail(new FatoNaoTratadoNotificacoes({ tipo: evento.tipo }));
     }
     return executarComoServico("notificacoes", (autorizacao) =>
@@ -54,8 +46,6 @@ export const criarConsumidorNotificacoes = (
           auditar,
         );
         return yield* consumirNotificacao(transacao, evento, repositorio, {
-          alunosElegiveis: (agenda) =>
-            criarAlunosElegiveis(autorizacao)(agenda),
           lembreteDaAula: () =>
             Effect.tryPromise((signal) =>
               clientes.conteudo.lembretePorConclusao(undefined, { signal }),

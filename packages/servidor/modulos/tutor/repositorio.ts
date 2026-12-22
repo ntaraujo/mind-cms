@@ -30,6 +30,7 @@ import {
   RespostaTutorNaoEncontrada,
   type AutorizacaoIndiceTutor,
   type AgendamentoRetencaoTutor,
+  type ArmazenamentoTutorPorta,
   type AutorizacaoConfirmacaoIndexacaoTutor,
 } from "./portas";
 import {
@@ -205,20 +206,10 @@ export const buscarCursosPorVetor = (
     );
   });
 
-type RetencaoParaGravar<E> =
-  | { readonly tipo: "existente"; readonly conversaId: ConversaTutorId }
-  | {
-      readonly tipo: "nova";
-      readonly retencaoMs: number;
-      readonly agendar: (
-        registro: AgendamentoRetencaoTutor,
-      ) => Effect.Effect<void, E>;
-    };
-
-export const gravarResposta = <E>(
+export const gravarResposta = (
   contexto: ContextoAutenticado,
   resposta: RespostaMascarada,
-  retencao: RetencaoParaGravar<E>,
+  retencao: Parameters<ArmazenamentoTutorPorta["gravarResposta"]>[2],
 ) =>
   Effect.gen(function* () {
     const banco = yield* ServicoBanco;
@@ -244,7 +235,7 @@ export const gravarResposta = <E>(
         latenciaMs: resposta.latenciaMs,
       },
     } satisfies EventoDominio;
-    yield* banco.executar(contexto, ({ consultas, registrarEvento }) =>
+    const gravar = banco.executar(contexto, ({ consultas, registrarEvento }) =>
       Effect.gen(function* () {
         const dono = {
           empresaId: contexto.empresaId,
@@ -278,42 +269,42 @@ export const gravarResposta = <E>(
         yield* registrarEvento(evento);
       }),
     );
-    const agenda =
-      retencao.tipo === "nova" && expiraEm !== null
-        ? yield* retencao
-            .agendar({
-              empresaId: contexto.empresaId,
-              usuarioId: contexto.usuarioId,
-              conversaId,
-              expiraEm,
-            })
-            .pipe(
-              Effect.timeoutOrElse({
-                duration: "15 seconds",
-                orElse: () =>
-                  Effect.fail(
-                    new FalhaFronteiraTutor({
-                      fronteira: "retencao",
-                      causa: new Error("Prazo do agendamento esgotado"),
-                    }),
-                  ),
-              }),
-              Effect.match({
-                onFailure: (causa) => ({
-                  situacao: "falhou" as const,
-                  registro: {
-                    empresaId: contexto.empresaId,
-                    usuarioId: contexto.usuarioId,
-                    conversaId,
-                    expiraEm,
+    if (retencao.tipo === "nova" && expiraEm !== null) {
+      const agenda = yield* Effect.uninterruptibleMask((restaurar) =>
+        restaurar(gravar).pipe(
+          Effect.andThen(() =>
+            retencao
+              .agendar({
+                empresaId: contexto.empresaId,
+                usuarioId: contexto.usuarioId,
+                conversaId,
+                expiraEm,
+              })
+              .pipe(
+                Effect.interruptible,
+                Effect.timeout("15 seconds"),
+                Effect.match({
+                  onFailure: (erro) => {
+                    const causa =
+                      erro._tag === "TimeoutError"
+                        ? new FalhaFronteiraTutor({
+                            fronteira: "retencao",
+                            causa: erro,
+                          })
+                        : erro;
+                    retencao.relatarFalha(evento.id, causa);
+                    return { situacao: "falhou" as const, eventoId: evento.id, causa };
                   },
-                  causa,
+                  onSuccess: () => ({ situacao: "agendada" as const }),
                 }),
-                onSuccess: () => ({ situacao: "agendada" as const }),
-              }),
-            )
-        : { situacao: "nao_necessaria" as const };
-    return { conversaId, respostaId, agenda };
+              ),
+          ),
+        ),
+      );
+      return { conversaId, respostaId, agenda };
+    }
+    yield* gravar;
+    return { conversaId, respostaId, agenda: { situacao: "nao_necessaria" as const } };
   });
 
 export const lerHistoricoTutor = (contexto: ContextoAutenticado) =>

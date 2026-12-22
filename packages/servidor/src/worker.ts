@@ -9,13 +9,15 @@ import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-serv
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
 import { criarDefinidores } from "./rotas/contexto";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
+import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
 import { criarConsumidorProgresso } from "./eventos/progresso";
+import { criarConsumidorRecomendacao } from "./eventos/recomendacao";
 import {
   criarOperacoesIdentidade,
   criarRedefinicaoSenha,
 } from "../modulos/identidade/auth";
 import { criarBordaIdentidade } from "../modulos/identidade/rotas";
-import { Data, Effect, Redacted } from "effect";
+import { Cause, Data, Effect, Redacted } from "effect";
 import { RPCHandler } from "@orpc/server/fetch";
 
 import { coordenadorQrDaSessao } from "../modulos/eventos-ao-vivo/qr-sala";
@@ -101,7 +103,7 @@ const consumirMensagem = (
     const receptor = criarReceptorDesfechos();
     const abrirBanco = criarBancoWorker(env, receptor.receber);
     const banco = yield* abrirBanco;
-    const { acordar } = criarDependenciasNotificacoes(
+    const { acordar, repositorio } = criarDependenciasNotificacoes(
       abrirBanco,
       env.NOTIFICACOES,
     );
@@ -114,19 +116,38 @@ const consumirMensagem = (
       fila: env.FILA_EVENTOS,
       consumidores: [
         { nome: "privacidade", consumir: consumirEventoPrivacidade },
-        criarConsumidorProgresso(
+        ...[criarConsumidorProgresso, criarConsumidorRecomendacao].map(
+          (criar) =>
+            criar(
+              {
+                autenticado: () => Effect.succeed(null),
+                chaveApi: () => Effect.succeed(null),
+                servico: () => null,
+              },
+              (operacao) =>
+                operacao.pipe(
+                  Effect.provideService(ServicoBanco, banco),
+                  Effect.scoped,
+                ),
+            ),
+        ),
+        {
+          nome: "metricas",
+          consumir: (tx, evento) => projetarEvento(tx.consultas, evento),
+        },
+        criarConsumidorNotificacoes(
+          repositorio,
           {
             autenticado: () => Effect.succeed(null),
             chaveApi: () => Effect.succeed(null),
             servico: () => null,
           },
           (operacao) =>
-            operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+            operacao.pipe(
+              Effect.provideService(ServicoBanco, banco),
+              Effect.scoped,
+            ),
         ),
-        {
-          nome: "metricas",
-          consumir: (tx, evento) => projetarEvento(tx.consultas, evento),
-        },
         {
           nome: "tutor",
           consumir: (transacao, evento, executarComoServico) =>
@@ -278,11 +299,12 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
           fronteira: falha.fronteira,
         }),
       ),
-    relatarFalhaAgendamento: (_registro, falha) =>
-      Effect.sync(() =>
-        console.error("Falha no agendamento da retenção do Tutor", {
-          fronteira: falha.fronteira,
-        }),
+    relatarFalhaAgendamento: (eventoId, falha) =>
+      console.error(
+        Cause.isTimeoutError(falha.causa)
+          ? "PrazoAgendamentoRetencaoTutor"
+          : "FalhaAgendamentoRetencaoTutor",
+        { eventoId },
       ),
     agendarRetencao: agendaTutor.agendarAposConfirmacao,
     cancelarRetencao: agendaTutor.cancelarRetencao,
