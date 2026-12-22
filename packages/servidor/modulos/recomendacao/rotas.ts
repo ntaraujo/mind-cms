@@ -175,11 +175,16 @@ export const criarRotasRecomendacao = (
     recurso: keyof typeof contrato.recomendacao,
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
-    context.papeis.includes("aluno")
-      ? Effect.void
-      : auditar(context, "acesso_negado", `recomendacao.${recurso}`).pipe(
-          Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
-        );
+    Effect.gen(function* () {
+      const permitido = context.papeis.includes("aluno");
+      if (permitido && recurso === "responderPerfilInicial") return;
+      yield* auditar(
+        context,
+        permitido ? "leitura_sensivel" : "acesso_negado",
+        `recomendacao.${recurso}`,
+      );
+      if (!permitido) return yield* Effect.fail(errors.SEM_PERMISSAO());
+    });
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
