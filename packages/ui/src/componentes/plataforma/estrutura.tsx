@@ -23,7 +23,6 @@ import {
   type AtalhoDeArea,
 } from "@/componentes/estrutura";
 import { itemDaLateral, rotuloDaLateral } from "@/componentes/lateral";
-import { useNoComputador } from "@/lib/tela";
 import { cn } from "@/lib/utils";
 
 type Destino =
@@ -151,18 +150,22 @@ export function EstruturaPlataforma({
   });
   const [erro, setErro] = useState<string | null>(null);
   const faixa = useRef<HTMLUListElement>(null);
-  const noComputador = useNoComputador();
   const atalhos: readonly AtalhoDeArea[] = papeis.includes("aluno")
     ? [{ para: "/inicio", rotulo: "Área do aluno", Icone: GraduationCap }]
     : [];
 
   // No celular a faixa rola: a tela atual fica à vista.
   useEffect(() => {
-    if (noComputador) return;
-    faixa.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [caminho, noComputador]);
+    const menu = faixa.current;
+    if (menu === null) return;
+    const observador = new ResizeObserver(() => {
+      menu
+        .querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+    observador.observe(menu);
+    return () => observador.disconnect();
+  }, [caminho]);
 
   return (
     <div
