@@ -20,7 +20,7 @@ import {
 } from "effect";
 
 import { textoDeCrise } from "./crise";
-import { mascararFonteTutor } from "./mascara-fontes";
+import { mascararFonteTutor, mascararTextoFonteTutor } from "./mascara-fontes";
 import { FalhaModeloTutor, ModelosTutor, type CandidatoTutor } from "./modelos";
 import { criarRedacao } from "./redacao";
 import {
@@ -136,12 +136,17 @@ const semBase = (
     Effect.andThen(emitirRespostaFixa(publicar, "sem_base", textoTutorSemBase)),
   );
 
-const comChaves = (fontes: readonly FonteTutor[]) => {
+const comChaves = (
+  fontes: readonly FonteTutor[],
+  aulaId: PerguntarTutor["aulaId"],
+) => {
   const mascaradas = fontes.map(mascararFonteTutor);
   const candidatos: CandidatoTutor[] = mascaradas.map((fonte, posicao) => ({
     chave: `c${posicao}`,
     titulo: fonte.titulo,
     trecho: fonte.trecho,
+    daAulaAberta:
+      aulaId === null ? null : fonte.tipo === "aula" && fonte.aulaId === aulaId,
   }));
   return {
     candidatos,
@@ -153,7 +158,8 @@ const comChaves = (fontes: readonly FonteTutor[]) => {
 
 const escolherContexto = (
   contexto: ContextoAutenticado,
-  pergunta: string,
+  perguntaMascarada: string,
+  aulaId: PerguntarTutor["aulaId"],
   marcar: (etapa: Etapa) => Effect.Effect<void>,
   publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
 ) =>
@@ -169,6 +175,18 @@ const escolherContexto = (
     ) {
       return null;
     }
+    const titulo =
+      aulaId === null
+        ? null
+        : yield* armazenamento.tituloDaAulaAberta(
+            contexto,
+            autorizadas,
+            aulaId,
+          );
+    const pergunta =
+      titulo === null
+        ? perguntaMascarada
+        : `${perguntaMascarada}\nContexto da aula aberta: ${mascararTextoFonteTutor(titulo)}`;
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
@@ -190,7 +208,7 @@ const escolherContexto = (
       vetor,
     );
     if (encontradas.length === 0) return null;
-    const proximos = comChaves(encontradas);
+    const proximos = comChaves(encontradas, titulo === null ? null : aulaId);
     yield* publicar({
       tipo: "etapa",
       fase: "busca",
@@ -227,6 +245,7 @@ const buscarECompor = (
   pergunta: string,
   historico: readonly TurnoTutor[],
   lgpd: boolean,
+  aulaId: PerguntarTutor["aulaId"],
   marcar: (etapa: Etapa) => Effect.Effect<void>,
   publicar: (mensagem: MensagemTutor) => Effect.Effect<boolean>,
 ) =>
@@ -236,6 +255,7 @@ const buscarECompor = (
     const escolha = yield* escolherContexto(
       contexto,
       pergunta,
+      aulaId,
       marcar,
       publicar,
     );
@@ -400,6 +420,7 @@ export const perguntarTutor = (
                 mascarada.texto,
                 turnos,
                 seguranca.lgpd,
+                entrada.aulaId,
                 marcar,
                 publicar,
               );

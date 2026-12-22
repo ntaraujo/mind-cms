@@ -1,6 +1,6 @@
 import { aplicarMascaramento, type FonteTutor } from "@mind/contrato";
 
-const mascararTextoFonteTutor = (texto: string) =>
+export const mascararTextoFonteTutor = (texto: string) =>
   aplicarMascaramento(texto).saida.texto;
 
 export const mascararFonteTutor = (fonte: FonteTutor): FonteTutor => {
