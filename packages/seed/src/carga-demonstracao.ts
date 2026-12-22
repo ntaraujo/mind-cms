@@ -22,6 +22,7 @@ import {
 } from "../../servidor/modulos/tutor/indexador";
 import { FalhaModeloTutor } from "../../servidor/modulos/tutor/modelos";
 import { criarServicoBanco } from "../../servidor/src/banco/servico";
+import { impedirCoordenacaoCarga } from "../../servidor/src/agendamentos/coordenacao";
 import {
   ErroPublicacao,
   criarReceptorDesfechos,
@@ -236,11 +237,13 @@ export const carregarDemonstracao = (
               url,
               publicador,
               receptor.receber,
+              impedirCoordenacaoCarga,
             );
             const bancoCarga = yield* criarServicoBanco(
               urlCarga,
               publicador,
               receptor.receber,
+              impedirCoordenacaoCarga,
             );
             etapa = "história de demonstração";
             yield* carregarHistoriaDemonstracao(

@@ -43,7 +43,16 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Data, Effect } from "effect";
 import { Pool } from "pg";
 
-import { eventosSaida } from "../../src/banco/schema";
+import {
+  eventosSaida,
+  obrigacoesEvento,
+  coordenacoes,
+} from "../../src/banco/schema";
+import {
+  coordenarPublicacao,
+  obrigacoesDaSaida,
+  type Despertador,
+} from "../../src/agendamentos/coordenacao";
 import {
   FalhaPreparacaoPublicacao,
   FalhaRegistroDesfecho,
@@ -486,6 +495,12 @@ const inserirFatoIdentidade = (
             if (atualizados.length !== 1) {
               return yield* new EventoIdentidadeNaoAtualizado();
             }
+            yield* naIdentidade(() =>
+              registroTx
+                .update(coordenacoes)
+                .set({ estado: desfecho === "aceita" ? "concluida" : desfecho })
+                .where(eq(coordenacoes.geracao, tentativaPublicacaoId)),
+            );
           }),
         ).pipe(
           Effect.mapError((causa) => new FalhaRegistroDesfecho({ causa })),
@@ -504,6 +519,9 @@ const inserirFatoIdentidade = (
         tentativaPublicacaoCriadaEm,
       }),
     );
+    const obrigacoes = obrigacoesDaSaida(persistido);
+    if (obrigacoes.length > 0)
+      yield* naIdentidade(() => tx.insert(obrigacoesEvento).values(obrigacoes));
     return fato;
   });
 
@@ -755,7 +773,28 @@ export const criarOperacoesIdentidade = (
   segredo: string,
   hashSenha: OperacoesHashSenha,
   headers: Headers,
+  armar: Despertador,
 ) => {
+  const coordenar = (
+    tx: TransacaoIdentidade,
+    fatos: readonly FatoParaPublicacao[],
+  ) =>
+    Effect.gen(function* () {
+      const { registros, alarme } = coordenarPublicacao(fatos);
+      for (const registro of registros) {
+        if (registro.empresaId === null)
+          return yield* new ErroIdentidade({
+            causa: new Error("Identidade exige empresa"),
+          });
+        yield* aplicarEmpresaEvento(tx, registro.empresaId);
+        yield* naIdentidade(() => tx.insert(coordenacoes).values(registro));
+      }
+      if (registros.length > 0)
+        yield* armar(alarme).pipe(
+          Effect.mapError((causa) => new ErroIdentidade({ causa })),
+        );
+      return { fatos, despertarEm: Date.parse(alarme.executarEm) };
+    });
   const executar = <A, E>(
     contexto: ContextoTransacaoIdentidade,
     operacao: (
@@ -843,7 +882,7 @@ export const criarOperacoesIdentidade = (
               payload: { usuarioId },
             } satisfies EventoDominio;
             const fato = yield* inserirFatoIdentidade(tx, url, evento);
-            return { usuarioId, fato };
+            return { usuarioId, publicacao: yield* coordenar(tx, [fato]) };
           }),
       );
     },
@@ -866,12 +905,12 @@ export const criarOperacoesIdentidade = (
                 .where(eq(usuarioIdentidade.id, usuarioId))
                 .returning({ id: usuarioIdentidade.id }),
             );
-            if (removido === undefined) return [];
+            if (removido === undefined) return yield* coordenar(tx, []);
             yield* naIdentidade(() =>
               tx.execute(sql`select set_config('app.escopo', '', true)`),
             );
             const ocorridoEm = new Date().toISOString();
-            return yield* Effect.forEach(vinculos, (vinculo) =>
+            const fatos = yield* Effect.forEach(vinculos, (vinculo) =>
               Effect.gen(function* () {
                 const evento = {
                   id: eventoDominioIdSchema.parse(crypto.randomUUID()),
@@ -888,6 +927,7 @@ export const criarOperacoesIdentidade = (
                 return yield* inserirFatoIdentidade(tx, url, evento);
               }),
             );
+            return yield* coordenar(tx, fatos);
           }),
       ),
     verificarChave: (chave: string) =>
@@ -1028,7 +1068,7 @@ export const criarOperacoesIdentidade = (
             },
           } satisfies EventoDominio;
           const fato = yield* inserirFatoIdentidade(tx, url, evento);
-          return { membros, fato };
+          return { membros, publicacao: yield* coordenar(tx, [fato]) };
         }),
       ),
     entrar: (body: { readonly email: string; readonly password: string }) =>

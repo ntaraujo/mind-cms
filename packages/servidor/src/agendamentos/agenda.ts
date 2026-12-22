@@ -31,12 +31,13 @@ export abstract class AgendaDuravel<
   ): Effect.Effect<void, unknown>;
 
   agendar(agendamento: AgendamentoDuravel<Acao>) {
+    const registro = { geracao: crypto.randomUUID(), agendamento };
     return Effect.runPromise(
       armazenar("agendar", () =>
         this.ctx.storage.transaction((transacao) =>
           Effect.runPromise(
             armazenar("registrar", () =>
-              transacao.put(chaveRegistro, agendamento),
+              transacao.put(chaveRegistro, registro),
             ).pipe(
               Effect.andThen(
                 armazenar("alarme", () =>
@@ -69,23 +70,41 @@ export abstract class AgendaDuravel<
     );
   }
 
-  override alarm() {
+  override alarm(info: AlarmInvocationInfo) {
     const armazenamento = this.ctx.storage;
     const executar = (agendamento: AgendamentoDuravel<Acao>) =>
       this.executar(agendamento);
     return Effect.runPromise(
       Effect.gen(function* () {
-        const agendamento = yield* armazenar("ler", () =>
-          armazenamento.get<AgendamentoDuravel<Acao>>(chaveRegistro),
+        const registro = yield* armazenar("ler", () =>
+          armazenamento.get<{
+            geracao: string;
+            agendamento: AgendamentoDuravel<Acao>;
+          }>(chaveRegistro),
         );
-        if (agendamento === undefined) return; // Entrega repetida ou operação cancelada.
+        if (registro === undefined) return;
+        const { agendamento, geracao } = registro;
+        if (info.isRetry)
+          console.warn("ReentregaAgenda", { geracao, numero: info.retryCount });
         if (Date.now() < Date.parse(agendamento.executarEm)) {
           return yield* new AlarmeAntecipado({
             executarEm: agendamento.executarEm,
           });
         }
         yield* executar(agendamento);
-        yield* armazenar("concluir", () => armazenamento.delete(chaveRegistro));
+        yield* armazenar("concluir", () =>
+          armazenamento.transaction((tx) =>
+            Effect.runPromise(
+              Effect.gen(function* () {
+                const atual = yield* armazenar("conferir", () =>
+                  tx.get<typeof registro>(chaveRegistro),
+                );
+                if (atual !== undefined && atual.geracao === geracao)
+                  yield* armazenar("retirar", () => tx.delete(chaveRegistro));
+              }),
+            ),
+          ),
+        );
       }),
     );
   }

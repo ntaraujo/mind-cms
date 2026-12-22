@@ -1,7 +1,6 @@
 import {
   errosBase,
   eventoDominioIdSchema,
-  type EventoDominio,
   type SeloPublico,
 } from "@mind/contrato";
 import { createRouterClient, ORPCError } from "@orpc/server";
@@ -36,6 +35,8 @@ import {
   transmitirPorFetch,
 } from "../modulos/integracoes/transporte";
 import { criarPublicadorFila } from "./eventos/fila";
+import { consumirMorta } from "./eventos/fila-morta";
+import { criarDespertador } from "./agendamentos/coordenacao";
 import {
   criarReceptorDesfechos,
   type ReceptorDesfecho,
@@ -60,36 +61,12 @@ export { AgendaMind } from "./agendamentos/composicao";
 export { QrSessao } from "../modulos/eventos-ao-vivo/qr-sala";
 export { NotificacoesDaEmpresa } from "../modulos/notificacoes/canal-tempo-real";
 
-const agendarExpurgoPrivacidade = (
-  env: WorkerEnv,
-  evento: Extract<
-    EventoDominio,
-    { tipo: "privacidade.marcador_expurgo_agendado" }
-  >,
-) =>
-  Effect.tryPromise({
-    try: () => {
-      const { usuarioId, removidoEm, expurgarEm } = evento.payload;
-      const tarefa = env.AGENDA.getByName(evento.id);
-      return tarefa.agendar({
-        executarEm: expurgarEm,
-        acao: {
-          tipo: "privacidade.expurgar_marcador",
-          empresaId: evento.empresa,
-          usuarioId,
-          removidoEm,
-        },
-      });
-    },
-    catch: (cause) =>
-      new Error("Falha ao agendar expurgo do marcador", { cause }),
-  }).pipe(Effect.timeout("30 seconds"));
-
 const criarBancoWorker = (env: WorkerEnv, receber: ReceptorDesfecho) =>
   criarServicoBanco(
     env.CONEXAO_BANCO.connectionString,
     criarPublicadorFila(env.FILA_EVENTOS),
     receber,
+    criarDespertador(env.AGENDA),
   );
 
 const protecaoWebhookWorker = (env: WorkerEnv) =>
@@ -168,7 +145,9 @@ const consumirMensagem = (
                     const auditoria = criarRotaAuditoriaServico(
                       resolver,
                       (operacao) =>
-                        operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                        operacao.pipe(
+                          Effect.provideService(ServicoBanco, banco),
+                        ),
                     );
                     const negar = criarNegacaoIndexacao((context) =>
                       createRouterClient(auditoria, { context }),
@@ -215,14 +194,6 @@ const consumirMensagem = (
             }),
         },
       ],
-      aposCommit: (evento, concluidos) =>
-        Effect.gen(function* () {
-          if (
-            concluidos.includes("privacidade") &&
-            evento.tipo === "privacidade.marcador_expurgo_agendado"
-          )
-            yield* agendarExpurgoPrivacidade(env, evento);
-        }),
       enviarWebhook: criarEnvioWebhook(protecao.abrir, transmitirPorFetch),
     });
     return yield* consumir(mensagem).pipe(
@@ -259,6 +230,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     env.SEGREDO_IDENTIDADE,
     hashSenha,
     request.headers,
+    criarDespertador(env.AGENDA),
   );
   const borda = criarBordaIdentidade(operacoes, request.headers, cookies);
   const redefinicaoSenha = criarRedefinicaoSenha(
@@ -276,8 +248,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     abrirBanco,
     abrirBancoSerializable: abrirBanco,
     selo: {
-      lerSeloPublico: (codigoSelo) =>
-        lerSeloNoBanco(abrirBanco, codigoSelo),
+      lerSeloPublico: (codigoSelo) => lerSeloNoBanco(abrirBanco, codigoSelo),
     },
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
@@ -431,7 +402,9 @@ const lerSeloNoBanco = (
   Effect.scoped(
     abrirBanco.pipe(
       Effect.timeout("5 seconds"),
-      Effect.mapError((causa) => new FalhaProgresso({ tipo: "interno", causa })),
+      Effect.mapError(
+        (causa) => new FalhaProgresso({ tipo: "interno", causa }),
+      ),
       Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
     ),
   );
@@ -552,10 +525,7 @@ const consultarCacheSelo = (request: Request) =>
       ),
     );
     return { cache, guardada };
-  }).pipe(
-    Effect.tapError(registrarFalhaCache),
-    Effect.result,
-  );
+  }).pipe(Effect.tapError(registrarFalhaCache), Effect.result);
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
 export const atenderImagemSelo = (
@@ -567,7 +537,10 @@ export const atenderImagemSelo = (
   Effect.runPromise(
     Effect.gen(function* () {
       const consulta = yield* consultarCacheSelo(request);
-      if (consulta._tag === "Success" && consulta.success.guardada !== undefined)
+      if (
+        consulta._tag === "Success" &&
+        consulta.success.guardada !== undefined
+      )
         return consulta.success.guardada;
       const leitura = yield* buscarSelo(env, codigoSelo);
       if (leitura.tipo === "nao_encontrado") {
@@ -640,6 +613,15 @@ const consumirLote = (
       return yield* new LoteFilaInvalido({
         quantidade: batch.messages.length,
       });
+    }
+    if (batch.queue === env.NOME_FILA_MORTA) {
+      const receptor = criarReceptorDesfechos();
+      return yield* Effect.scoped(
+        criarBancoWorker(env, receptor.receber).pipe(
+          Effect.flatMap((banco) => consumirMorta(banco, mensagem)),
+          Effect.ensuring(Effect.sync(receptor.decidir)),
+        ),
+      );
     }
     const resultado = yield* Effect.scoped(consumirMensagem(mensagem, env));
     for (const secundario of resultado.secundarios) {

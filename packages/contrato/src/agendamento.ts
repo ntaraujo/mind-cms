@@ -1,4 +1,10 @@
-import type { EmpresaId, EventoDominio, EventoDominioId, TutorExpiracao, AcaoExpurgoMarcador } from "./index";
+import type {
+  EmpresaId,
+  EventoDominio,
+  EventoDominioId,
+  TutorExpiracao,
+  AcaoExpurgoMarcador,
+} from "./index";
 
 export type AcaoDeDominio = TutorExpiracao | AcaoExpurgoMarcador;
 
@@ -9,9 +15,16 @@ export interface ReferenciaCoordenacao {
 }
 
 export type DespertarCoordenacao =
-  | { readonly tipo: "publicar"; readonly referencias: readonly ReferenciaCoordenacao[] }
+  | {
+      readonly tipo: "publicar";
+      readonly referencias: readonly ReferenciaCoordenacao[];
+    }
   | { readonly tipo: "executar"; readonly referencia: ReferenciaCoordenacao }
-  | { readonly tipo: "webhooks"; readonly referencia: ReferenciaCoordenacao; readonly eventoId: EventoDominioId };
+  | {
+      readonly tipo: "webhooks";
+      readonly referencia: ReferenciaCoordenacao;
+      readonly eventoId: EventoDominioId;
+    };
 
 /** Mensagem interna do alarme nativo. Cada operação define a sua ação no contrato. */
 export interface AgendamentoDuravel<Acao> {
