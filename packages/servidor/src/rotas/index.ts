@@ -174,9 +174,26 @@ export const criarRouter = (
       ),
     );
 
+  // O roteador é montado por requisição: o pacote da sessão é lido uma vez e
+  // servido às leituras seguintes de Conteúdo e Eventos na mesma requisição.
+  // As chamadas internas recriam o objeto do contexto, então a chave é o
+  // próprio conteúdo dele.
+  const pacotesDaRequisicao = new Map<string, ReturnType<typeof lerPacote>>();
   const resolverPacote: Parameters<
     typeof criarRotasConteudo
   >[1]["resolverPacote"] = (contexto) => {
+    const chave = JSON.stringify([
+      contexto.usuarioId,
+      contexto.empresaId,
+      contexto.papeis,
+    ]);
+    const lido = pacotesDaRequisicao.get(chave);
+    if (lido !== undefined) return lido;
+    const pacote = Effect.runSync(Effect.cached(lerPacote(contexto)));
+    pacotesDaRequisicao.set(chave, pacote);
+    return pacote;
+  };
+  const lerPacote = (contexto: ContextoAutenticado) => {
     // Conteúdo e Eventos usam a operação pública de Empresas com o contexto da sessão.
     const { autenticada } = criarDefinidores(
       {
