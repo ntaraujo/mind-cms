@@ -20,11 +20,11 @@ const lerHashes = async () => {
     process.stdout.write(
       `Escolha uma senha fictícia exclusiva para esta demo (${senhaMinima}–${senhaMaxima} caracteres, entrada oculta): `,
     );
-    const senha = trocaSenhaSchema.shape.novaSenha.safeParse(
-      await terminal.question(""),
-    );
+    const linha = await terminal[Symbol.asyncIterator]().next();
+    if (linha.done) return { erro: "Entrada encerrada antes da senha." };
+    const senha = trocaSenhaSchema.shape.novaSenha.safeParse(linha.value);
     if (!senha.success || senha.data.trim().length === 0)
-      throw new Error("Senha fictícia inválida. Reinicie a demo.");
+      return { erro: "Senha fictícia inválida. Reinicie a demo." };
     const emails = [
       "marina.duarte@lumen.example",
       "renata.azevedo@lumen.example",
@@ -44,6 +44,10 @@ const lerHashes = async () => {
 };
 
 const hashes = await lerHashes();
+if ("erro" in hashes) {
+  console.error(hashes.erro);
+  process.exit(1);
+}
 const servidor = await createServer({
   envDir: false,
   server: { host: "127.0.0.1", cors: false },
