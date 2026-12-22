@@ -140,8 +140,20 @@ const instrucaoForaDoPapel = (texto: string) =>
     normalizar(texto),
   );
 
-const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
-  const consulta = [...termos(pergunta)];
+const buscar = (
+  pergunta: string,
+  fontes: readonly FonteTutor[],
+  aulaAberta: FonteTutor | undefined,
+) => {
+  const originais = termos(pergunta);
+  const consulta =
+    aulaAberta === undefined
+      ? [...originais]
+      : [...termos(`${pergunta}\n${aulaAberta.titulo}`)];
+  const refereAulaAberta =
+    /\b(?:[dn]?es[st]a\s+aula|aula\s+(?:aberta|atual))\b/.test(
+      normalizar(pergunta),
+    );
   if (consulta.length === 0) return [];
   const passagens = fontes.map((fonte) => ({
     fonte,
@@ -164,17 +176,27 @@ const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
     const radicais = new Set([...corpo].map(radical));
     let evidencia = 0;
     let ancora = 0;
+    let ancoraDaPergunta = false;
+    const sobreAulaAberta =
+      refereAulaAberta &&
+      fonte.tipo === "aula" &&
+      aulaAberta?.tipo === "aula" &&
+      fonte.aulaId === aulaAberta.aulaId;
     for (const [termo, peso] of pesos) {
       const prefixo = radical(termo);
+      const daPergunta = originais.has(termo) || sobreAulaAberta;
       if (corpo.has(termo)) {
         evidencia += peso;
-        if (titulo.has(termo)) ancora = Math.max(ancora, peso);
+        if (titulo.has(termo)) {
+          ancora = Math.max(ancora, peso);
+          if (daPergunta) ancoraDaPergunta = true;
+        }
       } else if (radicais.has(prefixo)) {
         evidencia += peso * 0.25;
       } else {
         continue;
       }
-      correspondencias.add(prefixo);
+      if (daPergunta) correspondencias.add(prefixo);
     }
     // O título não basta: a âncora precisa estar no próprio trecho.
     return correspondencias.size === 0
@@ -184,7 +206,7 @@ const buscar = (pergunta: string, fontes: readonly FonteTutor[]) => {
             fonte,
             evidencia,
             ancora,
-            temBase: ancora > 0 || correspondencias.size >= 2,
+            temBase: ancoraDaPergunta || correspondencias.size >= 2,
           },
         ];
   });
@@ -385,11 +407,7 @@ export const criarRotasTutorMock = (
           const aulaAberta = fontes.find(
             (fonte) => fonte.tipo === "aula" && fonte.aulaId === entrada.aulaId,
           );
-          const consulta =
-            aulaAberta === undefined
-              ? mascara.texto
-              : `${mascara.texto}\n${aulaAberta.titulo}`;
-          const candidatas = buscar(consulta, fontes)
+          const candidatas = buscar(mascara.texto, fontes, aulaAberta)
             .filter(({ temBase }) => temBase)
             .toSorted((a, b) => b.evidencia - a.evidencia)
             .slice(0, 8);
@@ -603,6 +621,7 @@ export const criarRotasTutorMock = (
                 resultado.fontes
                   .filter((fonte) => fonte.tipo === "aula")
                   .map(mascararFonteTutorMock),
+                undefined,
               ),
             );
             // A posição de cada aula na ordem dos trechos candidatos.
