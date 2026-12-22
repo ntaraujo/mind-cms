@@ -23,6 +23,8 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import { Data, Effect } from "effect";
+import type { Cause } from "effect";
+import type { OperacaoAbortadaMock } from "./roteador";
 
 import type { AcervoMock } from "./conteudo-dados";
 import type { AulaCatalogo, Catalogo, CursoCatalogo } from "./dados/catalogo";
@@ -150,6 +152,12 @@ export class PresencaSemTitularMock extends Data.TaggedError(
   readonly eventoId: EventoDominioId;
 }> {}
 
+class PresencaConcorrenteMock extends Data.TaggedError(
+  "PresencaConcorrenteMock",
+)<{
+  readonly eventoId: EventoDominioId;
+}> {}
+
 /** O histórico de demonstração cita algo que o catálogo não tem. */
 export class HistoriaDemonstracaoInvalidaMock extends Data.TaggedError(
   "HistoriaDemonstracaoInvalidaMock",
@@ -226,9 +234,11 @@ export class EstadoProgresso {
 
   aplicarPresenca(
     evento: Extract<EventoDominio, { tipo: "presenca.registrada" }>,
+    auditarNome: Effect.Effect<void, Cause.UnknownError | OperacaoAbortadaMock>,
   ) {
     return Effect.gen({ self: this }, function* () {
       const anterior = this.#celula.valor;
+      const sequenciaAnterior = anterior.sequencia;
       if (anterior.presencasRecebidas.has(evento.id)) return;
       const { usuarioId, aulaId, cursoId } = evento.payload;
       const aluno = anterior.alunos.get(chaveAluno(evento.empresa, usuarioId));
@@ -314,6 +324,15 @@ export class EstadoProgresso {
         agora,
         fatos,
         sequencia,
+        auditarNome.pipe(
+          Effect.andThen(() =>
+            this.#celula.valor !== anterior ||
+            anterior.sequencia !== sequenciaAnterior ||
+            anterior.alunos.get(chaveAluno(evento.empresa, usuarioId)) !== aluno
+              ? Effect.fail(new PresencaConcorrenteMock({ eventoId: evento.id }))
+              : Effect.void,
+          ),
+        ),
       );
       aulas.set(aulaId, registro);
       if (resultado.concluiu)
@@ -922,6 +941,7 @@ export class EstadoProgresso {
           agora,
           fatos,
           this.#celula.valor.sequencia,
+          Effect.void,
         );
       const aulas = new Map(aluno.aulas);
       aulas.set(aula.resumo.id, {
@@ -964,6 +984,10 @@ export class EstadoProgresso {
     agora: Date,
     fatos: ConteudoEvento[],
     sequenciaInicial: number,
+    auditarNome: Effect.Effect<
+      void,
+      Cause.UnknownError | OperacaoAbortadaMock | PresencaConcorrenteMock
+    >,
   ) {
     return Effect.gen({ self: this }, function* () {
       const cursoId = curso.base.id;
@@ -1008,6 +1032,7 @@ export class EstadoProgresso {
           codigoSelo: novoSelo(),
         };
         emitidos.push(certificado);
+        yield* auditarNome;
         selos.push({
           codigoSelo: certificado.codigoSelo,
           tipo: certificado.tipo,
@@ -1049,6 +1074,7 @@ export class EstadoProgresso {
         };
         emitidos.push(certificado);
         const jornada = yield* this.#jornada(curso.base.jornadaId);
+        yield* auditarNome;
         selos.push({
           codigoSelo: certificado.codigoSelo,
           tipo: certificado.tipo,

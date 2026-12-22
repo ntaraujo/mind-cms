@@ -79,6 +79,20 @@ export const criarConsumidorProgresso = (
             nome: () =>
               Effect.gen(function* () {
                 yield* verificarTentativa();
+                yield* Effect.tryPromise((signal) =>
+                  clientes.auditoria(
+                    {
+                      acao: "leitura_sensivel",
+                      recurso: "identidade.nomeParaCertificado",
+                    },
+                    { signal },
+                  ),
+                ).pipe(
+                  Effect.mapError(
+                    (causa) => new FalhaProgresso({ tipo: "interno", causa }),
+                  ),
+                );
+                yield* verificarTentativa();
                 const resultado = yield* criarLeituraNomeCertificadoNaTentativa(
                   autorizacao,
                 )().pipe(
