@@ -1,7 +1,7 @@
 import {
   obrigacoesDoEvento,
   type FatoDoConsumidor,
-  type EventoPorTopico,
+  type FatoAssinadoPorTopico,
   type TopicosDoConsumidor,
   eventoDominioSchema,
   usuarioIdSchema,
@@ -205,24 +205,24 @@ export type ConsumidorEvento<N extends ConsumidorRecebimento> = {
 
 type ConsumidorDireto = Exclude<ConsumidorRecebimento, "tutor">;
 
-type OperacoesWorker<T extends keyof EventoPorTopico> = {
+type OperacoesWorker<T extends keyof FatoAssinadoPorTopico> = {
   readonly [K in T]: (
     transacao: TransacaoComContexto,
-    evento: EventoPorTopico[K],
+    evento: FatoAssinadoPorTopico[K],
     executarComoServico: ExecutarComoServico,
   ) => Effect.Effect<void, Error>;
 };
 
 const selecionarWorker = <
   N extends ConsumidorDireto,
-  T extends keyof EventoPorTopico,
+  T extends keyof FatoAssinadoPorTopico,
 >(
   nome: N,
   operacoes: OperacoesWorker<T>,
 ) => {
   const assina = (
     evento: EventoDominio,
-  ): evento is EventoPorTopico[T] & { tipo: T } =>
+  ): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
     obrigacoesDoEvento(evento).some((assinante) => assinante === nome);
   return (evento: EventoDominio) => {
     if (!assina(evento)) return null;

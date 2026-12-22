@@ -3,7 +3,7 @@ import {
   titularDoFato,
   type FatoDoConsumidor,
   type ConsumidorDoCanal,
-  type EventoPorTopico,
+  type FatoAssinadoPorTopico,
   type TopicosDoConsumidor,
   eventoDominioIdSchema,
   type Empresa,
@@ -168,11 +168,11 @@ type OuvinteAssincrono = {
   readonly consumir: (signal: AbortSignal) => Effect.Effect<void, FalhaConsumoEventoMock>;
 };
 
-const selecionarSincrono = <T extends keyof EventoPorTopico>(
+const selecionarSincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"sincronas">,
-  operacoes: { readonly [K in T]: (evento: EventoPorTopico[K]) => ReturnType<Ouvinte> },
+  operacoes: { readonly [K in T]: (evento: FatoAssinadoPorTopico[K]) => ReturnType<Ouvinte> },
 ) => {
-  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
+  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
     assinaturaDoEvento(evento).sincronas.some((assinante) => assinante === nome);
   return (evento: EventoDominio) =>
     assina(evento) ? () => operacoes[evento.tipo](structuredClone(evento)) : null;
@@ -185,13 +185,13 @@ const congelar = (objeto: object): undefined => {
   Object.freeze(objeto);
 };
 
-const selecionarAssincrono = <T extends keyof EventoPorTopico>(
+const selecionarAssincrono = <T extends keyof FatoAssinadoPorTopico>(
   nome: ConsumidorDoCanal<"assincronas">,
   operacoes: {
-    readonly [K in T]: (evento: EventoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
+    readonly [K in T]: (evento: FatoAssinadoPorTopico[K], signal: AbortSignal) => ReturnType<OuvinteAssincrono["consumir"]>;
   },
 ) => {
-  const assina = (evento: EventoDominio): evento is EventoPorTopico[T] & { tipo: T } =>
+  const assina = (evento: EventoDominio): evento is FatoAssinadoPorTopico[T] & { tipo: T } =>
     assinaturaDoEvento(evento).assincronas.some((assinante) => assinante === nome);
   return (evento: EventoDominio) => {
     if (!assina(evento)) return null;
@@ -208,7 +208,7 @@ export const assinarSincrono = <N extends ConsumidorDoCanal<"sincronas">>(
   nome: N,
   operacoes: {
     readonly [T in TopicosDoConsumidor<"sincronas", N>]: (
-      evento: EventoPorTopico[T],
+      evento: FatoAssinadoPorTopico[T],
     ) => ReturnType<Ouvinte>;
   },
 ) => {
@@ -223,7 +223,7 @@ export const assinarAssincrono = <N extends ConsumidorDoCanal<"assincronas">>(
   nome: N,
   operacoes: {
     readonly [T in TopicosDoConsumidor<"assincronas", N>]: (
-      evento: EventoPorTopico[T],
+      evento: FatoAssinadoPorTopico[T],
       signal: AbortSignal,
     ) => ReturnType<OuvinteAssincrono["consumir"]>;
   },
