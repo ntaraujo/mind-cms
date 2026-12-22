@@ -187,6 +187,12 @@ Agentes: ao terminar uma issue, acrescente aqui os prompts que mudaram o rumo do
 - **Prompt (Nathan, por voz, resumo fiel)**: revisar a primeira página da plataforma, a de cursos e jornadas, procurando erros que estragam a experiência; o coordenador autorizou corrigir e mesclar na main.
 - **Saída**: as telas da plataforma que copiam os dados do loader para editar deixam de guardar cache ao sair (quem volta vê o que mudou), os cursos aparecem pelo título, os números do topo não mostram "0+" e o diálogo de novo curso já vem com uma jornada marcada.
 
+## 2026-12-22 · Paginação das reflexões (#258)
+
+- **Ferramenta**: OpenCode (GPT-6.3 Astra).
+- **Prompt (resumo)**: corrigir a validação repetida do cursor e a segunda definição da página de reflexões.
+- **Saída**: o contrato identifica a reflexão no cursor de entrada e de saída e define a página usada pelo servidor.
+
 ## 2026-12-22 · Selo da demonstração e curso novo na lista
 
 - **Ferramenta**: Claude Code (Claude Duet), thread do coordenador, pela autorização do Nathan para mesclar melhorias.

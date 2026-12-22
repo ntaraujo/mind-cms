@@ -9,9 +9,9 @@ import { motivoDaFalha, type Resultado } from "@/lib/chamada";
 /** Quantos itens cada página pede nas listas do aluno. */
 export const TAMANHO_PAGINA = 20;
 
-export interface Pagina<T> {
+export interface Pagina<T, Cursor extends CursorPagina = CursorPagina> {
   readonly itens: readonly T[];
-  readonly proximoCursor: CursorPagina | null;
+  readonly proximoCursor: Cursor | null;
 }
 
 /**
@@ -20,9 +20,9 @@ export interface Pagina<T> {
  * valor; a falha fica visível, com a causa, e a pessoa tenta de novo pelo
  * mesmo botão.
  */
-export const usePaginas = <T,>(
-  primeira: Pagina<T>,
-  buscar: (cursor: CursorPagina) => Promise<Resultado<Pagina<T>>>,
+export const usePaginas = <T, Cursor extends CursorPagina>(
+  primeira: Pagina<T, Cursor>,
+  buscar: (cursor: Cursor) => Promise<Resultado<Pagina<T, Cursor>>>,
 ) => {
   const [itens, setItens] = useState<readonly T[]>(primeira.itens);
   const [cursor, setCursor] = useState(primeira.proximoCursor);
@@ -45,7 +45,7 @@ export const usePaginas = <T,>(
   };
 
   /** Recomeça da primeira página, depois de algo que muda a lista inteira. */
-  const recomecar = (pagina: Pagina<T>) => {
+  const recomecar = (pagina: Pagina<T, Cursor>) => {
     setItens(pagina.itens);
     setCursor(pagina.proximoCursor);
     setErro(null);

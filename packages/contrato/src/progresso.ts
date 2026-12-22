@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { paginaEntradaSchema, paginaSchema } from "./paginacao";
+import {
+  cursorPaginaSchema,
+  paginaEntradaSchema,
+  paginaSchema,
+} from "./paginacao";
 import {
   aulaIdSchema,
   certificadoIdSchema,
@@ -221,6 +225,18 @@ export const reflexaoSchema = z.strictObject({
 });
 export type Reflexao = z.infer<typeof reflexaoSchema>;
 
+const cursorReflexoesSchema = cursorPaginaSchema
+  .extend({ id: reflexaoIdSchema })
+  .nullable();
+const paginacaoReflexoesSchema = paginaEntradaSchema.extend({
+  cursor: cursorReflexoesSchema,
+});
+export type PaginacaoReflexoes = z.infer<typeof paginacaoReflexoesSchema>;
+const paginaReflexoesSchema = paginaSchema(reflexaoSchema).extend({
+  proximoCursor: cursorReflexoesSchema,
+});
+export type PaginaReflexoes = z.infer<typeof paginaReflexoesSchema>;
+
 export const meuProgressoSchema = z.strictObject({
   totais: z.strictObject({
     aulasConcluidas: z.int().nonnegative(),
@@ -287,8 +303,10 @@ export const progressoContrato = {
     },
     (base) =>
       base
-        .input(paginaEntradaSchema.extend({ aulaId: aulaIdSchema.nullable() }))
-        .output(paginaSchema(reflexaoSchema)),
+        .input(
+          paginacaoReflexoesSchema.extend({ aulaId: aulaIdSchema.nullable() }),
+        )
+        .output(paginaReflexoesSchema),
   ),
   paraRecomendacao: rotaAutenticada(
     {
