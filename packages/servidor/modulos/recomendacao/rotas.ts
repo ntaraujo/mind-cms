@@ -93,7 +93,7 @@ export const criarRotasRecomendacao = (
   const auditar = (
     contexto: ContextoAutenticado,
     acao: AcaoAuditoria,
-    recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
+    recurso: `recomendacao.${keyof typeof contrato.recomendacao}`,
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -177,15 +177,18 @@ export const criarRotasRecomendacao = (
     );
   const exigirAluno = (
     context: ContextoAutenticado,
+    recurso: keyof typeof contrato.recomendacao,
     errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
   ) =>
     context.papeis.includes("aluno")
       ? Effect.void
-      : Effect.fail(errors.SEM_PERMISSAO());
+      : auditar(context, "acesso_negado", `recomendacao.${recurso}`).pipe(
+          Effect.andThen(Effect.fail(errors.SEM_PERMISSAO())),
+        );
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, errors).pipe(
+        exigirAluno(context, "inicio", errors).pipe(
           Effect.andThen(
             noContrato(
               Effect.gen(function* () {
@@ -204,7 +207,7 @@ export const criarRotasRecomendacao = (
     ),
     ordemCatalogo: rotas.ordemCatalogo.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, errors).pipe(
+        exigirAluno(context, "ordemCatalogo", errors).pipe(
           Effect.andThen(
             noContrato(projetar(context, context.usuarioId), errors),
           ),
@@ -235,7 +238,7 @@ export const criarRotasRecomendacao = (
     ),
     perfilInicial: rotas.perfilInicial.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, errors).pipe(
+        exigirAluno(context, "perfilInicial", errors).pipe(
           Effect.andThen(
             Effect.scoped(
               Effect.gen(function* () {
@@ -266,7 +269,7 @@ export const criarRotasRecomendacao = (
     responderPerfilInicial: rotas.responderPerfilInicial.handler(
       ({ context, input, errors }) =>
         Effect.runPromise(
-          exigirAluno(context, errors).pipe(
+          exigirAluno(context, "responderPerfilInicial", errors).pipe(
             Effect.andThen(
               Effect.scoped(
                 Effect.gen(function* () {

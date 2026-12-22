@@ -70,7 +70,7 @@ export const criarConsumoRecomendacaoMock = (
       fontes: ReturnType<typeof projetarFontesRecomendacao>,
     ) => Effect.Effect<void, FalhaConsumoEventoMock>,
   ) => Effect.Effect<void, FalhaConsumoEventoMock>,
-  lerPerfil: (usuarioId: UsuarioId) => PerfilAluno | null,
+  lerPerfil: (empresaId: EmpresaId, usuarioId: UsuarioId) => PerfilAluno | null,
   lerRegras: (
     empresaId: EmpresaId,
   ) => Effect.Effect<readonly RegraRecomendacao[], FalhaConsumoEventoMock>,
@@ -170,7 +170,7 @@ export const criarConsumoRecomendacaoMock = (
                   : anteriores;
               const decisao = decidirRecomendacao({
                 ...fontes,
-                perfil: lerPerfil(fato.payload.usuarioId),
+                perfil: lerPerfil(fato.empresa, fato.payload.usuarioId),
                 regras: yield* lerRegras(fato.empresa),
                 sinais: novosSinais,
                 agora: new Date().toISOString(),

@@ -10,7 +10,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
-import type { Definidores } from "./contexto";
+import type { Definidores, ResolvedorContextos } from "./contexto";
 
 const alvoVinculo = ({ servico, fato }: ContextoServico) => {
   switch (servico) {
@@ -42,6 +42,7 @@ export const criarRotaVinculoMock = (
   criarClienteAuditoria: (
     contexto: ContextoInicialServico,
   ) => ClienteContrato["privacidade"]["registrarAuditoriaServico"],
+  autenticar: ResolvedorContextos["servico"],
 ) =>
   definidores
     .comServico(contrato.identidade.vinculoPorFato)
@@ -52,9 +53,9 @@ export const criarRotaVinculoMock = (
           const auditar = criarClienteAuditoria({
             capacidadeServico: context.capacidadeServico,
           });
-          if (fato === null) {
+          const negar = () => {
             const negacao = errors.SEM_PERMISSAO();
-            yield* Effect.tryPromise({
+            return Effect.tryPromise({
               try: () =>
                 auditar({
                   acao: "acesso_negado",
@@ -67,9 +68,10 @@ export const criarRotaVinculoMock = (
                     new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
                   ),
                 }),
-            });
-            return yield* Effect.fail(negacao);
-          }
+            }).pipe(Effect.andThen(Effect.fail(negacao)));
+          };
+          const capacidade = context.capacidadeServico;
+          if (fato === null || capacidade === null) return yield* negar();
           // A falha do registro de auditoria (erro do contrato) sobe como está.
           yield* Effect.tryPromise({
             try: () =>
@@ -79,6 +81,13 @@ export const criarRotaVinculoMock = (
               }),
             catch: (causa) => causa,
           });
+          const atual = autenticar(capacidade);
+          if (
+            atual === null ||
+            atual.servico !== context.servico ||
+            atual.fato !== fato
+          )
+            return yield* negar();
           if (!alunoAtivo(fato.empresa, fato.payload.usuarioId)) {
             const ausente: { readonly situacao: "ausente" } = {
               situacao: "ausente",

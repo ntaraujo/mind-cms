@@ -1,5 +1,6 @@
 import {
   configuracaoServicoContrato,
+  FalhaNegacaoAuditada,
   resolverAtribuicoesRecomendacao,
   type ClienteContrato,
   type ContextoInicialServico,
@@ -37,7 +38,10 @@ export const criarRotasConfiguracaoPorFatoMock = (
           }),
         catch: (causa) =>
           new ORPCError("INTERNAL_SERVER_ERROR", {
-            cause: new AggregateError([negacao, causa]),
+            cause: new FalhaNegacaoAuditada(
+              negacao,
+              new ORPCError("FALHA_AUDITORIA_LOCAL", { cause: causa }),
+            ),
           }),
       }).pipe(Effect.andThen(Effect.fail(negacao)));
     };
@@ -58,6 +62,14 @@ export const criarRotasConfiguracaoPorFatoMock = (
           catch: (causa) => causa,
         });
         if (vinculo.situacao === "ausente") return yield* negar();
+        yield* Effect.tryPromise({
+          try: () =>
+            criarClienteAuditoria(contexto)({
+              acao: "leitura_sensivel",
+              recurso: "configuracao.atribuicoesRecomendacao",
+            }),
+          catch: (causa) => causa,
+        });
         if (context.capacidadeServico === null) return yield* negar();
         const atual = autenticar(context.capacidadeServico);
         if (

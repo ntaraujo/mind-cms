@@ -1,5 +1,6 @@
 import {
   aplicarMascaramento,
+  type EmpresaId,
   type ObjetivoAluno,
   type Origem,
   type PerfilAluno,
@@ -147,26 +148,40 @@ const sugerirTrilha = (
     );
   });
 
-/** O perfil pertence ao aluno; a instância do mock delimita seu estado. */
 export const criarMockPerfilInicial = (
   catalogo: Catalogo,
-  perfisIniciais: Iterable<readonly [UsuarioId, PerfilAluno | null]>,
+  perfisIniciais: readonly {
+    empresaId: EmpresaId;
+    usuarioId: UsuarioId;
+    perfil: PerfilAluno | null;
+  }[],
 ) => {
-  const perfis = new Map(perfisIniciais);
+  const chave = (empresaId: EmpresaId, usuarioId: UsuarioId) =>
+    JSON.stringify([empresaId, usuarioId]);
+  const perfis = new Map(
+    perfisIniciais.map(
+      ({ empresaId, usuarioId, perfil }) =>
+        [chave(empresaId, usuarioId), perfil] as const,
+    ),
+  );
 
-  const ler = (usuarioId: UsuarioId): PerfilInicial => {
-    const perfil = perfis.get(usuarioId);
+  const ler = (empresaId: EmpresaId, usuarioId: UsuarioId): PerfilInicial => {
+    const perfil = perfis.get(chave(empresaId, usuarioId));
     return perfil === undefined || perfil === null
       ? { estado: "pendente" }
       : { estado: "respondido", perfil };
   };
 
-  const objetivos = (usuarioId: UsuarioId): readonly ObjetivoAluno[] => {
-    const perfil = ler(usuarioId);
+  const objetivos = (
+    empresaId: EmpresaId,
+    usuarioId: UsuarioId,
+  ): readonly ObjetivoAluno[] => {
+    const perfil = ler(empresaId, usuarioId);
     return perfil.estado === "respondido" ? perfil.perfil.objetivos : [];
   };
 
   const responder = (
+    empresaId: EmpresaId,
     usuarioId: UsuarioId,
     input: ResponderPerfilInicial,
     cursosVisiveis: readonly CursoCatalogo[],
@@ -192,7 +207,7 @@ export const criarMockPerfilInicial = (
         catalogo,
         regras,
       );
-      perfis.set(usuarioId, perfil);
+      perfis.set(chave(empresaId, usuarioId), perfil);
       const resultado: ResultadoPerfilInicial = { perfil, sugestao };
       return resultado;
     });
@@ -201,6 +216,7 @@ export const criarMockPerfilInicial = (
     ler,
     objetivos,
     responder,
-    excluir: (usuarioId: UsuarioId) => perfis.delete(usuarioId),
+    excluir: (empresaId: EmpresaId, usuarioId: UsuarioId) =>
+      perfis.delete(chave(empresaId, usuarioId)),
   };
 };

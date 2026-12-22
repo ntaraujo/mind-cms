@@ -45,6 +45,17 @@ export const criarConsumidorNotificacoes = (
           resolver,
           auditar,
         );
+        yield* Effect.tryPromise((signal) =>
+          clientes.auditoria(
+            {
+              acao: "leitura_sensivel",
+              recurso: "notificacoes.dadosDeEntrega",
+            },
+            { signal },
+          ),
+        ).pipe(Effect.timeout("5 seconds"));
+        if (autorizacao.transacaoDaCapacidade(capacidade) !== transacao)
+          return yield* new AutorizacaoNotificacoesInvalida();
         return yield* consumirNotificacao(transacao, evento, repositorio, {
           lembreteDaAula: () =>
             Effect.tryPromise((signal) =>

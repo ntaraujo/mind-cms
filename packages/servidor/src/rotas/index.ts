@@ -67,7 +67,12 @@ import type {
   PublicadorEventos,
   ReceptorDesfecho,
 } from "../eventos/publicador";
-import { criarDefinidores, type AutorizarAcesso } from "./contexto";
+import {
+  criarDefinidores,
+  criarDefinidoresAuditados,
+  criarNegacaoIndexacao,
+  type AutorizarAcesso,
+} from "./contexto";
 import { criarFonteConfiguracaoRecomendacao } from "./configuracao-recomendacao";
 import { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
 import { criarLembreteTitular } from "./lembrete-recomendacao";
@@ -118,12 +123,15 @@ export const criarRouter = (
       "confirmarPresenca"
     >;
     readonly tutor: Omit<
-      Parameters<typeof criarRotasTutor>[1],
+      Parameters<typeof criarRotasTutor>[2],
       "privacidade" | "retencaoMs" | "fontesAutorizadas"
     >;
   },
 ) => {
-  const definidores = criarDefinidores(borda.resolver);
+  const definidores = criarDefinidoresAuditados(
+    borda.resolver,
+    midia.abrirBanco,
+  );
   const { autenticada } = definidores;
   const cargos = criarRotaCargosAdministrativos(
     borda.resolver,
@@ -175,7 +183,7 @@ export const criarRouter = (
       servico: () => null,
     });
     const empresas = createRouterClient(
-      criarRotasEmpresas(autenticada, midia.abrirBanco),
+      criarRotasEmpresas(autenticada, midia.abrirBanco, autorizar),
       { context: { capacidadeServico: null } },
     );
     return Effect.tryPromise({
@@ -188,7 +196,7 @@ export const criarRouter = (
   };
   const auditoriaServico = criarRotaAuditoriaServico(borda.resolver, executar);
   const empresas = {
-    ...criarRotasEmpresas(autenticada, midia.abrirBanco),
+    ...criarRotasEmpresas(autenticada, midia.abrirBanco, autorizar),
     pacoteVigentePorFato: criarRotaPacoteVigentePorFato(
       definidores.comServico,
       () => null,
@@ -208,11 +216,14 @@ export const criarRouter = (
         new Error("Falha na consulta da empresa selecionada", { cause }),
     });
   const definidorDaSessao = (contexto: ContextoAutenticado) =>
-    criarDefinidores({
-      autenticado: () => Effect.succeed(contexto),
-      chaveApi: () => Effect.succeed(null),
-      servico: borda.resolver.servico,
-    }).autenticada;
+    criarDefinidoresAuditados(
+      {
+        autenticado: () => Effect.succeed(contexto),
+        chaveApi: () => Effect.succeed(null),
+        servico: borda.resolver.servico,
+      },
+      midia.abrirBanco,
+    ).autenticada;
   const lerMidia: Parameters<typeof criarRotasConteudo>[1]["lerMidia"] = (
     contexto,
     arquivoId,
@@ -322,6 +333,7 @@ export const criarRouter = (
   const jornadaConclusao = criarJornadaConclusao(clienteConteudo);
   const progresso = criarRotasProgresso(
     definidores,
+    autorizar,
     criarOperacoesProgresso({
       ...familias.progresso,
       ...configuracaoProgresso,
@@ -358,9 +370,13 @@ export const criarRouter = (
     criarLeitorAtribuicoesRecomendacao(midia.abrirBanco),
     clienteEmpresas,
   );
+  const negarIndexacao = criarNegacaoIndexacao((context) =>
+    createRouterClient(auditoriaServico, { context }),
+  );
   const conteudoPublicacaoServico = criarRotasPublicacaoServico(
     definidores.comServico,
     null,
+    negarIndexacao,
   );
   const publicacao = createRouterClient(conteudoPublicacaoServico, {
     context: { capacidadeServico: null },
@@ -372,11 +388,13 @@ export const criarRouter = (
       privacidadeServico: criarRotasPrivacidadePorFato(
         definidores.comServico,
         () => null,
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       progressoServico: criarRotasProgressoPorFato(
         definidores.comServico,
         () => null,
         (context) => createRouterClient(identidade.vinculoPorFato, { context }),
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       midiaTutorServico: criarRotasMidiaTutorServico(
         definidores.comServico,
@@ -386,6 +404,7 @@ export const criarRouter = (
           catch: (causa) => causa,
         }),
         midia.bucket,
+        negarIndexacao,
       ),
       configuracaoServico: criarRotasConfiguracaoPorFato(
         definidores.comServico,
@@ -398,6 +417,7 @@ export const criarRouter = (
         () => null,
         (context) =>
           createRouterClient(empresas.pacoteVigentePorFato, { context }),
+        (context) => createRouterClient(auditoriaServico, { context }),
       ),
       conteudoPublicacaoServico,
       integracoes: criarRotasIntegracoes(
@@ -449,16 +469,19 @@ export const criarRouter = (
         definidores,
         lerRelatorioPublicado,
       ),
-      tutor: criarRotasTutor(definidores, {
+      tutor: criarRotasTutor(definidores, autorizar, {
         ...familias.tutor,
         fontesAutorizadas: (contexto) =>
           Effect.tryPromise({
             try: (signal) => {
-              const { autenticada } = criarDefinidores({
-                autenticado: () => Effect.succeed(contexto),
-                chaveApi: () => Effect.succeed(null),
-                servico: () => null,
-              });
+              const { autenticada } = criarDefinidoresAuditados(
+                {
+                  autenticado: () => Effect.succeed(contexto),
+                  chaveApi: () => Effect.succeed(null),
+                  servico: () => null,
+                },
+                midia.abrirBanco,
+              );
               const cliente = createRouterClient(
                 criarRotasConteudo(autenticada, {
                   abrirBanco: midia.abrirBanco,
