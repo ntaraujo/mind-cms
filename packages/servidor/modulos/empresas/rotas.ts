@@ -1,5 +1,6 @@
 import {
   contrato,
+  marcaAuditoria,
   empresaIdSchema,
   type ContextoAutenticado,
   type EmpresaId,
@@ -70,7 +71,7 @@ export const criarRotasEmpresas = (
       Effect.runPromise(
         autorizar(
           context,
-          "empresas.existe",
+          contrato.empresas.existe[marcaAuditoria],
           context.papeis.includes("plataforma"),
         ).pipe(
           Effect.andThen(
@@ -85,7 +86,7 @@ export const criarRotasEmpresas = (
       Effect.runPromise(
         autorizar(
           context,
-          "empresas.listar",
+          contrato.empresas.listar[marcaAuditoria],
           context.papeis.includes("plataforma"),
         ).pipe(
           Effect.andThen(
@@ -104,7 +105,7 @@ export const criarRotasEmpresas = (
       return Effect.runPromise(
         autorizar(
           context,
-          "empresas.criar",
+          contrato.empresas.criar[marcaAuditoria],
           context.papeis.includes("plataforma"),
         ).pipe(
           Effect.andThen(
@@ -120,7 +121,7 @@ export const criarRotasEmpresas = (
         Effect.runPromise(
           autorizar(
             context,
-            "empresas.alterarPacote",
+            contrato.empresas.alterarPacote[marcaAuditoria],
             context.papeis.includes("plataforma"),
           ).pipe(
             Effect.andThen(
@@ -136,7 +137,7 @@ export const criarRotasEmpresas = (
         Effect.runPromise(
           autorizar(
             context,
-            "empresas.alterarRetencao",
+            contrato.empresas.alterarRetencao[marcaAuditoria],
             context.papeis.includes("plataforma"),
           ).pipe(
             Effect.andThen(
@@ -152,7 +153,7 @@ export const criarRotasEmpresas = (
         Effect.runPromise(
           autorizar(
             context,
-            "empresas.configuracao",
+            contrato.empresas.configuracao[marcaAuditoria],
             context.papeis.includes("admin") ||
               context.papeis.includes("aluno"),
           ).pipe(
@@ -173,7 +174,7 @@ export const criarRotasEmpresas = (
       Effect.runPromise(
         autorizar(
           context,
-          "empresas.propria",
+          contrato.empresas.propria[marcaAuditoria],
           context.papeis.includes("admin"),
         ).pipe(
           Effect.andThen(

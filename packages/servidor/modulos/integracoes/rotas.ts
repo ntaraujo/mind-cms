@@ -2,6 +2,7 @@ import {
   eventoDominioIdSchema,
   errosSegredoWebhook,
   integracoesContrato,
+  marcaAuditoria,
   integracoesEscoposApi,
   type CredencialGestao,
   type EventoDaEmpresa,
@@ -14,7 +15,10 @@ import {
   type TransacaoComContexto,
 } from "../../src/banco/servico";
 import { sinaisIntegracao } from "./schema";
-import { type criarDefinidores } from "../../src/rotas/contexto";
+import {
+  recusarComAuditoria,
+  type criarDefinidores,
+} from "../../src/rotas/contexto";
 import {
   alterarEventosDestino,
   cadastrarDestino,
@@ -71,13 +75,15 @@ export const criarRotasIntegracoes = (
   };
 
   /** Registra a negação na auditoria e falha com o erro dado. */
-  const negar = <F>(
+  const negar = <F extends Error>(
     credencial: CredencialGestao,
     recurso: string,
     falha: () => F,
-  ) => auditar(credencial, recurso).pipe(Effect.andThen(Effect.fail(falha())));
+  ) => {
+    return recusarComAuditoria(falha(), auditar(credencial, recurso));
+  };
 
-  const exigirPermissao = <F>(
+  const exigirPermissao = <F extends Error>(
     credencial: CredencialGestao,
     escopo: "ler" | "gerenciar",
     recurso: string,
@@ -88,7 +94,7 @@ export const criarRotasIntegracoes = (
       : negar(credencial, recurso, semPermissao);
 
   /** O destino encontrado, ou a negação auditada com `NAO_ENCONTRADO`. */
-  const encontrado = <A, F>(
+  const encontrado = <A, F extends Error>(
     credencial: CredencialGestao,
     recurso: string,
     valor: A | null | undefined,
@@ -122,8 +128,10 @@ export const criarRotasIntegracoes = (
         return Effect.runPromise(
           (context.escopos.includes(integracoesEscoposApi.sinais)
             ? Effect.void
-            : negar(credencial, "integracoes.receberSinal", () =>
-                errors.SEM_PERMISSAO(),
+            : negar(
+                credencial,
+                integracoesContrato.receberSinal[marcaAuditoria].recurso,
+                () => errors.SEM_PERMISSAO(),
               )
           ).pipe(
             Effect.andThen(
@@ -177,7 +185,7 @@ export const criarRotasIntegracoes = (
             exigirPermissao(
               credencial,
               "ler",
-              "integracoes.destinos.listar",
+              integracoesContrato.destinos.listar[marcaAuditoria].recurso,
               () => errors.SEM_PERMISSAO(),
             ).pipe(Effect.andThen(operar(credencial, listarDestinos))),
           ),
@@ -192,7 +200,7 @@ export const criarRotasIntegracoes = (
             exigirPermissao(
               credencial,
               "gerenciar",
-              "integracoes.destinos.cadastrar",
+              integracoesContrato.destinos.cadastrar[marcaAuditoria].recurso,
               () => errors.SEM_PERMISSAO(),
             ).pipe(
               Effect.andThen(
@@ -215,7 +223,9 @@ export const criarRotasIntegracoes = (
             tipo: "sessao",
             contexto: context,
           };
-          const recurso = "integracoes.destinos.rotacionarSegredo";
+          const recurso =
+            integracoesContrato.destinos.rotacionarSegredo[marcaAuditoria]
+              .recurso;
           return Effect.runPromise(
             Effect.gen(function* () {
               yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
@@ -244,7 +254,8 @@ export const criarRotasIntegracoes = (
       ),
       alterarEventos: comSessaoOuChaveApi(r.destinos.alterarEventos).handler(
         ({ context: { credencial }, input, errors }) => {
-          const recurso = "integracoes.destinos.alterarEventos";
+          const recurso =
+            integracoesContrato.destinos.alterarEventos[marcaAuditoria].recurso;
           return Effect.runPromise(
             Effect.gen(function* () {
               yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
@@ -262,7 +273,8 @@ export const criarRotasIntegracoes = (
       ),
       remover: comSessaoOuChaveApi(r.destinos.remover).handler(
         ({ context: { credencial }, input, errors }) => {
-          const recurso = "integracoes.destinos.remover";
+          const recurso =
+            integracoesContrato.destinos.remover[marcaAuditoria].recurso;
           return Effect.runPromise(
             Effect.gen(function* () {
               yield* exigirPermissao(credencial, "gerenciar", recurso, () =>
@@ -281,7 +293,7 @@ export const criarRotasIntegracoes = (
     },
     entregas: comSessaoOuChaveApi(r.entregas).handler(
       ({ context: { credencial }, input, errors }) => {
-        const recurso = "integracoes.entregas";
+        const recurso = integracoesContrato.entregas[marcaAuditoria].recurso;
         return Effect.runPromise(
           Effect.gen(function* () {
             yield* exigirPermissao(credencial, "ler", recurso, () =>

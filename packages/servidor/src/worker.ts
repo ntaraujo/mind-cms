@@ -1,13 +1,12 @@
-import {
-  errosBase,
-  eventoDominioIdSchema,
-  type EventoDominio,
-  type SeloPublico,
-} from "@mind/contrato";
-import { createRouterClient, ORPCError } from "@orpc/server";
+import { type EventoDominio, type SeloPublico } from "@mind/contrato";
+import { createRouterClient } from "@orpc/server";
 import { criarRotasPublicacaoServico } from "../modulos/conteudo/publicacao-servico";
 import { criarRotasMidiaTutorServico } from "../modulos/midia/tutor-servico";
-import { criarDefinidores, criarNegacaoIndexacao } from "./rotas/contexto";
+import {
+  criarAutorizacao,
+  criarDefinidoresInternos,
+  criarNegacaoIndexacao,
+} from "./rotas/contexto";
 import { criarRotaAuditoriaServico } from "../modulos/privacidade/rotas";
 import { criarConsumidorIndexacaoTutor } from "./eventos/tutor";
 import { criarConsumidorNotificacoes } from "./eventos/notificacoes";
@@ -164,11 +163,13 @@ const consumirMensagem = (
                       chaveApi: () => Effect.succeed(null),
                       servico: tentativa.autenticar,
                     };
-                    const { comServico } = criarDefinidores(resolver);
+                    const { comServico } = criarDefinidoresInternos(resolver);
                     const auditoria = criarRotaAuditoriaServico(
                       resolver,
                       (operacao) =>
-                        operacao.pipe(Effect.provideService(ServicoBanco, banco)),
+                        operacao.pipe(
+                          Effect.provideService(ServicoBanco, banco),
+                        ),
                     );
                     const negar = criarNegacaoIndexacao((context) =>
                       createRouterClient(auditoria, { context }),
@@ -276,8 +277,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
     abrirBanco,
     abrirBancoSerializable: abrirBanco,
     selo: {
-      lerSeloPublico: (codigoSelo) =>
-        lerSeloNoBanco(abrirBanco, codigoSelo),
+      lerSeloPublico: (codigoSelo) => lerSeloNoBanco(abrirBanco, codigoSelo),
     },
   } satisfies Parameters<typeof criarRouter>[10]["progresso"];
   const recomendacao = {
@@ -321,38 +321,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
       redefinicaoSenha,
       publicador,
       receptor.receber,
-      (contexto, recurso, permitido) =>
-        permitido
-          ? Effect.void
-          : Effect.scoped(
-              Effect.gen(function* () {
-                const banco = yield* abrirBanco;
-                yield* banco.executar(contexto, (tx) =>
-                  tx.registrarEvento({
-                    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-                    tipo: "auditoria.registro_solicitado",
-                    versao: 1,
-                    empresa: contexto.empresaId,
-                    ocorridoEm: new Date().toISOString(),
-                    payload: {
-                      usuarioId: contexto.usuarioId,
-                      acao: "acesso_negado",
-                      recurso,
-                    },
-                  }),
-                );
-              }),
-            ).pipe(
-              // A falha do registro sobe com a causa original.
-              Effect.mapError(
-                (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
-              ),
-              Effect.andThen(
-                Effect.fail(
-                  new ORPCError("SEM_PERMISSAO", errosBase.SEM_PERMISSAO),
-                ),
-              ),
-            ),
+      criarAutorizacao(abrirBanco),
       (operacao) =>
         Effect.scoped(
           Effect.flatMap(abrirBanco, (banco) =>
@@ -431,7 +400,9 @@ const lerSeloNoBanco = (
   Effect.scoped(
     abrirBanco.pipe(
       Effect.timeout("5 seconds"),
-      Effect.mapError((causa) => new FalhaProgresso({ tipo: "interno", causa })),
+      Effect.mapError(
+        (causa) => new FalhaProgresso({ tipo: "interno", causa }),
+      ),
       Effect.flatMap((banco) => banco.lerSeloPublico(codigoSelo)),
     ),
   );
@@ -552,10 +523,7 @@ const consultarCacheSelo = (request: Request) =>
       ),
     );
     return { cache, guardada };
-  }).pipe(
-    Effect.tapError(registrarFalhaCache),
-    Effect.result,
-  );
+  }).pipe(Effect.tapError(registrarFalhaCache), Effect.result);
 
 /** A imagem da prévia do selo, guardada no cache da borda por um dia. */
 export const atenderImagemSelo = (
@@ -567,7 +535,10 @@ export const atenderImagemSelo = (
   Effect.runPromise(
     Effect.gen(function* () {
       const consulta = yield* consultarCacheSelo(request);
-      if (consulta._tag === "Success" && consulta.success.guardada !== undefined)
+      if (
+        consulta._tag === "Success" &&
+        consulta.success.guardada !== undefined
+      )
         return consulta.success.guardada;
       const leitura = yield* buscarSelo(env, codigoSelo);
       if (leitura.tipo === "nao_encontrado") {

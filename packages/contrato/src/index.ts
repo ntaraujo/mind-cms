@@ -1,3 +1,4 @@
+import type { marcaAuditoria, RequisitoContexto, RotaMarcada } from "./rota";
 import type { ContractRouterClient } from "@orpc/contract";
 
 import { bemEstarContrato } from "./bem-estar";
@@ -73,7 +74,20 @@ export * from "./recomendacao-decisao";
 export * from "./recomendacao-fontes";
 export * from "./rota";
 
-export const contrato = {
+type ArvoreDeRotas = {
+  readonly [nome: string]: RotaMarcada<RequisitoContexto> | ArvoreDeRotas;
+};
+
+type RecursosPorRota<T, Prefixo extends string> = {
+  [K in keyof T & string]: T[K] extends RotaMarcada<RequisitoContexto>
+    ? { readonly [marcaAuditoria]: { readonly recurso: `${Prefixo}${K}` } }
+    : RecursosPorRota<
+        T[K],
+        `${Prefixo}${K extends "configuracaoServico" | "progressoServico" | "privacidadeServico" ? (K extends `${infer Nome}Servico` ? Nome : never) : K}.`
+      >;
+};
+
+const rotas = {
   configuracao: configuracaoContrato,
   configuracaoServico: configuracaoServicoContrato,
   identidade: identidadeContrato,
@@ -97,27 +111,10 @@ export const contrato = {
   eventosAoVivo: eventosAoVivoContrato,
   tutor: tutorContrato,
   qualidadeTutor: qualidadeTutorContrato,
-};
+} satisfies ArvoreDeRotas;
 
+export const contrato = rotas satisfies RecursosPorRota<typeof rotas, "">;
 export type Contrato = typeof contrato;
-
-export const recursosComAuditoriaNaBorda: ReadonlyMap<object, string> = new Map(
-  (
-    [
-      "conteudo",
-      "conteudoGestao",
-      "conteudoVersoes",
-      "eventosAoVivo",
-      "metricas",
-      "midia",
-      "qualidadeTutor",
-    ] as const
-  ).flatMap((grupo) =>
-    Object.entries(contrato[grupo]).map(
-      ([nome, rota]) => [rota, `${grupo}.${nome}`] as const,
-    ),
-  ),
-);
 
 /** O cliente público é inferido do contrato completo. */
 export interface ClienteContrato extends ContractRouterClient<Contrato> {}

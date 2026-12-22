@@ -90,7 +90,8 @@ export const lerBemEstarLigado = (contexto: ContextoBanco) =>
     ),
   );
 
-export const registrarNegacaoMinhaConfiguracao = (
+export const registrarAuditoriaMinhaConfiguracao = (
+  acao: "acesso_negado" | "leitura_sensivel",
   contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
   Effect.gen(function* () {
@@ -106,7 +107,7 @@ export const registrarNegacaoMinhaConfiguracao = (
           tipo: "auditoria.registro_solicitado",
           payload: {
             usuarioId: contexto.usuarioId,
-            acao: "acesso_negado",
+            acao,
             recurso: "configuracao.minhaConfiguracao",
           },
         });

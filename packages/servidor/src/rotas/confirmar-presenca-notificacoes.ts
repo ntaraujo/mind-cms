@@ -8,14 +8,14 @@ import {
   FalhaConfirmacaoPresenca,
   type DependenciasNotificacoes,
 } from "../../modulos/notificacoes/rotas";
-import { criarDefinidoresAuditados } from "./contexto";
+import { criarDefinidores } from "./contexto";
 
 export const criarConfirmarPresencaNotificacoes =
   (
     dependencias: DependenciasAoVivo,
   ): DependenciasNotificacoes["confirmarPresenca"] =>
   (contexto, entrada) => {
-    const definidores = criarDefinidoresAuditados(
+    const definidores = criarDefinidores(
       {
         autenticado: () => Effect.succeed(contexto),
         chaveApi: () => Effect.succeed(null),

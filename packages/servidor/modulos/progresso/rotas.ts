@@ -1,4 +1,8 @@
-import { contrato, type ContextoAutenticado } from "@mind/contrato";
+import {
+  contrato,
+  marcaAuditoria,
+  type ContextoAutenticado,
+} from "@mind/contrato";
 import { ORPCError } from "@orpc/server";
 import { Effect } from "effect";
 
@@ -38,7 +42,10 @@ export const criarRotasProgresso = (
     Effect.runPromise(noContrato(operacao));
   const doAluno = <A>(
     context: ContextoAutenticado,
-    recurso: keyof typeof contrato.progresso,
+    recurso: Exclude<
+      keyof typeof contrato.progresso,
+      "selo" | "minhasReflexoes" | "doAluno"
+    >,
     titular: Pick<ContextoAutenticado, "usuarioId" | "empresaId"> | null,
     operacao: Effect.Effect<A, FalhaProgresso>,
     signal: AbortSignal | undefined,
@@ -46,7 +53,7 @@ export const criarRotasProgresso = (
     Effect.runPromise(
       autorizar(
         context,
-        `progresso.${recurso}`,
+        contrato.progresso[recurso][marcaAuditoria],
         context.papeis.includes("aluno") &&
           (titular === null ||
             (titular.usuarioId === context.usuarioId &&
@@ -56,14 +63,15 @@ export const criarRotasProgresso = (
     );
   const p = contrato.progresso;
   return {
-    matricular: autenticada(p.matricular).handler(({ context, input, signal }) =>
-      doAluno(
-        context,
-        "matricular",
-        null,
-        operacoes.matricular(context, input.cursoId),
-        signal,
-      ),
+    matricular: autenticada(p.matricular).handler(
+      ({ context, input, signal }) =>
+        doAluno(
+          context,
+          "matricular",
+          null,
+          operacoes.matricular(context, input.cursoId),
+          signal,
+        ),
     ),
     meu: autenticada(p.meu).handler(({ context, signal }) =>
       doAluno(context, "meu", null, operacoes.meu(context), signal),
@@ -72,14 +80,15 @@ export const criarRotasProgresso = (
       ({ context, input: { aulaId, ...pagina } }) =>
         executar(operacoes.minhasReflexoes(context, aulaId, pagina)),
     ),
-    paraRecomendacao: autenticada(p.paraRecomendacao).handler(({ context, signal }) =>
-      doAluno(
-        context,
-        "paraRecomendacao",
-        null,
-        operacoes.paraRecomendacao(context),
-        signal,
-      ),
+    paraRecomendacao: autenticada(p.paraRecomendacao).handler(
+      ({ context, signal }) =>
+        doAluno(
+          context,
+          "paraRecomendacao",
+          null,
+          operacoes.paraRecomendacao(context),
+          signal,
+        ),
     ),
     doAluno: autenticada(p.doAluno).handler(({ context, input }) =>
       executar(operacoes.doAluno(context, input.usuarioId)),
@@ -148,7 +157,9 @@ export const criarRotasProgresso = (
         ),
     ),
     selo: publica(p.selo).handler(({ input, signal }) =>
-      Effect.runPromise(noContrato(operacoes.selo(input.codigoSelo)), { signal }),
+      Effect.runPromise(noContrato(operacoes.selo(input.codigoSelo)), {
+        signal,
+      }),
     ),
   };
 };

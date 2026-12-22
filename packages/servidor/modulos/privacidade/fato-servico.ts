@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   FalhaNegacaoAuditada,
   privacidadeServicoContrato,
   type ClienteContrato,
@@ -29,7 +30,13 @@ export const criarRotasPrivacidadePorFato = (
         const auditar = (acao: "acesso_negado" | "leitura_sensivel") =>
           Effect.tryPromise({
             try: () =>
-              registrar({ acao, recurso: "privacidade.marcadorRecomendacao" }),
+              registrar({
+                acao,
+                recurso:
+                  privacidadeServicoContrato.marcadorRecomendacao[
+                    marcaAuditoria
+                  ].recurso,
+              }),
             catch: (causa) => causa,
           });
         const negar = () => {

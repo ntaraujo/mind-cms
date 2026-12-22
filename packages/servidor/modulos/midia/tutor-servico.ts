@@ -1,4 +1,5 @@
 import {
+  marcaAuditoria,
   midiaTutorServicoContrato,
   type PublicacaoAtualAulaParaIndice,
 } from "@mind/contrato";
@@ -32,7 +33,7 @@ export const criarRotasMidiaTutorServico = (
           )
             return yield* negar(
               context,
-              "midiaTutorServico.lerLegenda",
+              midiaTutorServicoContrato.lerLegenda[marcaAuditoria].recurso,
               errors.SEM_PERMISSAO(),
             );
           const { aula, versaoId } = yield* lerPublicacaoAtual;
