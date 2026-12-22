@@ -1171,15 +1171,30 @@ export class EstadoProgresso {
             alvo,
           ]),
         );
+      // O selo aparece para a pessoa e vai no link público, então segue o
+      // formato curto dos selos emitidos (TRL-…), derivado da chave para
+      // continuar o mesmo a cada vez que o mock sobe. O seed faz a mesma conta
+      // (packages/seed/src/certificados.ts), para os selos baterem.
+      const seloDemonstracao = (tipo: "curso" | "jornada", alvo: string) => {
+        let hash = 0x811c9dc5;
+        for (const caractere of chave(tipo, alvo)) {
+          hash ^= caractere.charCodeAt(0);
+          hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+        return `TRL-DEMO-${hash.toString(36).toUpperCase().padStart(7, "0")}`;
+      };
       const jornadas = new Set<CursoCatalogo["base"]["jornadaId"]>();
       for (const { curso, matricula } of semeadas.values()) {
         aluno.matriculas.set(curso.base.id, matricula);
         jornadas.add(curso.base.jornadaId);
         if (matricula.concluidaEm === null) continue;
-        const codigoSelo = chave("curso", curso.base.id);
+        const certificadoId = certificadoIdSchema.parse(
+          chave("curso", curso.base.id),
+        );
+        const codigoSelo = seloDemonstracao("curso", curso.base.id);
         const emitidoEm = matricula.concluidaEm.toISOString();
         aluno.certificados.push({
-          id: certificadoIdSchema.parse(codigoSelo),
+          id: certificadoId,
           tipo: "curso",
           cursoId: curso.base.id,
           codigoSelo,
@@ -1232,10 +1247,13 @@ export class EstadoProgresso {
         }
         if (!todasConcluidas) continue;
         const jornada = yield* this.#jornada(jornadaId);
-        const codigoSelo = chave("jornada", jornadaId);
+        const certificadoId = certificadoIdSchema.parse(
+          chave("jornada", jornadaId),
+        );
+        const codigoSelo = seloDemonstracao("jornada", jornadaId);
         const emitidoEm = ultima.concluidaEm.toISOString();
         aluno.certificados.push({
-          id: certificadoIdSchema.parse(codigoSelo),
+          id: certificadoId,
           tipo: "jornada",
           jornadaId,
           codigoSelo,

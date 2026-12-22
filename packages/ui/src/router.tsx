@@ -4,6 +4,7 @@ import { criarConclusoesAula } from "./componentes/conclusao-aula";
 import { EsqueletoGenerico } from "./componentes/esqueletos";
 import { TelaErro, TelaNaoEncontrada } from "./componentes/estados";
 import { criarTransporte } from "./contrato/cliente";
+import { criarCursosCriados } from "./lib/cursos-criados";
 import { criarFilaProgressoVideo } from "./lib/progresso-video";
 import { routeTree } from "./routeTree.gen";
 
@@ -14,6 +15,7 @@ export const getRouter = () => {
     context: {
       filaProgressoVideo: criarFilaProgressoVideo(),
       conclusoesAula: criarConclusoesAula(),
+      cursosCriados: criarCursosCriados(),
       obterTransporte: () => {
         if (transporte === null) transporte = criarTransporte();
         return transporte;
