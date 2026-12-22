@@ -45,6 +45,7 @@ import {
   lerRevisaoPrioridade,
   lerRegras,
   lerSinais,
+  proximaRevisao,
   registrarPrioridade,
 } from "./repositorio";
 
@@ -465,11 +466,7 @@ export const criarRotasRecomendacao = (
                       )
                         return yield* Effect.fail(errors.CONFLITO());
                       const agora = new Date().toISOString();
-                      const respondidoEm =
-                        revisao === null ||
-                        Date.parse(agora) > Date.parse(revisao)
-                          ? agora
-                          : new Date(Date.parse(revisao) + 1).toISOString();
+                      const respondidoEm = proximaRevisao(revisao, agora);
                       yield* gravarPerfil(tx, context, perfil, respondidoEm);
                       const sinais = yield* lerSinais(tx, context);
                       const decisao = decidirRecomendacao({

@@ -94,6 +94,11 @@ export const lerRevisaoPrioridade = (
       Effect.map(([linha]) => (linha === undefined ? null : linha.calculadaEm)),
     );
 
+export const proximaRevisao = (anterior: string | null, agora: string) =>
+  anterior === null || Date.parse(agora) > Date.parse(anterior)
+    ? agora
+    : new Date(Date.parse(anterior) + 1).toISOString();
+
 export const gravarPerfil = (
   tx: TransacaoComContexto,
   alvo: AlvoRecomendacao,
@@ -161,7 +166,6 @@ export const bloquearPrioridade = (
       );
     return {
       decisao: anterior.decisao,
-      calculadaEm: anterior.calculadaEm,
       revisao: inseridas.length === 1 ? null : anterior.calculadaEm,
     };
   });
@@ -174,10 +178,12 @@ export const registrarPrioridade = (
   calculadaEm: string,
 ) =>
   Effect.gen(function* () {
-    if (Date.parse(anterior.calculadaEm) > Date.parse(calculadaEm)) return null;
     yield* tx.consultas
       .update(recomendacoesCalculadas)
-      .set({ decisao, calculadaEm })
+      .set({
+        decisao,
+        calculadaEm: proximaRevisao(anterior.revisao, calculadaEm),
+      })
       .where(
         and(
           eq(recomendacoesCalculadas.empresaId, alvo.empresaId),
