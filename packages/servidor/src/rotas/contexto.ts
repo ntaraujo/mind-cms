@@ -10,8 +10,13 @@ import type {
   RotaMarcada,
   errosBase,
 } from "@mind/contrato";
-import { implement, type MiddlewareNextFn, type ORPCError } from "@orpc/server";
+import {
+  recursosComAuditoriaNaBorda,
+  eventoDominioIdSchema,
+} from "@mind/contrato";
+import { implement, type MiddlewareNextFn, ORPCError } from "@orpc/server";
 import { Effect } from "effect";
+import type { BancoComContexto } from "../banco/servico";
 
 /**
  * Resolve o contexto da chamada. A falha na resolução é um erro do contrato
@@ -88,7 +93,63 @@ export const exigirSessao =
       ),
     );
 
-export const criarDefinidores = (resolver: ResolvedorContextos) => ({
+export const criarDefinidoresAuditados = (
+  resolver: ResolvedorContextos,
+  abrirBanco: Effect.Effect<BancoComContexto>,
+) =>
+  definir(resolver, (contexto, rota, causa) => {
+    const recurso = recursosComAuditoriaNaBorda.get(rota);
+    if (
+      recurso === undefined ||
+      !(causa instanceof ORPCError) ||
+      causa.code !== "SEM_PERMISSAO"
+    )
+      return Effect.void;
+    const empresaId = contexto.empresaId;
+    const usuarioId = "usuarioId" in contexto ? contexto.usuarioId : null;
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const banco = yield* abrirBanco;
+        yield* banco.executar({ empresaId, usuarioId }, (tx) =>
+          tx.registrarEvento({
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "auditoria.registro_solicitado",
+            versao: 1,
+            empresa: empresaId,
+            ocorridoEm: new Date().toISOString(),
+            payload: { usuarioId, acao: "acesso_negado", recurso },
+          }),
+        );
+      }),
+    ).pipe(
+      Effect.mapError(
+        (cause) => new ORPCError("INTERNAL_SERVER_ERROR", { cause }),
+      ),
+    );
+  });
+
+export const criarDefinidores = (resolver: ResolvedorContextos) =>
+  definir(resolver, (_contexto, rota, cause) =>
+    recursosComAuditoriaNaBorda.has(rota) &&
+    cause instanceof ORPCError &&
+    cause.code === "SEM_PERMISSAO"
+      ? Effect.fail(
+          new ORPCError("INTERNAL_SERVER_ERROR", {
+            cause,
+            message: "Rota sem auditoria configurada",
+          }),
+        )
+      : Effect.void,
+  );
+
+const definir = (
+  resolver: ResolvedorContextos,
+  auditar: (
+    contexto: ContextoAutenticado | ContextoChaveApi,
+    rota: object,
+    causa: unknown,
+  ) => Effect.Effect<void, ORPCError<string, unknown>>,
+) => ({
   comServico: <
     I extends AnySchema,
     O extends AnySchema,
@@ -139,7 +200,9 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
             if (contexto === null) {
               return yield* Effect.fail(errors.NAO_AUTENTICADO());
             }
-            return yield* seguir(() => next({ context: contexto }));
+            return yield* seguir(() => next({ context: contexto })).pipe(
+              Effect.tapError((causa) => auditar(contexto, rota, causa)),
+            );
           }),
         ),
       ),
@@ -161,7 +224,9 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
             if (contexto === null) {
               return yield* Effect.fail(errors.NAO_AUTENTICADO());
             }
-            return yield* seguir(() => next({ context: contexto }));
+            return yield* seguir(() => next({ context: contexto })).pipe(
+              Effect.tapError((causa) => auditar(contexto, rota, causa)),
+            );
           }),
         ),
       ),

@@ -10,8 +10,10 @@
   RotaMarcada,
   errosBase,
 } from "@mind/contrato";
-import { implement } from "@orpc/server";
+import { recursosComAuditoriaNaBorda } from "@mind/contrato";
+import { implement, ORPCError } from "@orpc/server";
 import { Effect } from "effect";
+import type { SaidaEventos } from "./saida";
 
 export interface ResolvedorContextos {
   readonly autenticado: () => ContextoAutenticado | null;
@@ -31,7 +33,49 @@ const seguir = <T>(proximo: () => T | PromiseLike<T>) =>
 
 export type Definidores = ReturnType<typeof criarDefinidores>;
 
-export const criarDefinidores = (resolver: ResolvedorContextos) => ({
+export const criarDefinidoresAuditados = (
+  resolver: ResolvedorContextos,
+  saida: Pick<SaidaEventos, "registrar">,
+) =>
+  definir(resolver, (contexto, rota, causa) =>
+    Effect.sync(() => {
+      const recurso = recursosComAuditoriaNaBorda.get(rota);
+      if (
+        recurso === undefined ||
+        !(causa instanceof ORPCError) ||
+        causa.code !== "SEM_PERMISSAO"
+      )
+        return;
+      const usuarioId = "usuarioId" in contexto ? contexto.usuarioId : null;
+      saida.registrar(contexto.empresaId, new Date(), {
+        tipo: "auditoria.registro_solicitado",
+        payload: { usuarioId, acao: "acesso_negado", recurso },
+      });
+    }),
+  );
+
+export const criarDefinidores = (resolver: ResolvedorContextos) =>
+  definir(resolver, (_contexto, rota, cause) =>
+    recursosComAuditoriaNaBorda.has(rota) &&
+    cause instanceof ORPCError &&
+    cause.code === "SEM_PERMISSAO"
+      ? Effect.fail(
+          new ORPCError("INTERNAL_SERVER_ERROR", {
+            cause,
+            message: "Rota sem auditoria configurada",
+          }),
+        )
+      : Effect.void,
+  );
+
+const definir = (
+  resolver: ResolvedorContextos,
+  auditar: (
+    contexto: ContextoAutenticado | ContextoChaveApi,
+    rota: object,
+    causa: unknown,
+  ) => Effect.Effect<void, ORPCError<string, unknown>>,
+) => ({
   comServico: <
     I extends AnySchema,
     O extends AnySchema,
@@ -82,7 +126,9 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
             if (contexto === null) {
               return yield* Effect.fail(errors.NAO_AUTENTICADO());
             }
-            return yield* seguir(() => next({ context: contexto }));
+            return yield* seguir(() => next({ context: contexto })).pipe(
+              Effect.tapError((causa) => auditar(contexto, rota, causa)),
+            );
           }),
         ),
       ),
@@ -104,7 +150,9 @@ export const criarDefinidores = (resolver: ResolvedorContextos) => ({
             if (contexto === null) {
               return yield* Effect.fail(errors.NAO_AUTENTICADO());
             }
-            return yield* seguir(() => next({ context: contexto }));
+            return yield* seguir(() => next({ context: contexto })).pipe(
+              Effect.tapError((causa) => auditar(contexto, rota, causa)),
+            );
           }),
         ),
       ),

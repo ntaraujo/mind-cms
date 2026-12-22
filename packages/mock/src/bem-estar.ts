@@ -145,6 +145,19 @@ export const criarMockBemEstar = (
   };
 
   const rotas = contrato.bemEstar;
+  const auditar = (
+    contexto: ContextoAutenticado,
+    acao: "leitura_sensivel" | "acesso_negado",
+    recurso: keyof typeof rotas,
+  ) =>
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao,
+        recurso: `bemEstar.${recurso}`,
+      },
+    });
   return {
     minhaEvolucao: autenticada(rotas.minhaEvolucao).handler(
       ({ context, errors }) =>
@@ -159,6 +172,7 @@ export const criarMockBemEstar = (
                 }),
               );
             }
+            auditar(context, "leitura_sensivel", "minhaEvolucao");
             const meus = checkinsDe(context.empresaId, context.usuarioId);
             const ponto = (momento: "inicial" | "final") => {
               const checkin = meus.find(
@@ -177,14 +191,7 @@ export const criarMockBemEstar = (
         Effect.runPromise(
           Effect.gen(function* () {
             if (!context.papeis.includes("admin")) {
-              saida.registrar(context.empresaId, new Date(), {
-                tipo: "auditoria.registro_solicitado",
-                payload: {
-                  usuarioId: context.usuarioId,
-                  acao: "acesso_negado",
-                  recurso: "bemEstar.agregados",
-                },
-              });
+              auditar(context, "acesso_negado", "agregados");
               return yield* Effect.fail(errors.SEM_PERMISSAO());
             }
             if (Date.parse(input.inicio) > Date.parse(input.fim)) {
@@ -195,6 +202,7 @@ export const criarMockBemEstar = (
               );
             }
             const { valor } = yield* lerBemEstarLigado(context);
+            auditar(context, "leitura_sensivel", "agregados");
             if (!valor)
               return agregarBemEstarMock(
                 context.empresaId,
@@ -352,12 +360,14 @@ export const criarMockBemEstar = (
                   return registro;
                 }),
             );
-            if (resultado.estado === "sem_consentimento")
+            if (resultado.estado === "sem_consentimento") {
+              auditar(context, "acesso_negado", "responderCheckin");
               return yield* Effect.fail(
                 errors.SEM_PERMISSAO({
                   message: "O check-in só é guardado com o seu consentimento",
                 }),
               );
+            }
             return resultado.resultado;
           }),
         ),

@@ -8,18 +8,21 @@ import {
   FalhaConfirmacaoPresenca,
   type DependenciasNotificacoes,
 } from "../../modulos/notificacoes/rotas";
-import { criarDefinidores } from "./contexto";
+import { criarDefinidoresAuditados } from "./contexto";
 
 export const criarConfirmarPresencaNotificacoes =
   (
     dependencias: DependenciasAoVivo,
   ): DependenciasNotificacoes["confirmarPresenca"] =>
   (contexto, entrada) => {
-    const definidores = criarDefinidores({
-      autenticado: () => Effect.succeed(contexto),
-      chaveApi: () => Effect.succeed(null),
-      servico: () => null,
-    });
+    const definidores = criarDefinidoresAuditados(
+      {
+        autenticado: () => Effect.succeed(contexto),
+        chaveApi: () => Effect.succeed(null),
+        servico: () => null,
+      },
+      dependencias.banco,
+    );
     const eventos = createRouterClient(
       criarRotasAoVivo(definidores, dependencias),
       { context: { capacidadeServico: null } },
