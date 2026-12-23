@@ -116,6 +116,20 @@ export const criarRotasRecomendacao = (
         return yield* projetarRecomendacao(banco, fontes, contexto, aluno);
       }),
     );
+  const registrarAcesso = (
+    tx: TransacaoComContexto,
+    contexto: ContextoAutenticado,
+    acao: AcaoAuditoria,
+    recurso: `recomendacao.${keyof typeof contrato.recomendacao}`,
+  ) =>
+    tx.registrarEvento({
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      tipo: "auditoria.registro_solicitado",
+      versao: 1,
+      empresa: contexto.empresaId,
+      ocorridoEm: new Date().toISOString(),
+      payload: { usuarioId: contexto.usuarioId, acao, recurso },
+    });
   const auditar = (
     contexto: ContextoAutenticado,
     acao: AcaoAuditoria,
@@ -125,14 +139,7 @@ export const criarRotasRecomendacao = (
       Effect.gen(function* () {
         const banco = yield* abrirBanco;
         yield* banco.executar(contexto, (tx) =>
-          tx.registrarEvento({
-            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-            tipo: "auditoria.registro_solicitado",
-            versao: 1,
-            empresa: contexto.empresaId,
-            ocorridoEm: new Date().toISOString(),
-            payload: { usuarioId: contexto.usuarioId, acao, recurso },
-          }),
+          registrarAcesso(tx, contexto, acao, recurso),
         );
       }),
     );
@@ -208,6 +215,22 @@ export const criarRotasRecomendacao = (
       }),
       errors,
     );
+  /** Só a negativa: quem não é aluno é recusado com o registro. */
+  const recusarSeNaoAluno = (
+    context: ContextoAutenticado,
+    recurso: keyof typeof contrato.recomendacao,
+    errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
+  ) =>
+    context.papeis.includes("aluno")
+      ? Effect.void
+      : recusarComAuditoria(
+          errors.SEM_PERMISSAO(),
+          auditar(
+            context,
+            "acesso_negado",
+            contrato.recomendacao[recurso][marcaAuditoria].recurso,
+          ),
+        );
   const exigirAluno = (
     context: ContextoAutenticado,
     recurso: keyof typeof contrato.recomendacao,
@@ -215,11 +238,7 @@ export const criarRotasRecomendacao = (
   ) =>
     Effect.gen(function* () {
       const politica = contrato.recomendacao[recurso][marcaAuditoria];
-      if (!context.papeis.includes("aluno"))
-        return yield* recusarComAuditoria(
-          errors.SEM_PERMISSAO(),
-          auditar(context, "acesso_negado", politica.recurso),
-        );
+      yield* recusarSeNaoAluno(context, recurso, errors);
       if (
         recurso !== "responderPerfilInicial" &&
         politica.leitura === "dominio"
@@ -282,13 +301,19 @@ export const criarRotasRecomendacao = (
     ),
     perfilInicial: rotas.perfilInicial.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "perfilInicial", errors).pipe(
+        // A leitura sensível entra na transação da própria leitura.
+        recusarSeNaoAluno(context, "perfilInicial", errors).pipe(
           Effect.andThen(
             Effect.scoped(
               Effect.gen(function* () {
                 const banco = yield* abrirBanco;
                 return yield* banco.executar(context, (tx) =>
-                  lerPerfil(tx, context),
+                  registrarAcesso(
+                    tx,
+                    context,
+                    "leitura_sensivel",
+                    contrato.recomendacao.perfilInicial[marcaAuditoria].recurso,
+                  ).pipe(Effect.andThen(lerPerfil(tx, context))),
                 );
               }),
             ).pipe(
