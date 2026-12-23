@@ -1604,12 +1604,34 @@ export const criarMockComUpload = (
                 if (curso === undefined)
                   return yield* Effect.fail(errors.NAO_ENCONTRADO());
                 const limiteVideo = yield* limiteVideoDaSessao;
-                return yield* estado.progressoCurso(
+                const progresso = yield* estado.progressoCurso(
                   context.empresaId,
                   usuario.id,
                   curso,
                   limiteVideo,
                 );
+                const aluno = yield* estado.aluno(
+                  context.empresaId,
+                  usuario.id,
+                );
+                const [certificado] = aluno.certificados.flatMap((item) =>
+                  item.tipo === "curso" && item.cursoId === input.cursoId
+                    ? [item]
+                    : [],
+                );
+                return {
+                  ...progresso,
+                  certificado:
+                    certificado === undefined
+                      ? null
+                      : {
+                          tipo: certificado.tipo,
+                          id: certificado.id,
+                          cursoId: certificado.cursoId,
+                          emitidoEm: certificado.emitidoEm,
+                          codigoSelo: certificado.codigoSelo,
+                        },
+                };
               }),
               { signal },
             ),

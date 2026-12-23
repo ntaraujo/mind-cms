@@ -104,14 +104,17 @@ export const progressoAulaSchema = z.discriminatedUnion("tipo", [
 ]);
 export type ProgressoAula = z.infer<typeof progressoAulaSchema>;
 
+export const certificadoCursoSchema = z.strictObject({
+  tipo: z.literal("curso"),
+  id: certificadoIdSchema,
+  cursoId: cursoIdSchema,
+  emitidoEm: z.iso.datetime(),
+  codigoSelo: z.string().min(1),
+});
+export type CertificadoCurso = z.infer<typeof certificadoCursoSchema>;
+
 export const certificadoSchema = z.discriminatedUnion("tipo", [
-  z.strictObject({
-    tipo: z.literal("curso"),
-    id: certificadoIdSchema,
-    cursoId: cursoIdSchema,
-    emitidoEm: z.iso.datetime(),
-    codigoSelo: z.string().min(1),
-  }),
+  certificadoCursoSchema,
   z.strictObject({
     tipo: z.literal("jornada"),
     id: certificadoIdSchema,
@@ -149,6 +152,15 @@ export const progressoCursoSchema = z.strictObject({
   ultimaAtividadeEm: z.iso.datetime().nullable(),
 });
 export type ProgressoCurso = z.infer<typeof progressoCursoSchema>;
+
+/** O progresso num curso com o certificado dele, que a tela do curso mostra. */
+export const progressoCursoComCertificadoSchema = progressoCursoSchema.extend({
+  /** `null` enquanto o curso não foi concluído. */
+  certificado: certificadoCursoSchema.nullable(),
+});
+export type ProgressoCursoComCertificado = z.infer<
+  typeof progressoCursoComCertificadoSchema
+>;
 
 export const atividadeAulaProgressoSchema = z.strictObject({
   aulaId: aulaIdSchema,
@@ -332,7 +344,7 @@ export const progressoContrato = {
     (base) =>
       base
         .input(z.strictObject({ cursoId: cursoIdSchema }))
-        .output(progressoCursoSchema),
+        .output(progressoCursoComCertificadoSchema),
   ),
   daAula: rotaAutenticada(
     {
