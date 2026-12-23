@@ -98,18 +98,16 @@ export const Route = createFileRoute("/_aluno/aulas/$aulaId")({
           limite: TAMANHO_PAGINA,
           cursor: null,
         }),
-        cliente.conteudo.curso({ cursoId: aula.valor.curso.id }),
         cliente.progresso.doCurso({ cursoId: aula.valor.curso.id }),
       ]),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
-    const [progresso, reflexoes, detalhe, progressoCurso] = leitura.valor;
+    const [progresso, reflexoes, progressoCurso] = leitura.valor;
     return {
       ok: true,
       ...aula.valor,
       sessao,
       progresso,
-      detalhe,
       progressoCurso,
       reflexoes: reflexoes.itens,
     } as const;
@@ -468,7 +466,6 @@ function ConteudoAula({
     proxima,
     progresso: progressoLoader,
     reflexoes,
-    detalhe,
     progressoCurso,
     sessao,
   } = dados;
@@ -529,7 +526,7 @@ function ConteudoAula({
       .map((aula) => aula.aulaId),
   );
   if (concluida) aulasConcluidas.add(aula.id);
-  for (const modulo of detalhe.curso.modulos) {
+  for (const modulo of curso.modulos) {
     for (const { id } of modulo.aulas) {
       if (id === aula.id) continue;
       const estado = estadoDe(id);
@@ -664,7 +661,7 @@ function ConteudoAula({
 
   const sumario = (
     <SumarioCurso
-      curso={detalhe.curso}
+      curso={curso}
       aulasConcluidas={aulasConcluidas}
       aulaAtual={aula.id}
     />
@@ -729,7 +726,7 @@ function ConteudoAula({
         <aside className="hidden self-stretch @2xl/aula:block @[52rem]/aula:order-last">
           <div className="group/sumario sticky top-0 z-30 flex h-dvh items-center @[52rem]/aula:top-6 @[52rem]/aula:h-auto @[52rem]/aula:items-start">
             <FaixaSumario
-              curso={detalhe.curso}
+              curso={curso}
               aulasConcluidas={aulasConcluidas}
               aulaAtual={aula.id}
             />

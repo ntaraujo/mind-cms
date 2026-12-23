@@ -1427,6 +1427,7 @@ export const criarMockComUpload = (
                   curso: {
                     id: curso.base.id,
                     titulo: curso.base.titulo,
+                    modulos: curso.base.modulos,
                     jornada: yield* jornadaDe(curso),
                   },
                   modulo: {

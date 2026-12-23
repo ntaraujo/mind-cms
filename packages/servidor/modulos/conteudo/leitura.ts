@@ -425,7 +425,12 @@ export const leitura = (tx: TransacaoComContexto) => {
         );
         return {
           aula: { id: aulaId, ...dados },
-          curso: { id: curso.id, titulo: curso.titulo, jornada },
+          curso: {
+            id: curso.id,
+            titulo: curso.titulo,
+            modulos: curso.modulos,
+            jornada,
+          },
           modulo,
           anterior: resumo(anterior),
           proxima: resumo(proxima),

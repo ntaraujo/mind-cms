@@ -220,11 +220,10 @@ export type AulaPersistida = z.infer<typeof aulaPersistidaSchema>;
 
 export const aulaComContextoSchema = z.strictObject({
   aula: aulaPublicadaSchema,
-  curso: z.strictObject({
-    id: cursoIdSchema,
-    titulo: z.string().min(1),
-    jornada: jornadaSchema,
-  }),
+  /** O curso da aula com os módulos, para o sumário ao lado da aula. */
+  curso: cursoDetalheSchema
+    .pick({ id: true, titulo: true, modulos: true })
+    .extend({ jornada: jornadaSchema }),
   modulo: z.strictObject({
     id: moduloIdSchema,
     titulo: z.string().min(1),

@@ -14,7 +14,7 @@ export function SumarioCurso({
   aulasConcluidas,
   aulaAtual,
 }: {
-  curso: CursoDetalhe;
+  curso: Pick<CursoDetalhe, "titulo" | "modulos">;
   aulasConcluidas: ReadonlySet<AulaId>;
   aulaAtual: AulaId;
 }) {
@@ -87,7 +87,7 @@ export function FaixaSumario({
   aulasConcluidas,
   aulaAtual,
 }: {
-  curso: CursoDetalhe;
+  curso: Pick<CursoDetalhe, "titulo" | "modulos">;
   aulasConcluidas: ReadonlySet<AulaId>;
   aulaAtual: AulaId;
 }) {
