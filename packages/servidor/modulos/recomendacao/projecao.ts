@@ -8,6 +8,8 @@ import { Cause, Effect } from "effect";
 import {
   FalhaBloqueioBanco,
   type BancoComContexto,
+  type ErroBanco,
+  type TransacaoComContexto,
 } from "../../src/banco/servico";
 import {
   decidirRecomendacao,
@@ -82,15 +84,25 @@ const daFonte = <A>(leitura: Effect.Effect<A, Error>) =>
     ),
   );
 
+/**
+ * O registro que acompanha a leitura, gravado na mesma transação da decisão
+ * (a leitura sensível de quem pediu).
+ */
+export type RegistroDaLeitura = (
+  tx: TransacaoComContexto,
+) => Effect.Effect<void, ErroBanco>;
+
 /** Lê o que Recomendação guarda do aluno e decide sobre as fontes dadas. */
 const decidir = (
   banco: BancoComContexto,
   contexto: ContextoAutenticado,
   aluno: UsuarioId,
   fonte: FonteDecisaoRecomendacao,
+  registrar: RegistroDaLeitura,
 ) =>
   banco.executar(contexto, (tx) =>
     Effect.gen(function* () {
+      yield* registrar(tx);
       const alvo = { empresaId: contexto.empresaId, usuarioId: aluno };
       const [perfil, regras, sinais] = yield* Effect.all([
         lerPerfil(tx, alvo),
@@ -112,10 +124,11 @@ export const projetarRecomendacao = (
   fontes: FontesRecomendacao,
   contexto: ContextoAutenticado,
   aluno: UsuarioId,
+  registrar: RegistroDaLeitura,
 ) =>
   Effect.gen(function* () {
     const fonte = yield* daFonte(fontes.ler(contexto, aluno));
-    const decisao = yield* decidir(banco, contexto, aluno, fonte);
+    const decisao = yield* decidir(banco, contexto, aluno, fonte, registrar);
     return {
       inicio: {
         obrigatorios: decisao.obrigatorios,
@@ -137,9 +150,10 @@ export const projetarOrdemCatalogo = (
   fontes: FontesRecomendacao,
   contexto: ContextoAutenticado,
   aluno: UsuarioId,
+  registrar: RegistroDaLeitura,
 ) =>
   Effect.gen(function* () {
     const fonte = yield* daFonte(fontes.lerDecisao(contexto, aluno));
-    const decisao = yield* decidir(banco, contexto, aluno, fonte);
+    const decisao = yield* decidir(banco, contexto, aluno, fonte, registrar);
     return decisao.catalogo;
   });

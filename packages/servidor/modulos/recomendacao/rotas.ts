@@ -109,11 +109,22 @@ export const criarRotasRecomendacao = (
   const rotas = implement(
     contrato.recomendacao satisfies import("@mind/contrato").RotasComAuditoriaPropria,
   ).use(exigirSessao(resolver));
-  const projetar = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
+  // A leitura sensível de quem pede entra na transação da decisão.
+  const projetar = (
+    contexto: ContextoAutenticado,
+    aluno: UsuarioId,
+    recurso: `recomendacao.${keyof typeof contrato.recomendacao}`,
+  ) =>
     Effect.scoped(
       Effect.gen(function* () {
         const banco = yield* abrirBanco;
-        return yield* projetarRecomendacao(banco, fontes, contexto, aluno);
+        return yield* projetarRecomendacao(
+          banco,
+          fontes,
+          contexto,
+          aluno,
+          (tx) => registrarAcesso(tx, contexto, "leitura_sensivel", recurso),
+        );
       }),
     );
   const registrarAcesso = (
@@ -206,12 +217,7 @@ export const criarRotasRecomendacao = (
             auditar(context, "acesso_negado", "recomendacao.visaoDoAluno"),
           );
         }
-        yield* auditar(
-          context,
-          "leitura_sensivel",
-          "recomendacao.visaoDoAluno",
-        );
-        return yield* projetar(context, aluno);
+        return yield* projetar(context, aluno, "recomendacao.visaoDoAluno");
       }),
       errors,
     );
@@ -250,11 +256,15 @@ export const criarRotasRecomendacao = (
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "inicio", errors).pipe(
+        recusarSeNaoAluno(context, "inicio", errors).pipe(
           Effect.andThen(
             noContrato(
               Effect.gen(function* () {
-                const projecao = yield* projetar(context, context.usuarioId);
+                const projecao = yield* projetar(
+                  context,
+                  context.usuarioId,
+                  "recomendacao.inicio",
+                );
                 const lembreteReflexao = yield* lerLembreteTitular(
                   fontes,
                   context,
@@ -269,7 +279,7 @@ export const criarRotasRecomendacao = (
     ),
     ordemCatalogo: rotas.ordemCatalogo.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "ordemCatalogo", errors).pipe(
+        recusarSeNaoAluno(context, "ordemCatalogo", errors).pipe(
           Effect.andThen(
             noContrato(
               Effect.scoped(
@@ -280,6 +290,13 @@ export const criarRotasRecomendacao = (
                     fontes,
                     context,
                     context.usuarioId,
+                    (tx) =>
+                      registrarAcesso(
+                        tx,
+                        context,
+                        "leitura_sensivel",
+                        "recomendacao.ordemCatalogo",
+                      ),
                   );
                 }),
               ),
