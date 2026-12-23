@@ -43,73 +43,81 @@ export const criarLeiturasRecomendacao = (
     context: { capacidadeServico: null },
   });
 
-  const ler = (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
+  /** O que a decisão lê: catálogo, atribuições e progresso do aluno. */
+  const lerBase = (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
     Effect.gen(function* () {
       const titular =
         contexto.usuarioId === usuarioId && contexto.papeis.includes("aluno");
-      const { catalogo, atribuicoes, dados, proximoEvento } = yield* Effect.all(
-        {
-          catalogo: Effect.tryPromise((signal) =>
-            conteudo.catalogo(undefined, { signal }),
-          ),
-          atribuicoes: titular
-            ? lerAtribuicoes(contexto)
-            : configuracao.administrativa(usuarioId),
-          dados: titular
-            ? progresso.titular()
-            : progresso.administrativa(usuarioId).pipe(
-                Effect.map(({ cursos, aulas }) => ({
-                  matriculas: cursos,
-                  aulas,
-                })),
-              ),
-          proximoEvento: Effect.gen(function* () {
-            const agora = Date.now();
-            const agenda = yield* Effect.tryPromise((signal) =>
-              eventos.agenda({}, { signal }),
-            );
-            const pacoteGlobal = contexto.papeis.includes("plataforma")
-              ? (yield* Effect.tryPromise((signal) =>
-                  empresas.configuracao(undefined, { signal }),
-                )).pacote
-              : null;
-            const candidatos = agenda
-              .filter((evento) => !eventoEncerrado(evento, agora))
-              .sort(
-                (a, b) =>
-                  Date.parse(a.inicio) - Date.parse(b.inicio) ||
-                  a.id.localeCompare(b.id),
-              );
-            for (const evento of candidatos) {
-              if (pacoteGlobal !== null) {
-                const detalhe = yield* Effect.tryPromise((signal) =>
-                  eventos.detalhe({ eventoId: evento.id }, { signal }),
-                );
-                if (!eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes))
-                  continue;
-              }
-              const proximo = {
-                evento,
-                origem: {
-                  camada: "padrao",
-                  definidaPor: "primeiro evento elegível da agenda",
-                  textoVisivel: null,
-                } satisfies Origem,
-              };
-              return proximo;
-            }
-            return null;
-          }),
-        },
-      );
+      const { catalogo, atribuicoes, dados } = yield* Effect.all({
+        catalogo: Effect.tryPromise((signal) =>
+          conteudo.catalogo(undefined, { signal }),
+        ),
+        atribuicoes: titular
+          ? lerAtribuicoes(contexto)
+          : configuracao.administrativa(usuarioId),
+        dados: titular
+          ? progresso.titular()
+          : progresso.administrativa(usuarioId).pipe(
+              Effect.map(({ cursos, aulas }) => ({
+                matriculas: cursos,
+                aulas,
+              })),
+            ),
+      });
       const fontes = projetarFontesRecomendacao(
         catalogo.jornadas,
         atribuicoes,
         dados.matriculas,
       );
+      return { fontes, aulas: dados.aulas };
+    });
+
+  const ler = (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
+    Effect.gen(function* () {
+      const { base, proximoEvento } = yield* Effect.all({
+        base: lerBase(contexto, usuarioId),
+        proximoEvento: Effect.gen(function* () {
+          const agora = Date.now();
+          const agenda = yield* Effect.tryPromise((signal) =>
+            eventos.agenda({}, { signal }),
+          );
+          const pacoteGlobal = contexto.papeis.includes("plataforma")
+            ? (yield* Effect.tryPromise((signal) =>
+                empresas.configuracao(undefined, { signal }),
+              )).pacote
+            : null;
+          const candidatos = agenda
+            .filter((evento) => !eventoEncerrado(evento, agora))
+            .sort(
+              (a, b) =>
+                Date.parse(a.inicio) - Date.parse(b.inicio) ||
+                a.id.localeCompare(b.id),
+            );
+          for (const evento of candidatos) {
+            if (pacoteGlobal !== null) {
+              const detalhe = yield* Effect.tryPromise((signal) =>
+                eventos.detalhe({ eventoId: evento.id }, { signal }),
+              );
+              if (!eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes))
+                continue;
+            }
+            const proximo = {
+              evento,
+              origem: {
+                camada: "padrao",
+                definidaPor: "primeiro evento elegível da agenda",
+                textoVisivel: null,
+              } satisfies Origem,
+            };
+            return proximo;
+          }
+          return null;
+        }),
+      });
+      const { fontes, aulas } = base;
       const { cursos, concluidos } = fontes;
       const visiveis = new Set(cursos.map(({ cursoId }) => cursoId));
-      const atividades = dados.aulas.filter(
+      const atividades = aulas.filter(
         ({ cursoId }) => visiveis.has(cursoId) && !concluidos.has(cursoId),
       );
       const cursosRecentes = [
@@ -162,6 +170,8 @@ export const criarLeiturasRecomendacao = (
     });
   return {
     ler,
+    lerDecisao: (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
+      lerBase(contexto, usuarioId).pipe(Effect.map(({ fontes }) => fontes)),
     alunoAtivo: (usuarioId: UsuarioId) =>
       Effect.tryPromise((signal) =>
         identidade.alunoPertenceAMinhaEmpresa({ usuarioId }, { signal }),

@@ -31,6 +31,7 @@ import {
 } from "@mind/contrato";
 import {
   lerLembreteTitular,
+  projetarOrdemCatalogo,
   projetarRecomendacao,
   type FontesRecomendacao,
 } from "./projecao";
@@ -248,9 +249,21 @@ export const criarRotasRecomendacao = (
       Effect.runPromise(
         exigirAluno(context, "ordemCatalogo", errors).pipe(
           Effect.andThen(
-            noContrato(projetar(context, context.usuarioId), errors),
+            noContrato(
+              Effect.scoped(
+                Effect.gen(function* () {
+                  const banco = yield* abrirBanco;
+                  return yield* projetarOrdemCatalogo(
+                    banco,
+                    fontes,
+                    context,
+                    context.usuarioId,
+                  );
+                }),
+              ),
+              errors,
+            ),
           ),
-          Effect.map((projecao) => projecao.ordem),
         ),
       ),
     ),

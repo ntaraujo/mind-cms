@@ -389,6 +389,7 @@ const atenderRequisicao = (request: Request, env: WorkerEnv) => {
             ),
           fontes: {
             ler: leituras.ler,
+            lerDecisao: leituras.lerDecisao,
             alunoAtivo: (_ator, usuarioId) => leituras.alunoAtivo(usuarioId),
             lerLembreteTitular,
           },
