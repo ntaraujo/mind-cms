@@ -20,6 +20,11 @@ export interface DependenciasLeituraProgresso {
     contexto: ContextoAutenticado,
     cursoId: CursoId,
   ) => Effect.Effect<CursoPublicadoProgresso, FalhaProgresso>;
+  /** Vários cursos publicados numa leitura só, na ordem pedida. */
+  readonly cursos: (
+    contexto: ContextoAutenticado,
+    cursosIds: readonly CursoId[],
+  ) => Effect.Effect<readonly CursoPublicadoProgresso[], FalhaProgresso>;
   readonly limiteVideo: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaProgresso>;

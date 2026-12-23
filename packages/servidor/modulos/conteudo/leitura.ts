@@ -5,6 +5,7 @@ import type {
   ContextoAutenticado,
   CursoDetalhe,
   CursoId,
+  CursoPublicadoProgresso,
   DocumentoApoioId,
   FiltroCurso,
   Jornada,
@@ -56,7 +57,11 @@ export const prepararEscopoConteudo = (
 export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
-    filtro: FiltroCurso | { readonly jornadaId: JornadaId } | null,
+    filtro:
+      | FiltroCurso
+      | { readonly jornadaId: JornadaId }
+      | { readonly cursosIds: readonly CursoId[] }
+      | null,
   ) => {
     const condicao =
       filtro === null
@@ -65,21 +70,29 @@ export const leitura = (tx: TransacaoComContexto) => {
           ? eq(cursosPublicados.id, filtro.cursoId)
           : "jornadaId" in filtro
             ? eq(jornadasConteudo.id, filtro.jornadaId)
-            : eq(
-                cursosPublicados.id,
-                db
-                  .select({ cursoId: modulosPublicados.cursoId })
-                  .from(modulosPublicados)
-                  .innerJoin(
-                    aulasTopologiaPublicada,
-                    eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
-                  )
-                  .innerJoin(
-                    aulasPublicadas,
-                    eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
-                  )
-                  .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
-              );
+            : "cursosIds" in filtro
+              ? inArray(cursosPublicados.id, [...filtro.cursosIds])
+              : eq(
+                  cursosPublicados.id,
+                  db
+                    .select({ cursoId: modulosPublicados.cursoId })
+                    .from(modulosPublicados)
+                    .innerJoin(
+                      aulasTopologiaPublicada,
+                      eq(
+                        aulasTopologiaPublicada.moduloId,
+                        modulosPublicados.id,
+                      ),
+                    )
+                    .innerJoin(
+                      aulasPublicadas,
+                      eq(
+                        aulasPublicadas.aulaId,
+                        aulasTopologiaPublicada.aulaId,
+                      ),
+                    )
+                    .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
+                );
 
     return db
       .select({
@@ -348,6 +361,33 @@ export const leitura = (tx: TransacaoComContexto) => {
           "cursoId" in filtro ? filtro.cursoId : filtro.aulaId,
         );
         return { curso, jornada };
+      }),
+    cursosParaProgresso: (cursosIds: readonly CursoId[]) =>
+      Effect.gen(function* () {
+        const montados = montar(yield* linhasDoCatalogo({ cursosIds }));
+        // Cada curso pedido tem de estar visível, como numa leitura de `curso`.
+        return yield* Effect.forEach(cursosIds, (cursoId) =>
+          Effect.gen(function* () {
+            const { curso } = yield* exigirLinha(
+              montados.filter((item) => item.curso.id === cursoId),
+              "curso",
+              cursoId,
+            );
+            return {
+              id: curso.id,
+              jornadaId: curso.jornadaId,
+              titulo: curso.titulo,
+              aulas: curso.modulos.flatMap((modulo) =>
+                modulo.aulas.map(
+                  ({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
+                    tipo === "video"
+                      ? { id, tipo, duracaoMinutos, duracaoSegundos }
+                      : { id, tipo, duracaoMinutos },
+                ),
+              ),
+            } satisfies CursoPublicadoProgresso;
+          }),
+        );
       }),
     aula: (aulaId: AulaId) =>
       Effect.gen(function* () {

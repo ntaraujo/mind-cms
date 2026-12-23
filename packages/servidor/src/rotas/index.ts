@@ -112,6 +112,7 @@ export const criarRouter = (
       | "origemAula"
       | "verificarVinculo"
       | "curso"
+      | "cursos"
       | "aulaPublicada"
     >;
     readonly recomendacao: (

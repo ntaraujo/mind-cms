@@ -26,7 +26,11 @@ export interface DependenciasMeuProgresso extends DependenciasLeituraProgresso {
 }
 
 export const criarLerMeuProgresso =
-  ({ abrirBanco, curso, configuracaoMeuProgresso }: DependenciasMeuProgresso) =>
+  ({
+    abrirBanco,
+    cursos: lerCursos,
+    configuracaoMeuProgresso,
+  }: DependenciasMeuProgresso) =>
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -42,14 +46,16 @@ export const criarLerMeuProgresso =
             const aulas = yield* repo.listarAulas();
             const metas = yield* repo.lerMeta();
             const registrosCertificados = yield* repo.listarCertificados();
-            const publicados = yield* Effect.forEach(matriculas, (matricula) =>
-              curso(contexto, matricula.cursoId).pipe(
-                Effect.timeout("5 seconds"),
-                Effect.mapError((causa) =>
-                  causa instanceof FalhaProgresso
-                    ? causa
-                    : new FalhaProgresso({ tipo: "interno", causa }),
-                ),
+            // Os cursos das matrículas numa leitura só do Conteúdo.
+            const publicados = yield* lerCursos(
+              contexto,
+              matriculas.map(({ cursoId }) => cursoId),
+            ).pipe(
+              Effect.timeout("5 seconds"),
+              Effect.mapError((causa) =>
+                causa instanceof FalhaProgresso
+                  ? causa
+                  : new FalhaProgresso({ tipo: "interno", causa }),
               ),
             );
             const cursos = publicados.map((publicado) =>

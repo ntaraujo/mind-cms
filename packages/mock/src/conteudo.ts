@@ -12,6 +12,7 @@ import {
   type ContextoAutenticado,
   type EmpresaId,
   type CursoId,
+  type CursoPublicadoProgresso,
   type JornadaComCursos,
   type ModuloEditor,
   type ModuloId,
@@ -154,6 +155,35 @@ export const criarLeiturasMockConteudo = (
               cursos,
             };
           }),
+        ),
+    ),
+    cursosParaProgresso: autenticada(rotas.cursosParaProgresso).handler(
+      ({ input, context, errors, signal }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const visiveis = yield* cursosVisiveis(context, errors);
+            return yield* Effect.forEach(input.cursosIds, (cursoId) =>
+              exigir(
+                visiveis.find(({ base }) => base.id === cursoId),
+                errors,
+              ).pipe(
+                Effect.map(({ base }): CursoPublicadoProgresso => ({
+                  id: base.id,
+                  jornadaId: base.jornadaId,
+                  titulo: base.titulo,
+                  aulas: base.modulos.flatMap((modulo) =>
+                    modulo.aulas.map(
+                      ({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
+                        tipo === "video"
+                          ? { id, tipo, duracaoMinutos, duracaoSegundos }
+                          : { id, tipo, duracaoMinutos },
+                    ),
+                  ),
+                })),
+              ),
+            );
+          }).pipe(Effect.timeout("10 seconds")),
+          { signal },
         ),
     ),
     curso: autenticada(rotas.curso).handler(

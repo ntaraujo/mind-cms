@@ -17,14 +17,14 @@ export interface DependenciasAdministracaoProgresso {
     contexto: ContextoAutenticado,
     alvo: UsuarioId,
   ) => Effect.Effect<boolean, FalhaProgresso>;
-  readonly curso: DependenciasLeituraProgresso["curso"];
+  readonly cursos: DependenciasLeituraProgresso["cursos"];
 }
 
 export const criarLerProgressoAdmin =
   ({
     abrirBanco,
     verificarVinculo,
-    curso,
+    cursos: lerCursos,
   }: DependenciasAdministracaoProgresso) =>
   (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
     Effect.scoped(
@@ -91,12 +91,22 @@ export const criarLerProgressoAdmin =
                   eq(aulas.usuarioId, usuarioId),
                 ),
               );
+            // Os cursos das matrículas numa leitura só do Conteúdo.
+            const publicados = yield* lerCursos(
+              contexto,
+              inscricoes.map(({ cursoId }) => cursoId),
+            ).pipe(Effect.timeout("5 seconds"));
             const cursos = yield* Effect.forEach(inscricoes, (matricula) =>
               Effect.gen(function* () {
-                const publicado = yield* curso(
-                  contexto,
-                  matricula.cursoId,
-                ).pipe(Effect.timeout("5 seconds"));
+                const publicado = publicados.find(
+                  ({ id }) => id === matricula.cursoId,
+                );
+                if (publicado === undefined) {
+                  return yield* new FalhaProgresso({
+                    tipo: "nao_encontrado",
+                    causa: new Error("Curso publicado da matrícula ausente"),
+                  });
+                }
                 const atividades = registros.filter(
                   (item) =>
                     item.cursoId === matricula.cursoId &&
