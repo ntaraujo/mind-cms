@@ -93,14 +93,22 @@ export const criarLeiturasRecomendacao = (
                 Date.parse(a.inicio) - Date.parse(b.inicio) ||
                 a.id.localeCompare(b.id),
             );
+          // Na visão da plataforma, o pacote da empresa decide pelo detalhe
+          // de cada encontro: a agenda detalhada traz todos num pedido só.
+          const noPacote =
+            pacoteGlobal === null
+              ? null
+              : new Set(
+                  (yield* Effect.tryPromise((signal) =>
+                    eventos.agendaDetalhada({}, { signal }),
+                  ))
+                    .filter((detalhe) =>
+                      eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes),
+                    )
+                    .map(({ id }) => id),
+                );
           for (const evento of candidatos) {
-            if (pacoteGlobal !== null) {
-              const detalhe = yield* Effect.tryPromise((signal) =>
-                eventos.detalhe({ eventoId: evento.id }, { signal }),
-              );
-              if (!eventoNoPacote(pacoteGlobal, detalhe, detalhe.sessoes))
-                continue;
-            }
+            if (noPacote !== null && !noPacote.has(evento.id)) continue;
             const proximo = {
               evento,
               origem: {

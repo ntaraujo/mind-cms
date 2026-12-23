@@ -950,12 +950,11 @@ export const criarMockComUpload = (
      */
     const agendaFutura = (agora: Date) =>
       Effect.gen(function* () {
-        const resumos = yield* chamar(() => clienteEventosAoVivo.agenda({}));
-        const agenda: AgendaFutura = yield* Effect.forEach(
-          resumos.filter((resumo) => !eventoEncerrado(resumo, agora.getTime())),
-          (resumo) =>
-            chamar(() => clienteEventosAoVivo.detalhe({ eventoId: resumo.id })),
-          { concurrency: "unbounded" },
+        const detalhes = yield* chamar(() =>
+          clienteEventosAoVivo.agendaDetalhada({}),
+        );
+        const agenda: AgendaFutura = detalhes.filter(
+          (evento) => !eventoEncerrado(evento, agora.getTime()),
         );
         return agenda;
       });
