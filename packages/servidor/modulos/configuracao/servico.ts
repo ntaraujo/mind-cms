@@ -90,8 +90,27 @@ export const lerBemEstarLigado = (contexto: ContextoBanco) =>
     ),
   );
 
-export const registrarAuditoriaMinhaConfiguracao = (
+const auditarMinhaConfiguracao = (
+  transacao: TransacaoComContexto,
   acao: "acesso_negado" | "leitura_sensivel",
+  contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
+  agora: number,
+) =>
+  transacao.registrarEvento({
+    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+    versao: 1,
+    empresa: contexto.empresaId,
+    ocorridoEm: new Date(agora).toISOString(),
+    tipo: "auditoria.registro_solicitado",
+    payload: {
+      usuarioId: contexto.usuarioId,
+      acao,
+      recurso: "configuracao.minhaConfiguracao",
+    },
+  });
+
+/** A negativa fica registrada sozinha: não há leitura para acompanhá-la. */
+export const registrarNegativaMinhaConfiguracao = (
   contexto: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
   Effect.gen(function* () {
@@ -99,22 +118,17 @@ export const registrarAuditoriaMinhaConfiguracao = (
     yield* banco.executar(contexto, (transacao) =>
       Effect.gen(function* () {
         const agora = yield* Clock.currentTimeMillis;
-        yield* transacao.registrarEvento({
-          id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-          versao: 1,
-          empresa: contexto.empresaId,
-          ocorridoEm: new Date(agora).toISOString(),
-          tipo: "auditoria.registro_solicitado",
-          payload: {
-            usuarioId: contexto.usuarioId,
-            acao,
-            recurso: "configuracao.minhaConfiguracao",
-          },
-        });
+        yield* auditarMinhaConfiguracao(
+          transacao,
+          "acesso_negado",
+          contexto,
+          agora,
+        );
       }),
     );
   });
 
+/** A leitura sensível e o registro dela entram na mesma transação. */
 export const lerMinhaConfiguracao = (
   credencial: Pick<ContextoAutenticado, "empresaId" | "usuarioId">,
 ) =>
@@ -123,6 +137,12 @@ export const lerMinhaConfiguracao = (
     return yield* banco.executar(credencial, (transacao) =>
       Effect.gen(function* () {
         const agora = yield* Clock.currentTimeMillis;
+        yield* auditarMinhaConfiguracao(
+          transacao,
+          "leitura_sensivel",
+          credencial,
+          agora,
+        );
         const alvos = alvosDaConfiguracao(
           contextoMinhaConfiguracao(credencial),
         );

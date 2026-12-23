@@ -108,7 +108,11 @@ export const criarRotasNotificacoes = (
         rodar(
           encontrada(
             comPrazo(
-              repositorio.marcarLida(context, input.notificacaoId, false),
+              repositorio.marcarLida(
+                context,
+                input.notificacaoId,
+                "marcarLida",
+              ),
             ),
             () => errors.NAO_ENCONTRADO(),
           ),
@@ -179,7 +183,11 @@ export const criarRotasNotificacoes = (
             }
             return yield* encontrada(
               comPrazo(
-                repositorio.marcarLida(context, input.notificacaoId, true),
+                repositorio.marcarLida(
+                  context,
+                  input.notificacaoId,
+                  "acaoRapida",
+                ),
               ),
               () => errors.NAO_ENCONTRADO(),
             );

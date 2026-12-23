@@ -31,6 +31,7 @@ import {
 } from "@mind/contrato";
 import {
   lerLembreteTitular,
+  projetarOrdemCatalogo,
   projetarRecomendacao,
   type FontesRecomendacao,
 } from "./projecao";
@@ -91,7 +92,7 @@ export interface DependenciasRecomendacao {
 
 /** Os erros que o contrato de Recomendação declara. */
 type ErrosRecomendacao = ORPCErrorConstructorMap<
-  (typeof contrato.recomendacao.inicioDoAluno)["~orpc"]["errorMap"]
+  (typeof contrato.recomendacao.visaoDoAluno)["~orpc"]["errorMap"]
 >;
 
 export const criarRotasRecomendacao = (
@@ -108,13 +109,38 @@ export const criarRotasRecomendacao = (
   const rotas = implement(
     contrato.recomendacao satisfies import("@mind/contrato").RotasComAuditoriaPropria,
   ).use(exigirSessao(resolver));
-  const projetar = (contexto: ContextoAutenticado, aluno: UsuarioId) =>
+  // A leitura sensível de quem pede entra na transação da decisão.
+  const projetar = (
+    contexto: ContextoAutenticado,
+    aluno: UsuarioId,
+    recurso: `recomendacao.${keyof typeof contrato.recomendacao}`,
+  ) =>
     Effect.scoped(
       Effect.gen(function* () {
         const banco = yield* abrirBanco;
-        return yield* projetarRecomendacao(banco, fontes, contexto, aluno);
+        return yield* projetarRecomendacao(
+          banco,
+          fontes,
+          contexto,
+          aluno,
+          (tx) => registrarAcesso(tx, contexto, "leitura_sensivel", recurso),
+        );
       }),
     );
+  const registrarAcesso = (
+    tx: TransacaoComContexto,
+    contexto: ContextoAutenticado,
+    acao: AcaoAuditoria,
+    recurso: `recomendacao.${keyof typeof contrato.recomendacao}`,
+  ) =>
+    tx.registrarEvento({
+      id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+      tipo: "auditoria.registro_solicitado",
+      versao: 1,
+      empresa: contexto.empresaId,
+      ocorridoEm: new Date().toISOString(),
+      payload: { usuarioId: contexto.usuarioId, acao, recurso },
+    });
   const auditar = (
     contexto: ContextoAutenticado,
     acao: AcaoAuditoria,
@@ -124,14 +150,7 @@ export const criarRotasRecomendacao = (
       Effect.gen(function* () {
         const banco = yield* abrirBanco;
         yield* banco.executar(contexto, (tx) =>
-          tx.registrarEvento({
-            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
-            tipo: "auditoria.registro_solicitado",
-            versao: 1,
-            empresa: contexto.empresaId,
-            ocorridoEm: new Date().toISOString(),
-            payload: { usuarioId: contexto.usuarioId, acao, recurso },
-          }),
+          registrarAcesso(tx, contexto, acao, recurso),
         );
       }),
     );
@@ -174,12 +193,11 @@ export const criarRotasRecomendacao = (
     );
   /**
    * A leitura de outro aluno: só admin ou plataforma, só aluno ativo da
-   * empresa; a negação e a leitura ficam auditadas.
+   * empresa; a negação e a leitura ficam auditadas, uma vez por leitura.
    */
   const projetarOutroAluno = (
     context: ContextoAutenticado,
     aluno: UsuarioId,
-    recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
     errors: ErrosRecomendacao,
   ) =>
     noContrato(
@@ -190,20 +208,35 @@ export const criarRotasRecomendacao = (
         ) {
           return yield* recusarComAuditoria(
             errors.SEM_PERMISSAO(),
-            auditar(context, "acesso_negado", recurso),
+            auditar(context, "acesso_negado", "recomendacao.visaoDoAluno"),
           );
         }
         if (!(yield* alunoAtivo(context, aluno))) {
           return yield* recusarComAuditoria(
             errors.NAO_ENCONTRADO(),
-            auditar(context, "acesso_negado", recurso),
+            auditar(context, "acesso_negado", "recomendacao.visaoDoAluno"),
           );
         }
-        yield* auditar(context, "leitura_sensivel", recurso);
-        return yield* projetar(context, aluno);
+        return yield* projetar(context, aluno, "recomendacao.visaoDoAluno");
       }),
       errors,
     );
+  /** Só a negativa: quem não é aluno é recusado com o registro. */
+  const recusarSeNaoAluno = (
+    context: ContextoAutenticado,
+    recurso: keyof typeof contrato.recomendacao,
+    errors: Pick<ErrosRecomendacao, "SEM_PERMISSAO">,
+  ) =>
+    context.papeis.includes("aluno")
+      ? Effect.void
+      : recusarComAuditoria(
+          errors.SEM_PERMISSAO(),
+          auditar(
+            context,
+            "acesso_negado",
+            contrato.recomendacao[recurso][marcaAuditoria].recurso,
+          ),
+        );
   const exigirAluno = (
     context: ContextoAutenticado,
     recurso: keyof typeof contrato.recomendacao,
@@ -211,11 +244,7 @@ export const criarRotasRecomendacao = (
   ) =>
     Effect.gen(function* () {
       const politica = contrato.recomendacao[recurso][marcaAuditoria];
-      if (!context.papeis.includes("aluno"))
-        return yield* recusarComAuditoria(
-          errors.SEM_PERMISSAO(),
-          auditar(context, "acesso_negado", politica.recurso),
-        );
+      yield* recusarSeNaoAluno(context, recurso, errors);
       if (
         recurso !== "responderPerfilInicial" &&
         politica.leitura === "dominio"
@@ -227,11 +256,15 @@ export const criarRotasRecomendacao = (
   return {
     inicio: rotas.inicio.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "inicio", errors).pipe(
+        recusarSeNaoAluno(context, "inicio", errors).pipe(
           Effect.andThen(
             noContrato(
               Effect.gen(function* () {
-                const projecao = yield* projetar(context, context.usuarioId);
+                const projecao = yield* projetar(
+                  context,
+                  context.usuarioId,
+                  "recomendacao.inicio",
+                );
                 const lembreteReflexao = yield* lerLembreteTitular(
                   fontes,
                   context,
@@ -246,44 +279,58 @@ export const criarRotasRecomendacao = (
     ),
     ordemCatalogo: rotas.ordemCatalogo.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "ordemCatalogo", errors).pipe(
+        recusarSeNaoAluno(context, "ordemCatalogo", errors).pipe(
           Effect.andThen(
-            noContrato(projetar(context, context.usuarioId), errors),
+            noContrato(
+              Effect.scoped(
+                Effect.gen(function* () {
+                  const banco = yield* abrirBanco;
+                  return yield* projetarOrdemCatalogo(
+                    banco,
+                    fontes,
+                    context,
+                    context.usuarioId,
+                    (tx) =>
+                      registrarAcesso(
+                        tx,
+                        context,
+                        "leitura_sensivel",
+                        "recomendacao.ordemCatalogo",
+                      ),
+                  );
+                }),
+              ),
+              errors,
+            ),
           ),
-          Effect.map((projecao) => projecao.ordem),
         ),
       ),
     ),
-    inicioDoAluno: rotas.inicioDoAluno.handler(({ context, input, errors }) =>
+    visaoDoAluno: rotas.visaoDoAluno.handler(({ context, input, errors }) =>
       Effect.runPromise(
-        projetarOutroAluno(
-          context,
-          input.usuarioId,
-          "recomendacao.inicioDoAluno",
-          errors,
-        ).pipe(Effect.map((projecao) => projecao.inicio)),
-      ),
-    ),
-    ordemCatalogoDoAluno: rotas.ordemCatalogoDoAluno.handler(
-      ({ context, input, errors }) =>
-        Effect.runPromise(
-          projetarOutroAluno(
-            context,
-            input.usuarioId,
-            "recomendacao.ordemCatalogoDoAluno",
-            errors,
-          ).pipe(Effect.map((projecao) => projecao.ordem)),
+        projetarOutroAluno(context, input.usuarioId, errors).pipe(
+          Effect.map((projecao) => ({
+            inicio: projecao.inicio,
+            ordem: projecao.ordem,
+          })),
         ),
+      ),
     ),
     perfilInicial: rotas.perfilInicial.handler(({ context, errors }) =>
       Effect.runPromise(
-        exigirAluno(context, "perfilInicial", errors).pipe(
+        // A leitura sensível entra na transação da própria leitura.
+        recusarSeNaoAluno(context, "perfilInicial", errors).pipe(
           Effect.andThen(
             Effect.scoped(
               Effect.gen(function* () {
                 const banco = yield* abrirBanco;
                 return yield* banco.executar(context, (tx) =>
-                  lerPerfil(tx, context),
+                  registrarAcesso(
+                    tx,
+                    context,
+                    "leitura_sensivel",
+                    contrato.recomendacao.perfilInicial[marcaAuditoria].recurso,
+                  ).pipe(Effect.andThen(lerPerfil(tx, context))),
                 );
               }),
             ).pipe(

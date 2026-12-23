@@ -11,14 +11,14 @@ import {
   type UsuarioId,
 } from "@mind/contrato";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
-import { Context, Data, Effect, Option, Ref } from "effect";
+import { Context, Data, Effect, Option, Ref, Scope } from "effect";
 import {
   isSqlError,
   type LockTimeoutError,
   type SqlError,
 } from "effect/sql/SqlError";
 import * as Redacted from "effect/Redacted";
-import { and, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors";
 
 import { criarLeituraPublicaSelo } from "../../modulos/progresso/selo";
@@ -319,34 +319,110 @@ export class ServicoBanco extends Context.Service<
   BancoComContexto
 >()("@mind/servidor/banco") {}
 
+/**
+ * O pool de conexões do banco, aberto e fechado pelo escopo de quem chama.
+ * Abrir uma conexão (TCP, autenticação e início de sessão) é a parte mais
+ * cara do acesso ao banco em CPU: quem faz várias transações no mesmo
+ * atendimento abre o pool uma vez e monta sobre ele quantos serviços quiser.
+ */
+export const abrirConexoesBanco = (url: string) =>
+  Drizzle.Postgres(Effect.succeed(Redacted.make(url)), {
+    client: { prepare: false },
+  });
+
+/** A marca da transação aberta por um serviço de banco montado. */
+interface TransacaoDoServico {
+  readonly _: unique symbol;
+}
+
+let servicosMontados = 0;
+
 export const criarServicoBanco = (
   url: string,
   publicador: PublicadorEventos,
   receber: ReceptorDesfecho,
   armar: Despertador,
 ) =>
-  Effect.gen(function* () {
-    const db = yield* Drizzle.Postgres(Effect.succeed(Redacted.make(url)), {
-      client: { prepare: false },
-    });
+  Effect.flatMap(abrirConexoesBanco(url), (db) =>
+    montarServicoBanco(db, null, publicador, receber, armar),
+  );
+
+/**
+ * O serviço de banco sobre um pool já aberto. Cada serviço montado se
+ * comporta como se tivesse o próprio pool: a transação de um serviço nunca
+ * vira savepoint da transação de outro (cada uma toma a própria conexão), e
+ * só a transação aberta pelo próprio serviço conta como transação ambiente.
+ *
+ * O pool é aberto por escopo. Com `escopoDoPool`, toda transação dos
+ * serviços montados toma conexão do pool desse escopo (o da requisição, por
+ * exemplo), e o corpo da transação continua no escopo de quem a pediu. Sem
+ * ele, o pool é o do escopo de quem pede a transação, como em
+ * `criarServicoBanco`.
+ */
+export const montarServicoBanco = (
+  db: BancoPg,
+  escopoDoPool: Scope.Scope | null,
+  publicador: PublicadorEventos,
+  receber: ReceptorDesfecho,
+  armar: Despertador,
+) =>
+  Effect.sync(() => {
+    const transacaoDoServico = Context.Service<TransacaoDoServico, true>(
+      `@mind/servidor/banco/transacao/${servicosMontados++}`,
+    );
+    const foraDeOutraTransacao = <A, E, R>(efeito: Effect.Effect<A, E, R>) =>
+      Effect.withFiber((fiber) => {
+        const semOutraTransacao = Context.omit(db.$client.transactionService)(
+          fiber.context,
+        );
+        return Effect.provideContext(
+          efeito,
+          escopoDoPool === null
+            ? semOutraTransacao
+            : Context.add(semOutraTransacao, Scope.Scope, escopoDoPool),
+        );
+      });
+    const noEscopoDe =
+      (chamador: Context.Context<never>) =>
+      <A, E, R>(efeito: Effect.Effect<A, E, R>) =>
+        Effect.withFiber((fiber) => {
+          const escopo = Context.getOption(chamador, Scope.Scope);
+          return Effect.provideContext(
+            efeito,
+            Option.isSome(escopo)
+              ? Context.add(fiber.context, Scope.Scope, escopo.value)
+              : Context.omit(Scope.Scope)(fiber.context),
+          );
+        });
 
     type ResultadoNivel<A> = {
       readonly valor: A;
       readonly eventos: ReadonlyArray<FatoParaPublicacao>;
     };
 
+    /**
+     * O contexto de RLS da transação. No primeiro nível, o mesmo comando
+     * limita a espera por bloqueio: uma ida ao banco a menos por transação.
+     */
     const aplicarContexto = (
       tx: TransacaoPg,
       escopo: string,
       empresa: string,
       usuarioId: UsuarioId | null,
+      nivel: "primeiro" | "aninhado",
     ) =>
       tx.execute(
-        sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
+        nivel === "primeiro"
+          ? sql`select set_config('lock_timeout', '5000', true), set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`
+          : sql`select set_config('app.escopo', ${escopo}, true), set_config('app.empresa_id', ${empresa}, true), set_config('app.usuario_id', coalesce(${usuarioId}::text, ''), true)`,
       );
 
-    const limitarBloqueio = (tx: TransacaoPg) =>
-      tx.execute(sql`select set_config(${"lock_timeout"}, ${"5000"}, true)`);
+    /**
+     * Tentativas cuja preparação já entrou na transação do fato: o prazo do
+     * envio é o mesmo do alarme, gravado antes do commit. Uma transação a
+     * menos por evento na publicação logo após o commit.
+     */
+    const preparadasNoCommit = new Map<string, string>();
 
     const vincularFato =
       (contexto: ContextoExecucaoBanco) =>
@@ -357,117 +433,144 @@ export const criarServicoBanco = (
         const empresaOrigem = global ? null : contexto.empresaId;
         return new FatoParaPublicacao(evento, (eventoId) => ({
           tentativaPublicacaoId,
-          preparar: (expiraEm) =>
-            db
-              .transaction((preparacaoTx) =>
-                Effect.gen(function* () {
-                  yield* limitarBloqueio(preparacaoTx);
-                  yield* aplicarContexto(preparacaoTx, escopo, empresa, null);
-                  const atualizados = yield* preparacaoTx
-                    .update(eventosSaida)
-                    .set({ tentativaPublicacaoExpiraEm: expiraEm })
-                    .where(
-                      and(
-                        eq(eventosSaida.id, eventoId),
-                        empresaOrigem === null
-                          ? isNull(eventosSaida.empresaId)
-                          : eq(eventosSaida.empresaId, empresaOrigem),
-                        eq(
-                          eventosSaida.tentativaPublicacaoId,
-                          tentativaPublicacaoId,
-                        ),
-                        isNull(eventosSaida.desfechoPublicacao),
-                        isNull(eventosSaida.tentativaPublicacaoExpiraEm),
-                      ),
-                    )
-                    .returning({ id: eventosSaida.id });
-                  if (atualizados.length !== 1) {
-                    const [atual] = yield* preparacaoTx
-                      .select({
-                        desfecho: eventosSaida.desfechoPublicacao,
-                        expiraEm: eventosSaida.tentativaPublicacaoExpiraEm,
-                      })
-                      .from(eventosSaida)
+          preparar: (expiraEm) => {
+            const preparadaEm = preparadasNoCommit.get(tentativaPublicacaoId);
+            preparadasNoCommit.delete(tentativaPublicacaoId);
+            if (preparadaEm === expiraEm) {
+              return Effect.succeed("preparada" as const);
+            }
+            return foraDeOutraTransacao(
+              db
+                .transaction((preparacaoTx) =>
+                  Effect.gen(function* () {
+                    yield* aplicarContexto(
+                      preparacaoTx,
+                      escopo,
+                      empresa,
+                      null,
+                      "primeiro",
+                    );
+                    const atualizados = yield* preparacaoTx
+                      .update(eventosSaida)
+                      .set({ tentativaPublicacaoExpiraEm: expiraEm })
                       .where(
                         and(
                           eq(eventosSaida.id, eventoId),
                           empresaOrigem === null
                             ? isNull(eventosSaida.empresaId)
                             : eq(eventosSaida.empresaId, empresaOrigem),
+                          eq(
+                            eventosSaida.tentativaPublicacaoId,
+                            tentativaPublicacaoId,
+                          ),
+                          isNull(eventosSaida.desfechoPublicacao),
+                          preparadaEm === undefined
+                            ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
+                            : eq(
+                                eventosSaida.tentativaPublicacaoExpiraEm,
+                                preparadaEm,
+                              ),
                         ),
-                      );
-                    if (atual === undefined) {
+                      )
+                      .returning({ id: eventosSaida.id });
+                    if (atualizados.length !== 1) {
+                      const [atual] = yield* preparacaoTx
+                        .select({
+                          desfecho: eventosSaida.desfechoPublicacao,
+                          expiraEm: eventosSaida.tentativaPublicacaoExpiraEm,
+                        })
+                        .from(eventosSaida)
+                        .where(
+                          and(
+                            eq(eventosSaida.id, eventoId),
+                            empresaOrigem === null
+                              ? isNull(eventosSaida.empresaId)
+                              : eq(eventosSaida.empresaId, empresaOrigem),
+                          ),
+                        );
+                      if (atual === undefined) {
+                        return yield* new DisputaPreparacaoPublicacao({
+                          eventoId,
+                          estado: "ausente",
+                          expiraEm: null,
+                        });
+                      }
+                      if (atual.desfecho === "aceita") {
+                        return "aceita" as const;
+                      }
+                      const estado =
+                        atual.desfecho === null
+                          ? atual.expiraEm === null
+                            ? "sem_inicio"
+                            : "em_curso"
+                          : atual.desfecho;
                       return yield* new DisputaPreparacaoPublicacao({
                         eventoId,
-                        estado: "ausente",
-                        expiraEm: null,
+                        estado,
+                        expiraEm: atual.expiraEm,
                       });
                     }
-                    if (atual.desfecho === "aceita") {
-                      return "aceita" as const;
-                    }
-                    const estado =
-                      atual.desfecho === null
-                        ? atual.expiraEm === null
-                          ? "sem_inicio"
-                          : "em_curso"
-                        : atual.desfecho;
-                    return yield* new DisputaPreparacaoPublicacao({
-                      eventoId,
-                      estado,
-                      expiraEm: atual.expiraEm,
-                    });
-                  }
-                  return "preparada" as const;
-                }),
-              )
-              .pipe(
-                Effect.mapError(
-                  (causa) => new FalhaPreparacaoPublicacao({ causa }),
+                    return "preparada" as const;
+                  }),
+                )
+                .pipe(
+                  Effect.mapError(
+                    (causa) => new FalhaPreparacaoPublicacao({ causa }),
+                  ),
                 ),
-              ),
+            );
+          },
           registrarDesfecho: ({ etapa, desfecho }) =>
-            db
-              .transaction((registroTx) =>
-                Effect.gen(function* () {
-                  yield* limitarBloqueio(registroTx);
-                  yield* aplicarContexto(registroTx, escopo, empresa, null);
-                  const atualizados = yield* registroTx
-                    .update(eventosSaida)
-                    .set({ desfechoPublicacao: desfecho })
-                    .where(
-                      and(
-                        eq(eventosSaida.id, eventoId),
-                        empresaOrigem === null
-                          ? isNull(eventosSaida.empresaId)
-                          : eq(eventosSaida.empresaId, empresaOrigem),
-                        eq(
-                          eventosSaida.tentativaPublicacaoId,
-                          tentativaPublicacaoId,
+            foraDeOutraTransacao(
+              db
+                .transaction((registroTx) =>
+                  Effect.gen(function* () {
+                    yield* aplicarContexto(
+                      registroTx,
+                      escopo,
+                      empresa,
+                      null,
+                      "primeiro",
+                    );
+                    const atualizados = yield* registroTx
+                      .update(eventosSaida)
+                      .set({ desfechoPublicacao: desfecho })
+                      .where(
+                        and(
+                          eq(eventosSaida.id, eventoId),
+                          empresaOrigem === null
+                            ? isNull(eventosSaida.empresaId)
+                            : eq(eventosSaida.empresaId, empresaOrigem),
+                          eq(
+                            eventosSaida.tentativaPublicacaoId,
+                            tentativaPublicacaoId,
+                          ),
+                          isNull(eventosSaida.desfechoPublicacao),
+                          etapa === "preparacao"
+                            ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
+                            : isNotNull(
+                                eventosSaida.tentativaPublicacaoExpiraEm,
+                              ),
                         ),
-                        isNull(eventosSaida.desfechoPublicacao),
-                        etapa === "preparacao"
-                          ? isNull(eventosSaida.tentativaPublicacaoExpiraEm)
-                          : isNotNull(eventosSaida.tentativaPublicacaoExpiraEm),
-                      ),
-                    )
-                    .returning({ id: eventosSaida.id });
-                  if (atualizados.length !== 1) {
-                    return yield* new EventoSaidaNaoAtualizado();
-                  }
-                  yield* registroTx
-                    .update(coordenacoes)
-                    .set({
-                      estado: desfecho === "aceita" ? "concluida" : desfecho,
-                    })
-                    .where(eq(coordenacoes.geracao, tentativaPublicacaoId));
-                }),
-              )
-              .pipe(
-                Effect.mapError(
-                  (causa) => new FalhaRegistroDesfecho({ causa }),
+                      )
+                      .returning({ id: eventosSaida.id });
+                    if (atualizados.length !== 1) {
+                      return yield* new EventoSaidaNaoAtualizado();
+                    }
+                    yield* registroTx
+                      .update(coordenacoes)
+                      .set({
+                        estado: desfecho === "aceita" ? "concluida" : desfecho,
+                      })
+                      .where(eq(coordenacoes.geracao, tentativaPublicacaoId));
+                  }),
+                )
+                .pipe(
+                  Effect.mapError(
+                    (causa) => new FalhaRegistroDesfecho({ causa }),
+                  ),
                 ),
-              ),
+            ),
         }));
       };
 
@@ -479,12 +582,13 @@ export const criarServicoBanco = (
         readonly eventoId: EventoDominioId;
         readonly consumidor: ConsumidorRecebimento;
       } | null,
+      nivel: "primeiro" | "aninhado",
     ): Effect.Effect<ResultadoNivel<A>, E | ErroBanco, R> =>
       Effect.gen(function* () {
         const global = "escopo" in contexto;
         const empresa = global ? "" : contexto.empresaId;
         const escopo = global ? contexto.escopo : "empresa";
-        yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId);
+        yield* aplicarContexto(tx, escopo, empresa, contexto.usuarioId, nivel);
         const criarFato = vincularFato(contexto);
         const eventos = yield* Ref.make<ReadonlyArray<FatoParaPublicacao>>([]);
         const noNivelAtual = vincularNivel(yield* Effect.context<never>());
@@ -701,6 +805,7 @@ export const criarServicoBanco = (
                         contexto,
                         corpoFilho,
                         recebimentoOrigem,
+                        "aninhado",
                       ),
                     )
                     .pipe(noNivelAtual, Effect.mapError(classificarErroBanco));
@@ -714,10 +819,13 @@ export const criarServicoBanco = (
                 Effect.gen(function* () {
                   const filho = yield* tx
                     .transaction((txFilho) =>
-                      executarNivel(txFilho, contexto, corpoFilho, {
-                        eventoId: evento.id,
-                        consumidor,
-                      }),
+                      executarNivel(
+                        txFilho,
+                        contexto,
+                        corpoFilho,
+                        { eventoId: evento.id, consumidor },
+                        "aninhado",
+                      ),
                     )
                     .pipe(Effect.mapError(classificarErroBanco));
                   yield* Ref.update(eventos, (atuais) => [
@@ -931,48 +1039,83 @@ export const criarServicoBanco = (
         contexto: ContextoExecucaoBanco,
         corpo: (transacao: TransacaoComContexto) => Effect.Effect<A, E, R>,
       ) =>
-        Effect.gen(function* () {
-          const ambiente = yield* Effect.serviceOption(
-            db.$client.transactionService,
+        Effect.withFiber((chamador) => {
+          const noEscopoDoChamador = noEscopoDe(chamador.context);
+          return foraDeOutraTransacao(
+            Effect.gen(function* () {
+              const ambiente = yield* Effect.serviceOption(transacaoDoServico);
+              if (Option.isSome(ambiente)) {
+                return yield* new FalhaTransacaoAmbiente();
+              }
+              const contextoTransacao = Object.freeze({ ...contexto });
+              const resultado = yield* db
+                .transaction(
+                  (tx) =>
+                    Effect.gen(function* () {
+                      const resultado = yield* executarNivel(
+                        tx,
+                        contextoTransacao,
+                        (transacao) => noEscopoDoChamador(corpo(transacao)),
+                        null,
+                        "primeiro",
+                      );
+                      if (resultado.eventos.length === 0) {
+                        return { ...resultado, despertarEm: null };
+                      }
+                      const plano = coordenarPublicacao(resultado.eventos);
+                      yield* tx.insert(coordenacoes).values(plano.registros);
+                      const preparados = yield* tx
+                        .update(eventosSaida)
+                        .set({
+                          tentativaPublicacaoExpiraEm: plano.alarme.executarEm,
+                        })
+                        .where(
+                          and(
+                            inArray(
+                              eventosSaida.tentativaPublicacaoId,
+                              resultado.eventos.map(
+                                (fato) => fato.tentativaPublicacaoId,
+                              ),
+                            ),
+                            isNull(eventosSaida.desfechoPublicacao),
+                            isNull(eventosSaida.tentativaPublicacaoExpiraEm),
+                          ),
+                        )
+                        .returning({ id: eventosSaida.id });
+                      if (preparados.length !== resultado.eventos.length) {
+                        return yield* new FalhaCoordenacao({
+                          causa: new EventoSaidaNaoAtualizado(),
+                        });
+                      }
+                      yield* armar(plano.alarme);
+                      return {
+                        ...resultado,
+                        despertarEm: plano.alarme.executarEm,
+                      };
+                    }).pipe(Effect.provideService(transacaoDoServico, true)),
+                  isolamento === "serializable"
+                    ? { isolationLevel: "serializable" }
+                    : undefined,
+                )
+                .pipe(Effect.mapError(classificarErroBanco));
+              if (resultado.despertarEm === null) {
+                return { valor: resultado.valor, publicacoes: [] };
+              }
+              for (const fato of resultado.eventos) {
+                preparadasNoCommit.set(
+                  fato.tentativaPublicacaoId,
+                  resultado.despertarEm,
+                );
+              }
+              const publicacoes = yield* publicarEventosPosCommit(
+                publicador,
+                resultado.eventos,
+                Date.parse(resultado.despertarEm),
+              );
+              for (const publicacao of publicacoes) receber(publicacao);
+              return { valor: resultado.valor, publicacoes };
+            }),
           );
-          if (Option.isSome(ambiente)) {
-            return yield* new FalhaTransacaoAmbiente();
-          }
-          const contextoTransacao = Object.freeze({ ...contexto });
-          const resultado = yield* db
-            .transaction(
-              (tx) =>
-                Effect.gen(function* () {
-                  yield* limitarBloqueio(tx);
-                  const resultado = yield* executarNivel(
-                    tx,
-                    contextoTransacao,
-                    corpo,
-                    null,
-                  );
-                  if (resultado.eventos.length === 0) {
-                    return { ...resultado, despertarEm: null };
-                  }
-                  const plano = coordenarPublicacao(resultado.eventos);
-                  yield* tx.insert(coordenacoes).values(plano.registros);
-                  yield* armar(plano.alarme);
-                  return { ...resultado, despertarEm: plano.alarme.executarEm };
-                }),
-              isolamento === "serializable"
-                ? { isolationLevel: "serializable" }
-                : undefined,
-            )
-            .pipe(Effect.mapError(classificarErroBanco));
-          if (resultado.despertarEm === null) {
-            return { valor: resultado.valor, publicacoes: [] };
-          }
-          const publicacoes = yield* publicarEventosPosCommit(
-            publicador,
-            resultado.eventos,
-            Date.parse(resultado.despertarEm),
-          );
-          for (const publicacao of publicacoes) receber(publicacao);
-          return { valor: resultado.valor, publicacoes };
         });
 
     const executarComDesfechos = criarExecutor("padrao");
@@ -984,11 +1127,17 @@ export const criarServicoBanco = (
         Effect.map((resultado) => resultado.valor),
       );
     const executarSerializable = criarExecutor("serializable");
+    const seloDireto = criarLeituraPublicaSelo(db);
+    const leituraSelo = {
+      lerSeloPublico: (
+        codigoSelo: Parameters<typeof seloDireto.lerSeloPublico>[0],
+      ) => foraDeOutraTransacao(seloDireto.lerSeloPublico(codigoSelo)),
+    };
     const banco = {
       executar,
       executarComDesfechos,
       serializable: new BancoSerializable(executarSerializable),
-      ...criarLeituraPublicaSelo(db),
+      ...leituraSelo,
     } satisfies BancoComContexto;
     const recuperar = (ref: ReferenciaCoordenacao, executarEm: string) => {
       const contexto = contextoCoordenacao(ref);

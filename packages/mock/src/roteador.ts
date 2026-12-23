@@ -456,7 +456,9 @@ export const criarMockComUpload = (
             (titular.usuarioId === contexto.usuarioId &&
               titular.empresaId === contexto.empresaId));
         const politica = contrato.progresso[recurso][marcaAuditoria];
-        if (permitido && politica.leitura !== "autorizacao") return;
+        // No servidor, a leitura sensível entra na transação da própria
+        // leitura; o mock não tem transação e registra junto com a autorização.
+        if (permitido && politica.leitura !== "dominio") return;
         saida.registrar(contexto.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
@@ -948,12 +950,11 @@ export const criarMockComUpload = (
      */
     const agendaFutura = (agora: Date) =>
       Effect.gen(function* () {
-        const resumos = yield* chamar(() => clienteEventosAoVivo.agenda({}));
-        const agenda: AgendaFutura = yield* Effect.forEach(
-          resumos.filter((resumo) => !eventoEncerrado(resumo, agora.getTime())),
-          (resumo) =>
-            chamar(() => clienteEventosAoVivo.detalhe({ eventoId: resumo.id })),
-          { concurrency: "unbounded" },
+        const detalhes = yield* chamar(() =>
+          clienteEventosAoVivo.agendaDetalhada({}),
+        );
+        const agenda: AgendaFutura = detalhes.filter(
+          (evento) => !eventoEncerrado(evento, agora.getTime()),
         );
         return agenda;
       });
@@ -1427,6 +1428,7 @@ export const criarMockComUpload = (
                   curso: {
                     id: curso.base.id,
                     titulo: curso.base.titulo,
+                    modulos: curso.base.modulos,
                     jornada: yield* jornadaDe(curso),
                   },
                   modulo: {
@@ -1604,12 +1606,34 @@ export const criarMockComUpload = (
                 if (curso === undefined)
                   return yield* Effect.fail(errors.NAO_ENCONTRADO());
                 const limiteVideo = yield* limiteVideoDaSessao;
-                return yield* estado.progressoCurso(
+                const progresso = yield* estado.progressoCurso(
                   context.empresaId,
                   usuario.id,
                   curso,
                   limiteVideo,
                 );
+                const aluno = yield* estado.aluno(
+                  context.empresaId,
+                  usuario.id,
+                );
+                const [certificado] = aluno.certificados.flatMap((item) =>
+                  item.tipo === "curso" && item.cursoId === input.cursoId
+                    ? [item]
+                    : [],
+                );
+                return {
+                  ...progresso,
+                  certificado:
+                    certificado === undefined
+                      ? null
+                      : {
+                          tipo: certificado.tipo,
+                          id: certificado.id,
+                          cursoId: certificado.cursoId,
+                          emitidoEm: certificado.emitidoEm,
+                          codigoSelo: certificado.codigoSelo,
+                        },
+                };
               }),
               { signal },
             ),

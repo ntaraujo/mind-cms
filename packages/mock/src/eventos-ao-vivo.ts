@@ -372,6 +372,30 @@ export const criarMockEventosAoVivo = (
         }),
       ),
     ),
+    agendaDetalhada: autenticada(rotas.agendaDetalhada).handler(
+      ({ context, errors }) =>
+        Effect.runPromise(
+          Effect.gen(function* () {
+            if (context.papeis.length === 0)
+              return yield* Effect.fail(errors.SEM_PERMISSAO());
+            const agoraMs = Date.now();
+            const visiveis = yield* eventosVisiveis(
+              context,
+              "leitura",
+              errors.NAO_ENCONTRADO,
+            );
+            return visiveis
+              .map(({ evento, sessoes }) => ({
+                ...apresentarEvento(evento.resumo),
+                sessoes: sessoes
+                  .map(({ sessao }) => apresentarSessao(sessao))
+                  .sort(ordenar),
+              }))
+              .filter((detalhe) => !eventoEncerrado(detalhe, agoraMs))
+              .sort(ordenar);
+          }),
+        ),
+    ),
     encerrados: autenticada(rotas.encerrados).handler(
       ({ context, errors, input }) =>
         Effect.runPromise(

@@ -5,6 +5,7 @@ import type {
   CursoId,
   CursoPublicadoProgresso,
   ProgressoAula,
+  ProgressoCursoComCertificado,
 } from "@mind/contrato";
 import { Effect } from "effect";
 
@@ -13,6 +14,7 @@ import { segundosAssistidos } from "./dominio";
 import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 import type { aulas, matriculas } from "./schema";
+import { registrarLeituraProgresso } from "./auditoria";
 
 export interface DependenciasLeituraProgresso {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
@@ -20,6 +22,11 @@ export interface DependenciasLeituraProgresso {
     contexto: ContextoAutenticado,
     cursoId: CursoId,
   ) => Effect.Effect<CursoPublicadoProgresso, FalhaProgresso>;
+  /** Vários cursos publicados numa leitura só, na ordem pedida. */
+  readonly cursos: (
+    contexto: ContextoAutenticado,
+    cursosIds: readonly CursoId[],
+  ) => Effect.Effect<readonly CursoPublicadoProgresso[], FalhaProgresso>;
   readonly limiteVideo: (
     contexto: ContextoAutenticado,
   ) => Effect.Effect<number, FalhaProgresso>;
@@ -76,6 +83,7 @@ export const criarLerAula =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(transacao, contexto, "daAula");
             const [registro] = yield* criarRepositorioProgresso(
               transacao,
               contexto,
@@ -144,6 +152,7 @@ export const criarLerCurso =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(transacao, contexto, "doCurso");
             const repo = criarRepositorioProgresso(transacao, contexto);
             const matriculas = yield* repo.listarMatriculas();
             const registros = (yield* repo.listarAulas()).filter(
@@ -152,7 +161,21 @@ export const criarLerCurso =
             const matricula = matriculas.find(
               (item) => item.cursoId === cursoId,
             );
-            return projetarCurso(publicado, matricula, registros, limite);
+            // Um certificado por curso e titular (índice único).
+            const [certificado] = yield* repo.lerCertificadoDoCurso(cursoId);
+            return {
+              ...projetarCurso(publicado, matricula, registros, limite),
+              certificado:
+                certificado === undefined
+                  ? null
+                  : {
+                      tipo: "curso",
+                      id: certificado.id,
+                      cursoId,
+                      emitidoEm: certificado.emitidoEm.toISOString(),
+                      codigoSelo: certificado.codigoSelo,
+                    },
+            } satisfies ProgressoCursoComCertificado;
           }),
         );
       }).pipe(

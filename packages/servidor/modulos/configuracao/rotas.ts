@@ -22,7 +22,7 @@ import {
   lerConfiguracao,
   lerMinhaConfiguracao,
   listarSobrescritas,
-  registrarAuditoriaMinhaConfiguracao,
+  registrarNegativaMinhaConfiguracao,
   removerSobrescrita,
 } from "./servico";
 
@@ -109,12 +109,8 @@ export const criarRotasConfiguracao = (
           if (!context.papeis.includes("aluno"))
             return yield* recusarComAuditoria(
               errors.SEM_PERMISSAO(),
-              registrarAuditoriaMinhaConfiguracao("acesso_negado", context),
+              registrarNegativaMinhaConfiguracao(context),
             );
-          yield* registrarAuditoriaMinhaConfiguracao(
-            "leitura_sensivel",
-            context,
-          );
           return yield* lerMinhaConfiguracao(context);
         }),
       ),

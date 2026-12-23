@@ -218,6 +218,18 @@ export const repositorioAoVivo = (
         })
         .from(sessoesAoVivo)
         .where(eq(sessoesAoVivo.empresaId, empresaId)),
+    /** As sessões desses eventos, na mesma ordem que `sessoes` dá a cada um. */
+    sessoesDe: (eventos: readonly EventoAoVivoId[]) =>
+      q
+        .select()
+        .from(sessoesAoVivo)
+        .where(
+          and(
+            eq(sessoesAoVivo.empresaId, empresaId),
+            inArray(sessoesAoVivo.eventoId, [...eventos]),
+          ),
+        )
+        .orderBy(asc(sessoesAoVivo.inicio), asc(sessoesAoVivo.id)),
     evento: (id: EventoAoVivoId) =>
       q
         .select()

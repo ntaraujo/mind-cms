@@ -51,6 +51,7 @@ import { Input } from "@/componentes/ui/input";
 import { ToggleGroup } from "@/componentes/ui/toggle-group";
 import { lerTodasAsJornadas } from "@/lib/conteudo-paginado";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
+import { sessaoDaPlataforma } from "@/lib/sessao-plataforma";
 import { fimDoEvento, situacaoDoEvento } from "@/lib/eventos";
 import {
   formatarDataCurta,
@@ -90,13 +91,12 @@ export const Route = createFileRoute("/plataforma/eventos/")({
     empresa: search.empresa === undefined ? null : search.empresa,
   }),
   loader: async ({
-    context: { cliente },
+    context: { cliente, acesso },
     deps,
   }): Promise<Resultado<Leitura>> => {
-    const [sessao, empresas, jornadas] = await Promise.all([
-      executar((signal) =>
-        cliente.identidade.sessaoAtual(undefined, { signal }),
-      ),
+    // A guarda da área já conferiu a sessão nesta navegação.
+    const sessao = sessaoDaPlataforma(acesso);
+    const [empresas, jornadas] = await Promise.all([
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
       lerTodasAsJornadas(cliente),
     ]);

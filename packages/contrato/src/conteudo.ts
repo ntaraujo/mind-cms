@@ -10,7 +10,10 @@ import {
   moduloIdSchema,
 } from "./ids";
 import { rotaAutenticada } from "./rota";
-import { jornadaPublicadaProgressoSchema } from "./progresso";
+import {
+  cursoPublicadoProgressoSchema,
+  jornadaPublicadaProgressoSchema,
+} from "./progresso";
 
 /** Os três pilares da Mind. O pilar dá a cor da jornada em toda a interface. */
 export const pilarSchema = z.enum(["flow", "focus", "mastery"]);
@@ -217,11 +220,10 @@ export type AulaPersistida = z.infer<typeof aulaPersistidaSchema>;
 
 export const aulaComContextoSchema = z.strictObject({
   aula: aulaPublicadaSchema,
-  curso: z.strictObject({
-    id: cursoIdSchema,
-    titulo: z.string().min(1),
-    jornada: jornadaSchema,
-  }),
+  /** O curso da aula com os módulos, para o sumário ao lado da aula. */
+  curso: cursoDetalheSchema
+    .pick({ id: true, titulo: true, modulos: true })
+    .extend({ jornada: jornadaSchema }),
   modulo: z.strictObject({
     id: moduloIdSchema,
     titulo: z.string().min(1),
@@ -270,6 +272,25 @@ export const conteudoContrato = {
       base
         .input(z.strictObject({ jornadaId: jornadaIdSchema }))
         .output(jornadaPublicadaProgressoSchema),
+  ),
+  /**
+   * Os cursos publicados pedidos, numa leitura só, na forma que o Progresso
+   * projeta; falha se algum não estiver visível, como `curso` falharia.
+   */
+  cursosParaProgresso: rotaAutenticada(
+    {
+      recurso: "conteudo.cursosParaProgresso",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (base) =>
+      base
+        .input(
+          z.strictObject({
+            cursosIds: z.array(cursoIdSchema).min(1).readonly(),
+          }),
+        )
+        .output(z.array(cursoPublicadoProgressoSchema).readonly()),
   ),
   curso: rotaAutenticada(
     { recurso: "conteudo.curso", negativa: "borda", leitura: "nao-sensivel" },

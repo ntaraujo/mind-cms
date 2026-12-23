@@ -71,18 +71,16 @@ export const Route = createFileRoute("/_aluno/cursos/$cursoId")({
     const leitura = await resultadoDe(() =>
       Promise.all([
         cliente.progresso.doCurso({ cursoId: params.cursoId }),
-        cliente.progresso.meu(),
         lerEncontrosDosCursos(cliente),
       ]),
     );
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
-    const [progresso, meu, encontros] = leitura.valor;
+    const [progresso, encontros] = leitura.valor;
     return {
       ok: true,
       ...curso.valor,
       curso: comEncontro(curso.valor.curso, encontros),
       progresso,
-      certificados: meu.certificados,
     } as const;
   },
   head: ({ loaderData }) => ({
@@ -173,7 +171,7 @@ function BotaoMatricular({
 function TelaCurso() {
   const dados = Route.useLoaderData();
   if (!dados.ok) return <TelaErro error={dados.erro} />;
-  const { curso, jornada, progresso, certificados } = dados;
+  const { curso, jornada, progresso } = dados;
   const porAula = new Map(progresso.aulas.map((aula) => [aula.aulaId, aula]));
   const aulas = curso.modulos.flatMap((modulo) => modulo.aulas);
   const primeira = aulas[0];
@@ -182,9 +180,7 @@ function TelaCurso() {
   );
   const concluido = progresso.aulasConcluidas === progresso.totalAulas;
   const iniciado = progresso.ultimaAtividadeEm !== null;
-  const certificado = certificados.find(
-    (item) => item.tipo === "curso" && item.cursoId === curso.id,
-  );
+  const { certificado } = progresso;
   const cor = corDoPilar[jornada.pilar];
 
   return (
@@ -370,13 +366,13 @@ function TelaCurso() {
             aria-hidden
             className={cn(
               "grid size-14 shrink-0 place-items-center rounded-redondo",
-              certificado === undefined ? "bg-cinza-50" : cor.preenchimento,
+              certificado === null ? "bg-cinza-50" : cor.preenchimento,
             )}
           >
             <Award
               className={cn(
                 "size-7",
-                certificado === undefined
+                certificado === null
                   ? "text-muted-foreground"
                   : cor.textoSobrePreenchimento,
               )}
@@ -385,13 +381,13 @@ function TelaCurso() {
           <div className="flex flex-col gap-1">
             <h2 className="text-titulo-3">Certificado do curso</h2>
             <p className="text-muted-foreground">
-              {certificado === undefined
+              {certificado === null
                 ? progresso.totalAulas === 1
                   ? "Conclua a aula para receber o certificado com selo digital."
                   : `Conclua as ${progresso.totalAulas} aulas para receber o certificado com selo digital.`
                 : `Emitido em ${formatarDataLonga(certificado.emitidoEm)}. Selo ${certificado.codigoSelo}.`}
             </p>
-            {certificado === undefined ? null : (
+            {certificado === null ? null : (
               <LinkDoSelo codigoSelo={certificado.codigoSelo} />
             )}
           </div>

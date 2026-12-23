@@ -6,24 +6,25 @@ import type { DependenciasComposicaoProgresso } from "../../modulos/progresso/co
 import { FalhaProgresso } from "../../modulos/progresso/portas";
 
 export const criarFontesProgresso = (
-  conteudo: Pick<ClienteContrato["conteudo"], "curso">,
+  conteudo: Pick<ClienteContrato["conteudo"], "curso" | "cursosParaProgresso">,
   identidade: Pick<ClienteContrato["identidade"], "alunoPertenceAMinhaEmpresa">,
 ) => {
+  const falhaDaLeitura = (causa: unknown) =>
+    new FalhaProgresso({
+      tipo:
+        causa instanceof ORPCError && causa.code === "SEM_PERMISSAO"
+          ? "sem_permissao"
+          : causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO"
+            ? "nao_encontrado"
+            : "interno",
+      causa: new Error("Falha na leitura do curso publicado", {
+        cause: causa,
+      }),
+    });
   const lerCurso = (filtro: FiltroCurso) =>
     Effect.tryPromise({
       try: (signal) => conteudo.curso(filtro, { signal }),
-      catch: (causa) =>
-        new FalhaProgresso({
-          tipo:
-            causa instanceof ORPCError && causa.code === "SEM_PERMISSAO"
-              ? "sem_permissao"
-              : causa instanceof ORPCError && causa.code === "NAO_ENCONTRADO"
-                ? "nao_encontrado"
-                : "interno",
-          causa: new Error("Falha na leitura do curso publicado", {
-            cause: causa,
-          }),
-        }),
+      catch: falhaDaLeitura,
     }).pipe(
       Effect.map(({ curso }) => {
         const aulas = curso.modulos.flatMap((modulo) =>
@@ -43,6 +44,15 @@ export const criarFontesProgresso = (
     );
   return {
     curso: (_contexto, cursoId) => lerCurso({ cursoId }),
+    // Sem matrícula não há o que ler: a rota pede ao menos um curso.
+    cursos: (_contexto, cursosIds) =>
+      cursosIds.length === 0
+        ? Effect.succeed([])
+        : Effect.tryPromise({
+            try: (signal) =>
+              conteudo.cursosParaProgresso({ cursosIds }, { signal }),
+            catch: falhaDaLeitura,
+          }),
     origemAula: (_contexto, aulaId) => lerCurso({ aulaId }),
     aulaPublicada: (_contexto, aulaId) =>
       Effect.gen(function* () {
@@ -74,6 +84,6 @@ export const criarFontesProgresso = (
       }),
   } satisfies Pick<
     DependenciasComposicaoProgresso,
-    "aulaPublicada" | "curso" | "origemAula" | "verificarVinculo"
+    "aulaPublicada" | "curso" | "cursos" | "origemAula" | "verificarVinculo"
   >;
 };

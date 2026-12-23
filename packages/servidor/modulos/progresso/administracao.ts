@@ -3,7 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
-import { auditarLeituraProgresso } from "./auditoria";
+import {
+  auditarNegativaProgresso,
+  registrarLeituraProgresso,
+} from "./auditoria";
 import type { DependenciasLeituraProgresso } from "./leitura";
 import { FalhaProgresso } from "./portas";
 import { aulas, matriculas } from "./schema";
@@ -14,14 +17,14 @@ export interface DependenciasAdministracaoProgresso {
     contexto: ContextoAutenticado,
     alvo: UsuarioId,
   ) => Effect.Effect<boolean, FalhaProgresso>;
-  readonly curso: DependenciasLeituraProgresso["curso"];
+  readonly cursos: DependenciasLeituraProgresso["cursos"];
 }
 
 export const criarLerProgressoAdmin =
   ({
     abrirBanco,
     verificarVinculo,
-    curso,
+    cursos: lerCursos,
   }: DependenciasAdministracaoProgresso) =>
   (contexto: ContextoAutenticado, usuarioId: UsuarioId) =>
     Effect.scoped(
@@ -44,9 +47,18 @@ export const criarLerProgressoAdmin =
                 causa: new Error("Aluno não pertence à empresa"),
               })
             : null;
-        yield* auditarLeituraProgresso(banco, contexto, "doAluno", negacao);
+        if (negacao !== null) {
+          return yield* auditarNegativaProgresso(
+            banco,
+            contexto,
+            "doAluno",
+            negacao,
+          );
+        }
         const resultado = yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
+            // O registro entra antes do escopo administrativo da leitura.
+            yield* registrarLeituraProgresso(tx, contexto, "doAluno");
             const escopo = `progresso-admin:${usuarioId}`;
             yield* tx.consultas.execute(
               sql`select set_config('app.escopo', ${escopo}, true)`,
@@ -79,12 +91,22 @@ export const criarLerProgressoAdmin =
                   eq(aulas.usuarioId, usuarioId),
                 ),
               );
+            // Os cursos das matrículas numa leitura só do Conteúdo.
+            const publicados = yield* lerCursos(
+              contexto,
+              inscricoes.map(({ cursoId }) => cursoId),
+            ).pipe(Effect.timeout("5 seconds"));
             const cursos = yield* Effect.forEach(inscricoes, (matricula) =>
               Effect.gen(function* () {
-                const publicado = yield* curso(
-                  contexto,
-                  matricula.cursoId,
-                ).pipe(Effect.timeout("5 seconds"));
+                const publicado = publicados.find(
+                  ({ id }) => id === matricula.cursoId,
+                );
+                if (publicado === undefined) {
+                  return yield* new FalhaProgresso({
+                    tipo: "nao_encontrado",
+                    causa: new Error("Curso publicado da matrícula ausente"),
+                  });
+                }
                 const atividades = registros.filter(
                   (item) =>
                     item.cursoId === matricula.cursoId &&

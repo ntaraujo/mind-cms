@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0defc730-f932-4906-82de-fbaec604ae5e",
+  "prevIds": [
+    "d9197443-9336-4e5b-958d-413bfa869a32"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identidade_sessao",
+        "vinculo_empresa_id"
+      ],
+      "writes": [
+        "s|col|public.identidade_sessao.vinculo_empresa_id",
+        "n|col|public.identidade_sessao.vinculo_empresa_id",
+        "e|col|public.identidade_sessao.vinculo_empresa_id"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identidade_sessao",
+        "vinculo_papel"
+      ],
+      "writes": [
+        "s|col|public.identidade_sessao.vinculo_papel",
+        "n|col|public.identidade_sessao.vinculo_papel",
+        "e|col|public.identidade_sessao.vinculo_papel"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identidade_sessao"
+      ],
+      "writes": [
+        "s|fk|public.identidade_sessao.identidade_sessao_vinculo_empresa_id_identidade_empresa_id_fkey",
+        "n|fk|public.identidade_sessao.identidade_sessao_vinculo_empresa_id_identidade_empresa_id_fkey",
+        "e|fk|public.identidade_sessao.identidade_sessao_vinculo_empresa_id_identidade_empresa_id_fkey",
+        "n|con|public.identidade_sessao.identidade_sessao_vinculo_empresa_id_identidade_empresa_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identidade_sessao",
+        "n|sch|public",
+        "n|tbl|public.identidade_empresa",
+        "n|sch|public",
+        "n|col|public.identidade_sessao.vinculo_empresa_id",
+        "n|col|public.identidade_empresa.id",
+        "e|uniqueness|public.identidade_empresa.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "vinculo_empresa_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "vinculo_papel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identidade_sessao",
+        "name": "identidade_sessao_vinculo_empresa_id_identidade_empresa_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vinculo_empresa_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "identidade_empresa",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

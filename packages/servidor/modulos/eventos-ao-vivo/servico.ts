@@ -76,6 +76,7 @@ export interface CoordenadorQrSala {
 }
 
 type Repo = ReturnType<typeof repositorioAoVivo>;
+type Evento = typeof eventosAoVivo.$inferSelect;
 type Sessao = typeof sessoesAoVivo.$inferSelect;
 type DadosPresenca = Pick<
   typeof presencasAoVivo.$inferSelect,
@@ -197,6 +198,24 @@ const autorizar = (
     ? Effect.fail(new AoVivoSemPermissao({ operacao }))
     : Effect.void;
 
+/**
+ * O que quem lê vê de um evento: a plataforma, tudo; o pacote, só o evento que
+ * contratou e as sessões dele; `null` quando o evento não é do pacote.
+ */
+const recorteVisivel = (
+  evento: Evento,
+  sessoes: readonly Sessao[],
+  visibilidade: Visibilidade,
+) => {
+  if (visibilidade.tipo === "plataforma") return { evento, sessoes };
+  const { pacote } = visibilidade;
+  if (!eventoNoPacote(pacote, evento, sessoes)) return null;
+  return {
+    evento,
+    sessoes: sessoes.filter((sessao) => sessaoNoPacote(pacote, sessao)),
+  };
+};
+
 const detalheVisivel = (
   repo: Repo,
   id: EventoAoVivoId,
@@ -205,16 +224,20 @@ const detalheVisivel = (
   Effect.gen(function* () {
     const evento = yield* repo.evento(id);
     const sessoes = yield* repo.sessoes(id);
-    if (visibilidade.tipo === "plataforma") return { evento, sessoes };
-    if (!eventoNoPacote(visibilidade.pacote, evento, sessoes)) {
+    const recorte = recorteVisivel(evento, sessoes, visibilidade);
+    if (recorte === null) {
       return yield* new AoVivoNaoEncontrado({ recurso: "evento" });
     }
-    const { pacote } = visibilidade;
-    return {
-      evento,
-      sessoes: sessoes.filter((sessao) => sessaoNoPacote(pacote, sessao)),
-    };
+    return recorte;
   });
+
+const mostrarDetalhe = ({
+  evento,
+  sessoes,
+}: {
+  readonly evento: Evento;
+  readonly sessoes: readonly Sessao[];
+}) => ({ ...resumo(evento), sessoes: sessoes.map(mostrarSessao) });
 
 const sessaoVisivel = (repo: Repo, id: SessaoId, visibilidade: Visibilidade) =>
   Effect.gen(function* () {
@@ -309,13 +332,7 @@ export const criarServicoAoVivo = (
     repo: Repo,
     id: EventoAoVivoId,
     visibilidade: Visibilidade,
-  ) =>
-    detalheVisivel(repo, id, visibilidade).pipe(
-      Effect.map(({ evento, sessoes }) => ({
-        ...resumo(evento),
-        sessoes: sessoes.map(mostrarSessao),
-      })),
-    );
+  ) => detalheVisivel(repo, id, visibilidade).pipe(Effect.map(mostrarDetalhe));
 
   /** Só os encontros do pacote de quem lê; a plataforma vê todos. */
   const visiveis = (
@@ -369,6 +386,35 @@ export const criarServicoAoVivo = (
                   ),
                 ),
             );
+      }),
+    /**
+     * A agenda de `agenda({})` com o detalhe de cada encontro, no recorte que
+     * `detalhe({eventoId})` daria a quem lê, numa transação só.
+     */
+    agendaDetalhada: (c: ContextoAutenticado) =>
+      Effect.gen(function* () {
+        const momento = yield* agora;
+        return yield* emVisibilidade(
+          c,
+          "agendaDetalhada",
+          "leitura",
+          (repo, visibilidade) =>
+            Effect.gen(function* () {
+              const eventos = yield* repo.naoEncerrados(momento);
+              if (eventos.length === 0) return [];
+              const sessoes = yield* repo.sessoesDe(
+                eventos.map((evento) => evento.id),
+              );
+              return eventos.flatMap((evento) => {
+                const recorte = recorteVisivel(
+                  evento,
+                  sessoes.filter(({ eventoId }) => eventoId === evento.id),
+                  visibilidade,
+                );
+                return recorte === null ? [] : [mostrarDetalhe(recorte)];
+              });
+            }),
+        );
       }),
     /**
      * Uma página dos encontros encerrados. O pacote filtra depois de ler, então

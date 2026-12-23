@@ -1,6 +1,7 @@
 import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { getCookieCache, getSessionCookie } from "better-auth/cookies";
 import { admin, organization } from "better-auth/plugins";
 import {
   adminAc as papelPlataforma,
@@ -40,7 +41,7 @@ import {
   type ChaveApiId,
 } from "@mind/contrato";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Data, Effect } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { Pool } from "pg";
 
 import {
@@ -183,6 +184,9 @@ export type ContextoTransacaoIdentidade =
       readonly contexto: ContextoServicoCertificado;
     };
 
+/** Validade do cookie do cache da sessão (Better Auth), em segundos. */
+const duracaoCacheSessaoSegundos = 5 * 60;
+
 const criarBetterAuth = (
   tx: TransacaoIdentidade,
   origem: string,
@@ -214,7 +218,16 @@ const criarBetterAuth = (
     logger: { disabled: true },
     telemetry: { enabled: false },
     session: {
-      cookieCache: { enabled: false },
+      // A sessão conferida fica num cookie assinado por 5 min, com o vínculo
+      // com a empresa conferido no banco: nesse prazo, conferir quem é a
+      // pessoa não abre conexão (sessaoEmCache). Sair apaga o cookie neste
+      // navegador; revogar a sessão em outro aparelho, trocar a senha, banir,
+      // remover o vínculo ou trocar o papel passa a valer ali em até 5 min.
+      cookieCache: {
+        enabled: true,
+        maxAge: duracaoCacheSessaoSegundos,
+        strategy: "compact",
+      },
       disableSessionRefresh: true,
       additionalFields: {
         verComoAluno: {
@@ -223,6 +236,8 @@ const criarBetterAuth = (
           input: false,
           defaultValue: false,
         },
+        vinculoEmpresaId: { type: "string", required: false, input: false },
+        vinculoPapel: { type: "string", required: false, input: false },
       },
     },
     emailAndPassword: {
@@ -585,19 +600,28 @@ type SessaoValidada = {
   readonly podeVerComoAluno: boolean;
 };
 
-const resolverSessao = (
+type UsuarioDaSessao = Pick<
+  SessaoBetterAuth["user"],
+  "id" | "banned" | "role" | "name" | "email"
+>;
+
+/** O vínculo com a empresa que a sessão usa: empresa e papel nela. */
+type VinculoSessao = {
+  readonly empresaId: string;
+  readonly papel: "aluno" | "admin";
+};
+
+/**
+ * Lê no banco o vínculo da pessoa: o da empresa ativa, se houver, senão o
+ * mais antigo. Usuário banido ou sem vínculo não tem sessão válida.
+ */
+const lerVinculo = (
   tx: TransacaoIdentidade,
   sessao: {
-    readonly user: Pick<
-      SessaoBetterAuth["user"],
-      "id" | "banned" | "role" | "name" | "email"
-    >;
-    readonly session: Pick<
-      SessaoBetterAuth["session"],
-      "id" | "activeOrganizationId" | "verComoAluno"
-    >;
+    readonly user: UsuarioDaSessao;
+    readonly session: Pick<SessaoBetterAuth["session"], "activeOrganizationId">;
   },
-): Effect.Effect<SessaoValidada | null, ErroIdentidade> =>
+): Effect.Effect<VinculoSessao | null, ErroIdentidade> =>
   Effect.gen(function* () {
     if (sessao.user.banned === true) {
       return null;
@@ -626,14 +650,21 @@ const resolverSessao = (
         .orderBy(membroIdentidade.createdAt, membroIdentidade.id)
         .limit(1),
     );
-    if (vinculo === undefined) {
-      return null;
-    }
-    const plataforma = sessao.user.role === "plataforma";
+    return vinculo === undefined ? null : vinculo;
+  });
+
+/** A sessão validada a partir do usuário, da sessão e do vínculo conferido. */
+const montarSessaoValidada = (
+  usuario: Pick<UsuarioDaSessao, "id" | "role" | "name" | "email">,
+  sessao: Pick<SessaoBetterAuth["session"], "id" | "verComoAluno">,
+  vinculo: VinculoSessao,
+): Effect.Effect<SessaoValidada, ErroIdentidade> =>
+  Effect.gen(function* () {
+    const plataforma = usuario.role === "plataforma";
     const verComoAluno =
-      sessao.session.verComoAluno && (plataforma || vinculo.papel === "admin");
+      sessao.verComoAluno && (plataforma || vinculo.papel === "admin");
     const contexto = yield* decodificar(contextoAutenticadoSchema, {
-      usuarioId: sessao.user.id,
+      usuarioId: usuario.id,
       empresaId: vinculo.empresaId,
       papeis: verComoAluno
         ? ["aluno"]
@@ -643,11 +674,85 @@ const resolverSessao = (
     });
     return {
       contexto,
-      perfil: { nome: sessao.user.name, email: sessao.user.email },
+      perfil: { nome: usuario.name, email: usuario.email },
       verComoAluno,
       podeVerComoAluno: plataforma || vinculo.papel === "admin",
-      sessaoId: sessao.session.id,
+      sessaoId: sessao.id,
     };
+  });
+
+const resolverSessao = (
+  tx: TransacaoIdentidade,
+  sessao: {
+    readonly user: UsuarioDaSessao;
+    readonly session: Pick<
+      SessaoBetterAuth["session"],
+      "id" | "activeOrganizationId" | "verComoAluno"
+    >;
+  },
+): Effect.Effect<SessaoValidada | null, ErroIdentidade> =>
+  lerVinculo(tx, sessao).pipe(
+    Effect.flatMap((vinculo) =>
+      vinculo === null
+        ? Effect.succeed(null)
+        : montarSessaoValidada(sessao.user, sessao.session, vinculo),
+    ),
+  );
+
+/**
+ * O que a sessão usa do cookie do cache do Better Auth. O vínculo entra no
+ * cookie só depois de conferido no banco; sem ele (logo depois de entrar,
+ * cookie de uma versão anterior ou vínculo inexistente), o cache não vale.
+ */
+const sessaoEmCacheSchema = Schema.Struct({
+  session: Schema.Struct({
+    id: Schema.String,
+    token: Schema.String,
+    verComoAluno: Schema.Boolean,
+    vinculoEmpresaId: Schema.String,
+    vinculoPapel: Schema.Literals(["aluno", "admin"]),
+  }),
+  user: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    email: Schema.String,
+    role: Schema.NullOr(Schema.String),
+    banned: Schema.NullOr(Schema.Boolean),
+  }),
+});
+
+/**
+ * A sessão pelo cookie do cache, sem banco: o Better Auth confere a
+ * assinatura e a validade do cookie (`getCookieCache`), e o token do cookie
+ * da sessão precisa ser o mesmo do cache, como no `getSession` dele. Sem
+ * cache válido e completo, `null`: a sessão é lida no banco.
+ */
+const sessaoEmCache = (
+  headers: Headers,
+  origem: string,
+  segredo: string,
+): Effect.Effect<SessaoValidada | null, ErroIdentidade> =>
+  Effect.gen(function* () {
+    const cookieSessao = getSessionCookie(headers);
+    if (cookieSessao === null) return null;
+    const cache = yield* naIdentidade(() =>
+      getCookieCache(headers, {
+        secret: segredo,
+        strategy: "compact",
+        isSecure: origem.startsWith("https://"),
+      }),
+    );
+    const lida = Schema.decodeUnknownOption(sessaoEmCacheSchema)(cache);
+    if (Option.isNone(lida)) return null;
+    const { session, user } = lida.value;
+    const fimDoToken = cookieSessao.lastIndexOf(".");
+    if (fimDoToken < 0 || cookieSessao.slice(0, fimDoToken) !== session.token)
+      return null;
+    if (user.banned === true) return null;
+    return yield* montarSessaoValidada(user, session, {
+      empresaId: session.vinculoEmpresaId,
+      papel: session.vinculoPapel,
+    });
   });
 
 type ChavePersistida = {
@@ -778,6 +883,8 @@ export const criarOperacoesIdentidade = (
   hashSenha: OperacoesHashSenha,
   headers: Headers,
   armar: Despertador,
+  /** Cookies que a resposta da requisição deve levar (cache da sessão). */
+  cookiesResposta: string[],
 ) => {
   const coordenar = (
     tx: TransacaoIdentidade,
@@ -814,14 +921,67 @@ export const criarOperacoesIdentidade = (
         }),
       ),
     );
-  const sessaoAtual = () =>
-    executar({ tipo: "credenciais" }, (tx, auth) =>
-      naIdentidade(() => auth.api.getSession({ headers })).pipe(
-        Effect.flatMap((sessao) =>
-          sessao === null ? Effect.succeed(null) : resolverSessao(tx, sessao),
-        ),
+  // A leitura no banco renova o cookie do cache da sessão: sem levá-lo na
+  // resposta, o cache valeria só até 5 min depois do login.
+  const lerSessao = (
+    auth: ReturnType<typeof criarBetterAuth>,
+    cache: "usar" | "ignorar",
+  ) =>
+    naIdentidade(() =>
+      auth.api.getSession({
+        headers,
+        query: { disableCookieCache: cache === "ignorar" },
+        returnHeaders: true,
+      }),
+    ).pipe(
+      Effect.tap(({ headers: resposta }) =>
+        Effect.sync(() => {
+          cookiesResposta.push(...resposta.getSetCookie());
+        }),
       ),
+      Effect.map(({ response }) => response),
     );
+  // Sem cache válido, a sessão e o vínculo são lidos no banco, e o vínculo
+  // conferido é gravado na sessão quando mudou: o cookie refeito em seguida
+  // o leva, e as próximas requisições em até 5 min não vão ao banco.
+  const sessaoNoBanco = () =>
+    executar({ tipo: "credenciais" }, (tx, auth) =>
+      Effect.gen(function* () {
+        const sessao = yield* lerSessao(auth, "ignorar");
+        if (sessao === null) return null;
+        const vinculo = yield* lerVinculo(tx, sessao);
+        const empresaGravada = vinculo === null ? null : vinculo.empresaId;
+        const papelGravado = vinculo === null ? null : vinculo.papel;
+        if (
+          sessao.session.vinculoEmpresaId !== empresaGravada ||
+          sessao.session.vinculoPapel !== papelGravado
+        ) {
+          yield* naIdentidade(() =>
+            tx
+              .update(sessaoIdentidade)
+              .set({
+                vinculoEmpresaId: empresaGravada,
+                vinculoPapel: papelGravado,
+              })
+              .where(eq(sessaoIdentidade.id, sessao.session.id)),
+          );
+          yield* lerSessao(auth, "ignorar");
+        }
+        return vinculo === null
+          ? null
+          : yield* montarSessaoValidada(sessao.user, sessao.session, vinculo);
+      }),
+    );
+  // Sem o cookie da sessão, o Better Auth responde sem sessão sem ir ao
+  // banco; aqui também não se abre transação para isso.
+  const sessaoAtual = () =>
+    getSessionCookie(headers) === null
+      ? Effect.succeed(null)
+      : sessaoEmCache(headers, origem, segredo).pipe(
+          Effect.flatMap((emCache) =>
+            emCache === null ? sessaoNoBanco() : Effect.succeed(emCache),
+          ),
+        );
   return {
     sessaoAtual,
     nomeParaCertificado: criarLeituraNomeCertificado(url),
@@ -1144,6 +1304,15 @@ export const criarOperacoesIdentidade = (
             .set({ verComoAluno: ativo })
             .where(eq(sessaoIdentidade.id, sessaoId)),
         ).pipe(Effect.asVoid),
+      ).pipe(
+        // Depois do commit, o cache da sessão é refeito do banco: sem isso,
+        // o modo aluno só mudaria quando o cookie vencesse.
+        Effect.andThen(
+          executar({ tipo: "credenciais" }, (_tx, auth) =>
+            lerSessao(auth, "ignorar"),
+          ),
+        ),
+        Effect.asVoid,
       ),
   };
 };

@@ -128,11 +128,15 @@ export const notificacoesContrato = {
         .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
   ),
   caixa: rotaAutenticada(
-    { recurso: "notificacoes.caixa", negativa: "borda", leitura: "borda" },
+    { recurso: "notificacoes.caixa", negativa: "borda", leitura: "dominio" },
     (base) => base.input(paginaEntradaSchema).output(caixaNotificacoesSchema),
   ),
   marcarLida: rotaAutenticada(
-    { recurso: "notificacoes.marcarLida", negativa: "borda", leitura: "borda" },
+    {
+      recurso: "notificacoes.marcarLida",
+      negativa: "borda",
+      leitura: "dominio",
+    },
     (base) => base.input(porNotificacao).output(notificacaoSchema),
   ),
   /** Devolve quantas continuam não lidas: zero, salvo as que chegaram no meio. */
@@ -140,7 +144,7 @@ export const notificacoesContrato = {
     {
       recurso: "notificacoes.marcarTodasLidas",
       negativa: "borda",
-      leitura: "borda",
+      leitura: "dominio",
     },
     (base) => base.output(z.strictObject({ naoLidas: z.int().nonnegative() })),
   ),
@@ -149,7 +153,7 @@ export const notificacoesContrato = {
     {
       recurso: "notificacoes.acaoRapida",
       negativa: "dominio",
-      leitura: "borda",
+      leitura: "dominio",
     },
     (base) => base.input(porNotificacao).output(notificacaoSchema),
   ),
@@ -157,7 +161,7 @@ export const notificacoesContrato = {
     {
       recurso: "notificacoes.preferencias",
       negativa: "borda",
-      leitura: "borda",
+      leitura: "dominio",
     },
     (base) => base.output(preferenciasNotificacaoSchema),
   ),
@@ -177,7 +181,11 @@ export const notificacoesContrato = {
    * consulta periódica. A conexão fica aberta enquanto a tela estiver.
    */
   acompanhar: rotaAutenticada(
-    { recurso: "notificacoes.acompanhar", negativa: "borda", leitura: "borda" },
+    {
+      recurso: "notificacoes.acompanhar",
+      negativa: "borda",
+      leitura: "dominio",
+    },
     (base) =>
       base
         .input(z.strictObject({ cursor: notificacaoIdSchema.nullable() }))

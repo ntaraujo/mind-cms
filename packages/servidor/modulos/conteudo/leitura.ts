@@ -5,6 +5,7 @@ import type {
   ContextoAutenticado,
   CursoDetalhe,
   CursoId,
+  CursoPublicadoProgresso,
   DocumentoApoioId,
   FiltroCurso,
   Jornada,
@@ -56,7 +57,11 @@ export const prepararEscopoConteudo = (
 export const leitura = (tx: TransacaoComContexto) => {
   const db = tx.consultas;
   const linhasDoCatalogo = (
-    filtro: FiltroCurso | { readonly jornadaId: JornadaId } | null,
+    filtro:
+      | FiltroCurso
+      | { readonly jornadaId: JornadaId }
+      | { readonly cursosIds: readonly CursoId[] }
+      | null,
   ) => {
     const condicao =
       filtro === null
@@ -65,21 +70,29 @@ export const leitura = (tx: TransacaoComContexto) => {
           ? eq(cursosPublicados.id, filtro.cursoId)
           : "jornadaId" in filtro
             ? eq(jornadasConteudo.id, filtro.jornadaId)
-            : eq(
-                cursosPublicados.id,
-                db
-                  .select({ cursoId: modulosPublicados.cursoId })
-                  .from(modulosPublicados)
-                  .innerJoin(
-                    aulasTopologiaPublicada,
-                    eq(aulasTopologiaPublicada.moduloId, modulosPublicados.id),
-                  )
-                  .innerJoin(
-                    aulasPublicadas,
-                    eq(aulasPublicadas.aulaId, aulasTopologiaPublicada.aulaId),
-                  )
-                  .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
-              );
+            : "cursosIds" in filtro
+              ? inArray(cursosPublicados.id, [...filtro.cursosIds])
+              : eq(
+                  cursosPublicados.id,
+                  db
+                    .select({ cursoId: modulosPublicados.cursoId })
+                    .from(modulosPublicados)
+                    .innerJoin(
+                      aulasTopologiaPublicada,
+                      eq(
+                        aulasTopologiaPublicada.moduloId,
+                        modulosPublicados.id,
+                      ),
+                    )
+                    .innerJoin(
+                      aulasPublicadas,
+                      eq(
+                        aulasPublicadas.aulaId,
+                        aulasTopologiaPublicada.aulaId,
+                      ),
+                    )
+                    .where(eq(aulasTopologiaPublicada.aulaId, filtro.aulaId)),
+                );
 
     return db
       .select({
@@ -87,7 +100,17 @@ export const leitura = (tx: TransacaoComContexto) => {
         curso: cursosPublicados,
         modulo: modulosPublicados,
         aulaId: aulasTopologiaPublicada.aulaId,
-        dadosAula: versoesAula.dados,
+        // Só os campos do resumo: o corpo da aula fica no banco.
+        titulo: sql<AulaPersistida["titulo"]>`${versoesAula.dados}->>'titulo'`,
+        tipo: sql<AulaPersistida["tipo"]>`${versoesAula.dados}->>'tipo'`,
+        duracaoMinutos: sql<
+          AulaPersistida["duracaoMinutos"]
+        >`(${versoesAula.dados}->>'duracaoMinutos')::int`,
+        segundosDeVideo: sql<number | null>`(
+          select sum((bloco->>'duracaoSegundos')::int)::int
+          from jsonb_array_elements(${versoesAula.dados}->'blocos') bloco
+          where bloco->>'tipo' = 'video'
+        )`,
       })
       .from(cursosPublicados)
       .innerJoin(
@@ -126,10 +149,7 @@ export const leitura = (tx: TransacaoComContexto) => {
       {
         curso: Linha["curso"];
         jornada: Jornada;
-        modulos: Map<
-          ModuloId,
-          { modulo: Linha["modulo"]; aulas: AulaPersistida[] }
-        >;
+        modulos: Map<ModuloId, { modulo: Linha["modulo"]; aulas: Linha[] }>;
       }
     >();
     for (const linha of linhas) {
@@ -147,7 +167,7 @@ export const leitura = (tx: TransacaoComContexto) => {
         modulo = { modulo: linha.modulo, aulas: [] };
         curso.modulos.set(linha.modulo.id, modulo);
       }
-      modulo.aulas.push({ id: linha.aulaId, ...linha.dadosAula });
+      modulo.aulas.push(linha);
     }
     return [...porCurso.values()].map(({ curso: linha, jornada, modulos }) => {
       const modulosComAulas = [...modulos.values()].map(
@@ -155,22 +175,15 @@ export const leitura = (tx: TransacaoComContexto) => {
           id: modulo.id,
           titulo: modulo.titulo,
           posicao: modulo.posicao,
-          aulas: aulas.map(({ id, titulo, tipo, duracaoMinutos, blocos }) => {
-            const videos = blocos.filter((bloco) => bloco.tipo === "video");
-            return {
-              id,
+          aulas: aulas.map(
+            ({ aulaId, titulo, tipo, duracaoMinutos, segundosDeVideo }) => ({
+              id: aulaId,
               titulo,
               tipo,
               duracaoMinutos,
-              duracaoSegundos:
-                tipo !== "video" || videos.length === 0
-                  ? null
-                  : videos.reduce(
-                      (total, video) => total + video.duracaoSegundos,
-                      0,
-                    ),
-            };
-          }),
+              duracaoSegundos: tipo === "video" ? segundosDeVideo : null,
+            }),
+          ),
         }),
       );
       const aulas = [...modulos.values()].flatMap(({ modulo, aulas }) =>
@@ -349,6 +362,33 @@ export const leitura = (tx: TransacaoComContexto) => {
         );
         return { curso, jornada };
       }),
+    cursosParaProgresso: (cursosIds: readonly CursoId[]) =>
+      Effect.gen(function* () {
+        const montados = montar(yield* linhasDoCatalogo({ cursosIds }));
+        // Cada curso pedido tem de estar visível, como numa leitura de `curso`.
+        return yield* Effect.forEach(cursosIds, (cursoId) =>
+          Effect.gen(function* () {
+            const { curso } = yield* exigirLinha(
+              montados.filter((item) => item.curso.id === cursoId),
+              "curso",
+              cursoId,
+            );
+            return {
+              id: curso.id,
+              jornadaId: curso.jornadaId,
+              titulo: curso.titulo,
+              aulas: curso.modulos.flatMap((modulo) =>
+                modulo.aulas.map(
+                  ({ id, tipo, duracaoMinutos, duracaoSegundos }) =>
+                    tipo === "video"
+                      ? { id, tipo, duracaoMinutos, duracaoSegundos }
+                      : { id, tipo, duracaoMinutos },
+                ),
+              ),
+            } satisfies CursoPublicadoProgresso;
+          }),
+        );
+      }),
     aula: (aulaId: AulaId) =>
       Effect.gen(function* () {
         const { aulas, curso, jornada } = yield* exigirLinha(
@@ -356,23 +396,41 @@ export const leitura = (tx: TransacaoComContexto) => {
           "aula",
           aulaId,
         );
-        const indice = aulas.findIndex(({ aula }) => aula.id === aulaId);
+        const indice = aulas.findIndex(({ aula }) => aula.aulaId === aulaId);
         const atual = aulas[indice];
         const anterior = indice > 0 ? aulas[indice - 1] : undefined;
         const proxima = aulas[indice + 1];
         const resumo = (item: (typeof aulas)[number] | undefined) => {
           if (item === undefined) return null;
-          const { id, titulo, tipo, duracaoMinutos } = item.aula;
+          const { aulaId: id, titulo, tipo, duracaoMinutos } = item.aula;
           return { id, titulo, tipo, duracaoMinutos };
         };
-        const { aula, modulo } = yield* exigirLinha(
+        const { modulo } = yield* exigirLinha(
           atual === undefined ? [] : [atual],
           "aula",
           aulaId,
         );
+        // O corpo inteiro só da aula aberta; o catálogo trouxe o resumo.
+        const { dados } = yield* exigirLinha(
+          yield* db
+            .select({ dados: versoesAula.dados })
+            .from(aulasPublicadas)
+            .innerJoin(
+              versoesAula,
+              eq(versoesAula.id, aulasPublicadas.versaoId),
+            )
+            .where(eq(aulasPublicadas.aulaId, aulaId)),
+          "aula",
+          aulaId,
+        );
         return {
-          aula,
-          curso: { id: curso.id, titulo: curso.titulo, jornada },
+          aula: { id: aulaId, ...dados },
+          curso: {
+            id: curso.id,
+            titulo: curso.titulo,
+            modulos: curso.modulos,
+            jornada,
+          },
           modulo,
           anterior: resumo(anterior),
           proxima: resumo(proxima),

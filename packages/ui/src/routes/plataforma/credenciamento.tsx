@@ -35,6 +35,7 @@ import {
 } from "@/componentes/plataforma/eventos";
 import { Button } from "@/componentes/ui/button";
 import { executar, motivoDaFalha, type Resultado } from "@/lib/chamada";
+import { sessaoDaPlataforma } from "@/lib/sessao-plataforma";
 import { fimDoEvento } from "@/lib/eventos";
 import { formatarDiaEHora, formatarHora } from "@/lib/formato";
 import { comPrazo } from "@/lib/prazo";
@@ -74,13 +75,12 @@ export const Route = createFileRoute("/plataforma/credenciamento")({
     empresa: search.empresa === undefined ? null : search.empresa,
   }),
   loader: async ({
-    context: { cliente },
+    context: { cliente, acesso },
     deps,
   }): Promise<Resultado<Leitura>> => {
-    const [sessao, empresas] = await Promise.all([
-      executar((signal) =>
-        cliente.identidade.sessaoAtual(undefined, { signal }),
-      ),
+    // A guarda da área já conferiu a sessão nesta navegação.
+    const sessao = sessaoDaPlataforma(acesso);
+    const [empresas] = await Promise.all([
       executar((signal) => cliente.empresas.listar(undefined, { signal })),
     ]);
     if (!sessao.ok) return sessao;

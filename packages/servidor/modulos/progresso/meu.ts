@@ -1,4 +1,7 @@
-import { auditarLeituraProgresso } from "./auditoria";
+import {
+  auditarNegativaProgresso,
+  registrarLeituraProgresso,
+} from "./auditoria";
 import type {
   AulaId,
   Certificado,
@@ -13,38 +16,47 @@ import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 
 export interface DependenciasMeuProgresso extends DependenciasLeituraProgresso {
-  readonly metaPadrao: (
+  /** Limite de conclusão do vídeo e meta semanal padrão, numa leitura só. */
+  readonly configuracaoMeuProgresso: (
     contexto: ContextoAutenticado,
-  ) => Effect.Effect<number, FalhaProgresso>;
+  ) => Effect.Effect<
+    { readonly limiteVideo: number; readonly metaPadrao: number },
+    FalhaProgresso
+  >;
 }
 
 export const criarLerMeuProgresso =
-  ({ abrirBanco, curso, limiteVideo, metaPadrao }: DependenciasMeuProgresso) =>
+  ({
+    abrirBanco,
+    cursos: lerCursos,
+    configuracaoMeuProgresso,
+  }: DependenciasMeuProgresso) =>
   (contexto: ContextoAutenticado) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const limite = yield* limiteVideo(contexto).pipe(
-          Effect.timeout("5 seconds"),
-        );
-        const padrao = yield* metaPadrao(contexto).pipe(
-          Effect.timeout("5 seconds"),
-        );
+        const { limiteVideo: limite, metaPadrao: padrao } =
+          yield* configuracaoMeuProgresso(contexto).pipe(
+            Effect.timeout("5 seconds"),
+          );
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(tx, contexto, "meu");
             const repo = criarRepositorioProgresso(tx, contexto);
             const matriculas = yield* repo.listarMatriculas();
             const aulas = yield* repo.listarAulas();
             const metas = yield* repo.lerMeta();
             const registrosCertificados = yield* repo.listarCertificados();
-            const publicados = yield* Effect.forEach(matriculas, (matricula) =>
-              curso(contexto, matricula.cursoId).pipe(
-                Effect.timeout("5 seconds"),
-                Effect.mapError((causa) =>
-                  causa instanceof FalhaProgresso
-                    ? causa
-                    : new FalhaProgresso({ tipo: "interno", causa }),
-                ),
+            // Os cursos das matrículas numa leitura só do Conteúdo.
+            const publicados = yield* lerCursos(
+              contexto,
+              matriculas.map(({ cursoId }) => cursoId),
+            ).pipe(
+              Effect.timeout("5 seconds"),
+              Effect.mapError((causa) =>
+                causa instanceof FalhaProgresso
+                  ? causa
+                  : new FalhaProgresso({ tipo: "interno", causa }),
               ),
             );
             const cursos = publicados.map((publicado) =>
@@ -162,16 +174,22 @@ export const criarLerMinhasReflexoes =
               tipo: "sem_permissao",
               causa: new Error("A leitura pertence ao aluno"),
             });
-        yield* auditarLeituraProgresso(
-          banco,
-          contexto,
-          "minhasReflexoes",
-          negacao,
-        );
+        if (negacao !== null) {
+          return yield* auditarNegativaProgresso(
+            banco,
+            contexto,
+            "minhasReflexoes",
+            negacao,
+          );
+        }
         const linhas = yield* banco.executar(contexto, (tx) =>
-          criarRepositorioProgresso(tx, contexto).paginarReflexoes(
-            aulaId,
-            pagina,
+          registrarLeituraProgresso(tx, contexto, "minhasReflexoes").pipe(
+            Effect.andThen(
+              criarRepositorioProgresso(tx, contexto).paginarReflexoes(
+                aulaId,
+                pagina,
+              ),
+            ),
           ),
         );
         const itens = linhas.slice(0, pagina.limite);

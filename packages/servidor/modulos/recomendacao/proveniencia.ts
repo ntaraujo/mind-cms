@@ -49,11 +49,13 @@ export const consultarProvenienciaAtualDoTitular = (
       auditar(tx, contexto, permitido ? "leitura_sensivel" : "acesso_negado"),
     );
     if (!permitido) return yield* new AcessoProvenienciaNegado();
+    // A leitura já foi registrada acima, antes da projeção.
     const projecao = yield* projetarRecomendacao(
       banco,
       fontes,
       contexto,
       contexto.usuarioId,
+      () => Effect.void,
     );
     const lembreteReflexao = yield* lerLembreteTitular(fontes, contexto);
     const item = projecao.ordem.origens.find(

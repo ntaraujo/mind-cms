@@ -1,5 +1,6 @@
 import {
   type AulaId,
+  type CursoId,
   type EmpresaId,
   type PaginacaoReflexoes,
   type UsuarioId,
@@ -56,6 +57,22 @@ export const criarRepositorioProgresso = (
         and(
           eq(certificados.empresaId, titular.empresaId),
           eq(certificados.usuarioId, titular.usuarioId),
+        ),
+      ),
+  lerCertificadoDoCurso: (cursoId: CursoId) =>
+    db
+      .select({
+        id: certificados.id,
+        codigoSelo: certificados.codigoSelo,
+        emitidoEm: certificados.emitidoEm,
+      })
+      .from(certificados)
+      .where(
+        and(
+          eq(certificados.empresaId, titular.empresaId),
+          eq(certificados.usuarioId, titular.usuarioId),
+          eq(certificados.tipo, "curso"),
+          eq(certificados.cursoId, cursoId),
         ),
       ),
   /** Uma página do diário, da mais nova para a mais antiga, com um a mais. */

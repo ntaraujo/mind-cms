@@ -28,7 +28,7 @@ import { TelaErro } from "@/componentes/estados";
 
 /**
  * Ver como aluno: o Início e a ordem do catálogo que a pessoa vê, lidos por
- * projeções do servidor que checam o papel de quem pede e não trocam a
+ * uma projeção do servidor que checa o papel de quem pede e não troca a
  * sessão. Cada item mostra de onde veio.
  */
 export const Route = createFileRoute("/admin/alunos/$usuarioId/visao")({
@@ -51,9 +51,8 @@ export const Route = createFileRoute("/admin/alunos/$usuarioId/visao")({
     );
     if (aluno === undefined) throw notFound();
     const leitura = await resultadoDe(async () => {
-      const [inicio, ordem, catalogo] = await Promise.all([
-        cliente.recomendacao.inicioDoAluno({ usuarioId }),
-        cliente.recomendacao.ordemCatalogoDoAluno({ usuarioId }),
+      const [{ inicio, ordem }, catalogo] = await Promise.all([
+        cliente.recomendacao.visaoDoAluno({ usuarioId }),
         cliente.conteudo.catalogo(),
       ]);
       const continuar =

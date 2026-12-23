@@ -1,6 +1,5 @@
 import {
   encontrosDosCursos,
-  eventoEncerrado,
   type ClienteContrato,
   type CursoId,
   type CursoResumo,
@@ -12,17 +11,17 @@ import { comPrazo } from "@/lib/prazo";
 
 /**
  * Conteúdo não responde o encontro de um curso (decisão do #34): a tela lê
- * a agenda de Eventos ao vivo e o detalhe de cada evento ainda aberto, e
- * projeta o primeiro encontro ativo com sessão ligada ao curso. É o mesmo
- * cálculo, com as mesmas rotas públicas, que Conteúdo fazia antes.
+ * a agenda detalhada de Eventos ao vivo, que traz cada evento ainda aberto
+ * com as sessões que o detalhe mostraria, e projeta o primeiro encontro ativo
+ * com sessão ligada ao curso. É o mesmo cálculo que Conteúdo fazia antes,
+ * num pedido só.
  */
 export type EncontrosDosCursos = ReadonlyMap<CursoId, EventoAoVivoResumo>;
 
 /**
- * Prazo técnico de espera do navegador pela composição inteira (agenda e
- * detalhes), como no painel da plataforma (#57). Ao vencer, as requisições
- * são canceladas pelo sinal, nada é repetido e o loader falha com a mensagem,
- * que a tela de erro da rota mostra.
+ * Prazo técnico de espera do navegador pela agenda detalhada, como no painel
+ * da plataforma (#57). Ao vencer, a requisição é cancelada pelo sinal, nada é
+ * repetido e o loader falha com a mensagem, que a tela de erro da rota mostra.
  */
 const prazoEncontrosMs = 2 * 60_000;
 
@@ -33,16 +32,11 @@ export const lerEncontrosDosCursos = (
     prazoEncontrosMs,
     "O navegador não recebeu resposta da agenda de encontros em 2 minutos e parou de esperar.",
     async (signal) => {
-      const agora = Date.now();
-      const agenda = await cliente.eventosAoVivo.agenda({}, { signal });
-      const abertos = await Promise.all(
-        agenda
-          .filter((evento) => !eventoEncerrado(evento, agora))
-          .map(({ id }) =>
-            cliente.eventosAoVivo.detalhe({ eventoId: id }, { signal }),
-          ),
+      const agenda = await cliente.eventosAoVivo.agendaDetalhada(
+        {},
+        { signal },
       );
-      return encontrosDosCursos(abertos, agora);
+      return encontrosDosCursos(agenda, Date.now());
     },
   );
 

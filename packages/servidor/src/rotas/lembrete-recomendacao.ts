@@ -3,18 +3,15 @@ import { createRouterClient } from "@orpc/server";
 import { Effect } from "effect";
 
 import type { criarRotasConteudo } from "../../modulos/conteudo/rotas";
-import type { criarRotasProgresso } from "../../modulos/progresso/rotas";
 import type { FontesRecomendacao } from "../../modulos/recomendacao/projecao";
+import type { criarFonteProgressoRecomendacao } from "./progresso-recomendacao";
 
 const JANELA_LEMBRETE_MS = 10 * 24 * 60 * 60 * 1000;
 
 export const criarLembreteTitular = (
-  rotasProgresso: ReturnType<typeof criarRotasProgresso>,
+  progresso: ReturnType<typeof criarFonteProgressoRecomendacao>,
   rotasConteudo: ReturnType<typeof criarRotasConteudo>["conteudo"],
 ) => {
-  const progresso = createRouterClient(rotasProgresso, {
-    context: { capacidadeServico: null },
-  });
   const conteudo = createRouterClient(rotasConteudo, {
     context: { capacidadeServico: null },
   });
@@ -25,9 +22,7 @@ export const criarLembreteTitular = (
 
   const ler: FontesRecomendacao["lerLembreteTitular"] = () =>
     Effect.gen(function* () {
-      const dados = yield* chamar((signal) =>
-        progresso.paraRecomendacao(undefined, { signal }),
-      );
+      const dados = yield* progresso.titular();
       const reflexoes = new Set(dados.aulasComReflexao);
       const agora = Date.now();
       const candidatas = dados.aulas

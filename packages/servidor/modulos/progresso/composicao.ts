@@ -26,9 +26,10 @@ export interface DependenciasComposicaoProgresso {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
   readonly abrirBancoSerializable: DependenciasAcoesProgresso["abrirBanco"];
   readonly curso: DependenciasLeituraProgresso["curso"];
+  readonly cursos: DependenciasLeituraProgresso["cursos"];
   readonly aulaPublicada: Parameters<typeof criarLerAula>[1];
   readonly limiteVideo: DependenciasLeituraProgresso["limiteVideo"];
-  readonly metaPadrao: DependenciasMeuProgresso["metaPadrao"];
+  readonly configuracaoMeuProgresso: DependenciasMeuProgresso["configuracaoMeuProgresso"];
   readonly origemAula: DependenciasAcoesProgresso["origemAula"];
   readonly conclusao: DependenciasAcoesProgresso["conclusao"];
   readonly aulaReflexao: DependenciasReflexao["aula"];
@@ -43,6 +44,7 @@ export const criarOperacoesProgresso = (
   const leitura = {
     abrirBanco: dependencias.abrirBanco,
     curso: dependencias.curso,
+    cursos: dependencias.cursos,
     limiteVideo: dependencias.limiteVideo,
   };
   const acoes = criarAcoesProgresso({
@@ -58,7 +60,7 @@ export const criarOperacoesProgresso = (
     }),
     meu: criarLerMeuProgresso({
       ...leitura,
-      metaPadrao: dependencias.metaPadrao,
+      configuracaoMeuProgresso: dependencias.configuracaoMeuProgresso,
     }),
     minhasReflexoes: criarLerMinhasReflexoes(leitura),
     paraRecomendacao: criarLerProgressoRecomendacao(dependencias.abrirBanco),

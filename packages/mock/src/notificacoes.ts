@@ -3,6 +3,7 @@ import { Data, Effect, Queue, Stream } from "effect";
 
 import {
   contrato,
+  marcaAuditoria,
   aparelhoNotificacaoIdSchema,
   notificacaoIdSchema,
   preferenciasNotificacaoPadrao,
@@ -83,7 +84,10 @@ type LerLembrete =
   ClienteContrato["conteudoFatoServico"]["lembretePorConclusao"];
 
 export interface PortasNotificacoesMock extends LeiturasNotificacoes {
-  readonly saida: Pick<SaidaEventos, "eventos" | "registrarNotificacao">;
+  readonly saida: Pick<
+    SaidaEventos,
+    "eventos" | "registrarNotificacao" | "registrar"
+  >;
   readonly comDadosDeEntrega: (
     evento: FatoEntrega,
     signal: AbortSignal,
@@ -559,6 +563,28 @@ export const criarMockNotificacoes = (
       Effect.ensuring(Effect.sync(() => tentativa.abort())),
     );
   };
+  /**
+   * A leitura sensível de cada rota de avisos. No servidor, o registro entra
+   * na transação da própria leitura; o mock registra no início da rota.
+   */
+  const registrarLeitura = (
+    contexto: ContextoAutenticado,
+    rota:
+      | "caixa"
+      | "marcarLida"
+      | "marcarTodasLidas"
+      | "acaoRapida"
+      | "preferencias"
+      | "acompanhar",
+  ) =>
+    saida.registrar(contexto.empresaId, new Date(), {
+      tipo: "auditoria.registro_solicitado",
+      payload: {
+        usuarioId: contexto.usuarioId,
+        acao: "leitura_sensivel",
+        recurso: rotas[rota][marcaAuditoria].recurso,
+      },
+    });
   return Effect.forEach(demonstracao.eventos, iniciarEncontro, {
     discard: true,
   }).pipe(
@@ -589,6 +615,7 @@ export const criarMockNotificacoes = (
           },
         ),
         caixa: autenticada(rotas.caixa).handler(({ context, input }) => {
+          registrarLeitura(context, "caixa");
           const pagina = paginar(
             caixaDe(context.empresaId, context.usuarioId).itens,
             (item) => ({ instante: item.criadaEm, id: item.id }),
@@ -605,6 +632,7 @@ export const criarMockNotificacoes = (
           ({ context, input, errors }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                registrarLeitura(context, "marcarLida");
                 const notificacao = caixaDe(
                   context.empresaId,
                   context.usuarioId,
@@ -617,6 +645,7 @@ export const criarMockNotificacoes = (
         ),
         marcarTodasLidas: autenticada(rotas.marcarTodasLidas).handler(
           ({ context }) => {
+            registrarLeitura(context, "marcarTodasLidas");
             for (const item of [
               ...caixaDe(context.empresaId, context.usuarioId).itens,
             ]) {
@@ -629,6 +658,7 @@ export const criarMockNotificacoes = (
           ({ context, input, errors, signal }) =>
             Effect.runPromise(
               Effect.gen(function* () {
+                registrarLeitura(context, "acaoRapida");
                 const notificacao = caixaDe(
                   context.empresaId,
                   context.usuarioId,
@@ -689,11 +719,12 @@ export const criarMockNotificacoes = (
               { signal },
             ),
         ),
-        preferencias: autenticada(rotas.preferencias).handler(({ context }) =>
-          apresentarPreferencias(
+        preferencias: autenticada(rotas.preferencias).handler(({ context }) => {
+          registrarLeitura(context, "preferencias");
+          return apresentarPreferencias(
             caixaDe(context.empresaId, context.usuarioId).preferencias,
-          ),
-        ),
+          );
+        }),
         ajustarPreferencias: autenticada(rotas.ajustarPreferencias).handler(
           ({ context, input }) => {
             caixaDe(context.empresaId, context.usuarioId).preferencias =
@@ -703,6 +734,7 @@ export const criarMockNotificacoes = (
         ),
         acompanhar: autenticada(rotas.acompanhar).handler(
           ({ context, input, errors, signal }) => {
+            registrarLeitura(context, "acompanhar");
             const { ouvintes, itens } = caixaDe(
               context.empresaId,
               context.usuarioId,

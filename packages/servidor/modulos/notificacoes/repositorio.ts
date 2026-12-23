@@ -1,4 +1,6 @@
 import {
+  contrato,
+  marcaAuditoria,
   aparelhoNotificacaoIdSchema,
   eventoDominioIdSchema,
   notificacaoIdSchema,
@@ -25,6 +27,34 @@ import {
   notificacoesEnviadas,
   preferenciasNotificacao,
 } from "./schema";
+
+/** As leituras sensíveis de Notificações que o próprio domínio registra. */
+type RotaLeituraNotificacoes =
+  | "caixa"
+  | "marcarLida"
+  | "marcarTodasLidas"
+  | "acaoRapida"
+  | "preferencias"
+  | "acompanhar";
+
+/** O registro da leitura sensível, gravado na transação da própria leitura. */
+export const registrarLeituraNotificacoes = (
+  tx: TransacaoComContexto,
+  contexto: ContextoAutenticado,
+  rota: RotaLeituraNotificacoes,
+) =>
+  tx.registrarEvento({
+    id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+    tipo: "auditoria.registro_solicitado",
+    versao: 1,
+    empresa: contexto.empresaId,
+    ocorridoEm: new Date().toISOString(),
+    payload: {
+      usuarioId: contexto.usuarioId,
+      acao: "leitura_sensivel",
+      recurso: contrato.notificacoes[rota][marcaAuditoria].recurso,
+    },
+  });
 
 class RegistroNaoRetornado extends Data.TaggedError(
   "RegistroNaoRetornado",
@@ -199,34 +229,42 @@ export const criarRepositorioNotificacoes = (
           return linha.id;
         }),
       ),
+    // A leitura da caixa é sensível: o registro entra na mesma transação.
     caixa: (contexto, pagina) =>
       executar(contexto, (tx) =>
-        Effect.map(
-          tx.consultas
-            .select(campos)
-            .from(notificacoesEnviadas)
-            .where(doDono(contexto))
-            .orderBy(desc(notificacoesEnviadas.sequencia)),
-          (linhas) => {
-            const itens = linhas.map(montar);
-            const [primeiro] = itens;
-            const resultado = paginarCaixa(itens, pagina);
-            return {
-              itens: resultado.itens,
-              proximoCursor: resultado.proximoCursor,
-              naoLidas: itens.filter((item) => item.lidaEm === null).length,
-              cursor: primeiro === undefined ? null : primeiro.id,
-            };
-          },
+        Effect.andThen(
+          registrarLeituraNotificacoes(tx, contexto, "caixa"),
+          Effect.map(
+            tx.consultas
+              .select(campos)
+              .from(notificacoesEnviadas)
+              .where(doDono(contexto))
+              .orderBy(desc(notificacoesEnviadas.sequencia)),
+            (linhas) => {
+              const itens = linhas.map(montar);
+              const [primeiro] = itens;
+              const resultado = paginarCaixa(itens, pagina);
+              return {
+                itens: resultado.itens,
+                proximoCursor: resultado.proximoCursor,
+                naoLidas: itens.filter((item) => item.lidaEm === null).length,
+                cursor: primeiro === undefined ? null : primeiro.id,
+              };
+            },
+          ),
         ),
       ),
+    // Só a ação rápida lê a notificação assim: o registro dela entra aqui.
     ler: (contexto, id) =>
       executar(contexto, (tx) =>
         Effect.map(
-          tx.consultas
-            .select(campos)
-            .from(notificacoesEnviadas)
-            .where(and(doDono(contexto), eq(notificacoesEnviadas.id, id))),
+          Effect.andThen(
+            registrarLeituraNotificacoes(tx, contexto, "acaoRapida"),
+            tx.consultas
+              .select(campos)
+              .from(notificacoesEnviadas)
+              .where(and(doDono(contexto), eq(notificacoesEnviadas.id, id))),
+          ),
           ([linha]) =>
             linha === undefined
               ? null
@@ -236,16 +274,19 @@ export const criarRepositorioNotificacoes = (
                 },
         ),
       ),
-    marcarLida: (contexto, id, concluirAcao) =>
+    marcarLida: (contexto, id, pedido) =>
       executar(contexto, (tx) =>
         Effect.gen(function* () {
+          // Na ação rápida, a leitura já ficou registrada em `ler`.
+          if (pedido === "marcarLida")
+            yield* registrarLeituraNotificacoes(tx, contexto, "marcarLida");
           const alvo = and(doDono(contexto), eq(notificacoesEnviadas.id, id));
           const agora = new Date(yield* Clock.currentTimeMillis);
           yield* tx.consultas
             .update(notificacoesEnviadas)
             .set({ lidaEm: agora })
             .where(and(alvo, isNull(notificacoesEnviadas.lidaEm)));
-          if (concluirAcao)
+          if (pedido === "acaoRapida")
             yield* tx.consultas
               .update(notificacoesEnviadas)
               .set({ acaoConcluida: true })
@@ -260,6 +301,7 @@ export const criarRepositorioNotificacoes = (
     marcarTodasLidas: (contexto) =>
       executar(contexto, (tx) =>
         Effect.gen(function* () {
+          yield* registrarLeituraNotificacoes(tx, contexto, "marcarTodasLidas");
           const agora = new Date(yield* Clock.currentTimeMillis);
           yield* tx.consultas
             .update(notificacoesEnviadas)
@@ -275,6 +317,7 @@ export const criarRepositorioNotificacoes = (
     preferencias: (contexto) =>
       executar(contexto, (tx) =>
         Effect.gen(function* () {
+          yield* registrarLeituraNotificacoes(tx, contexto, "preferencias");
           const [linha] = yield* tx.consultas
             .select({ preferencias: preferenciasNotificacao.preferencias })
             .from(preferenciasNotificacao)

@@ -30,12 +30,15 @@ export const criarConfiguracaoProgresso = (
       ler(contexto).pipe(
         Effect.map((configuracao) => configuracao.limiteConclusaoVideo),
       ),
-    metaPadrao: (contexto: ContextoAutenticado) =>
+    configuracaoMeuProgresso: (contexto: ContextoAutenticado) =>
       ler(contexto).pipe(
-        Effect.map((configuracao) => configuracao.metaSemanalPadrao),
+        Effect.map((configuracao) => ({
+          limiteVideo: configuracao.limiteConclusaoVideo,
+          metaPadrao: configuracao.metaSemanalPadrao,
+        })),
       ),
   } satisfies Pick<
     DependenciasComposicaoProgresso,
-    "limiteVideo" | "metaPadrao"
+    "limiteVideo" | "configuracaoMeuProgresso"
   >;
 };

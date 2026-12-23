@@ -8,6 +8,7 @@ import type {
   PaginaReflexoes,
   ProgressoAula,
   ProgressoCurso,
+  ProgressoCursoComCertificado,
   ProgressoDoAluno,
   ProgressoRecomendacao,
   Reflexao,
@@ -46,7 +47,7 @@ export interface OperacoesProgresso {
   readonly doCurso: (
     contexto: ContextoAutenticado,
     cursoId: CursoId,
-  ) => Effect.Effect<ProgressoCurso, FalhaProgresso>;
+  ) => Effect.Effect<ProgressoCursoComCertificado, FalhaProgresso>;
   readonly daAula: (
     contexto: ContextoAutenticado,
     aulaId: AulaId,
