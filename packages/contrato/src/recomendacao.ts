@@ -315,6 +315,14 @@ export type PrioridadeDefinidaPayload = z.infer<
 
 export const visaoAlunoSchema = z.strictObject({ usuarioId: usuarioIdSchema });
 export type VisaoAluno = z.infer<typeof visaoAlunoSchema>;
+/** O Início e a ordem do catálogo de um aluno, saídos da mesma decisão. */
+export const visaoRecomendacaoAlunoSchema = z.strictObject({
+  inicio: inicioAdministrativoSchema,
+  ordem: ordemCatalogoSchema,
+});
+export type VisaoRecomendacaoAluno = z.infer<
+  typeof visaoRecomendacaoAlunoSchema
+>;
 
 export const recomendacaoContrato = {
   inicio: rotaAutenticada(
@@ -329,10 +337,10 @@ export const recomendacaoContrato = {
     },
     (base) => base.errors(errosLeituraRecomendacao).output(ordemCatalogoSchema),
   ),
-  /** Projeções de leitura para o painel, sem trocar o titular da sessão. */
-  inicioDoAluno: rotaAutenticada(
+  /** Projeção de leitura para o painel, sem trocar o titular da sessão. */
+  visaoDoAluno: rotaAutenticada(
     {
-      recurso: "recomendacao.inicioDoAluno",
+      recurso: "recomendacao.visaoDoAluno",
       negativa: "dominio",
       leitura: "dominio",
     },
@@ -340,19 +348,7 @@ export const recomendacaoContrato = {
       base
         .errors(errosLeituraRecomendacao)
         .input(visaoAlunoSchema)
-        .output(inicioAdministrativoSchema),
-  ),
-  ordemCatalogoDoAluno: rotaAutenticada(
-    {
-      recurso: "recomendacao.ordemCatalogoDoAluno",
-      negativa: "dominio",
-      leitura: "dominio",
-    },
-    (base) =>
-      base
-        .errors(errosLeituraRecomendacao)
-        .input(visaoAlunoSchema)
-        .output(ordemCatalogoSchema),
+        .output(visaoRecomendacaoAlunoSchema),
   ),
   perfilInicial: rotaAutenticada(
     {

@@ -35,7 +35,7 @@ export const criarRotasVisaoAluno = <FalhaAluno, FalhaInicio, FalhaOrdem>(
   const consultar = <T, Negado, Ausente, FalhaProjecao>(
     contexto: ContextoAutenticado,
     usuarioId: UsuarioId,
-    recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
+    recurso: "recomendacao.visaoDoAluno",
     recusas: {
       readonly SEM_PERMISSAO: () => Negado;
       readonly NAO_ENCONTRADO: () => Ausente;
@@ -70,30 +70,21 @@ export const criarRotasVisaoAluno = <FalhaAluno, FalhaInicio, FalhaOrdem>(
     });
 
   return {
-    inicioDoAluno: autenticada(recomendacaoContrato.inicioDoAluno).handler(
+    visaoDoAluno: autenticada(recomendacaoContrato.visaoDoAluno).handler(
       ({ context, input, errors }) =>
         Effect.runPromise(
           consultar(
             context,
             input.usuarioId,
-            "recomendacao.inicioDoAluno",
+            "recomendacao.visaoDoAluno",
             errors,
-            dependencias.inicio,
+            (aluno, agora) =>
+              Effect.all({
+                inicio: dependencias.inicio(aluno, agora),
+                ordem: dependencias.ordemCatalogo(aluno, agora),
+              }),
           ),
         ),
-    ),
-    ordemCatalogoDoAluno: autenticada(
-      recomendacaoContrato.ordemCatalogoDoAluno,
-    ).handler(({ context, input, errors }) =>
-      Effect.runPromise(
-        consultar(
-          context,
-          input.usuarioId,
-          "recomendacao.ordemCatalogoDoAluno",
-          errors,
-          dependencias.ordemCatalogo,
-        ),
-      ),
     ),
   };
 };

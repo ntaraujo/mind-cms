@@ -112,8 +112,8 @@ const oQueEhORecurso: ReadonlyMap<string, string> = new Map(
     "bemEstar.agregados": "os números de bem-estar da empresa",
     "bemEstar.minhaEvolucao": "a própria evolução de bem-estar",
     "bemEstar.responderCheckin": "o check-in de bem-estar",
-    "recomendacao.inicioDoAluno": "as recomendações de início de um aluno",
-    "recomendacao.ordemCatalogoDoAluno": "a ordem do catálogo de um aluno",
+    "recomendacao.visaoDoAluno":
+      "as recomendações de início e a ordem do catálogo de um aluno",
     "recomendacao.proveniencia": "o motivo de uma recomendação",
     "recomendacao.cargosAdministrativos": "os cargos administrativos",
     "integracoes.entregas": "as entregas de uma integração",

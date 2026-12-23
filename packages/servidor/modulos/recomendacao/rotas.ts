@@ -92,7 +92,7 @@ export interface DependenciasRecomendacao {
 
 /** Os erros que o contrato de Recomendação declara. */
 type ErrosRecomendacao = ORPCErrorConstructorMap<
-  (typeof contrato.recomendacao.inicioDoAluno)["~orpc"]["errorMap"]
+  (typeof contrato.recomendacao.visaoDoAluno)["~orpc"]["errorMap"]
 >;
 
 export const criarRotasRecomendacao = (
@@ -175,12 +175,11 @@ export const criarRotasRecomendacao = (
     );
   /**
    * A leitura de outro aluno: só admin ou plataforma, só aluno ativo da
-   * empresa; a negação e a leitura ficam auditadas.
+   * empresa; a negação e a leitura ficam auditadas, uma vez por leitura.
    */
   const projetarOutroAluno = (
     context: ContextoAutenticado,
     aluno: UsuarioId,
-    recurso: "recomendacao.inicioDoAluno" | "recomendacao.ordemCatalogoDoAluno",
     errors: ErrosRecomendacao,
   ) =>
     noContrato(
@@ -191,16 +190,20 @@ export const criarRotasRecomendacao = (
         ) {
           return yield* recusarComAuditoria(
             errors.SEM_PERMISSAO(),
-            auditar(context, "acesso_negado", recurso),
+            auditar(context, "acesso_negado", "recomendacao.visaoDoAluno"),
           );
         }
         if (!(yield* alunoAtivo(context, aluno))) {
           return yield* recusarComAuditoria(
             errors.NAO_ENCONTRADO(),
-            auditar(context, "acesso_negado", recurso),
+            auditar(context, "acesso_negado", "recomendacao.visaoDoAluno"),
           );
         }
-        yield* auditar(context, "leitura_sensivel", recurso);
+        yield* auditar(
+          context,
+          "leitura_sensivel",
+          "recomendacao.visaoDoAluno",
+        );
         return yield* projetar(context, aluno);
       }),
       errors,
@@ -267,26 +270,15 @@ export const criarRotasRecomendacao = (
         ),
       ),
     ),
-    inicioDoAluno: rotas.inicioDoAluno.handler(({ context, input, errors }) =>
+    visaoDoAluno: rotas.visaoDoAluno.handler(({ context, input, errors }) =>
       Effect.runPromise(
-        projetarOutroAluno(
-          context,
-          input.usuarioId,
-          "recomendacao.inicioDoAluno",
-          errors,
-        ).pipe(Effect.map((projecao) => projecao.inicio)),
-      ),
-    ),
-    ordemCatalogoDoAluno: rotas.ordemCatalogoDoAluno.handler(
-      ({ context, input, errors }) =>
-        Effect.runPromise(
-          projetarOutroAluno(
-            context,
-            input.usuarioId,
-            "recomendacao.ordemCatalogoDoAluno",
-            errors,
-          ).pipe(Effect.map((projecao) => projecao.ordem)),
+        projetarOutroAluno(context, input.usuarioId, errors).pipe(
+          Effect.map((projecao) => ({
+            inicio: projecao.inicio,
+            ordem: projecao.ordem,
+          })),
         ),
+      ),
     ),
     perfilInicial: rotas.perfilInicial.handler(({ context, errors }) =>
       Effect.runPromise(
