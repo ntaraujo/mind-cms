@@ -250,6 +250,23 @@ export const eventosAoVivoContrato = {
         .input(agendaAoVivoEntrada)
         .output(z.array(eventoAoVivoResumoSchema)),
   ),
+  /**
+   * A mesma agenda de `agenda({})`, com cada encontro como o `detalhe` o
+   * mostra a quem lê: as telas que projetam o encontro de cada curso leem
+   * tudo num pedido só.
+   */
+  agendaDetalhada: rotaAutenticada(
+    {
+      recurso: "eventosAoVivo.agendaDetalhada",
+      negativa: "borda",
+      leitura: "nao-sensivel",
+    },
+    (r) =>
+      r
+        .route({ method: "GET", path: "/eventos/agenda-detalhada" })
+        .input(z.strictObject({}))
+        .output(z.array(eventoAoVivoDetalheSchema)),
+  ),
   /** Os encontros que já terminaram, do mais recente para o mais antigo. */
   encerrados: rotaAutenticada(
     {
