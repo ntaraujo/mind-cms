@@ -1,7 +1,6 @@
 import { criarRotasEmpresas } from "../../modulos/empresas/rotas";
 import { criarRotaPacoteVigentePorFato } from "../../modulos/empresas/rotas-servico";
 import {
-  contrato,
   type Contrato,
   FalhaEmissaoMidia,
   AutorizacaoCatalogoIndisponivel,
@@ -13,13 +12,7 @@ import {
   type ContextoInicialTransacaoTitular,
   type EmpresaId,
 } from "@mind/contrato";
-import {
-  createRouterClient,
-  implement,
-  lazy,
-  ORPCError,
-  type Router,
-} from "@orpc/server";
+import { createRouterClient, lazy, ORPCError, type Router } from "@orpc/server";
 import {
   type criarBordaIdentidade,
   rotasIdentidade,
@@ -503,13 +496,12 @@ export const criarRouter = (
       context: { capacidadeServico: null },
     }),
   );
-  const os = implement(contrato).$context<
-    ContextoInicialServico & ContextoInicialTransacaoTitular
-  >();
   // Cada módulo do contrato é montado só quando a requisição chega a ele. O
-  // `lazy` simples (e não o do implementador) também poupa o atendimento de
-  // percorrer o contrato dos módulos que a requisição não usa.
-  return os.router({
+  // roteador sai como objeto simples, conferido contra o contrato pelo tipo
+  // de retorno: o `router` do implementador grava o contrato inteiro no
+  // roteador, e o atendimento percorreria todas as rotas a cada requisição
+  // em vez de só as do módulo chamado.
+  return {
     conteudo: lazy(carregar(() => conteudo().conteudo)),
     conteudoGestao: lazy(carregar(() => conteudo().conteudoGestao)),
     conteudoVersoes: lazy(carregar(() => conteudo().conteudoVersoes)),
@@ -656,5 +648,5 @@ export const criarRouter = (
     identidade: lazy(carregar(identidade)),
     empresas: lazy(carregar(empresas)),
     midia: lazy(carregar(rotasMidia)),
-  });
+  };
 };
