@@ -39,10 +39,14 @@ export const Route = createFileRoute("/sala")({
     // A falha da sessão chega à tela como valor, no lugar das sessões.
     if (!acesso.ok) return { ok: false, erro: acesso.erro } as const;
     // A falha de qualquer leitura chega à tela como valor, com a causa.
-    // A agenda com o detalhe de cada encontro, num pedido só.
-    const leitura = await resultadoDe(() =>
-      cliente.eventosAoVivo.agendaDetalhada({}),
-    );
+    const leitura = await resultadoDe(async () => {
+      const agenda = await cliente.eventosAoVivo.agenda({});
+      return Promise.all(
+        agenda.map((evento) =>
+          cliente.eventosAoVivo.detalhe({ eventoId: evento.id }),
+        ),
+      );
+    });
     if (!leitura.ok) return { ok: false, erro: leitura.falha } as const;
     const detalhes = leitura.valor;
     return {
