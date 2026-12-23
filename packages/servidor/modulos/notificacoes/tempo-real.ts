@@ -11,7 +11,12 @@ import type {
   criarServicoBanco,
   TransacaoComContexto,
 } from "../../src/banco/servico";
-import { campos, doDono, montar } from "./repositorio";
+import {
+  campos,
+  doDono,
+  montar,
+  registrarLeituraNotificacoes,
+} from "./repositorio";
 import { notificacoesEnviadas } from "./schema";
 import {
   cabecalhoUsuarioCanalNotificacoes,
@@ -19,25 +24,24 @@ import {
   type NotificacoesDaEmpresa,
 } from "./canal-tempo-real";
 
-const resolverCursor = (
+/**
+ * A abertura do fluxo: registra a leitura sensível e acha a posição do
+ * cursor na mesma transação. Cursor de outra sessão devolve `null`, e o
+ * fluxo falha depois do commit, com a leitura registrada como antes.
+ */
+const abrirLeitura = (
   tx: TransacaoComContexto,
   contexto: ContextoAutenticado,
   ultimoId: NotificacaoId | null,
 ) =>
   Effect.gen(function* () {
+    yield* registrarLeituraNotificacoes(tx, contexto, "acompanhar");
     if (ultimoId === null) return 0n;
     const [cursor] = yield* tx.consultas
       .select({ sequencia: notificacoesEnviadas.sequencia })
       .from(notificacoesEnviadas)
       .where(and(doDono(contexto), eq(notificacoesEnviadas.id, ultimoId)));
-    if (cursor === undefined)
-      return yield* Effect.fail(
-        new ORPCError("ENTRADA_INVALIDA", {
-          status: 400,
-          message: "Cursor de notificação inválido para esta sessão",
-        }),
-      );
-    return cursor.sequencia;
+    return cursor === undefined ? null : cursor.sequencia;
   });
 
 export const acordarNotificacoes = (
@@ -136,8 +140,15 @@ export const criarFluxoNotificacoes =
     return Stream.unwrap(
       Effect.gen(function* () {
         const inicial = yield* consultar((tx) =>
-          resolverCursor(tx, contexto, ultimoId),
+          abrirLeitura(tx, contexto, ultimoId),
         );
+        if (inicial === null)
+          return yield* Effect.fail(
+            new ORPCError("ENTRADA_INVALIDA", {
+              status: 400,
+              message: "Cursor de notificação inválido para esta sessão",
+            }),
+          );
         const cursor = yield* Ref.make(inicial);
         const resposta = yield* Effect.tryPromise({
           try: (signalConexao) =>

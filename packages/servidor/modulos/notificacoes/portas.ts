@@ -51,10 +51,14 @@ export interface RepositorioNotificacoes {
     } | null,
     Error
   >;
+  /**
+   * Marca como lida. Pedida pela ação rápida, também conclui a ação; a
+   * leitura sensível fica registrada em `ler`, que a ação rápida faz antes.
+   */
   readonly marcarLida: (
     contexto: ContextoAutenticado,
     id: NotificacaoId,
-    concluirAcao: boolean,
+    pedido: "marcarLida" | "acaoRapida",
   ) => Effect.Effect<Notificacao | null, Error>;
   readonly marcarTodasLidas: (
     contexto: ContextoAutenticado,
