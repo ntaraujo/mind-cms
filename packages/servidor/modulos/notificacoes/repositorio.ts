@@ -1,4 +1,6 @@
 import {
+  contrato,
+  marcaAuditoria,
   aparelhoNotificacaoIdSchema,
   eventoDominioIdSchema,
   notificacaoIdSchema,
@@ -199,25 +201,40 @@ export const criarRepositorioNotificacoes = (
           return linha.id;
         }),
       ),
+    // A leitura da caixa é sensível: o registro entra na mesma transação.
     caixa: (contexto, pagina) =>
       executar(contexto, (tx) =>
-        Effect.map(
-          tx.consultas
-            .select(campos)
-            .from(notificacoesEnviadas)
-            .where(doDono(contexto))
-            .orderBy(desc(notificacoesEnviadas.sequencia)),
-          (linhas) => {
-            const itens = linhas.map(montar);
-            const [primeiro] = itens;
-            const resultado = paginarCaixa(itens, pagina);
-            return {
-              itens: resultado.itens,
-              proximoCursor: resultado.proximoCursor,
-              naoLidas: itens.filter((item) => item.lidaEm === null).length,
-              cursor: primeiro === undefined ? null : primeiro.id,
-            };
-          },
+        Effect.andThen(
+          tx.registrarEvento({
+            id: eventoDominioIdSchema.parse(crypto.randomUUID()),
+            tipo: "auditoria.registro_solicitado",
+            versao: 1,
+            empresa: contexto.empresaId,
+            ocorridoEm: new Date().toISOString(),
+            payload: {
+              usuarioId: contexto.usuarioId,
+              acao: "leitura_sensivel",
+              recurso: contrato.notificacoes.caixa[marcaAuditoria].recurso,
+            },
+          }),
+          Effect.map(
+            tx.consultas
+              .select(campos)
+              .from(notificacoesEnviadas)
+              .where(doDono(contexto))
+              .orderBy(desc(notificacoesEnviadas.sequencia)),
+            (linhas) => {
+              const itens = linhas.map(montar);
+              const [primeiro] = itens;
+              const resultado = paginarCaixa(itens, pagina);
+              return {
+                itens: resultado.itens,
+                proximoCursor: resultado.proximoCursor,
+                naoLidas: itens.filter((item) => item.lidaEm === null).length,
+                cursor: primeiro === undefined ? null : primeiro.id,
+              };
+            },
+          ),
         ),
       ),
     ler: (contexto, id) =>

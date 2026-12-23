@@ -3,6 +3,7 @@ import { Data, Effect, Queue, Stream } from "effect";
 
 import {
   contrato,
+  marcaAuditoria,
   aparelhoNotificacaoIdSchema,
   notificacaoIdSchema,
   preferenciasNotificacaoPadrao,
@@ -83,7 +84,10 @@ type LerLembrete =
   ClienteContrato["conteudoFatoServico"]["lembretePorConclusao"];
 
 export interface PortasNotificacoesMock extends LeiturasNotificacoes {
-  readonly saida: Pick<SaidaEventos, "eventos" | "registrarNotificacao">;
+  readonly saida: Pick<
+    SaidaEventos,
+    "eventos" | "registrarNotificacao" | "registrar"
+  >;
   readonly comDadosDeEntrega: (
     evento: FatoEntrega,
     signal: AbortSignal,
@@ -589,6 +593,15 @@ export const criarMockNotificacoes = (
           },
         ),
         caixa: autenticada(rotas.caixa).handler(({ context, input }) => {
+          // No servidor, o registro entra na transação da leitura da caixa.
+          saida.registrar(context.empresaId, new Date(), {
+            tipo: "auditoria.registro_solicitado",
+            payload: {
+              usuarioId: context.usuarioId,
+              acao: "leitura_sensivel",
+              recurso: rotas.caixa[marcaAuditoria].recurso,
+            },
+          });
           const pagina = paginar(
             caixaDe(context.empresaId, context.usuarioId).itens,
             (item) => ({ instante: item.criadaEm, id: item.id }),

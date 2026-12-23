@@ -128,7 +128,7 @@ export const notificacoesContrato = {
         .output(z.strictObject({ aparelhoId: aparelhoNotificacaoIdSchema })),
   ),
   caixa: rotaAutenticada(
-    { recurso: "notificacoes.caixa", negativa: "borda", leitura: "borda" },
+    { recurso: "notificacoes.caixa", negativa: "borda", leitura: "dominio" },
     (base) => base.input(paginaEntradaSchema).output(caixaNotificacoesSchema),
   ),
   marcarLida: rotaAutenticada(
