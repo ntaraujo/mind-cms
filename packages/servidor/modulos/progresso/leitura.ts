@@ -14,6 +14,7 @@ import { segundosAssistidos } from "./dominio";
 import { FalhaProgresso } from "./portas";
 import { criarRepositorioProgresso } from "./repositorio";
 import type { aulas, matriculas } from "./schema";
+import { registrarLeituraProgresso } from "./auditoria";
 
 export interface DependenciasLeituraProgresso {
   readonly abrirBanco: Effect.Effect<BancoComContexto>;
@@ -82,6 +83,7 @@ export const criarLerAula =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(transacao, contexto, "daAula");
             const [registro] = yield* criarRepositorioProgresso(
               transacao,
               contexto,
@@ -150,6 +152,7 @@ export const criarLerCurso =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (transacao) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(transacao, contexto, "doCurso");
             const repo = criarRepositorioProgresso(transacao, contexto);
             const matriculas = yield* repo.listarMatriculas();
             const registros = (yield* repo.listarAulas()).filter(

@@ -300,7 +300,7 @@ export const progressoContrato = {
         .output(progressoCursoSchema),
   ),
   meu: rotaAutenticada(
-    { recurso: "progresso.meu", negativa: "dominio", leitura: "autorizacao" },
+    { recurso: "progresso.meu", negativa: "dominio", leitura: "dominio" },
     (base) => base.output(meuProgressoSchema),
   ),
   /**
@@ -324,7 +324,7 @@ export const progressoContrato = {
     {
       recurso: "progresso.paraRecomendacao",
       negativa: "dominio",
-      leitura: "autorizacao",
+      leitura: "dominio",
     },
     (base) => base.output(progressoRecomendacaoSchema),
   ),
@@ -339,7 +339,7 @@ export const progressoContrato = {
     {
       recurso: "progresso.doCurso",
       negativa: "dominio",
-      leitura: "autorizacao",
+      leitura: "dominio",
     },
     (base) =>
       base
@@ -350,7 +350,7 @@ export const progressoContrato = {
     {
       recurso: "progresso.daAula",
       negativa: "dominio",
-      leitura: "autorizacao",
+      leitura: "dominio",
     },
     (base) =>
       base

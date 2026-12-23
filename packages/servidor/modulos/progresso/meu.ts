@@ -41,6 +41,7 @@ export const criarLerMeuProgresso =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(tx, contexto, "meu");
             const repo = criarRepositorioProgresso(tx, contexto);
             const matriculas = yield* repo.listarMatriculas();
             const aulas = yield* repo.listarAulas();

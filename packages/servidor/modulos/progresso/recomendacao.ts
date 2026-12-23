@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
 import type { BancoComContexto } from "../../src/banco/servico";
+import { registrarLeituraProgresso } from "./auditoria";
 import { FalhaProgresso } from "./portas";
 import { aulas, matriculas, reflexoes } from "./schema";
 
@@ -14,6 +15,7 @@ export const criarLerProgressoRecomendacao =
         const banco = yield* abrirBanco.pipe(Effect.timeout("5 seconds"));
         return yield* banco.executar(contexto, (tx) =>
           Effect.gen(function* () {
+            yield* registrarLeituraProgresso(tx, contexto, "paraRecomendacao");
             const inscricoes = yield* tx.consultas
               .select({
                 cursoId: matriculas.cursoId,

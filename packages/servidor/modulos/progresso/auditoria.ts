@@ -11,11 +11,20 @@ import type {
 } from "../../src/banco/servico";
 import type { FalhaProgresso } from "./portas";
 
+/** As leituras sensíveis de Progresso que o próprio domínio registra. */
+type RotaLeituraProgresso =
+  | "doAluno"
+  | "minhasReflexoes"
+  | "meu"
+  | "paraRecomendacao"
+  | "doCurso"
+  | "daAula";
+
 /** O registro da leitura sensível, gravado na transação da própria leitura. */
 export const registrarLeituraProgresso = (
   tx: TransacaoComContexto,
   contexto: ContextoAutenticado,
-  rota: "doAluno" | "minhasReflexoes",
+  rota: RotaLeituraProgresso,
 ) =>
   tx.registrarEvento({
     id: eventoDominioIdSchema.parse(crypto.randomUUID()),

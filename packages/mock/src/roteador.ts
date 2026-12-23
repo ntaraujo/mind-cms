@@ -456,7 +456,9 @@ export const criarMockComUpload = (
             (titular.usuarioId === contexto.usuarioId &&
               titular.empresaId === contexto.empresaId));
         const politica = contrato.progresso[recurso][marcaAuditoria];
-        if (permitido && politica.leitura !== "autorizacao") return;
+        // No servidor, a leitura sensível entra na transação da própria
+        // leitura; o mock não tem transação e registra junto com a autorização.
+        if (permitido && politica.leitura !== "dominio") return;
         saida.registrar(contexto.empresaId, new Date(), {
           tipo: "auditoria.registro_solicitado",
           payload: {
