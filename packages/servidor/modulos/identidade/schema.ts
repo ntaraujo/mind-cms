@@ -121,6 +121,16 @@ export const sessaoIdentidade = pgTable.withRLS(
       { onDelete: "set null" },
     ),
     verComoAluno: boolean("ver_como_aluno").notNull().default(false),
+    // O vínculo com a empresa conferido no banco na última leitura sem o
+    // cache da sessão. Vai junto no cookie do cache (5 min): nesse prazo, a
+    // sessão não lê o vínculo de novo. Nulo enquanto nenhuma leitura no
+    // banco o conferiu (logo depois de entrar) ou quando ele deixou de
+    // existir; nos dois casos o cache não vale e a leitura vai ao banco.
+    vinculoEmpresaId: text("vinculo_empresa_id").references(
+      () => empresaIdentidade.id,
+      { onDelete: "set null" },
+    ),
+    vinculoPapel: text("vinculo_papel", { enum: ["aluno", "admin"] }),
     ...datas(),
   },
   (tabela) => [
